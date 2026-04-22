@@ -1,0 +1,38 @@
+# dependencies
+node_modules/
+
+# build
+.next/
+dist/
+.turbo/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# typescript
+*.tsbuildinfo
+
+# next
+next-env.d.ts
+
+# debug
+npm-debug.log*
+pnpm-debug.log*
+
+# prisma
+prisma/*.db
+
+# test
+coverage/

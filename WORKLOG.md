@@ -29,19 +29,54 @@
 
 ---
 
-## 2026-04-22
+## 2026-04-22 (Session 3)
 
 ### Completed
-- ADR-002: Authentication Strategy (NextAuth + JWT) — `docs/adr-002-authentication` 브랜치
-- ADR-003: Realtime Communication (Socket.io + Redis Adapter) — `docs/adr-003-realtime-communication` 브랜치
-- ADR-004: Video Media Server (LiveKit self-hosted) — `docs/adr-004-video-media-server` 브랜치
+- Phase 1 Week 1 모노레포 셋업 PR 생성
+  - Turborepo + pnpm workspace (apps/web, apps/api, packages/shared, packages/ui, packages/tsconfig, packages/eslint-config)
+  - Next.js 15 + React 19 + TypeScript strict
+  - ESLint (flat config) + Prettier + Husky + Commitlint
+  - Docker Compose (PostgreSQL 16, Redis 7, LiveKit)
+  - Prisma 초기 스키마 (User, Class, Enrollment, Channel, Message)
+  - GitHub Actions CI (typecheck + lint + test)
+  - 전체 검증 통과: `pnpm turbo typecheck lint test` — 11/11 성공
+
+### In Progress
+- PR #1~4 리뷰 대기 중
 
 ### Blocked
-- PR 생성 불가 — GitHub 리모트 미설정. 리포지토리 URL 필요.
+- ESCALATION #1: Prisma 스키마 + CI 파이프라인 Review Gate 승인 필요
 
 ### Next
-- 리모트 설정 후 3개 ADR PR 생성
-- ROADMAP Phase 0 나머지: PRD, Architecture 문서 작성
+- PR 머지 후 Week 1 나머지: NextAuth 로그인/로그아웃, 기본 레이���웃 (사이드바 + 탭)
+
+### Notes
+- Next.js 14 → 15로 변경 (React 19, ESLint 9 peer 호환)
+- `eslint-config-next` 대신 직접 flat config 사용 (`next lint` deprecated)
+
+---
+
+## 2026-04-22 (Session 2)
+
+### Completed
+- [#4] docs: PRD 작성 (`docs/prd.md`) — 사용자, 기능/비기능 요구사항, 시나리오, DoD
+- [#4] docs: 시스템 아키텍처 문서 (`docs/architecture.md`) — 전체 구조, 데이터 모델, 인프라, 보안
+
+### Next
+- Phase 1 Week 1 진입: Monorepo 셋업
+
+---
+
+## 2026-04-22 (Session 1)
+
+### Completed
+- ADR-002: Authentication Strategy (NextAuth + JWT) — PR #1
+- ADR-003: Realtime Communication (Socket.io + Redis Adapter) — PR #2
+- ADR-004: Video Media Server (LiveKit self-hosted) — PR #3
+- GitHub 리모트 설정 완료 (likelion-simu/campfire)
+
+### Next
+- PRD, Architecture 문서 작성
 
 ### Notes
 - 각 ADR은 별도 브랜치에 커밋 완료 (main 기반)
