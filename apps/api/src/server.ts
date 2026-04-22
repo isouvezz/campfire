@@ -9,6 +9,7 @@ import { connectRedis, pubClient, subClient } from './lib/redis.js';
 import { socketAuthMiddleware, type AuthenticatedSocket } from './socket/auth.js';
 import { registerChatHandlers } from './socket/chat-handler.js';
 import { registerPresenceHandlers } from './socket/presence-handler.js';
+import { registry, socketConnectionsGauge } from './lib/metrics.js';
 
 const app = express();
 app.use(cors({ origin: config.cors.origin, credentials: true }));
@@ -17,6 +18,12 @@ app.use(express.json());
 // Health check
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Prometheus metrics
+app.get('/metrics', async (_req, res) => {
+  res.set('Content-Type', registry.contentType);
+  res.end(await registry.metrics());
 });
 
 const httpServer = createServer(app);
@@ -40,6 +47,7 @@ async function start(): Promise<void> {
   // Socket.io 연결
   io.on('connection', (socket) => {
     const authedSocket = socket as AuthenticatedSocket;
+    socketConnectionsGauge.inc();
     // eslint-disable-next-line no-console
     console.log(`[socket] connected: ${authedSocket.user.name} (${authedSocket.user.id})`);
 
@@ -47,6 +55,7 @@ async function start(): Promise<void> {
     registerPresenceHandlers(io, authedSocket);
 
     socket.on('disconnect', (reason) => {
+      socketConnectionsGauge.dec();
       // eslint-disable-next-line no-console
       console.log(`[socket] disconnected: ${authedSocket.user.name} (${reason})`);
     });

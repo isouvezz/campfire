@@ -2,6 +2,7 @@ import type { Server } from 'socket.io';
 import { SendMessageSchema } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
+import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장
@@ -22,6 +23,8 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       ack?.({ ok: false, error: 'Invalid message format' });
       return;
     }
+
+    const startTime = Date.now();
 
     try {
       // 채널 존재 + enrollment 확인
@@ -70,8 +73,11 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 룸 전체에 브로드캐스트 (본인 포함)
       io.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', broadcastPayload);
 
+      chatMessagesCounter.inc({ status: 'success' });
+      chatMessageLatency.observe(Date.now() - startTime);
       ack?.({ ok: true, messageId: message.id });
     } catch (err) {
+      chatMessagesCounter.inc({ status: 'error' });
       console.error('chat:message:send error:', err);
       ack?.({ ok: false, error: 'Internal error' });
     }

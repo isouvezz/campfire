@@ -29,6 +29,25 @@
 
 ---
 
+## 2026-04-22 (Session 8)
+
+### Completed
+- Week 4 Integration & Load Test
+  - k6 부하 테스트: chat-rest.js (50 CCU), chat-websocket.js (WebSocket)
+  - Prometheus 메트릭: prom-client, /metrics, 소켓 연결 수/메시지 카운터/지연 히스토그램
+  - Grafana 대시보드: Campfire Overview (연결 수, 메시지 rate, p95 지연)
+  - Docker Compose에 Prometheus + Grafana 추가
+  - POC 데모 시나리오 문서 (docs/poc-demo.md)
+- Phase 1 코드 전체 구현 완료
+- 전체 검증 통과: typecheck + lint + test (11/11)
+
+### Next
+- 실제 Docker Compose 환경에서 E2E 동작 확인
+- Phase 1 DoD 검증 (50명 3시간 세션, p95 < 200ms)
+- Phase 2 진입 판단 회의
+
+---
+
 ## 2026-04-22 (Session 7)
 
 ### Completed
