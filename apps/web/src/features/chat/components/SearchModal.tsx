@@ -1,0 +1,116 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
+
+interface SearchResult {
+  id: string;
+  channelId: string;
+  channelName: string;
+  userId: string;
+  userName: string;
+  content: string;
+  createdAt: string;
+}
+
+interface SearchModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onNavigate?: (channelId: string, messageId: string) => void;
+}
+
+export function SearchModal({ isOpen, onClose, onNavigate }: SearchModalProps) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      inputRef.current?.focus();
+      setQuery('');
+      setResults([]);
+    }
+  }, [isOpen]);
+
+  const search = useCallback(async (q: string) => {
+    if (q.length < 2) {
+      setResults([]);
+      return;
+    }
+    setIsSearching(true);
+    const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}`);
+    if (res.ok) {
+      const json = await res.json() as { data: SearchResult[] };
+      setResults(json.data);
+    }
+    setIsSearching(false);
+  }, []);
+
+  function handleChange(value: string) {
+    setQuery(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => search(value), 300);
+  }
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
+      <div className="fixed left-1/2 top-1/4 z-50 w-full max-w-lg -translate-x-1/2 rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
+        {/* 검색 입력 */}
+        <div className="flex items-center gap-2 border-b border-zinc-800 px-4 py-3">
+          <Search size={18} className="text-zinc-500" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => handleChange(e.target.value)}
+            placeholder="메시지 검색..."
+            className="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+            onKeyDown={(e) => e.key === 'Escape' && onClose()}
+          />
+          <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:text-white">
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* 결과 */}
+        <div className="max-h-80 overflow-y-auto">
+          {isSearching && (
+            <div className="py-8 text-center text-sm text-zinc-500">검색 중...</div>
+          )}
+          {!isSearching && query.length >= 2 && results.length === 0 && (
+            <div className="py-8 text-center text-sm text-zinc-500">검색 결과가 없습니다</div>
+          )}
+          {results.map((r) => (
+            <button
+              key={r.id}
+              onClick={() => {
+                onNavigate?.(r.channelId, r.id);
+                onClose();
+              }}
+              className="w-full border-b border-zinc-800/50 px-4 py-3 text-left hover:bg-zinc-800/50"
+            >
+              <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                <span>#{r.channelName}</span>
+                <span>·</span>
+                <span>{r.userName}</span>
+                <span>·</span>
+                <span>{new Date(r.createdAt).toLocaleDateString('ko-KR')}</span>
+              </div>
+              <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{r.content}</div>
+            </button>
+          ))}
+        </div>
+
+        {/* 단축키 힌트 */}
+        <div className="border-t border-zinc-800 px-4 py-2 text-[10px] text-zinc-600">
+          ESC 닫기 · 최소 2글자 입력
+        </div>
+      </div>
+    </>
+  );
+}
