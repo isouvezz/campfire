@@ -62,7 +62,7 @@ AI의 권장안과 이유.
 ## Active Issues
 
 ## #3 [2026-04-22] LiveKit 화상 통합 승인 요청
-**Status**: 🔴 Open
+**Status**: 🟢 Resolved
 **Tags**: [REVIEW-GATE]
 **Raised by**: AI (Phase 1 Week 3 화상 통합)
 **Related**: ROADMAP Phase 1 Week 3, ADR-004
