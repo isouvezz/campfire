@@ -11,7 +11,7 @@ import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
-import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
+import { VoicePanel } from '@/features/voice/components/VoicePanel';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
@@ -204,19 +204,7 @@ export function AppShell() {
         )}
 
         <main id="main-content" className="flex-1 overflow-hidden" role="main">
-          {/* 보이스 룸 — 참여 중이면 메인 영역에 표시 */}
-          {voice.connection && (
-            <div className="h-full">
-              <VoiceRoom
-                token={voice.connection.token}
-                serverUrl={voice.connection.livekitUrl}
-                channelName={voice.connection.channelName}
-                onLeave={voice.leave}
-              />
-            </div>
-          )}
-
-          <div className={activeTab === 'chat' && !voice.connection ? 'h-full' : 'hidden'}>
+          <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannelName}
@@ -250,6 +238,16 @@ export function AppShell() {
             />
           </div>
         </main>
+
+        {/* 보이스 룸 — 하단 패널 (채팅/화상과 동시 사용 가능) */}
+        {voice.connection && (
+          <VoicePanel
+            token={voice.connection.token}
+            serverUrl={voice.connection.livekitUrl}
+            channelName={voice.connection.channelName}
+            onLeave={voice.leave}
+          />
+        )}
 
         {/* 모바일 하단 탭 바 */}
         <div className="md:hidden">
