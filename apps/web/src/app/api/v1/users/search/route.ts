@@ -22,14 +22,13 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       classId,
       user: q ? { name: { contains: q, mode: 'insensitive' } } : undefined,
     },
-    include: { user: { select: { id: true, name: true, email: true } } },
+    include: { user: { select: { id: true, name: true } } },
     take: 10,
   });
 
   const data = enrollments.map((e) => ({
     id: e.user.id,
     name: e.user.name,
-    email: e.user.email,
     role: e.role,
   }));
 
