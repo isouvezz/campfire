@@ -15,9 +15,6 @@ interface UseMessagesResult {
   deleteMessage: (messageId: string) => void;
 }
 
-// temp ID → 실제 서버 ID 매핑 (ack에서 받은 ID를 broadcast와 매칭)
-const pendingMessages = new Map<string, string>(); // tempId → serverId
-
 export function useMessages(channelId: string | null, socket: Socket | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -35,7 +32,6 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     cursorRef.current = null;
     setMessages([]);
     setHasMore(false);
-    pendingMessages.clear();
 
     if (!channelId) return;
 
@@ -63,14 +59,23 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     return () => { cancelled = true; };
   }, [channelId]);
 
-  // Socket.io 룸 join/leave
+  // Socket.io 룸 join/leave + reconnect re-join
   useEffect(() => {
     if (!socket || !channelId) return;
-    socket.emit('chat:channel:join', channelId);
-    return () => { socket.emit('chat:channel:leave', channelId); };
+
+    const joinRoom = () => socket.emit('chat:channel:join', channelId);
+    joinRoom();
+
+    // reconnect 시 자동 re-join
+    socket.on('connect', joinRoom);
+
+    return () => {
+      socket.off('connect', joinRoom);
+      socket.emit('chat:channel:leave', channelId);
+    };
   }, [socket, channelId]);
 
-  // Socket.io 실시간 메시지 수신
+  // Socket.io 실시간 메시지 수신 (다른 사용자의 메시지)
   useEffect(() => {
     if (!socket) return;
 
@@ -88,24 +93,8 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       };
 
       setMessages((prev) => {
-        // 이미 실제 ID로 존재하면 무시
+        // 이미 존재하면 무시
         if (prev.some((m) => m.id === msg.id)) return prev;
-
-        // ack에서 매핑된 temp ID가 있으면 교체
-        let tempIdToReplace: string | null = null;
-        for (const [tempId, serverId] of pendingMessages) {
-          if (serverId === msg.id) {
-            tempIdToReplace = tempId;
-            pendingMessages.delete(tempId);
-            break;
-          }
-        }
-
-        if (tempIdToReplace) {
-          return prev.map((m) => m.id === tempIdToReplace ? msg : m);
-        }
-
-        // 새 메시지 (다른 사용자)
         return [msg, ...prev];
       });
     }
@@ -181,9 +170,16 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
         { channelId: ch, content },
         (result: { ok: boolean; messageId?: string; error?: string }) => {
           if (result.ok && result.messageId) {
-            // ack 성공: temp ID → 서버 ID 매핑 저장
-            // broadcast 이벤트에서 이 매핑을 사용해 temp 메시지를 교체
-            pendingMessages.set(tempId, result.messageId);
+            // ack 성공: 낙관적 메시지를 확정된 메시지로 교체
+            // (서버가 sender에게는 broadcast하지 않으므로 ack에서 직접 확정)
+            const confirmedId = result.messageId;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === tempId
+                  ? { ...m, id: confirmedId, userName: m.userName === '나' ? m.userName : m.userName }
+                  : m,
+              ),
+            );
           } else {
             // 실패: 낙관적 메시지 제거
             setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -209,7 +205,6 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
   }, []);
 
   const editMessage = useCallback((messageId: string, content: string) => {
-    // 낙관적: 즉시 UI 반영
     setMessages((prev) =>
       prev.map((m) =>
         m.id === messageId ? { ...m, content, updatedAt: new Date().toISOString() } : m,
@@ -220,7 +215,6 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     if (s?.connected) {
       s.emit('chat:message:edit', { messageId, content }, (result: { ok: boolean }) => {
         if (!result.ok) {
-          // 실패 시 원복 — 히스토리 다시 로드
           const ch = lastLoadedChannelRef.current;
           if (ch) {
             fetch(`/api/v1/channels/${ch}/messages?limit=50`)
@@ -234,7 +228,6 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
   }, []);
 
   const deleteMessage = useCallback((messageId: string) => {
-    // 낙관적: 즉시 UI에서 제거
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
 
     const s = socketRef.current;

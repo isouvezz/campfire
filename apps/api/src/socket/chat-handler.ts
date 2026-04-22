@@ -67,18 +67,23 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         },
       });
 
-      io.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', {
+      const broadcastPayload = {
         id: message.id,
         channelId: message.channelId,
         userId: socket.user.id,
         userName: socket.user.name,
         content: message.content,
         createdAt: message.createdAt.toISOString(),
-      });
+      };
 
       chatMessagesCounter.inc({ status: 'success' });
       chatMessageLatency.observe(Date.now() - startTime);
+
+      // ack 먼저 (클라이언트가 pendingMessages 매핑 저장)
       ack?.({ ok: true, messageId: message.id });
+
+      // 본인 제외 브로드캐스트 (본인은 ack에서 낙관적 메시지를 확정)
+      socket.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', broadcastPayload);
     } catch (err) {
       chatMessagesCounter.inc({ status: 'error' });
       console.error('chat:message:send error:', err);
@@ -121,7 +126,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         data: { content: parsed.data.content },
       });
 
-      io.to(`channel:${message.channelId}`).emit('chat:message:edited', {
+      socket.to(`channel:${message.channelId}`).emit('chat:message:edited', {
         id: updated.id,
         channelId: updated.channelId,
         content: updated.content,
@@ -167,7 +172,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         data: { deletedAt: new Date() },
       });
 
-      io.to(`channel:${message.channelId}`).emit('chat:message:deleted', {
+      socket.to(`channel:${message.channelId}`).emit('chat:message:deleted', {
         id: message.id,
         channelId: message.channelId,
       });
