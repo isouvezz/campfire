@@ -61,7 +61,7 @@ export function useUnreadCounts(classId: string | null, activeChannelId: string 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messageId }),
-    }).catch(() => {});
+    }).catch(() => { /* read mark fail - non-critical */ });
   }, []);
 
   return { unreadCounts: counts, markAsRead };

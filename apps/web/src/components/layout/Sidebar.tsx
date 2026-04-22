@@ -70,7 +70,7 @@ export function Sidebar({
         .then((json) => {
           if (json?.data) setDmList(json.data as DmConversation[]);
         })
-        .catch(() => {});
+        .catch(() => { /* DM load fail - non-critical */ });
     }
     loadDms();
     const interval = setInterval(loadDms, 30000);
