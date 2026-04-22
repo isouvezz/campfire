@@ -22,6 +22,7 @@ interface MessageListProps {
   onMention?: (userName: string) => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
+  onReply?: (message: MessageDto) => void;
 }
 
 function formatTime(iso: string): string {
@@ -59,6 +60,7 @@ function MessageItem({
   onOpenThread,
   onSendDM,
   onMention,
+  onReply,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -69,6 +71,7 @@ function MessageItem({
   onOpenThread?: (message: MessageDto) => void;
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
+  onReply?: (message: MessageDto) => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -105,6 +108,9 @@ function MessageItem({
     <div className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''}`}>
       {!isOptimistic && !isEditing && (
         <div className="absolute -top-3 right-2 hidden gap-0.5 rounded border border-zinc-700 bg-zinc-800 p-0.5 shadow-lg group-hover:flex">
+          <button onClick={() => onReply?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="답장">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+          </button>
           {isOwner && (
             <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="수정">
               <Pencil size={14} />
@@ -200,7 +206,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -280,7 +286,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               )}
               <MessageItem
                 msg={msg} isGroupStart={isGroupStart} currentUserId={currentUserId} currentUserRole={currentUserRole}
-                onEdit={onEdit} onDelete={onDelete} onOpenThread={onOpenThread} onSendDM={onSendDM} onMention={onMention}
+                onEdit={onEdit} onDelete={onDelete} onOpenThread={onOpenThread} onSendDM={onSendDM} onMention={onMention} onReply={onReply}
               />
             </div>
           );
