@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactionGroup } from '@campfire/shared';
 
 interface ReactionBarProps {
@@ -9,6 +9,7 @@ interface ReactionBarProps {
 
 export function ReactionBar({ messageId }: ReactionBarProps) {
   const [reactions, setReactions] = useState<ReactionGroup[]>([]);
+  const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchReactions = useCallback(async () => {
     const res = await fetch(`/api/v1/messages/${messageId}/reactions`);
@@ -20,6 +21,9 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
 
   useEffect(() => {
     fetchReactions();
+    return () => {
+      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+    };
   }, [fetchReactions]);
 
   // 소켓 이벤트 수신 (window custom event)
@@ -52,7 +56,8 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
     });
 
     // 서버 반영 대기 후 동기화 (낙관적 업데이트 flicker 방지)
-    setTimeout(fetchReactions, 300);
+    if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+    syncTimeoutRef.current = setTimeout(fetchReactions, 300);
   }
 
   if (reactions.length === 0) return null;

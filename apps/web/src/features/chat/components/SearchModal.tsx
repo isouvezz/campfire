@@ -35,6 +35,9 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
       setResults([]);
       setFilterChannel('');
     }
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [isOpen]);
 
   const search = useCallback(async (q: string, channelId?: string) => {
