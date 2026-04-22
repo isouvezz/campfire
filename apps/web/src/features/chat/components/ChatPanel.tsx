@@ -105,9 +105,17 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           onReply={setReplyTo}
         />
 
-        <div className="h-5 px-4">
+        {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
+        <div className="h-6 px-4 flex items-center">
           {typingText && (
-            <span className="text-xs text-zinc-500">{typingText}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="flex gap-0.5">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" style={{ animationDelay: '0ms' }} />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" style={{ animationDelay: '150ms' }} />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" style={{ animationDelay: '300ms' }} />
+              </span>
+              <span className="text-xs text-zinc-500">{typingText}</span>
+            </div>
           )}
         </div>
 
