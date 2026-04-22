@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
 import { ThreadPanel } from './ThreadPanel';
+import { PinPanel } from './PinPanel';
 import { useMessages } from '../hooks/useMessages';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import { useToast } from '@/components/ui/Toast';
@@ -22,9 +23,11 @@ interface ChatPanelProps {
 
 export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
-  const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
+  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
+  const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
   const chatInputRef = useRef<{ insertText: (text: string) => void } | null>(null);
 
@@ -72,10 +75,19 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
     <div className="flex h-full">
       <div className="flex flex-1 flex-col min-w-0">
         {/* 채널 헤더 — 데스크톱에서만 (모바일은 AppShell 헤더) */}
-        <div className="hidden items-center border-b border-zinc-800 px-4 py-2 md:flex">
+        <div className="hidden items-center justify-between border-b border-zinc-800 px-4 py-2 md:flex">
           <span className="text-sm font-medium text-zinc-300">
             {channelName ? `# ${channelName}` : '채널을 선택하세요'}
           </span>
+          {channelId && (
+            <button
+              onClick={() => setIsPinPanelOpen((v) => !v)}
+              className={`rounded p-1 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+              title="고정된 메시지"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            </button>
+          )}
         </div>
 
         <MessageList
@@ -88,6 +100,9 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           onOpenThread={handleOpenThread}
           onSendDM={handleSendDm}
           onMention={handleMention}
+          onLoadMore={loadMore}
+          hasMore={hasMore}
+          onReply={setReplyTo}
         />
 
         <div className="h-5 px-4">
@@ -96,9 +111,27 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           )}
         </div>
 
+        {/* 답장 대상 표시 */}
+        {replyTo && (
+          <div className="flex items-center gap-2 border-t border-zinc-800 bg-zinc-900/80 px-4 py-1.5">
+            <div className="h-0.5 w-4 rounded bg-orange-500" />
+            <span className="text-xs text-zinc-400">
+              <span className="font-medium text-orange-400">{replyTo.userName}</span>
+              <span className="ml-1 text-zinc-500">에게 답장 중</span>
+            </span>
+            <span className="flex-1 truncate text-xs text-zinc-600">{replyTo.content}</span>
+            <button onClick={() => setReplyTo(null)} className="text-zinc-500 hover:text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        )}
+
         <ChatInput
           ref={chatInputRef}
-          onSend={sendMessage}
+          onSend={async (content, attachments) => {
+            await sendMessage(replyTo ? `> ${replyTo.userName}: ${replyTo.content.substring(0, 50)}\n\n${content}` : content, attachments);
+            setReplyTo(null);
+          }}
           onTyping={emitTyping}
           disabled={!channelId}
           classId={classId}
@@ -109,6 +142,14 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
         <ThreadPanel
           parentMessage={threadMessage}
           onClose={() => setThreadMessage(null)}
+        />
+      )}
+
+      {channelId && (
+        <PinPanel
+          channelId={channelId}
+          isOpen={isPinPanelOpen}
+          onClose={() => setIsPinPanelOpen(false)}
         />
       )}
     </div>

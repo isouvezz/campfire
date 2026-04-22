@@ -30,6 +30,9 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
 
   useEffect(() => {
     fetchReplies();
+    // 3초 간격 폴링 (다른 사용자 답글 실시간 반영)
+    const interval = setInterval(fetchReplies, 3000);
+    return () => clearInterval(interval);
   }, [fetchReplies]);
 
   useEffect(() => {

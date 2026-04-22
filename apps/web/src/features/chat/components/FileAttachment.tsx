@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { FileText, Download } from 'lucide-react';
 import type { AttachmentDto } from '@campfire/shared';
+import { Lightbox } from '@/components/ui/Lightbox';
 
 interface FileAttachmentProps {
   attachment: AttachmentDto;
@@ -14,24 +16,34 @@ function formatFileSize(bytes: number): string {
 }
 
 export function FileAttachment({ attachment }: FileAttachmentProps) {
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const isImage = attachment.mimeType.startsWith('image/');
 
   if (isImage) {
     return (
-      <div className="mt-1 max-w-[400px]">
-        <a href={attachment.url} target="_blank" rel="noopener noreferrer">
-          <img
+      <>
+        <div className="mt-1 max-w-[400px]">
+          <button onClick={() => setLightboxOpen(true)} className="block">
+            <img
+              src={attachment.url}
+              alt={attachment.fileName}
+              loading="lazy"
+              className="cursor-zoom-in rounded border border-zinc-700 object-contain transition-opacity hover:opacity-90"
+              style={{ maxHeight: 300 }}
+            />
+          </button>
+          <div className="mt-0.5 text-[10px] text-zinc-600">
+            {attachment.fileName} ({formatFileSize(attachment.fileSize)})
+          </div>
+        </div>
+        {lightboxOpen && (
+          <Lightbox
             src={attachment.url}
             alt={attachment.fileName}
-            loading="lazy"
-            className="rounded border border-zinc-700 object-contain"
-            style={{ maxHeight: 300 }}
+            onClose={() => setLightboxOpen(false)}
           />
-        </a>
-        <div className="mt-0.5 text-[10px] text-zinc-600">
-          {attachment.fileName} ({formatFileSize(attachment.fileSize)})
-        </div>
-      </div>
+        )}
+      </>
     );
   }
 

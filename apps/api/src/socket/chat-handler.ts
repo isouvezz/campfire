@@ -5,13 +5,21 @@ import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
-  // 채널 입장 (enrollment 검증)
+  // 채널 입장 (enrollment 검증, DM은 스킵)
   socket.on('chat:channel:join', async (channelId: string) => {
     const channel = await prisma.channel.findUnique({
       where: { id: channelId },
-      select: { classId: true },
+      select: { classId: true, type: true, name: true },
     });
     if (!channel) return;
+
+    // DM 채널은 이름에 userId가 포함되어 있으면 허용
+    if (channel.type === 'DM') {
+      if (channel.name.includes(socket.user.id)) {
+        socket.join(`channel:${channelId}`);
+      }
+      return;
+    }
 
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId: socket.user.id, classId: channel.classId } },
@@ -191,5 +199,44 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       userId: socket.user.id,
       userName: socket.user.name,
     });
+  });
+
+  // 이모지 반응 (실시간 동기화)
+  socket.on('chat:reaction:toggle', async (payload: unknown, ack?: (result: unknown) => void) => {
+    const input = payload as { messageId?: string; emoji?: string };
+    if (!input.messageId || !input.emoji) {
+      ack?.({ ok: false, error: 'Invalid payload' });
+      return;
+    }
+
+    try {
+      const message = await prisma.message.findUnique({
+        where: { id: input.messageId, deletedAt: null },
+        select: { channelId: true },
+      });
+      if (!message) { ack?.({ ok: false, error: 'Message not found' }); return; }
+
+      // 토글: 존재하면 삭제, 없으면 추가
+      const existing = await prisma.reaction.findUnique({
+        where: { messageId_userId_emoji: { messageId: input.messageId, userId: socket.user.id, emoji: input.emoji } },
+      });
+
+      if (existing) {
+        await prisma.reaction.delete({ where: { id: existing.id } });
+      } else {
+        await prisma.reaction.create({ data: { messageId: input.messageId, userId: socket.user.id, emoji: input.emoji } });
+      }
+
+      // 해당 채널의 모든 멤버에게 알림 (sender 포함 — 반응은 자기 화면도 갱신)
+      io.to(`channel:${message.channelId}`).emit('chat:reaction:updated', {
+        messageId: input.messageId,
+        channelId: message.channelId,
+      });
+
+      ack?.({ ok: true, action: existing ? 'removed' : 'added' });
+    } catch (err) {
+      console.error('chat:reaction:toggle error:', err);
+      ack?.({ ok: false, error: 'Internal error' });
+    }
   });
 }

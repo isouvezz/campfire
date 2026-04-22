@@ -19,13 +19,13 @@ export const MarkdownContent = memo(function MarkdownContent({ content }: Markdo
         components={{
           // 코드 블록에 복사 버튼
           pre({ children }) {
+            const preRef = { current: null as HTMLPreElement | null };
             return (
               <div className="group/code relative my-1">
-                <pre className="overflow-x-auto rounded bg-zinc-900 p-3 text-xs">{children}</pre>
+                <pre ref={(el) => { preRef.current = el; }} className="overflow-x-auto rounded bg-zinc-900 p-3 text-xs">{children}</pre>
                 <button
                   onClick={() => {
-                    const el = document.querySelector('.group\\/code:hover pre');
-                    if (el) navigator.clipboard.writeText(el.textContent ?? '');
+                    if (preRef.current) navigator.clipboard.writeText(preRef.current.textContent ?? '');
                   }}
                   className="absolute right-2 top-2 hidden rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-300 hover:bg-zinc-600 group-hover/code:block"
                 >

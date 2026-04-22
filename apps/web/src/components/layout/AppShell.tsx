@@ -18,7 +18,7 @@ export function AppShell() {
   const [channels, setChannels] = useState<ChannelDto[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
-  const { socket } = useSocket();
+  const { socket, isConnected } = useSocket();
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -117,6 +117,13 @@ export function AppShell() {
           <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
 
+        {/* 소켓 연결 해제 배너 */}
+        {socket && !isConnected && (
+          <div className="bg-red-900/80 px-4 py-1.5 text-center text-xs text-red-200">
+            서버와 연결이 끊어졌습니다. 재연결 중...
+          </div>
+        )}
+
         <main className="flex-1 overflow-hidden">
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             <ChatPanel
@@ -152,6 +159,19 @@ export function AppShell() {
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
+        onNavigate={(channelId) => {
+          // 채널 찾기
+          const ch = channels.find((c) => c.id === channelId);
+          if (ch) {
+            handleChannelSelect(ch);
+          } else {
+            // DM이나 다른 클래스 채널일 수 있음 — 직접 설정
+            setSelectedChannel({ id: channelId, classId: '', name: '', type: 'TEXT', createdAt: '' });
+            setSelectedChannelName('');
+          }
+          setActiveTab('chat');
+          setIsSearchOpen(false);
+        }}
       />
     </div>
   );

@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageDto } from '@campfire/shared';
 import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
+import { playNotificationSound } from '@/lib/notification-sound';
 
 interface UseMessagesResult {
   messages: MessageDto[];
   isLoading: boolean;
   hasMore: boolean;
   loadMore: () => void;
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
 }
@@ -93,10 +94,14 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       };
 
       setMessages((prev) => {
-        // 이미 존재하면 무시
         if (prev.some((m) => m.id === msg.id)) return prev;
         return [msg, ...prev];
       });
+
+      // 탭이 비활성일 때 알림음
+      if (document.hidden) {
+        playNotificationSound();
+      }
     }
 
     function handleEdited(payload: MessageEditPayload) {
@@ -113,13 +118,20 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       setMessages((prev) => prev.filter((m) => m.id !== payload.id));
     }
 
+    function handleReactionUpdated(payload: { messageId: string }) {
+      // ReactionBar 컴포넌트에 전파
+      window.dispatchEvent(new CustomEvent('reaction-updated', { detail: payload }));
+    }
+
     socket.on('chat:message:received', handleReceived);
     socket.on('chat:message:edited', handleEdited);
     socket.on('chat:message:deleted', handleDeleted);
+    socket.on('chat:reaction:updated', handleReactionUpdated);
     return () => {
       socket.off('chat:message:received', handleReceived);
       socket.off('chat:message:edited', handleEdited);
       socket.off('chat:message:deleted', handleDeleted);
+      socket.off('chat:reaction:updated', handleReactionUpdated);
     };
   }, [socket]);
 
@@ -146,7 +158,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       .catch(() => setIsLoading(false));
   }, [isLoading, hasMore]);
 
-  const sendMessage = useCallback(async (content: string) => {
+  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => {
     const ch = lastLoadedChannelRef.current;
     if (!ch) return;
 
@@ -193,7 +205,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     const res = await fetch(`/api/v1/channels/${ch}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, ...(attachments ? { attachments } : {}) }),
     });
 
     if (res.ok) {

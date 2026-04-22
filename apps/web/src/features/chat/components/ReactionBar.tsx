@@ -7,6 +7,12 @@ interface ReactionBarProps {
   messageId: string;
 }
 
+// 소켓에서 reaction:updated 이벤트를 수신할 때 이 함수를 호출
+// (ChatPanel 또는 useMessages에서 window event로 전파)
+export function emitReactionUpdate(messageId: string) {
+  window.dispatchEvent(new CustomEvent('reaction-updated', { detail: { messageId } }));
+}
+
 export function ReactionBar({ messageId }: ReactionBarProps) {
   const [reactions, setReactions] = useState<ReactionGroup[]>([]);
 
@@ -21,6 +27,18 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
   useEffect(() => {
     fetchReactions();
   }, [fetchReactions]);
+
+  // 소켓 이벤트 수신 (window custom event)
+  useEffect(() => {
+    function handleUpdate(e: Event) {
+      const detail = (e as CustomEvent).detail as { messageId: string };
+      if (detail.messageId === messageId) {
+        fetchReactions();
+      }
+    }
+    window.addEventListener('reaction-updated', handleUpdate);
+    return () => window.removeEventListener('reaction-updated', handleUpdate);
+  }, [messageId, fetchReactions]);
 
   async function toggleReaction(emoji: string) {
     // 낙관적 업데이트
@@ -39,7 +57,6 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
       body: JSON.stringify({ emoji }),
     });
 
-    // 실제 상태 동기화
     fetchReactions();
   }
 
