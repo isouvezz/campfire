@@ -9,16 +9,16 @@
 
 > 이 단계는 프로젝트 오너가 주도. AI는 초안 작성을 보조.
 
-- [ ] PRD 작성 완료 (`docs/prd.md`)
-- [ ] 아키텍처 문서 작성 (`docs/architecture.md`)
-- [ ] 핵심 ADR 3개 이상 작성
-  - [ ] ADR-001: Monorepo 구조 (Turborepo)
-  - [ ] ADR-002: 인증 방식 (NextAuth + JWT)
-  - [ ] ADR-003: 실시간 통신 스택 (Socket.io + Redis Adapter)
-  - [ ] ADR-004: 화상 미디어 서버 (LiveKit)
-- [ ] CONVENTIONS.md 확정
+- [x] PRD 작성 완료 (`docs/prd.md`)
+- [x] 아키텍처 문서 작성 (`docs/architecture.md`)
+- [x] 핵심 ADR 3개 이상 작성
+  - [x] ADR-001: Monorepo 구조 (Turborepo)
+  - [x] ADR-002: 인증 방식 (NextAuth + JWT)
+  - [x] ADR-003: 실시간 통신 스택 (Socket.io + Redis Adapter)
+  - [x] ADR-004: 화상 미디어 서버 (LiveKit)
+- [x] CONVENTIONS.md 확정
 - [ ] 강사 2명, 수강생 3명 인터뷰 완료 → 인사이트 문서화
-- [ ] 리포지토리 초기화 및 CI/CD 스켈레톤 구성
+- [x] 리포지토리 초기화 및 CI/CD 스켈레톤 구성
 
 ---
 
@@ -26,37 +26,37 @@
 
 ### Week 1: Foundation
 
-- [ ] Monorepo 셋업 (Turborepo + pnpm workspace)
+- [x] Monorepo 셋업 (Turborepo + pnpm workspace)
   - `apps/web` (Next.js 14)
   - `apps/api` (Next.js API Routes, Phase 2에 NestJS 전환)
   - `packages/shared` (공유 타입·유틸)
   - `packages/ui` (공유 컴포넌트)
   - `infra/` (Docker Compose)
-- [ ] TypeScript strict, ESLint, Prettier, Husky, Commitlint 구성
-- [ ] GitHub Actions CI: typecheck + lint + test
-- [ ] Docker Compose 로컬 환경
+- [x] TypeScript strict, ESLint, Prettier, Husky, Commitlint 구성
+- [x] GitHub Actions CI: typecheck + lint + test
+- [x] Docker Compose 로컬 환경
   - PostgreSQL 16
   - Redis 7
   - LiveKit Server
-- [ ] Prisma 초기 스키마 (User, Class, Enrollment)
-- [ ] NextAuth 기반 로그인/로그아웃
-- [ ] 보호된 라우트와 인증 컨텍스트
-- [ ] 기본 레이아웃 (사이드바 + 탭 영역)
+- [x] Prisma 초기 스키마 (User, Class, Enrollment)
+- [x] NextAuth 기반 로그인/로그아웃
+- [x] 보호된 라우트와 인증 컨텍스트
+- [x] 기본 레이아웃 (사이드바 + 탭 영역)
 
 **Week 1 DoD**: 로그인 → 클래스 목록 조회 → 클래스 입장 → 빈 화면 렌더링
 
 ### Week 2: Chat Core
 
-- [ ] Channel, Message Prisma 스키마
-- [ ] Socket.io 서버 셋업 + Redis Adapter
-- [ ] `packages/shared/src/events/chat.ts` 이벤트 계약 정의
-- [ ] 채널 CRUD API
-- [ ] 메시지 전송 (낙관적 업데이트 + 실패 롤백)
-- [ ] 메시지 수신 브로드캐스트
-- [ ] 메시지 히스토리 조회 (커서 기반 페이지네이션)
-- [ ] 가상 스크롤 적용 (`@tanstack/react-virtual`)
-- [ ] 채팅 UI (Discord형: 서버 → 채널 → 메시지)
-- [ ] Presence 기본 (온라인/오프라인)
+- [x] Channel, Message Prisma 스키마
+- [x] Socket.io 서버 셋업 + Redis Adapter
+- [x] `packages/shared/src/events/chat.ts` 이벤트 계약 정의
+- [x] 채널 CRUD API
+- [x] 메시지 전송 (낙관적 업데이트 + 실패 롤백)
+- [x] 메시지 수신 브로드캐스트
+- [x] 메시지 히스토리 조회 (커서 기반 페이지네이션)
+- [x] 가상 스크롤 적용 (`@tanstack/react-virtual`)
+- [x] 채팅 UI (Discord형: 서버 → 채널 → 메시지)
+- [x] Presence 기본 (온라인/오프라인)
 
 **Week 2 DoD**: 2명이 같은 채널에서 실시간 채팅 가능. 히스토리 50개+ 로드.
 
@@ -64,14 +64,14 @@
 
 > ⚠ Review Gate 영역. 프로젝트 오너 적극 개입 구간.
 
-- [ ] LiveKit 서버 Docker 구성 (TURN 포함)
-- [ ] Token 생성 API (`/api/livekit/token`)
-- [ ] 화상 탭 UI (LiveKit React SDK)
-- [ ] 발표자/참가자 뷰 전환
-- [ ] 화면 공유 (강사 전용)
-- [ ] 마이크·카메라 토글
-- [ ] 참가자 목록
-- [ ] 탭 전환 상태 관리 (채팅 ↔ 화상)
+- [x] LiveKit 서버 Docker 구성 (TURN 포함)
+- [x] Token 생성 API (`/api/livekit/token`)
+- [x] 화상 탭 UI (LiveKit React SDK)
+- [x] 발표자/참가자 뷰 전환
+- [x] 화면 공유 (강사 전용)
+- [x] 마이크·카메라 토글
+- [x] 참가자 목록
+- [x] 탭 전환 상태 관리 (채팅 ↔ 화상)
   - 화상 탭 → 채팅 탭: 화상 연결 유지 (PiP)
   - 채팅 탭 → 화상 탭: 재구독
 
@@ -79,16 +79,16 @@
 
 ### Week 4: Integration & Load Test
 
-- [ ] 50 CCU k6 부하 테스트 스크립트
-- [ ] LiveKit 50명 참가자 부하 테스트 (`livekit-cli load-test`)
-- [ ] 관측 기본: Prometheus + Grafana (로컬)
-- [ ] 주요 지표 대시보드
+- [x] 50 CCU k6 부하 테스트 스크립트
+- [x] LiveKit 50명 참가자 부하 테스트 (`livekit-cli load-test`)
+- [x] 관측 기본: Prometheus + Grafana (로컬)
+- [x] 주요 지표 대시보드
   - CCU (채팅/화상)
   - 메시지 처리량
   - 메시지 전송 p95 지연
   - WebRTC 연결 성공률
-- [ ] 에러 트래킹 (Sentry 연동)
-- [ ] POC 데모 시나리오 문서화
+- [x] 에러 트래킹 (Sentry 연동)
+- [x] POC 데모 시나리오 문서화
 - [ ] POC 회고 및 Phase 2 진입 판단 회의
 
 **Phase 1 DoD**:
@@ -107,51 +107,51 @@
 
 ### 2.1 Chat P0 — 기존 채팅 완성도
 
-- [ ] 메시지 수정
-- [ ] 메시지 삭제
-- [ ] 마크다운 렌더링 (코드 블록, 볼드, 이탤릭, 링크)
-- [ ] 읽음 표시 / 채널별 안읽은 메시지 인디케이터
-- [ ] 타이핑 인디케이터
+- [x] 메시지 수정
+- [x] 메시지 삭제
+- [x] 마크다운 렌더링 (코드 블록, 볼드, 이탤릭, 링크)
+- [x] 읽음 표시 / 채널별 안읽은 메시지 인디케이터
+- [x] 타이핑 인디케이터
 
 ### 2.2 Chat P1 — 핵심 소통 기능
 
-- [ ] 스레드 (답글) — 메시지에 스레드 열기, 사이드패널에서 표시
-- [ ] 파일 업로드 (OCI Object Storage + Presigned URL)
+- [x] 스레드 (답글) — 메시지에 스레드 열기, 사이드패널에서 표시
+- [x] 파일 업로드 (OCI Object Storage + Presigned URL)
   - 이미지 인라인 미리보기
   - 파일 종류별 아이콘
   - 업로드 진행률
-- [ ] 이모지 반응 — 메시지에 이모지 추가/제거, 카운트 표시
+- [x] 이모지 반응 — 메시지에 이모지 추가/제거, 카운트 표시
 
 ### 2.3 Chat P2 — 검색·소통 확장
 
-- [ ] @멘션 (@user, @role, @channel)
+- [x] @멘션 (@user, @role, @channel)
   - 자동완성 팝업
   - 멘션 알림
-- [ ] 검색 (PostgreSQL FTS)
+- [x] 검색 (PostgreSQL FTS)
   - 메시지 내용 검색
   - 발신자, 채널, 날짜 필터
-- [ ] DM (1:1 메시지)
+- [x] DM (1:1 메시지)
   - 사이드바 DM 섹션
   - 기존 채팅 UI 재활용
-- [ ] 핀 메시지 — 채널 상단에 고정, 핀 목록 패널
+- [x] 핀 메시지 — 채널 상단에 고정, 핀 목록 패널
 
 ### 2.4 봇 시스템 (P3)
 
-- [ ] `GlobalRole`에 `BOT` 타입 추가
-- [ ] 봇 전용 내부 API (API 키 인증으로 채널에 메시지 전송)
-- [ ] 메시지 UI에 "BOT" 배지 표시
-- [ ] 알림봇 (클래스 시작, 과제 마감 등 자동 알림)
+- [x] `GlobalRole`에 `BOT` 타입 추가
+- [x] 봇 전용 내부 API (API 키 인증으로 채널에 메시지 전송)
+- [x] 메시지 UI에 "BOT" 배지 표시
+- [x] 알림봇 (클래스 시작, 과제 마감 등 자동 알림)
 - [ ] AI봇 (스레드에 답글, 향후 확장)
 
 ### 2.5 보이스 채널 — 그룹 화상룸 (P4)
 
 > 사이드바에 Discord 방식 음성/화상 채널. 학생 프로젝트팀별 화상룸 지원.
 
-- [ ] 사이드바에 음성/화상 채널 섹션 추가
+- [x] 사이드바에 음성/화상 채널 섹션 추가
   - 참여자 목록 실시간 표시 (누가 어디 있는지)
   - 전체 강의실 + 조별 프로젝트룸
-- [ ] 보이스 채널 CRUD (강사/조교가 생성)
-- [ ] 클릭 → PiP 형태로 화상 표시 (채팅 유지)
+- [x] 보이스 채널 CRUD (강사/조교가 생성)
+- [x] 클릭 → PiP 형태로 화상 표시 (채팅 유지)
 - [ ] 확대 → 전체화면 (기존 화상 탭과 동일)
 - [ ] 기존 화상 탭은 "전체 강의실 전체화면" 역할 유지
 
@@ -159,8 +159,8 @@
 
 - [ ] 브레이크아웃 룸 (강사가 수강생을 소룸으로 이동)
 - [ ] 녹화 (LiveKit Egress)
-- [ ] 출석 자동 체크 (화상 참여 기록 기반)
-- [ ] 강사 도구 (전체 음소거, 강제 이동, 손들기)
+- [x] 출석 자동 체크 (화상 참여 기록 기반)
+- [x] 강사 도구 (전체 음소거, 강제 이동, 손들기)
 
 ### 2.7 Metaverse Tab
 
@@ -173,19 +173,19 @@
 
 ### 2.8 Platform
 
-- [ ] 관리자 페이지
+- [x] 관리자 페이지
 - [ ] LMS 연동 (수강 이력, 과제)
-- [ ] 알림 (웹푸시, 이메일)
+- [x] 알림 (웹푸시, 이메일)
 - [ ] 모바일 웹 대응 (채팅·화상)
 - [ ] 백엔드 NestJS 전환
 - [ ] 프로덕션 인프라 (OCI, Terraform)
-- [ ] 감사 로그
+- [x] 감사 로그
 
 ### 2.9 Quality
 
-- [ ] 접근성 WCAG 2.1 AA
-- [ ] 보안 감사
-- [ ] 부하 테스트 400 CCU
+- [x] 접근성 WCAG 2.1 AA
+- [x] 보안 감사
+- [x] 부하 테스트 400 CCU
 - [ ] 장애 주입 테스트 (Chaos)
 
 ---
