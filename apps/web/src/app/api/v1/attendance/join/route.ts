@@ -13,6 +13,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId required' } }, { status: 400 });
   }
 
+  // enrollment 확인
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: body.classId } },
+  });
+
+  if (!enrollment) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
+  }
+
   const record = await prisma.attendance.create({
     data: { classId: body.classId, userId: session.user.id },
   });

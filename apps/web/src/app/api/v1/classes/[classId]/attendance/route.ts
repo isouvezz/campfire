@@ -10,6 +10,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
 
   const { classId } = await params;
 
+  // enrollment 확인
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId } },
+  });
+
+  if (!enrollment && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
   const records = await prisma.attendance.findMany({
     where: { classId },
     include: { user: { select: { id: true, name: true } } },

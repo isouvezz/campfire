@@ -18,11 +18,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ message
 
   const message = await prisma.message.findUnique({
     where: { id: messageId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, channel: { select: { classId: true } } },
   });
 
   if (!message) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+  }
+
+  // enrollment 확인
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: message.channel.classId } },
+  });
+
+  if (!enrollment && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
   // 이미 존재하면 삭제 (토글), 없으면 추가

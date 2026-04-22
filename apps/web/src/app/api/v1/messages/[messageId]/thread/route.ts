@@ -17,11 +17,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ mess
   // 부모 메시지 확인
   const parent = await prisma.message.findUnique({
     where: { id: messageId, deletedAt: null },
-    select: { channelId: true },
+    select: { channelId: true, channel: { select: { classId: true } } },
   });
 
   if (!parent) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+  }
+
+  // enrollment 확인
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: parent.channel.classId } },
+  });
+
+  if (!enrollment && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
   const replies = await prisma.message.findMany({

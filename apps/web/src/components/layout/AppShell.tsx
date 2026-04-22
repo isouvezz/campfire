@@ -87,7 +87,7 @@ export function AppShell() {
   useEffect(() => {
     if (!selectedClassId) return;
     fetch(`/api/v1/classes/${selectedClassId}/channels`)
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then((json: { data: ChannelDto[] }) => {
         setChannels(json.data);
         // 클래스 전환 시 항상 첫 채널 선택
@@ -131,21 +131,24 @@ export function AppShell() {
   const handleCreateChannel = useCallback(async (name: string, type: string) => {
     if (!selectedClassId || creatingRef.current) return;
     creatingRef.current = true;
-    const res = await fetch(`/api/v1/classes/${selectedClassId}/channels`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, type }),
-    });
-    if (res.ok) {
-      const json = await res.json() as { data: ChannelDto };
-      setChannels((prev) => [...prev, json.data]);
-      handleChannelSelect(json.data);
-      toast(`#${name} 채널이 생성되었습니다`, 'success');
-    } else {
-      const err = await res.json() as { error?: { message?: string } };
-      toast(err.error?.message ?? '채널 생성 실패', 'error');
+    try {
+      const res = await fetch(`/api/v1/classes/${selectedClassId}/channels`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, type }),
+      });
+      if (res.ok) {
+        const json = await res.json() as { data: ChannelDto };
+        setChannels((prev) => [...prev, json.data]);
+        handleChannelSelect(json.data);
+        toast(`#${name} 채널이 생성되었습니다`, 'success');
+      } else {
+        const err = await res.json() as { error?: { message?: string } };
+        toast(err.error?.message ?? '채널 생성 실패', 'error');
+      }
+    } finally {
+      creatingRef.current = false;
     }
-    creatingRef.current = false;
   }, [selectedClassId, handleChannelSelect, toast]);
 
   const handleDeleteChannel = useCallback(async (channelId: string) => {

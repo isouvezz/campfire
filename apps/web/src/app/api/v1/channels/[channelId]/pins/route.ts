@@ -10,6 +10,24 @@ export async function GET(_req: Request, { params }: { params: Promise<{ channel
 
   const { channelId } = await params;
 
+  // enrollment 확인
+  const channel = await prisma.channel.findUnique({
+    where: { id: channelId },
+    select: { classId: true },
+  });
+
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+  });
+
+  if (!enrollment && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
   const pins = await prisma.message.findMany({
     where: { channelId, deletedAt: null, pinnedAt: { not: null } },
     orderBy: { pinnedAt: 'desc' },

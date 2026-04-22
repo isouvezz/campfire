@@ -60,7 +60,7 @@ export function Sidebar({
   const [newChannelName, setNewChannelName] = useState('');
   const [newChannelType, setNewChannelType] = useState('TEXT');
 
-  const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR' || userRole === 'USER';
+  const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
 
   // DM 목록 로드 + 30초 간격 갱신
   useEffect(() => {

@@ -22,7 +22,7 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       onDisconnected={onLeave}
       data-lk-theme="default"
       audio={true}
-      video={true}
+      video={false}
       className="h-full"
     >
       <VideoConference />

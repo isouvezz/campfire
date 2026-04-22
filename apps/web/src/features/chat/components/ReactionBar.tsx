@@ -7,12 +7,6 @@ interface ReactionBarProps {
   messageId: string;
 }
 
-// 소켓에서 reaction:updated 이벤트를 수신할 때 이 함수를 호출
-// (ChatPanel 또는 useMessages에서 window event로 전파)
-export function emitReactionUpdate(messageId: string) {
-  window.dispatchEvent(new CustomEvent('reaction-updated', { detail: { messageId } }));
-}
-
 export function ReactionBar({ messageId }: ReactionBarProps) {
   const [reactions, setReactions] = useState<ReactionGroup[]>([]);
 

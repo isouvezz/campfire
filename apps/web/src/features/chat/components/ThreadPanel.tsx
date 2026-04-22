@@ -18,21 +18,32 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // 스레드 로드
+  const cancelledRef = useRef(false);
+
   const fetchReplies = useCallback(async () => {
-    setIsLoading(true);
-    const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=100`);
-    if (res.ok) {
-      const json = await res.json() as { data: MessageDto[] };
-      setReplies(json.data);
+    try {
+      setIsLoading(true);
+      const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=100`);
+      if (cancelledRef.current) return;
+      if (res.ok) {
+        const json = await res.json() as { data: MessageDto[] };
+        if (!cancelledRef.current) setReplies(json.data);
+      }
+    } catch {
+      // network error — non-critical for polling
+    } finally {
+      if (!cancelledRef.current) setIsLoading(false);
     }
-    setIsLoading(false);
   }, [parentMessage.id]);
 
   useEffect(() => {
+    cancelledRef.current = false;
     fetchReplies();
-    // 3초 간격 폴링 (다른 사용자 답글 실시간 반영)
     const interval = setInterval(fetchReplies, 3000);
-    return () => clearInterval(interval);
+    return () => {
+      cancelledRef.current = true;
+      clearInterval(interval);
+    };
   }, [fetchReplies]);
 
   useEffect(() => {

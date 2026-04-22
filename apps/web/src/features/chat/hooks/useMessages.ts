@@ -205,7 +205,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === tempId
-                  ? { ...m, id: confirmedId, userName: m.userName === '나' ? m.userName : m.userName }
+                  ? { ...m, id: confirmedId }
                   : m,
               ),
             );
