@@ -1,3 +1,6 @@
+# 로컬 개발 인프라 전용. 앱 서버(web, api)는 별도 프로세스로 실행:
+#   pnpm --filter @campfire/web dev   → localhost:3000
+#   pnpm --filter @campfire/api dev   → localhost:3001
 version: '3.9'
 
 services:

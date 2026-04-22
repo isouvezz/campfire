@@ -61,6 +61,29 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #3 [2026-04-22] LiveKit 화상 통합 승인 요청
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (Phase 1 Week 3 화상 통합)
+**Related**: ROADMAP Phase 1 Week 3, ADR-004
+
+### Context
+LiveKit 기반 화상 통합을 구현했습니다. Tier 1 영역(livekit)에 해당합니다.
+
+### The Question
+다음 구현을 승인해 주세요:
+1. `apps/web/src/app/api/livekit/token/route.ts` — LiveKit 토큰 발급 (enrollment 검증, 역할별 권한)
+2. `apps/web/src/features/video/` — 화상 UI (VideoRoom, VideoPanel, useLiveKit)
+3. 탭 전환 시 화상 연결 유지 (display:hidden 방식)
+
+### Implementation Summary
+- POST /api/livekit/token: enrollment 확인 → AccessToken 발급 (강사: 화면공유 가능, 학생: 카메라/마이크만)
+- LiveKit React SDK (@livekit/components-react) 기반 VideoConference 컴포넌트
+- 화상 탭 → 채팅 탭 전환 시 LiveKit 연결 유지 (DOM hidden, 연결 끊지 않음)
+- Docker Compose에 LiveKit 서버 이미 포함 (devkey/secret)
+
+---
+
 ## #2 [2026-04-22] NextAuth 인증 로직 승인 요청
 **Status**: 🟢 Resolved
 **Tags**: [REVIEW-GATE]
