@@ -90,18 +90,22 @@ model Channel {
 }
 
 model Message {
-  id        String   @id @default(uuid())
-  channelId String   @map("channel_id")
-  userId    String   @map("user_id")
+  id        String    @id @default(uuid())
+  channelId String    @map("channel_id")
+  userId    String    @map("user_id")
+  threadId  String?   @map("thread_id")
   content   String    @db.VarChar(2000)
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
-  channel Channel @relation(fields: [channelId], references: [id])
-  user    User    @relation(fields: [userId], references: [id])
+  channel  Channel  @relation(fields: [channelId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+  parent   Message? @relation("ThreadReplies", fields: [threadId], references: [id])
+  replies  Message[] @relation("ThreadReplies")
 
   @@index([channelId, createdAt(sort: Desc)])
+  @@index([threadId, createdAt])
   @@map("messages")
 }
 

@@ -32,11 +32,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
   }
 
   const messages = await prisma.message.findMany({
-    where: { channelId, deletedAt: null },
+    where: { channelId, deletedAt: null, threadId: null },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    include: { user: { select: { id: true, name: true } } },
+    include: {
+      user: { select: { id: true, name: true } },
+      _count: { select: { replies: { where: { deletedAt: null } } } },
+    },
   });
 
   const hasMore = messages.length > limit;
@@ -50,6 +53,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
     content: m.content,
     createdAt: m.createdAt.toISOString(),
     updatedAt: m.updatedAt.toISOString(),
+    replyCount: m._count.replies,
   }));
 
   return NextResponse.json({

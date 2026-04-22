@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 
@@ -12,6 +12,7 @@ interface MessageListProps {
   currentUserRole: string;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
+  onOpenThread?: (message: MessageDto) => void;
 }
 
 function formatTime(iso: string): string {
@@ -25,12 +26,14 @@ function MessageItem({
   currentUserRole,
   onEdit,
   onDelete,
+  onOpenThread,
 }: {
   msg: MessageDto;
   currentUserId: string;
   currentUserRole: string;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
+  onOpenThread?: (message: MessageDto) => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -89,6 +92,13 @@ function MessageItem({
               <Trash2 size={14} />
             </button>
           )}
+          <button
+            onClick={() => onOpenThread?.(msg)}
+            className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white"
+            title="스레드"
+          >
+            <MessageSquare size={14} />
+          </button>
         </div>
       )}
 
@@ -123,11 +133,21 @@ function MessageItem({
       ) : (
         <MarkdownContent content={msg.content} />
       )}
+
+      {/* 답글 수 표시 */}
+      {(msg.replyCount ?? 0) > 0 && (
+        <button
+          onClick={() => onOpenThread?.(msg)}
+          className="mt-0.5 text-xs text-blue-400 hover:underline"
+        >
+          {msg.replyCount}개의 답글
+        </button>
+      )}
     </div>
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread }: MessageListProps) {
   if (isLoading && messages.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center text-zinc-500">
@@ -154,6 +174,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
           currentUserRole={currentUserRole}
           onEdit={onEdit}
           onDelete={onDelete}
+          onOpenThread={onOpenThread}
         />
       ))}
     </div>

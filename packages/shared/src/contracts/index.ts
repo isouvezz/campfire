@@ -27,11 +27,13 @@ export interface ChannelDto {
 export interface MessageDto {
   id: string;
   channelId: string;
+  threadId?: string | null;
   userId: string;
   userName: string;
   content: string;
   createdAt: string;
   updatedAt: string;
+  replyCount?: number;
 }
 
 export interface ClassDto {

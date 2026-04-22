@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
+import { ThreadPanel } from './ThreadPanel';
 import { useMessages } from '../hooks/useMessages';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import type { Socket } from 'socket.io-client';
+import type { MessageDto } from '@campfire/shared';
 
 interface ChatPanelProps {
   channelId: string | null;
@@ -19,11 +21,11 @@ export function ChatPanel({ channelId, channelName, socket, onMarkAsRead }: Chat
   const { data: session } = useSession();
   const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
+  const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
 
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
 
-  // 최신 메시지가 있으면 읽음 처리
   useEffect(() => {
     if (channelId && messages.length > 0 && onMarkAsRead) {
       const latest = messages[0];
@@ -33,31 +35,51 @@ export function ChatPanel({ channelId, channelName, socket, onMarkAsRead }: Chat
     }
   }, [channelId, messages, onMarkAsRead]);
 
+  // 채널 변경 시 스레드 패널 닫기
+  useEffect(() => {
+    setThreadMessage(null);
+  }, [channelId]);
+
+  const handleOpenThread = useCallback((msg: MessageDto) => {
+    setThreadMessage(msg);
+  }, []);
+
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center border-b border-zinc-800 px-4 py-2">
-        <span className="text-sm font-medium text-zinc-300">
-          {channelName ? `# ${channelName}` : '채널을 선택하세요'}
-        </span>
+    <div className="flex h-full">
+      {/* 메인 채팅 영역 */}
+      <div className="flex flex-1 flex-col">
+        <div className="flex items-center border-b border-zinc-800 px-4 py-2">
+          <span className="text-sm font-medium text-zinc-300">
+            {channelName ? `# ${channelName}` : '채널을 선택하세요'}
+          </span>
+        </div>
+
+        <MessageList
+          messages={messages}
+          isLoading={isLoading}
+          currentUserId={userId}
+          currentUserRole={userRole}
+          onEdit={editMessage}
+          onDelete={deleteMessage}
+          onOpenThread={handleOpenThread}
+        />
+
+        <div className="h-5 px-4">
+          {typingText && (
+            <span className="text-xs text-zinc-500">{typingText}</span>
+          )}
+        </div>
+
+        <ChatInput onSend={sendMessage} onTyping={emitTyping} disabled={!channelId} />
       </div>
 
-      <MessageList
-        messages={messages}
-        isLoading={isLoading}
-        currentUserId={userId}
-        currentUserRole={userRole}
-        onEdit={editMessage}
-        onDelete={deleteMessage}
-      />
-
-      {/* 타이핑 인디케이터 */}
-      <div className="h-5 px-4">
-        {typingText && (
-          <span className="text-xs text-zinc-500">{typingText}</span>
-        )}
-      </div>
-
-      <ChatInput onSend={sendMessage} onTyping={emitTyping} disabled={!channelId} />
+      {/* 스레드 패널 (우측 사이드) */}
+      {threadMessage && (
+        <ThreadPanel
+          parentMessage={threadMessage}
+          onClose={() => setThreadMessage(null)}
+        />
+      )}
     </div>
   );
 }
