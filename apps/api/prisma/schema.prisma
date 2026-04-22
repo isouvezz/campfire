@@ -1,0 +1,103 @@
+// Campfire — Phase 1 초기 스키마
+// Review Gate 영역: 변경 시 프로젝트 오너 승인 필요
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────
+
+enum GlobalRole {
+  ADMIN
+  USER
+}
+
+enum ClassRole {
+  INSTRUCTOR
+  TA
+  STUDENT
+}
+
+enum ChannelType {
+  TEXT
+  ANNOUNCEMENT
+}
+
+// ─── Models ──────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  globalRole   GlobalRole @default(USER) @map("global_role")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  enrollments Enrollment[]
+  messages    Message[]
+
+  @@map("users")
+}
+
+model Class {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  enrollments Enrollment[]
+  channels    Channel[]
+
+  @@map("classes")
+}
+
+model Enrollment {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  classId    String    @map("class_id")
+  role       ClassRole @default(STUDENT)
+  enrolledAt DateTime  @default(now()) @map("enrolled_at")
+
+  user  User  @relation(fields: [userId], references: [id])
+  class Class @relation(fields: [classId], references: [id])
+
+  @@unique([userId, classId])
+  @@index([classId])
+  @@map("enrollments")
+}
+
+model Channel {
+  id        String      @id @default(uuid())
+  classId   String      @map("class_id")
+  name      String
+  type      ChannelType @default(TEXT)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  class    Class     @relation(fields: [classId], references: [id])
+  messages Message[]
+
+  @@index([classId])
+  @@map("channels")
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  channelId String   @map("channel_id")
+  userId    String   @map("user_id")
+  content   String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  channel Channel @relation(fields: [channelId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([channelId, createdAt(sort: Desc)])
+  @@map("messages")
+}
