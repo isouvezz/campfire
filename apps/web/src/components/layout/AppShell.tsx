@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Menu, Search } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TabBar, type TabId } from './TabBar';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
@@ -16,11 +17,13 @@ export function AppShell() {
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
+  const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
   const { socket } = useSocket();
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  // Ctrl+K 검색 단축키
+  // Ctrl+K 검색
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -52,8 +55,9 @@ export function AppShell() {
       .then((r) => r.json())
       .then((json: { data: ChannelDto[] }) => {
         setChannels(json.data);
-        if (json.data.length > 0) {
+        if (json.data.length > 0 && !selectedChannel) {
           setSelectedChannel(json.data[0]!);
+          setSelectedChannelName(json.data[0]!.name);
         }
       })
       .catch(() => {});
@@ -62,10 +66,22 @@ export function AppShell() {
   const handleClassSelect = useCallback((classId: string) => {
     setSelectedClassId(classId);
     setSelectedChannel(null);
+    setSelectedChannelName(null);
+    setIsSidebarOpen(false);
   }, []);
 
   const handleChannelSelect = useCallback((channel: ChannelDto) => {
     setSelectedChannel(channel);
+    setSelectedChannelName(channel.name);
+    setActiveTab('chat');
+    setIsSidebarOpen(false);
+  }, []);
+
+  const handleDmSelect = useCallback((channelId: string, userName: string) => {
+    setSelectedChannel({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '' });
+    setSelectedChannelName(userName);
+    setActiveTab('chat');
+    setIsSidebarOpen(false);
   }, []);
 
   return (
@@ -78,22 +94,34 @@ export function AppShell() {
         unreadCounts={unreadCounts}
         onClassSelect={handleClassSelect}
         onChannelSelect={handleChannelSelect}
+        onDmSelect={handleDmSelect}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
       />
 
-      <div className="flex flex-1 flex-col">
-        <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+      <div className="flex flex-1 flex-col min-w-0">
+        {/* 모바일 헤더 */}
+        <div className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-900 px-3 py-2 md:hidden">
+          <button onClick={() => setIsSidebarOpen(true)} className="rounded p-1 text-zinc-400 hover:text-white">
+            <Menu size={20} />
+          </button>
+          <span className="flex-1 truncate text-sm font-medium text-zinc-300">
+            {selectedChannelName ? `# ${selectedChannelName}` : 'Campfire'}
+          </span>
+          <button onClick={() => setIsSearchOpen(true)} className="rounded p-1 text-zinc-400 hover:text-white">
+            <Search size={18} />
+          </button>
+        </div>
+
+        <div className="hidden md:block">
+          <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+        </div>
 
         <main className="flex-1 overflow-hidden">
-          {/*
-            화상 연결 유지 정책:
-            - VideoPanel은 항상 마운트 (display:none으로 숨김)
-            - 탭 전환 시 LiveKit 연결이 끊기지 않음
-            - ChatPanel은 채팅 탭에서만 표시
-          */}
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
-              channelName={selectedChannel?.name ?? null}
+              channelName={selectedChannelName}
               classId={selectedClassId}
               socket={socket}
               onMarkAsRead={markAsRead}
@@ -103,6 +131,11 @@ export function AppShell() {
             <VideoPanel classId={selectedClassId} />
           </div>
         </main>
+
+        {/* 모바일 하단 탭 바 */}
+        <div className="md:hidden">
+          <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+        </div>
       </div>
 
       <SearchModal
