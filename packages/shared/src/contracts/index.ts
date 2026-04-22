@@ -20,7 +20,7 @@ export interface ChannelDto {
   id: string;
   classId: string;
   name: string;
-  type: 'TEXT' | 'ANNOUNCEMENT' | 'DM';
+  type: 'TEXT' | 'ANNOUNCEMENT' | 'DM' | 'VOICE';
   createdAt: string;
 }
 
@@ -45,6 +45,7 @@ export interface MessageDto {
   threadId?: string | null;
   userId: string;
   userName: string;
+  isBot?: boolean;
   content: string;
   createdAt: string;
   updatedAt: string;

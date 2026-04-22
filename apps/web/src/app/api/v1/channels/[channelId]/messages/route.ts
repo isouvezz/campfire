@@ -37,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     include: {
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, globalRole: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
       _count: { select: { replies: { where: { deletedAt: null } } } },
     },
@@ -51,6 +51,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
     channelId: m.channelId,
     userId: m.user.id,
     userName: m.user.name,
+    isBot: m.user.globalRole === 'BOT',
     content: m.content,
     createdAt: m.createdAt.toISOString(),
     updatedAt: m.updatedAt.toISOString(),
@@ -120,7 +121,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ channel
       } : {}),
     },
     include: {
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, globalRole: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
     },
   });

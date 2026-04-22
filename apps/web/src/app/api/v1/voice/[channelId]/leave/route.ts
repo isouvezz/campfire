@@ -1,0 +1,18 @@
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+export async function POST(_req: Request, { params }: { params: Promise<{ channelId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { channelId } = await params;
+
+  await prisma.voiceParticipant.deleteMany({
+    where: { channelId, userId: session.user.id },
+  });
+
+  return NextResponse.json({ data: { ok: true } });
+}

@@ -10,6 +10,10 @@ import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
+import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
+import { VoiceMiniPlayer } from '@/features/voice/components/VoiceMiniPlayer';
+import { VideoPiP } from '@/features/video/components/VideoPiP';
+import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
@@ -26,8 +30,31 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline } = usePresence(socket);
+  const voice = useVoiceChannel();
+  const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // 브라우저 알림 권한 요청
+  useEffect(() => {
+    import('@/lib/browser-notification').then((m) => m.requestNotificationPermission());
+  }, []);
+
+  // 소켓 메시지 수신 시 브라우저 알림
+  useEffect(() => {
+    if (!socket) return;
+    function handleNotification(payload: { userName: string; content: string; channelId: string }) {
+      import('@/lib/browser-notification').then((m) => {
+        m.showBrowserNotification(
+          `${payload.userName}`,
+          payload.content.substring(0, 100),
+          () => { window.focus(); },
+        );
+      });
+    }
+    socket.on('chat:message:received', handleNotification);
+    return () => { socket.off('chat:message:received', handleNotification); };
+  }, [socket]);
 
   // Ctrl+K 검색
   useEffect(() => {
@@ -65,6 +92,9 @@ export function AppShell() {
           setSelectedChannel(json.data[0]!);
           setSelectedChannelName(json.data[0]!.name);
         }
+        // 보이스 채널 참여자 폴링
+        const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
+        if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
       })
       .catch(() => {});
   }, [selectedClassId]);
@@ -140,6 +170,9 @@ export function AppShell() {
         onDmSelect={handleDmSelect}
         onCreateChannel={handleCreateChannel}
         onDeleteChannel={handleDeleteChannel}
+        onVoiceJoin={voice.join}
+        voiceActiveChannelId={voice.activeChannelId}
+        voiceParticipants={voice.participants}
         userRole={userRole}
         isOnline={isOnline}
         isOpen={isSidebarOpen}
@@ -171,7 +204,7 @@ export function AppShell() {
           </div>
         )}
 
-        <main className="flex-1 overflow-hidden">
+        <main id="main-content" className="flex-1 overflow-hidden" role="main">
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
@@ -193,9 +226,36 @@ export function AppShell() {
             />
           </div>
           <div className={activeTab === 'video' ? 'h-full' : 'hidden'}>
-            <VideoPanel classId={selectedClassId} />
+            <VideoPanel
+              classId={selectedClassId}
+              connection={livekit.connection}
+              isConnecting={livekit.isConnecting}
+              error={livekit.error}
+              onConnect={livekit.connect}
+              onDisconnect={livekit.disconnect}
+            />
           </div>
         </main>
+
+        {/* PiP 화상 위젯 — 화상 참여 중 + 다른 탭에 있을 때 */}
+        {livekit.connection && activeTab !== 'video' && (
+          <VideoPiP
+            token={livekit.connection.token}
+            serverUrl={livekit.connection.livekitUrl}
+            onMaximize={() => setActiveTab('video')}
+            onClose={livekit.disconnect}
+          />
+        )}
+
+        {/* 보이스 미니 플레이어 */}
+        {voice.connection && (
+          <VoiceMiniPlayer
+            token={voice.connection.token}
+            serverUrl={voice.connection.livekitUrl}
+            channelName={voice.connection.channelName}
+            onLeave={voice.leave}
+          />
+        )}
 
         {/* 모바일 하단 탭 바 */}
         <div className="md:hidden">

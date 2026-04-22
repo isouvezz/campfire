@@ -115,7 +115,9 @@ export function UserProfilePopup({
           )}
 
           <div className="mt-3 border-t border-zinc-800 pt-3">
-            {isSelf ? (
+            {userRole === 'BOT' ? (
+              <div className="text-center text-xs text-zinc-500">이 사용자는 봇입니다</div>
+            ) : isSelf ? (
               /* 본인: 프로필 설정 */
               <button
                 onClick={() => setShowSettings(true)}

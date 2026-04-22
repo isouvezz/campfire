@@ -40,6 +40,19 @@ async function main() {
     },
   });
 
+  // 봇 계정
+  const notificationBot = await prisma.user.upsert({
+    where: { email: 'bot-notification@campfire.internal' },
+    update: {},
+    create: {
+      email: 'bot-notification@campfire.internal',
+      name: '알림봇',
+      passwordHash: 'bot-no-login',
+      globalRole: GlobalRole.BOT,
+      apiKey: 'bot-api-key-notification-v1',
+    },
+  });
+
   // 클래스 생성
   const frontendClass = await prisma.class.upsert({
     where: { id: 'cls-frontend-7' },
