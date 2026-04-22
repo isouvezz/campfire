@@ -5,12 +5,12 @@ import { auth } from '@/lib/auth';
 export async function GET() {
   const session = await auth();
   if (!session?.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
   }
 
   const secret = process.env['AUTH_SECRET'];
   if (!secret) {
-    return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+    return NextResponse.json({ error: { code: 'SERVER_ERROR', message: 'Server misconfigured' } }, { status: 500 });
   }
 
   const token = jwt.sign(
