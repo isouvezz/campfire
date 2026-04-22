@@ -29,7 +29,25 @@
 
 ---
 
-## 2026-04-23
+## 2026-04-23 (Session 2 — Deep Audit)
+
+### Completed
+- R18~R19 심층 감사 (DM, 검색, 화상, 보이스, 관리자, 프로필 전영역)
+- **보안**: 6개 API에 enrollment 인가 추가 (pin, reactions, thread GET, pins, attendance GET/join)
+- **안정성**: useVoiceChannel 전면 재작성 (stale closure 제거, ref 기반 double-click guard, auto-leave-before-join, try/finally)
+- **에러 핸들링**: withErrorHandler 유틸 + 전체 29개 API 라우트 적용 (Prisma 에러 노출 방지)
+- **코드 정리**: dead code 제거 (emitReactionUpdate, VideoRoom hidden mode), no-op ternary 수정, ThreadPanel 비동기 폴링 cancelled flag
+- **관리자 패널**: channelCount 통계 표시, 데이터 로더 에러 핸들링
+- 총 31개 이슈 발견 + 수정 (0 미해결)
+
+### Code Stats
+- typecheck + lint + test: 11/11 pass
+- API regression: all routes 401/403 as expected
+- 3 commits pushed: 5eb21ad, 28d4d1e, 49472d0
+
+---
+
+## 2026-04-23 (Session 1)
 
 ### Completed
 - Phase 2 남은 전체 구현 (2.4 봇, 2.5 보이스, 2.6 화상, 2.8 플랫폼, 2.9 품질)
