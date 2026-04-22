@@ -37,6 +37,18 @@ export function useSocket(): UseSocketResult {
 
         s.on('connect', () => {
           setIsConnected(true);
+
+          // DM 채널에 자동 join (알림 수신을 위해)
+          fetch('/api/v1/dm')
+            .then((r) => r.ok ? r.json() : null)
+            .then((json) => {
+              if (json?.data) {
+                for (const dm of json.data as { channelId: string }[]) {
+                  s.emit('chat:channel:join', dm.channelId);
+                }
+              }
+            })
+            .catch(() => {});
         });
 
         s.on('disconnect', () => {

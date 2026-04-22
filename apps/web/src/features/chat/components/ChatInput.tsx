@@ -159,6 +159,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           value={value}
           onChange={(e) => { setValue(e.target.value); onTyping?.(); checkMention(e.target.value); }}
           onKeyDown={(e) => {
+            // 한글 IME 조합 중에는 무시 (이중 입력 방지)
+            if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               const form = e.currentTarget.closest('form');
