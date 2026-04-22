@@ -61,6 +61,31 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #2 [2026-04-22] NextAuth 인증 로직 승인 요청
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (Phase 1 Week 1 인증 구현)
+**Related**: ROADMAP Phase 1 Week 1, `apps/web/src/lib/auth.ts`, `apps/web/src/middleware.ts`
+
+### Context
+NextAuth v5 (Auth.js beta) 기반 Credentials 인증을 구현했습니다. Tier 1 영역(auth 로직)에 해당합니다.
+
+### The Question
+다음 인증 구현을 승인해 주세요:
+1. `apps/web/src/lib/auth.ts` — Credentials provider, JWT 콜백, 세션 콜백, authorized 콜백
+2. `apps/web/src/middleware.ts` — 미인증 시 /login 리다이렉트
+3. `apps/web/src/app/api/auth/[...nextauth]/route.ts` — NextAuth API 라우트
+4. `prisma/seed.ts` — 테스트 계정 시딩 (admin/instructor/student, 비밀번호: password123)
+
+### Implementation Summary
+- 이메일+비밀번호 Credentials 인증 (ADR-002 기반)
+- JWT 전략, httpOnly 쿠키
+- 미인증 → /login 리다이렉트 (middleware)
+- 로그인된 상태에서 /login → / 리다이렉트
+- 세션에 id, role 포함
+
+---
+
 ## #1 [2026-04-22] Prisma 초기 스키마 및 CI/CD 승인 요청
 **Status**: 🟢 Resolved
 **Tags**: [REVIEW-GATE]
