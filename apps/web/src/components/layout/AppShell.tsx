@@ -11,8 +11,7 @@ import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
-import { VoiceMiniPlayer } from '@/features/voice/components/VoiceMiniPlayer';
-// VideoPiP는 VideoRoom 내부에서 mode='pip'로 렌더링
+import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
@@ -205,7 +204,19 @@ export function AppShell() {
         )}
 
         <main id="main-content" className="flex-1 overflow-hidden" role="main">
-          <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
+          {/* 보이스 룸 — 참여 중이면 메인 영역에 표시 */}
+          {voice.connection && (
+            <div className="h-full">
+              <VoiceRoom
+                token={voice.connection.token}
+                serverUrl={voice.connection.livekitUrl}
+                channelName={voice.connection.channelName}
+                onLeave={voice.leave}
+              />
+            </div>
+          )}
+
+          <div className={activeTab === 'chat' && !voice.connection ? 'h-full' : 'hidden'}>
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannelName}
@@ -239,16 +250,6 @@ export function AppShell() {
             />
           </div>
         </main>
-
-        {/* 보이스 미니 플레이어 */}
-        {voice.connection && (
-          <VoiceMiniPlayer
-            token={voice.connection.token}
-            serverUrl={voice.connection.livekitUrl}
-            channelName={voice.connection.channelName}
-            onLeave={voice.leave}
-          />
-        )}
 
         {/* 모바일 하단 탭 바 */}
         <div className="md:hidden">
