@@ -62,7 +62,9 @@ export const MarkdownContent = memo(function MarkdownContent({ content }: Markdo
             );
           },
           p({ children }) {
-            return <p className="leading-relaxed">{children}</p>;
+            // @멘션 하이라이트
+            const highlighted = highlightMentions(children);
+            return <p className="leading-relaxed">{highlighted}</p>;
           },
           ul({ children }) {
             return <ul className="ml-4 list-disc">{children}</ul>;
@@ -87,3 +89,25 @@ export const MarkdownContent = memo(function MarkdownContent({ content }: Markdo
 
   return <div className="prose-sm max-w-none text-sm text-zinc-300">{rendered}</div>;
 });
+
+function highlightMentions(children: React.ReactNode): React.ReactNode {
+  if (typeof children === 'string') {
+    const parts = children.split(/(@\S+)/g);
+    if (parts.length === 1) return children;
+    return parts.map((part, i) =>
+      part.startsWith('@') ? (
+        <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">
+          {part}
+        </span>
+      ) : (
+        part
+      ),
+    );
+  }
+  if (Array.isArray(children)) {
+    return children.map((child, i) =>
+      typeof child === 'string' ? <span key={i}>{highlightMentions(child)}</span> : child,
+    );
+  }
+  return children;
+}

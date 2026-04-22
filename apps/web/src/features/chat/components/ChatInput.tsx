@@ -2,11 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { Paperclip, Send, X } from 'lucide-react';
+import { MentionPopup } from './MentionPopup';
 
 interface ChatInputProps {
   onSend: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
   onTyping?: () => void;
   disabled?: boolean;
+  classId?: string | null;
 }
 
 interface PendingFile {
@@ -16,10 +18,11 @@ interface PendingFile {
   result?: { fileName: string; fileSize: number; mimeType: string; url: string };
 }
 
-export function ChatInput({ onSend, onTyping, disabled }: ChatInputProps) {
+export function ChatInput({ onSend, onTyping, disabled, classId }: ChatInputProps) {
   const [value, setValue] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [files, setFiles] = useState<PendingFile[]>([]);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function uploadFile(file: File): Promise<PendingFile['result']> {
@@ -75,14 +78,45 @@ export function ChatInput({ onSend, onTyping, disabled }: ChatInputProps) {
   }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setValue(e.target.value);
+    const newValue = e.target.value;
+    setValue(newValue);
     onTyping?.();
+
+    // @ 멘션 감지
+    const lastAt = newValue.lastIndexOf('@');
+    if (lastAt >= 0) {
+      const afterAt = newValue.slice(lastAt + 1);
+      // @ 뒤에 공백이 없으면 검색 중
+      if (!afterAt.includes(' ')) {
+        setMentionQuery(afterAt);
+        return;
+      }
+    }
+    setMentionQuery(null);
   }
 
   const hasUploading = files.some((f) => f.uploading);
 
+  function handleMentionSelect(user: { id: string; name: string }) {
+    const lastAt = value.lastIndexOf('@');
+    if (lastAt >= 0) {
+      setValue(value.slice(0, lastAt) + `@${user.name} `);
+    }
+    setMentionQuery(null);
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="border-t border-zinc-800 p-4">
+    <form onSubmit={handleSubmit} className="relative border-t border-zinc-800 p-4">
+      {/* 멘션 자동완성 */}
+      {mentionQuery !== null && classId && (
+        <MentionPopup
+          query={mentionQuery}
+          classId={classId}
+          onSelect={handleMentionSelect}
+          onClose={() => setMentionQuery(null)}
+        />
+      )}
+
       {/* 파일 미리보기 */}
       {files.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">

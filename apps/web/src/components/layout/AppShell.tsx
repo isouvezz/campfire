@@ -80,6 +80,7 @@ export function AppShell() {
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannel?.name ?? null}
+              classId={selectedClassId}
               socket={socket}
               onMarkAsRead={markAsRead}
             />

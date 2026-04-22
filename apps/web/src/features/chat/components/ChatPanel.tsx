@@ -13,11 +13,12 @@ import type { MessageDto } from '@campfire/shared';
 interface ChatPanelProps {
   channelId: string | null;
   channelName: string | null;
+  classId: string | null;
   socket: Socket | null;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
 }
 
-export function ChatPanel({ channelId, channelName, socket, onMarkAsRead }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRead }: ChatPanelProps) {
   const { data: session } = useSession();
   const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
@@ -70,7 +71,7 @@ export function ChatPanel({ channelId, channelName, socket, onMarkAsRead }: Chat
           )}
         </div>
 
-        <ChatInput onSend={sendMessage} onTyping={emitTyping} disabled={!channelId} />
+        <ChatInput onSend={sendMessage} onTyping={emitTyping} disabled={!channelId} classId={classId} />
       </div>
 
       {/* 스레드 패널 (우측 사이드) */}
