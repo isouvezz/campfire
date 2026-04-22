@@ -1,53 +1,62 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
-import type { Socket } from 'socket.io-client';
-import { getSocket, disconnectSocket } from '@/lib/socket';
+import { useEffect, useRef, useState } from 'react';
+import { io, type Socket } from 'socket.io-client';
 
 interface UseSocketResult {
   socket: Socket | null;
   isConnected: boolean;
 }
 
+const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
 export function useSocket(): UseSocketResult {
-  const { data: session } = useSession();
-  const userId = session?.user?.id;
-  const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const initRef = useRef(false);
 
   useEffect(() => {
-    if (!userId) return;
+    // 한 번만 초기화
+    if (initRef.current) return;
+    initRef.current = true;
 
-    let cancelled = false;
-
+    // 토큰 획득 후 소켓 연결
     fetch('/api/socket-token')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('Not authenticated');
+        return r.json();
+      })
       .then((json: { token: string }) => {
-        if (cancelled) return;
-
-        const s = getSocket(json.token);
+        const s = io(API_URL, {
+          auth: { token: json.token },
+          reconnection: true,
+          reconnectionAttempts: 10,
+          reconnectionDelay: 1000,
+        });
 
         s.on('connect', () => {
-          if (!cancelled) setIsConnected(true);
+          setIsConnected(true);
         });
+
         s.on('disconnect', () => {
-          if (!cancelled) setIsConnected(false);
+          setIsConnected(false);
         });
 
-        if (!s.connected) s.connect();
-
+        socketRef.current = s;
         setSocket(s);
       })
-      .catch(console.error);
+      .catch(() => {
+        // 미인증 상태 — 소켓 연결하지 않음
+      });
 
     return () => {
-      cancelled = true;
-      disconnectSocket();
-      setSocket(null);
-      setIsConnected(false);
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
     };
-  }, [userId]); // userId는 안정적인 primitive
+  }, []);
 
   return { socket, isConnected };
 }
