@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
+import { Avatar } from '@/components/ui/Avatar';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 interface DmConversation {
@@ -160,28 +161,40 @@ export function Sidebar({
 
             {!dmCollapsed && (
               <ul className="mt-1 space-y-px">
-                {dmList.map((dm) => (
-                  <li key={dm.channelId}>
+                {dmList.map((dm) => {
+                  const dmUnread = unreadCounts.get(dm.channelId) ?? 0;
+                  const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
+                  return (
+                  <li key={dm.channelId} className="relative">
+                    {hasDmUnread && (
+                      <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
+                    )}
                     <button
                       onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
                       className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-colors ${
                         selectedChannelId === dm.channelId
                           ? 'bg-zinc-700/60 text-white'
-                          : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
+                          : hasDmUnread
+                            ? 'font-medium text-white hover:bg-zinc-800/60'
+                            : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
                       }`}
                     >
-                      <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-zinc-700 text-[10px] font-bold text-zinc-300">
-                        {dm.otherUser.name.charAt(0)}
-                      </div>
+                      <Avatar userId={dm.otherUser.id} name={dm.otherUser.name} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px]">{dm.otherUser.name}</div>
                         {dm.lastMessage && (
                           <div className="truncate text-[11px] text-zinc-600">{dm.lastMessage.content}</div>
                         )}
                       </div>
+                      {hasDmUnread && (
+                        <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[10px] font-bold text-white">
+                          {dmUnread > 99 ? '99+' : dmUnread}
+                        </span>
+                      )}
                     </button>
                   </li>
-                ))}
+                  );
+                })}
                 {dmList.length === 0 && (
                   <li className="px-2 py-1 text-[11px] text-zinc-600">DM 없음</li>
                 )}
@@ -200,14 +213,13 @@ export function Sidebar({
 function UserPanel() {
   const { data: session } = useSession();
   const userName = session?.user?.name ?? '사용자';
+  const userId = session?.user?.id ?? '';
 
   return (
     <div className="border-t border-zinc-800 p-3">
       <div className="flex items-center gap-2">
         <div className="relative">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-700 text-xs font-bold text-white">
-            {userName.charAt(0)}
-          </div>
+          <Avatar userId={userId} name={userName} size="sm" />
           {/* 온라인 표시 */}
           <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-zinc-900 bg-green-500" />
         </div>

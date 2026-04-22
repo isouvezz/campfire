@@ -1,12 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { MessageSquare, AtSign } from 'lucide-react';
+import { MessageSquare, AtSign, Settings } from 'lucide-react';
+import { Avatar } from './Avatar';
+import { getAvatarColor } from '@/lib/avatar-color';
 
 interface UserProfilePopupProps {
   userId: string;
   userName: string;
   userRole?: string;
+  currentUserId?: string;
   position?: { x: number; y: number };
   onClose: () => void;
   onSendDM: (userId: string) => void;
@@ -32,61 +35,96 @@ function roleColor(role?: string): string {
   }
 }
 
+// 아바타 색상에서 배너 그라데이션 생성
+function getBannerGradient(userId: string): string {
+  const color = getAvatarColor(userId);
+  // bg-xxx-600 → from-xxx-600 to-xxx-500 변환
+  const base = color.replace('bg-', '');
+  const from = base.replace('-600', '-700');
+  const to = base.replace('-600', '-500');
+  return `from-${from} to-${to}`;
+}
+
 export function UserProfilePopup({
   userId,
   userName,
   userRole,
+  currentUserId,
   position,
   onClose,
   onSendDM,
   onMention,
 }: UserProfilePopupProps) {
+  const isSelf = userId === currentUserId;
+  const gradient = getBannerGradient(userId);
+
   return (
     <>
       <div className="fixed inset-0 z-50" onClick={onClose} />
       <div
-        className="fixed z-50 w-72 rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl"
+        className="fixed z-50 w-72 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl"
         style={{
           left: position ? Math.min(position.x, window.innerWidth - 300) : '50%',
-          top: position ? Math.min(position.y, window.innerHeight - 250) : '50%',
+          top: position ? Math.min(position.y, window.innerHeight - 280) : '50%',
           ...(position ? {} : { transform: 'translate(-50%, -50%)' }),
         }}
       >
-        {/* 배너 */}
-        <div className="h-16 rounded-t-lg bg-gradient-to-r from-orange-600 to-orange-500" />
+        {/* 배너 — 유저별 다른 색상 */}
+        <div className={`h-[60px] bg-gradient-to-r ${gradient}`} />
 
         {/* 아바타 */}
         <div className="relative px-4">
-          <div className="absolute -top-8 flex h-16 w-16 items-center justify-center rounded-full border-4 border-zinc-900 bg-orange-700 text-xl font-bold text-white">
-            {userName.charAt(0)}
+          <div className="absolute -top-7">
+            <div className="rounded-full border-[3px] border-zinc-900">
+              <Avatar userId={userId} name={userName} size="lg" />
+            </div>
           </div>
         </div>
 
         {/* 정보 */}
-        <div className="px-4 pb-4 pt-10">
+        <div className="px-4 pb-4 pt-12">
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold text-white">{userName}</h3>
-            <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${roleColor(userRole)}`}>
-              {roleLabel(userRole)}
-            </span>
+            {userRole && (
+              <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${roleColor(userRole)}`}>
+                {roleLabel(userRole)}
+              </span>
+            )}
           </div>
 
+          {isSelf && (
+            <p className="mt-1 text-xs text-zinc-500">내 프로필</p>
+          )}
+
           <div className="mt-3 border-t border-zinc-800 pt-3">
-            <div className="flex gap-2">
+            {isSelf ? (
+              /* 본인: 프로필 설정 */
               <button
-                onClick={() => { onSendDM(userId); onClose(); }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-zinc-800 px-3 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+                onClick={() => { onClose(); /* TODO: open settings modal */ }}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md bg-zinc-800 px-3 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
               >
-                <MessageSquare size={14} />
-                <span>DM 보내기</span>
+                <Settings size={14} />
+                <span>프로필 설정</span>
               </button>
-              <button
-                onClick={() => { onMention(userName); onClose(); }}
-                className="flex items-center justify-center gap-1.5 rounded-md bg-zinc-800 px-3 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
-              >
-                <AtSign size={14} />
-              </button>
-            </div>
+            ) : (
+              /* 타인: DM + 멘션 */
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { onSendDM(userId); onClose(); }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-orange-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500"
+                >
+                  <MessageSquare size={14} />
+                  <span>DM 보내기</span>
+                </button>
+                <button
+                  onClick={() => { onMention(userName); onClose(); }}
+                  className="flex items-center justify-center rounded-md bg-zinc-800 px-3 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+                  title="멘션"
+                >
+                  <AtSign size={14} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -94,17 +132,18 @@ export function UserProfilePopup({
   );
 }
 
-// 유저 이름/아바타에 연결할 클릭 가능한 래퍼
+// 클릭 가능한 유저 래퍼
 interface ClickableUserProps {
   userId: string;
   userName: string;
   userRole?: string;
+  currentUserId?: string;
   children: React.ReactNode;
   onSendDM: (userId: string) => void;
   onMention: (userName: string) => void;
 }
 
-export function ClickableUser({ userId, userName, userRole, children, onSendDM, onMention }: ClickableUserProps) {
+export function ClickableUser({ userId, userName, userRole, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
   const [popup, setPopup] = useState<{ x: number; y: number } | null>(null);
 
   return (
@@ -120,6 +159,7 @@ export function ClickableUser({ userId, userName, userRole, children, onSendDM, 
           userId={userId}
           userName={userName}
           userRole={userRole}
+          currentUserId={currentUserId}
           position={popup}
           onClose={() => setPopup(null)}
           onSendDM={onSendDM}

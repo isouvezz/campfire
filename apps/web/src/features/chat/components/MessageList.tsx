@@ -8,6 +8,7 @@ import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
+import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
 
 interface MessageListProps {
@@ -137,10 +138,8 @@ function MessageItem({
       <div className="flex gap-3">
         <div className="w-10 flex-shrink-0">
           {isGroupStart ? (
-            <ClickableUser userId={msg.userId} userName={msg.userName || '나'} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-700 text-sm font-bold text-white">
-                {(msg.userName || '나').charAt(0)}
-              </div>
+            <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+              <Avatar userId={msg.userId} name={msg.userName || '나'} size="md" />
             </ClickableUser>
           ) : (
             <div className="flex h-full items-center justify-center">
@@ -152,7 +151,7 @@ function MessageItem({
         <div className="min-w-0 flex-1">
           {isGroupStart && (
             <div className="flex items-baseline gap-2">
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
                 <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
               </ClickableUser>
               <span className="text-[11px] text-zinc-600">{formatTime(msg.createdAt)}</span>
