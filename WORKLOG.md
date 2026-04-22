@@ -29,6 +29,32 @@
 
 ---
 
+## 2026-04-22 (Session 4)
+
+### Completed
+- NextAuth v5 (Auth.js) Credentials 인증 구현 (auth.ts, middleware, API route)
+- 로그인 페이지 (이메일+비밀번호)
+- 보호된 라우트 (미인증 → /login 리다이렉트)
+- SessionProvider로 클라이언트 세션 컨텍스트
+- 기본 레이아웃: Discord형 사이드바 + 채팅/화상/메타버스 탭 바
+- Prisma 스키마를 루트 `prisma/`로 이동, seed 스크립트 (admin/instructor/student 계정)
+- 전체 검증 통과: typecheck + lint + test (11/11)
+
+### Blocked
+- ESCALATION #2: NextAuth 인증 로직 Tier 1 승인 필요
+
+### Next
+- ESCALATION #2 승인 후 머지
+- Week 1 DoD: 로그인 → 클래스 목록 → 클래스 입장 → 화면 렌더링 E2E 확인
+- Week 2 Chat Core 진입
+
+### Notes
+- Next.js 15 + NextAuth v5 beta 사용 (Auth.js)
+- `@auth/core` 타입 참조 문제 → `.npmrc` hoist + 명시적 export로 해결
+- CONSTITUTION Review Gate를 Tier 1/2로 분리 반영 완료
+
+---
+
 ## 2026-04-22 (Session 3)
 
 ### Completed
