@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
+import { FileAttachment } from './FileAttachment';
 
 interface MessageListProps {
   messages: MessageDto[];
@@ -132,6 +133,15 @@ function MessageItem({
         </div>
       ) : (
         <MarkdownContent content={msg.content} />
+      )}
+
+      {/* 첨부파일 */}
+      {msg.attachments && msg.attachments.length > 0 && (
+        <div className="space-y-1">
+          {msg.attachments.map((att) => (
+            <FileAttachment key={att.id} attachment={att} />
+          ))}
+        </div>
       )}
 
       {/* 답글 수 표시 */}

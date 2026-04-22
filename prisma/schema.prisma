@@ -99,10 +99,11 @@ model Message {
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
-  channel  Channel  @relation(fields: [channelId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
-  parent   Message? @relation("ThreadReplies", fields: [threadId], references: [id])
-  replies  Message[] @relation("ThreadReplies")
+  channel     Channel      @relation(fields: [channelId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  parent      Message?     @relation("ThreadReplies", fields: [threadId], references: [id])
+  replies     Message[]    @relation("ThreadReplies")
+  attachments Attachment[]
 
   @@index([channelId, createdAt(sort: Desc)])
   @@index([threadId, createdAt])
@@ -121,4 +122,19 @@ model ChannelReadState {
 
   @@unique([userId, channelId])
   @@map("channel_read_states")
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  messageId String   @map("message_id")
+  fileName  String   @map("file_name")
+  fileSize  Int      @map("file_size")
+  mimeType  String   @map("mime_type")
+  url       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id])
+
+  @@index([messageId])
+  @@map("attachments")
 }

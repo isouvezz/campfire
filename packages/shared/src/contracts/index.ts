@@ -24,6 +24,14 @@ export interface ChannelDto {
   createdAt: string;
 }
 
+export interface AttachmentDto {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  url: string;
+}
+
 export interface MessageDto {
   id: string;
   channelId: string;
@@ -34,6 +42,7 @@ export interface MessageDto {
   createdAt: string;
   updatedAt: string;
   replyCount?: number;
+  attachments?: AttachmentDto[];
 }
 
 export interface ClassDto {
