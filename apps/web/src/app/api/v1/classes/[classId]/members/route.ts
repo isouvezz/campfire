@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
   const { classId } = await params;
 
   const enrollments = await prisma.enrollment.findMany({
-    where: { classId },
+    where: { classId }, take: 200,
     include: { user: { select: { id: true, name: true, email: true } } },
     orderBy: [{ role: 'asc' }, { enrolledAt: 'asc' }],
   });

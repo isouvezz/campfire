@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
   const { classId } = await params;
 
   const channels = await prisma.channel.findMany({
-    where: { classId },
+    where: { classId }, take: 50,
     select: { id: true },
   });
 

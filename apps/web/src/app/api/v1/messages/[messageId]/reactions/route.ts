@@ -52,7 +52,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ message
   const { messageId } = await params;
 
   const reactions = await prisma.reaction.findMany({
-    where: { messageId },
+    where: { messageId }, take: 100,
     select: { emoji: true, userId: true, user: { select: { name: true } } },
   });
 
