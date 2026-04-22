@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
 // 봇 메시지 전송 (API 키 인증)
-export async function POST(req: Request) {
+export const POST = withErrorHandler(async (req: Request) => {
   const apiKey = req.headers.get('x-api-key');
 
   if (!apiKey) {
@@ -56,4 +57,4 @@ export async function POST(req: Request) {
       createdAt: message.createdAt.toISOString(),
     },
   }, { status: 201 });
-}
+});

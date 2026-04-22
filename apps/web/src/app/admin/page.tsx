@@ -29,19 +29,28 @@ export default function AdminPage() {
   }, [session, isAdmin, router]);
 
   const loadStats = useCallback(async () => {
-    const res = await fetch('/api/v1/admin/stats');
-    if (res.ok) setStats((await res.json()).data);
-  }, []);
+    try {
+      const res = await fetch('/api/v1/admin/stats');
+      if (res.ok) setStats((await res.json()).data);
+      else toast('통계 로드 실패', 'error');
+    } catch { toast('통계 로드 실패', 'error'); }
+  }, [toast]);
 
   const loadClasses = useCallback(async () => {
-    const res = await fetch('/api/v1/admin/classes');
-    if (res.ok) setClasses((await res.json()).data);
-  }, []);
+    try {
+      const res = await fetch('/api/v1/admin/classes');
+      if (res.ok) setClasses((await res.json()).data);
+      else toast('클래스 목록 로드 실패', 'error');
+    } catch { toast('클래스 목록 로드 실패', 'error'); }
+  }, [toast]);
 
   const loadUsers = useCallback(async () => {
-    const res = await fetch('/api/v1/admin/users');
-    if (res.ok) setUsers((await res.json()).data);
-  }, []);
+    try {
+      const res = await fetch('/api/v1/admin/users');
+      if (res.ok) setUsers((await res.json()).data);
+      else toast('유저 목록 로드 실패', 'error');
+    } catch { toast('유저 목록 로드 실패', 'error'); }
+  }, [toast]);
 
   useEffect(() => { loadStats(); loadClasses(); loadUsers(); }, [loadStats, loadClasses, loadUsers]);
 
@@ -105,10 +114,11 @@ export default function AdminPage() {
           {activeSection === 'dashboard' && stats && (
             <div>
               <h2 className="mb-4 text-lg font-semibold">시스템 현황</h2>
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
                 {[
                   { label: '전체 유저', value: stats.userCount, icon: Users },
                   { label: '클래스', value: stats.classCount, icon: BookOpen },
+                  { label: '채널', value: stats.channelCount, icon: Hash },
                   { label: '전체 메시지', value: stats.messageCount, icon: MessageSquare },
                   { label: '오늘 메시지', value: stats.todayMessages, icon: MessageSquare },
                 ].map((stat) => {

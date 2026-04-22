@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
 // DM 목록 조회
-export async function GET() {
+export const GET = withErrorHandler(async () => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -44,10 +45,10 @@ export async function GET() {
   );
 
   return NextResponse.json({ data });
-}
+});
 
 // DM 채널 생성 (또는 기존 반환)
-export async function POST(req: NextRequest) {
+export const POST = withErrorHandler(async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -102,4 +103,4 @@ export async function POST(req: NextRequest) {
       otherUser: otherUser ?? { id: body.targetUserId, name: 'Unknown' },
     },
   }, { status: 201 });
-}
+});

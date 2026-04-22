@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
-export async function GET() {
+export const GET = withErrorHandler(async () => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -18,9 +19,9 @@ export async function GET() {
   }
 
   return NextResponse.json({ data: user });
-}
+});
 
-export async function PATCH(req: Request) {
+export const PATCH = withErrorHandler(async (req: Request) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -39,4 +40,4 @@ export async function PATCH(req: Request) {
   });
 
   return NextResponse.json({ data: updated });
-}
+});

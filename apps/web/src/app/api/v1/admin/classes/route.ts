@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
 function isAdmin(role?: string) { return role === 'ADMIN'; }
 
 // 전체 클래스 목록 (admin)
-export async function GET() {
+export const GET = withErrorHandler(async () => {
   const session = await auth();
   if (!session?.user || !isAdmin(session.user.role)) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
@@ -26,10 +27,10 @@ export async function GET() {
       createdAt: c.createdAt.toISOString(),
     })),
   });
-}
+});
 
 // 클래스 생성 (admin)
-export async function POST(req: Request) {
+export const POST = withErrorHandler(async (req: Request) => {
   const session = await auth();
   if (!session?.user || !isAdmin(session.user.role)) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
@@ -54,4 +55,4 @@ export async function POST(req: Request) {
   });
 
   return NextResponse.json({ data: { id: cls.id, name: cls.name } }, { status: 201 });
-}
+});

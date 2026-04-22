@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
-export async function POST(_req: Request, { params }: { params: Promise<{ channelId: string }> }) {
+export const POST = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -74,4 +75,4 @@ export async function POST(_req: Request, { params }: { params: Promise<{ channe
       channelName: channel.name,
     },
   });
-}
+});

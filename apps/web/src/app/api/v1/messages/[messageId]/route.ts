@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { EditMessageSchema } from '@campfire/shared';
+import { withErrorHandler } from '@/lib/api-error';
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ messageId: string }> }) {
+export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ messageId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -43,9 +44,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ messag
       updatedAt: updated.updatedAt.toISOString(),
     },
   });
-}
+});
 
-export async function DELETE(_req: Request, { params }: { params: Promise<{ messageId: string }> }) {
+export const DELETE = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ messageId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -70,4 +71,4 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ mess
   });
 
   return NextResponse.json({ data: { ok: true } });
-}
+});

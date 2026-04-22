@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
+import { withErrorHandler } from '@/lib/api-error';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 const UPLOAD_DIR = join(process.cwd(), 'public', 'uploads');
@@ -18,7 +19,7 @@ const ALLOWED_TYPES = new Set([
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ]);
 
-export async function POST(req: Request) {
+export const POST = withErrorHandler(async (req: Request) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -56,4 +57,4 @@ export async function POST(req: Request) {
       url,
     },
   }, { status: 201 });
-}
+});

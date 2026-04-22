@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { SendMessageSchema } from '@campfire/shared';
+import { withErrorHandler } from '@/lib/api-error';
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) {
+export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -68,9 +69,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
       },
     },
   });
-}
+});
 
-export async function POST(req: Request, { params }: { params: Promise<{ channelId: string }> }) {
+export const POST = withErrorHandler(async (req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -138,4 +139,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ channel
       attachments: message.attachments,
     },
   }, { status: 201 });
-}
+});

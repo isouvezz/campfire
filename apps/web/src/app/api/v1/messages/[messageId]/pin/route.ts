@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
 // 핀 토글
-export async function POST(_req: Request, { params }: { params: Promise<{ messageId: string }> }) {
+export const POST = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ messageId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -39,4 +40,4 @@ export async function POST(_req: Request, { params }: { params: Promise<{ messag
   return NextResponse.json({
     data: { action: isPinned ? 'unpinned' : 'pinned' },
   });
-}
+});

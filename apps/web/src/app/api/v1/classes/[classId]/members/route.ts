@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
 // 멤버 목록 조회
-export async function GET(_req: Request, { params }: { params: Promise<{ classId: string }> }) {
+export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -26,10 +27,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
   }));
 
   return NextResponse.json({ data });
-}
+});
 
 // 멤버 추가 (강사/어드민만)
-export async function POST(req: Request, { params }: { params: Promise<{ classId: string }> }) {
+export const POST = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -91,10 +92,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ classId
   return NextResponse.json({
     data: { userId: user.id, name: user.name, email: user.email, role },
   }, { status: 201 });
-}
+});
 
 // 멤버 제거 (강사/어드민만)
-export async function DELETE(req: Request, { params }: { params: Promise<{ classId: string }> }) {
+export const DELETE = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -135,4 +136,4 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ class
   });
 
   return NextResponse.json({ data: { ok: true } });
-}
+});

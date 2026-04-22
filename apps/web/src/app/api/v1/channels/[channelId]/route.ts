@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
 // 채널 삭제 (강사/어드민만)
-export async function DELETE(_req: Request, { params }: { params: Promise<{ channelId: string }> }) {
+export const DELETE = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -46,4 +47,4 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ chan
   ]);
 
   return NextResponse.json({ data: { ok: true } });
-}
+});

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
 
 function isAdmin(role?: string) { return role === 'ADMIN'; }
 
-export async function GET() {
+export const GET = withErrorHandler(async () => {
   const session = await auth();
   if (!session?.user || !isAdmin(session.user.role)) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
@@ -27,4 +28,4 @@ export async function GET() {
   return NextResponse.json({
     data: { userCount, classCount, messageCount, channelCount, todayMessages },
   });
-}
+});
