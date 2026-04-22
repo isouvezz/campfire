@@ -77,9 +77,7 @@ const nextAuth = NextAuth({
   },
 });
 
-export const handlers: typeof nextAuth.handlers = nextAuth.handlers;
-// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
-export const signIn: Function = nextAuth.signIn;
-// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
-export const signOut: Function = nextAuth.signOut;
-export const auth: typeof nextAuth.auth = nextAuth.auth;
+export const handlers = nextAuth.handlers;
+export const signIn: typeof nextAuth.signIn = nextAuth.signIn;
+export const signOut: typeof nextAuth.signOut = nextAuth.signOut;
+export const auth = nextAuth.auth;

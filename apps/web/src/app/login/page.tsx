@@ -91,8 +91,8 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="border-t border-zinc-800 pt-4">
-          <p className="mb-2 text-center text-xs text-zinc-500">테스트 계정 바로 로그인</p>
+        {process.env.NODE_ENV === 'development' && <div className="border-t border-zinc-800 pt-4">
+          <p className="mb-2 text-center text-xs text-zinc-500">테스트 계정 (개발 전용)</p>
           <div className="flex gap-2">
             {testAccounts.map((acc) => (
               <button
@@ -105,7 +105,7 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );
