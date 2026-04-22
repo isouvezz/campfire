@@ -204,7 +204,7 @@ export function AppShell() {
           </div>
         )}
 
-        <main className="flex-1 overflow-hidden">
+        <main id="main-content" className="flex-1 overflow-hidden" role="main">
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             <ChatPanel
               channelId={selectedChannel?.id ?? null}

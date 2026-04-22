@@ -156,6 +156,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         />
 
         <textarea
+          aria-label="메시지 입력"
+          role="textbox"
           value={value}
           onChange={(e) => { setValue(e.target.value); onTyping?.(); checkMention(e.target.value); }}
           onKeyDown={(e) => {

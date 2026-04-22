@@ -276,7 +276,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
 
   return (
     <div className="relative flex-1 overflow-hidden">
-      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto px-2 py-2" onScroll={handleScroll}>
+      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto px-2 py-2" onScroll={handleScroll} role="log" aria-live="polite" aria-label="메시지 목록">
         {sorted.map((msg, i) => {
           const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);

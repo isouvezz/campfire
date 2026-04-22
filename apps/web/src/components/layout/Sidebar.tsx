@@ -77,7 +77,7 @@ export function Sidebar({
         <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={onClose} />
       )}
 
-      <aside className={`
+      <aside role="navigation" aria-label="사이드바" className={`
         fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-zinc-800 bg-zinc-900 transition-transform duration-200
         md:relative md:translate-x-0
         ${isOpen ? 'translate-x-0' : '-translate-x-full'}
