@@ -42,6 +42,7 @@ export function MentionPopup({ query, classId, onSelect, onClose }: MentionPopup
         setSelectedIndex((i) => Math.max(i - 1, 0));
       } else if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
+        e.stopImmediatePropagation(); // ChatInput의 Enter submit 방지
         if (users[selectedIndex]) onSelect(users[selectedIndex]);
       } else if (e.key === 'Escape') {
         onClose();

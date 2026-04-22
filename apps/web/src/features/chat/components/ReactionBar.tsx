@@ -57,7 +57,8 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
       body: JSON.stringify({ emoji }),
     });
 
-    fetchReactions();
+    // 서버 반영 대기 후 동기화 (낙관적 업데이트 flicker 방지)
+    setTimeout(fetchReactions, 300);
   }
 
   if (reactions.length === 0) return null;

@@ -26,6 +26,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const [value, setValue] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [files, setFiles] = useState<PendingFile[]>([]);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useImperativeHandle(ref, () => ({
     insertText: (text: string) => setValue((v) => v + text),
@@ -83,6 +84,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     setFiles([]);
     await onSend(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
     setIsSending(false);
+    textareaRef.current?.focus();
   }
 
   function checkMention(newValue: string) {
@@ -156,6 +158,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         />
 
         <textarea
+          ref={textareaRef}
           aria-label="메시지 입력"
           role="textbox"
           value={value}

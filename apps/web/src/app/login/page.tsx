@@ -9,6 +9,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingAccount, setLoadingAccount] = useState<string | null>(null);
 
   async function login(e: string, p: string) {
     setError('');
@@ -97,11 +98,11 @@ export default function LoginPage() {
             {testAccounts.map((acc) => (
               <button
                 key={acc.email}
-                onClick={() => login(acc.email, 'password123')}
+                onClick={() => { setLoadingAccount(acc.email); login(acc.email, 'password123'); }}
                 disabled={isLoading}
                 className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50 ${acc.color}`}
               >
-                {acc.label}
+                {loadingAccount === acc.email ? '...' : acc.label}
               </button>
             ))}
           </div>
