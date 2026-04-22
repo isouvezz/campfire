@@ -16,6 +16,8 @@
     "@auth/prisma-adapter": "^2.11.2",
     "@campfire/shared": "workspace:*",
     "@campfire/ui": "workspace:*",
+    "@emoji-mart/data": "^1.2.1",
+    "@emoji-mart/react": "^1.1.1",
     "@livekit/components-react": "^2.9.20",
     "@livekit/components-styles": "^1.2.0",
     "@prisma/client": "^6.19.3",

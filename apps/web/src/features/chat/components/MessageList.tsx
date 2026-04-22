@@ -5,6 +5,8 @@ import { MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { FileAttachment } from './FileAttachment';
+import { ReactionBar } from './ReactionBar';
+import { EmojiPickerButton } from './EmojiPicker';
 
 interface MessageListProps {
   messages: MessageDto[];
@@ -93,6 +95,15 @@ function MessageItem({
               <Trash2 size={14} />
             </button>
           )}
+          <EmojiPickerButton
+            onSelect={async (emoji) => {
+              await fetch(`/api/v1/messages/${msg.id}/reactions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ emoji }),
+              });
+            }}
+          />
           <button
             onClick={() => onOpenThread?.(msg)}
             className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white"
@@ -143,6 +154,9 @@ function MessageItem({
           ))}
         </div>
       )}
+
+      {/* 반응 */}
+      {!isOptimistic && <ReactionBar messageId={msg.id} />}
 
       {/* 답글 수 표시 */}
       {(msg.replyCount ?? 0) > 0 && (

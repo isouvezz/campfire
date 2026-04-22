@@ -24,6 +24,13 @@ export interface ChannelDto {
   createdAt: string;
 }
 
+export interface ReactionGroup {
+  emoji: string;
+  count: number;
+  users: string[];
+  reacted: boolean;
+}
+
 export interface AttachmentDto {
   id: string;
   fileName: string;

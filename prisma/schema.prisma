@@ -42,6 +42,7 @@ model User {
   enrollments  Enrollment[]
   messages     Message[]
   readStates   ChannelReadState[]
+  reactions    Reaction[]
 
   @@map("users")
 }
@@ -104,6 +105,7 @@ model Message {
   parent      Message?     @relation("ThreadReplies", fields: [threadId], references: [id])
   replies     Message[]    @relation("ThreadReplies")
   attachments Attachment[]
+  reactions   Reaction[]
 
   @@index([channelId, createdAt(sort: Desc)])
   @@index([threadId, createdAt])
@@ -137,4 +139,19 @@ model Attachment {
 
   @@index([messageId])
   @@map("attachments")
+}
+
+model Reaction {
+  id        String   @id @default(uuid())
+  messageId String   @map("message_id")
+  userId    String   @map("user_id")
+  emoji     String   @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("reactions")
 }
