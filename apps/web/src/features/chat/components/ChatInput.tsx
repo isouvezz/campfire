@@ -77,16 +77,10 @@ export function ChatInput({ onSend, onTyping, disabled, classId }: ChatInputProp
     setIsSending(false);
   }
 
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const newValue = e.target.value;
-    setValue(newValue);
-    onTyping?.();
-
-    // @ 멘션 감지
+  function checkMention(newValue: string) {
     const lastAt = newValue.lastIndexOf('@');
     if (lastAt >= 0) {
       const afterAt = newValue.slice(lastAt + 1);
-      // @ 뒤에 공백이 없으면 검색 중
       if (!afterAt.includes(' ')) {
         setMentionQuery(afterAt);
         return;
@@ -153,13 +147,21 @@ export function ChatInput({ onSend, onTyping, disabled, classId }: ChatInputProp
           className="hidden"
         />
 
-        <input
-          type="text"
+        <textarea
           value={value}
-          onChange={handleChange}
-          placeholder={disabled ? '채널을 선택하세요' : '메시지를 입력하세요...'}
+          onChange={(e) => { setValue(e.target.value); onTyping?.(); checkMention(e.target.value); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              const form = e.currentTarget.closest('form');
+              if (form) form.requestSubmit();
+            }
+          }}
+          placeholder={disabled ? '채널을 선택하세요' : '메시지를 입력하세요... (Shift+Enter 줄바꿈)'}
           disabled={disabled || isSending}
-          className="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none disabled:cursor-not-allowed"
+          rows={Math.min(value.split('\n').length, 6)}
+          className="flex-1 resize-none bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none disabled:cursor-not-allowed"
+          style={{ minHeight: '20px', maxHeight: '144px' }}
         />
         <button
           type="submit"

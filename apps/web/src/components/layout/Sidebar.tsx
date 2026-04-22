@@ -1,8 +1,15 @@
 'use client';
 
-import { Hash, LogOut, Megaphone } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
+
+interface DmConversation {
+  channelId: string;
+  otherUser: { id: string; name: string };
+  lastMessage: { content: string; createdAt: string } | null;
+}
 
 interface SidebarProps {
   classes: EnrollmentDto[];
@@ -12,6 +19,9 @@ interface SidebarProps {
   unreadCounts: Map<string, number>;
   onClassSelect: (classId: string) => void;
   onChannelSelect: (channel: ChannelDto) => void;
+  onDmSelect?: (channelId: string, userName: string) => void;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export function Sidebar({
@@ -22,73 +32,168 @@ export function Sidebar({
   unreadCounts,
   onClassSelect,
   onChannelSelect,
+  onDmSelect,
+  isOpen = true,
+  onClose,
 }: SidebarProps) {
-  return (
-    <aside className="flex h-full w-60 flex-col border-r border-zinc-800 bg-zinc-900">
-      {/* 클래스 목록 */}
-      <div className="border-b border-zinc-800 p-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">클래스</h2>
-        <ul className="mt-2 space-y-1">
-          {classes.map((cls) => (
-            <li key={cls.classId}>
-              <button
-                onClick={() => onClassSelect(cls.classId)}
-                className={`w-full rounded px-2 py-1.5 text-left text-sm transition-colors ${
-                  selectedClassId === cls.classId
-                    ? 'bg-zinc-800 text-white'
-                    : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
-                }`}
-              >
-                {cls.className}
-              </button>
-            </li>
-          ))}
-          {classes.length === 0 && (
-            <li className="px-2 py-1.5 text-xs text-zinc-600">등록된 클래스 없음</li>
-          )}
-        </ul>
-      </div>
+  const [dmList, setDmList] = useState<DmConversation[]>([]);
+  const [channelsCollapsed, setChannelsCollapsed] = useState(false);
+  const [dmCollapsed, setDmCollapsed] = useState(false);
 
-      {/* 채널 목록 */}
-      <div className="flex-1 overflow-y-auto p-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">채널</h3>
-        <ul className="mt-2 space-y-0.5">
-          {channels.map((ch) => {
-            const Icon = ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
-            const unread = unreadCounts.get(ch.id) ?? 0;
-            const hasUnread = unread > 0 && selectedChannelId !== ch.id;
-            return (
-              <li key={ch.id} className="relative">
-                {hasUnread && (
-                  <div className="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
-                )}
+  // DM 목록 로드
+  useEffect(() => {
+    fetch('/api/v1/dm')
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (json?.data) setDmList(json.data as DmConversation[]);
+      })
+      .catch(() => {});
+  }, []);
+
+  return (
+    <>
+      {/* 모바일 오버레이 */}
+      {isOpen && onClose && (
+        <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={onClose} />
+      )}
+
+      <aside className={`
+        fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-zinc-800 bg-zinc-900 transition-transform duration-200
+        md:relative md:translate-x-0
+        ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+      `}>
+        {/* 모바일 닫기 */}
+        {onClose && (
+          <button onClick={onClose} className="absolute right-2 top-2 rounded p-1 text-zinc-500 hover:text-white md:hidden">
+            <X size={18} />
+          </button>
+        )}
+
+        {/* 헤더 */}
+        <div className="border-b border-zinc-800 px-4 py-3">
+          <h1 className="text-sm font-bold text-white">🔥 Campfire</h1>
+        </div>
+
+        {/* 클래스 */}
+        <div className="border-b border-zinc-800 px-3 py-2">
+          <h2 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">클래스</h2>
+          <ul className="mt-1 space-y-0.5">
+            {classes.map((cls) => (
+              <li key={cls.classId}>
                 <button
-                  onClick={() => onChannelSelect(ch)}
-                  className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-sm transition-colors ${
-                    selectedChannelId === ch.id
-                      ? 'bg-zinc-800 text-white'
-                      : hasUnread
-                        ? 'font-medium text-white hover:bg-zinc-800/50'
-                        : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                  onClick={() => onClassSelect(cls.classId)}
+                  className={`w-full rounded px-2 py-1 text-left text-[13px] transition-colors ${
+                    selectedClassId === cls.classId
+                      ? 'bg-zinc-700/60 text-white'
+                      : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
                   }`}
                 >
-                  <Icon size={16} />
-                  <span className="flex-1 text-left">{ch.name}</span>
-                  {hasUnread && (
-                    <span className="min-w-[18px] rounded-full bg-zinc-600 px-1 text-center text-[10px] font-bold text-white">
-                      {unread > 99 ? '99+' : unread}
-                    </span>
-                  )}
+                  {cls.className}
                 </button>
               </li>
-            );
-          })}
-        </ul>
-      </div>
+            ))}
+            {classes.length === 0 && (
+              <li className="px-2 py-1 text-[11px] text-zinc-600">등록된 클래스 없음</li>
+            )}
+          </ul>
+        </div>
 
-      {/* 사용자 영역 */}
-      <UserPanel />
-    </aside>
+        {/* 스크롤 영역 */}
+        <div className="flex-1 overflow-y-auto">
+          {/* 채널 섹션 */}
+          <div className="px-2 py-2">
+            <button
+              onClick={() => setChannelsCollapsed((v) => !v)}
+              className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+            >
+              {channelsCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+              <span>채널</span>
+            </button>
+
+            {!channelsCollapsed && (
+              <ul className="mt-1 space-y-px">
+                {channels.filter((ch) => ch.type !== 'DM').map((ch) => {
+                  const Icon = ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
+                  const unread = unreadCounts.get(ch.id) ?? 0;
+                  const hasUnread = unread > 0 && selectedChannelId !== ch.id;
+                  const isActive = selectedChannelId === ch.id;
+
+                  return (
+                    <li key={ch.id} className="relative">
+                      {hasUnread && (
+                        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
+                      )}
+                      <button
+                        onClick={() => onChannelSelect(ch)}
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors ${
+                          isActive
+                            ? 'bg-zinc-700/60 text-white'
+                            : hasUnread
+                              ? 'font-medium text-white hover:bg-zinc-800/60'
+                              : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
+                        }`}
+                      >
+                        <Icon size={15} className="flex-shrink-0 opacity-60" />
+                        <span className="flex-1 truncate text-left">{ch.name}</span>
+                        {hasUnread && (
+                          <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[10px] font-bold text-white">
+                            {unread > 99 ? '99+' : unread}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {/* DM 섹션 */}
+          <div className="px-2 py-2">
+            <button
+              onClick={() => setDmCollapsed((v) => !v)}
+              className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+            >
+              {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+              <span>다이렉트 메시지</span>
+            </button>
+
+            {!dmCollapsed && (
+              <ul className="mt-1 space-y-px">
+                {dmList.map((dm) => (
+                  <li key={dm.channelId}>
+                    <button
+                      onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
+                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-colors ${
+                        selectedChannelId === dm.channelId
+                          ? 'bg-zinc-700/60 text-white'
+                          : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
+                      }`}
+                    >
+                      <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-zinc-700 text-[10px] font-bold text-zinc-300">
+                        {dm.otherUser.name.charAt(0)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px]">{dm.otherUser.name}</div>
+                        {dm.lastMessage && (
+                          <div className="truncate text-[11px] text-zinc-600">{dm.lastMessage.content}</div>
+                        )}
+                      </div>
+                    </button>
+                  </li>
+                ))}
+                {dmList.length === 0 && (
+                  <li className="px-2 py-1 text-[11px] text-zinc-600">DM 없음</li>
+                )}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* 사용자 영역 */}
+        <UserPanel />
+      </aside>
+    </>
   );
 }
 
@@ -99,16 +204,23 @@ function UserPanel() {
   return (
     <div className="border-t border-zinc-800 p-3">
       <div className="flex items-center gap-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-700 text-xs font-bold text-white">
-          {userName.charAt(0)}
+        <div className="relative">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-700 text-xs font-bold text-white">
+            {userName.charAt(0)}
+          </div>
+          {/* 온라인 표시 */}
+          <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-zinc-900 bg-green-500" />
         </div>
-        <div className="flex-1 truncate text-sm text-zinc-300">{userName}</div>
+        <div className="flex-1 min-w-0">
+          <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
+          <div className="text-[10px] text-zinc-500">온라인</div>
+        </div>
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
           className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
           title="로그아웃"
         >
-          <LogOut size={16} />
+          <LogOut size={15} />
         </button>
       </div>
     </div>

@@ -20,7 +20,7 @@ export interface ChannelDto {
   id: string;
   classId: string;
   name: string;
-  type: 'TEXT' | 'ANNOUNCEMENT';
+  type: 'TEXT' | 'ANNOUNCEMENT' | 'DM';
   createdAt: string;
 }
 
