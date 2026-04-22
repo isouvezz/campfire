@@ -35,6 +35,27 @@ export function AppShell() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+  // 브라우저 알림 권한 요청
+  useEffect(() => {
+    import('@/lib/browser-notification').then((m) => m.requestNotificationPermission());
+  }, []);
+
+  // 소켓 메시지 수신 시 브라우저 알림
+  useEffect(() => {
+    if (!socket) return;
+    function handleNotification(payload: { userName: string; content: string; channelId: string }) {
+      import('@/lib/browser-notification').then((m) => {
+        m.showBrowserNotification(
+          `${payload.userName}`,
+          payload.content.substring(0, 100),
+          () => { window.focus(); },
+        );
+      });
+    }
+    socket.on('chat:message:received', handleNotification);
+    return () => { socket.off('chat:message:received', handleNotification); };
+  }, [socket]);
+
   // Ctrl+K 검색
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {

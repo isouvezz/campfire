@@ -43,6 +43,10 @@ export async function POST(req: Request) {
       maxAge: 30 * 24 * 60 * 60,
     });
 
+    // 감�� 로그
+    const { logAudit } = await import('@/lib/audit');
+    await logAudit({ userId: user.id, action: 'LOGIN', target: user.email });
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[login]', err);

@@ -49,6 +49,7 @@ model User {
   reactions        Reaction[]
   voiceParticipants VoiceParticipant[]
   attendance       Attendance[]
+  auditLogs        AuditLog[]
 
   @@map("users")
 }
@@ -192,4 +193,18 @@ model Attendance {
 
   @@index([classId, joinedAt(sort: Desc)])
   @@map("attendance")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  action    String
+  target    String?
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
 }
