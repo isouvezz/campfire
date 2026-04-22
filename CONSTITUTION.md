@@ -12,19 +12,26 @@
 - 타입 단언(`as`)은 외부 라이브러리 인터페이스 어댑터에서만 허용
 
 ### 1.2 Review Gate 영역
-다음 경로의 코드 **생성·수정 시 즉시 작업 중단하고 `ESCALATION.md`에 승인 요청**:
-- `apps/api/src/auth/**` - 인증·인가
-- `apps/api/src/livekit/**` - 화상 통합
+
+**Tier 1 — 승인 필수 (ESCALATION.md 기록 후 대기)**
+보안·데이터 무결성에 직접 영향. 반드시 프로젝트 오너 승인 후 머지:
+- `apps/api/src/auth/**` - 인증·인가 **로직** (미들웨어, 토큰 검증, RBAC)
+- `apps/api/src/livekit/**` - 화상 통합 (WebRTC, 토큰 생성)
+- `prisma/migrations/**` - **파괴적** DB Migration (컬럼 삭제, 타입 변경, 데이터 이동)
+- 보안 관련 변경 (비밀 관리, CORS, 인증 흐름)
+
+**Tier 2 — 자율 진행 (PR 생성 → 자체 머지, WORKLOG에 기록)**
+CI 통과 + 자체 검증 루프(3.4절) 통과하면 AI가 직접 머지 가능:
+- `prisma/schema.prisma` - 스키마 **추가** (새 모델·필드 추가, 비파괴적 변경)
+- `prisma/migrations/**` - **비파괴적** Migration (테이블·컬럼 추가)
+- `packages/shared/src/contracts/**` - API 계약 추가·수정
 - `apps/api/src/presence/**` - Presence 서비스
-- `packages/shared/src/contracts/**` - API 계약
-- `prisma/schema.prisma` - DB 스키마
-- `prisma/migrations/**` - Migration
-- `infra/**` - 인프라 코드
-- `.github/workflows/**` - CI/CD
+- `infra/**` - Docker Compose, 인프라 코드
+- `.github/workflows/**` - CI/CD 파이프라인
 
 ### 1.3 파괴적 작업
 다음 작업은 사전 승인 필수:
-- DB Migration 생성·적용
+- 파괴적 DB Migration (컬럼 삭제, 타입 변경, 데이터 마이그레이션)
 - 파일·디렉토리 삭제 (3개 이상)
 - 의존성 제거 (`npm uninstall`)
 - Git history 변경 (`rebase -i`, `push --force`)
@@ -79,6 +86,8 @@
 - PR 제목은 커밋 메시지 형식 준수
 - PR description 템플릿(`.github/pull_request_template.md`) 필수 작성
 - CI 통과 없이 머지 금지
+- **Tier 2 영역**: 자체 검증 루프(3.4) 통과 시 AI가 직접 머지 가능. WORKLOG에 기록.
+- **Tier 1 영역**: ESCALATION.md에 기록 후 프로젝트 오너 머지 대기
 
 ### 3.4 자체 검증 루프
 PR 생성 전 다음 체크리스트를 스스로 실행:

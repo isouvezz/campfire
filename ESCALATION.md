@@ -62,7 +62,7 @@ AI의 권장안과 이유.
 ## Active Issues
 
 ## #1 [2026-04-22] Prisma 초기 스키마 및 CI/CD 승인 요청
-**Status**: 🔴 Open
+**Status**: 🟢 Resolved
 **Tags**: [REVIEW-GATE]
 **Raised by**: AI (Phase 1 Week 1 모노레포 셋업)
 **Related**: ROADMAP Phase 1 Week 1, `apps/api/prisma/schema.prisma`, `.github/workflows/ci.yml`
