@@ -125,6 +125,17 @@ export function AppShell() {
               classId={selectedClassId}
               socket={socket}
               onMarkAsRead={markAsRead}
+              onNavigateDm={async (targetUserId) => {
+                const res = await fetch('/api/v1/dm', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ targetUserId }),
+                });
+                if (res.ok) {
+                  const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
+                  handleDmSelect(json.data.channelId, json.data.otherUser.name);
+                }
+              }}
             />
           </div>
           <div className={activeTab === 'video' ? 'h-full' : 'hidden'}>

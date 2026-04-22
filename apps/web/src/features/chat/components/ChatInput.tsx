@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { Paperclip, Send, X } from 'lucide-react';
 import { MentionPopup } from './MentionPopup';
 
@@ -18,10 +18,18 @@ interface PendingFile {
   result?: { fileName: string; fileSize: number; mimeType: string; url: string };
 }
 
-export function ChatInput({ onSend, onTyping, disabled, classId }: ChatInputProps) {
+export interface ChatInputHandle {
+  insertText: (text: string) => void;
+}
+
+export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId }, ref) {
   const [value, setValue] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [files, setFiles] = useState<PendingFile[]>([]);
+
+  useImperativeHandle(ref, () => ({
+    insertText: (text: string) => setValue((v) => v + text),
+  }));
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -173,4 +181,4 @@ export function ChatInput({ onSend, onTyping, disabled, classId }: ChatInputProp
       </div>
     </form>
   );
-}
+});

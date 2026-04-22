@@ -37,6 +37,11 @@ function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
   return Math.abs(diff) < 5 * 60 * 1000;
 }
 
+// 채널 변경 감지용 (메시지 ID 기반)
+function channelKey(msgs: MessageDto[]): string {
+  return msgs.length > 0 ? (msgs[msgs.length - 1]?.id ?? '') : '';
+}
+
 function needsDateSeparator(prev: MessageDto | undefined, curr: MessageDto): boolean {
   if (!prev) return true;
   return formatDate(prev.createdAt) !== formatDate(curr.createdAt);
@@ -195,20 +200,42 @@ function MessageSkeleton() {
 
 export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const isNearBottomRef = useRef(true);
+  const prevMessageCountRef = useRef(messages.length);
 
-  function handleScroll(e: React.UIEvent<HTMLDivElement>) {
-    setShowScrollBtn(e.currentTarget.scrollTop < -100);
+  // 새 메시지가 추가되면 하단에 있을 때 자동 스크롤
+  useEffect(() => {
+    if (messages.length > prevMessageCountRef.current && isNearBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    prevMessageCountRef.current = messages.length;
+  }, [messages.length]);
+
+  // 초기 로드 시 하단으로 스크롤
+  useEffect(() => {
+    if (!isLoading && messages.length > 0) {
+      bottomRef.current?.scrollIntoView();
+    }
+  }, [isLoading, channelKey(messages)]);
+
+  function handleScroll() {
+    if (!scrollRef.current) return;
+    const el = scrollRef.current;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = distFromBottom < 100;
+    setShowScrollBtn(distFromBottom > 300);
   }
 
   function scrollToBottom() {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     setShowScrollBtn(false);
   }
 
   if (isLoading && messages.length === 0) {
     return (
-      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-2 py-2">
+      <div className="flex-1 overflow-y-auto px-2 py-2">
         {Array.from({ length: 6 }).map((_, i) => <MessageSkeleton key={i} />)}
       </div>
     );
@@ -224,20 +251,19 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     );
   }
 
+  // 메시지를 오래된 순서(위→아래)로 표시
+  const sorted = [...messages].reverse();
+
   return (
-    <div className="relative flex-1">
-      <div ref={scrollRef} className="flex h-full flex-col-reverse overflow-y-auto px-2 py-2" onScroll={handleScroll}>
-        {messages.map((msg, i) => {
-          const prevMsg = messages[i + 1];
+    <div className="relative flex-1 overflow-hidden">
+      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto px-2 py-2" onScroll={handleScroll}>
+        {sorted.map((msg, i) => {
+          const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);
           const showDateSep = needsDateSeparator(prevMsg, msg);
 
           return (
             <div key={msg.id}>
-              <MessageItem
-                msg={msg} isGroupStart={isGroupStart} currentUserId={currentUserId} currentUserRole={currentUserRole}
-                onEdit={onEdit} onDelete={onDelete} onOpenThread={onOpenThread} onSendDM={onSendDM} onMention={onMention}
-              />
               {showDateSep && (
                 <div className="my-4 flex items-center gap-3">
                   <div className="flex-1 border-t border-zinc-800" />
@@ -245,9 +271,14 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
                   <div className="flex-1 border-t border-zinc-800" />
                 </div>
               )}
+              <MessageItem
+                msg={msg} isGroupStart={isGroupStart} currentUserId={currentUserId} currentUserRole={currentUserRole}
+                onEdit={onEdit} onDelete={onDelete} onOpenThread={onOpenThread} onSendDM={onSendDM} onMention={onMention}
+              />
             </div>
           );
         })}
+        <div ref={bottomRef} />
       </div>
 
       {showScrollBtn && (

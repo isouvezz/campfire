@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
 import { ThreadPanel } from './ThreadPanel';
 import { useMessages } from '../hooks/useMessages';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
+import { useToast } from '@/components/ui/Toast';
 import type { Socket } from 'socket.io-client';
 import type { MessageDto } from '@campfire/shared';
 
@@ -16,13 +17,16 @@ interface ChatPanelProps {
   classId: string | null;
   socket: Socket | null;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
+  onNavigateDm?: (targetUserId: string) => void;
 }
 
-export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRead }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
   const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
+  const { toast } = useToast();
+  const chatInputRef = useRef<{ insertText: (text: string) => void } | null>(null);
 
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
@@ -36,7 +40,6 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
     }
   }, [channelId, messages, onMarkAsRead]);
 
-  // 채널 변경 시 스레드 패널 닫기
   useEffect(() => {
     setThreadMessage(null);
   }, [channelId]);
@@ -45,11 +48,31 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
     setThreadMessage(msg);
   }, []);
 
+  const handleSendDm = useCallback(async (targetUserId: string) => {
+    if (onNavigateDm) {
+      onNavigateDm(targetUserId);
+    } else {
+      // 폴백: API 호출만
+      const res = await fetch('/api/v1/dm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId }),
+      });
+      if (res.ok) {
+        toast('DM 채널이 생성되었습니다', 'success');
+      }
+    }
+  }, [onNavigateDm, toast]);
+
+  const handleMention = useCallback((userName: string) => {
+    chatInputRef.current?.insertText(`@${userName} `);
+  }, []);
+
   return (
     <div className="flex h-full">
-      {/* 메인 채팅 영역 */}
-      <div className="flex flex-1 flex-col">
-        <div className="flex items-center border-b border-zinc-800 px-4 py-2">
+      <div className="flex flex-1 flex-col min-w-0">
+        {/* 채널 헤더 — 데스크톱에서만 (모바일은 AppShell 헤더) */}
+        <div className="hidden items-center border-b border-zinc-800 px-4 py-2 md:flex">
           <span className="text-sm font-medium text-zinc-300">
             {channelName ? `# ${channelName}` : '채널을 선택하세요'}
           </span>
@@ -63,17 +86,8 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           onEdit={editMessage}
           onDelete={deleteMessage}
           onOpenThread={handleOpenThread}
-          onSendDM={async (targetUserId) => {
-            const res = await fetch('/api/v1/dm', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ targetUserId }),
-            });
-            if (res.ok) {
-              await res.json();
-              // DM 채널로 이동은 AppShell에서 처리 예정
-            }
-          }}
+          onSendDM={handleSendDm}
+          onMention={handleMention}
         />
 
         <div className="h-5 px-4">
@@ -82,10 +96,15 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           )}
         </div>
 
-        <ChatInput onSend={sendMessage} onTyping={emitTyping} disabled={!channelId} classId={classId} />
+        <ChatInput
+          ref={chatInputRef}
+          onSend={sendMessage}
+          onTyping={emitTyping}
+          disabled={!channelId}
+          classId={classId}
+        />
       </div>
 
-      {/* 스레드 패널 (우측 사이드) */}
       {threadMessage && (
         <ThreadPanel
           parentMessage={threadMessage}
