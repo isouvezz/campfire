@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { useToast } from './Toast';
@@ -27,6 +27,9 @@ export function ProfileSettingsModal({
   const [name, setName] = useState(userName);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
+
+  // userName이 바뀌면 input 값도 갱신
+  useEffect(() => { setName(userName); }, [userName]);
 
   if (!isOpen) return null;
 

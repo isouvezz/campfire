@@ -225,7 +225,7 @@ export function AppShell() {
             />
           </div>
           {/* VideoPanel은 항상 마운트 — 내부에서 mode(full/pip)를 전환 */}
-          <div className={activeTab === 'video' ? 'h-full' : ''}>
+          <div className={activeTab === 'video' ? 'h-full' : 'h-0 overflow-hidden'}>
             <VideoPanel
               classId={selectedClassId}
               connection={livekit.connection}
@@ -258,6 +258,7 @@ export function AppShell() {
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
+        channels={channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name }))}
         onNavigate={(channelId) => {
           // 채널 찾기
           const ch = channels.find((c) => c.id === channelId);

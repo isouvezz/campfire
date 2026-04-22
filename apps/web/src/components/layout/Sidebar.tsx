@@ -181,7 +181,7 @@ export function Sidebar({
 
             {!channelsCollapsed && (
               <ul className="mt-1 space-y-px">
-                {channels.filter((ch) => ch.type !== 'DM').map((ch) => {
+                {channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE').map((ch) => {
                   const Icon = ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
                   const unread = unreadCounts.get(ch.id) ?? 0;
                   const hasUnread = unread > 0 && selectedChannelId !== ch.id;

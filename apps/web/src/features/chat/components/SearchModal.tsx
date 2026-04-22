@@ -17,9 +17,10 @@ interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate?: (channelId: string, messageId: string) => void;
+  channels?: { id: string; name: string }[];
 }
 
-export function SearchModal({ isOpen, onClose, onNavigate }: SearchModalProps) {
+export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -97,9 +98,9 @@ export function SearchModal({ isOpen, onClose, onNavigate }: SearchModalProps) {
             className="rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 focus:outline-none"
           >
             <option value="">전체 채널</option>
-            <option value="ch-general">일반</option>
-            <option value="ch-announce">공지</option>
-            <option value="ch-questions">질문</option>
+            {channels?.map((ch) => (
+              <option key={ch.id} value={ch.id}>{ch.name}</option>
+            ))}
           </select>
         </div>
 
