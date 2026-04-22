@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
@@ -10,14 +11,25 @@ interface ChatPanelProps {
   channelId: string | null;
   channelName: string | null;
   socket: Socket | null;
+  onMarkAsRead?: (channelId: string, messageId: string) => void;
 }
 
-export function ChatPanel({ channelId, channelName, socket }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, socket, onMarkAsRead }: ChatPanelProps) {
   const { data: session } = useSession();
   const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
 
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
+
+  // 최신 메시지가 있으면 읽음 처리
+  useEffect(() => {
+    if (channelId && messages.length > 0 && onMarkAsRead) {
+      const latest = messages[0];
+      if (latest && !latest.id.startsWith('temp-')) {
+        onMarkAsRead(channelId, latest.id);
+      }
+    }
+  }, [channelId, messages, onMarkAsRead]);
 
   return (
     <div className="flex h-full flex-col">

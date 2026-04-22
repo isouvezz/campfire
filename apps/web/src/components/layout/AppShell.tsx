@@ -6,6 +6,7 @@ import { TabBar, type TabId } from './TabBar';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { useSocket } from '@/features/chat/hooks/useSocket';
+import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 export function AppShell() {
@@ -15,6 +16,7 @@ export function AppShell() {
   const [channels, setChannels] = useState<ChannelDto[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
   const { socket } = useSocket();
+  const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
 
   // 클래스 목록 로드
   useEffect(() => {
@@ -59,6 +61,7 @@ export function AppShell() {
         selectedClassId={selectedClassId}
         channels={channels}
         selectedChannelId={selectedChannel?.id ?? null}
+        unreadCounts={unreadCounts}
         onClassSelect={handleClassSelect}
         onChannelSelect={handleChannelSelect}
       />
@@ -78,6 +81,7 @@ export function AppShell() {
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannel?.name ?? null}
               socket={socket}
+              onMarkAsRead={markAsRead}
             />
           </div>
           <div className={activeTab === 'video' ? 'h-full' : 'hidden'}>

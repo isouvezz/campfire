@@ -39,8 +39,9 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  enrollments Enrollment[]
-  messages    Message[]
+  enrollments  Enrollment[]
+  messages     Message[]
+  readStates   ChannelReadState[]
 
   @@map("users")
 }
@@ -80,8 +81,9 @@ model Channel {
   type      ChannelType @default(TEXT)
   createdAt DateTime    @default(now()) @map("created_at")
 
-  class    Class     @relation(fields: [classId], references: [id])
-  messages Message[]
+  class      Class              @relation(fields: [classId], references: [id])
+  messages   Message[]
+  readStates ChannelReadState[]
 
   @@index([classId])
   @@map("channels")
@@ -101,4 +103,18 @@ model Message {
 
   @@index([channelId, createdAt(sort: Desc)])
   @@map("messages")
+}
+
+model ChannelReadState {
+  id               String   @id @default(uuid())
+  userId           String   @map("user_id")
+  channelId        String   @map("channel_id")
+  lastReadMessageId String? @map("last_read_message_id")
+  lastReadAt       DateTime @default(now()) @map("last_read_at")
+
+  user    User    @relation(fields: [userId], references: [id])
+  channel Channel @relation(fields: [channelId], references: [id])
+
+  @@unique([userId, channelId])
+  @@map("channel_read_states")
 }

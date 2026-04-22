@@ -9,6 +9,7 @@ interface SidebarProps {
   selectedClassId: string | null;
   channels: ChannelDto[];
   selectedChannelId: string | null;
+  unreadCounts: Map<string, number>;
   onClassSelect: (classId: string) => void;
   onChannelSelect: (channel: ChannelDto) => void;
 }
@@ -18,6 +19,7 @@ export function Sidebar({
   selectedClassId,
   channels,
   selectedChannelId,
+  unreadCounts,
   onClassSelect,
   onChannelSelect,
 }: SidebarProps) {
@@ -53,18 +55,30 @@ export function Sidebar({
         <ul className="mt-2 space-y-0.5">
           {channels.map((ch) => {
             const Icon = ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
+            const unread = unreadCounts.get(ch.id) ?? 0;
+            const hasUnread = unread > 0 && selectedChannelId !== ch.id;
             return (
-              <li key={ch.id}>
+              <li key={ch.id} className="relative">
+                {hasUnread && (
+                  <div className="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
+                )}
                 <button
                   onClick={() => onChannelSelect(ch)}
                   className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-sm transition-colors ${
                     selectedChannelId === ch.id
                       ? 'bg-zinc-800 text-white'
-                      : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                      : hasUnread
+                        ? 'font-medium text-white hover:bg-zinc-800/50'
+                        : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
                   }`}
                 >
                   <Icon size={16} />
-                  <span>{ch.name}</span>
+                  <span className="flex-1 text-left">{ch.name}</span>
+                  {hasUnread && (
+                    <span className="min-w-[18px] rounded-full bg-zinc-600 px-1 text-center text-[10px] font-bold text-white">
+                      {unread > 99 ? '99+' : unread}
+                    </span>
+                  )}
                 </button>
               </li>
             );
