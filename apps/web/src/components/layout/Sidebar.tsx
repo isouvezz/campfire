@@ -23,6 +23,7 @@ interface SidebarProps {
   onChannelSelect: (channel: ChannelDto) => void;
   onDmSelect?: (channelId: string, userName: string) => void;
   onCreateChannel?: (name: string, type: string) => void;
+  onDeleteChannel?: (channelId: string) => void;
   isOnline?: (userId: string) => boolean;
   isOpen?: boolean;
   onClose?: () => void;
@@ -39,6 +40,7 @@ export function Sidebar({
   onChannelSelect,
   onDmSelect,
   onCreateChannel,
+  onDeleteChannel,
   isOnline,
   isOpen = true,
   onClose,
@@ -167,7 +169,7 @@ export function Sidebar({
                   const isActive = selectedChannelId === ch.id;
 
                   return (
-                    <li key={ch.id} className="relative">
+                    <li key={ch.id} className="group/ch relative">
                       {hasUnread && (
                         <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
                       )}
@@ -186,6 +188,15 @@ export function Sidebar({
                         {hasUnread && (
                           <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[10px] font-bold text-white">
                             {unread > 99 ? '99+' : unread}
+                          </span>
+                        )}
+                        {canCreateChannel && onDeleteChannel && (
+                          <span
+                            onClick={(e) => { e.stopPropagation(); if (confirm(`#${ch.name} 채널을 삭제하시겠습니까?`)) onDeleteChannel(ch.id); }}
+                            className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-red-400 group-hover/ch:inline-block"
+                            title="채널 삭제"
+                          >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
                           </span>
                         )}
                       </button>

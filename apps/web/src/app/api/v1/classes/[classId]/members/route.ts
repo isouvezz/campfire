@@ -1,0 +1,123 @@
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+// 멤버 목록 조회
+export async function GET(_req: Request, { params }: { params: Promise<{ classId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { classId } = await params;
+
+  const enrollments = await prisma.enrollment.findMany({
+    where: { classId },
+    include: { user: { select: { id: true, name: true, email: true } } },
+    orderBy: [{ role: 'asc' }, { enrolledAt: 'asc' }],
+  });
+
+  const data = enrollments.map((e) => ({
+    userId: e.user.id,
+    name: e.user.name,
+    email: e.user.email,
+    role: e.role,
+    enrolledAt: e.enrolledAt.toISOString(),
+  }));
+
+  return NextResponse.json({ data });
+}
+
+// 멤버 추가 (강사/어드민만)
+export async function POST(req: Request, { params }: { params: Promise<{ classId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { classId } = await params;
+  const body = (await req.json()) as { email?: string; role?: string };
+
+  if (!body.email) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'email required' } }, { status: 400 });
+  }
+
+  // 권한 확인
+  const isAdmin = session.user.role === 'ADMIN';
+  if (!isAdmin) {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId } },
+    });
+    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can add members' } }, { status: 403 });
+    }
+  }
+
+  // 유저 찾기
+  const user = await prisma.user.findUnique({ where: { email: body.email } });
+  if (!user) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'User not found with this email' } }, { status: 404 });
+  }
+
+  // 이미 등록되어 있는지 확인
+  const existing = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: user.id, classId } },
+  });
+  if (existing) {
+    return NextResponse.json({ error: { code: 'CONFLICT', message: 'User already enrolled' } }, { status: 409 });
+  }
+
+  const role = body.role === 'INSTRUCTOR' ? 'INSTRUCTOR' : body.role === 'TA' ? 'TA' : 'STUDENT';
+
+  await prisma.enrollment.create({
+    data: { userId: user.id, classId, role },
+  });
+
+  return NextResponse.json({
+    data: { userId: user.id, name: user.name, email: user.email, role },
+  }, { status: 201 });
+}
+
+// 멤버 제거 (강사/어드민만)
+export async function DELETE(req: Request, { params }: { params: Promise<{ classId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { classId } = await params;
+  const body = (await req.json()) as { userId?: string };
+
+  if (!body.userId) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'userId required' } }, { status: 400 });
+  }
+
+  // 자기 자신은 이 API로 제거 불가 (UB-3 탈퇴 사용)
+  if (body.userId === session.user.id) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Use leave endpoint to leave yourself' } }, { status: 403 });
+  }
+
+  // 권한 확인
+  const isAdmin = session.user.role === 'ADMIN';
+  if (!isAdmin) {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId } },
+    });
+    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can remove members' } }, { status: 403 });
+    }
+  }
+
+  const target = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: body.userId, classId } },
+  });
+  if (!target) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Enrollment not found' } }, { status: 404 });
+  }
+
+  await prisma.enrollment.delete({
+    where: { id: target.id },
+  });
+
+  return NextResponse.json({ data: { ok: true } });
+}

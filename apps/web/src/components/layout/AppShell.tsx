@@ -108,6 +108,21 @@ export function AppShell() {
     }
   }, [selectedClassId, handleChannelSelect, toast]);
 
+  const handleDeleteChannel = useCallback(async (channelId: string) => {
+    const res = await fetch(`/api/v1/channels/${channelId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setChannels((prev) => prev.filter((ch) => ch.id !== channelId));
+      if (selectedChannel?.id === channelId) {
+        setSelectedChannel(null);
+        setSelectedChannelName(null);
+      }
+      toast('채널이 삭제되었습니다', 'success');
+    } else {
+      const err = await res.json() as { error?: { message?: string } };
+      toast(err.error?.message ?? '채널 삭제 실패', 'error');
+    }
+  }, [selectedChannel, toast]);
+
   // 현재 클래스에서의 역할
   const currentClassRole = classes.find((c) => c.classId === selectedClassId)?.role;
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
@@ -124,6 +139,7 @@ export function AppShell() {
         onChannelSelect={handleChannelSelect}
         onDmSelect={handleDmSelect}
         onCreateChannel={handleCreateChannel}
+        onDeleteChannel={handleDeleteChannel}
         userRole={userRole}
         isOnline={isOnline}
         isOpen={isSidebarOpen}
