@@ -10,6 +10,8 @@ import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
+import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
+import { VoiceMiniPlayer } from '@/features/voice/components/VoiceMiniPlayer';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
@@ -26,6 +28,7 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline } = usePresence(socket);
+  const voice = useVoiceChannel();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
@@ -65,6 +68,9 @@ export function AppShell() {
           setSelectedChannel(json.data[0]!);
           setSelectedChannelName(json.data[0]!.name);
         }
+        // 보이스 채널 참여자 폴링
+        const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
+        if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
       })
       .catch(() => {});
   }, [selectedClassId]);
@@ -140,6 +146,9 @@ export function AppShell() {
         onDmSelect={handleDmSelect}
         onCreateChannel={handleCreateChannel}
         onDeleteChannel={handleDeleteChannel}
+        onVoiceJoin={voice.join}
+        voiceActiveChannelId={voice.activeChannelId}
+        voiceParticipants={voice.participants}
         userRole={userRole}
         isOnline={isOnline}
         isOpen={isSidebarOpen}
@@ -196,6 +205,16 @@ export function AppShell() {
             <VideoPanel classId={selectedClassId} />
           </div>
         </main>
+
+        {/* 보이스 미니 플레이어 */}
+        {voice.connection && (
+          <VoiceMiniPlayer
+            token={voice.connection.token}
+            serverUrl={voice.connection.livekitUrl}
+            channelName={voice.connection.channelName}
+            onLeave={voice.leave}
+          />
+        )}
 
         {/* 모바일 하단 탭 바 */}
         <div className="md:hidden">

@@ -24,6 +24,9 @@ interface SidebarProps {
   onDmSelect?: (channelId: string, userName: string) => void;
   onCreateChannel?: (name: string, type: string) => void;
   onDeleteChannel?: (channelId: string) => void;
+  onVoiceJoin?: (channelId: string) => void;
+  voiceActiveChannelId?: string | null;
+  voiceParticipants?: Map<string, { userId: string; userName: string }[]>;
   isOnline?: (userId: string) => boolean;
   isOpen?: boolean;
   onClose?: () => void;
@@ -41,6 +44,9 @@ export function Sidebar({
   onDmSelect,
   onCreateChannel,
   onDeleteChannel,
+  onVoiceJoin,
+  voiceActiveChannelId,
+  voiceParticipants,
   isOnline,
   isOpen = true,
   onClose,
@@ -50,6 +56,7 @@ export function Sidebar({
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const [newChannelName, setNewChannelName] = useState('');
+  const [newChannelType, setNewChannelType] = useState('TEXT');
 
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR' || userRole === 'USER';
 
@@ -141,13 +148,25 @@ export function Sidebar({
                   e.preventDefault();
                   const name = newChannelName.trim();
                   if (name && onCreateChannel) {
-                    onCreateChannel(name, 'TEXT');
+                    onCreateChannel(name, newChannelType);
                     setNewChannelName('');
+                    setNewChannelType('TEXT');
                     setShowCreateChannel(false);
                   }
                 }}
-                className="mx-1 mt-1 mb-2"
+                className="mx-1 mt-1 mb-2 space-y-1"
               >
+                <div className="flex gap-1">
+                  <select
+                    value={newChannelType}
+                    onChange={(e) => setNewChannelType(e.target.value)}
+                    className="rounded bg-zinc-800 px-1.5 py-1 text-[11px] text-zinc-300 focus:outline-none"
+                  >
+                    <option value="TEXT">텍스트</option>
+                    <option value="VOICE">음성</option>
+                    <option value="ANNOUNCEMENT">공지</option>
+                  </select>
+                </div>
                 <input
                   type="text"
                   value={newChannelName}
@@ -206,6 +225,51 @@ export function Sidebar({
               </ul>
             )}
           </div>
+
+          {/* 보이스 채널 섹션 */}
+          {channels.some((ch) => ch.type === 'VOICE') && (
+            <div className="px-2 py-2">
+              <div className="flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                <span>🔊</span>
+                <span>음성 채널</span>
+              </div>
+              <ul className="mt-1 space-y-px">
+                {channels.filter((ch) => ch.type === 'VOICE').map((ch) => {
+                  const isActive = voiceActiveChannelId === ch.id;
+                  const pList = voiceParticipants?.get(ch.id) ?? [];
+                  return (
+                    <li key={ch.id}>
+                      <button
+                        onClick={() => onVoiceJoin?.(ch.id)}
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors ${
+                          isActive
+                            ? 'bg-green-900/30 text-green-400'
+                            : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
+                        }`}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                        <span className="flex-1 text-left">{ch.name}</span>
+                        {pList.length > 0 && (
+                          <span className="text-[10px] text-zinc-600">{pList.length}</span>
+                        )}
+                      </button>
+                      {/* 참여자 목록 */}
+                      {pList.length > 0 && (
+                        <div className="ml-6 space-y-0.5 pb-1">
+                          {pList.map((p) => (
+                            <div key={p.userId} className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                              <div className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                              <span>{p.userName}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {/* DM 섹션 */}
           <div className="px-2 py-2">

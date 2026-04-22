@@ -43,10 +43,11 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  enrollments  Enrollment[]
-  messages     Message[]
-  readStates   ChannelReadState[]
-  reactions    Reaction[]
+  enrollments      Enrollment[]
+  messages         Message[]
+  readStates       ChannelReadState[]
+  reactions        Reaction[]
+  voiceParticipants VoiceParticipant[]
 
   @@map("users")
 }
@@ -86,9 +87,10 @@ model Channel {
   type      ChannelType @default(TEXT)
   createdAt DateTime    @default(now()) @map("created_at")
 
-  class      Class              @relation(fields: [classId], references: [id])
-  messages   Message[]
-  readStates ChannelReadState[]
+  class             Class              @relation(fields: [classId], references: [id])
+  messages          Message[]
+  readStates        ChannelReadState[]
+  voiceParticipants VoiceParticipant[]
 
   @@index([classId])
   @@map("channels")
@@ -160,4 +162,17 @@ model Reaction {
   @@unique([messageId, userId, emoji])
   @@index([messageId])
   @@map("reactions")
+}
+
+model VoiceParticipant {
+  id        String   @id @default(uuid())
+  channelId String   @map("channel_id")
+  userId    String   @map("user_id")
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  channel Channel @relation(fields: [channelId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([channelId, userId])
+  @@map("voice_participants")
 }
