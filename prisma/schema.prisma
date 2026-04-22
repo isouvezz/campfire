@@ -91,9 +91,10 @@ model Message {
   id        String   @id @default(uuid())
   channelId String   @map("channel_id")
   userId    String   @map("user_id")
-  content   String   @db.VarChar(2000)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  content   String    @db.VarChar(2000)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   channel Channel @relation(fields: [channelId], references: [id])
   user    User    @relation(fields: [userId], references: [id])

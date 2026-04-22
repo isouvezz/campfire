@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
   }
 
   const messages = await prisma.message.findMany({
-    where: { channelId },
+    where: { channelId, deletedAt: null },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),

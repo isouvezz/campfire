@@ -1,5 +1,6 @@
 'use client';
 
+import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
 import { useMessages } from '../hooks/useMessages';
@@ -12,7 +13,11 @@ interface ChatPanelProps {
 }
 
 export function ChatPanel({ channelId, channelName, socket }: ChatPanelProps) {
-  const { messages, isLoading, sendMessage } = useMessages(channelId, socket);
+  const { data: session } = useSession();
+  const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
+
+  const userId = session?.user?.id ?? '';
+  const userRole = session?.user?.role ?? '';
 
   return (
     <div className="flex h-full flex-col">
@@ -22,7 +27,14 @@ export function ChatPanel({ channelId, channelName, socket }: ChatPanelProps) {
         </span>
       </div>
 
-      <MessageList messages={messages} isLoading={isLoading} />
+      <MessageList
+        messages={messages}
+        isLoading={isLoading}
+        currentUserId={userId}
+        currentUserRole={userRole}
+        onEdit={editMessage}
+        onDelete={deleteMessage}
+      />
       <ChatInput onSend={sendMessage} disabled={!channelId} />
     </div>
   );

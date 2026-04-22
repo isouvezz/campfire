@@ -14,3 +14,9 @@ export const MessageCursorSchema = z.object({
 });
 
 export type MessageCursorInput = z.infer<typeof MessageCursorSchema>;
+
+export const EditMessageSchema = z.object({
+  content: z.string().min(1).max(2000),
+});
+
+export type EditMessageInput = z.infer<typeof EditMessageSchema>;

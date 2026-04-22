@@ -1,10 +1,16 @@
 'use client';
 
+import { useState, useRef, useEffect } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 
 interface MessageListProps {
   messages: MessageDto[];
   isLoading: boolean;
+  currentUserId: string;
+  currentUserRole: string;
+  onEdit: (messageId: string, content: string) => void;
+  onDelete: (messageId: string) => void;
 }
 
 function formatTime(iso: string): string {
@@ -12,7 +18,115 @@ function formatTime(iso: string): string {
   return d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function MessageList({ messages, isLoading }: MessageListProps) {
+function MessageItem({
+  msg,
+  currentUserId,
+  currentUserRole,
+  onEdit,
+  onDelete,
+}: {
+  msg: MessageDto;
+  currentUserId: string;
+  currentUserRole: string;
+  onEdit: (messageId: string, content: string) => void;
+  onDelete: (messageId: string) => void;
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState(msg.content);
+  const editRef = useRef<HTMLTextAreaElement>(null);
+  const isOptimistic = msg.id.startsWith('temp-');
+  const isOwner = msg.userId === currentUserId;
+  const canDelete = isOwner || currentUserRole === 'ADMIN' || currentUserRole === 'INSTRUCTOR';
+  const isEdited = msg.updatedAt !== msg.createdAt;
+
+  useEffect(() => {
+    if (isEditing && editRef.current) {
+      editRef.current.focus();
+      editRef.current.setSelectionRange(editContent.length, editContent.length);
+    }
+  }, [isEditing]);
+
+  function handleEditSubmit() {
+    const trimmed = editContent.trim();
+    if (trimmed && trimmed !== msg.content) {
+      onEdit(msg.id, trimmed);
+    }
+    setIsEditing(false);
+  }
+
+  function handleEditKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleEditSubmit();
+    }
+    if (e.key === 'Escape') {
+      setEditContent(msg.content);
+      setIsEditing(false);
+    }
+  }
+
+  return (
+    <div className={`group relative rounded px-2 py-1 hover:bg-zinc-800/50 ${isOptimistic ? 'opacity-50' : ''}`}>
+      {/* 액션 버튼 — hover 시 표시 */}
+      {!isOptimistic && !isEditing && (
+        <div className="absolute -top-3 right-2 hidden gap-0.5 rounded border border-zinc-700 bg-zinc-800 p-0.5 shadow-lg group-hover:flex">
+          {isOwner && (
+            <button
+              onClick={() => { setEditContent(msg.content); setIsEditing(true); }}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white"
+              title="수정"
+            >
+              <Pencil size={14} />
+            </button>
+          )}
+          {canDelete && (
+            <button
+              onClick={() => onDelete(msg.id)}
+              className="rounded p-1 text-zinc-400 hover:bg-red-900/50 hover:text-red-400"
+              title="삭제"
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-baseline gap-2">
+        <span className="text-sm font-medium text-orange-400">
+          {msg.userName || '나'}
+        </span>
+        <span className="text-[10px] text-zinc-600">
+          {formatTime(msg.createdAt)}
+        </span>
+        {isEdited && !isOptimistic && (
+          <span className="text-[10px] text-zinc-600">(수정됨)</span>
+        )}
+      </div>
+
+      {isEditing ? (
+        <div className="mt-1">
+          <textarea
+            ref={editRef}
+            value={editContent}
+            onChange={(e) => setEditContent(e.target.value)}
+            onKeyDown={handleEditKeyDown}
+            className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+            rows={Math.min(editContent.split('\n').length + 1, 8)}
+          />
+          <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+            <span>Enter 저장</span>
+            <span>·</span>
+            <span>Escape 취소</span>
+          </div>
+        </div>
+      ) : (
+        <p className="whitespace-pre-wrap text-sm text-zinc-300">{msg.content}</p>
+      )}
+    </div>
+  );
+}
+
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete }: MessageListProps) {
   if (isLoading && messages.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center text-zinc-500">
@@ -31,25 +145,16 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
 
   return (
     <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 py-2">
-      {messages.map((msg) => {
-        const isOptimistic = msg.id.startsWith('temp-');
-        return (
-          <div
-            key={msg.id}
-            className={`group py-1 hover:bg-zinc-800/50 ${isOptimistic ? 'opacity-50' : ''}`}
-          >
-            <div className="flex items-baseline gap-2">
-              <span className="text-sm font-medium text-orange-400">
-                {msg.userName || '나'}
-              </span>
-              <span className="text-[10px] text-zinc-600">
-                {formatTime(msg.createdAt)}
-              </span>
-            </div>
-            <p className="text-sm text-zinc-300">{msg.content}</p>
-          </div>
-        );
-      })}
+      {messages.map((msg) => (
+        <MessageItem
+          key={msg.id}
+          msg={msg}
+          currentUserId={currentUserId}
+          currentUserRole={currentUserRole}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      ))}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageDto } from '@campfire/shared';
-import type { MessagePayload } from '@campfire/shared';
+import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
 
 interface UseMessagesResult {
@@ -11,6 +11,8 @@ interface UseMessagesResult {
   hasMore: boolean;
   loadMore: () => void;
   sendMessage: (content: string) => Promise<void>;
+  editMessage: (messageId: string, content: string) => void;
+  deleteMessage: (messageId: string) => void;
 }
 
 // temp ID → 실제 서버 ID 매핑 (ack에서 받은 ID를 broadcast와 매칭)
@@ -108,8 +110,28 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       });
     }
 
+    function handleEdited(payload: MessageEditPayload) {
+      if (lastLoadedChannelRef.current !== payload.channelId) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.id ? { ...m, content: payload.content, updatedAt: payload.updatedAt } : m,
+        ),
+      );
+    }
+
+    function handleDeleted(payload: MessageDeletePayload) {
+      if (lastLoadedChannelRef.current !== payload.channelId) return;
+      setMessages((prev) => prev.filter((m) => m.id !== payload.id));
+    }
+
     socket.on('chat:message:received', handleReceived);
-    return () => { socket.off('chat:message:received', handleReceived); };
+    socket.on('chat:message:edited', handleEdited);
+    socket.on('chat:message:deleted', handleDeleted);
+    return () => {
+      socket.off('chat:message:received', handleReceived);
+      socket.off('chat:message:edited', handleEdited);
+      socket.off('chat:message:deleted', handleDeleted);
+    };
   }, [socket]);
 
   const loadMore = useCallback(() => {
@@ -186,5 +208,50 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     }
   }, []);
 
-  return { messages, isLoading, hasMore, loadMore, sendMessage };
+  const editMessage = useCallback((messageId: string, content: string) => {
+    // 낙관적: 즉시 UI 반영
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, content, updatedAt: new Date().toISOString() } : m,
+      ),
+    );
+
+    const s = socketRef.current;
+    if (s?.connected) {
+      s.emit('chat:message:edit', { messageId, content }, (result: { ok: boolean }) => {
+        if (!result.ok) {
+          // 실패 시 원복 — 히스토리 다시 로드
+          const ch = lastLoadedChannelRef.current;
+          if (ch) {
+            fetch(`/api/v1/channels/${ch}/messages?limit=50`)
+              .then((r) => r.json())
+              .then((json: { data: MessageDto[] }) => setMessages(json.data))
+              .catch(() => {});
+          }
+        }
+      });
+    }
+  }, []);
+
+  const deleteMessage = useCallback((messageId: string) => {
+    // 낙관적: 즉시 UI에서 제거
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+
+    const s = socketRef.current;
+    if (s?.connected) {
+      s.emit('chat:message:delete', { messageId }, (result: { ok: boolean }) => {
+        if (!result.ok) {
+          const ch = lastLoadedChannelRef.current;
+          if (ch) {
+            fetch(`/api/v1/channels/${ch}/messages?limit=50`)
+              .then((r) => r.json())
+              .then((json: { data: MessageDto[] }) => setMessages(json.data))
+              .catch(() => {});
+          }
+        }
+      });
+    }
+  }, []);
+
+  return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage };
 }
