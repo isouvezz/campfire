@@ -63,6 +63,17 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           onEdit={editMessage}
           onDelete={deleteMessage}
           onOpenThread={handleOpenThread}
+          onSendDM={async (targetUserId) => {
+            const res = await fetch('/api/v1/dm', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ targetUserId }),
+            });
+            if (res.ok) {
+              await res.json();
+              // DM 채널로 이동은 AppShell에서 처리 예정
+            }
+          }}
         />
 
         <div className="h-5 px-4">
