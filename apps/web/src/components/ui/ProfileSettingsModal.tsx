@@ -38,11 +38,24 @@ export function ProfileSettingsModal({
     }
 
     setIsSaving(true);
-    // TODO: 서버 API 추가 후 연동 (현재는 로컬만 갱신)
-    onUpdateName(trimmed);
-    toast('프로필이 업데이트되었습니다', 'success');
+    try {
+      const res = await fetch('/api/v1/users/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (res.ok) {
+        onUpdateName(trimmed);
+        toast('프로필이 업데이트되었습니다', 'success');
+        onClose();
+      } else {
+        const err = await res.json() as { error?: { message?: string } };
+        toast(err.error?.message ?? '저장 실패', 'error');
+      }
+    } catch {
+      toast('네트워크 오류', 'error');
+    }
     setIsSaving(false);
-    onClose();
   }
 
   return (

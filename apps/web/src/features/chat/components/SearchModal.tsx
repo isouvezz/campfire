@@ -23,6 +23,7 @@ export function SearchModal({ isOpen, onClose, onNavigate }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [filterChannel, setFilterChannel] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -31,16 +32,19 @@ export function SearchModal({ isOpen, onClose, onNavigate }: SearchModalProps) {
       inputRef.current?.focus();
       setQuery('');
       setResults([]);
+      setFilterChannel('');
     }
   }, [isOpen]);
 
-  const search = useCallback(async (q: string) => {
+  const search = useCallback(async (q: string, channelId?: string) => {
     if (q.length < 2) {
       setResults([]);
       return;
     }
     setIsSearching(true);
-    const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}`);
+    const params = new URLSearchParams({ q });
+    if (channelId) params.set('channelId', channelId);
+    const res = await fetch(`/api/v1/search?${params}`);
     if (res.ok) {
       const json = await res.json() as { data: SearchResult[] };
       setResults(json.data);
@@ -51,7 +55,14 @@ export function SearchModal({ isOpen, onClose, onNavigate }: SearchModalProps) {
   function handleChange(value: string) {
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(value), 300);
+    debounceRef.current = setTimeout(() => search(value, filterChannel || undefined), 300);
+  }
+
+  function handleFilterChange(channelId: string) {
+    setFilterChannel(channelId);
+    if (query.length >= 2) {
+      search(query, channelId || undefined);
+    }
   }
 
   if (!isOpen) return null;
@@ -75,6 +86,21 @@ export function SearchModal({ isOpen, onClose, onNavigate }: SearchModalProps) {
           <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:text-white">
             <X size={16} />
           </button>
+        </div>
+
+        {/* 필터 */}
+        <div className="flex items-center gap-2 border-b border-zinc-800/50 px-4 py-2">
+          <span className="text-[11px] text-zinc-500">필터:</span>
+          <select
+            value={filterChannel}
+            onChange={(e) => handleFilterChange(e.target.value)}
+            className="rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 focus:outline-none"
+          >
+            <option value="">전체 채널</option>
+            <option value="ch-general">일반</option>
+            <option value="ch-announce">공지</option>
+            <option value="ch-questions">질문</option>
+          </select>
         </div>
 
         {/* 결과 */}

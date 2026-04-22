@@ -8,6 +8,7 @@ import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
+import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
@@ -24,6 +25,7 @@ export function AppShell() {
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
   const { socket, isConnected } = useSocket();
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
+  const { isOnline } = usePresence(socket);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
@@ -123,6 +125,7 @@ export function AppShell() {
         onDmSelect={handleDmSelect}
         onCreateChannel={handleCreateChannel}
         userRole={userRole}
+        isOnline={isOnline}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />

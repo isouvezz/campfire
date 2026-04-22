@@ -23,6 +23,7 @@ interface SidebarProps {
   onChannelSelect: (channel: ChannelDto) => void;
   onDmSelect?: (channelId: string, userName: string) => void;
   onCreateChannel?: (name: string, type: string) => void;
+  isOnline?: (userId: string) => boolean;
   isOpen?: boolean;
   onClose?: () => void;
 }
@@ -38,6 +39,7 @@ export function Sidebar({
   onChannelSelect,
   onDmSelect,
   onCreateChannel,
+  isOnline,
   isOpen = true,
   onClose,
 }: SidebarProps) {
@@ -224,7 +226,12 @@ export function Sidebar({
                             : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
                       }`}
                     >
-                      <Avatar userId={dm.otherUser.id} name={dm.otherUser.name} size="sm" />
+                      <div className="relative flex-shrink-0">
+                        <Avatar userId={dm.otherUser.id} name={dm.otherUser.name} size="sm" />
+                        {isOnline?.(dm.otherUser.id) && (
+                          <div className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-zinc-900 bg-green-500" />
+                        )}
+                      </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px]">{dm.otherUser.name}</div>
                         {dm.lastMessage && (
