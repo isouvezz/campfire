@@ -12,7 +12,7 @@ import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
 import { VoiceMiniPlayer } from '@/features/voice/components/VoiceMiniPlayer';
-import { VideoPiP } from '@/features/video/components/VideoPiP';
+// VideoPiP는 VideoRoom 내부에서 mode='pip'로 렌더링
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
@@ -225,27 +225,20 @@ export function AppShell() {
               }}
             />
           </div>
-          <div className={activeTab === 'video' ? 'h-full' : 'hidden'}>
+          {/* VideoPanel은 항상 마운트 — 내부에서 mode(full/pip)를 전환 */}
+          <div className={activeTab === 'video' ? 'h-full' : ''}>
             <VideoPanel
               classId={selectedClassId}
               connection={livekit.connection}
               isConnecting={livekit.isConnecting}
               error={livekit.error}
+              isActiveTab={activeTab === 'video'}
               onConnect={livekit.connect}
               onDisconnect={livekit.disconnect}
+              onSwitchToVideoTab={() => setActiveTab('video')}
             />
           </div>
         </main>
-
-        {/* PiP 화상 위젯 — 화상 참여 중 + 다른 탭에 있을 때 */}
-        {livekit.connection && activeTab !== 'video' && (
-          <VideoPiP
-            token={livekit.connection.token}
-            serverUrl={livekit.connection.livekitUrl}
-            onMaximize={() => setActiveTab('video')}
-            onClose={livekit.disconnect}
-          />
-        )}
 
         {/* 보이스 미니 플레이어 */}
         {voice.connection && (
