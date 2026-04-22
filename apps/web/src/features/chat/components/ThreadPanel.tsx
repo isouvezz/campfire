@@ -56,6 +56,11 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
     if (res.ok) {
       const json = await res.json() as { data: MessageDto };
       setReplies((prev) => [...prev, json.data]);
+
+      // 부모 메시지의 replyCount 갱신을 알림
+      window.dispatchEvent(new CustomEvent('thread-reply-added', {
+        detail: { parentMessageId: parentMessage.id },
+      }));
     }
 
     setIsSending(false);

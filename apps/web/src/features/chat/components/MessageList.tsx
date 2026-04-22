@@ -159,6 +159,11 @@ function MessageItem({
             </div>
           )}
 
+          {/* 그룹 중간 메시지에서도 수정됨 표시 */}
+          {!isGroupStart && isEdited && !isOptimistic && (
+            <span className="text-[10px] text-zinc-600">(수정됨)</span>
+          )}
+
           {isEditing ? (
             <div className="mt-1">
               <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}

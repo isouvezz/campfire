@@ -38,7 +38,24 @@ export function useSocket(): UseSocketResult {
         s.on('connect', () => {
           setIsConnected(true);
 
-          // DM 채널에 자동 join (알림 수신을 위해)
+          // 모든 채널에 자동 join (안읽은 수 + 실시간 알림 수신)
+          // 1. 클래스 채널
+          fetch('/api/v1/classes')
+            .then((r) => r.ok ? r.json() : null)
+            .then(async (classesJson) => {
+              if (!classesJson?.data) return;
+              for (const cls of classesJson.data as { classId: string }[]) {
+                const chRes = await fetch(`/api/v1/classes/${cls.classId}/channels`);
+                if (!chRes.ok) continue;
+                const chJson = await chRes.json() as { data: { id: string }[] };
+                for (const ch of chJson.data) {
+                  s.emit('chat:channel:join', ch.id);
+                }
+              }
+            })
+            .catch(() => {});
+
+          // 2. DM 채널
           fetch('/api/v1/dm')
             .then((r) => r.ok ? r.json() : null)
             .then((json) => {

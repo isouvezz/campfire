@@ -135,6 +135,22 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     };
   }, [socket]);
 
+  // 스레드 답글 추가 시 부모 메시지의 replyCount 갱신
+  useEffect(() => {
+    function handleThreadReply(e: Event) {
+      const detail = (e as CustomEvent).detail as { parentMessageId: string };
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === detail.parentMessageId
+            ? { ...m, replyCount: (m.replyCount ?? 0) + 1 }
+            : m,
+        ),
+      );
+    }
+    window.addEventListener('thread-reply-added', handleThreadReply);
+    return () => window.removeEventListener('thread-reply-added', handleThreadReply);
+  }, []);
+
   const loadMore = useCallback(() => {
     if (isLoading || !hasMore || !cursorRef.current || !lastLoadedChannelRef.current) return;
 
