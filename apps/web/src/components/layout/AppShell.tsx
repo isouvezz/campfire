@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { TabBar, type TabId } from './TabBar';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
+import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
@@ -66,18 +67,22 @@ export function AppShell() {
         <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
 
         <main className="flex-1 overflow-hidden">
-          {activeTab === 'chat' && (
+          {/*
+            화상 연결 유지 정책:
+            - VideoPanel은 항상 마운트 (display:none으로 숨김)
+            - 탭 전환 시 LiveKit 연결이 끊기지 않음
+            - ChatPanel은 채팅 탭에서만 표시
+          */}
+          <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannel?.name ?? null}
               socket={socket}
             />
-          )}
-          {activeTab === 'video' && (
-            <div className="flex h-full items-center justify-center text-zinc-500">
-              화상 영역 (Week 3)
-            </div>
-          )}
+          </div>
+          <div className={activeTab === 'video' ? 'h-full' : 'hidden'}>
+            <VideoPanel classId={selectedClassId} />
+          </div>
         </main>
       </div>
     </div>

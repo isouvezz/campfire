@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-04-22 (Session 7)
+
+### Completed
+- Week 3 Video Integration
+  - LiveKit 토큰 발급 API (POST /api/livekit/token) — enrollment 검증, 역할별 권한 (강사: 화면공유, 학생: 카메라/마이크)
+  - 화상 탭 UI: LiveKit React SDK 기반 VideoConference
+  - 화상 참여/퇴장 플로우 (useLiveKit 훅)
+  - 탭 전환 시 화상 연결 유지 (display:hidden 방식)
+- 잔재 정리: apps/api/next-env.d.ts 삭제, Docker Compose 주석 보강
+- 전체 검증 통과: typecheck + lint + test (11/11)
+
+### Blocked
+- ESCALATION #3: LiveKit 화상 통합 Tier 1 승인 필요
+
+### Next
+- ESCALATION #3 승인 후 머지
+- Week 4 Integration & Load Test 진입
+
+---
+
 ## 2026-04-22 (Session 6)
 
 ### Completed

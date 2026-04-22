@@ -1,0 +1,54 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+
+interface LiveKitConnection {
+  token: string;
+  livekitUrl: string;
+  roomName: string;
+}
+
+interface UseLiveKitResult {
+  connection: LiveKitConnection | null;
+  isConnecting: boolean;
+  error: string | null;
+  connect: (classId: string) => Promise<void>;
+  disconnect: () => void;
+}
+
+export function useLiveKit(): UseLiveKitResult {
+  const [connection, setConnection] = useState<LiveKitConnection | null>(null);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const connect = useCallback(async (classId: string) => {
+    setIsConnecting(true);
+    setError(null);
+
+    try {
+      const res = await fetch('/api/livekit/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json() as { error?: { message?: string } };
+        throw new Error(err.error?.message ?? 'Failed to get token');
+      }
+
+      const json = await res.json() as { data: LiveKitConnection };
+      setConnection(json.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Connection failed');
+    } finally {
+      setIsConnecting(false);
+    }
+  }, []);
+
+  const disconnect = useCallback(() => {
+    setConnection(null);
+  }, []);
+
+  return { connection, isConnecting, error, connect, disconnect };
+}
