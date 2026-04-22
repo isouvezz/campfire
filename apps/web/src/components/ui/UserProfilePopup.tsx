@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import { MessageSquare, AtSign, Settings } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { ProfileSettingsModal } from './ProfileSettingsModal';
 import { getAvatarColor } from '@/lib/avatar-color';
 
 interface UserProfilePopupProps {
   userId: string;
   userName: string;
+  userEmail?: string;
   userRole?: string;
   currentUserId?: string;
   position?: { x: number; y: number };
@@ -48,6 +50,7 @@ function getBannerGradient(userId: string): string {
 export function UserProfilePopup({
   userId,
   userName,
+  userEmail,
   userRole,
   currentUserId,
   position,
@@ -57,6 +60,21 @@ export function UserProfilePopup({
 }: UserProfilePopupProps) {
   const isSelf = userId === currentUserId;
   const gradient = getBannerGradient(userId);
+  const [showSettings, setShowSettings] = useState(false);
+
+  if (showSettings && isSelf) {
+    return (
+      <ProfileSettingsModal
+        userId={userId}
+        userName={userName}
+        userEmail={userEmail ?? ''}
+        userRole={userRole ?? ''}
+        isOpen={true}
+        onClose={() => { setShowSettings(false); onClose(); }}
+        onUpdateName={() => { /* 서버 연동 후 세션 갱신 */ }}
+      />
+    );
+  }
 
   return (
     <>
@@ -100,7 +118,7 @@ export function UserProfilePopup({
             {isSelf ? (
               /* 본인: 프로필 설정 */
               <button
-                onClick={() => { onClose(); /* TODO: open settings modal */ }}
+                onClick={() => setShowSettings(true)}
                 className="flex w-full items-center justify-center gap-1.5 rounded-md bg-zinc-800 px-3 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
               >
                 <Settings size={14} />
