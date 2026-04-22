@@ -3,7 +3,6 @@
 import {
   LiveKitRoom,
   VideoConference,
-  RoomAudioRenderer,
 } from '@livekit/components-react';
 import '@livekit/components-styles';
 
@@ -24,7 +23,6 @@ export function VideoRoom({ token, serverUrl, onDisconnect }: VideoRoomProps) {
       className="h-full"
     >
       <VideoConference />
-      <RoomAudioRenderer />
     </LiveKitRoom>
   );
 }

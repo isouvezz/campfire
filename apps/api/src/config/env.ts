@@ -1,3 +1,10 @@
+import dotenv from 'dotenv';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: resolve(__dirname, '../../../../.env') });
+
 function required(key: string): string {
   const val = process.env[key];
   if (!val) throw new Error(`Missing env: ${key}`);

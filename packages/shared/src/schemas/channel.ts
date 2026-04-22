@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const CreateChannelSchema = z.object({
-  classId: z.string().uuid(),
+  classId: z.string().min(1),
   name: z.string().min(1).max(50),
   type: z.enum(['TEXT', 'ANNOUNCEMENT']).default('TEXT'),
 });

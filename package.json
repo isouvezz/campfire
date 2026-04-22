@@ -21,7 +21,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@prisma/client": "^6.3.1",
+    "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3"
   },
   "devDependencies": {
@@ -29,7 +29,7 @@
     "@commitlint/config-conventional": "^19.6.0",
     "husky": "^9.1.7",
     "prettier": "^3.4.2",
-    "prisma": "^6.3.1",
+    "prisma": "^6.19.3",
     "tsx": "^4.21.0",
     "turbo": "^2.4.4"
   }

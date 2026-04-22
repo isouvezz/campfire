@@ -1,14 +1,13 @@
 import type { Server } from 'socket.io';
 import type { AuthenticatedSocket } from './auth.js';
-import { pubClient } from '../lib/redis.js';
 
-const PRESENCE_PREFIX = 'presence:';
+// In-memory presence (Redis 미연결 시 폴백, 단일 노드에서 동작)
+const onlineUsers = new Set<string>();
 
 export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 연결 시 온라인 마킹
-  markOnline(socket.user.id).then(() => {
-    io.emit('presence:update', { userId: socket.user.id, status: 'online' });
-  }).catch(console.error);
+  onlineUsers.add(socket.user.id);
+  io.emit('presence:update', { userId: socket.user.id, status: 'online' });
 
   // 연결 해제 시 오프라인
   socket.on('disconnect', () => {
@@ -18,22 +17,12 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     );
 
     if (userSockets.length === 0) {
-      markOffline(socket.user.id).then(() => {
-        io.emit('presence:update', { userId: socket.user.id, status: 'offline' });
-      }).catch(console.error);
+      onlineUsers.delete(socket.user.id);
+      io.emit('presence:update', { userId: socket.user.id, status: 'offline' });
     }
   });
 }
 
-async function markOnline(userId: string): Promise<void> {
-  await pubClient.set(`${PRESENCE_PREFIX}${userId}`, 'online', { EX: 3600 });
-}
-
-async function markOffline(userId: string): Promise<void> {
-  await pubClient.del(`${PRESENCE_PREFIX}${userId}`);
-}
-
-export async function getOnlineUsers(): Promise<string[]> {
-  const keys = await pubClient.keys(`${PRESENCE_PREFIX}*`);
-  return keys.map((k) => k.replace(PRESENCE_PREFIX, ''));
+export function getOnlineUsers(): string[] {
+  return [...onlineUsers];
 }

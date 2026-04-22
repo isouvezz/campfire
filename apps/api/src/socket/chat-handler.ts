@@ -5,8 +5,19 @@ import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
-  // 채널 입장
-  socket.on('chat:channel:join', (channelId: string) => {
+  // 채널 입장 (enrollment 검증)
+  socket.on('chat:channel:join', async (channelId: string) => {
+    const channel = await prisma.channel.findUnique({
+      where: { id: channelId },
+      select: { classId: true },
+    });
+    if (!channel) return;
+
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: socket.user.id, classId: channel.classId } },
+    });
+    if (!enrollment) return;
+
     socket.join(`channel:${channelId}`);
   });
 

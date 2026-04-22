@@ -1,4 +1,4 @@
-import type { SendMessageInput } from '../schemas/message.js';
+import type { SendMessageInput } from '../schemas/message';
 
 export interface MessagePayload {
   id: string;
