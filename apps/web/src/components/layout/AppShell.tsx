@@ -9,9 +9,13 @@ import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { SearchModal } from '@/features/chat/components/SearchModal';
+import { useToast } from '@/components/ui/Toast';
+import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 export function AppShell() {
+  const { data: session } = useSession();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<TabId>('chat');
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
@@ -84,6 +88,28 @@ export function AppShell() {
     setIsSidebarOpen(false);
   }, []);
 
+  const handleCreateChannel = useCallback(async (name: string, type: string) => {
+    if (!selectedClassId) return;
+    const res = await fetch(`/api/v1/classes/${selectedClassId}/channels`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, type }),
+    });
+    if (res.ok) {
+      const json = await res.json() as { data: ChannelDto };
+      setChannels((prev) => [...prev, json.data]);
+      handleChannelSelect(json.data);
+      toast(`#${name} 채널이 생성되었습니다`, 'success');
+    } else {
+      const err = await res.json() as { error?: { message?: string } };
+      toast(err.error?.message ?? '채널 생성 실패', 'error');
+    }
+  }, [selectedClassId, handleChannelSelect, toast]);
+
+  // 현재 클래스에서의 역할
+  const currentClassRole = classes.find((c) => c.classId === selectedClassId)?.role;
+  const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
+
   return (
     <div className="flex h-screen bg-zinc-950 text-white">
       <Sidebar
@@ -95,6 +121,8 @@ export function AppShell() {
         onClassSelect={handleClassSelect}
         onChannelSelect={handleChannelSelect}
         onDmSelect={handleDmSelect}
+        onCreateChannel={handleCreateChannel}
+        userRole={userRole}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
