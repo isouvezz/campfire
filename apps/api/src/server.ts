@@ -1,0 +1,64 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
+import { config } from './config/env.js';
+import { connectRedis, pubClient, subClient } from './lib/redis.js';
+import { socketAuthMiddleware, type AuthenticatedSocket } from './socket/auth.js';
+import { registerChatHandlers } from './socket/chat-handler.js';
+import { registerPresenceHandlers } from './socket/presence-handler.js';
+
+const app = express();
+app.use(cors({ origin: config.cors.origin, credentials: true }));
+app.use(express.json());
+
+// Health check
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+const httpServer = createServer(app);
+
+const io = new Server(httpServer, {
+  cors: {
+    origin: config.cors.origin,
+    credentials: true,
+  },
+  connectionStateRecovery: {},
+});
+
+async function start(): Promise<void> {
+  // Redis 연결
+  await connectRedis();
+  io.adapter(createAdapter(pubClient, subClient));
+
+  // Socket.io 인증
+  io.use(socketAuthMiddleware);
+
+  // Socket.io 연결
+  io.on('connection', (socket) => {
+    const authedSocket = socket as AuthenticatedSocket;
+    // eslint-disable-next-line no-console
+    console.log(`[socket] connected: ${authedSocket.user.name} (${authedSocket.user.id})`);
+
+    registerChatHandlers(io, authedSocket);
+    registerPresenceHandlers(io, authedSocket);
+
+    socket.on('disconnect', (reason) => {
+      // eslint-disable-next-line no-console
+      console.log(`[socket] disconnected: ${authedSocket.user.name} (${reason})`);
+    });
+  });
+
+  httpServer.listen(config.port, () => {
+    // eslint-disable-next-line no-console
+    console.log(`[api] listening on :${config.port}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('[api] failed to start:', err);
+  process.exit(1);
+});

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { TabBar, type TabId } from './TabBar';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
+import { useSocket } from '@/features/chat/hooks/useSocket';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 export function AppShell() {
@@ -12,6 +13,7 @@ export function AppShell() {
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
+  const { socket } = useSocket();
 
   // 클래스 목록 로드
   useEffect(() => {
@@ -68,6 +70,7 @@ export function AppShell() {
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannel?.name ?? null}
+              socket={socket}
             />
           )}
           {activeTab === 'video' && (
