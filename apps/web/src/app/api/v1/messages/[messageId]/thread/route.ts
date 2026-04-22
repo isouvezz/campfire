@@ -1,0 +1,128 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+// 스레드 메시지 목록 조회
+export async function GET(req: NextRequest, { params }: { params: Promise<{ messageId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { messageId } = await params;
+  const searchParams = req.nextUrl.searchParams;
+  const cursor = searchParams.get('cursor') ?? undefined;
+  const limit = Math.min(Math.max(parseInt(searchParams.get('limit') ?? '50', 10) || 50, 1), 100);
+
+  // 부모 메시지 확인
+  const parent = await prisma.message.findUnique({
+    where: { id: messageId, deletedAt: null },
+    select: { channelId: true },
+  });
+
+  if (!parent) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+  }
+
+  const replies = await prisma.message.findMany({
+    where: { threadId: messageId, deletedAt: null },
+    orderBy: { createdAt: 'asc' },
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    include: { user: { select: { id: true, name: true } } },
+  });
+
+  const hasMore = replies.length > limit;
+  const items = hasMore ? replies.slice(0, limit) : replies;
+
+  // 답글 수
+  const replyCount = await prisma.message.count({
+    where: { threadId: messageId, deletedAt: null },
+  });
+
+  return NextResponse.json({
+    data: items.map((m) => ({
+      id: m.id,
+      channelId: m.channelId,
+      threadId: m.threadId,
+      userId: m.user.id,
+      userName: m.user.name,
+      content: m.content,
+      createdAt: m.createdAt.toISOString(),
+      updatedAt: m.updatedAt.toISOString(),
+    })),
+    meta: {
+      replyCount,
+      pagination: {
+        nextCursor: hasMore && items.length > 0 ? items[items.length - 1]!.id : null,
+        hasMore,
+      },
+    },
+  });
+}
+
+// 스레드에 답글 작성
+export async function POST(req: Request, { params }: { params: Promise<{ messageId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { messageId } = await params;
+  const body = (await req.json()) as { content?: string };
+
+  if (!body.content || body.content.length === 0 || body.content.length > 2000) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Content must be 1-2000 characters' } }, { status: 400 });
+  }
+
+  // 부모 메시지 확인
+  const parent = await prisma.message.findUnique({
+    where: { id: messageId, deletedAt: null },
+    select: { channelId: true, id: true },
+  });
+
+  if (!parent) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Parent message not found' } }, { status: 404 });
+  }
+
+  // enrollment 확인
+  const channel = await prisma.channel.findUnique({
+    where: { id: parent.channelId },
+    select: { classId: true },
+  });
+
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+  });
+
+  if (!enrollment) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  const reply = await prisma.message.create({
+    data: {
+      channelId: parent.channelId,
+      userId: session.user.id,
+      threadId: parent.id,
+      content: body.content,
+    },
+    include: { user: { select: { id: true, name: true } } },
+  });
+
+  return NextResponse.json({
+    data: {
+      id: reply.id,
+      channelId: reply.channelId,
+      threadId: reply.threadId,
+      userId: reply.user.id,
+      userName: reply.user.name,
+      content: reply.content,
+      createdAt: reply.createdAt.toISOString(),
+      updatedAt: reply.updatedAt.toISOString(),
+    },
+  }, { status: 201 });
+}

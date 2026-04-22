@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import type { Socket } from 'socket.io-client';
 import { getSocket, disconnectSocket } from '@/lib/socket';
@@ -12,30 +12,42 @@ interface UseSocketResult {
 
 export function useSocket(): UseSocketResult {
   const { data: session } = useSession();
-  const socketRef = useRef<Socket | null>(null);
+  const userId = session?.user?.id;
+  const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!userId) return;
+
+    let cancelled = false;
 
     fetch('/api/socket-token')
       .then((r) => r.json())
       .then((json: { token: string }) => {
+        if (cancelled) return;
+
         const s = getSocket(json.token);
-        socketRef.current = s;
 
-        s.on('connect', () => setIsConnected(true));
-        s.on('disconnect', () => setIsConnected(false));
+        s.on('connect', () => {
+          if (!cancelled) setIsConnected(true);
+        });
+        s.on('disconnect', () => {
+          if (!cancelled) setIsConnected(false);
+        });
 
-        s.connect();
+        if (!s.connected) s.connect();
+
+        setSocket(s);
       })
       .catch(console.error);
 
     return () => {
+      cancelled = true;
       disconnectSocket();
+      setSocket(null);
       setIsConnected(false);
     };
-  }, [session?.user]);
+  }, [userId]); // userId는 안정적인 primitive
 
-  return { socket: socketRef.current, isConnected };
+  return { socket, isConnected };
 }

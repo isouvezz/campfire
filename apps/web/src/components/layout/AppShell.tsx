@@ -6,6 +6,8 @@ import { TabBar, type TabId } from './TabBar';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { useSocket } from '@/features/chat/hooks/useSocket';
+import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
+import { SearchModal } from '@/features/chat/components/SearchModal';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 export function AppShell() {
@@ -15,6 +17,20 @@ export function AppShell() {
   const [channels, setChannels] = useState<ChannelDto[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
   const { socket } = useSocket();
+  const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Ctrl+K 검색 단축키
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setIsSearchOpen((v) => !v);
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // 클래스 목록 로드
   useEffect(() => {
@@ -59,6 +75,7 @@ export function AppShell() {
         selectedClassId={selectedClassId}
         channels={channels}
         selectedChannelId={selectedChannel?.id ?? null}
+        unreadCounts={unreadCounts}
         onClassSelect={handleClassSelect}
         onChannelSelect={handleChannelSelect}
       />
@@ -77,7 +94,9 @@ export function AppShell() {
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannel?.name ?? null}
+              classId={selectedClassId}
               socket={socket}
+              onMarkAsRead={markAsRead}
             />
           </div>
           <div className={activeTab === 'video' ? 'h-full' : 'hidden'}>
@@ -85,6 +104,11 @@ export function AppShell() {
           </div>
         </main>
       </div>
+
+      <SearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+      />
     </div>
   );
 }

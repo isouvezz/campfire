@@ -1,11 +1,10 @@
-import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { config } from './config/env.js';
-import { connectRedis, pubClient, subClient } from './lib/redis.js';
+import { connectRedis } from './lib/redis.js';
 import { socketAuthMiddleware, type AuthenticatedSocket } from './socket/auth.js';
 import { registerChatHandlers } from './socket/chat-handler.js';
 import { registerPresenceHandlers } from './socket/presence-handler.js';
@@ -37,9 +36,15 @@ const io = new Server(httpServer, {
 });
 
 async function start(): Promise<void> {
-  // Redis 연결
-  await connectRedis();
-  io.adapter(createAdapter(pubClient, subClient));
+  // Redis 연결 (실패해도 서버는 시작 — 단일 노드 폴백)
+  try {
+    const { pub, sub } = await connectRedis();
+    io.adapter(createAdapter(pub, sub));
+    // eslint-disable-next-line no-console
+    console.log('[api] redis adapter connected');
+  } catch (err) {
+    console.error('[api] redis connection failed, running without adapter:', err);
+  }
 
   // Socket.io 인증
   io.use(socketAuthMiddleware);

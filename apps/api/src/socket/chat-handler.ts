@@ -1,12 +1,23 @@
 import type { Server } from 'socket.io';
-import { SendMessageSchema } from '@campfire/shared';
+import { SendMessageSchema, EditMessageSchema } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
-  // 채널 입장
-  socket.on('chat:channel:join', (channelId: string) => {
+  // 채널 입장 (enrollment 검증)
+  socket.on('chat:channel:join', async (channelId: string) => {
+    const channel = await prisma.channel.findUnique({
+      where: { id: channelId },
+      select: { classId: true },
+    });
+    if (!channel) return;
+
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: socket.user.id, classId: channel.classId } },
+    });
+    if (!enrollment) return;
+
     socket.join(`channel:${channelId}`);
   });
 
@@ -27,7 +38,6 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     const startTime = Date.now();
 
     try {
-      // 채널 존재 + enrollment 확인
       const channel = await prisma.channel.findUnique({
         where: { id: parsed.data.channelId },
         select: { classId: true },
@@ -40,10 +50,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
       const enrollment = await prisma.enrollment.findUnique({
         where: {
-          userId_classId: {
-            userId: socket.user.id,
-            classId: channel.classId,
-          },
+          userId_classId: { userId: socket.user.id, classId: channel.classId },
         },
       });
 
@@ -52,7 +59,6 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         return;
       }
 
-      // DB 저장
       const message = await prisma.message.create({
         data: {
           channelId: parsed.data.channelId,
@@ -61,17 +67,14 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         },
       });
 
-      const broadcastPayload = {
+      io.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', {
         id: message.id,
         channelId: message.channelId,
         userId: socket.user.id,
         userName: socket.user.name,
         content: message.content,
         createdAt: message.createdAt.toISOString(),
-      };
-
-      // 룸 전체에 브로드캐스트 (본인 포함)
-      io.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', broadcastPayload);
+      });
 
       chatMessagesCounter.inc({ status: 'success' });
       chatMessageLatency.observe(Date.now() - startTime);
@@ -81,5 +84,107 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       console.error('chat:message:send error:', err);
       ack?.({ ok: false, error: 'Internal error' });
     }
+  });
+
+  // 메시지 수정
+  socket.on('chat:message:edit', async (payload: unknown, ack?: (result: unknown) => void) => {
+    const input = payload as { messageId?: string; content?: string };
+    if (!input.messageId) {
+      ack?.({ ok: false, error: 'messageId required' });
+      return;
+    }
+
+    const parsed = EditMessageSchema.safeParse({ content: input.content });
+    if (!parsed.success) {
+      ack?.({ ok: false, error: 'Invalid content' });
+      return;
+    }
+
+    try {
+      const message = await prisma.message.findUnique({
+        where: { id: input.messageId, deletedAt: null },
+      });
+
+      if (!message) {
+        ack?.({ ok: false, error: 'Message not found' });
+        return;
+      }
+
+      // 본인 메시지만 수정 가능
+      if (message.userId !== socket.user.id) {
+        ack?.({ ok: false, error: 'Not authorized' });
+        return;
+      }
+
+      const updated = await prisma.message.update({
+        where: { id: input.messageId },
+        data: { content: parsed.data.content },
+      });
+
+      io.to(`channel:${message.channelId}`).emit('chat:message:edited', {
+        id: updated.id,
+        channelId: updated.channelId,
+        content: updated.content,
+        updatedAt: updated.updatedAt.toISOString(),
+      });
+
+      ack?.({ ok: true });
+    } catch (err) {
+      console.error('chat:message:edit error:', err);
+      ack?.({ ok: false, error: 'Internal error' });
+    }
+  });
+
+  // 메시지 삭제
+  socket.on('chat:message:delete', async (payload: unknown, ack?: (result: unknown) => void) => {
+    const input = payload as { messageId?: string };
+    if (!input.messageId) {
+      ack?.({ ok: false, error: 'messageId required' });
+      return;
+    }
+
+    try {
+      const message = await prisma.message.findUnique({
+        where: { id: input.messageId, deletedAt: null },
+      });
+
+      if (!message) {
+        ack?.({ ok: false, error: 'Message not found' });
+        return;
+      }
+
+      // 본인 메시지 또는 ADMIN/INSTRUCTOR
+      const isOwner = message.userId === socket.user.id;
+      const isPrivileged = socket.user.role === 'ADMIN' || socket.user.role === 'INSTRUCTOR';
+      if (!isOwner && !isPrivileged) {
+        ack?.({ ok: false, error: 'Not authorized' });
+        return;
+      }
+
+      // Soft delete
+      await prisma.message.update({
+        where: { id: input.messageId },
+        data: { deletedAt: new Date() },
+      });
+
+      io.to(`channel:${message.channelId}`).emit('chat:message:deleted', {
+        id: message.id,
+        channelId: message.channelId,
+      });
+
+      ack?.({ ok: true });
+    } catch (err) {
+      console.error('chat:message:delete error:', err);
+      ack?.({ ok: false, error: 'Internal error' });
+    }
+  });
+
+  // 타이핑 인디케이터
+  socket.on('chat:typing:start', (channelId: string) => {
+    socket.to(`channel:${channelId}`).emit('chat:typing', {
+      channelId,
+      userId: socket.user.id,
+      userName: socket.user.name,
+    });
   });
 }

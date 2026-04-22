@@ -1,4 +1,4 @@
-import type { SendMessageInput } from '../schemas/message.js';
+import type { SendMessageInput } from '../schemas/message';
 
 export interface MessagePayload {
   id: string;
@@ -9,15 +9,46 @@ export interface MessagePayload {
   createdAt: string;
 }
 
+export interface MessageEditPayload {
+  id: string;
+  channelId: string;
+  content: string;
+  updatedAt: string;
+}
+
+export interface MessageDeletePayload {
+  id: string;
+  channelId: string;
+}
+
+export interface TypingPayload {
+  channelId: string;
+  userId: string;
+  userName: string;
+}
+
 export interface ChatClientEvents {
   'chat:message:send': (
     payload: SendMessageInput,
     ack: (result: { ok: true; messageId: string } | { ok: false; error: string }) => void,
   ) => void;
+  'chat:message:edit': (
+    payload: { messageId: string; content: string },
+    ack: (result: { ok: true } | { ok: false; error: string }) => void,
+  ) => void;
+  'chat:message:delete': (
+    payload: { messageId: string },
+    ack: (result: { ok: true } | { ok: false; error: string }) => void,
+  ) => void;
   'chat:channel:join': (channelId: string) => void;
   'chat:channel:leave': (channelId: string) => void;
+  'chat:typing:start': (channelId: string) => void;
+  'chat:typing:stop': (channelId: string) => void;
 }
 
 export interface ChatServerEvents {
   'chat:message:received': (payload: MessagePayload) => void;
+  'chat:message:edited': (payload: MessageEditPayload) => void;
+  'chat:message:deleted': (payload: MessageDeletePayload) => void;
+  'chat:typing': (payload: TypingPayload) => void;
 }

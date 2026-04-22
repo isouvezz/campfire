@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageDto } from '@campfire/shared';
-import type { MessagePayload } from '@campfire/shared';
+import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
 
 interface UseMessagesResult {
@@ -11,65 +11,71 @@ interface UseMessagesResult {
   hasMore: boolean;
   loadMore: () => void;
   sendMessage: (content: string) => Promise<void>;
+  editMessage: (messageId: string, content: string) => void;
+  deleteMessage: (messageId: string) => void;
 }
+
+// temp ID → 실제 서버 ID 매핑 (ack에서 받은 ID를 broadcast와 매칭)
+const pendingMessages = new Map<string, string>(); // tempId → serverId
 
 export function useMessages(channelId: string | null, socket: Socket | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const cursorRef = useRef<string | null>(null);
-  const prevChannelRef = useRef<string | null>(null);
+  const lastLoadedChannelRef = useRef<string | null>(null);
+  const socketRef = useRef(socket);
+  socketRef.current = socket;
 
-  // REST로 히스토리 로드
-  const fetchMessages = useCallback(async (cursor?: string) => {
-    if (!channelId) return;
-    setIsLoading(true);
-
-    const params = new URLSearchParams({ limit: '50' });
-    if (cursor) params.set('cursor', cursor);
-
-    const res = await fetch(`/api/v1/channels/${channelId}/messages?${params}`);
-    if (!res.ok) {
-      setIsLoading(false);
-      return;
-    }
-
-    const json = await res.json() as {
-      data: MessageDto[];
-      meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
-    };
-
-    setMessages((prev) => cursor ? [...prev, ...json.data] : json.data);
-    cursorRef.current = json.meta.pagination.nextCursor;
-    setHasMore(json.meta.pagination.hasMore);
-    setIsLoading(false);
-  }, [channelId]);
-
-  // 채널 변경 시 히스토리 로드 + Socket.io 룸 join/leave
+  // 채널 변경 시에만 히스토리 로드
   useEffect(() => {
-    if (prevChannelRef.current && socket) {
-      socket.emit('chat:channel:leave', prevChannelRef.current);
-    }
+    if (channelId === lastLoadedChannelRef.current) return;
+    lastLoadedChannelRef.current = channelId;
 
     cursorRef.current = null;
     setMessages([]);
+    setHasMore(false);
+    pendingMessages.clear();
 
-    if (channelId) {
-      fetchMessages();
-      if (socket) {
-        socket.emit('chat:channel:join', channelId);
+    if (!channelId) return;
+
+    let cancelled = false;
+
+    async function load() {
+      setIsLoading(true);
+      const res = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`);
+      if (cancelled || !res.ok) {
+        setIsLoading(false);
+        return;
       }
+      const json = await res.json() as {
+        data: MessageDto[];
+        meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
+      };
+      if (cancelled) return;
+      setMessages(json.data);
+      cursorRef.current = json.meta.pagination.nextCursor;
+      setHasMore(json.meta.pagination.hasMore);
+      setIsLoading(false);
     }
 
-    prevChannelRef.current = channelId;
-  }, [channelId, socket, fetchMessages]);
+    load();
+    return () => { cancelled = true; };
+  }, [channelId]);
+
+  // Socket.io 룸 join/leave
+  useEffect(() => {
+    if (!socket || !channelId) return;
+    socket.emit('chat:channel:join', channelId);
+    return () => { socket.emit('chat:channel:leave', channelId); };
+  }, [socket, channelId]);
 
   // Socket.io 실시간 메시지 수신
   useEffect(() => {
     if (!socket) return;
 
     function handleReceived(payload: MessagePayload) {
-      if (payload.channelId !== channelId) return;
+      if (lastLoadedChannelRef.current !== payload.channelId) return;
 
       const msg: MessageDto = {
         id: payload.id,
@@ -82,53 +88,104 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       };
 
       setMessages((prev) => {
-        // 중복 방지 (낙관적 업데이트 or 이미 수신)
+        // 이미 실제 ID로 존재하면 무시
         if (prev.some((m) => m.id === msg.id)) return prev;
+
+        // ack에서 매핑된 temp ID가 있으면 교체
+        let tempIdToReplace: string | null = null;
+        for (const [tempId, serverId] of pendingMessages) {
+          if (serverId === msg.id) {
+            tempIdToReplace = tempId;
+            pendingMessages.delete(tempId);
+            break;
+          }
+        }
+
+        if (tempIdToReplace) {
+          return prev.map((m) => m.id === tempIdToReplace ? msg : m);
+        }
+
+        // 새 메시지 (다른 사용자)
         return [msg, ...prev];
       });
     }
 
+    function handleEdited(payload: MessageEditPayload) {
+      if (lastLoadedChannelRef.current !== payload.channelId) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.id ? { ...m, content: payload.content, updatedAt: payload.updatedAt } : m,
+        ),
+      );
+    }
+
+    function handleDeleted(payload: MessageDeletePayload) {
+      if (lastLoadedChannelRef.current !== payload.channelId) return;
+      setMessages((prev) => prev.filter((m) => m.id !== payload.id));
+    }
+
     socket.on('chat:message:received', handleReceived);
+    socket.on('chat:message:edited', handleEdited);
+    socket.on('chat:message:deleted', handleDeleted);
     return () => {
       socket.off('chat:message:received', handleReceived);
+      socket.off('chat:message:edited', handleEdited);
+      socket.off('chat:message:deleted', handleDeleted);
     };
-  }, [socket, channelId]);
+  }, [socket]);
 
   const loadMore = useCallback(() => {
-    if (!isLoading && hasMore && cursorRef.current) {
-      fetchMessages(cursorRef.current);
-    }
-  }, [isLoading, hasMore, fetchMessages]);
+    if (isLoading || !hasMore || !cursorRef.current || !lastLoadedChannelRef.current) return;
+
+    const ch = lastLoadedChannelRef.current;
+    const cursor = cursorRef.current;
+
+    setIsLoading(true);
+    fetch(`/api/v1/channels/${ch}/messages?limit=50&cursor=${cursor}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (!json) { setIsLoading(false); return; }
+        const data = json as {
+          data: MessageDto[];
+          meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
+        };
+        setMessages((prev) => [...prev, ...data.data]);
+        cursorRef.current = data.meta.pagination.nextCursor;
+        setHasMore(data.meta.pagination.hasMore);
+        setIsLoading(false);
+      })
+      .catch(() => setIsLoading(false));
+  }, [isLoading, hasMore]);
 
   const sendMessage = useCallback(async (content: string) => {
-    if (!channelId) return;
+    const ch = lastLoadedChannelRef.current;
+    if (!ch) return;
 
-    // Socket.io로 전송 (연결되어 있으면)
-    if (socket?.connected) {
-      const tempId = `temp-${Date.now()}`;
-      const optimistic: MessageDto = {
-        id: tempId,
-        channelId,
-        userId: '',
-        userName: '',
-        content,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: MessageDto = {
+      id: tempId,
+      channelId: ch,
+      userId: '',
+      userName: '나',
+      content,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
 
-      setMessages((prev) => [optimistic, ...prev]);
+    setMessages((prev) => [optimistic, ...prev]);
 
-      socket.emit(
+    const s = socketRef.current;
+    if (s?.connected) {
+      s.emit(
         'chat:message:send',
-        { channelId, content },
+        { channelId: ch, content },
         (result: { ok: boolean; messageId?: string; error?: string }) => {
-          if (!result.ok) {
-            // 실패 시 롤백
-            setMessages((prev) => prev.filter((m) => m.id !== tempId));
-          }
-          // 성공 시 chat:message:received 이벤트가 올 때 실제 메시지로 교체됨
-          // 낙관적 메시지 제거 (received에서 실제 메시지가 추가됨)
-          if (result.ok) {
+          if (result.ok && result.messageId) {
+            // ack 성공: temp ID → 서버 ID 매핑 저장
+            // broadcast 이벤트에서 이 매핑을 사용해 temp 메시지를 교체
+            pendingMessages.set(tempId, result.messageId);
+          } else {
+            // 실패: 낙관적 메시지 제거
             setMessages((prev) => prev.filter((m) => m.id !== tempId));
           }
         },
@@ -137,20 +194,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     }
 
     // REST 폴백
-    const tempId = `temp-${Date.now()}`;
-    const optimistic: MessageDto = {
-      id: tempId,
-      channelId,
-      userId: '',
-      userName: '',
-      content,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [optimistic, ...prev]);
-
-    const res = await fetch(`/api/v1/channels/${channelId}/messages`, {
+    const res = await fetch(`/api/v1/channels/${ch}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
@@ -162,7 +206,52 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     } else {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
     }
-  }, [channelId, socket]);
+  }, []);
 
-  return { messages, isLoading, hasMore, loadMore, sendMessage };
+  const editMessage = useCallback((messageId: string, content: string) => {
+    // 낙관적: 즉시 UI 반영
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, content, updatedAt: new Date().toISOString() } : m,
+      ),
+    );
+
+    const s = socketRef.current;
+    if (s?.connected) {
+      s.emit('chat:message:edit', { messageId, content }, (result: { ok: boolean }) => {
+        if (!result.ok) {
+          // 실패 시 원복 — 히스토리 다시 로드
+          const ch = lastLoadedChannelRef.current;
+          if (ch) {
+            fetch(`/api/v1/channels/${ch}/messages?limit=50`)
+              .then((r) => r.json())
+              .then((json: { data: MessageDto[] }) => setMessages(json.data))
+              .catch(() => {});
+          }
+        }
+      });
+    }
+  }, []);
+
+  const deleteMessage = useCallback((messageId: string) => {
+    // 낙관적: 즉시 UI에서 제거
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+
+    const s = socketRef.current;
+    if (s?.connected) {
+      s.emit('chat:message:delete', { messageId }, (result: { ok: boolean }) => {
+        if (!result.ok) {
+          const ch = lastLoadedChannelRef.current;
+          if (ch) {
+            fetch(`/api/v1/channels/${ch}/messages?limit=50`)
+              .then((r) => r.json())
+              .then((json: { data: MessageDto[] }) => setMessages(json.data))
+              .catch(() => {});
+          }
+        }
+      });
+    }
+  }, []);
+
+  return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage };
 }

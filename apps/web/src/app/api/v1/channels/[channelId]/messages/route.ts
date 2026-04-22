@@ -32,11 +32,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
   }
 
   const messages = await prisma.message.findMany({
-    where: { channelId },
+    where: { channelId, deletedAt: null, threadId: null },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    include: { user: { select: { id: true, name: true } } },
+    include: {
+      user: { select: { id: true, name: true } },
+      attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+      _count: { select: { replies: { where: { deletedAt: null } } } },
+    },
   });
 
   const hasMore = messages.length > limit;
@@ -50,6 +54,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
     content: m.content,
     createdAt: m.createdAt.toISOString(),
     updatedAt: m.updatedAt.toISOString(),
+    replyCount: m._count.replies,
+    attachments: m.attachments,
   }));
 
   return NextResponse.json({
@@ -94,13 +100,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ channel
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
+  const bodyObj = body as Record<string, unknown>;
+  const attachmentData = bodyObj['attachments'] as { fileName: string; fileSize: number; mimeType: string; url: string }[] | undefined;
+
   const message = await prisma.message.create({
     data: {
       channelId,
       userId: session.user.id,
       content: parsed.data.content,
+      ...(attachmentData && attachmentData.length > 0 ? {
+        attachments: {
+          create: attachmentData.map((a) => ({
+            fileName: a.fileName,
+            fileSize: a.fileSize,
+            mimeType: a.mimeType,
+            url: a.url,
+          })),
+        },
+      } : {}),
     },
-    include: { user: { select: { id: true, name: true } } },
+    include: {
+      user: { select: { id: true, name: true } },
+      attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+    },
   });
 
   return NextResponse.json({
@@ -112,6 +134,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ channel
       content: message.content,
       createdAt: message.createdAt.toISOString(),
       updatedAt: message.updatedAt.toISOString(),
+      attachments: message.attachments,
     },
   }, { status: 201 });
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
@@ -11,27 +10,36 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function login(e: string, p: string) {
     setError('');
     setIsLoading(true);
 
-    const result = await signIn('credentials', {
-      email,
-      password,
-      redirect: false,
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: e, password: p }),
     });
 
-    setIsLoading(false);
-
-    if (result?.error) {
+    if (!res.ok) {
       setError('이메일 또는 비밀번호가 올바르지 않습니다.');
+      setIsLoading(false);
       return;
     }
 
     router.push('/');
     router.refresh();
   }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    login(email, password);
+  }
+
+  const testAccounts = [
+    { label: '관리자', email: 'admin@likelion.org', color: 'bg-red-700 hover:bg-red-600' },
+    { label: '강사', email: 'instructor@likelion.org', color: 'bg-blue-700 hover:bg-blue-600' },
+    { label: '수강생', email: 'student@likelion.org', color: 'bg-green-700 hover:bg-green-600' },
+  ];
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-950">
@@ -72,9 +80,7 @@ export default function LoginPage() {
             />
           </div>
 
-          {error && (
-            <p className="text-sm text-red-400">{error}</p>
-          )}
+          {error && <p className="text-sm text-red-400">{error}</p>}
 
           <button
             type="submit"
@@ -84,6 +90,22 @@ export default function LoginPage() {
             {isLoading ? '로그인 중...' : '로그인'}
           </button>
         </form>
+
+        <div className="border-t border-zinc-800 pt-4">
+          <p className="mb-2 text-center text-xs text-zinc-500">테스트 계정 바로 로그인</p>
+          <div className="flex gap-2">
+            {testAccounts.map((acc) => (
+              <button
+                key={acc.email}
+                onClick={() => login(acc.email, 'password123')}
+                disabled={isLoading}
+                className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50 ${acc.color}`}
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

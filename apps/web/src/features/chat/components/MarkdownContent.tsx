@@ -1,0 +1,113 @@
+'use client';
+
+import { memo, useMemo } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import rehypeSanitize from 'rehype-sanitize';
+import rehypeHighlight from 'rehype-highlight';
+
+interface MarkdownContentProps {
+  content: string;
+}
+
+export const MarkdownContent = memo(function MarkdownContent({ content }: MarkdownContentProps) {
+  const rendered = useMemo(
+    () => (
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeSanitize, rehypeHighlight]}
+        components={{
+          // 코드 블록에 복사 버튼
+          pre({ children }) {
+            return (
+              <div className="group/code relative my-1">
+                <pre className="overflow-x-auto rounded bg-zinc-900 p-3 text-xs">{children}</pre>
+                <button
+                  onClick={() => {
+                    const el = document.querySelector('.group\\/code:hover pre');
+                    if (el) navigator.clipboard.writeText(el.textContent ?? '');
+                  }}
+                  className="absolute right-2 top-2 hidden rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-300 hover:bg-zinc-600 group-hover/code:block"
+                >
+                  복사
+                </button>
+              </div>
+            );
+          },
+          code({ className, children, ...props }) {
+            const isInline = !className;
+            if (isInline) {
+              return (
+                <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-orange-300" {...props}>
+                  {children}
+                </code>
+              );
+            }
+            return (
+              <code className={className} {...props}>
+                {children}
+              </code>
+            );
+          },
+          a({ href, children }) {
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-400 underline hover:text-blue-300"
+              >
+                {children}
+              </a>
+            );
+          },
+          p({ children }) {
+            // @멘션 하이라이트
+            const highlighted = highlightMentions(children);
+            return <p className="leading-relaxed">{highlighted}</p>;
+          },
+          ul({ children }) {
+            return <ul className="ml-4 list-disc">{children}</ul>;
+          },
+          ol({ children }) {
+            return <ol className="ml-4 list-decimal">{children}</ol>;
+          },
+          blockquote({ children }) {
+            return (
+              <blockquote className="border-l-2 border-zinc-600 pl-3 text-zinc-400">
+                {children}
+              </blockquote>
+            );
+          },
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    ),
+    [content],
+  );
+
+  return <div className="prose-sm max-w-none text-sm text-zinc-300">{rendered}</div>;
+});
+
+function highlightMentions(children: React.ReactNode): React.ReactNode {
+  if (typeof children === 'string') {
+    const parts = children.split(/(@\S+)/g);
+    if (parts.length === 1) return children;
+    return parts.map((part, i) =>
+      part.startsWith('@') ? (
+        <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">
+          {part}
+        </span>
+      ) : (
+        part
+      ),
+    );
+  }
+  if (Array.isArray(children)) {
+    return children.map((child, i) =>
+      typeof child === 'string' ? <span key={i}>{highlightMentions(child)}</span> : child,
+    );
+  }
+  return children;
+}

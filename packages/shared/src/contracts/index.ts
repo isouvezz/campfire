@@ -24,14 +24,32 @@ export interface ChannelDto {
   createdAt: string;
 }
 
+export interface ReactionGroup {
+  emoji: string;
+  count: number;
+  users: string[];
+  reacted: boolean;
+}
+
+export interface AttachmentDto {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  url: string;
+}
+
 export interface MessageDto {
   id: string;
   channelId: string;
+  threadId?: string | null;
   userId: string;
   userName: string;
   content: string;
   createdAt: string;
   updatedAt: string;
+  replyCount?: number;
+  attachments?: AttachmentDto[];
 }
 
 export interface ClassDto {

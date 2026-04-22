@@ -26,6 +26,7 @@ enum ClassRole {
 enum ChannelType {
   TEXT
   ANNOUNCEMENT
+  DM
 }
 
 // ─── Models ──────────────────────────────────────────
@@ -39,8 +40,10 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  enrollments Enrollment[]
-  messages    Message[]
+  enrollments  Enrollment[]
+  messages     Message[]
+  readStates   ChannelReadState[]
+  reactions    Reaction[]
 
   @@map("users")
 }
@@ -80,24 +83,78 @@ model Channel {
   type      ChannelType @default(TEXT)
   createdAt DateTime    @default(now()) @map("created_at")
 
-  class    Class     @relation(fields: [classId], references: [id])
-  messages Message[]
+  class      Class              @relation(fields: [classId], references: [id])
+  messages   Message[]
+  readStates ChannelReadState[]
 
   @@index([classId])
   @@map("channels")
 }
 
 model Message {
-  id        String   @id @default(uuid())
-  channelId String   @map("channel_id")
-  userId    String   @map("user_id")
-  content   String   @db.VarChar(2000)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id        String    @id @default(uuid())
+  channelId String    @map("channel_id")
+  userId    String    @map("user_id")
+  threadId  String?   @map("thread_id")
+  content   String    @db.VarChar(2000)
+  mentions  Json?     @default("[]")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  pinnedAt  DateTime? @map("pinned_at")
 
-  channel Channel @relation(fields: [channelId], references: [id])
-  user    User    @relation(fields: [userId], references: [id])
+  channel     Channel      @relation(fields: [channelId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  parent      Message?     @relation("ThreadReplies", fields: [threadId], references: [id])
+  replies     Message[]    @relation("ThreadReplies")
+  attachments Attachment[]
+  reactions   Reaction[]
 
   @@index([channelId, createdAt(sort: Desc)])
+  @@index([threadId, createdAt])
   @@map("messages")
+}
+
+model ChannelReadState {
+  id               String   @id @default(uuid())
+  userId           String   @map("user_id")
+  channelId        String   @map("channel_id")
+  lastReadMessageId String? @map("last_read_message_id")
+  lastReadAt       DateTime @default(now()) @map("last_read_at")
+
+  user    User    @relation(fields: [userId], references: [id])
+  channel Channel @relation(fields: [channelId], references: [id])
+
+  @@unique([userId, channelId])
+  @@map("channel_read_states")
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  messageId String   @map("message_id")
+  fileName  String   @map("file_name")
+  fileSize  Int      @map("file_size")
+  mimeType  String   @map("mime_type")
+  url       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id])
+
+  @@index([messageId])
+  @@map("attachments")
+}
+
+model Reaction {
+  id        String   @id @default(uuid())
+  messageId String   @map("message_id")
+  userId    String   @map("user_id")
+  emoji     String   @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("reactions")
 }

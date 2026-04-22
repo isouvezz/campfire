@@ -54,8 +54,8 @@ const nextAuth = NextAuth({
         if (isLoggedIn) return Response.redirect(new URL('/', nextUrl));
         return true;
       }
-
-      return isLoggedIn;
+      if (!isLoggedIn) return false; // NextAuth redirects to pages.signIn
+      return true;
     },
     jwt({ token, user }) {
       if (user) {
