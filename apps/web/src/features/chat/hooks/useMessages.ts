@@ -192,7 +192,8 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     setMessages((prev) => [optimistic, ...prev]);
 
     const s = socketRef.current;
-    if (s?.connected) {
+    // 첨부파일이 있으면 REST로 보냄 (소켓은 텍스트만)
+    if (s?.connected && !attachments?.length) {
       s.emit(
         'chat:message:send',
         { channelId: ch, content },

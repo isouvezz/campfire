@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, Search } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TabBar, type TabId } from './TabBar';
@@ -26,6 +26,7 @@ export function AppShell() {
   const [channels, setChannels] = useState<ChannelDto[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
+  const [isLoadingData, setIsLoadingData] = useState(true);
   const { socket, isConnected } = useSocket();
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline } = usePresence(socket);
@@ -69,15 +70,17 @@ export function AppShell() {
 
   // 클래스 목록 로드
   useEffect(() => {
+    setIsLoadingData(true);
     fetch('/api/v1/classes')
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then((json: { data: EnrollmentDto[] }) => {
         setClasses(json.data);
         if (json.data.length > 0 && !selectedClassId) {
           setSelectedClassId(json.data[0]!.classId);
         }
       })
-      .catch(() => {});
+      .catch(() => { toast('클래스 목록 로드 실패', 'error'); })
+      .finally(() => setIsLoadingData(false));
   }, []);
 
   // 채널 목록 로드
@@ -87,15 +90,20 @@ export function AppShell() {
       .then((r) => r.json())
       .then((json: { data: ChannelDto[] }) => {
         setChannels(json.data);
-        if (json.data.length > 0 && !selectedChannel) {
-          setSelectedChannel(json.data[0]!);
-          setSelectedChannelName(json.data[0]!.name);
+        // 클래스 전환 시 항상 첫 채널 선택
+        if (json.data.length > 0) {
+          const first = json.data[0]!;
+          setSelectedChannel(first);
+          setSelectedChannelName(first.name);
+        } else {
+          setSelectedChannel(null);
+          setSelectedChannelName(null);
         }
         // 보이스 채널 참여자 폴링
         const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
         if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
       })
-      .catch(() => {});
+      .catch(() => { toast('채널 목록 로드 실패', 'error'); });
   }, [selectedClassId]);
 
   const handleClassSelect = useCallback((classId: string) => {
@@ -119,8 +127,10 @@ export function AppShell() {
     setIsSidebarOpen(false);
   }, []);
 
+  const creatingRef = useRef(false);
   const handleCreateChannel = useCallback(async (name: string, type: string) => {
-    if (!selectedClassId) return;
+    if (!selectedClassId || creatingRef.current) return;
+    creatingRef.current = true;
     const res = await fetch(`/api/v1/classes/${selectedClassId}/channels`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -135,6 +145,7 @@ export function AppShell() {
       const err = await res.json() as { error?: { message?: string } };
       toast(err.error?.message ?? '채널 생성 실패', 'error');
     }
+    creatingRef.current = false;
   }, [selectedClassId, handleChannelSelect, toast]);
 
   const handleDeleteChannel = useCallback(async (channelId: string) => {
@@ -164,6 +175,7 @@ export function AppShell() {
         channels={channels}
         selectedChannelId={selectedChannel?.id ?? null}
         unreadCounts={unreadCounts}
+        isLoading={isLoadingData}
         onClassSelect={handleClassSelect}
         onChannelSelect={handleChannelSelect}
         onDmSelect={handleDmSelect}

@@ -36,6 +36,7 @@ export function useVoiceChannel() {
   }, []);
 
   const join = useCallback(async (channelId: string) => {
+    if (isConnecting) return; // 더블클릭 방지
     setIsConnecting(true);
     const res = await fetch(`/api/v1/voice/${channelId}/join`, { method: 'POST' });
     if (res.ok) {

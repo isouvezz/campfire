@@ -28,6 +28,7 @@ interface SidebarProps {
   voiceActiveChannelId?: string | null;
   voiceParticipants?: Map<string, { userId: string; userName: string }[]>;
   isOnline?: (userId: string) => boolean;
+  isLoading?: boolean;
   isOpen?: boolean;
   onClose?: () => void;
 }
@@ -48,6 +49,7 @@ export function Sidebar({
   voiceActiveChannelId,
   voiceParticipants,
   isOnline,
+  isLoading,
   isOpen = true,
   onClose,
 }: SidebarProps) {
@@ -60,14 +62,19 @@ export function Sidebar({
 
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR' || userRole === 'USER';
 
-  // DM 목록 로드
+  // DM 목록 로드 + 30초 간격 갱신
   useEffect(() => {
-    fetch('/api/v1/dm')
-      .then((r) => r.ok ? r.json() : null)
-      .then((json) => {
-        if (json?.data) setDmList(json.data as DmConversation[]);
-      })
-      .catch(() => {});
+    function loadDms() {
+      fetch('/api/v1/dm')
+        .then((r) => r.ok ? r.json() : null)
+        .then((json) => {
+          if (json?.data) setDmList(json.data as DmConversation[]);
+        })
+        .catch(() => {});
+    }
+    loadDms();
+    const interval = setInterval(loadDms, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   return (
@@ -98,6 +105,12 @@ export function Sidebar({
         <div className="border-b border-zinc-800 px-3 py-2">
           <h2 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">클래스</h2>
           <ul className="mt-1 space-y-0.5">
+            {isLoading && classes.length === 0 && (
+              <li className="space-y-1 px-2">
+                <div className="h-3 w-32 animate-pulse rounded bg-zinc-800" />
+                <div className="h-3 w-24 animate-pulse rounded bg-zinc-800" />
+              </li>
+            )}
             {classes.map((cls) => (
               <li key={cls.classId}>
                 <button
