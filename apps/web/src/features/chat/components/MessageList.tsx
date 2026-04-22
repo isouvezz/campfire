@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
+import { MarkdownContent } from './MarkdownContent';
 
 interface MessageListProps {
   messages: MessageDto[];
@@ -120,7 +121,7 @@ function MessageItem({
           </div>
         </div>
       ) : (
-        <p className="whitespace-pre-wrap text-sm text-zinc-300">{msg.content}</p>
+        <MarkdownContent content={msg.content} />
       )}
     </div>
   );
