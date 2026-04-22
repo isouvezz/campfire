@@ -1,16 +1,24 @@
 'use client';
 
-import { useLiveKit } from '../hooks/useLiveKit';
 import { VideoRoom } from './VideoRoom';
 import { Video } from 'lucide-react';
 
-interface VideoPanelProps {
-  classId: string | null;
+interface LiveKitConnection {
+  token: string;
+  livekitUrl: string;
+  roomName: string;
 }
 
-export function VideoPanel({ classId }: VideoPanelProps) {
-  const { connection, isConnecting, error, connect, disconnect } = useLiveKit();
+interface VideoPanelProps {
+  classId: string | null;
+  connection: LiveKitConnection | null;
+  isConnecting: boolean;
+  error: string | null;
+  onConnect: (classId: string) => void;
+  onDisconnect: () => void;
+}
 
+export function VideoPanel({ classId, connection, isConnecting, error, onConnect, onDisconnect }: VideoPanelProps) {
   if (!classId) {
     return (
       <div className="flex h-full items-center justify-center text-zinc-500">
@@ -19,18 +27,16 @@ export function VideoPanel({ classId }: VideoPanelProps) {
     );
   }
 
-  // 연결되어 있으면 화상 룸 표시
   if (connection) {
     return (
       <VideoRoom
         token={connection.token}
         serverUrl={connection.livekitUrl}
-        onDisconnect={disconnect}
+        onDisconnect={onDisconnect}
       />
     );
   }
 
-  // 미연결 상태 — 참여 버튼
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4">
       <Video size={48} className="text-zinc-600" />
@@ -39,7 +45,7 @@ export function VideoPanel({ classId }: VideoPanelProps) {
       {error && <p className="text-sm text-red-400">{error}</p>}
 
       <button
-        onClick={() => connect(classId)}
+        onClick={() => onConnect(classId)}
         disabled={isConnecting}
         className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
       >

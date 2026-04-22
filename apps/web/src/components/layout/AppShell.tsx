@@ -12,6 +12,8 @@ import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
 import { VoiceMiniPlayer } from '@/features/voice/components/VoiceMiniPlayer';
+import { VideoPiP } from '@/features/video/components/VideoPiP';
+import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
@@ -29,6 +31,7 @@ export function AppShell() {
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline } = usePresence(socket);
   const voice = useVoiceChannel();
+  const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
@@ -202,9 +205,26 @@ export function AppShell() {
             />
           </div>
           <div className={activeTab === 'video' ? 'h-full' : 'hidden'}>
-            <VideoPanel classId={selectedClassId} />
+            <VideoPanel
+              classId={selectedClassId}
+              connection={livekit.connection}
+              isConnecting={livekit.isConnecting}
+              error={livekit.error}
+              onConnect={livekit.connect}
+              onDisconnect={livekit.disconnect}
+            />
           </div>
         </main>
+
+        {/* PiP 화상 위젯 — 화상 참여 중 + 다른 탭에 있을 때 */}
+        {livekit.connection && activeTab !== 'video' && (
+          <VideoPiP
+            token={livekit.connection.token}
+            serverUrl={livekit.connection.livekitUrl}
+            onMaximize={() => setActiveTab('video')}
+            onClose={livekit.disconnect}
+          />
+        )}
 
         {/* 보이스 미니 플레이어 */}
         {voice.connection && (

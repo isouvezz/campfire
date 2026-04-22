@@ -8,6 +8,7 @@ import { connectRedis } from './lib/redis.js';
 import { socketAuthMiddleware, type AuthenticatedSocket } from './socket/auth.js';
 import { registerChatHandlers } from './socket/chat-handler.js';
 import { registerPresenceHandlers } from './socket/presence-handler.js';
+import { registerVideoHandlers } from './socket/video-handler.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
 
 const app = express();
@@ -58,6 +59,7 @@ async function start(): Promise<void> {
 
     registerChatHandlers(io, authedSocket);
     registerPresenceHandlers(io, authedSocket);
+    registerVideoHandlers(io, authedSocket);
 
     socket.on('disconnect', (reason) => {
       socketConnectionsGauge.dec();

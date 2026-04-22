@@ -1,0 +1,21 @@
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+export async function POST(req: Request) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const body = (await req.json()) as { classId?: string };
+  if (!body.classId) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId required' } }, { status: 400 });
+  }
+
+  const record = await prisma.attendance.create({
+    data: { classId: body.classId, userId: session.user.id },
+  });
+
+  return NextResponse.json({ data: { id: record.id } }, { status: 201 });
+}

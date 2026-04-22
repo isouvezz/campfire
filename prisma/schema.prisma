@@ -48,6 +48,7 @@ model User {
   readStates       ChannelReadState[]
   reactions        Reaction[]
   voiceParticipants VoiceParticipant[]
+  attendance       Attendance[]
 
   @@map("users")
 }
@@ -61,6 +62,7 @@ model Class {
 
   enrollments Enrollment[]
   channels    Channel[]
+  attendance  Attendance[]
 
   @@map("classes")
 }
@@ -175,4 +177,19 @@ model VoiceParticipant {
 
   @@unique([channelId, userId])
   @@map("voice_participants")
+}
+
+model Attendance {
+  id        String   @id @default(uuid())
+  classId   String   @map("class_id")
+  userId    String   @map("user_id")
+  joinedAt  DateTime @default(now()) @map("joined_at")
+  leftAt    DateTime? @map("left_at")
+  duration  Int?     @map("duration_seconds")
+
+  class Class @relation(fields: [classId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([classId, joinedAt(sort: Desc)])
+  @@map("attendance")
 }
