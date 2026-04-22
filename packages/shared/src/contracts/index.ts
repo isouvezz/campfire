@@ -1,2 +1,48 @@
-// API request/response type contracts
-export {};
+export interface ApiResponse<T> {
+  data: T;
+  meta?: {
+    pagination?: {
+      nextCursor: string | null;
+      hasMore: boolean;
+    };
+  };
+}
+
+export interface ApiError {
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+export interface ChannelDto {
+  id: string;
+  classId: string;
+  name: string;
+  type: 'TEXT' | 'ANNOUNCEMENT';
+  createdAt: string;
+}
+
+export interface MessageDto {
+  id: string;
+  channelId: string;
+  userId: string;
+  userName: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClassDto {
+  id: string;
+  name: string;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface EnrollmentDto {
+  classId: string;
+  role: 'INSTRUCTOR' | 'TA' | 'STUDENT';
+  className: string;
+}

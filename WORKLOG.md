@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-04-22 (Session 5)
+
+### Completed
+- Week 2 Chat Core 1차: REST API 기반 채팅 구현
+  - `packages/shared`: 채팅 이벤트 계약 (ChatClientEvents, ChatServerEvents), Zod 스키마 (SendMessage, MessageCursor, CreateChannel), API 타입 (ChannelDto, MessageDto, ClassDto, EnrollmentDto)
+  - 클래스 목록 API (`GET /api/v1/classes`)
+  - 채널 CRUD API (`GET/POST /api/v1/classes/:classId/channels`)
+  - 메시지 API (`GET/POST /api/v1/channels/:channelId/messages`) — 커서 기반 페이지네이션
+  - 채팅 UI: MessageList, ChatInput, ChatPanel — 낙관적 업데이트
+  - 사이드바: 실제 데이터 연동 (클래스/채널 선택)
+- Review Gate Tier 변경: CONSTITUTION.md + ESCALATION #2 resolved
+- 전체 검증 통과: typecheck + lint + test (11/11)
+
+### Next
+- Socket.io 실시간 메시징 (커스텀 서버 필요)
+- Presence 기본 (온라인/오프라인)
+- Week 2 DoD 검증: Docker Compose 기동 → 2명 실시간 채팅
+
+---
+
 ## 2026-04-22 (Session 4)
 
 ### Completed

@@ -1,38 +1,49 @@
 'use client';
 
-import { Hash, LogOut, MessageSquare, Users } from 'lucide-react';
+import { Hash, LogOut, Megaphone } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
+import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 interface SidebarProps {
-  className?: string;
+  classes: EnrollmentDto[];
+  selectedClassId: string | null;
+  channels: ChannelDto[];
+  selectedChannelId: string | null;
+  onClassSelect: (classId: string) => void;
+  onChannelSelect: (channel: ChannelDto) => void;
 }
 
-const PLACEHOLDER_CLASSES = [
-  { id: '1', name: 'Frontend 부트캠프 7기' },
-  { id: '2', name: 'Backend 심화' },
-  { id: '3', name: 'AI/ML 입문' },
-];
-
-const PLACEHOLDER_CHANNELS = [
-  { id: '1', name: '일반', icon: Hash },
-  { id: '2', name: '공지', icon: MessageSquare },
-  { id: '3', name: '질문', icon: Users },
-];
-
-export function Sidebar({ className }: SidebarProps) {
+export function Sidebar({
+  classes,
+  selectedClassId,
+  channels,
+  selectedChannelId,
+  onClassSelect,
+  onChannelSelect,
+}: SidebarProps) {
   return (
-    <aside className={`flex h-full w-60 flex-col border-r border-zinc-800 bg-zinc-900 ${className ?? ''}`}>
-      {/* 클래스 선택 */}
+    <aside className="flex h-full w-60 flex-col border-r border-zinc-800 bg-zinc-900">
+      {/* 클래스 목록 */}
       <div className="border-b border-zinc-800 p-3">
-        <h2 className="text-sm font-semibold text-zinc-400">클래스</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">클래스</h2>
         <ul className="mt-2 space-y-1">
-          {PLACEHOLDER_CLASSES.map((cls) => (
-            <li key={cls.id}>
-              <button className="w-full rounded px-2 py-1.5 text-left text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white">
-                {cls.name}
+          {classes.map((cls) => (
+            <li key={cls.classId}>
+              <button
+                onClick={() => onClassSelect(cls.classId)}
+                className={`w-full rounded px-2 py-1.5 text-left text-sm transition-colors ${
+                  selectedClassId === cls.classId
+                    ? 'bg-zinc-800 text-white'
+                    : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                }`}
+              >
+                {cls.className}
               </button>
             </li>
           ))}
+          {classes.length === 0 && (
+            <li className="px-2 py-1.5 text-xs text-zinc-600">등록된 클래스 없음</li>
+          )}
         </ul>
       </div>
 
@@ -40,11 +51,18 @@ export function Sidebar({ className }: SidebarProps) {
       <div className="flex-1 overflow-y-auto p-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">채널</h3>
         <ul className="mt-2 space-y-0.5">
-          {PLACEHOLDER_CHANNELS.map((ch) => {
-            const Icon = ch.icon;
+          {channels.map((ch) => {
+            const Icon = ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
             return (
               <li key={ch.id}>
-                <button className="flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-white">
+                <button
+                  onClick={() => onChannelSelect(ch)}
+                  className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-sm transition-colors ${
+                    selectedChannelId === ch.id
+                      ? 'bg-zinc-800 text-white'
+                      : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                  }`}
+                >
                   <Icon size={16} />
                   <span>{ch.name}</span>
                 </button>
