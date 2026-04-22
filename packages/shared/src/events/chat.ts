@@ -43,7 +43,10 @@ export interface ChatClientEvents {
   'chat:channel:join': (channelId: string) => void;
   'chat:channel:leave': (channelId: string) => void;
   'chat:typing:start': (channelId: string) => void;
-  'chat:typing:stop': (channelId: string) => void;
+  'chat:reaction:toggle': (
+    payload: { messageId: string; emoji: string },
+    ack: (result: { ok: true } | { ok: false; error: string }) => void,
+  ) => void;
 }
 
 export interface ChatServerEvents {
@@ -51,4 +54,5 @@ export interface ChatServerEvents {
   'chat:message:edited': (payload: MessageEditPayload) => void;
   'chat:message:deleted': (payload: MessageDeletePayload) => void;
   'chat:typing': (payload: TypingPayload) => void;
+  'chat:reaction:updated': (payload: { messageId: string; channelId: string }) => void;
 }

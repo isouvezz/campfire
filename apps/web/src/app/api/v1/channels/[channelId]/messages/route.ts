@@ -133,6 +133,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       channelId: message.channelId,
       userId: message.user.id,
       userName: message.user.name,
+      isBot: message.user.globalRole === 'BOT',
       content: message.content,
       createdAt: message.createdAt.toISOString(),
       updatedAt: message.updatedAt.toISOString(),
