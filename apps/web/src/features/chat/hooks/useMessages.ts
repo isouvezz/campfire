@@ -113,13 +113,20 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       setMessages((prev) => prev.filter((m) => m.id !== payload.id));
     }
 
+    function handleReactionUpdated(payload: { messageId: string }) {
+      // ReactionBar 컴포넌트에 전파
+      window.dispatchEvent(new CustomEvent('reaction-updated', { detail: payload }));
+    }
+
     socket.on('chat:message:received', handleReceived);
     socket.on('chat:message:edited', handleEdited);
     socket.on('chat:message:deleted', handleDeleted);
+    socket.on('chat:reaction:updated', handleReactionUpdated);
     return () => {
       socket.off('chat:message:received', handleReceived);
       socket.off('chat:message:edited', handleEdited);
       socket.off('chat:message:deleted', handleDeleted);
+      socket.off('chat:reaction:updated', handleReactionUpdated);
     };
   }, [socket]);
 
@@ -146,7 +153,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
       .catch(() => setIsLoading(false));
   }, [isLoading, hasMore]);
 
-  const sendMessage = useCallback(async (content: string) => {
+  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => {
     const ch = lastLoadedChannelRef.current;
     if (!ch) return;
 
@@ -193,7 +200,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     const res = await fetch(`/api/v1/channels/${ch}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, ...(attachments ? { attachments } : {}) }),
     });
 
     if (res.ok) {

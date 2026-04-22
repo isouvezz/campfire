@@ -20,6 +20,8 @@ interface MessageListProps {
   onOpenThread?: (message: MessageDto) => void;
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
 }
 
 function formatTime(iso: string): string {
@@ -198,7 +200,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -226,6 +228,11 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     isNearBottomRef.current = distFromBottom < 100;
     setShowScrollBtn(distFromBottom > 300);
+
+    // 상단 도달 시 이전 메시지 로드
+    if (el.scrollTop < 50 && hasMore && onLoadMore) {
+      onLoadMore();
+    }
   }
 
   function scrollToBottom() {

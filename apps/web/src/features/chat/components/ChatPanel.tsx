@@ -22,7 +22,7 @@ interface ChatPanelProps {
 
 export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
-  const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
+  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const { toast } = useToast();
@@ -88,6 +88,8 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           onOpenThread={handleOpenThread}
           onSendDM={handleSendDm}
           onMention={handleMention}
+          onLoadMore={loadMore}
+          hasMore={hasMore}
         />
 
         <div className="h-5 px-4">
