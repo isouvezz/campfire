@@ -15,6 +15,7 @@ datasource db {
 enum GlobalRole {
   ADMIN
   USER
+  BOT
 }
 
 enum ClassRole {
@@ -27,6 +28,7 @@ enum ChannelType {
   TEXT
   ANNOUNCEMENT
   DM
+  VOICE
 }
 
 // ─── Models ──────────────────────────────────────────
@@ -37,6 +39,7 @@ model User {
   name         String
   passwordHash String   @map("password_hash")
   globalRole   GlobalRole @default(USER) @map("global_role")
+  apiKey       String?  @unique @map("api_key")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

@@ -28,7 +28,23 @@ export async function POST(_req: Request, { params }: { params: Promise<{ classI
     }
   }
 
+  const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true } });
   await prisma.enrollment.delete({ where: { id: enrollment.id } });
+
+  // 알림봇 메시지
+  const bot = await prisma.user.findFirst({ where: { globalRole: 'BOT' } });
+  if (bot) {
+    const generalChannel = await prisma.channel.findFirst({ where: { classId, type: 'TEXT' } });
+    if (generalChannel) {
+      await prisma.message.create({
+        data: {
+          channelId: generalChannel.id,
+          userId: bot.id,
+          content: `📢 **${user?.name ?? '알 수 없음'}**님이 클래스를 떠났습니다.`,
+        },
+      });
+    }
+  }
 
   return NextResponse.json({ data: { ok: true } });
 }

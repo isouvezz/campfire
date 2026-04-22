@@ -73,6 +73,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ classId
     data: { userId: user.id, classId, role },
   });
 
+  // 알림봇 자동 메시지
+  const bot = await prisma.user.findFirst({ where: { globalRole: 'BOT' } });
+  if (bot) {
+    const generalChannel = await prisma.channel.findFirst({ where: { classId, type: 'TEXT' } });
+    if (generalChannel) {
+      await prisma.message.create({
+        data: {
+          channelId: generalChannel.id,
+          userId: bot.id,
+          content: `📢 **${user.name}**님이 클래스에 참여했습니다.`,
+        },
+      });
+    }
+  }
+
   return NextResponse.json({
     data: { userId: user.id, name: user.name, email: user.email, role },
   }, { status: 201 });

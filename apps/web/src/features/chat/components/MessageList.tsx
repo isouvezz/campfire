@@ -154,6 +154,9 @@ function MessageItem({
               <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
                 <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
               </ClickableUser>
+              {msg.isBot && (
+                <span className="rounded bg-purple-500/20 px-1 py-0.5 text-[9px] font-bold text-purple-400">BOT</span>
+              )}
               <span className="text-[11px] text-zinc-600">{formatTime(msg.createdAt)}</span>
               {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
             </div>
