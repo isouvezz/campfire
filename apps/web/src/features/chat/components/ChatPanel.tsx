@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
 import { useMessages } from '../hooks/useMessages';
+import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import type { Socket } from 'socket.io-client';
 
 interface ChatPanelProps {
@@ -17,6 +18,7 @@ interface ChatPanelProps {
 export function ChatPanel({ channelId, channelName, socket, onMarkAsRead }: ChatPanelProps) {
   const { data: session } = useSession();
   const { messages, isLoading, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
+  const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
 
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
@@ -47,7 +49,15 @@ export function ChatPanel({ channelId, channelName, socket, onMarkAsRead }: Chat
         onEdit={editMessage}
         onDelete={deleteMessage}
       />
-      <ChatInput onSend={sendMessage} disabled={!channelId} />
+
+      {/* 타이핑 인디케이터 */}
+      <div className="h-5 px-4">
+        {typingText && (
+          <span className="text-xs text-zinc-500">{typingText}</span>
+        )}
+      </div>
+
+      <ChatInput onSend={sendMessage} onTyping={emitTyping} disabled={!channelId} />
     </div>
   );
 }
