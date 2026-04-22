@@ -64,4 +64,5 @@ export interface EnrollmentDto {
   classId: string;
   role: 'INSTRUCTOR' | 'TA' | 'STUDENT';
   className: string;
+  description: string | null;
 }
