@@ -29,6 +29,27 @@
 
 ---
 
+## 2026-04-22 (Session 6)
+
+### Completed
+- apps/api를 Next.js → Express + Socket.io 서버로 전환
+  - Express + http + Socket.io 4.x + Redis Adapter
+  - JWT 기반 Socket 인증 미들웨어
+  - chat:message:send → DB 저장 → 룸 브로드캐스트
+  - chat:channel:join/leave 룸 관리
+  - Presence: 연결/해제 시 Redis에 상태 기록 + 브로드캐스트
+- 프론트엔드 Socket.io 클라이언트 연동
+  - useSocket 훅 (토큰 발급 → 연결)
+  - useMessages에 Socket.io 실시간 수신 + REST 폴백
+  - /api/socket-token 토큰 발급 엔드포인트
+- 전체 검증 통과: typecheck + lint + test (11/11)
+
+### Next
+- Docker Compose 기동 → 실제 E2E 동작 확인
+- Week 3 Video Integration 진입
+
+---
+
 ## 2026-04-22 (Session 5)
 
 ### Completed
