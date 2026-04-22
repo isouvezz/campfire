@@ -1,0 +1,117 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { SendMessageSchema } from '@campfire/shared';
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { channelId } = await params;
+  const searchParams = req.nextUrl.searchParams;
+  const cursor = searchParams.get('cursor') ?? undefined;
+  const limit = Math.min(Math.max(parseInt(searchParams.get('limit') ?? '50', 10) || 50, 1), 100);
+
+  const channel = await prisma.channel.findUnique({
+    where: { id: channelId },
+    select: { classId: true },
+  });
+
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+  });
+
+  if (!enrollment) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  const messages = await prisma.message.findMany({
+    where: { channelId },
+    orderBy: { createdAt: 'desc' },
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    include: { user: { select: { id: true, name: true } } },
+  });
+
+  const hasMore = messages.length > limit;
+  const items = hasMore ? messages.slice(0, limit) : messages;
+
+  const data = items.map((m) => ({
+    id: m.id,
+    channelId: m.channelId,
+    userId: m.user.id,
+    userName: m.user.name,
+    content: m.content,
+    createdAt: m.createdAt.toISOString(),
+    updatedAt: m.updatedAt.toISOString(),
+  }));
+
+  return NextResponse.json({
+    data,
+    meta: {
+      pagination: {
+        nextCursor: hasMore && items.length > 0 ? items[items.length - 1]!.id : null,
+        hasMore,
+      },
+    },
+  });
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ channelId: string }> }) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { channelId } = await params;
+  const body: unknown = await req.json();
+  const parsed = SendMessageSchema.safeParse({ ...body as Record<string, unknown>, channelId });
+
+  if (!parsed.success) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid input', details: parsed.error.flatten() } }, { status: 400 });
+  }
+
+  const channel = await prisma.channel.findUnique({
+    where: { id: channelId },
+    select: { classId: true },
+  });
+
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+  });
+
+  if (!enrollment) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  const message = await prisma.message.create({
+    data: {
+      channelId,
+      userId: session.user.id,
+      content: parsed.data.content,
+    },
+    include: { user: { select: { id: true, name: true } } },
+  });
+
+  return NextResponse.json({
+    data: {
+      id: message.id,
+      channelId: message.channelId,
+      userId: message.user.id,
+      userName: message.user.name,
+      content: message.content,
+      createdAt: message.createdAt.toISOString(),
+      updatedAt: message.updatedAt.toISOString(),
+    },
+  }, { status: 201 });
+}

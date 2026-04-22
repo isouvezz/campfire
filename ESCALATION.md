@@ -62,7 +62,7 @@ AI의 권장안과 이유.
 ## Active Issues
 
 ## #2 [2026-04-22] NextAuth 인증 로직 승인 요청
-**Status**: 🔴 Open
+**Status**: 🟢 Resolved
 **Tags**: [REVIEW-GATE]
 **Raised by**: AI (Phase 1 Week 1 인증 구현)
 **Related**: ROADMAP Phase 1 Week 1, `apps/web/src/lib/auth.ts`, `apps/web/src/middleware.ts`

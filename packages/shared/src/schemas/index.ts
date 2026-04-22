@@ -1,2 +1,2 @@
-// Zod schemas — 클라이언트·서버 공유 검증 스키마
-export {};
+export { SendMessageSchema, type SendMessageInput, MessageCursorSchema, type MessageCursorInput } from './message.js';
+export { CreateChannelSchema, type CreateChannelInput } from './channel.js';
