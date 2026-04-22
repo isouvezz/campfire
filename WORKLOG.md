@@ -29,21 +29,24 @@
 
 ---
 
-## 2026-04-23 (Session 2 — Deep Audit)
+## 2026-04-23 (Session 2 — Overnight Deep Audit, R18~R26)
 
 ### Completed
-- R18~R19 심층 감사 (DM, 검색, 화상, 보이스, 관리자, 프로필 전영역)
-- **보안**: 6개 API에 enrollment 인가 추가 (pin, reactions, thread GET, pins, attendance GET/join)
-- **안정성**: useVoiceChannel 전면 재작성 (stale closure 제거, ref 기반 double-click guard, auto-leave-before-join, try/finally)
-- **에러 핸들링**: withErrorHandler 유틸 + 전체 29개 API 라우트 적용 (Prisma 에러 노출 방지)
-- **코드 정리**: dead code 제거 (emitReactionUpdate, VideoRoom hidden mode), no-op ternary 수정, ThreadPanel 비동기 폴링 cancelled flag
-- **관리자 패널**: channelCount 통계 표시, 데이터 로더 에러 핸들링
-- 총 31개 이슈 발견 + 수정 (0 미해결)
+- **보안 (6건)**: enrollment 인가 추가 — pin, reactions, thread GET, channel pins, attendance GET/join
+- **안정성 (8건)**: useVoiceChannel 전면 재작성 (stale closure, double-click guard, auto-leave), AppShell fetch r.ok 체크, creatingRef try/finally
+- **에러 핸들링 (30건)**: withErrorHandler 유틸 생성 + 전체 29개 API 라우트 적용, login 에러 포맷 표준화
+- **코드 정리 (5건)**: dead code 제거 (emitReactionUpdate, VideoRoom hidden mode, typing:stop), no-op ternary 수정, email 노출 제거
+- **메모리 누수 (4건)**: SearchModal debounce, ReactionBar timeout, ThreadPanel 폴링 cancelled flag, useMessages load race
+- **타입 계약 (3건)**: POST messages isBot 누락, chat:reaction:toggle/updated 소켓 이벤트 타입 추가
+- **관리자 패널 (2건)**: channelCount 통계 표시, 데이터 로더 에러 핸들링
+- 총 **36개 이슈** 발견 + 수정 (0 미해결)
+- R21~R26: 5회 연속 zero-issue 확인
 
 ### Code Stats
 - typecheck + lint + test: 11/11 pass
 - API regression: all routes 401/403 as expected
-- 3 commits pushed: 5eb21ad, 28d4d1e, 49472d0
+- 7 commits pushed: 5eb21ad → 8efeea5
+- npm audit: 1 low (@auth/core cookie — upstream, 최신 버전)
 
 ---
 
