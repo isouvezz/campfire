@@ -12,7 +12,7 @@ import '@livekit/components-styles';
 interface VideoRoomProps {
   token: string;
   serverUrl: string;
-  mode: 'full' | 'pip' | 'hidden';
+  mode: 'full' | 'pip';
   onDisconnect: () => void;
   onToggleMode?: () => void;
 }
@@ -80,7 +80,6 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode }
       onDisconnected={onDisconnect}
       data-lk-theme="default"
       className={mode === 'full' ? 'h-full' : ''}
-      style={mode === 'hidden' ? { display: 'none' } : undefined}
     >
       {mode === 'full' && <VideoConference />}
       {mode === 'pip' && (

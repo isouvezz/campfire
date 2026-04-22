@@ -40,20 +40,23 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
 
     async function load() {
       setIsLoading(true);
-      const res = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`);
-      if (cancelled || !res.ok) {
-        setIsLoading(false);
-        return;
+      try {
+        const res = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`);
+        if (cancelled) return;
+        if (!res.ok) { setIsLoading(false); return; }
+        const json = await res.json() as {
+          data: MessageDto[];
+          meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
+        };
+        if (cancelled) return;
+        setMessages(json.data);
+        cursorRef.current = json.meta.pagination.nextCursor;
+        setHasMore(json.meta.pagination.hasMore);
+      } catch {
+        // network error — non-critical
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-      const json = await res.json() as {
-        data: MessageDto[];
-        meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
-      };
-      if (cancelled) return;
-      setMessages(json.data);
-      cursorRef.current = json.meta.pagination.nextCursor;
-      setHasMore(json.meta.pagination.hasMore);
-      setIsLoading(false);
     }
 
     load();

@@ -3,15 +3,9 @@
 import { VideoRoom } from './VideoRoom';
 import { Video } from 'lucide-react';
 
-interface LiveKitConnection {
-  token: string;
-  livekitUrl: string;
-  roomName: string;
-}
-
 interface VideoPanelProps {
   classId: string | null;
-  connection: LiveKitConnection | null;
+  connection: { token: string; livekitUrl: string; roomName: string } | null;
   isConnecting: boolean;
   error: string | null;
   isActiveTab: boolean;

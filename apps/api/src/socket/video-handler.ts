@@ -3,15 +3,17 @@ import type { AuthenticatedSocket } from './auth.js';
 
 export function registerVideoHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 손들기 (수강생 → 강사에게 표시)
+  // NOTE: 프론트엔드 UI 미연결 — Phase 2 교실 관리 기능에서 활성화 예정
   socket.on('video:hand:raise', (roomName: string) => {
+    if (!roomName || typeof roomName !== 'string') return;
     io.to(`video:${roomName}`).emit('video:hand:raised', {
       userId: socket.user.id,
       userName: socket.user.name,
     });
   });
 
-  // 손 내리기
   socket.on('video:hand:lower', (roomName: string) => {
+    if (!roomName || typeof roomName !== 'string') return;
     io.to(`video:${roomName}`).emit('video:hand:lowered', {
       userId: socket.user.id,
     });
@@ -19,7 +21,7 @@ export function registerVideoHandlers(io: Server, socket: AuthenticatedSocket): 
 
   // 전체 음소거 요청 (강사만)
   socket.on('video:mute:all', (roomName: string) => {
-    // 강사 역할 확인은 클라이언트 레벨 + LiveKit 권한으로 처리
+    if (!roomName || typeof roomName !== 'string') return;
     socket.to(`video:${roomName}`).emit('video:mute:requested', {
       by: socket.user.name,
     });
@@ -27,10 +29,12 @@ export function registerVideoHandlers(io: Server, socket: AuthenticatedSocket): 
 
   // 비디오 룸 참여 (소켓 룸 join)
   socket.on('video:room:join', (roomName: string) => {
+    if (!roomName || typeof roomName !== 'string') return;
     socket.join(`video:${roomName}`);
   });
 
   socket.on('video:room:leave', (roomName: string) => {
+    if (!roomName || typeof roomName !== 'string') return;
     socket.leave(`video:${roomName}`);
   });
 }
