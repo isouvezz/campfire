@@ -209,7 +209,7 @@ export function useVoiceChannel(socket?: Socket | null) {
       setIsConnecting(false);
       connectingRef.current = false;
     }
-  }, [fetchParticipants, setActiveChannelId]);
+  }, [fetchParticipants, setActiveChannelId, socket]);
 
   const leave = useCallback(async () => {
     const chId = activeChannelIdRef.current;
