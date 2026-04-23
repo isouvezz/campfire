@@ -96,13 +96,14 @@ model Enrollment {
 }
 
 model Channel {
-  id        String      @id @default(uuid())
-  classId   String      @map("class_id")
-  name      String
-  type      ChannelType @default(TEXT)
-  isPrivate Boolean     @default(false) @map("is_private")
-  position  Float       @default(0)
-  createdAt DateTime    @default(now()) @map("created_at")
+  id          String      @id @default(uuid())
+  classId     String      @map("class_id")
+  name        String
+  description String?     @db.VarChar(200)
+  type        ChannelType @default(TEXT)
+  isPrivate   Boolean     @default(false) @map("is_private")
+  position    Float       @default(0)
+  createdAt   DateTime    @default(now()) @map("created_at")
 
   class             Class              @relation(fields: [classId], references: [id])
   messages          Message[]

@@ -1,0 +1,135 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+
+/**
+ * GET /api/v1/channels/:channelId/messages/:messageId/context?limit=25
+ * 대상 메시지 전후 N개 메시지를 반환 (검색 결과 스크롤 이동용)
+ */
+export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string; messageId: string }> }) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { channelId, messageId } = await params;
+  const limit = Math.min(parseInt(req.nextUrl.searchParams.get('limit') ?? '25', 10) || 25, 50);
+
+  // 채널 접근 권한 확인
+  const channel = await prisma.channel.findUnique({
+    where: { id: channelId },
+    select: { classId: true, isPrivate: true, type: true, name: true },
+  });
+
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+
+  // DM 채널은 이름에 userId가 포함되어야 접근 가능
+  if (channel.type === 'DM') {
+    if (!channel.name.includes(session.user.id)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this DM' } }, { status: 403 });
+    }
+  } else {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+    });
+    if (!enrollment) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+    }
+    if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+      const member = await prisma.channelMember.findUnique({
+        where: { channelId_userId: { channelId, userId: session.user.id } },
+      });
+      if (!member) {
+        return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member' } }, { status: 403 });
+      }
+    }
+  }
+
+  // 대상 메시지 조회
+  const target = await prisma.message.findUnique({
+    where: { id: messageId },
+    select: { createdAt: true },
+  });
+
+  if (!target) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+  }
+
+  const includeRelations = {
+    user: { select: { id: true, name: true, globalRole: true } },
+    attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+    reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
+    _count: { select: { replies: { where: { deletedAt: null } } } },
+  } as const;
+
+  // 대상 이전 메시지 (오래된 순)
+  const [before, after] = await Promise.all([
+    prisma.message.findMany({
+      where: { channelId, deletedAt: null, threadId: null, createdAt: { lt: target.createdAt } },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      include: includeRelations,
+    }),
+    prisma.message.findMany({
+      where: { channelId, deletedAt: null, threadId: null, createdAt: { gt: target.createdAt } },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      include: includeRelations,
+    }),
+  ]);
+
+  // 대상 메시지 자체
+  const targetMsg = await prisma.message.findUnique({
+    where: { id: messageId },
+    include: includeRelations,
+  });
+
+  if (!targetMsg) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+  }
+
+  // 시간순 정렬: before(역순) + target + after
+  const all = [...before.reverse(), targetMsg, ...after];
+
+  const data = all.map((m) => {
+    const reactionMap = new Map<string, { count: number; users: string[]; reacted: boolean }>();
+    for (const r of m.reactions) {
+      const entry = reactionMap.get(r.emoji) ?? { count: 0, users: [], reacted: false };
+      entry.count++;
+      entry.users.push(r.user.name);
+      if (r.userId === session.user.id) entry.reacted = true;
+      reactionMap.set(r.emoji, entry);
+    }
+    const reactions = Array.from(reactionMap.entries()).map(([emoji, info]) => ({
+      emoji, count: info.count, users: info.users, reacted: info.reacted,
+    }));
+
+    return {
+      id: m.id,
+      channelId: m.channelId,
+      userId: m.user.id,
+      userName: m.user.name,
+      isBot: m.user.globalRole === 'BOT',
+      content: m.content,
+      createdAt: m.createdAt.toISOString(),
+      updatedAt: m.updatedAt.toISOString(),
+      replyCount: m._count.replies,
+      attachments: m.attachments,
+      reactions,
+    };
+  });
+
+  const targetIndex = data.findIndex((m) => m.id === messageId);
+
+  return NextResponse.json({
+    data,
+    meta: {
+      targetIndex,
+      hasMoreBefore: before.length >= limit,
+      hasMoreAfter: after.length >= limit,
+    },
+  });
+});

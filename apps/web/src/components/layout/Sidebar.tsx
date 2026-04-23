@@ -31,7 +31,7 @@ interface SidebarProps {
   onChannelSelect: (channel: ChannelDto) => void;
   onDmSelect?: (channelId: string, userName: string) => void;
   onCreateChannel?: (name: string, type: string, isPrivate: boolean) => void;
-  onUpdateChannel?: (channelId: string, name: string) => void;
+  onUpdateChannel?: (channelId: string, name: string, description?: string | null) => void;
   onDeleteChannel?: (channelId: string) => void;
   onReorderChannels?: (reorderedChannels: ChannelDto[]) => void;
   onVoiceJoin?: (channelId: string) => void;
@@ -254,6 +254,15 @@ export const Sidebar = memo(function Sidebar({
                         {pList.length > 0 && (
                           <span className="text-[10px] text-zinc-600">{pList.length}</span>
                         )}
+                        {canCreateChannel && !isActive && (
+                          <span
+                            onClick={(e) => { e.stopPropagation(); setSettingsChannel(ch); }}
+                            className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover/voice:inline-block"
+                            title="채널 설정"
+                          >
+                            <Settings size={12} />
+                          </span>
+                        )}
                         {isActive && (
                           <span
                             onClick={(e) => { e.stopPropagation(); onVoiceLeave?.(); }}
@@ -368,10 +377,11 @@ export const Sidebar = memo(function Sidebar({
           isOpen={true}
           channelId={settingsChannel.id}
           channelName={settingsChannel.name}
+          channelDescription={settingsChannel.description}
           channelType={settingsChannel.type}
           isPrivate={settingsChannel.isPrivate ?? false}
           onClose={() => setSettingsChannel(null)}
-          onUpdate={(id, name) => { onUpdateChannel?.(id, name); setSettingsChannel(null); }}
+          onUpdate={(id, name, desc) => { onUpdateChannel?.(id, name, desc); setSettingsChannel(null); }}
           onDelete={(id) => { onDeleteChannel?.(id); setSettingsChannel(null); }}
         />
       )}

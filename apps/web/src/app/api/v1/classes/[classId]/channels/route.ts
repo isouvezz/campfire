@@ -25,6 +25,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   const channels = await prisma.channel.findMany({
     where: {
       classId,
+      type: { not: 'DM' },
       OR: [
         { isPrivate: false },
         // 비공개 채널은 멤버이거나 강사/어드민만 볼 수 있음
@@ -40,6 +41,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     id: ch.id,
     classId: ch.classId,
     name: ch.name,
+    description: ch.description,
     type: ch.type,
     isPrivate: ch.isPrivate,
     position: ch.position,
@@ -65,7 +67,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can create channels' } }, { status: 403 });
   }
 
-  const body = await req.json() as { name?: string; type?: string; isPrivate?: boolean };
+  const body = await req.json() as { name?: string; description?: string; type?: string; isPrivate?: boolean };
 
   if (!body.name?.trim()) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Channel name required' } }, { status: 400 });
@@ -88,6 +90,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     data: {
       classId,
       name: body.name.trim(),
+      description: body.description?.trim() || null,
       type: type as 'TEXT' | 'VOICE' | 'ANNOUNCEMENT',
       isPrivate: body.isPrivate ?? false,
       position: newPosition,
@@ -103,6 +106,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       id: channel.id,
       classId: channel.classId,
       name: channel.name,
+      description: channel.description,
       type: channel.type,
       isPrivate: channel.isPrivate,
       position: channel.position,

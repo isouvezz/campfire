@@ -7,10 +7,11 @@ interface ChannelSettingsModalProps {
   isOpen: boolean;
   channelId: string;
   channelName: string;
+  channelDescription?: string | null;
   channelType: string;
   isPrivate: boolean;
   onClose: () => void;
-  onUpdate: (channelId: string, name: string) => void;
+  onUpdate: (channelId: string, name: string, description?: string | null) => void;
   onDelete: (channelId: string) => void;
 }
 
@@ -18,6 +19,7 @@ export function ChannelSettingsModal({
   isOpen,
   channelId,
   channelName,
+  channelDescription,
   channelType,
   isPrivate,
   onClose,
@@ -25,16 +27,18 @@ export function ChannelSettingsModal({
   onDelete,
 }: ChannelSettingsModalProps) {
   const [name, setName] = useState(channelName);
+  const [description, setDescription] = useState(channelDescription ?? '');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setName(channelName);
+      setDescription(channelDescription ?? '');
       setShowDeleteConfirm(false);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
-  }, [isOpen, channelName]);
+  }, [isOpen, channelName, channelDescription]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -47,10 +51,13 @@ export function ChannelSettingsModal({
 
   if (!isOpen) return null;
 
+  const hasNameChange = name.trim() && name.trim() !== channelName;
+  const hasDescChange = description.trim() !== (channelDescription ?? '');
+  const hasChanges = hasNameChange || hasDescChange;
+
   function handleSave() {
-    const trimmed = name.trim();
-    if (trimmed && trimmed !== channelName) {
-      onUpdate(channelId, trimmed);
+    if (hasChanges) {
+      onUpdate(channelId, name.trim(), hasDescChange ? (description.trim() || null) : undefined);
     }
     onClose();
   }
@@ -101,11 +108,29 @@ export function ChannelSettingsModal({
               />
             </div>
 
+            {/* 채널 토픽 */}
+            <div>
+              <label htmlFor="channelDescEdit" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                채널 토픽
+              </label>
+              <input
+                id="channelDescEdit"
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+                maxLength={200}
+                placeholder="이 채널의 주제를 설명하세요"
+                className="w-full rounded-lg bg-zinc-900 px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              />
+              <p className="mt-1 text-[10px] text-zinc-600">{description.length}/200</p>
+            </div>
+
             {/* 저장 */}
             <div className="flex justify-end">
               <button
                 onClick={handleSave}
-                disabled={!name.trim() || name.trim() === channelName}
+                disabled={!name.trim() || !hasChanges}
                 className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 변경사항 저장

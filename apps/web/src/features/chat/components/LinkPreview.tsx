@@ -1,0 +1,123 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+interface OgData {
+  url: string;
+  title: string | null;
+  description: string | null;
+  image: string | null;
+  siteName: string | null;
+  favicon: string | null;
+}
+
+// 컴포넌트 레벨 캐시 (중복 fetch 방지)
+const previewCache = new Map<string, OgData | null>();
+
+/** 메시지 텍스트에서 첫 번째 URL 추출 */
+export function extractFirstUrl(text: string): string | null {
+  const match = text.match(/https?:\/\/[^\s<>"')\]]+/);
+  return match ? match[0] : null;
+}
+
+interface LinkPreviewProps {
+  url: string;
+}
+
+export function LinkPreview({ url }: LinkPreviewProps) {
+  const [data, setData] = useState<OgData | null>(previewCache.get(url) ?? null);
+  const [loaded, setLoaded] = useState(previewCache.has(url));
+
+  useEffect(() => {
+    if (previewCache.has(url)) {
+      setData(previewCache.get(url) ?? null);
+      setLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+
+    fetch(`/api/v1/unfurl?url=${encodeURIComponent(url)}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (cancelled) return;
+        const og = json?.data as OgData | undefined;
+        previewCache.set(url, og ?? null);
+        setData(og ?? null);
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          previewCache.set(url, null);
+          setLoaded(true);
+        }
+      });
+
+    return () => { cancelled = true; };
+  }, [url]);
+
+  // 프리뷰 로드 완료 시 스크롤 조정 요청
+  const notifiedRef = useRef(false);
+  useEffect(() => {
+    if (loaded && data && (data.title || data.description) && !notifiedRef.current) {
+      notifiedRef.current = true;
+      // 렌더링 후 스크롤 조정
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('link-preview-loaded'));
+      });
+    }
+  }, [loaded, data]);
+
+  if (!loaded || !data || (!data.title && !data.description)) return null;
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-1.5 flex max-w-md overflow-hidden rounded-lg border border-zinc-700/50 bg-zinc-800/50 transition-colors hover:bg-zinc-800"
+    >
+      {/* 왼쪽 색상 바 */}
+      <div className="w-1 shrink-0 bg-zinc-600" />
+
+      <div className="flex flex-1 gap-3 p-3 min-w-0">
+        <div className="flex-1 min-w-0">
+          {/* 사이트 이름 */}
+          {data.siteName && (
+            <div className="flex items-center gap-1.5 mb-1">
+              {data.favicon && (
+                <img
+                  src={data.favicon}
+                  alt=""
+                  className="h-3.5 w-3.5 rounded-sm"
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+              )}
+              <span className="text-[11px] text-zinc-500">{data.siteName}</span>
+            </div>
+          )}
+
+          {/* 제목 */}
+          {data.title && (
+            <h4 className="text-sm font-medium text-blue-400 line-clamp-1">{data.title}</h4>
+          )}
+
+          {/* 설명 */}
+          {data.description && (
+            <p className="mt-0.5 text-xs text-zinc-500 line-clamp-2">{data.description}</p>
+          )}
+        </div>
+
+        {/* 썸네일 이미지 */}
+        {data.image && (
+          <img
+            src={data.image}
+            alt=""
+            className="h-16 w-16 shrink-0 rounded object-cover"
+            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+          />
+        )}
+      </div>
+    </a>
+  );
+}

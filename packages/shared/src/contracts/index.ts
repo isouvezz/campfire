@@ -20,6 +20,7 @@ export interface ChannelDto {
   id: string;
   classId: string;
   name: string;
+  description?: string | null;
   type: 'TEXT' | 'ANNOUNCEMENT' | 'DM' | 'VOICE';
   isPrivate?: boolean;
   position?: number;

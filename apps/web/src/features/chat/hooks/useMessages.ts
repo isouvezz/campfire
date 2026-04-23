@@ -5,6 +5,7 @@ import type { MessageDto } from '@campfire/shared';
 import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
 import { playNotificationSound } from '@/lib/notification-sound';
+import { isChannelMuted, isSoundEnabled } from '@/lib/notification-settings';
 
 interface UseMessagesResult {
   messages: MessageDto[];
@@ -23,7 +24,7 @@ function trimMessages(msgs: MessageDto[]): MessageDto[] {
   return msgs.length > MAX_MESSAGES ? msgs.slice(0, MAX_MESSAGES) : msgs;
 }
 
-export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string }): UseMessagesResult {
+export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string }, targetMessageId?: string | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -72,6 +73,37 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     return () => { cancelled = true; };
   }, [channelId]);
 
+  // targetMessageId가 설정되면 context API로 대상 메시지 중심 로드
+  useEffect(() => {
+    if (!targetMessageId || !channelId) return;
+
+    let cancelled = false;
+
+    async function loadContext() {
+      setIsLoading(true);
+      try {
+        const res = await fetch(`/api/v1/channels/${channelId}/messages/${targetMessageId}/context?limit=25`);
+        if (cancelled || !res.ok) { setIsLoading(false); return; }
+        const json = await res.json() as {
+          data: MessageDto[];
+          meta: { targetIndex: number; hasMoreBefore: boolean; hasMoreAfter: boolean };
+        };
+        if (cancelled) return;
+        // context API는 시간순(오래된→최신) 반환, 기존 messages는 최신→오래된이므로 역순
+        setMessages(json.data.reverse());
+        cursorRef.current = json.data.length > 0 ? json.data[json.data.length - 1]!.id : null;
+        setHasMore(json.meta.hasMoreBefore);
+      } catch {
+        // network error
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    loadContext();
+    return () => { cancelled = true; };
+  }, [targetMessageId, channelId]);
+
   // Socket.io 룸 join/leave + reconnect re-join
   useEffect(() => {
     if (!socket || !channelId) return;
@@ -114,8 +146,8 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         return trimMessages([msg, ...prev]);
       });
 
-      // 탭이 비활성일 때 알림음
-      if (document.hidden) {
+      // 탭이 비활성 + 음소거 아닌 채널 + 소리 활성화 시 알림음
+      if (document.hidden && isSoundEnabled() && !isChannelMuted(payload.channelId)) {
         playNotificationSound();
       }
     }

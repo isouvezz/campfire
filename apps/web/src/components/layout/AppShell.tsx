@@ -35,6 +35,7 @@ export function AppShell() {
   const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
   const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
@@ -81,6 +82,13 @@ export function AppShell() {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // 문서 타이틀에 총 안읽은 수 표시
+  useEffect(() => {
+    let total = 0;
+    for (const count of unreadCounts.values()) total += count;
+    document.title = total > 0 ? `(${total > 99 ? '99+' : total}) Campfire` : 'Campfire';
+  }, [unreadCounts]);
 
   // 다른 사용자의 채널 생성/삭제 수신 (ref로 안정적 참조)
   const selectedClassIdRef = useRef(selectedClassId);
@@ -208,6 +216,7 @@ export function AppShell() {
   const handleChannelSelect = useCallback((channel: ChannelDto) => {
     setSelectedChannel(channel);
     setSelectedChannelName(channel.name);
+    setTargetMessageId(null);
     setActiveTab('chat');
     setIsSidebarOpen(false);
   }, []);
@@ -215,6 +224,7 @@ export function AppShell() {
   const handleDmSelect = useCallback((channelId: string, userName: string) => {
     setSelectedChannel({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '' });
     setSelectedChannelName(userName);
+    setTargetMessageId(null);
     setActiveTab('chat');
     setIsSidebarOpen(false);
   }, []);
@@ -272,19 +282,22 @@ export function AppShell() {
     }
   }, [selectedChannel, toast]);
 
-  const handleUpdateChannel = useCallback(async (channelId: string, name: string) => {
+  const handleUpdateChannel = useCallback(async (channelId: string, name: string, description?: string | null) => {
+    const body: { name: string; description?: string | null } = { name };
+    if (description !== undefined) body.description = description;
     const res = await fetch(`/api/v1/channels/${channelId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(body),
     });
     if (res.ok) {
       const json = await res.json() as { data: ChannelDto };
-      setChannels((prev) => prev.map((ch) => ch.id === channelId ? { ...ch, name: json.data.name } : ch));
+      setChannels((prev) => prev.map((ch) => ch.id === channelId ? { ...ch, name: json.data.name, description: json.data.description } : ch));
       if (selectedChannel?.id === channelId) {
         setSelectedChannelName(json.data.name);
+        setSelectedChannel((prev) => prev ? { ...prev, description: json.data.description } : prev);
       }
-      toast('채널 이름이 변경되었습니다', 'success');
+      toast('채널이 수정되었습니다', 'success');
     } else {
       toast('채널 수정 실패', 'error');
     }
@@ -360,7 +373,11 @@ export function AppShell() {
             <Menu size={20} />
           </button>
           <span className="flex-1 truncate text-sm font-medium text-zinc-300">
-            {selectedChannelName ? `# ${selectedChannelName}` : 'Campfire'}
+            {selectedChannelName
+              ? selectedChannel?.type === 'DM'
+                ? `@ ${selectedChannelName}`
+                : `# ${selectedChannelName}`
+              : 'Campfire'}
           </span>
           <button onClick={() => setIsSearchOpen(true)} className="rounded p-1 text-zinc-400 hover:text-white">
             <Search size={18} />
@@ -397,12 +414,21 @@ export function AppShell() {
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannelName}
+              channelDescription={selectedChannel?.description}
+              channelType={selectedChannel?.type}
               classId={selectedClassId}
               classRole={currentClassRole}
               isPrivateChannel={selectedChannel?.isPrivate ?? false}
               socket={socket}
               getUserStatus={getUserStatus}
               onMarkAsRead={markAsRead}
+              onSearchOpen={() => setIsSearchOpen(true)}
+              onMentionNavigate={(chId, msgId) => {
+                const ch = channels.find((c) => c.id === chId);
+                if (ch) handleChannelSelect(ch);
+                setTargetMessageId(msgId);
+              }}
+              targetMessageId={targetMessageId}
               onNavigateDm={async (targetUserId) => {
                 const res = await fetch('/api/v1/dm', {
                   method: 'POST',
@@ -464,7 +490,7 @@ export function AppShell() {
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         channels={searchableChannels}
-        onNavigate={(channelId) => {
+        onNavigate={(channelId, messageId) => {
           // 채널 찾기
           const ch = channels.find((c) => c.id === channelId);
           if (ch) {
@@ -474,6 +500,7 @@ export function AppShell() {
             setSelectedChannel({ id: channelId, classId: '', name: '', type: 'TEXT', createdAt: '' });
             setSelectedChannelName('');
           }
+          setTargetMessageId(messageId);
           setActiveTab('chat');
           setIsSearchOpen(false);
         }}

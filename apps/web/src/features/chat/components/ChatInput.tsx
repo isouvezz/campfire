@@ -1,8 +1,75 @@
 'use client';
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Paperclip, Send, X } from 'lucide-react';
-import { MentionPopup } from './MentionPopup';
+import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Paperclip, Send, Smile, X } from 'lucide-react';
+import { useEditor, EditorContent, type Editor, type JSONContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Placeholder from '@tiptap/extension-placeholder';
+import Mention from '@tiptap/extension-mention';
+import { Extension } from '@tiptap/react';
+import { PluginKey } from '@tiptap/pm/state';
+
+const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
+
+/** 이모지 숏코드 맵 */
+const EMOJI_SHORTCODES: Record<string, string> = {
+  ':thumbsup:': '👍', ':thumbsdown:': '👎', ':heart:': '❤️', ':fire:': '🔥',
+  ':smile:': '😄', ':laugh:': '😂', ':cry:': '😢', ':angry:': '😡',
+  ':think:': '🤔', ':clap:': '👏', ':wave:': '👋', ':pray:': '🙏',
+  ':rocket:': '🚀', ':star:': '⭐', ':check:': '✅', ':x:': '❌',
+  ':warning:': '⚠️', ':bulb:': '💡', ':eyes:': '👀', ':100:': '💯',
+  ':ok:': '👌', ':party:': '🎉', ':muscle:': '💪', ':coffee:': '☕',
+  ':bug:': '🐛', ':sparkles:': '✨', ':boom:': '💥', ':question:': '❓',
+};
+
+function replaceEmojiShortcodes(text: string): string {
+  return text.replace(/:[\w]+:/g, (match) => EMOJI_SHORTCODES[match] ?? match);
+}
+
+/** TipTap 에디터 내용을 마크다운 문자열로 직렬화 */
+function editorToMarkdown(editor: Editor): string {
+  // TipTap JSON → 평문 마크다운 변환 (간이 구현)
+  const json = editor.getJSON();
+  return jsonToMarkdown(json);
+}
+
+function jsonToMarkdown(node: JSONContent): string {
+  const children = node.content ?? [];
+  switch (node.type) {
+    case 'doc':
+      return children.map(jsonToMarkdown).join('\n');
+    case 'paragraph':
+      return children.map(jsonToMarkdown).join('');
+    case 'text': {
+      let text = node.text ?? '';
+      for (const mark of node.marks ?? []) {
+        if (mark.type === 'bold') text = `**${text}**`;
+        if (mark.type === 'italic') text = `*${text}*`;
+        if (mark.type === 'code') text = `\`${text}\``;
+        if (mark.type === 'strike') text = `~~${text}~~`;
+      }
+      return text;
+    }
+    case 'mention':
+      return `@${(node.attrs as Record<string, string>)['label'] ?? ''}`;
+    case 'codeBlock':
+      return '```\n' + children.map(jsonToMarkdown).join('') + '\n```';
+    case 'bulletList':
+      return children.map((item) => `- ${jsonToMarkdown(item)}`).join('\n');
+    case 'orderedList':
+      return children.map((item, i) => `${i + 1}. ${jsonToMarkdown(item)}`).join('\n');
+    case 'listItem':
+      return children.map(jsonToMarkdown).join('');
+    case 'blockquote': {
+      const inner = children.map(jsonToMarkdown).join('\n');
+      return inner.split('\n').map((l) => `> ${l}`).join('\n');
+    }
+    case 'hardBreak':
+      return '\n';
+    default:
+      return children.map(jsonToMarkdown).join('');
+  }
+}
 
 interface ChatInputProps {
   onSend: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
@@ -24,34 +91,161 @@ export interface ChatInputHandle {
 }
 
 export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId }, ref) {
-  const [value, setValue] = useState('');
-  const [isSending, setIsSending] = useState(false);
   const [files, setFiles] = useState<PendingFile[]>([]);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [showEmoji, setShowEmoji] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const classIdRef = useRef(classId);
+  classIdRef.current = classId;
+  const onSendRef = useRef(onSend);
+  onSendRef.current = onSend;
+  const filesRef = useRef(files);
+  filesRef.current = files;
+
+  // 멘션 팝업 state
+  const [mentionPopup, setMentionPopup] = useState<{ query: string; onSelect: (user: { id: string; name: string }) => void; onDeny: () => void } | null>(null);
+
+  const editor = useEditor({
+    extensions: [
+      // Shift+Enter → 리스트 안이면 새 항목 추가, 아니면 새 단락
+      Extension.create({
+        name: 'shiftEnterNewLine',
+        addKeyboardShortcuts() {
+          return {
+            'Shift-Enter': ({ editor: e }) => {
+              // 리스트 안이면 splitListItem으로 같은 레벨 새 항목
+              if (e.isActive('listItem')) {
+                return e.commands.splitListItem('listItem');
+              }
+              // 일반 텍스트면 새 단락
+              return e.commands.splitBlock();
+            },
+          };
+        },
+      }),
+      StarterKit.configure({
+        hardBreak: false, // Shift+Enter를 splitBlock으로 대체
+        codeBlock: { HTMLAttributes: { class: 'rounded bg-zinc-900 p-2 font-mono text-xs text-zinc-300 my-1' } },
+        code: { HTMLAttributes: { class: 'rounded bg-zinc-700/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
+        bulletList: { HTMLAttributes: { class: 'ml-4 list-disc' } },
+        orderedList: { HTMLAttributes: { class: 'ml-4 list-decimal' } },
+        blockquote: { HTMLAttributes: { class: 'border-l-2 border-zinc-600 pl-3 text-zinc-400' } },
+        bold: { HTMLAttributes: { class: 'font-bold text-white' } },
+        italic: { HTMLAttributes: { class: 'italic' } },
+        strike: { HTMLAttributes: { class: 'line-through text-zinc-500' } },
+      }),
+      Placeholder.configure({
+        placeholder: '메시지를 입력하세요...',
+        emptyEditorClass: 'is-editor-empty',
+      }),
+      Mention.configure({
+        HTMLAttributes: { class: 'rounded bg-blue-500/20 px-0.5 text-blue-400 font-medium' },
+        renderHTML({ options, node }) {
+          return ['span', options.HTMLAttributes, `@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
+        },
+        suggestion: {
+          char: '@',
+          pluginKey: new PluginKey('mention'),
+          items: ({ query }: { query: string }) => {
+            // 비동기 fetch를 위한 빈 배열 반환 — 실제 데이터는 render에서 처리
+            return [query];
+          },
+          render: () => {
+            return {
+              onStart: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
+                setMentionPopup({
+                  query: props.query,
+                  onSelect: (user) => {
+                    props.command({ id: user.id, label: user.name });
+                    setMentionPopup(null);
+                  },
+                  onDeny: () => setMentionPopup(null),
+                });
+              },
+              onUpdate: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
+                setMentionPopup((prev) => prev ? {
+                  ...prev,
+                  query: props.query,
+                  onSelect: (user) => {
+                    props.command({ id: user.id, label: user.name });
+                    setMentionPopup(null);
+                  },
+                } : null);
+              },
+              onKeyDown: (props: { event: KeyboardEvent }) => {
+                if (props.event.key === 'Escape') {
+                  setMentionPopup(null);
+                  return true;
+                }
+                // ArrowDown/Up/Enter/Tab은 MentionPopup에서 처리
+                if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(props.event.key)) {
+                  return true; // TipTap이 기본 동작 안 하도록
+                }
+                return false;
+              },
+              onExit: () => {
+                setMentionPopup(null);
+              },
+            };
+          },
+        },
+      }),
+    ],
+    editorProps: {
+      attributes: {
+        class: 'prose-sm max-w-none text-sm text-white focus:outline-none min-h-[20px] max-h-[144px] overflow-y-auto px-1',
+        'aria-label': '메시지 입력',
+        role: 'textbox',
+      },
+      handleKeyDown: (_view, event) => {
+        // 한글 IME 조합 중 무시
+        if (event.isComposing) return false;
+
+        // Enter → 전송 (Shift+Enter는 커스텀 Extension에서 처리)
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          const form = document.getElementById('chat-input-form');
+          if (form) (form as HTMLFormElement).requestSubmit();
+          return true;
+        }
+
+        return false;
+      },
+    },
+    onUpdate: () => {
+      onTyping?.();
+    },
+    editable: !disabled,
+    immediatelyRender: false,
+  });
+
+  // disabled 변경 시 editable 업데이트
+  useEffect(() => {
+    if (editor) editor.setEditable(!disabled);
+  }, [editor, disabled]);
+
+  // 채널 변경 시 포커스
+  useEffect(() => {
+    if (editor && !disabled) {
+      requestAnimationFrame(() => editor.commands.focus());
+    }
+  }, [editor, disabled, classId]);
 
   useImperativeHandle(ref, () => ({
     insertText: (text: string) => {
-      setValue((v) => v + text);
-      // insertText 후 포커스
-      requestAnimationFrame(() => textareaRef.current?.focus());
+      if (editor) {
+        editor.chain().focus().insertContent(text).run();
+      }
     },
-    focus: () => textareaRef.current?.focus(),
+    focus: () => {
+      editor?.commands.focus();
+    },
   }));
 
-  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // 채널 변경 또는 disabled 해제 시 자동 포커스
-  useEffect(() => {
-    if (!disabled) {
-      requestAnimationFrame(() => textareaRef.current?.focus());
-    }
-  }, [disabled, classId]);
-
+  // 파일 업로드
   async function uploadFile(file: File): Promise<PendingFile['result']> {
     const formData = new FormData();
     formData.append('file', file);
-
     const res = await fetch('/api/v1/upload', { method: 'POST', body: formData });
     if (!res.ok) throw new Error('Upload failed');
     const json = await res.json() as { data: PendingFile['result'] };
@@ -61,87 +255,60 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files;
     if (!selected) return;
-
     const newFiles: PendingFile[] = Array.from(selected).map((f) => ({ file: f, uploading: true }));
     setFiles((prev) => [...prev, ...newFiles]);
 
-    // 업로드 시작
     newFiles.forEach(async (pf) => {
       try {
         const result = await uploadFile(pf.file);
-        setFiles((prev) =>
-          prev.map((f) => f.file === pf.file ? { ...f, uploading: false, result: result ?? undefined } : f),
-        );
+        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, result: result ?? undefined } : f));
       } catch {
-        setFiles((prev) =>
-          prev.map((f) => f.file === pf.file ? { ...f, uploading: false, error: 'Upload failed' } : f),
-        );
+        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, error: 'Upload failed' } : f));
       }
     });
 
     if (fileInputRef.current) fileInputRef.current.value = '';
-    // 파일 선택 후 입력창 포커스 유지
-    textareaRef.current?.focus();
+    editor?.commands.focus();
   }
 
   function removeFile(index: number) {
     setFiles((prev) => prev.filter((_, i) => i !== index));
-    textareaRef.current?.focus();
+    editor?.commands.focus();
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    const content = value.trim();
-    const uploadedFiles = files.filter((f) => f.result).map((f) => f.result!);
+    if (!editor) return;
 
-    const hasUploading = files.some((f) => !f.result && !f.error);
+    let content = editorToMarkdown(editor).trim();
+    content = replaceEmojiShortcodes(content);
+
+    const uploadedFiles = filesRef.current.filter((f) => f.result).map((f) => f.result!);
+    const hasUploading = filesRef.current.some((f) => !f.result && !f.error);
     if ((!content && uploadedFiles.length === 0) || isSending || hasUploading) return;
 
     setIsSending(true);
-    setValue('');
+    editor.commands.clearContent();
     setFiles([]);
-    // 포커스를 즉시 유지 (await 전)
-    textareaRef.current?.focus();
+    editor.commands.focus();
 
-    await onSend(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
+    await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
     setIsSending(false);
-
-    // 전송 완료 후에도 포커스 재확보
-    requestAnimationFrame(() => textareaRef.current?.focus());
-  }
-
-  function checkMention(newValue: string) {
-    const lastAt = newValue.lastIndexOf('@');
-    if (lastAt >= 0) {
-      const afterAt = newValue.slice(lastAt + 1);
-      if (!afterAt.includes(' ')) {
-        setMentionQuery(afterAt);
-        return;
-      }
-    }
-    setMentionQuery(null);
-  }
+    requestAnimationFrame(() => editor.commands.focus());
+  }, [editor, isSending]);
 
   const hasUploading = files.some((f) => f.uploading);
-
-  function handleMentionSelect(user: { id: string; name: string }) {
-    const lastAt = value.lastIndexOf('@');
-    if (lastAt >= 0) {
-      setValue(value.slice(0, lastAt) + `@${user.name} `);
-    }
-    setMentionQuery(null);
-    textareaRef.current?.focus();
-  }
+  const isEmpty = !editor?.getText().trim();
 
   return (
-    <form onSubmit={handleSubmit} className="relative border-t border-zinc-800 p-4">
-      {/* 멘션 자동완성 */}
-      {mentionQuery !== null && classId && (
-        <MentionPopup
-          query={mentionQuery}
+    <form id="chat-input-form" onSubmit={handleSubmit} className="relative border-t border-zinc-800 p-4">
+      {/* 멘션 팝업 */}
+      {mentionPopup && classId && (
+        <MentionPopupWrapper
+          query={mentionPopup.query}
           classId={classId}
-          onSelect={handleMentionSelect}
-          onClose={() => setMentionQuery(null)}
+          onSelect={mentionPopup.onSelect}
+          onClose={mentionPopup.onDeny}
         />
       )}
 
@@ -150,66 +317,148 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         <div className="mb-2 flex flex-wrap gap-2">
           {files.map((pf, i) => (
             <div key={pf.file.name + pf.file.size} className="flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-xs">
-              <span className={`truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>
-                {pf.file.name}
-              </span>
+              <span className={`truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>{pf.file.name}</span>
               {pf.uploading && <span className="text-zinc-500">...</span>}
               {pf.error && <span className="text-red-400">!</span>}
-              <button type="button" onClick={() => removeFile(i)} className="text-zinc-500 hover:text-white">
-                <X size={12} />
-              </button>
+              <button type="button" onClick={() => removeFile(i)} className="text-zinc-500 hover:text-white"><X size={12} /></button>
             </div>
           ))}
         </div>
       )}
 
-      <div className="flex items-center gap-2 rounded-lg bg-zinc-800 px-3 py-2">
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={disabled}
-          className="rounded p-1 text-zinc-500 hover:text-zinc-300 disabled:opacity-30"
-          title="파일 첨부"
-        >
-          <Paperclip size={18} />
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          onChange={handleFileSelect}
-          className="hidden"
-        />
+      <div className="rounded-lg bg-zinc-800">
+        <div className="flex items-center gap-2 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={disabled}
+            className="rounded p-1 text-zinc-500 hover:text-zinc-300 disabled:opacity-30 shrink-0"
+            title="파일 첨부"
+          >
+            <Paperclip size={18} />
+          </button>
+          <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" />
 
-        <textarea
-          ref={textareaRef}
-          aria-label="메시지 입력"
-          role="textbox"
-          value={value}
-          onChange={(e) => { setValue(e.target.value); onTyping?.(); checkMention(e.target.value); }}
-          onKeyDown={(e) => {
-            // 한글 IME 조합 중에는 무시 (이중 입력 방지)
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              const form = e.currentTarget.closest('form');
-              if (form) form.requestSubmit();
-            }
-          }}
-          placeholder={disabled ? '채널을 선택하세요' : '메시지를 입력하세요... (Shift+Enter 줄바꿈)'}
-          disabled={disabled || isSending}
-          rows={Math.min(value.split('\n').length, 6)}
-          className="flex-1 resize-none bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none disabled:cursor-not-allowed"
-          style={{ minHeight: '20px', maxHeight: '144px' }}
-        />
-        <button
-          type="submit"
-          disabled={(!value.trim() && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
-          className="rounded p-1 text-zinc-500 hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <Send size={18} />
-        </button>
+          {/* TipTap 에디터 */}
+          <div className="flex-1 min-w-0">
+            <EditorContent editor={editor} />
+          </div>
+
+          {/* 이모지 피커 */}
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowEmoji((v) => !v)}
+              disabled={disabled}
+              className="rounded p-1 text-zinc-500 hover:text-zinc-300 disabled:opacity-30"
+              title="이모지"
+            >
+              <Smile size={18} />
+            </button>
+            {showEmoji && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowEmoji(false)} />
+                <div className="absolute bottom-10 right-0 z-50">
+                  <Suspense fallback={<div className="rounded bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
+                    <EmojiPicker
+                      theme="dark"
+                      locale="ko"
+                      onEmojiSelect={(emoji: { native: string }) => {
+                        editor?.chain().focus().insertContent(emoji.native).run();
+                        setShowEmoji(false);
+                      }}
+                    />
+                  </Suspense>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={(isEmpty && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
+            className="rounded p-1 text-zinc-500 hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-30 shrink-0"
+          >
+            <Send size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* 단축키 힌트 */}
+      <div className="mt-1 flex items-center gap-3 px-1 text-[10px] text-zinc-600">
+        <span>Enter 전송</span>
+        <span>Shift+Enter 줄바꿈</span>
+        <span>**굵게** *기울임* `코드`</span>
+        <span>- 리스트</span>
+        <span>&gt; 인용</span>
       </div>
     </form>
   );
 });
+
+/** 멘션 팝업 래퍼 — TipTap suggestion에서 사용 */
+function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
+  query: string;
+  classId: string;
+  onSelect: (user: { id: string; name: string }) => void;
+  onClose: () => void;
+}) {
+  const [users, setUsers] = useState<{ id: string; name: string; role: string }[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  useEffect(() => {
+    async function fetch_() {
+      const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(query)}&classId=${classId}`);
+      if (res.ok) {
+        const json = await res.json() as { data: { id: string; name: string; role: string }[] };
+        setUsers(json.data);
+        setSelectedIndex(0);
+      }
+    }
+    fetch_();
+  }, [query, classId]);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((i) => Math.min(i + 1, users.length - 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((i) => Math.max(i - 1, 0));
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (users[selectedIndex]) onSelect(users[selectedIndex]);
+      } else if (e.key === 'Escape') {
+        onClose();
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [users, selectedIndex, onSelect, onClose]);
+
+  if (users.length === 0) return null;
+
+  return (
+    <div className="absolute bottom-full left-0 mb-1 w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+      {users.map((user, i) => (
+        <button
+          key={user.id}
+          onClick={() => onSelect(user)}
+          className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${
+            i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
+          }`}
+        >
+          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700 text-[10px] font-bold text-white">
+            {user.name.charAt(0)}
+          </div>
+          <div>
+            <div className="text-sm">{user.name}</div>
+            <div className="text-[10px] text-zinc-500">{user.role}</div>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}

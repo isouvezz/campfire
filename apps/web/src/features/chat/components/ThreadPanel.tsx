@@ -1,23 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X, Send } from 'lucide-react';
+import { X, Send, Pencil, Trash2 } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
 import type { MessageDto } from '@campfire/shared';
 
 interface ThreadPanelProps {
   parentMessage: MessageDto;
+  currentUserId?: string;
   onClose: () => void;
 }
 
-export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
+export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPanelProps) {
   const [replies, setReplies] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
+  const editRef = useRef<HTMLInputElement>(null);
 
-  // 스레드 로드
   const cancelledRef = useRef(false);
 
   const fetchReplies = useCallback(async () => {
@@ -30,7 +33,7 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
         if (!cancelledRef.current) setReplies(json.data);
       }
     } catch {
-      // network error — non-critical for polling
+      // network error
     } finally {
       if (!cancelledRef.current) setIsLoading(false);
     }
@@ -46,15 +49,11 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
     };
   }, [fetchReplies]);
 
-  // 다른 사용자의 스레드 답글 소켓 수신 → 즉시 갱신
   useEffect(() => {
     function handleThreadReplied(e: Event) {
       const detail = (e as CustomEvent).detail as { parentMessageId: string };
-      if (detail.parentMessageId === parentMessage.id) {
-        fetchReplies();
-      }
+      if (detail.parentMessageId === parentMessage.id) fetchReplies();
     }
-    // useMessages에서 소켓 → window event로 전파함
     window.addEventListener('thread-replied', handleThreadReplied);
     return () => window.removeEventListener('thread-replied', handleThreadReplied);
   }, [parentMessage.id, fetchReplies]);
@@ -62,6 +61,10 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [replies.length]);
+
+  useEffect(() => {
+    if (editingId) requestAnimationFrame(() => editRef.current?.focus());
+  }, [editingId]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -80,19 +83,43 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
     if (res.ok) {
       const json = await res.json() as { data: MessageDto };
       setReplies((prev) => [...prev, json.data]);
-
-      // 부모 메시지의 replyCount 갱신을 알림 (로컬)
-      window.dispatchEvent(new CustomEvent('thread-reply-added', {
-        detail: { parentMessageId: parentMessage.id },
-      }));
-
-      // 소켓으로 다른 사용자에게 알림
-      window.dispatchEvent(new CustomEvent('thread-reply-request', {
-        detail: { channelId: parentMessage.channelId, parentMessageId: parentMessage.id },
-      }));
+      window.dispatchEvent(new CustomEvent('thread-reply-added', { detail: { parentMessageId: parentMessage.id } }));
+      window.dispatchEvent(new CustomEvent('thread-reply-request', { detail: { channelId: parentMessage.channelId, parentMessageId: parentMessage.id } }));
     }
-
     setIsSending(false);
+  }
+
+  async function handleEdit(replyId: string) {
+    const content = editContent.trim();
+    if (!content) return;
+
+    const res = await fetch(`/api/v1/messages/${replyId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    });
+
+    if (res.ok) {
+      setReplies((prev) => prev.map((r) => r.id === replyId ? { ...r, content, updatedAt: new Date().toISOString() } : r));
+    }
+    setEditingId(null);
+  }
+
+  async function handleDelete(replyId: string) {
+    const res = await fetch(`/api/v1/messages/${replyId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setReplies((prev) => prev.filter((r) => r.id !== replyId));
+    }
+  }
+
+  function formatRelative(iso: string): string {
+    const diff = Date.now() - new Date(iso).getTime();
+    const min = Math.floor(diff / 60000);
+    if (min < 1) return '방금';
+    if (min < 60) return `${min}분 전`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24) return `${hr}시간 전`;
+    return new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   }
 
   return (
@@ -109,9 +136,7 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
       <div className="border-b border-zinc-800 px-4 py-3">
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-medium text-orange-400">{parentMessage.userName}</span>
-          <span className="text-[10px] text-zinc-600">
-            {new Date(parentMessage.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
-          </span>
+          <span className="text-[10px] text-zinc-600">{formatRelative(parentMessage.createdAt)}</span>
         </div>
         <MarkdownContent content={parentMessage.content} />
       </div>
@@ -124,17 +149,59 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
         {!isLoading && replies.length === 0 && (
           <div className="py-4 text-center text-sm text-zinc-500">아직 답글이 없습니다</div>
         )}
-        {replies.map((reply) => (
-          <div key={reply.id} className="py-1.5">
-            <div className="flex items-baseline gap-2">
-              <span className="text-sm font-medium text-orange-400">{reply.userName}</span>
-              <span className="text-[10px] text-zinc-600">
-                {new Date(reply.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
-              </span>
+        {replies.map((reply) => {
+          const isOwn = reply.userId === currentUserId;
+          const isEdited = reply.createdAt !== reply.updatedAt;
+
+          return (
+            <div key={reply.id} className="group/reply py-1.5">
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm font-medium text-orange-400">{reply.userName}</span>
+                <span className="text-[10px] text-zinc-600">{formatRelative(reply.createdAt)}</span>
+                {isEdited && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
+
+                {/* 수정/삭제 버튼 — 본인 답글만 */}
+                {isOwn && editingId !== reply.id && (
+                  <span className="ml-auto hidden items-center gap-1 group-hover/reply:flex">
+                    <button
+                      onClick={() => { setEditingId(reply.id); setEditContent(reply.content); }}
+                      className="rounded p-0.5 text-zinc-600 hover:text-zinc-300"
+                      title="수정"
+                    >
+                      <Pencil size={12} />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(reply.id)}
+                      className="rounded p-0.5 text-zinc-600 hover:text-red-400"
+                      title="삭제"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              {editingId === reply.id ? (
+                <div className="mt-1">
+                  <input
+                    ref={editRef}
+                    type="text"
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleEdit(reply.id);
+                      if (e.key === 'Escape') setEditingId(null);
+                    }}
+                    className="w-full rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  />
+                  <div className="mt-1 text-[10px] text-zinc-600">Enter 저장 · Esc 취소</div>
+                </div>
+              ) : (
+                <MarkdownContent content={reply.content} />
+              )}
             </div>
-            <MarkdownContent content={reply.content} />
-          </div>
-        ))}
+          );
+        })}
         <div ref={bottomRef} />
       </div>
 

@@ -12,12 +12,17 @@ import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
+import { Bell, BellOff, Inbox, Search } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
+import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
+import { MentionInbox } from './MentionInbox';
 
 interface ChatPanelProps {
   channelId: string | null;
   channelName: string | null;
+  channelDescription?: string | null;
+  channelType?: string;
   classId: string | null;
   classRole?: string;
   isPrivateChannel?: boolean;
@@ -25,16 +30,26 @@ interface ChatPanelProps {
   getUserStatus?: (userId: string) => string;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   onNavigateDm?: (targetUserId: string) => void;
+  onSearchOpen?: () => void;
+  onMentionNavigate?: (channelId: string, messageId: string) => void;
+  targetMessageId?: string | null;
 }
 
-export function ChatPanel({ channelId, channelName, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId }: ChatPanelProps) {
   const { data: session } = useSession();
   const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
-  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser);
+  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser, targetMessageId);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
+  const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+
+  // 채널 변경 시 음소거 상태 로드
+  useEffect(() => {
+    if (channelId) setIsMuted(isChannelMuted(channelId));
+  }, [channelId]);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [profilePopup, setProfilePopup] = useState<{ userId: string; userName: string; userRole: string; position: { x: number; y: number } } | null>(null);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
@@ -86,12 +101,51 @@ export function ChatPanel({ channelId, channelName, classId, classRole, isPrivat
       <div className="flex flex-1 flex-col min-w-0">
         {/* 채널 헤더 */}
         <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
-          <div className="flex items-center gap-1.5 text-sm font-medium text-zinc-300">
-            {isPrivateChannel && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>}
-            <span>{channelName ? `# ${channelName}` : '채널을 선택하세요'}</span>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-1.5 text-sm font-medium text-zinc-300 shrink-0">
+              {channelType === 'DM' ? (
+                <span>@ {channelName}</span>
+              ) : (
+                <>
+                  {isPrivateChannel && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>}
+                  <span>{channelName ? `# ${channelName}` : '채널을 선택하세요'}</span>
+                </>
+              )}
+            </div>
+            {channelDescription && channelType !== 'DM' && (
+              <>
+                <div className="hidden md:block h-4 w-px bg-zinc-700 shrink-0" />
+                <span className="hidden md:block truncate text-xs text-zinc-500">{channelDescription}</span>
+              </>
+            )}
           </div>
           {channelId && (
             <div className="flex items-center gap-1">
+              {onSearchOpen && (
+                <button
+                  onClick={onSearchOpen}
+                  className="hidden md:flex items-center gap-1.5 rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-500 hover:bg-zinc-700 hover:text-zinc-300 transition-colors"
+                  title="검색 (Ctrl+K)"
+                >
+                  <Search size={14} />
+                  <span>검색</span>
+                  <kbd className="ml-1 rounded bg-zinc-700/80 px-1 py-0.5 text-[10px] leading-none text-zinc-500">⌘K</kbd>
+                </button>
+              )}
+              <button
+                onClick={() => setIsMentionInboxOpen((v) => !v)}
+                className={`rounded p-1 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                title="받은 편지함"
+              >
+                <Inbox size={16} />
+              </button>
+              <button
+                onClick={() => { if (channelId) setIsMuted(toggleMuteChannel(channelId)); }}
+                className={`rounded p-1 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                title={isMuted ? '알림 켜기' : '알림 끄기'}
+              >
+                {isMuted ? <BellOff size={16} /> : <Bell size={16} />}
+              </button>
               {isPrivateChannel && (
                 <button
                   onClick={() => setIsMemberModalOpen(true)}
@@ -133,6 +187,7 @@ export function ChatPanel({ channelId, channelName, classId, classRole, isPrivat
           onLoadMore={loadMore}
           hasMore={hasMore}
           onReply={setReplyTo}
+          targetMessageId={targetMessageId}
         />
 
         {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
@@ -179,6 +234,7 @@ export function ChatPanel({ channelId, channelName, classId, classRole, isPrivat
       {threadMessage && (
         <ThreadPanel
           parentMessage={threadMessage}
+          currentUserId={userId}
           onClose={() => setThreadMessage(null)}
         />
       )}
@@ -190,6 +246,13 @@ export function ChatPanel({ channelId, channelName, classId, classRole, isPrivat
           onClose={() => setIsPinPanelOpen(false)}
         />
       )}
+
+      {/* 멘션 받은 편지함 */}
+      <MentionInbox
+        isOpen={isMentionInboxOpen}
+        onClose={() => setIsMentionInboxOpen(false)}
+        onNavigate={onMentionNavigate}
+      />
 
       {/* 멤버 목록 패널 */}
       {classId && (

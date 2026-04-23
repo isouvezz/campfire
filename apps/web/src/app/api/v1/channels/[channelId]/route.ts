@@ -11,7 +11,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
   }
 
   const { channelId } = await params;
-  const body = (await req.json()) as { name?: string; position?: number };
+  const body = (await req.json()) as { name?: string; description?: string | null; position?: number };
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
@@ -36,8 +36,9 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     }
   }
 
-  const updateData: { name?: string; position?: number } = {};
+  const updateData: { name?: string; description?: string | null; position?: number } = {};
   if (body.name?.trim()) updateData.name = body.name.trim();
+  if (body.description !== undefined) updateData.description = body.description?.trim() || null;
   if (typeof body.position === 'number') updateData.position = body.position;
 
   if (Object.keys(updateData).length === 0) {
@@ -54,6 +55,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
       id: updated.id,
       classId: updated.classId,
       name: updated.name,
+      description: updated.description,
       type: updated.type,
       isPrivate: updated.isPrivate,
       position: updated.position,

@@ -28,7 +28,7 @@ export const GET = withErrorHandler(async () => {
   }));
 
   // 첫 클래스의 채널 목록도 같이 가져옴
-  let channels: { id: string; classId: string; name: string; type: string; isPrivate: boolean; position: number; createdAt: string }[] = [];
+  let channels: { id: string; classId: string; name: string; description: string | null; type: string; isPrivate: boolean; position: number; createdAt: string }[] = [];
 
   if (enrollments.length > 0) {
     const firstClassId = enrollments[0]!.classId;
@@ -38,6 +38,7 @@ export const GET = withErrorHandler(async () => {
     const channelRows = await prisma.channel.findMany({
       where: {
         classId: firstClassId,
+        type: { not: 'DM' },
         OR: [
           { isPrivate: false },
           ...(isAdminOrInstructor
@@ -52,6 +53,7 @@ export const GET = withErrorHandler(async () => {
       id: ch.id,
       classId: ch.classId,
       name: ch.name,
+      description: ch.description,
       type: ch.type,
       isPrivate: ch.isPrivate,
       position: ch.position,

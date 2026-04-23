@@ -30,7 +30,7 @@ export function AvatarWithStatus({ userId, name, status, size = 'sm', showStatus
   return (
     <div className="relative flex-shrink-0">
       <Avatar userId={userId} name={name} size={size} />
-      {showStatus && s !== 'offline' && (
+      {showStatus && (
         <div className={`absolute -bottom-0.5 -right-0.5 rounded-full border-zinc-900 ${dotSize} ${dotColor}`} />
       )}
     </div>

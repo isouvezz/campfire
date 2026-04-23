@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
+import { LinkPreview, extractFirstUrl } from './LinkPreview';
 import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
@@ -25,14 +26,33 @@ interface MessageListProps {
   onLoadMore?: () => void;
   hasMore?: boolean;
   onReply?: (message: MessageDto) => void;
+  targetMessageId?: string | null;
 }
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** 호버용 짧은 시간 — "1:52" 형태 (아바타 너비 안에 맞도록) */
+function formatTimeShort(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+/** 상대 시간 — "방금", "2분 전", "1시간 전", 24시간 이상이면 절대 시간 */
+function formatRelativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const sec = Math.floor(diff / 1000);
+  if (sec < 60) return '방금';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}분 전`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}시간 전`;
+  return formatTime(iso);
 }
 
 function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
@@ -61,6 +81,7 @@ const MessageItem = memo(function MessageItem({
   onSendDM,
   onMention,
   onReply,
+  isHighlighted,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -73,6 +94,7 @@ const MessageItem = memo(function MessageItem({
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
   onReply?: (message: MessageDto) => void;
+  isHighlighted?: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -125,7 +147,8 @@ const MessageItem = memo(function MessageItem({
         </div>
       )}
       <div
-        className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''}`}
+        id={`msg-${msg.id}`}
+        className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchEnd}
@@ -200,7 +223,7 @@ const MessageItem = memo(function MessageItem({
               </ClickableUser>
             ) : (
               <div className="flex h-full items-center justify-center">
-                <span className="hidden text-[10px] text-zinc-600 group-hover:block">{formatTime(msg.createdAt)}</span>
+                <span className="hidden whitespace-nowrap text-[10px] text-zinc-600 group-hover:block" title={formatTime(msg.createdAt)}>{formatTimeShort(msg.createdAt)}</span>
               </div>
             )}
           </div>
@@ -214,7 +237,7 @@ const MessageItem = memo(function MessageItem({
                 {msg.isBot && (
                   <span className="rounded bg-purple-500/20 px-1 py-0.5 text-[9px] font-bold text-purple-400">BOT</span>
                 )}
-                <span className="text-[11px] text-zinc-600">{formatTime(msg.createdAt)}</span>
+                <span className="text-[11px] text-zinc-600 cursor-default" title={formatTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
               </div>
             )}
@@ -233,7 +256,10 @@ const MessageItem = memo(function MessageItem({
                 </div>
               </div>
             ) : (
-              <MarkdownContent content={msg.content} />
+              <>
+                <MarkdownContent content={msg.content} />
+                {(() => { const u = extractFirstUrl(msg.content); return u ? <LinkPreview url={u} /> : null; })()}
+              </>
             )}
 
             {msg.attachments && msg.attachments.length > 0 && (
@@ -270,10 +296,11 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply, targetMessageId }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const isNearBottomRef = useRef(true);
   const prevChannelRef = useRef(channelId);
   const prevScrollHeightRef = useRef(0);
@@ -319,6 +346,35 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     }
     prevMsgCountRef.current = sorted.length;
   }, [sorted.length]);
+
+  // targetMessageId로 스크롤 이동 + 하이라이트
+  useEffect(() => {
+    if (!targetMessageId || isLoading) return;
+    const exists = sorted.some((m) => m.id === targetMessageId);
+    if (!exists) return;
+
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`msg-${targetMessageId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightId(targetMessageId);
+        setTimeout(() => setHighlightId(null), 2000);
+      }
+    });
+  }, [targetMessageId, isLoading, sorted]);
+
+  // 링크 프리뷰 로드 완료 시 — 하단 근처면 스크롤 맞춤
+  useEffect(() => {
+    function handlePreviewLoaded() {
+      if (isNearBottomRef.current) {
+        requestAnimationFrame(() => {
+          bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+    }
+    window.addEventListener('link-preview-loaded', handlePreviewLoaded);
+    return () => window.removeEventListener('link-preview-loaded', handlePreviewLoaded);
+  }, []);
 
   const handleScroll = useCallback(() => {
     if (!scrollRef.current) return;
@@ -380,6 +436,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               onSendDM={onSendDM}
               onMention={onMention}
               onReply={onReply}
+              isHighlighted={msg.id === highlightId}
             />
           );
         })}
