@@ -185,7 +185,9 @@ export function AppShell() {
         onCreateChannel={handleCreateChannel}
         onDeleteChannel={handleDeleteChannel}
         onVoiceJoin={voice.join}
+        onVoiceLeave={voice.leave}
         voiceActiveChannelId={voice.activeChannelId}
+        voiceIsConnecting={voice.isConnecting}
         voiceParticipants={voice.participants}
         userRole={userRole}
         isOnline={isOnline}

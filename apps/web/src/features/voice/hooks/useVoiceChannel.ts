@@ -19,42 +19,72 @@ export function useVoiceChannel() {
   const [activeChannelId, _setActiveChannelId] = useState<string | null>(null);
   const [participants, setParticipants] = useState<Map<string, Participant[]>>(new Map());
   const [isConnecting, setIsConnecting] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
   const activeChannelIdRef = useRef<string | null>(null);
   const voiceChannelIdsRef = useRef<string[]>([]);
+  const mountedRef = useRef(true);
 
   const setActiveChannelId = useCallback((id: string | null) => {
     activeChannelIdRef.current = id;
     _setActiveChannelId(id);
   }, []);
 
-  // 보이스 채널 참여자 목록 조회
+  // unmount 감지
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  // 브라우저 종료/탭 닫기 시 sendBeacon으로 leave 전송 (CRITICAL: stale record 방지)
+  useEffect(() => {
+    function handleBeforeUnload() {
+      const chId = activeChannelIdRef.current;
+      if (chId) {
+        navigator.sendBeacon(`/api/v1/voice/${chId}/leave`, '');
+      }
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
+
+  // 보이스 채널 참여자 목록 조회 (병렬)
   const fetchParticipants = useCallback(async (channelIds?: string[]) => {
     const ids = channelIds ?? voiceChannelIdsRef.current;
     if (ids.length === 0) return;
 
-    // channelIds가 전달되면 ref 업데이트 (폴링에서 사용)
     if (channelIds) {
       voiceChannelIdsRef.current = channelIds;
     }
 
-    const map = new Map<string, Participant[]>();
-    for (const id of ids) {
-      try {
-        const res = await fetch(`/api/v1/voice/${id}/participants`);
-        if (res.ok) {
-          const json = await res.json() as { data: Participant[] };
-          if (json.data.length > 0) {
-            map.set(id, json.data);
-          }
+    try {
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const res = await fetch(`/api/v1/voice/${id}/participants`);
+            if (res.ok) {
+              const json = await res.json() as { data: Participant[] };
+              return { id, data: json.data };
+            }
+          } catch { /* 폴링 — 무시 */ }
+          return { id, data: [] as Participant[] };
+        }),
+      );
+
+      if (!mountedRef.current) return;
+
+      const map = new Map<string, Participant[]>();
+      for (const r of results) {
+        if (r.data.length > 0) {
+          map.set(r.id, r.data);
         }
-      } catch {
-        // 네트워크 에러 — 폴링이므로 무시
       }
+      setParticipants(map);
+    } catch {
+      // 전체 실패 — 무시
     }
-    setParticipants(map);
   }, []);
 
-  // 10초 간격 폴링 (보이스 채널이 있을 때만)
+  // 10초 간격 폴링
   useEffect(() => {
     if (voiceChannelIdsRef.current.length === 0) return;
 
@@ -63,27 +93,53 @@ export function useVoiceChannel() {
     }, 10000);
 
     return () => clearInterval(interval);
-  }, [fetchParticipants, participants]); // participants가 바뀌면 interval 재설정 (channelIds 변경 감지)
+  }, [fetchParticipants]);
+
+  // voiceChannelIdsRef가 비어있어도, fetchParticipants(ids)가 호출되면
+  // ref가 업데이트되므로 다음 렌더에서 폴링이 시작됨
+  // 이를 위해 fetchParticipants 호출 후 폴링 트리거
+  const startPolling = useCallback((channelIds: string[]) => {
+    fetchParticipants(channelIds);
+  }, [fetchParticipants]);
 
   const connectingRef = useRef(false);
 
   const join = useCallback(async (channelId: string) => {
     if (connectingRef.current) return;
+
+    // 이미 같은 채널에 접속 중이면 무시 (re-join 방지)
+    if (activeChannelIdRef.current === channelId) return;
+
     connectingRef.current = true;
     setIsConnecting(true);
+    setJoinError(null);
+
     try {
-      // 이미 다른 채널에 접속 중이면 먼저 나감
-      if (activeChannelIdRef.current) {
-        await fetch(`/api/v1/voice/${activeChannelIdRef.current}/leave`, { method: 'POST' }).catch(() => {});
-      }
+      // 새 채널 먼저 join 시도 (실패 시 기존 채널 유지)
       const res = await fetch(`/api/v1/voice/${channelId}/join`, { method: 'POST' });
-      if (res.ok) {
-        const json = await res.json() as { data: VoiceConnection };
-        setConnection(json.data);
-        setActiveChannelId(channelId);
-        // join 후 즉시 참여자 목록 갱신
-        setTimeout(() => fetchParticipants(), 500);
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        setJoinError(err?.error?.message ?? '음성 채널 참여 실패');
+        return;
       }
+
+      // join 성공 → 기존 채널 leave
+      const prevChannelId = activeChannelIdRef.current;
+      if (prevChannelId) {
+        await fetch(`/api/v1/voice/${prevChannelId}/leave`, { method: 'POST' }).catch(() => {});
+      }
+
+      const json = await res.json() as { data: VoiceConnection };
+      if (!mountedRef.current) return;
+
+      setConnection(json.data);
+      setActiveChannelId(channelId);
+
+      // join 후 참여자 목록 갱신
+      setTimeout(() => { if (mountedRef.current) fetchParticipants(); }, 500);
+    } catch {
+      setJoinError('네트워크 오류');
     } finally {
       setIsConnecting(false);
       connectingRef.current = false;
@@ -91,17 +147,20 @@ export function useVoiceChannel() {
   }, [fetchParticipants, setActiveChannelId]);
 
   const leave = useCallback(async () => {
+    const chId = activeChannelIdRef.current;
+    setConnection(null);
+    setActiveChannelId(null);
+
     try {
-      if (activeChannelIdRef.current) {
-        await fetch(`/api/v1/voice/${activeChannelIdRef.current}/leave`, { method: 'POST' });
+      if (chId) {
+        await fetch(`/api/v1/voice/${chId}/leave`, { method: 'POST' });
       }
     } catch {
       // leave failure is non-critical
     }
-    setConnection(null);
-    setActiveChannelId(null);
-    // leave 후 즉시 참여자 목록 갱신
-    setTimeout(() => fetchParticipants(), 500);
+
+    // leave 후 참여자 목록 갱신
+    setTimeout(() => { if (mountedRef.current) fetchParticipants(); }, 500);
   }, [fetchParticipants, setActiveChannelId]);
 
   return {
@@ -109,8 +168,9 @@ export function useVoiceChannel() {
     activeChannelId,
     participants,
     isConnecting,
+    joinError,
     join,
     leave,
-    fetchParticipants,
+    fetchParticipants: startPolling,
   };
 }

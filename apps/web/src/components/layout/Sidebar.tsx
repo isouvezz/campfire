@@ -25,7 +25,9 @@ interface SidebarProps {
   onCreateChannel?: (name: string, type: string) => void;
   onDeleteChannel?: (channelId: string) => void;
   onVoiceJoin?: (channelId: string) => void;
+  onVoiceLeave?: () => void;
   voiceActiveChannelId?: string | null;
+  voiceIsConnecting?: boolean;
   voiceParticipants?: Map<string, { userId: string; userName: string }[]>;
   isOnline?: (userId: string) => boolean;
   isLoading?: boolean;
@@ -46,7 +48,9 @@ export function Sidebar({
   onCreateChannel,
   onDeleteChannel,
   onVoiceJoin,
+  onVoiceLeave,
   voiceActiveChannelId,
+  voiceIsConnecting,
   voiceParticipants,
   isOnline,
   isLoading,
@@ -253,8 +257,9 @@ export function Sidebar({
                   return (
                     <li key={ch.id}>
                       <button
-                        onClick={() => onVoiceJoin?.(ch.id)}
-                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors ${
+                        onClick={() => isActive ? onVoiceLeave?.() : onVoiceJoin?.(ch.id)}
+                        disabled={voiceIsConnecting}
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
                             ? 'bg-green-900/30 text-green-400'
                             : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
