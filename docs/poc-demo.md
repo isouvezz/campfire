@@ -137,4 +137,3 @@ k6 run infra/k6/chat-websocket.js
 - Socket.io 부하 테스트: k6는 Socket.io 프로토콜을 네이티브 지원하지 않음. 정밀 테스트는 artillery 권장.
 - LiveKit 부하 테스트: `livekit-cli load-test` 별도 실행 필요.
 - 화면 공유: 강사(INSTRUCTOR) 계정만 가능.
-- 메타버스 탭: Phase 2 — 현재 비활성.

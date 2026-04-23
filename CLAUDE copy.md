@@ -11,7 +11,7 @@
 ## Project Overview
 
 **What**: 멋쟁이사자처럼 내부 교육 플랫폼
-**Structure**: 채팅(Discord형) + 화상(Zoom형) + 메타버스(Zep형) 탭 구조
+**Structure**: 채팅(Discord형) + 화상(Zoom형) 탭 구조
 **Scale**: 클래스당 50~100명, 월 1개 이상 신규 클래스, 피크 동접 300~400명
 **Phase**: Phase 1 POC 진행 중 (ROADMAP.md 참조)
 
@@ -65,7 +65,6 @@ CONSTITUTION 2 (Escalation Protocol)에 따라:
 - **Backend**: Next.js API Routes (Phase 2에 NestJS 전환), Prisma
 - **Realtime**: Socket.io 4.x + Redis Adapter
 - **Video**: LiveKit (셀프호스팅)
-- **Metaverse**: Phaser 3.70+ (Phase 2)
 - **DB**: PostgreSQL 16, Redis 7
 - **Storage**: OCI Object Storage (Phase 2)
 

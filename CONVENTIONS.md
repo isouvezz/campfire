@@ -15,8 +15,7 @@
 │   │   │   ├── features/       # 도메인별 기능 모듈
 │   │   │   │   ├── auth/
 │   │   │   │   ├── chat/
-│   │   │   │   ├── video/
-│   │   │   │   └── metaverse/
+│   │   │   │   └── video/
 │   │   │   ├── components/     # 범용 UI
 │   │   │   ├── lib/            # 유틸
 │   │   │   └── config/         # 환경 설정

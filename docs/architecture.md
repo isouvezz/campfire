@@ -9,14 +9,14 @@
 
 ## 1. 개요
 
-Campfire는 채팅(Discord형) + 화상(Zoom형) + 메타버스(Zep형)를 탭 기반으로 통합한 교육 플랫폼입니다. Phase 1에서는 채팅과 화상을, Phase 2에서 메타버스를 추가합니다.
+Campfire는 채팅(Discord형) + 화상(Zoom형)을 탭 기반으로 통합한 교육 플랫폼입니다.
 
 ### 설계 원칙
 
-1. **레이어 독립성**: 채팅·화상·메타버스가 독립적으로 장애 격리
+1. **레이어 독립성**: 채팅·화상이 독립적으로 장애 격리
 2. **타입 안전 전구간**: 클라이언트 ↔ 서버 간 계약을 `packages/shared`로 공유
 3. **수평 확장**: Socket.io Redis Adapter로 소켓 서버 다중화 가능
-4. **점진적 출시**: 메타버스 없이도 Phase 1 가치 전달 가능
+4. **점진적 출시**: Phase 1에서 채팅+화상만으로 가치 전달 가능
 
 ---
 
@@ -112,7 +112,7 @@ packages/ui ──→ packages/shared (타입만)
 
 ### 4.2 Feature 모듈 구조
 
-각 도메인(auth, chat, video, metaverse)은 `features/` 아래 독립 모듈로 구성:
+각 도메인(auth, chat, video)은 `features/` 아래 독립 모듈로 구성:
 
 ```
 features/chat/
@@ -159,7 +159,6 @@ features/chat/
 /class                     → 클래스 목록 (대시보드)
 /class/[classId]           → 클래스 메인 (채팅 기본)
 /class/[classId]/video     → 화상 탭
-/class/[classId]/metaverse → 메타버스 탭 (Phase 2)
 ```
 
 ---

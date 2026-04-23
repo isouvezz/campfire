@@ -86,7 +86,7 @@
   - 심층 런타임: useSocket cleanup, 에러 핸들링, race condition 방지
   - UX: video PiP 끊김, 보이스 비디오 미표시, 마이크로 인터랙션
   - 성능: 쿼리 제한, API 일관성, 타입 계약 정합
-- ROADMAP 68/90 항목 체크 (22개는 미착수 — 메타버스, 브레이크아웃, LMS, NestJS 등)
+- ROADMAP 68/90 항목 체크 (22개는 미착수 — 브레이크아웃, LMS, NestJS 등)
 
 ### Code Stats
 - 93 files, 6,555 lines
@@ -183,7 +183,7 @@
 - 로그인 페이지 (이메일+비밀번호)
 - 보호된 라우트 (미인증 → /login 리다이렉트)
 - SessionProvider로 클라이언트 세션 컨텍스트
-- 기본 레이아웃: Discord형 사이드바 + 채팅/화상/메타버스 탭 바
+- 기본 레이아웃: Discord형 사이드바 + 채팅/화상 탭 바
 - Prisma 스키마를 루트 `prisma/`로 이동, seed 스크립트 (admin/instructor/student 계정)
 - 전체 검증 통과: typecheck + lint + test (11/11)
 
