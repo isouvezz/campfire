@@ -11,7 +11,7 @@ import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
 import { ProfileSettingsModal } from '@/components/ui/ProfileSettingsModal';
 import { useSession } from 'next-auth/react';
-import { Avatar } from '@/components/ui/Avatar';
+import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 interface DmConversation {
@@ -327,15 +327,7 @@ export const Sidebar = memo(function Sidebar({
                             : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
                       }`}
                     >
-                      <div className="relative flex-shrink-0">
-                        <Avatar userId={dm.otherUser.id} name={dm.otherUser.name} size="sm" />
-                        {(() => {
-                          const st = getUserStatus?.(dm.otherUser.id) ?? 'offline';
-                          if (st === 'offline') return null;
-                          const stColor = st === 'idle' ? 'bg-yellow-500' : st === 'dnd' ? 'bg-red-500' : 'bg-green-500';
-                          return <div className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-zinc-900 ${stColor}`} />;
-                        })()}
-                      </div>
+                      <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px]">{dm.otherUser.name}</div>
                         {dm.lastMessage && (
@@ -436,8 +428,6 @@ function UserPanel() {
     }));
   }
 
-  const statusColor = userStatus === 'idle' ? 'bg-yellow-500' : userStatus === 'dnd' ? 'bg-red-500' : userStatus === 'invisible' ? 'bg-zinc-500' : 'bg-green-500';
-
   const panelRef = useRef<HTMLDivElement>(null);
   const [anchorRect, setAnchorRect] = useState<{ left: number; bottom: number } | null>(null);
 
@@ -455,10 +445,7 @@ function UserPanel() {
         onClick={handleTogglePopup}
         className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-zinc-800/60"
       >
-        <div className="relative flex-shrink-0">
-          <Avatar userId={userId} name={userName} size="sm" />
-          <div className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-zinc-900 ${statusColor}`} />
-        </div>
+        <AvatarWithStatus userId={userId} name={userName} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
         <div className="flex-1 min-w-0 text-left">
           <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
           <div className="truncate text-[10px] text-zinc-500">

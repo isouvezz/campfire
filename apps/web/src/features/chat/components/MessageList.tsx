@@ -8,7 +8,7 @@ import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
-import { Avatar } from '@/components/ui/Avatar';
+import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { useToast } from '@/components/ui/Toast';
 
 interface MessageListProps {
@@ -17,6 +17,7 @@ interface MessageListProps {
   currentUserId: string;
   currentUserRole: string;
   channelId?: string | null;
+  getUserStatus?: (userId: string) => string;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
   onOpenThread?: (message: MessageDto) => void;
@@ -55,6 +56,7 @@ const MessageItem = memo(function MessageItem({
   showDateSep,
   currentUserId,
   currentUserRole,
+  getUserStatus,
   onEdit,
   onDelete,
   onOpenThread,
@@ -67,6 +69,7 @@ const MessageItem = memo(function MessageItem({
   showDateSep: boolean;
   currentUserId: string;
   currentUserRole: string;
+  getUserStatus?: (userId: string) => string;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
   onOpenThread?: (message: MessageDto) => void;
@@ -195,8 +198,8 @@ const MessageItem = memo(function MessageItem({
         <div className="flex gap-3">
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                <Avatar userId={msg.userId} name={msg.userName || '나'} size="md" />
+              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <AvatarWithStatus userId={msg.userId} name={msg.userName || '나'} status={getUserStatus?.(msg.userId)} size="md" />
               </ClickableUser>
             ) : (
               <div className="flex h-full items-center justify-center">
@@ -208,7 +211,7 @@ const MessageItem = memo(function MessageItem({
           <div className="min-w-0 flex-1">
             {isGroupStart && (
               <div className="flex items-baseline gap-2">
-                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
                   <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
@@ -270,7 +273,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, getUserStatus, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -374,6 +377,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               showDateSep={showDateSep}
               currentUserId={currentUserId}
               currentUserRole={currentUserRole}
+              getUserStatus={getUserStatus}
               onEdit={onEdit}
               onDelete={onDelete}
               onOpenThread={onOpenThread}
