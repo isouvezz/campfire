@@ -254,18 +254,23 @@ export function AppShell() {
     }
   }, [selectedChannel, toast]);
 
-  const handleReorderChannels = useCallback(async (channelId: string, newPosition: number) => {
-    // 낙관적 업데이트 — position 즉시 반영 후 정렬
-    setChannels((prev) =>
-      prev.map((ch) => ch.id === channelId ? { ...ch, position: newPosition } : ch)
-        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
-    );
-
-    await fetch(`/api/v1/channels/${channelId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ position: newPosition }),
+  const handleReorderChannels = useCallback(async (reorderedChannels: ChannelDto[]) => {
+    // 낙관적 업데이트 — 텍스트 채널만 교체, 음성/DM은 유지
+    setChannels((prev) => {
+      const nonText = prev.filter((ch) => ch.type === 'DM' || ch.type === 'VOICE');
+      return [...reorderedChannels, ...nonText];
     });
+
+    // 변경된 채널의 position만 서버에 반영
+    await Promise.all(
+      reorderedChannels.map((ch) =>
+        fetch(`/api/v1/channels/${ch.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ position: ch.position }),
+        }),
+      ),
+    );
   }, []);
 
   // 현재 클래스에서의 역할

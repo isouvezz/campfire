@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
-import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
@@ -30,7 +30,7 @@ interface SidebarProps {
   onCreateChannel?: (name: string, type: string, isPrivate: boolean) => void;
   onUpdateChannel?: (channelId: string, name: string) => void;
   onDeleteChannel?: (channelId: string) => void;
-  onReorderChannels?: (channelId: string, newPosition: number) => void;
+  onReorderChannels?: (reorderedChannels: ChannelDto[]) => void;
   onVoiceJoin?: (channelId: string) => void;
   onVoiceLeave?: () => void;
   voiceActiveChannelId?: string | null;
@@ -75,6 +75,7 @@ export function Sidebar({
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   // DM 목록 로드 + 30초 간격 갱신
   useEffect(() => {
@@ -179,18 +180,20 @@ export function Sidebar({
                 const newIndex = textChannels.findIndex((ch) => ch.id === over.id);
                 if (oldIndex === -1 || newIndex === -1) return;
 
-                // 새 position 계산 (이전/다음 채널의 중간값)
-                const prev = newIndex > 0 ? (textChannels[newIndex - (newIndex > oldIndex ? 0 : 1)]?.position ?? 0) : 0;
-                const next = newIndex < textChannels.length - 1
-                  ? (textChannels[newIndex + (newIndex < oldIndex ? 0 : 1)]?.position ?? prev + 2000)
-                  : prev + 2000;
-                const newPosition = (prev + next) / 2;
-
-                onReorderChannels?.(active.id as string, newPosition);
+                // arrayMove로 순서 변경 후, 각 채널에 새 position 부여
+                const reordered = arrayMove(textChannels, oldIndex, newIndex).map((ch, i) => ({
+                  ...ch,
+                  position: (i + 1) * 1000,
+                }));
+                onReorderChannels?.(reordered);
               }
 
               return (
-              <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <DndContext
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+                sensors={sensors}
+              >
                 <SortableContext items={textChannels.map((ch) => ch.id)} strategy={verticalListSortingStrategy}>
                   <ul className="mt-1 space-y-px">
                     {textChannels.map((ch) => (
