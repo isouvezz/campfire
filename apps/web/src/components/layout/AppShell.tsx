@@ -411,6 +411,9 @@ export function AppShell() {
               isConnecting={livekit.isConnecting}
               error={livekit.error}
               isActiveTab={activeTab === 'video'}
+              socket={socket}
+              currentUserId={session?.user?.id ?? ''}
+              currentClassRole={currentClassRole}
               onConnect={livekit.connect}
               onDisconnect={livekit.disconnect}
               onSwitchToVideoTab={() => setActiveTab('video')}
