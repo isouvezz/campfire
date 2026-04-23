@@ -6,6 +6,7 @@ import {
   GridLayout,
   ParticipantTile,
   RoomAudioRenderer,
+  MediaDeviceMenu,
   useTracks,
   useParticipants,
   useLocalParticipant,
@@ -88,31 +89,45 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
 
   return (
     <div className="flex items-center justify-center gap-2 border-t border-zinc-800 bg-zinc-900/80 px-4 py-3">
-      {/* 마이크 */}
-      <button
-        onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
-        className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-          isMicOn
-            ? 'bg-zinc-700 text-white hover:bg-zinc-600'
-            : 'bg-red-600/80 text-white hover:bg-red-500'
-        }`}
-      >
-        {isMicOn ? <Mic size={16} /> : <MicOff size={16} />}
-        <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
-      </button>
+      {/* 마이크 토글 + 장비 선택 */}
+      <div className="flex items-center">
+        <button
+          onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
+          className={`flex items-center gap-2 rounded-l-full px-4 py-2 text-sm font-medium transition-colors ${
+            isMicOn
+              ? 'bg-zinc-700 text-white hover:bg-zinc-600'
+              : 'bg-red-600/80 text-white hover:bg-red-500'
+          }`}
+        >
+          {isMicOn ? <Mic size={16} /> : <MicOff size={16} />}
+          <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
+        </button>
+        <div className={`relative rounded-r-full border-l border-zinc-600/50 py-2 px-1.5 transition-colors ${
+          isMicOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-red-600/80 hover:bg-red-500'
+        }`}>
+          <MediaDeviceMenu kind="audioinput" />
+        </div>
+      </div>
 
-      {/* 카메라 */}
-      <button
-        onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
-        className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-          isCamOn
-            ? 'bg-zinc-700 text-white hover:bg-zinc-600'
-            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
-        }`}
-      >
-        {isCamOn ? <Video size={16} /> : <VideoOff size={16} />}
-        <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
-      </button>
+      {/* 카메라 토글 + 장비 선택 */}
+      <div className="flex items-center">
+        <button
+          onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
+          className={`flex items-center gap-2 rounded-l-full px-4 py-2 text-sm font-medium transition-colors ${
+            isCamOn
+              ? 'bg-zinc-700 text-white hover:bg-zinc-600'
+              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+          }`}
+        >
+          {isCamOn ? <Video size={16} /> : <VideoOff size={16} />}
+          <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
+        </button>
+        <div className={`relative rounded-r-full border-l border-zinc-600/50 py-2 px-1.5 transition-colors ${
+          isCamOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-700/50 hover:bg-zinc-600'
+        }`}>
+          <MediaDeviceMenu kind="videoinput" />
+        </div>
+      </div>
 
       {/* 화면 공유 */}
       <button
