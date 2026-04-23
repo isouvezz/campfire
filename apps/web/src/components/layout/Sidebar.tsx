@@ -77,7 +77,7 @@ export const Sidebar = memo(function Sidebar({
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
 
-  // DM 목록 로드 + 60초 간격 갱신 (소켓이 대부분 커버, 폴링은 안전망)
+  // DM 목록 로드
   useEffect(() => {
     function loadDms() {
       fetch('/api/v1/dm')
@@ -85,11 +85,19 @@ export const Sidebar = memo(function Sidebar({
         .then((json) => {
           if (json?.data) setDmList(json.data as DmConversation[]);
         })
-        .catch(() => { /* DM load fail - non-critical */ });
+        .catch(() => {});
     }
     loadDms();
     const interval = setInterval(loadDms, 60000);
-    return () => clearInterval(interval);
+
+    // DM 생성/수신 이벤트로 즉시 갱신
+    function handleDmRefresh() { loadDms(); }
+    window.addEventListener('dm-list-refresh', handleDmRefresh);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('dm-list-refresh', handleDmRefresh);
+    };
   }, []);
 
   return (

@@ -15,6 +15,7 @@ export function useSocket(): UseSocketResult {
   const [socket, setSocket] = useState<Socket | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const joinedChannelsRef = useRef<Set<string>>(new Set());
+  const pendingJoinRef = useRef<string[]>([]); // 소켓 연결 전 대기 중인 채널
 
   useEffect(() => {
     let cancelled = false;
@@ -44,8 +45,11 @@ export function useSocket(): UseSocketResult {
           if (cancelled) return;
           setIsConnected(true);
           // reconnect 시 이전에 join했던 채널 재가입
-          for (const chId of joinedChannelsRef.current) {
-            s.emit('chat:channel:join', chId);
+          const allIds = [...joinedChannelsRef.current, ...pendingJoinRef.current];
+          if (allIds.length > 0) {
+            s.emit('chat:channels:join-batch', allIds);
+            for (const id of pendingJoinRef.current) joinedChannelsRef.current.add(id);
+            pendingJoinRef.current = [];
           }
         });
 
@@ -71,23 +75,25 @@ export function useSocket(): UseSocketResult {
 
   // 외부에서 호출: 채널 목록이 로드되면 소켓 룸 join
   useEffect(() => {
-    if (!socket) return;
-
     function handleJoinChannels(e: Event) {
       const channelIds = (e as CustomEvent).detail as string[];
       const newIds = channelIds.filter((id) => !joinedChannelsRef.current.has(id));
       if (newIds.length === 0) return;
 
-      // 배치 join — 1회 소켓 이벤트로 여러 채널 join (서버 DB 3쿼리로 완료)
-      socket!.emit('chat:channels:join-batch', newIds);
-      for (const id of newIds) {
-        joinedChannelsRef.current.add(id);
+      const s = socketRef.current;
+      if (s?.connected) {
+        // 소켓 연결됨 → 즉시 join
+        s.emit('chat:channels:join-batch', newIds);
+        for (const id of newIds) joinedChannelsRef.current.add(id);
+      } else {
+        // 소켓 미연결 → 대기열에 저장 (연결 시 자동 join)
+        pendingJoinRef.current.push(...newIds);
       }
     }
 
     window.addEventListener('socket-join-channels', handleJoinChannels);
     return () => window.removeEventListener('socket-join-channels', handleJoinChannels);
-  }, [socket]);
+  }, []); // socket 의존 제거 — socketRef로 항상 최신 참조
 
   return { socket, isConnected };
 }

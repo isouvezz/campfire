@@ -399,6 +399,10 @@ export function AppShell() {
                 if (res.ok) {
                   const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
                   handleDmSelect(json.data.channelId, json.data.otherUser.name);
+                  // 사이드바 DM 목록 즉시 갱신
+                  window.dispatchEvent(new Event('dm-list-refresh'));
+                  // 소켓으로 상대방에게 알림
+                  socketRef.current?.emit('dm:created', { targetUserId, channelId: json.data.channelId });
                 }
               }}
             />

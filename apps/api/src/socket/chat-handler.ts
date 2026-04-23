@@ -305,6 +305,12 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     }
   });
 
+  // DM 생성 알림 → 상대방의 사이드바 DM 목록 갱신
+  socket.on('dm:created', (data: { targetUserId: string; channelId: string }) => {
+    if (!data?.targetUserId) return;
+    io.to(`user:${data.targetUserId}`).emit('dm:created', { channelId: data.channelId });
+  });
+
   // 핀 변경 알림 (클라이언트가 REST 성공 후 emit)
   socket.on('chat:pin:changed', (channelId: string) => {
     if (!channelId || typeof channelId !== 'string') return;

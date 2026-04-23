@@ -159,6 +159,13 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       window.dispatchEvent(new CustomEvent('channel-deleted', { detail: data }));
     }
 
+    // DM 생성 → 사이드바 DM 목록 갱신 + 소켓 룸 join
+    function handleDmCreated(data: { channelId: string }) {
+      window.dispatchEvent(new Event('dm-list-refresh'));
+      // 새 DM 채널 소켓 룸 join
+      window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: [data.channelId] }));
+    }
+
     socket.on('chat:message:received', handleReceived);
     socket.on('chat:message:edited', handleEdited);
     socket.on('chat:message:deleted', handleDeleted);
@@ -167,6 +174,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     socket.on('chat:thread:replied', handleThreadReplied);
     socket.on('channel:created', handleChannelCreated);
     socket.on('channel:deleted', handleChannelDeleted);
+    socket.on('dm:created', handleDmCreated);
     return () => {
       socket.off('chat:message:received', handleReceived);
       socket.off('chat:message:edited', handleEdited);
@@ -176,6 +184,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       socket.off('chat:thread:replied', handleThreadReplied);
       socket.off('channel:created', handleChannelCreated);
       socket.off('channel:deleted', handleChannelDeleted);
+      socket.off('dm:created', handleDmCreated);
     };
   }, [socket]);
 
