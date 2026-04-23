@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { ChevronUp, ChevronDown, PhoneOff } from 'lucide-react';
 import { VoiceRoom } from './VoiceRoom';
 
@@ -8,12 +7,12 @@ interface VoicePanelProps {
   token: string;
   serverUrl: string;
   channelName: string;
+  isExpanded: boolean;
+  onToggleExpand: () => void;
   onLeave: () => void;
 }
 
-export function VoicePanel({ token, serverUrl, channelName, onLeave }: VoicePanelProps) {
-  const [isExpanded, setIsExpanded] = useState(true);
-
+export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggleExpand, onLeave }: VoicePanelProps) {
   return (
     <div className="border-t border-zinc-700 bg-zinc-900">
       {/* 헤더 바 — 항상 표시 (디스코드 하단 음성 바와 유사) */}
@@ -24,7 +23,7 @@ export function VoicePanel({ token, serverUrl, channelName, onLeave }: VoicePane
         </div>
         <div className="flex items-center gap-1">
           <button
-            onClick={() => setIsExpanded((v) => !v)}
+            onClick={onToggleExpand}
             className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
             title={isExpanded ? '접기' : '펼치기'}
           >

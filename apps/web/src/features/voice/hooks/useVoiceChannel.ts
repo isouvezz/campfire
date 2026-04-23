@@ -84,6 +84,38 @@ export function useVoiceChannel() {
     }
   }, []);
 
+  // 토큰 갱신 (TTL 4시간 → 3.5시간 후 자동 갱신)
+  const tokenRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!connection || !activeChannelIdRef.current) {
+      if (tokenRefreshRef.current) {
+        clearTimeout(tokenRefreshRef.current);
+        tokenRefreshRef.current = null;
+      }
+      return;
+    }
+
+    const channelId = activeChannelIdRef.current;
+    tokenRefreshRef.current = setTimeout(async () => {
+      if (!mountedRef.current || !activeChannelIdRef.current) return;
+      try {
+        const res = await fetch(`/api/v1/voice/${channelId}/join`, { method: 'POST' });
+        if (res.ok && mountedRef.current) {
+          const json = await res.json() as { data: VoiceConnection };
+          setConnection(json.data);
+        }
+      } catch { /* 갱신 실패 — 다음 주기에 재시도 */ }
+    }, 3.5 * 60 * 60 * 1000); // 3시간 30분
+
+    return () => {
+      if (tokenRefreshRef.current) {
+        clearTimeout(tokenRefreshRef.current);
+        tokenRefreshRef.current = null;
+      }
+    };
+  }, [connection]);
+
   // 10초 간격 폴링
   useEffect(() => {
     if (voiceChannelIdsRef.current.length === 0) return;

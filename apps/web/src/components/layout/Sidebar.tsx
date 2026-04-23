@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
 import { Avatar } from '@/components/ui/Avatar';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
@@ -255,9 +255,9 @@ export function Sidebar({
                   const isActive = voiceActiveChannelId === ch.id;
                   const pList = voiceParticipants?.get(ch.id) ?? [];
                   return (
-                    <li key={ch.id}>
+                    <li key={ch.id} className="group/voice">
                       <button
-                        onClick={() => isActive ? onVoiceLeave?.() : onVoiceJoin?.(ch.id)}
+                        onClick={() => isActive ? undefined : onVoiceJoin?.(ch.id)}
                         disabled={voiceIsConnecting}
                         className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
@@ -270,6 +270,15 @@ export function Sidebar({
                         {pList.length > 0 && (
                           <span className="text-[10px] text-zinc-600">{pList.length}</span>
                         )}
+                        {isActive && (
+                          <span
+                            onClick={(e) => { e.stopPropagation(); onVoiceLeave?.(); }}
+                            className="rounded p-0.5 text-zinc-500 hover:bg-red-600/20 hover:text-red-400"
+                            title="연결 끊기"
+                          >
+                            <PhoneOff size={12} />
+                          </span>
+                        )}
                       </button>
                       {/* 참여자 목록 */}
                       {pList.length > 0 && (
@@ -277,7 +286,7 @@ export function Sidebar({
                           {pList.map((p) => (
                             <div key={p.userId} className="flex items-center gap-1.5 text-[11px] text-zinc-500">
                               <div className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                              <span>{p.userName}</span>
+                              <span className="truncate">{p.userName}</span>
                             </div>
                           ))}
                         </div>

@@ -34,6 +34,7 @@ export function AppShell() {
   const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
 
   // 브라우저 알림 권한 요청
   useEffect(() => {
@@ -262,6 +263,8 @@ export function AppShell() {
             token={voice.connection.token}
             serverUrl={voice.connection.livekitUrl}
             channelName={voice.connection.channelName}
+            isExpanded={isVoicePanelExpanded}
+            onToggleExpand={() => setIsVoicePanelExpanded((v) => !v)}
             onLeave={voice.leave}
           />
         )}
