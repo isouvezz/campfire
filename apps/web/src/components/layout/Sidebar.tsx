@@ -75,7 +75,7 @@ export const Sidebar = memo(function Sidebar({
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
 
   // DM 목록 로드 + 60초 간격 갱신 (소켓이 대부분 커버, 폴링은 안전망)
   useEffect(() => {

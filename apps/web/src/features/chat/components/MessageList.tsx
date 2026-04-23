@@ -103,6 +103,18 @@ const MessageItem = memo(function MessageItem({
     if (e.key === 'Escape') { setEditContent(msg.content); setIsEditing(false); }
   }
 
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function handleTouchStart() {
+    if (isOptimistic) return;
+    longPressRef.current = setTimeout(() => setShowMobileMenu(true), 500);
+  }
+
+  function handleTouchEnd() {
+    if (longPressRef.current) clearTimeout(longPressRef.current);
+  }
+
   return (
     <>
       {showDateSep && (
@@ -112,7 +124,13 @@ const MessageItem = memo(function MessageItem({
           <div className="flex-1 border-t border-zinc-800" />
         </div>
       )}
-      <div className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''}`}>
+      <div
+        className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''}`}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchMove={handleTouchEnd}
+      >
+        {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
           <div className="absolute -top-3 right-2 hidden gap-0.5 rounded border border-zinc-700 bg-zinc-800 p-0.5 shadow-lg group-hover:flex z-10">
             <button onClick={() => onReply?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="답장">
@@ -146,6 +164,32 @@ const MessageItem = memo(function MessageItem({
               <MessageSquare size={14} />
             </button>
           </div>
+        )}
+
+        {/* 모바일: 롱프레스 메뉴 */}
+        {showMobileMenu && !isOptimistic && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setShowMobileMenu(false)} />
+            <div className="absolute right-2 top-0 z-50 flex flex-col gap-0.5 rounded-lg border border-zinc-700 bg-zinc-800 p-1 shadow-xl">
+              <button onClick={() => { onReply?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                답장
+              </button>
+              {isOwner && (
+                <button onClick={() => { setEditContent(msg.content); setIsEditing(true); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
+                  <Pencil size={14} /> 수정
+                </button>
+              )}
+              {canDelete && (
+                <button onClick={() => { onDelete(msg.id); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-red-400 hover:bg-zinc-700">
+                  <Trash2 size={14} /> 삭제
+                </button>
+              )}
+              <button onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
+                <MessageSquare size={14} /> 스레드
+              </button>
+            </div>
+          </>
         )}
 
         <div className="flex gap-3">

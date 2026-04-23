@@ -83,7 +83,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
       </div>
 
       {isExpanded && (
-        <div className="h-80">
+        <div className="h-52 md:h-80">
           <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} />
         </div>
       )}

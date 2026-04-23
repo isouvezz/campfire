@@ -94,7 +94,7 @@ export function VideoPanel({
           />
         </div>
         {isActiveTab && isInstructor && (
-          <div className="w-72 overflow-y-auto border-l border-zinc-800 bg-zinc-900 p-3 space-y-3">
+          <div className="hidden w-72 overflow-y-auto border-l border-zinc-800 bg-zinc-900 p-3 space-y-3 md:block">
             <RecordingControl classId={classId} roomName={connection.roomName} />
             <BreakoutPanel
               state={breakout}
