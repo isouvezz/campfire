@@ -69,29 +69,55 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // 클래스 목록 로드
+  // 초기 로딩 — 클래스 + 첫 클래스 채널을 한 번에 가져옴 (워터폴 제거)
+  const initialLoadedRef = useRef(false);
+
   useEffect(() => {
+    if (initialLoadedRef.current) return;
+    initialLoadedRef.current = true;
+
     setIsLoadingData(true);
-    fetch('/api/v1/classes')
+    fetch('/api/v1/init')
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
-      .then((json: { data: EnrollmentDto[] }) => {
-        setClasses(json.data);
-        if (json.data.length > 0 && !selectedClassId) {
-          setSelectedClassId(json.data[0]!.classId);
+      .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[] } }) => {
+        const { classes: cls, channels: chs } = json.data;
+        setClasses(cls);
+
+        if (cls.length > 0) {
+          setSelectedClassId(cls[0]!.classId);
+        }
+
+        if (chs.length > 0) {
+          setChannels(chs);
+          const first = chs[0]!;
+          setSelectedChannel(first);
+          setSelectedChannelName(first.name);
+
+          const voiceIds = chs.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
+          if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
         }
       })
-      .catch(() => { toast('클래스 목록 로드 실패', 'error'); })
+      .catch(() => { toast('초기 데이터 로드 실패', 'error'); })
       .finally(() => setIsLoadingData(false));
   }, []);
 
-  // 채널 목록 로드
+  // 클래스 전환 시 채널 목록 로드 (초기 로딩 이후에만)
+  const prevClassIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!selectedClassId) return;
+    // 초기 로딩에서 이미 처리한 첫 클래스는 스킵
+    if (prevClassIdRef.current === null) {
+      prevClassIdRef.current = selectedClassId;
+      return;
+    }
+    if (prevClassIdRef.current === selectedClassId) return;
+    prevClassIdRef.current = selectedClassId;
+
     fetch(`/api/v1/classes/${selectedClassId}/channels`)
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then((json: { data: ChannelDto[] }) => {
         setChannels(json.data);
-        // 클래스 전환 시 항상 첫 채널 선택
         if (json.data.length > 0) {
           const first = json.data[0]!;
           setSelectedChannel(first);
@@ -100,7 +126,6 @@ export function AppShell() {
           setSelectedChannel(null);
           setSelectedChannelName(null);
         }
-        // 보이스 채널 참여자 폴링
         const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
         if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
       })

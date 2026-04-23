@@ -118,6 +118,7 @@ model Message {
   attachments Attachment[]
   reactions   Reaction[]
 
+  @@index([channelId, deletedAt, threadId, createdAt(sort: Desc)])
   @@index([channelId, createdAt(sort: Desc)])
   @@index([threadId, createdAt])
   @@map("messages")
