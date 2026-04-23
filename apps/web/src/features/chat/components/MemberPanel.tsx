@@ -46,8 +46,12 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       if (res.ok) {
         const json = await res.json() as { data: Member[] };
         setMembers(json.data);
+      } else {
+        console.error('[MemberPanel] fetch failed:', res.status, await res.text().catch(() => ''));
       }
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.error('[MemberPanel] fetch error:', err);
+    }
     setIsLoading(false);
   }, [classId]);
 
