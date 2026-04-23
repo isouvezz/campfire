@@ -29,6 +29,38 @@
 
 ---
 
+## 2026-04-23 (Session 3 — User Testing + Feature Fixes)
+
+### Completed
+- **음성채널 전면 개편 (17건)**:
+  - CRITICAL: sendBeacon으로 탭 닫기 시 stale participant 방지
+  - CRITICAL: 채널 삭제 시 voiceParticipant FK 에러 수정
+  - CRITICAL: join 순서 변경 (실패 시 기존 채널 유지)
+  - 소켓 기반 실시간 참여자 갱신 (10초 폴링 → 즉시)
+  - 사이드바 뮤트/스피킹 인디케이터
+  - ControlBar 마이크/카메라/화면공유 버튼 표시
+  - 인라인 나가기 버튼, expand 상태 유지, 토큰 갱신
+- **채팅 기본기능 수정 (9건)**:
+  - 메시지 전송 시 '나' 대신 실제 이름 표시 + 그룹핑 정상화
+  - 스크롤 점프 수정 (Virtuoso → 네이티브 스크롤 복원)
+  - 전송 후 입력창 포커스 유지
+  - Edit/Delete 실패 시 원본 복원 (전체 재조회 제거)
+  - 파일 업로드 중 Enter 전송 방지
+- **성능 최적화**:
+  - /api/v1/init 초기 로딩 워터폴 제거 (클래스+채널 1회 요청)
+  - 메시지 복합 DB 인덱스 추가
+  - react-virtuoso 도입 후 네이티브 스크롤로 안정화
+  - 메시지 버퍼 500개 상한
+- **인프라**: LAN 접속 지원 (0.0.0.0 바인딩, CORS 다중 origin)
+- 38 commits, 18 files changed (+651, -212)
+
+### Code Stats
+- typecheck + lint + test: 11/11 pass
+- API regression: 6/6 OK
+- npm audit: 1 low (@auth/core cookie — upstream)
+
+---
+
 ## 2026-04-23 (Session 2 — Overnight Deep Audit, R18~R26)
 
 ### Completed
