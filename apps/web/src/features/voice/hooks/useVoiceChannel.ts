@@ -131,21 +131,24 @@ export function useVoiceChannel() {
     };
   }, [connection]);
 
-  // 10초 간격 폴링
-  useEffect(() => {
-    if (voiceChannelIdsRef.current.length === 0) return;
+  // 10초 간격 폴링 — voiceChannelIds를 state로 관리하여 effect 트리거
+  const [pollingIds, setPollingIds] = useState<string[]>([]);
 
+  useEffect(() => {
+    if (pollingIds.length === 0) return;
+
+    // 즉시 1회 조회 + 이후 10초 간격
+    fetchParticipants();
     const interval = setInterval(() => {
       fetchParticipants();
     }, 10000);
 
     return () => clearInterval(interval);
-  }, [fetchParticipants]);
+  }, [pollingIds, fetchParticipants]);
 
-  // voiceChannelIdsRef가 비어있어도, fetchParticipants(ids)가 호출되면
-  // ref가 업데이트되므로 다음 렌더에서 폴링이 시작됨
-  // 이를 위해 fetchParticipants 호출 후 폴링 트리거
   const startPolling = useCallback((channelIds: string[]) => {
+    voiceChannelIdsRef.current = channelIds;
+    setPollingIds(channelIds);
     fetchParticipants(channelIds);
   }, [fetchParticipants]);
 
