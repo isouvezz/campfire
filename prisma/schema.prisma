@@ -138,6 +138,7 @@ model Message {
   @@index([channelId, deletedAt, threadId, createdAt(sort: Desc)])
   @@index([channelId, createdAt(sort: Desc)])
   @@index([threadId, createdAt])
+  @@index([userId])
   @@map("messages")
 }
 

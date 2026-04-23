@@ -77,7 +77,7 @@ export function Sidebar({
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
-  // DM 목록 로드 + 30초 간격 갱신
+  // DM 목록 로드 + 60초 간격 갱신 (소켓이 대부분 커버, 폴링은 안전망)
   useEffect(() => {
     function loadDms() {
       fetch('/api/v1/dm')
@@ -88,7 +88,7 @@ export function Sidebar({
         .catch(() => { /* DM load fail - non-critical */ });
     }
     loadDms();
-    const interval = setInterval(loadDms, 30000);
+    const interval = setInterval(loadDms, 60000);
     return () => clearInterval(interval);
   }, []);
 

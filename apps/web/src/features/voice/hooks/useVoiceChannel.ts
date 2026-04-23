@@ -142,7 +142,7 @@ export function useVoiceChannel(socket?: Socket | null) {
     fetchParticipants();
     const interval = setInterval(() => {
       fetchParticipants();
-    }, 10000);
+    }, 30000); // 소켓이 즉시 반영, 폴링은 안전망
 
     return () => clearInterval(interval);
   }, [pollingIds, fetchParticipants]);
