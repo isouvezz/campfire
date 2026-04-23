@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Menu, Search } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TabBar, type TabId } from './TabBar';
@@ -17,14 +18,26 @@ import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
-export function AppShell() {
+interface AppShellProps {
+  routeClassId?: string;
+  routeChannelId?: string;
+  routeIsDm?: boolean;
+}
+
+export function AppShell({ routeClassId, routeChannelId, routeIsDm }: AppShellProps = {}) {
+  const router = useRouter();
   const { data: session } = useSession();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<TabId>('chat');
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
-  const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
-  const [selectedChannel, setSelectedChannel] = useState<ChannelDto | null>(null);
+
+  // URL 기반 선택 — routeClassId/routeChannelId에서 파생
+  const selectedClassId = routeClassId ?? null;
+  const [dmChannelInfo, setDmChannelInfo] = useState<ChannelDto | null>(null);
+  const selectedChannel: ChannelDto | null = routeIsDm
+    ? dmChannelInfo
+    : channels.find((ch) => ch.id === routeChannelId) ?? null;
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const { socket, isConnected } = useSocket();
@@ -60,10 +73,15 @@ export function AppShell() {
     if (!socket) return;
     function handleNotification(payload: { userName: string; content: string; channelId: string }) {
       import('@/lib/browser-notification').then((m) => {
+        // 알림 클릭 시 해당 채널로 이동
+        const ch = channels.find((c) => c.id === payload.channelId);
+        const url = ch
+          ? `/channels/${ch.classId || selectedClassId}/${payload.channelId}`
+          : `/dm/${payload.channelId}`;
         m.showBrowserNotification(
           `${payload.userName}`,
           payload.content.substring(0, 100),
-          () => { window.focus(); },
+          () => { window.focus(); router.push(url); },
         );
       });
     }
@@ -111,8 +129,8 @@ export function AppShell() {
       if (cId === selectedClassIdRef.current) {
         setChannels((prev) => prev.filter((ch) => ch.id !== chId));
         if (selectedChannelRef.current?.id === chId) {
-          setSelectedChannel(null);
-          setSelectedChannelName(null);
+          // 삭제된 채널이 현재 채널이면 홈으로 이동
+          router.push('/');
         }
       }
     }
@@ -124,7 +142,7 @@ export function AppShell() {
     };
   }, []); // mount 1회만 — ref로 최신값 참조
 
-  // 초기 로딩 — 클래스 + 첫 클래스 채널을 한 번에 가져옴 (워터폴 제거)
+  // 초기 로딩 — 클래스 목록 + URL의 classId에 해당하는 채널을 가져옴
   const initialLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -138,15 +156,8 @@ export function AppShell() {
         const { classes: cls, channels: chs } = json.data;
         setClasses(cls);
 
-        if (cls.length > 0) {
-          setSelectedClassId(cls[0]!.classId);
-        }
-
         if (chs.length > 0) {
           setChannels(chs);
-          const first = chs[0]!;
-          setSelectedChannel(first);
-          setSelectedChannelName(first.name);
 
           const voiceIds = chs.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
           if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
@@ -188,13 +199,9 @@ export function AppShell() {
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then((json: { data: ChannelDto[] }) => {
         setChannels(json.data);
-        if (json.data.length > 0) {
-          const first = json.data[0]!;
-          setSelectedChannel(first);
-          setSelectedChannelName(first.name);
-        } else {
-          setSelectedChannel(null);
-          setSelectedChannelName(null);
+        // URL에 채널이 지정 안 됐으면(`_`) 첫 채널로 리다이렉트
+        if (routeChannelId === '_' && json.data.length > 0) {
+          router.replace(`/channels/${selectedClassId}/${json.data[0]!.id}`);
         }
         const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
         if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
@@ -204,30 +211,38 @@ export function AppShell() {
         window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: channelIds }));
       })
       .catch(() => { toast('채널 목록 로드 실패', 'error'); });
-  }, [selectedClassId]);
+  }, [selectedClassId, routeChannelId, router]);
+
+  // selectedChannel 변경 시 channelName 자동 파생
+  useEffect(() => {
+    if (selectedChannel && !routeIsDm) {
+      setSelectedChannelName(selectedChannel.name);
+    }
+  }, [selectedChannel, routeIsDm]);
 
   const handleClassSelect = useCallback((classId: string) => {
-    setSelectedClassId(classId);
-    setSelectedChannel(null);
-    setSelectedChannelName(null);
+    // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
+    // 채널 목록이 로드되면 첫 채널로 리다이렉트
+    router.push(`/channels/${classId}/_`);
     setIsSidebarOpen(false);
-  }, []);
+  }, [router]);
 
   const handleChannelSelect = useCallback((channel: ChannelDto) => {
-    setSelectedChannel(channel);
-    setSelectedChannelName(channel.name);
+    const cId = channel.classId || selectedClassId;
+    router.push(`/channels/${cId}/${channel.id}`);
     setTargetMessageId(null);
     setActiveTab('chat');
     setIsSidebarOpen(false);
-  }, []);
+  }, [router, selectedClassId]);
 
   const handleDmSelect = useCallback((channelId: string, userName: string) => {
-    setSelectedChannel({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '' });
+    setDmChannelInfo({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '' });
     setSelectedChannelName(userName);
+    router.push(`/dm/${channelId}`);
     setTargetMessageId(null);
     setActiveTab('chat');
     setIsSidebarOpen(false);
-  }, []);
+  }, [router]);
 
   const creatingRef = useRef(false);
   const handleCreateChannel = useCallback(async (name: string, type: string, isPrivate: boolean = false) => {
@@ -269,8 +284,7 @@ export function AppShell() {
     if (res.ok) {
       setChannels((prev) => prev.filter((ch) => ch.id !== channelId));
       if (selectedChannel?.id === channelId) {
-        setSelectedChannel(null);
-        setSelectedChannelName(null);
+        router.push('/');
       }
       toast('채널이 삭제되었습니다', 'success');
       if (deletedClassId) {
@@ -293,10 +307,7 @@ export function AppShell() {
     if (res.ok) {
       const json = await res.json() as { data: ChannelDto };
       setChannels((prev) => prev.map((ch) => ch.id === channelId ? { ...ch, name: json.data.name, description: json.data.description } : ch));
-      if (selectedChannel?.id === channelId) {
-        setSelectedChannelName(json.data.name);
-        setSelectedChannel((prev) => prev ? { ...prev, description: json.data.description } : prev);
-      }
+      // channels 배열 업데이트로 selectedChannel이 자동 파생됨
       toast('채널이 수정되었습니다', 'success');
     } else {
       toast('채널 수정 실패', 'error');
@@ -425,7 +436,11 @@ export function AppShell() {
               onSearchOpen={() => setIsSearchOpen(true)}
               onMentionNavigate={(chId, msgId) => {
                 const ch = channels.find((c) => c.id === chId);
-                if (ch) handleChannelSelect(ch);
+                if (ch) {
+                  router.push(`/channels/${ch.classId || selectedClassId}/${chId}`);
+                } else {
+                  router.push(`/dm/${chId}`);
+                }
                 setTargetMessageId(msgId);
               }}
               targetMessageId={targetMessageId}
@@ -491,14 +506,12 @@ export function AppShell() {
         onClose={() => setIsSearchOpen(false)}
         channels={searchableChannels}
         onNavigate={(channelId, messageId) => {
-          // 채널 찾기
           const ch = channels.find((c) => c.id === channelId);
           if (ch) {
-            handleChannelSelect(ch);
+            router.push(`/channels/${ch.classId || selectedClassId}/${channelId}`);
           } else {
-            // DM이나 다른 클래스 채널일 수 있음 — 직접 설정
-            setSelectedChannel({ id: channelId, classId: '', name: '', type: 'TEXT', createdAt: '' });
-            setSelectedChannelName('');
+            // DM이나 다른 클래스 채널
+            router.push(`/dm/${channelId}`);
           }
           setTargetMessageId(messageId);
           setActiveTab('chat');
