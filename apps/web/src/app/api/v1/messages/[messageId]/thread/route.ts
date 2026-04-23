@@ -18,7 +18,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   // 부모 메시지 확인
   const parent = await prisma.message.findUnique({
     where: { id: messageId, deletedAt: null },
-    select: { channelId: true, channel: { select: { classId: true } } },
+    select: { channelId: true, channel: { select: { classId: true, isPrivate: true } } },
   });
 
   if (!parent) {
@@ -32,6 +32,15 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
 
   if (!enrollment && session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  if (parent.channel.isPrivate && enrollment?.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+    const member = await prisma.channelMember.findUnique({
+      where: { channelId_userId: { channelId: parent.channelId, userId: session.user.id } },
+    });
+    if (!member) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member' } }, { status: 403 });
+    }
   }
 
   const replies = await prisma.message.findMany({

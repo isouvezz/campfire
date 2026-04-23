@@ -56,7 +56,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     try {
       const channel = await prisma.channel.findUnique({
         where: { id: parsed.data.channelId },
-        select: { classId: true },
+        select: { classId: true, isPrivate: true },
       });
 
       if (!channel) {
@@ -73,6 +73,17 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       if (!enrollment) {
         ack?.({ ok: false, error: 'Not enrolled' });
         return;
+      }
+
+      // 비공개 채널 멤버 체크
+      if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN') {
+        const member = await prisma.channelMember.findUnique({
+          where: { channelId_userId: { channelId: parsed.data.channelId, userId: socket.user.id } },
+        });
+        if (!member) {
+          ack?.({ ok: false, error: 'Not a member of this private channel' });
+          return;
+        }
       }
 
       const message = await prisma.message.create({

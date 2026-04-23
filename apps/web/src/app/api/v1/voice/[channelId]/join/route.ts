@@ -14,7 +14,7 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { classId: true, type: true, name: true },
+    select: { classId: true, type: true, name: true, isPrivate: true },
   });
 
   if (!channel || channel.type !== 'VOICE') {
@@ -28,6 +28,15 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
 
   if (!enrollment) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+    const member = await prisma.channelMember.findUnique({
+      where: { channelId_userId: { channelId, userId: session.user.id } },
+    });
+    if (!member) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
+    }
   }
 
   // 참여자 등록
