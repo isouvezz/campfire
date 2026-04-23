@@ -28,7 +28,7 @@ export const GET = withErrorHandler(async () => {
   }));
 
   // 첫 클래스의 채널 목록도 같이 가져옴
-  let channels: { id: string; classId: string; name: string; type: string; isPrivate: boolean; createdAt: string }[] = [];
+  let channels: { id: string; classId: string; name: string; type: string; isPrivate: boolean; position: number; createdAt: string }[] = [];
 
   if (enrollments.length > 0) {
     const firstClassId = enrollments[0]!.classId;
@@ -54,6 +54,7 @@ export const GET = withErrorHandler(async () => {
       name: ch.name,
       type: ch.type,
       isPrivate: ch.isPrivate,
+      position: ch.position,
       createdAt: ch.createdAt.toISOString(),
     }));
   }
