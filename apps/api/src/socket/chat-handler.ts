@@ -258,4 +258,31 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       ack?.({ ok: false, error: 'Internal error' });
     }
   });
+
+  // 핀 변경 알림 (클라이언트가 REST 성공 후 emit)
+  socket.on('chat:pin:changed', (channelId: string) => {
+    if (!channelId || typeof channelId !== 'string') return;
+    socket.to(`channel:${channelId}`).emit('chat:pin:changed', { channelId });
+  });
+
+  // 스레드 답글 알림 (클라이언트가 REST 성공 후 emit)
+  socket.on('chat:thread:replied', (data: { channelId: string; parentMessageId: string }) => {
+    if (!data?.channelId || !data?.parentMessageId) return;
+    socket.to(`channel:${data.channelId}`).emit('chat:thread:replied', {
+      channelId: data.channelId,
+      parentMessageId: data.parentMessageId,
+    });
+  });
+
+  // 채널 생성/삭제 알림 (클라이언트가 REST 성공 후 emit)
+  socket.on('channel:created', (data: { classId: string; channel: unknown }) => {
+    if (!data?.classId) return;
+    // 같은 클래스의 모든 채널 룸에 알림 (클래스 룸이 없으므로 io 전체에 emit)
+    io.emit('channel:created', data);
+  });
+
+  socket.on('channel:deleted', (data: { classId: string; channelId: string }) => {
+    if (!data?.classId || !data?.channelId) return;
+    io.emit('channel:deleted', data);
+  });
 }

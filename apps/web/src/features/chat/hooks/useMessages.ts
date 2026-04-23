@@ -131,23 +131,101 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     }
 
     function handleReactionUpdated(payload: { messageId: string }) {
-      // ReactionBar 컴포넌트에 전파
       window.dispatchEvent(new CustomEvent('reaction-updated', { detail: payload }));
+    }
+
+    // 핀 변경 → PinPanel에 전파
+    function handlePinChanged(payload: { channelId: string }) {
+      window.dispatchEvent(new CustomEvent('pin-changed', { detail: payload }));
+    }
+
+    // 스레드 답글 → replyCount 갱신 + ThreadPanel에 전파
+    function handleThreadReplied(payload: { parentMessageId: string }) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.parentMessageId
+            ? { ...m, replyCount: (m.replyCount ?? 0) + 1 }
+            : m,
+        ),
+      );
+      window.dispatchEvent(new CustomEvent('thread-replied', { detail: payload }));
+    }
+
+    // 채널 생성/삭제 → AppShell에 전파
+    function handleChannelCreated(data: unknown) {
+      window.dispatchEvent(new CustomEvent('channel-created', { detail: data }));
+    }
+    function handleChannelDeleted(data: unknown) {
+      window.dispatchEvent(new CustomEvent('channel-deleted', { detail: data }));
     }
 
     socket.on('chat:message:received', handleReceived);
     socket.on('chat:message:edited', handleEdited);
     socket.on('chat:message:deleted', handleDeleted);
     socket.on('chat:reaction:updated', handleReactionUpdated);
+    socket.on('chat:pin:changed', handlePinChanged);
+    socket.on('chat:thread:replied', handleThreadReplied);
+    socket.on('channel:created', handleChannelCreated);
+    socket.on('channel:deleted', handleChannelDeleted);
     return () => {
       socket.off('chat:message:received', handleReceived);
       socket.off('chat:message:edited', handleEdited);
       socket.off('chat:message:deleted', handleDeleted);
       socket.off('chat:reaction:updated', handleReactionUpdated);
+      socket.off('chat:pin:changed', handlePinChanged);
+      socket.off('chat:thread:replied', handleThreadReplied);
+      socket.off('channel:created', handleChannelCreated);
+      socket.off('channel:deleted', handleChannelDeleted);
     };
   }, [socket]);
 
-  // 스레드 답글 추가 시 부모 메시지의 replyCount 갱신
+  // Thread reply → 소켓으로 다른 사용자에게 알림
+  useEffect(() => {
+    function handleThreadRequest(e: Event) {
+      const { channelId: chId, parentMessageId } = (e as CustomEvent).detail as { channelId: string; parentMessageId: string };
+      const s = socketRef.current;
+      if (s?.connected) {
+        s.emit('chat:thread:replied', { channelId: chId, parentMessageId });
+      }
+    }
+    window.addEventListener('thread-reply-request', handleThreadRequest);
+    return () => window.removeEventListener('thread-reply-request', handleThreadRequest);
+  }, []);
+
+  // Pin toggle → 소켓으로 알림
+  useEffect(() => {
+    function handlePinToggle(e: Event) {
+      const { channelId: chId } = (e as CustomEvent).detail as { channelId: string };
+      const s = socketRef.current;
+      if (s?.connected) {
+        s.emit('chat:pin:changed', chId);
+      }
+    }
+    window.addEventListener('pin-toggle-request', handlePinToggle);
+    return () => window.removeEventListener('pin-toggle-request', handlePinToggle);
+  }, []);
+
+  // ReactionBar → 소켓으로 reaction toggle emit
+  useEffect(() => {
+    function handleToggleRequest(e: Event) {
+      const { messageId, emoji } = (e as CustomEvent).detail as { messageId: string; emoji: string };
+      const s = socketRef.current;
+      if (s?.connected) {
+        s.emit('chat:reaction:toggle', { messageId, emoji });
+      } else {
+        // 소켓 미연결 시 REST 폴백
+        fetch(`/api/v1/messages/${messageId}/reactions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emoji }),
+        }).catch(() => {});
+      }
+    }
+    window.addEventListener('reaction-toggle-request', handleToggleRequest);
+    return () => window.removeEventListener('reaction-toggle-request', handleToggleRequest);
+  }, []);
+
+  // 스레드 답글 추가 시 부모 메시지의 replyCount 갱신 (로컬 이벤트)
   useEffect(() => {
     function handleThreadReply(e: Event) {
       const detail = (e as CustomEvent).detail as { parentMessageId: string };

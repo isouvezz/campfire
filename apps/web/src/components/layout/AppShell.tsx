@@ -69,6 +69,35 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // 다른 사용자의 채널 생성/삭제 수신
+  useEffect(() => {
+    function handleCreated(e: Event) {
+      const { classId: cId, channel } = (e as CustomEvent).detail as { classId: string; channel: ChannelDto };
+      if (cId === selectedClassId && channel) {
+        setChannels((prev) => {
+          if (prev.some((ch) => ch.id === channel.id)) return prev;
+          return [...prev, channel];
+        });
+      }
+    }
+    function handleDeleted(e: Event) {
+      const { classId: cId, channelId: chId } = (e as CustomEvent).detail as { classId: string; channelId: string };
+      if (cId === selectedClassId) {
+        setChannels((prev) => prev.filter((ch) => ch.id !== chId));
+        if (selectedChannel?.id === chId) {
+          setSelectedChannel(null);
+          setSelectedChannelName(null);
+        }
+      }
+    }
+    window.addEventListener('channel-created', handleCreated);
+    window.addEventListener('channel-deleted', handleDeleted);
+    return () => {
+      window.removeEventListener('channel-created', handleCreated);
+      window.removeEventListener('channel-deleted', handleDeleted);
+    };
+  }, [selectedClassId, selectedChannel]);
+
   // 초기 로딩 — 클래스 + 첫 클래스 채널을 한 번에 가져옴 (워터폴 제거)
   const initialLoadedRef = useRef(false);
 
@@ -168,6 +197,8 @@ export function AppShell() {
         setChannels((prev) => [...prev, json.data]);
         handleChannelSelect(json.data);
         toast(`#${name} 채널이 생성되었습니다`, 'success');
+        // 다른 사용자에게 알림
+        socket?.emit('channel:created', { classId: selectedClassId, channel: json.data });
       } else {
         const err = await res.json() as { error?: { message?: string } };
         toast(err.error?.message ?? '채널 생성 실패', 'error');
@@ -186,6 +217,7 @@ export function AppShell() {
         setSelectedChannelName(null);
       }
       toast('채널이 삭제되었습니다', 'success');
+      socket?.emit('channel:deleted', { classId: selectedClassId, channelId });
     } else {
       const err = await res.json() as { error?: { message?: string } };
       toast(err.error?.message ?? '채널 삭제 실패', 'error');

@@ -36,6 +36,19 @@ export function PinPanel({ channelId, isOpen, onClose }: PinPanelProps) {
     if (isOpen) fetchPins();
   }, [isOpen, fetchPins]);
 
+  // 소켓으로 핀 변경 수신 → 자동 갱신
+  useEffect(() => {
+    if (!isOpen) return;
+    function handlePinChanged(e: Event) {
+      const detail = (e as CustomEvent).detail as { channelId: string };
+      if (detail.channelId === channelId) {
+        fetchPins();
+      }
+    }
+    window.addEventListener('pin-changed', handlePinChanged);
+    return () => window.removeEventListener('pin-changed', handlePinChanged);
+  }, [isOpen, channelId, fetchPins]);
+
   if (!isOpen) return null;
 
   return (

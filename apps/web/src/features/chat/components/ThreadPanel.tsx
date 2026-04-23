@@ -46,6 +46,19 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
     };
   }, [fetchReplies]);
 
+  // 다른 사용자의 스레드 답글 소켓 수신 → 즉시 갱신
+  useEffect(() => {
+    function handleThreadReplied(e: Event) {
+      const detail = (e as CustomEvent).detail as { parentMessageId: string };
+      if (detail.parentMessageId === parentMessage.id) {
+        fetchReplies();
+      }
+    }
+    // useMessages에서 소켓 → window event로 전파함
+    window.addEventListener('thread-replied', handleThreadReplied);
+    return () => window.removeEventListener('thread-replied', handleThreadReplied);
+  }, [parentMessage.id, fetchReplies]);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [replies.length]);
@@ -68,9 +81,14 @@ export function ThreadPanel({ parentMessage, onClose }: ThreadPanelProps) {
       const json = await res.json() as { data: MessageDto };
       setReplies((prev) => [...prev, json.data]);
 
-      // 부모 메시지의 replyCount 갱신을 알림
+      // 부모 메시지의 replyCount 갱신을 알림 (로컬)
       window.dispatchEvent(new CustomEvent('thread-reply-added', {
         detail: { parentMessageId: parentMessage.id },
+      }));
+
+      // 소켓으로 다른 사용자에게 알림
+      window.dispatchEvent(new CustomEvent('thread-reply-request', {
+        detail: { channelId: parentMessage.channelId, parentMessageId: parentMessage.id },
       }));
     }
 

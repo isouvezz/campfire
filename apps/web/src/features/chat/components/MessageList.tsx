@@ -129,12 +129,19 @@ function MessageItem({
               </button>
             )}
             <button
-              onClick={async () => { await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' }); toast('핀이 토글되었습니다', 'success'); }}
+              onClick={async () => {
+                await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                toast('핀이 토글되었습니다', 'success');
+                // 소켓으로 핀 변경 알림
+                window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+              }}
               className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="핀"
             >
               <Pin size={14} />
             </button>
-            <EmojiPickerButton onSelect={async (emoji) => { await fetch(`/api/v1/messages/${msg.id}/reactions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji }) }); }} />
+            <EmojiPickerButton onSelect={(emoji) => {
+              window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
+            }} />
             <button onClick={() => onOpenThread?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="스레드">
               <MessageSquare size={14} />
             </button>
