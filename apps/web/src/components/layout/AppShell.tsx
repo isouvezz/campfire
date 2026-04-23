@@ -285,17 +285,22 @@ export function AppShell() {
       return [...reorderedChannels, ...nonText];
     });
 
-    // 변경된 채널의 position만 서버에 반영
-    await Promise.all(
-      reorderedChannels.map((ch) =>
-        fetch(`/api/v1/channels/${ch.id}`, {
+    // 변경된 채널의 position을 서버에 반영
+    const results = await Promise.all(
+      reorderedChannels.map(async (ch) => {
+        const res = await fetch(`/api/v1/channels/${ch.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ position: ch.position }),
-        }),
-      ),
+        });
+        return res.ok;
+      }),
     );
-  }, []);
+
+    if (results.some((ok) => !ok)) {
+      toast('채널 순서 저장 실패', 'error');
+    }
+  }, [toast]);
 
   // 현재 클래스에서의 역할
   const currentClassRole = useMemo(() => classes.find((c) => c.classId === selectedClassId)?.role, [classes, selectedClassId]);

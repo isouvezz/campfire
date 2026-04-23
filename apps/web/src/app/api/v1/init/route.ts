@@ -45,7 +45,7 @@ export const GET = withErrorHandler(async () => {
             : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
         ],
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { position: 'asc' },
     });
 
     channels = channelRows.map((ch) => ({
