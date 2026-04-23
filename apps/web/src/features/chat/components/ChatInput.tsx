@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Paperclip, Send, X } from 'lucide-react';
 import { MentionPopup } from './MentionPopup';
 
@@ -20,6 +20,7 @@ interface PendingFile {
 
 export interface ChatInputHandle {
   insertText: (text: string) => void;
+  focus: () => void;
 }
 
 export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId }, ref) {
@@ -29,10 +30,23 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useImperativeHandle(ref, () => ({
-    insertText: (text: string) => setValue((v) => v + text),
+    insertText: (text: string) => {
+      setValue((v) => v + text);
+      // insertText 후 포커스
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+    focus: () => textareaRef.current?.focus(),
   }));
+
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 채널 변경 또는 disabled 해제 시 자동 포커스
+  useEffect(() => {
+    if (!disabled) {
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }, [disabled, classId]);
 
   async function uploadFile(file: File): Promise<PendingFile['result']> {
     const formData = new FormData();
@@ -66,10 +80,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     });
 
     if (fileInputRef.current) fileInputRef.current.value = '';
+    // 파일 선택 후 입력창 포커스 유지
+    textareaRef.current?.focus();
   }
 
   function removeFile(index: number) {
     setFiles((prev) => prev.filter((_, i) => i !== index));
+    textareaRef.current?.focus();
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -83,9 +100,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     setIsSending(true);
     setValue('');
     setFiles([]);
+    // 포커스를 즉시 유지 (await 전)
+    textareaRef.current?.focus();
+
     await onSend(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
     setIsSending(false);
-    textareaRef.current?.focus();
+
+    // 전송 완료 후에도 포커스 재확보
+    requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
   function checkMention(newValue: string) {
@@ -108,6 +130,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       setValue(value.slice(0, lastAt) + `@${user.name} `);
     }
     setMentionQuery(null);
+    textareaRef.current?.focus();
   }
 
   return (
@@ -126,7 +149,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       {files.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
           {files.map((pf, i) => (
-            <div key={i} className="flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-xs">
+            <div key={pf.file.name + pf.file.size} className="flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-xs">
               <span className={`truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>
                 {pf.file.name}
               </span>

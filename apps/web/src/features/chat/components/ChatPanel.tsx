@@ -30,7 +30,7 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
-  const chatInputRef = useRef<{ insertText: (text: string) => void } | null>(null);
+  const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(null);
 
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
