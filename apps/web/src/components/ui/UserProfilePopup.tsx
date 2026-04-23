@@ -11,6 +11,7 @@ interface UserProfilePopupProps {
   userName: string;
   userEmail?: string;
   userRole?: string;
+  userStatus?: string;
   currentUserId?: string;
   position?: { x: number; y: number };
   onClose: () => void;
@@ -52,6 +53,7 @@ export function UserProfilePopup({
   userName,
   userEmail,
   userRole,
+  userStatus,
   currentUserId,
   position,
   onClose,
@@ -93,11 +95,16 @@ export function UserProfilePopup({
         {/* 배너 — 유저별 다른 색상 */}
         <div className={`h-[60px] bg-gradient-to-r ${gradient}`} />
 
-        {/* 아바타 */}
+        {/* 아바타 + 상태 점 */}
         <div className="relative px-4">
           <div className="absolute -top-7">
-            <div className="rounded-full border-[3px] border-zinc-900">
+            <div className="relative rounded-full border-[3px] border-zinc-900">
               <Avatar userId={userId} name={userName} size="lg" />
+              {(() => {
+                const st = userStatus ?? 'offline';
+                const c = st === 'online' ? 'bg-green-500' : st === 'idle' ? 'bg-yellow-500' : st === 'dnd' ? 'bg-red-500' : 'bg-zinc-500';
+                return <div className={`absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[3px] border-zinc-900 ${c}`} />;
+              })()}
             </div>
           </div>
         </div>
@@ -113,9 +120,10 @@ export function UserProfilePopup({
             )}
           </div>
 
-          {isSelf && (
-            <p className="mt-1 text-xs text-zinc-500">내 프로필</p>
-          )}
+          <p className="mt-1 text-xs text-zinc-500">
+            {userStatus === 'online' ? '온라인' : userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : '오프라인'}
+            {isSelf && ' · 내 프로필'}
+          </p>
 
           <div className="mt-3 border-t border-zinc-800 pt-3">
             {userRole === 'BOT' ? (
@@ -160,13 +168,14 @@ interface ClickableUserProps {
   userId: string;
   userName: string;
   userRole?: string;
+  userStatus?: string;
   currentUserId?: string;
   children: React.ReactNode;
   onSendDM: (userId: string) => void;
   onMention: (userName: string) => void;
 }
 
-export function ClickableUser({ userId, userName, userRole, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
+export function ClickableUser({ userId, userName, userRole, userStatus, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
   const [popup, setPopup] = useState<{ x: number; y: number } | null>(null);
 
   return (
@@ -182,6 +191,7 @@ export function ClickableUser({ userId, userName, userRole, currentUserId, child
           userId={userId}
           userName={userName}
           userRole={userRole}
+          userStatus={userStatus}
           currentUserId={currentUserId}
           position={popup}
           onClose={() => setPopup(null)}

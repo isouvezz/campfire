@@ -41,6 +41,7 @@ interface SidebarProps {
   voiceParticipants?: Map<string, { userId: string; userName: string }[]>;
   voiceParticipantStates?: Map<string, { isMuted: boolean; isSpeaking: boolean }>;
   isOnline?: (userId: string) => boolean;
+  getUserStatus?: (userId: string) => string;
   isLoading?: boolean;
   isOpen?: boolean;
   onClose?: () => void;
@@ -66,7 +67,8 @@ export const Sidebar = memo(function Sidebar({
   voiceIsConnecting,
   voiceParticipants,
   voiceParticipantStates,
-  isOnline,
+  isOnline: _isOnline,
+  getUserStatus,
   isLoading,
   isOpen = true,
   onClose,
@@ -327,9 +329,12 @@ export const Sidebar = memo(function Sidebar({
                     >
                       <div className="relative flex-shrink-0">
                         <Avatar userId={dm.otherUser.id} name={dm.otherUser.name} size="sm" />
-                        {isOnline?.(dm.otherUser.id) && (
-                          <div className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-zinc-900 bg-green-500" />
-                        )}
+                        {(() => {
+                          const st = getUserStatus?.(dm.otherUser.id) ?? 'offline';
+                          if (st === 'offline') return null;
+                          const stColor = st === 'idle' ? 'bg-yellow-500' : st === 'dnd' ? 'bg-red-500' : 'bg-green-500';
+                          return <div className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-zinc-900 ${stColor}`} />;
+                        })()}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px]">{dm.otherUser.name}</div>

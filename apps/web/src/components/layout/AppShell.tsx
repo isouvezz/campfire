@@ -31,7 +31,7 @@ export function AppShell() {
   const socketRef = useRef(socket);
   socketRef.current = socket;
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
-  const { isOnline } = usePresence(socket);
+  const { isOnline, getUserStatus } = usePresence(socket);
   const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -348,6 +348,7 @@ export function AppShell() {
         voiceParticipantStates={voice.participantStates}
         userRole={userRole}
         isOnline={isOnline}
+        getUserStatus={getUserStatus}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
