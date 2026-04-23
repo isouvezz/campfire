@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -432,10 +432,21 @@ function UserPanel() {
 
   const statusColor = userStatus === 'idle' ? 'bg-yellow-500' : userStatus === 'dnd' ? 'bg-red-500' : userStatus === 'invisible' ? 'bg-zinc-500' : 'bg-green-500';
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [anchorRect, setAnchorRect] = useState<{ left: number; bottom: number } | null>(null);
+
+  function handleTogglePopup() {
+    if (!showPopup && panelRef.current) {
+      const rect = panelRef.current.getBoundingClientRect();
+      setAnchorRect({ left: rect.left, bottom: rect.top });
+    }
+    setShowPopup((v) => !v);
+  }
+
   return (
-    <div className="relative border-t border-zinc-800 p-3">
+    <div ref={panelRef} className="border-t border-zinc-800 p-3">
       <button
-        onClick={() => setShowPopup((v) => !v)}
+        onClick={handleTogglePopup}
         className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-zinc-800/60"
       >
         <div className="relative flex-shrink-0">
@@ -461,6 +472,7 @@ function UserPanel() {
           currentStatus={userStatus}
           statusMessage={statusMessage}
           statusEmoji={statusEmoji}
+          anchorRect={anchorRect}
           onClose={() => setShowPopup(false)}
           onStatusChange={handleStatusChange}
           onCustomStatus={handleCustomStatus}

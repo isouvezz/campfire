@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Settings, LogOut, Smile, X } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { Avatar } from './Avatar';
@@ -12,6 +13,7 @@ interface UserStatusPopupProps {
   currentStatus: string;
   statusMessage: string | null;
   statusEmoji: string | null;
+  anchorRect: { left: number; bottom: number } | null;
   onClose: () => void;
   onStatusChange: (status: string) => void;
   onCustomStatus: (message: string | null, emoji: string | null, expiresAt: string | null) => void;
@@ -34,7 +36,7 @@ const EXPIRY_OPTIONS = [
 ];
 
 export function UserStatusPopup({
-  userId, userName, currentStatus, statusMessage, statusEmoji,
+  userId, userName, currentStatus, statusMessage, statusEmoji, anchorRect,
   onClose, onStatusChange, onCustomStatus, onOpenProfileSettings,
 }: UserStatusPopupProps) {
   const [showCustomForm, setShowCustomForm] = useState(false);
@@ -84,10 +86,20 @@ export function UserStatusPopup({
     setShowCustomForm(false);
   }
 
-  return (
+  const popupStyle = anchorRect ? {
+    position: 'fixed' as const,
+    left: anchorRect.left,
+    bottom: window.innerHeight - anchorRect.bottom + 8,
+    zIndex: 60,
+  } : {};
+
+  return createPortal(
+    <>
+    <div className="fixed inset-0 z-50" onClick={onClose} />
     <div
       ref={popupRef}
-      className="absolute bottom-full left-0 mb-2 w-64 rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl"
+      style={popupStyle}
+      className="w-72 rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl z-[60]"
     >
       {/* 유저 정보 */}
       <div className="flex items-center gap-2.5 border-b border-zinc-700 px-3 py-3">
@@ -220,5 +232,7 @@ export function UserStatusPopup({
         </button>
       </div>
     </div>
+    </>,
+    document.body,
   );
 }
