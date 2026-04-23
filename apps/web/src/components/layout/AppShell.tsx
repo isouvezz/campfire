@@ -236,6 +236,38 @@ export function AppShell() {
     }
   }, [selectedChannel, toast]);
 
+  const handleUpdateChannel = useCallback(async (channelId: string, name: string) => {
+    const res = await fetch(`/api/v1/channels/${channelId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) {
+      const json = await res.json() as { data: ChannelDto };
+      setChannels((prev) => prev.map((ch) => ch.id === channelId ? { ...ch, name: json.data.name } : ch));
+      if (selectedChannel?.id === channelId) {
+        setSelectedChannelName(json.data.name);
+      }
+      toast('채널 이름이 변경되었습니다', 'success');
+    } else {
+      toast('채널 수정 실패', 'error');
+    }
+  }, [selectedChannel, toast]);
+
+  const handleReorderChannels = useCallback(async (channelId: string, newPosition: number) => {
+    // 낙관적 업데이트 — position 즉시 반영 후 정렬
+    setChannels((prev) =>
+      prev.map((ch) => ch.id === channelId ? { ...ch, position: newPosition } : ch)
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+    );
+
+    await fetch(`/api/v1/channels/${channelId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ position: newPosition }),
+    });
+  }, []);
+
   // 현재 클래스에서의 역할
   const currentClassRole = classes.find((c) => c.classId === selectedClassId)?.role;
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
@@ -253,7 +285,9 @@ export function AppShell() {
         onChannelSelect={handleChannelSelect}
         onDmSelect={handleDmSelect}
         onCreateChannel={handleCreateChannel}
+        onUpdateChannel={handleUpdateChannel}
         onDeleteChannel={handleDeleteChannel}
+        onReorderChannels={handleReorderChannels}
         onVoiceJoin={voice.join}
         onVoiceLeave={voice.leave}
         voiceActiveChannelId={voice.activeChannelId}

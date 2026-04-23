@@ -33,7 +33,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
           : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
       ],
     },
-    orderBy: { createdAt: 'asc' },
+    orderBy: { position: 'asc' },
   });
 
   const data = channels.map((ch) => ({
@@ -42,6 +42,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     name: ch.name,
     type: ch.type,
     isPrivate: ch.isPrivate,
+    position: ch.position,
     createdAt: ch.createdAt.toISOString(),
   }));
 
@@ -75,12 +76,21 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid channel type' } }, { status: 400 });
   }
 
+  // 새 채널은 맨 뒤에 위치
+  const lastChannel = await prisma.channel.findFirst({
+    where: { classId },
+    orderBy: { position: 'desc' },
+    select: { position: true },
+  });
+  const newPosition = (lastChannel?.position ?? 0) + 1000;
+
   const channel = await prisma.channel.create({
     data: {
       classId,
       name: body.name.trim(),
       type: type as 'TEXT' | 'VOICE' | 'ANNOUNCEMENT',
       isPrivate: body.isPrivate ?? false,
+      position: newPosition,
       // 비공개 채널이면 생성자를 멤버로 자동 추가
       ...(body.isPrivate ? {
         members: { create: { userId: session.user.id } },
@@ -95,6 +105,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       name: channel.name,
       type: channel.type,
       isPrivate: channel.isPrivate,
+      position: channel.position,
       createdAt: channel.createdAt.toISOString(),
     },
   }, { status: 201 });

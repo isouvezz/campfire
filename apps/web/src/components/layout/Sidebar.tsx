@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock } from 'lucide-react';
+import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
+import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { useSession, signOut } from 'next-auth/react';
 import { Avatar } from '@/components/ui/Avatar';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
@@ -24,7 +28,9 @@ interface SidebarProps {
   onChannelSelect: (channel: ChannelDto) => void;
   onDmSelect?: (channelId: string, userName: string) => void;
   onCreateChannel?: (name: string, type: string, isPrivate: boolean) => void;
+  onUpdateChannel?: (channelId: string, name: string) => void;
   onDeleteChannel?: (channelId: string) => void;
+  onReorderChannels?: (channelId: string, newPosition: number) => void;
   onVoiceJoin?: (channelId: string) => void;
   onVoiceLeave?: () => void;
   voiceActiveChannelId?: string | null;
@@ -48,7 +54,9 @@ export function Sidebar({
   onChannelSelect,
   onDmSelect,
   onCreateChannel,
+  onUpdateChannel,
   onDeleteChannel,
+  onReorderChannels,
   onVoiceJoin,
   onVoiceLeave,
   voiceActiveChannelId,
@@ -64,6 +72,7 @@ export function Sidebar({
   const [channelsCollapsed, setChannelsCollapsed] = useState(false);
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
 
@@ -159,51 +168,47 @@ export function Sidebar({
               )}
             </div>
 
-            {!channelsCollapsed && (
-              <ul className="mt-1 space-y-px">
-                {channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE').map((ch) => {
-                  const Icon = ch.isPrivate ? Lock : ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
-                  const unread = unreadCounts.get(ch.id) ?? 0;
-                  const hasUnread = unread > 0 && selectedChannelId !== ch.id;
-                  const isActive = selectedChannelId === ch.id;
+            {!channelsCollapsed && (() => {
+              const textChannels = channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE');
 
-                  return (
-                    <li key={ch.id} className="group/ch relative">
-                      {hasUnread && (
-                        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
-                      )}
-                      <button
-                        onClick={() => onChannelSelect(ch)}
-                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors ${
-                          isActive
-                            ? 'bg-zinc-700/60 text-white'
-                            : hasUnread
-                              ? 'font-medium text-white hover:bg-zinc-800/60'
-                              : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
-                        }`}
-                      >
-                        <Icon size={15} className="flex-shrink-0 opacity-60" />
-                        <span className="flex-1 truncate text-left">{ch.name}</span>
-                        {hasUnread && (
-                          <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[10px] font-bold text-white">
-                            {unread > 99 ? '99+' : unread}
-                          </span>
-                        )}
-                        {canCreateChannel && onDeleteChannel && (
-                          <span
-                            onClick={(e) => { e.stopPropagation(); if (confirm(`#${ch.name} 채널을 삭제하시겠습니까?`)) onDeleteChannel(ch.id); }}
-                            className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-red-400 group-hover/ch:inline-block"
-                            title="채널 삭제"
-                          >
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+              function handleDragEnd(event: DragEndEvent) {
+                const { active, over } = event;
+                if (!over || active.id === over.id || !canCreateChannel) return;
+
+                const oldIndex = textChannels.findIndex((ch) => ch.id === active.id);
+                const newIndex = textChannels.findIndex((ch) => ch.id === over.id);
+                if (oldIndex === -1 || newIndex === -1) return;
+
+                // 새 position 계산 (이전/다음 채널의 중간값)
+                const prev = newIndex > 0 ? (textChannels[newIndex - (newIndex > oldIndex ? 0 : 1)]?.position ?? 0) : 0;
+                const next = newIndex < textChannels.length - 1
+                  ? (textChannels[newIndex + (newIndex < oldIndex ? 0 : 1)]?.position ?? prev + 2000)
+                  : prev + 2000;
+                const newPosition = (prev + next) / 2;
+
+                onReorderChannels?.(active.id as string, newPosition);
+              }
+
+              return (
+              <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                <SortableContext items={textChannels.map((ch) => ch.id)} strategy={verticalListSortingStrategy}>
+                  <ul className="mt-1 space-y-px">
+                    {textChannels.map((ch) => (
+                      <SortableChannelItem
+                        key={ch.id}
+                        ch={ch}
+                        isActive={selectedChannelId === ch.id}
+                        unread={unreadCounts.get(ch.id) ?? 0}
+                        canManage={canCreateChannel}
+                        isDraggable={canCreateChannel}
+                        onSelect={() => onChannelSelect(ch)}
+                        onSettings={() => setSettingsChannel(ch)}
+                      />
+                    ))}
+                  </ul>
+                </SortableContext>
+              </DndContext>
+              );})()}
           </div>
 
           {/* 보이스 채널 섹션 */}
@@ -345,6 +350,20 @@ export function Sidebar({
         onClose={() => setShowCreateModal(false)}
         onCreate={(name, type, isPrivate) => onCreateChannel?.(name, type, isPrivate)}
       />
+
+      {/* 채널 설정 모달 */}
+      {settingsChannel && (
+        <ChannelSettingsModal
+          isOpen={true}
+          channelId={settingsChannel.id}
+          channelName={settingsChannel.name}
+          channelType={settingsChannel.type}
+          isPrivate={settingsChannel.isPrivate ?? false}
+          onClose={() => setSettingsChannel(null)}
+          onUpdate={(id, name) => { onUpdateChannel?.(id, name); setSettingsChannel(null); }}
+          onDelete={(id) => { onDeleteChannel?.(id); setSettingsChannel(null); }}
+        />
+      )}
     </>
   );
 }
@@ -375,5 +394,66 @@ function UserPanel() {
         </button>
       </div>
     </div>
+  );
+}
+
+function SortableChannelItem({
+  ch, isActive, unread, canManage, isDraggable, onSelect, onSettings,
+}: {
+  ch: ChannelDto;
+  isActive: boolean;
+  unread: number;
+  canManage: boolean;
+  isDraggable: boolean;
+  onSelect: () => void;
+  onSettings: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: ch.id,
+    disabled: !isDraggable,
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  const Icon = ch.isPrivate ? Lock : ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
+  const hasUnread = unread > 0 && !isActive;
+
+  return (
+    <li ref={setNodeRef} style={style} className="group/ch relative" {...attributes} {...(isDraggable ? listeners : {})}>
+      {hasUnread && (
+        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
+      )}
+      <button
+        onClick={onSelect}
+        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors ${
+          isActive
+            ? 'bg-zinc-700/60 text-white'
+            : hasUnread
+              ? 'font-medium text-white hover:bg-zinc-800/60'
+              : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
+        } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      >
+        <Icon size={15} className="flex-shrink-0 opacity-60" />
+        <span className="flex-1 truncate text-left">{ch.name}</span>
+        {hasUnread && (
+          <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[10px] font-bold text-white">
+            {unread > 99 ? '99+' : unread}
+          </span>
+        )}
+        {canManage && (
+          <span
+            onClick={(e) => { e.stopPropagation(); onSettings(); }}
+            className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover/ch:inline-block"
+            title="채널 설정"
+          >
+            <Settings size={12} />
+          </span>
+        )}
+      </button>
+    </li>
   );
 }

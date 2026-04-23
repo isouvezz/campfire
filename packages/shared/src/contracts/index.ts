@@ -22,6 +22,7 @@ export interface ChannelDto {
   name: string;
   type: 'TEXT' | 'ANNOUNCEMENT' | 'DM' | 'VOICE';
   isPrivate?: boolean;
+  position?: number;
   createdAt: string;
 }
 

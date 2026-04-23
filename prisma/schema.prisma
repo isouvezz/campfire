@@ -90,6 +90,7 @@ model Channel {
   name      String
   type      ChannelType @default(TEXT)
   isPrivate Boolean     @default(false) @map("is_private")
+  position  Float       @default(0)
   createdAt DateTime    @default(now()) @map("created_at")
 
   class             Class              @relation(fields: [classId], references: [id])
