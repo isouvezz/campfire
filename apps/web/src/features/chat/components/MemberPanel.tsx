@@ -60,26 +60,38 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   }, [isOpen, loadMembers]);
 
   async function handleChangeRole(userId: string, newRole: string) {
-    const res = await fetch(`/api/v1/classes/${classId}/members`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, role: newRole }),
-    });
-    if (res.ok) {
-      setMembers((prev) => prev.map((m) => m.userId === userId ? { ...m, role: newRole } : m));
+    try {
+      const res = await fetch(`/api/v1/classes/${classId}/members`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, role: newRole }),
+      });
+      if (res.ok) {
+        setMembers((prev) => prev.map((m) => m.userId === userId ? { ...m, role: newRole } : m));
+      } else {
+        alert('역할 변경에 실패했습니다.');
+      }
+    } catch {
+      alert('네트워크 오류가 발생했습니다.');
     }
     setActionMenu(null);
   }
 
   async function handleKick(userId: string) {
     if (!confirm('이 멤버를 퇴장시키시겠습니까?')) return;
-    const res = await fetch(`/api/v1/classes/${classId}/members`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId }),
-    });
-    if (res.ok) {
-      setMembers((prev) => prev.filter((m) => m.userId !== userId));
+    try {
+      const res = await fetch(`/api/v1/classes/${classId}/members`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) {
+        setMembers((prev) => prev.filter((m) => m.userId !== userId));
+      } else {
+        alert('퇴장 처리에 실패했습니다.');
+      }
+    } catch {
+      alert('네트워크 오류가 발생했습니다.');
     }
     setActionMenu(null);
   }

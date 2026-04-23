@@ -29,22 +29,24 @@ export const GET = withErrorHandler(async () => {
 
   const data = await Promise.all(
     channels.map(async (ch) => {
-      // DM 상대방 찾기
+      // DM 상대방 찾기 — dm:uuid1:uuid2 형식에서 본인이 아닌 UUID 추출
       const parts = ch.name.split(':');
       const otherUserId = parts.find((p) => p !== 'dm' && p !== session.user.id);
-      const otherUser = otherUserId
-        ? await prisma.user.findUnique({ where: { id: otherUserId }, select: { id: true, name: true } })
-        : null;
+      if (!otherUserId) {
+        // 잘못된 DM 채널 형식 — 건너뜀
+        return null;
+      }
+      const otherUser = await prisma.user.findUnique({ where: { id: otherUserId }, select: { id: true, name: true } });
 
       return {
         channelId: ch.id,
-        otherUser: otherUser ?? { id: 'unknown', name: 'Unknown' },
+        otherUser: otherUser ?? { id: otherUserId, name: 'Unknown' },
         lastMessage: ch.messages[0] ?? null,
       };
     }),
   );
 
-  return NextResponse.json({ data });
+  return NextResponse.json({ data: data.filter(Boolean) });
 });
 
 // DM 채널 생성 (또는 기존 반환)

@@ -132,16 +132,29 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
   const isCamOn = localParticipant.isCameraEnabled;
   const isScreenOn = localParticipant.isScreenShareEnabled;
 
+  const [recordError, setRecordError] = useState<string | null>(null);
+
   async function toggleRecording() {
     if (!classId) return;
     setRecordLoading(true);
-    const method = isRecording ? 'DELETE' : 'POST';
-    const res = await fetch('/api/v1/recording', {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ classId }),
-    });
-    if (res.ok) setIsRecording(!isRecording);
+    setRecordError(null);
+    try {
+      const method = isRecording ? 'DELETE' : 'POST';
+      const res = await fetch('/api/v1/recording', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId }),
+      });
+      if (res.ok) {
+        setIsRecording(!isRecording);
+      } else {
+        setRecordError('녹화 처리에 실패했습니다');
+        setTimeout(() => setRecordError(null), 3000);
+      }
+    } catch {
+      setRecordError('네트워크 오류');
+      setTimeout(() => setRecordError(null), 3000);
+    }
     setRecordLoading(false);
   }
 
@@ -214,6 +227,9 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
               </>
             )}
           </button>
+          {recordError && (
+            <span className="text-[11px] text-red-400">{recordError}</span>
+          )}
         </>
       )}
     </div>
