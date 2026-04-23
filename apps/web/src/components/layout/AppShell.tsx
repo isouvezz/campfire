@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams, usePathname } from 'next/navigation';
 import { Menu, Search } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TabBar, type TabId } from './TabBar';
@@ -18,21 +18,23 @@ import { useToast } from '@/components/ui/Toast';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
-interface AppShellProps {
-  routeClassId?: string;
-  routeChannelId?: string;
-  routeIsDm?: boolean;
-}
-
-export function AppShell({ routeClassId, routeChannelId, routeIsDm }: AppShellProps = {}) {
+export function AppShell() {
   const router = useRouter();
+  const params = useParams<{ classId?: string; channelId?: string }>();
+  const pathname = usePathname();
+
+  // URL에서 라우트 파라미터 추출
+  const routeIsDm = pathname.startsWith('/dm/');
+  const routeClassId = routeIsDm ? undefined : (params.classId === '_' ? undefined : params.classId);
+  const routeChannelId = (params.channelId === '_' ? undefined : params.channelId);
+
   const { data: session } = useSession();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<TabId>('chat');
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
 
-  // URL 기반 선택 — routeClassId/routeChannelId에서 파생
+  // URL 기반 선택 — 라우트 파라미터에서 파생 (재마운트 없음)
   const selectedClassId = routeClassId ?? null;
   const [dmChannelInfo, setDmChannelInfo] = useState<ChannelDto | null>(null);
   const selectedChannel: ChannelDto | null = routeIsDm
