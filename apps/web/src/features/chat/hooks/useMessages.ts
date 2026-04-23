@@ -76,7 +76,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   useEffect(() => {
     if (!socket || !channelId) return;
 
-    const joinRoom = () => socket.emit('chat:channel:join', channelId);
+    const joinRoom = () => {
+      socket.emit('chat:channel:join', channelId);
+      // useSocket의 joinedChannelsRef에도 등록 (reconnect 시 재가입용)
+      window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: [channelId] }));
+    };
     joinRoom();
 
     // reconnect 시 자동 re-join
@@ -154,6 +158,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     // 채널 생성/삭제 → AppShell에 전파
     function handleChannelCreated(data: unknown) {
       window.dispatchEvent(new CustomEvent('channel-created', { detail: data }));
+      // 새 채널 소켓 룸도 join
+      const channelData = (data as { channel?: { id?: string } })?.channel;
+      if (channelData?.id) {
+        window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: [channelData.id] }));
+      }
     }
     function handleChannelDeleted(data: unknown) {
       window.dispatchEvent(new CustomEvent('channel-deleted', { detail: data }));

@@ -224,7 +224,8 @@ export function AppShell() {
         setChannels((prev) => [...prev, json.data]);
         handleChannelSelect(json.data);
         toast(`#${name} 채널이 생성되었습니다`, 'success');
-        // 다른 사용자에게 알림
+        // 새 채널 소켓 룸 join + 다른 사용자에게 알림
+        window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: [json.data.id] }));
         socketRef.current?.emit('channel:created', { classId: selectedClassId, channel: json.data });
       } else {
         const err = await res.json() as { error?: { message?: string } };
