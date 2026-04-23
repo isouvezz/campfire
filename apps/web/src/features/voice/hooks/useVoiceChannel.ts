@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface VoiceConnection {
   token: string;
@@ -20,31 +20,55 @@ export function useVoiceChannel() {
   const [participants, setParticipants] = useState<Map<string, Participant[]>>(new Map());
   const [isConnecting, setIsConnecting] = useState(false);
   const activeChannelIdRef = useRef<string | null>(null);
+  const voiceChannelIdsRef = useRef<string[]>([]);
 
   const setActiveChannelId = useCallback((id: string | null) => {
     activeChannelIdRef.current = id;
     _setActiveChannelId(id);
   }, []);
 
-  // 보이스 채널 참여자 목록 폴링
-  const fetchParticipants = useCallback(async (channelIds: string[]) => {
+  // 보이스 채널 참여자 목록 조회
+  const fetchParticipants = useCallback(async (channelIds?: string[]) => {
+    const ids = channelIds ?? voiceChannelIdsRef.current;
+    if (ids.length === 0) return;
+
+    // channelIds가 전달되면 ref 업데이트 (폴링에서 사용)
+    if (channelIds) {
+      voiceChannelIdsRef.current = channelIds;
+    }
+
     const map = new Map<string, Participant[]>();
-    for (const id of channelIds) {
-      const res = await fetch(`/api/v1/voice/${id}/participants`);
-      if (res.ok) {
-        const json = await res.json() as { data: Participant[] };
-        if (json.data.length > 0) {
-          map.set(id, json.data);
+    for (const id of ids) {
+      try {
+        const res = await fetch(`/api/v1/voice/${id}/participants`);
+        if (res.ok) {
+          const json = await res.json() as { data: Participant[] };
+          if (json.data.length > 0) {
+            map.set(id, json.data);
+          }
         }
+      } catch {
+        // 네트워크 에러 — 폴링이므로 무시
       }
     }
     setParticipants(map);
   }, []);
 
+  // 10초 간격 폴링 (보이스 채널이 있을 때만)
+  useEffect(() => {
+    if (voiceChannelIdsRef.current.length === 0) return;
+
+    const interval = setInterval(() => {
+      fetchParticipants();
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [fetchParticipants, participants]); // participants가 바뀌면 interval 재설정 (channelIds 변경 감지)
+
   const connectingRef = useRef(false);
 
   const join = useCallback(async (channelId: string) => {
-    if (connectingRef.current) return; // 더블클릭 방지
+    if (connectingRef.current) return;
     connectingRef.current = true;
     setIsConnecting(true);
     try {
@@ -57,12 +81,14 @@ export function useVoiceChannel() {
         const json = await res.json() as { data: VoiceConnection };
         setConnection(json.data);
         setActiveChannelId(channelId);
+        // join 후 즉시 참여자 목록 갱신
+        setTimeout(() => fetchParticipants(), 500);
       }
     } finally {
       setIsConnecting(false);
       connectingRef.current = false;
     }
-  }, []);
+  }, [fetchParticipants, setActiveChannelId]);
 
   const leave = useCallback(async () => {
     try {
@@ -74,7 +100,9 @@ export function useVoiceChannel() {
     }
     setConnection(null);
     setActiveChannelId(null);
-  }, []);
+    // leave 후 즉시 참여자 목록 갱신
+    setTimeout(() => fetchParticipants(), 500);
+  }, [fetchParticipants, setActiveChannelId]);
 
   return {
     connection,
