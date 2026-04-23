@@ -86,11 +86,11 @@ export function UserStatusPopup({
     setShowCustomForm(false);
   }
 
-  // 사이드바 오른쪽 바깥에 표시 (사이드바 너비 256px = w-64)
+  // 클릭한 UserPanel 바로 위에 표시 (디스코드 동일)
   const popupStyle = anchorRect ? {
     position: 'fixed' as const,
-    left: Math.min(anchorRect.left + 264, window.innerWidth - 300),
-    bottom: Math.max(8, window.innerHeight - anchorRect.bottom + 8),
+    left: anchorRect.left,
+    bottom: window.innerHeight - anchorRect.bottom + 4,
     zIndex: 60,
   } : {};
 
@@ -100,7 +100,7 @@ export function UserStatusPopup({
     <div
       ref={popupRef}
       style={popupStyle}
-      className="w-72 rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl z-[60]"
+      className="w-64 rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl z-[60]"
     >
       {/* 유저 정보 */}
       <div className="flex items-center gap-2.5 border-b border-zinc-700 px-3 py-3">
