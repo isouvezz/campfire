@@ -51,16 +51,44 @@ export async function authHeaders(user: { id: string; name: string; email: strin
 }
 
 export async function cleanupTestData() {
-  await prisma.channelMember.deleteMany({});
-  await prisma.voiceParticipant.deleteMany({});
-  await prisma.reaction.deleteMany({});
-  await prisma.attachment.deleteMany({});
-  await prisma.channelReadState.deleteMany({});
-  await prisma.message.deleteMany({});
-  await prisma.channel.deleteMany({});
-  await prisma.attendance.deleteMany({});
-  await prisma.auditLog.deleteMany({});
-  await prisma.enrollment.deleteMany({});
-  await prisma.class.deleteMany({});
-  await prisma.user.deleteMany({});
+  // 테스트용 데이터만 삭제 (seed 데이터 보존)
+  const testUsers = await prisma.user.findMany({
+    where: { email: { endsWith: '@test.com' } },
+    select: { id: true },
+  });
+  const testUserIds = testUsers.map((u) => u.id);
+
+  if (testUserIds.length === 0) return;
+
+  const testEnrollments = await prisma.enrollment.findMany({
+    where: { userId: { in: testUserIds } },
+    select: { classId: true },
+  });
+  const testClassIds = [...new Set(testEnrollments.map((e) => e.classId))];
+
+  // 테스트 클래스의 채널 관련 데이터 삭제
+  if (testClassIds.length > 0) {
+    const testChannels = await prisma.channel.findMany({
+      where: { classId: { in: testClassIds } },
+      select: { id: true },
+    });
+    const testChannelIds = testChannels.map((c) => c.id);
+
+    if (testChannelIds.length > 0) {
+      await prisma.channelMember.deleteMany({ where: { channelId: { in: testChannelIds } } });
+      await prisma.voiceParticipant.deleteMany({ where: { channelId: { in: testChannelIds } } });
+      await prisma.reaction.deleteMany({ where: { message: { channelId: { in: testChannelIds } } } });
+      await prisma.attachment.deleteMany({ where: { message: { channelId: { in: testChannelIds } } } });
+      await prisma.channelReadState.deleteMany({ where: { channelId: { in: testChannelIds } } });
+      await prisma.message.deleteMany({ where: { channelId: { in: testChannelIds } } });
+      await prisma.channel.deleteMany({ where: { id: { in: testChannelIds } } });
+    }
+
+    await prisma.attendance.deleteMany({ where: { userId: { in: testUserIds } } });
+    await prisma.auditLog.deleteMany({ where: { userId: { in: testUserIds } } });
+    await prisma.enrollment.deleteMany({ where: { userId: { in: testUserIds } } });
+    await prisma.class.deleteMany({ where: { id: { in: testClassIds } } });
+  }
+
+  await prisma.user.deleteMany({ where: { id: { in: testUserIds } } });
 }
