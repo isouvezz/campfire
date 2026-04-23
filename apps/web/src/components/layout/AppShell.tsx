@@ -253,6 +253,7 @@ export function AppShell() {
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannelName}
               classId={selectedClassId}
+              isPrivateChannel={selectedChannel?.isPrivate ?? false}
               socket={socket}
               onMarkAsRead={markAsRead}
               onNavigateDm={async (targetUserId) => {

@@ -9,6 +9,7 @@ import { PinPanel } from './PinPanel';
 import { useMessages } from '../hooks/useMessages';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import { useToast } from '@/components/ui/Toast';
+import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import type { Socket } from 'socket.io-client';
 import type { MessageDto } from '@campfire/shared';
 
@@ -16,18 +17,20 @@ interface ChatPanelProps {
   channelId: string | null;
   channelName: string | null;
   classId: string | null;
+  isPrivateChannel?: boolean;
   socket: Socket | null;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   onNavigateDm?: (targetUserId: string) => void;
 }
 
-export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, classId, isPrivateChannel, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
   const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
   const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
+  const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
   const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(null);
@@ -81,13 +84,24 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
             {channelName ? `# ${channelName}` : '채널을 선택하세요'}
           </span>
           {channelId && (
-            <button
-              onClick={() => setIsPinPanelOpen((v) => !v)}
-              className={`rounded p-1 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-              title="고정된 메시지"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-            </button>
+            <div className="flex items-center gap-1">
+              {isPrivateChannel && (
+                <button
+                  onClick={() => setIsMemberModalOpen(true)}
+                  className="rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+                  title="멤버 관리"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </button>
+              )}
+              <button
+                onClick={() => setIsPinPanelOpen((v) => !v)}
+                className={`rounded p-1 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                title="고정된 메시지"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+              </button>
+            </div>
           )}
         </div>
 
@@ -160,6 +174,17 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
           channelId={channelId}
           isOpen={isPinPanelOpen}
           onClose={() => setIsPinPanelOpen(false)}
+        />
+      )}
+
+      {channelId && classId && isPrivateChannel && (
+        <ChannelMembersModal
+          isOpen={isMemberModalOpen}
+          channelId={channelId}
+          channelName={channelName ?? ''}
+          classId={classId}
+          canManage={userRole === 'ADMIN' || userRole === 'INSTRUCTOR'}
+          onClose={() => setIsMemberModalOpen(false)}
         />
       )}
     </div>
