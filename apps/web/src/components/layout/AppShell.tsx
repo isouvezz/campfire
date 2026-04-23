@@ -44,6 +44,16 @@ export function AppShell() {
     import('@/lib/browser-notification').then((m) => m.requestNotificationPermission());
   }, []);
 
+  // UserPanel 상태 변경 → 소켓 전파
+  useEffect(() => {
+    function handleStatusChange(e: Event) {
+      const detail = (e as CustomEvent).detail;
+      socketRef.current?.emit('user:status:update', detail);
+    }
+    window.addEventListener('user-status-change', handleStatusChange);
+    return () => window.removeEventListener('user-status-change', handleStatusChange);
+  }, []);
+
   // 소켓 메시지 수신 시 브라우저 알림
   useEffect(() => {
     if (!socket) return;

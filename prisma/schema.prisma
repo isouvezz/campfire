@@ -24,6 +24,13 @@ enum ClassRole {
   STUDENT
 }
 
+enum UserStatus {
+  ONLINE
+  IDLE
+  DND
+  INVISIBLE
+}
+
 enum ChannelType {
   TEXT
   ANNOUNCEMENT
@@ -39,9 +46,13 @@ model User {
   name         String
   passwordHash String   @map("password_hash")
   globalRole   GlobalRole @default(USER) @map("global_role")
-  apiKey       String?  @unique @map("api_key")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  apiKey          String?    @unique @map("api_key")
+  status          UserStatus @default(ONLINE)
+  statusMessage   String?    @map("status_message") @db.VarChar(50)
+  statusEmoji     String?    @map("status_emoji") @db.VarChar(10)
+  statusExpiresAt DateTime?  @map("status_expires_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
   enrollments      Enrollment[]
   messages         Message[]

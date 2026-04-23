@@ -1,13 +1,15 @@
 'use client';
 
 import { memo, useEffect, useState } from 'react';
-import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
+import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
-import { useSession, signOut } from 'next-auth/react';
+import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
+import { ProfileSettingsModal } from '@/components/ui/ProfileSettingsModal';
+import { useSession } from 'next-auth/react';
 import { Avatar } from '@/components/ui/Avatar';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
@@ -383,27 +385,100 @@ function UserPanel() {
   const { data: session } = useSession();
   const userName = session?.user?.name ?? '사용자';
   const userId = session?.user?.id ?? '';
+  const [showPopup, setShowPopup] = useState(false);
+  const [showProfileSettings, setShowProfileSettings] = useState(false);
+  const [userStatus, setUserStatus] = useState('online');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusEmoji, setStatusEmoji] = useState<string | null>(null);
+
+  // 초기 상태 로드
+  useEffect(() => {
+    fetch('/api/v1/users/me')
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (json?.data) {
+          setUserStatus(json.data.status?.toLowerCase() ?? 'online');
+          setStatusMessage(json.data.statusMessage ?? null);
+          setStatusEmoji(json.data.statusEmoji ?? null);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  function handleStatusChange(status: string) {
+    const s = status.toLowerCase();
+    setUserStatus(s);
+    fetch('/api/v1/users/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    }).catch(() => {});
+    // 소켓으로 실시간 전파
+    window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: s } }));
+  }
+
+  function handleCustomStatus(message: string | null, emoji: string | null, expiresAt: string | null) {
+    setStatusMessage(message);
+    setStatusEmoji(emoji);
+    fetch('/api/v1/users/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ statusMessage: message, statusEmoji: emoji, statusExpiresAt: expiresAt }),
+    }).catch(() => {});
+    window.dispatchEvent(new CustomEvent('user-status-change', {
+      detail: { statusMessage: message, statusEmoji: emoji },
+    }));
+  }
+
+  const statusColor = userStatus === 'idle' ? 'bg-yellow-500' : userStatus === 'dnd' ? 'bg-red-500' : userStatus === 'invisible' ? 'bg-zinc-500' : 'bg-green-500';
 
   return (
-    <div className="border-t border-zinc-800 p-3">
-      <div className="flex items-center gap-2">
-        <div className="relative">
+    <div className="relative border-t border-zinc-800 p-3">
+      <button
+        onClick={() => setShowPopup((v) => !v)}
+        className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-zinc-800/60"
+      >
+        <div className="relative flex-shrink-0">
           <Avatar userId={userId} name={userName} size="sm" />
-          {/* 온라인 표시 */}
-          <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-zinc-900 bg-green-500" />
+          <div className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-zinc-900 ${statusColor}`} />
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 text-left">
           <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
-          <div className="text-[10px] text-zinc-500">온라인</div>
+          <div className="truncate text-[10px] text-zinc-500">
+            {statusMessage ? (
+              <>{statusEmoji && <span className="mr-0.5">{statusEmoji}</span>}{statusMessage}</>
+            ) : (
+              userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : userStatus === 'invisible' ? '오프라인으로 표시' : '온라인'
+            )}
+          </div>
         </div>
-        <button
-          onClick={() => signOut({ callbackUrl: '/login' })}
-          className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
-          title="로그아웃"
-        >
-          <LogOut size={15} />
-        </button>
-      </div>
+      </button>
+
+      {showPopup && (
+        <UserStatusPopup
+          userId={userId}
+          userName={userName}
+          currentStatus={userStatus}
+          statusMessage={statusMessage}
+          statusEmoji={statusEmoji}
+          onClose={() => setShowPopup(false)}
+          onStatusChange={handleStatusChange}
+          onCustomStatus={handleCustomStatus}
+          onOpenProfileSettings={() => setShowProfileSettings(true)}
+        />
+      )}
+
+      {showProfileSettings && (
+        <ProfileSettingsModal
+          userId={userId}
+          userName={userName}
+          userEmail={session?.user?.email ?? ''}
+          userRole={session?.user?.role ?? ''}
+          isOpen={true}
+          onClose={() => setShowProfileSettings(false)}
+          onUpdateName={() => window.location.reload()}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,224 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Settings, LogOut, Smile, X } from 'lucide-react';
+import { signOut } from 'next-auth/react';
+import { Avatar } from './Avatar';
+import { StatusIndicator, getStatusLabel } from './StatusIndicator';
+
+interface UserStatusPopupProps {
+  userId: string;
+  userName: string;
+  currentStatus: string;
+  statusMessage: string | null;
+  statusEmoji: string | null;
+  onClose: () => void;
+  onStatusChange: (status: string) => void;
+  onCustomStatus: (message: string | null, emoji: string | null, expiresAt: string | null) => void;
+  onOpenProfileSettings: () => void;
+}
+
+const STATUS_OPTIONS = [
+  { value: 'online', label: '온라인', color: 'bg-green-500' },
+  { value: 'idle', label: '자리비움', color: 'bg-yellow-500' },
+  { value: 'dnd', label: '방해금지', color: 'bg-red-500' },
+  { value: 'invisible', label: '오프라인으로 표시', color: 'bg-zinc-500' },
+];
+
+const EXPIRY_OPTIONS = [
+  { label: '해제 안 함', value: null },
+  { label: '30분', value: 30 },
+  { label: '1시간', value: 60 },
+  { label: '4시간', value: 240 },
+  { label: '오늘만', value: -1 },
+];
+
+export function UserStatusPopup({
+  userId, userName, currentStatus, statusMessage, statusEmoji,
+  onClose, onStatusChange, onCustomStatus, onOpenProfileSettings,
+}: UserStatusPopupProps) {
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const [customMsg, setCustomMsg] = useState(statusMessage ?? '');
+  const [customEmoji, setCustomEmoji] = useState(statusEmoji ?? '');
+  const [expiryMinutes, setExpiryMinutes] = useState<number | null>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (popupRef.current && !popupRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [onClose]);
+
+  function handleSetCustomStatus() {
+    const msg = customMsg.trim() || null;
+    const emoji = customEmoji.trim() || null;
+    let expiresAt: string | null = null;
+
+    if (expiryMinutes === -1) {
+      // 오늘 끝
+      const endOfDay = new Date();
+      endOfDay.setHours(23, 59, 59, 999);
+      expiresAt = endOfDay.toISOString();
+    } else if (expiryMinutes) {
+      expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000).toISOString();
+    }
+
+    onCustomStatus(msg, emoji, expiresAt);
+    setShowCustomForm(false);
+    onClose();
+  }
+
+  function handleClearCustomStatus() {
+    onCustomStatus(null, null, null);
+    setShowCustomForm(false);
+  }
+
+  return (
+    <div
+      ref={popupRef}
+      className="absolute bottom-full left-0 mb-2 w-64 rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl"
+    >
+      {/* 유저 정보 */}
+      <div className="flex items-center gap-2.5 border-b border-zinc-700 px-3 py-3">
+        <div className="relative flex-shrink-0">
+          <Avatar userId={userId} name={userName} size="md" />
+          <div className="absolute -bottom-0.5 -right-0.5">
+            <StatusIndicator status={currentStatus} size="md" />
+          </div>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-white">{userName}</div>
+          {statusMessage && (
+            <div className="truncate text-[11px] text-zinc-400">
+              {statusEmoji && <span className="mr-1">{statusEmoji}</span>}
+              {statusMessage}
+            </div>
+          )}
+          {!statusMessage && (
+            <div className="text-[11px] text-zinc-500">{getStatusLabel(currentStatus)}</div>
+          )}
+        </div>
+      </div>
+
+      {/* 커스텀 상태 입력 */}
+      {showCustomForm ? (
+        <div className="border-b border-zinc-700 p-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={customEmoji}
+              onChange={(e) => setCustomEmoji(e.target.value)}
+              placeholder="😀"
+              maxLength={4}
+              className="w-10 rounded bg-zinc-900 px-1.5 py-1.5 text-center text-sm focus:outline-none focus:ring-1 focus:ring-orange-500"
+            />
+            <input
+              type="text"
+              value={customMsg}
+              onChange={(e) => setCustomMsg(e.target.value)}
+              placeholder="상태 메시지..."
+              maxLength={50}
+              autoFocus
+              className="flex-1 rounded bg-zinc-900 px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            />
+          </div>
+          <select
+            value={expiryMinutes ?? ''}
+            onChange={(e) => setExpiryMinutes(e.target.value ? Number(e.target.value) : null)}
+            className="w-full rounded bg-zinc-900 px-2 py-1.5 text-xs text-zinc-300 focus:outline-none"
+          >
+            {EXPIRY_OPTIONS.map((opt) => (
+              <option key={opt.label} value={opt.value ?? ''}>{opt.label}</option>
+            ))}
+          </select>
+          <div className="flex gap-1.5">
+            <button
+              onClick={handleSetCustomStatus}
+              className="flex-1 rounded bg-orange-600 py-1.5 text-xs font-medium text-white hover:bg-orange-500"
+            >
+              설정
+            </button>
+            <button
+              onClick={() => setShowCustomForm(false)}
+              className="rounded px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
+            >
+              취소
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* 상태 선택 */}
+          <div className="border-b border-zinc-700 py-1">
+            {STATUS_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => { onStatusChange(opt.value.toUpperCase()); onClose(); }}
+                className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-zinc-700/50 ${
+                  currentStatus.toLowerCase() === opt.value ? 'text-white' : 'text-zinc-300'
+                }`}
+              >
+                <div className={`h-2.5 w-2.5 rounded-full ${opt.color}`} />
+                <span>{opt.label}</span>
+                {currentStatus.toLowerCase() === opt.value && (
+                  <span className="ml-auto text-[10px] text-zinc-500">현재</span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* 커스텀 상태 */}
+          <div className="border-b border-zinc-700 py-1">
+            {statusMessage ? (
+              <div className="flex items-center gap-2 px-3 py-1.5">
+                <div className="flex-1 truncate text-xs text-zinc-400">
+                  {statusEmoji && <span className="mr-1">{statusEmoji}</span>}
+                  {statusMessage}
+                </div>
+                <button onClick={handleClearCustomStatus} className="text-zinc-500 hover:text-zinc-300">
+                  <X size={12} />
+                </button>
+              </div>
+            ) : null}
+            <button
+              onClick={() => setShowCustomForm(true)}
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700/50"
+            >
+              <Smile size={14} className="text-zinc-500" />
+              <span>상태 설정하기</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* 하단 메뉴 */}
+      <div className="py-1">
+        <button
+          onClick={() => { onOpenProfileSettings(); onClose(); }}
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700/50"
+        >
+          <Settings size={14} className="text-zinc-500" />
+          <span>프로필 설정</span>
+        </button>
+        <button
+          onClick={() => signOut({ callbackUrl: '/login' })}
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700/50"
+        >
+          <LogOut size={14} />
+          <span>로그아웃</span>
+        </button>
+      </div>
+    </div>
+  );
+}
