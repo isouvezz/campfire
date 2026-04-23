@@ -37,6 +37,7 @@ export function AppShell() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
+  const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
 
   // 브라우저 알림 권한 요청
   useEffect(() => {
@@ -366,6 +367,20 @@ export function AppShell() {
         )}
 
         <main id="main-content" className="flex-1 overflow-hidden" role="main">
+          {/* 보이스 전체화면 모드 — 메인 영역 전체를 차지 */}
+          {voice.connection && isVoiceFullscreen ? (
+            <VoicePanel
+              token={voice.connection.token}
+              serverUrl={voice.connection.livekitUrl}
+              channelName={voice.connection.channelName}
+              isExpanded={true}
+              isFullscreen={true}
+              onToggleExpand={() => {}}
+              onToggleFullscreen={() => setIsVoiceFullscreen(false)}
+              onLeave={() => { voice.leave(); setIsVoiceFullscreen(false); }}
+            />
+          ) : (
+          <>
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             <ChatPanel
               channelId={selectedChannel?.id ?? null}
@@ -401,16 +416,20 @@ export function AppShell() {
               onSwitchToVideoTab={() => setActiveTab('video')}
             />
           </div>
+          </>
+          )}
         </main>
 
-        {/* 보이스 룸 — 하단 패널 (채팅/화상과 동시 사용 가능) */}
-        {voice.connection && (
+        {/* 보이스 룸 — 하단 패널 (전체화면이 아닐 때만 표시) */}
+        {voice.connection && !isVoiceFullscreen && (
           <VoicePanel
             token={voice.connection.token}
             serverUrl={voice.connection.livekitUrl}
             channelName={voice.connection.channelName}
             isExpanded={isVoicePanelExpanded}
+            isFullscreen={false}
             onToggleExpand={() => setIsVoicePanelExpanded((v) => !v)}
+            onToggleFullscreen={() => setIsVoiceFullscreen(true)}
             onLeave={voice.leave}
           />
         )}

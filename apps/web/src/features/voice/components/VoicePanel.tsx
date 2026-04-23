@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronUp, ChevronDown, PhoneOff } from 'lucide-react';
+import { ChevronUp, ChevronDown, PhoneOff, Maximize2, Minimize2 } from 'lucide-react';
 import { VoiceRoom } from './VoiceRoom';
 
 interface VoicePanelProps {
@@ -8,20 +8,63 @@ interface VoicePanelProps {
   serverUrl: string;
   channelName: string;
   isExpanded: boolean;
+  isFullscreen: boolean;
   onToggleExpand: () => void;
+  onToggleFullscreen: () => void;
   onLeave: () => void;
 }
 
-export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggleExpand, onLeave }: VoicePanelProps) {
+export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullscreen, onToggleExpand, onToggleFullscreen, onLeave }: VoicePanelProps) {
+  // 전체화면 모드 — 메인 영역 전체를 차지
+  if (isFullscreen) {
+    return (
+      <div className="flex h-full flex-col bg-zinc-900">
+        {/* 전체화면 헤더 */}
+        <div className="flex items-center justify-between border-b border-zinc-700 px-4 py-2">
+          <div className="flex items-center gap-2">
+            <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
+            <span className="text-sm font-medium text-green-400">🔊 {channelName}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onToggleFullscreen}
+              className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              title="최소화"
+            >
+              <Minimize2 size={16} />
+            </button>
+            <button
+              onClick={onLeave}
+              className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-500"
+            >
+              퇴장
+            </button>
+          </div>
+        </div>
+        {/* 전체화면 VoiceRoom */}
+        <div className="flex-1">
+          <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} />
+        </div>
+      </div>
+    );
+  }
+
+  // 하단 패널 모드 (기존)
   return (
     <div className="border-t border-zinc-700 bg-zinc-900">
-      {/* 헤더 바 — 항상 표시 (디스코드 하단 음성 바와 유사) */}
       <div className="flex items-center justify-between px-3 py-1.5">
         <div className="flex items-center gap-2">
           <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
           <span className="text-xs font-medium text-green-400">🔊 {channelName}</span>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            onClick={onToggleFullscreen}
+            className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            title="전체화면"
+          >
+            <Maximize2 size={14} />
+          </button>
           <button
             onClick={onToggleExpand}
             className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
@@ -39,14 +82,9 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggle
         </div>
       </div>
 
-      {/* 비디오 영역 — 펼치면 표시 */}
       {isExpanded && (
         <div className="h-80">
-          <VoiceRoom
-            token={token}
-            serverUrl={serverUrl}
-            onLeave={onLeave}
-          />
+          <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} />
         </div>
       )}
     </div>

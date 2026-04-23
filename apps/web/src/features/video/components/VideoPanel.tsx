@@ -43,7 +43,8 @@ export function VideoPanel({ classId, connection, isConnecting, error, isActiveT
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4">
       <Video size={48} className="text-zinc-600" />
-      <p className="text-zinc-400">화상 세션에 참여하시겠습니까?</p>
+      <p className="text-zinc-400">전체 강의실 화상 세션에 참여하시겠습니까?</p>
+      <p className="text-xs text-zinc-600">조별 활동은 사이드바의 음성 채널을 이용하세요</p>
       {error && <p className="text-sm text-red-400">{error}</p>}
       <button
         onClick={() => onConnect(classId)}
