@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -480,7 +481,7 @@ function UserPanel() {
         />
       )}
 
-      {showProfileSettings && (
+      {showProfileSettings && createPortal(
         <ProfileSettingsModal
           userId={userId}
           userName={userName}
@@ -489,7 +490,8 @@ function UserPanel() {
           isOpen={true}
           onClose={() => setShowProfileSettings(false)}
           onUpdateName={() => window.location.reload()}
-        />
+        />,
+        document.body,
       )}
     </div>
   );

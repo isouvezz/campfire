@@ -86,10 +86,11 @@ export function UserStatusPopup({
     setShowCustomForm(false);
   }
 
+  // 사이드바 오른쪽 바깥에 표시 (사이드바 너비 256px = w-64)
   const popupStyle = anchorRect ? {
     position: 'fixed' as const,
-    left: anchorRect.left,
-    bottom: window.innerHeight - anchorRect.bottom + 8,
+    left: Math.min(anchorRect.left + 264, window.innerWidth - 300),
+    bottom: Math.max(8, window.innerHeight - anchorRect.bottom + 8),
     zIndex: 60,
   } : {};
 
