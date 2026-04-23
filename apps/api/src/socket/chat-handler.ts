@@ -9,7 +9,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   socket.on('chat:channel:join', async (channelId: string) => {
     const channel = await prisma.channel.findUnique({
       where: { id: channelId },
-      select: { classId: true, type: true, name: true },
+      select: { classId: true, type: true, name: true, isPrivate: true },
     });
     if (!channel) return;
 
@@ -25,6 +25,14 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       where: { userId_classId: { userId: socket.user.id, classId: channel.classId } },
     });
     if (!enrollment) return;
+
+    // 비공개 채널: 멤버/강사/어드민만 접근
+    if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN') {
+      const member = await prisma.channelMember.findUnique({
+        where: { channelId_userId: { channelId, userId: socket.user.id } },
+      });
+      if (!member) return;
+    }
 
     socket.join(`channel:${channelId}`);
   });

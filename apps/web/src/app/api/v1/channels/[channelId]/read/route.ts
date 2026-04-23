@@ -16,6 +16,39 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'messageId required' } }, { status: 400 });
   }
 
+  // 채널 접근 권한 확인
+  const channel = await prisma.channel.findUnique({
+    where: { id: channelId },
+    select: { classId: true, isPrivate: true, type: true, name: true },
+  });
+
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+
+  // DM은 이름에 userId 포함 여부로 확인
+  if (channel.type === 'DM') {
+    if (!channel.name.includes(session.user.id)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a participant' } }, { status: 403 });
+    }
+  } else {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+    });
+    if (!enrollment) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+    }
+
+    if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+      const member = await prisma.channelMember.findUnique({
+        where: { channelId_userId: { channelId, userId: session.user.id } },
+      });
+      if (!member) {
+        return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member' } }, { status: 403 });
+      }
+    }
+  }
+
   await prisma.channelReadState.upsert({
     where: { userId_channelId: { userId: session.user.id, channelId } },
     update: { lastReadMessageId: body.messageId, lastReadAt: new Date() },

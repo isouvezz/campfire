@@ -97,7 +97,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { classId: true },
+    select: { classId: true, isPrivate: true },
   });
 
   if (!channel) {
@@ -110,6 +110,15 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
 
   if (!enrollment) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+    const member = await prisma.channelMember.findUnique({
+      where: { channelId_userId: { channelId, userId: session.user.id } },
+    });
+    if (!member) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
+    }
   }
 
   const bodyObj = body as Record<string, unknown>;

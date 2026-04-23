@@ -11,8 +11,25 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const { classId } = await params;
 
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId } },
+  });
+
+  const isAdmin = session.user.role === 'ADMIN';
+  const isInstructor = enrollment?.role === 'INSTRUCTOR';
+
   const channels = await prisma.channel.findMany({
-    where: { classId }, take: 50,
+    where: {
+      classId,
+      type: { not: 'DM' },
+      OR: [
+        { isPrivate: false },
+        ...(isAdmin || isInstructor
+          ? [{ isPrivate: true }]
+          : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
+      ],
+    },
+    take: 50,
     select: { id: true },
   });
 

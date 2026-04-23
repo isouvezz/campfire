@@ -28,7 +28,7 @@ export const GET = withErrorHandler(async () => {
   }));
 
   // 첫 클래스의 채널 목록도 같이 가져옴
-  let channels: { id: string; classId: string; name: string; type: string; createdAt: string }[] = [];
+  let channels: { id: string; classId: string; name: string; type: string; isPrivate: boolean; createdAt: string }[] = [];
 
   if (enrollments.length > 0) {
     const firstClassId = enrollments[0]!.classId;
@@ -59,6 +59,6 @@ export const GET = withErrorHandler(async () => {
   }
 
   const res = NextResponse.json({ data: { classes, channels } });
-  res.headers.set('Cache-Control', 'private, max-age=5, stale-while-revalidate=30');
+  res.headers.set('Cache-Control', 'private, no-cache');
   return res;
 });

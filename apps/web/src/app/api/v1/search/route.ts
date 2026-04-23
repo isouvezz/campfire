@@ -18,12 +18,36 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Query must be at least 2 characters' } }, { status: 400 });
   }
 
+  const isAdmin = session.user.role === 'ADMIN';
+
+  // 유저가 접근 가능한 채널만 검색 (enrollment + 비공개 채널 멤버 체크)
   const messages = await prisma.message.findMany({
     where: {
       deletedAt: null,
       content: { contains: q, mode: 'insensitive' },
       ...(channelId ? { channelId } : {}),
       ...(userId ? { userId } : {}),
+      channel: {
+        OR: [
+          // 공개 채널: 등록된 클래스의 채널
+          {
+            isPrivate: false,
+            class: { enrollments: { some: { userId: session.user.id } } },
+          },
+          // 비공개 채널: 멤버이거나 강사
+          {
+            isPrivate: true,
+            OR: [
+              { members: { some: { userId: session.user.id } } },
+              { class: { enrollments: { some: { userId: session.user.id, role: 'INSTRUCTOR' } } } },
+            ],
+          },
+          // DM 채널
+          { type: 'DM', name: { contains: session.user.id } },
+          // 어드민은 전체
+          ...(isAdmin ? [{}] : []),
+        ],
+      },
     },
     orderBy: { createdAt: 'desc' },
     take: limit,
