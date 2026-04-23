@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import {
   LiveKitRoom,
   GridLayout,
@@ -7,9 +8,16 @@ import {
   RoomAudioRenderer,
   ControlBar,
   useTracks,
+  useParticipants,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import '@livekit/components-styles';
+
+export interface VoiceParticipantState {
+  identity: string;
+  isMicrophoneEnabled: boolean;
+  isSpeaking: boolean;
+}
 
 interface VoiceRoomProps {
   token: string;
@@ -35,6 +43,25 @@ function VoiceParticipants() {
   );
 }
 
+/** LiveKit 참여자 오디오 상태를 window event로 브로드캐스트 */
+function ParticipantStateMonitor() {
+  const participants = useParticipants();
+
+  useEffect(() => {
+    const states: VoiceParticipantState[] = participants.map((p) => ({
+      identity: p.identity,
+      isMicrophoneEnabled: p.isMicrophoneEnabled,
+      isSpeaking: p.isSpeaking,
+    }));
+
+    window.dispatchEvent(
+      new CustomEvent('voice-participant-states', { detail: states }),
+    );
+  }, [participants, ...participants.map((p) => `${p.identity}:${p.isMicrophoneEnabled}:${p.isSpeaking}`)]);
+
+  return null;
+}
+
 export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
   return (
     <LiveKitRoom
@@ -50,6 +77,7 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       <VoiceParticipants />
       <ControlBar variation="minimal" controls={{ camera: false, screenShare: false }} />
       <RoomAudioRenderer />
+      <ParticipantStateMonitor />
     </LiveKitRoom>
   );
 }

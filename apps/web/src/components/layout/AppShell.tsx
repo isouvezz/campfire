@@ -190,6 +190,7 @@ export function AppShell() {
         voiceActiveChannelId={voice.activeChannelId}
         voiceIsConnecting={voice.isConnecting}
         voiceParticipants={voice.participants}
+        voiceParticipantStates={voice.participantStates}
         userRole={userRole}
         isOnline={isOnline}
         isOpen={isSidebarOpen}

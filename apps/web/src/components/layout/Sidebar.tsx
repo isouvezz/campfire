@@ -29,6 +29,7 @@ interface SidebarProps {
   voiceActiveChannelId?: string | null;
   voiceIsConnecting?: boolean;
   voiceParticipants?: Map<string, { userId: string; userName: string }[]>;
+  voiceParticipantStates?: Map<string, { isMuted: boolean; isSpeaking: boolean }>;
   isOnline?: (userId: string) => boolean;
   isLoading?: boolean;
   isOpen?: boolean;
@@ -52,6 +53,7 @@ export function Sidebar({
   voiceActiveChannelId,
   voiceIsConnecting,
   voiceParticipants,
+  voiceParticipantStates,
   isOnline,
   isLoading,
   isOpen = true,
@@ -283,12 +285,27 @@ export function Sidebar({
                       {/* 참여자 목록 */}
                       {pList.length > 0 && (
                         <div className="ml-6 space-y-0.5 pb-1">
-                          {pList.map((p) => (
-                            <div key={p.userId} className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-                              <div className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                              <span className="truncate">{p.userName}</span>
-                            </div>
-                          ))}
+                          {pList.map((p) => {
+                            const audioState = voiceParticipantStates?.get(p.userId);
+                            const isSpeaking = audioState?.isSpeaking ?? false;
+                            const isMuted = audioState?.isMuted ?? false;
+                            return (
+                              <div key={p.userId} className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                                <div className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                                  isSpeaking ? 'bg-green-400 ring-2 ring-green-400/30' : 'bg-green-500'
+                                }`} />
+                                <span className={`flex-1 truncate ${isSpeaking ? 'text-zinc-300' : ''}`}>{p.userName}</span>
+                                {isMuted && (
+                                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 text-red-400" aria-label="뮤트">
+                                    <line x1="1" y1="1" x2="23" y2="23" />
+                                    <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
+                                    <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2c0 .76-.13 1.49-.35 2.17" />
+                                    <line x1="12" x2="12" y1="19" y2="22" />
+                                  </svg>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </li>

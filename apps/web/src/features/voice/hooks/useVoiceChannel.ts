@@ -20,6 +20,7 @@ export function useVoiceChannel() {
   const [participants, setParticipants] = useState<Map<string, Participant[]>>(new Map());
   const [isConnecting, setIsConnecting] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [participantStates, setParticipantStates] = useState<Map<string, { isMuted: boolean; isSpeaking: boolean }>>(new Map());
   const activeChannelIdRef = useRef<string | null>(null);
   const voiceChannelIdsRef = useRef<string[]>([]);
   const mountedRef = useRef(true);
@@ -33,6 +34,20 @@ export function useVoiceChannel() {
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
+  }, []);
+
+  // LiveKit 참여자 오디오 상태 구독 (뮤트/스피킹 인디케이터)
+  useEffect(() => {
+    function handleStates(e: Event) {
+      const states = (e as CustomEvent).detail as { identity: string; isMicrophoneEnabled: boolean; isSpeaking: boolean }[];
+      const map = new Map<string, { isMuted: boolean; isSpeaking: boolean }>();
+      for (const s of states) {
+        map.set(s.identity, { isMuted: !s.isMicrophoneEnabled, isSpeaking: s.isSpeaking });
+      }
+      setParticipantStates(map);
+    }
+    window.addEventListener('voice-participant-states', handleStates);
+    return () => window.removeEventListener('voice-participant-states', handleStates);
   }, []);
 
   // 브라우저 종료/탭 닫기 시 sendBeacon으로 leave 전송 (CRITICAL: stale record 방지)
@@ -199,6 +214,7 @@ export function useVoiceChannel() {
     connection,
     activeChannelId,
     participants,
+    participantStates,
     isConnecting,
     joinError,
     join,
