@@ -20,12 +20,11 @@ interface ChatPanelProps {
   classRole?: string;
   isPrivateChannel?: boolean;
   socket: Socket | null;
-  getUserStatus?: (userId: string) => string;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   onNavigateDm?: (targetUserId: string) => void;
 }
 
-export function ChatPanel({ channelId, channelName, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, classId, classRole, isPrivateChannel, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
   const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
   const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser);
@@ -114,7 +113,6 @@ export function ChatPanel({ channelId, channelName, classId, classRole, isPrivat
           isLoading={isLoading}
           currentUserId={userId}
           currentUserRole={userRole}
-          getUserStatus={getUserStatus}
           onEdit={editMessage}
           onDelete={deleteMessage}
           onOpenThread={handleOpenThread}

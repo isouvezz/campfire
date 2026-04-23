@@ -401,7 +401,6 @@ export function AppShell() {
               classRole={currentClassRole}
               isPrivateChannel={selectedChannel?.isPrivate ?? false}
               socket={socket}
-              getUserStatus={getUserStatus}
               onMarkAsRead={markAsRead}
               onNavigateDm={async (targetUserId) => {
                 const res = await fetch('/api/v1/dm', {
