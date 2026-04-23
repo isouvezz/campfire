@@ -28,6 +28,8 @@ export function AppShell() {
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const { socket, isConnected } = useSocket();
+  const socketRef = useRef(socket);
+  socketRef.current = socket;
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline } = usePresence(socket);
   const voice = useVoiceChannel(socket);
@@ -198,7 +200,7 @@ export function AppShell() {
         handleChannelSelect(json.data);
         toast(`#${name} 채널이 생성되었습니다`, 'success');
         // 다른 사용자에게 알림
-        socket?.emit('channel:created', { classId: selectedClassId, channel: json.data });
+        socketRef.current?.emit('channel:created', { classId: selectedClassId, channel: json.data });
       } else {
         const err = await res.json() as { error?: { message?: string } };
         toast(err.error?.message ?? '채널 생성 실패', 'error');
@@ -217,7 +219,7 @@ export function AppShell() {
         setSelectedChannelName(null);
       }
       toast('채널이 삭제되었습니다', 'success');
-      socket?.emit('channel:deleted', { classId: selectedClassId, channelId });
+      socketRef.current?.emit('channel:deleted', { classId: selectedClassId, channelId });
     } else {
       const err = await res.json() as { error?: { message?: string } };
       toast(err.error?.message ?? '채널 삭제 실패', 'error');

@@ -277,7 +277,6 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   // 채널 생성/삭제 알림 — 같은 클래스의 등록 사용자에게만 전송
   socket.on('channel:created', async (data: { classId: string; channel: unknown }) => {
     if (!data?.classId) return;
-    // 같은 클래스 등록 사용자 조회 → 각 사용자의 소켓에 emit
     const enrollments = await prisma.enrollment.findMany({
       where: { classId: data.classId },
       select: { userId: true },
