@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu, Search } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TabBar, type TabId } from './TabBar';
@@ -71,11 +71,16 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // 다른 사용자의 채널 생성/삭제 수신
+  // 다른 사용자의 채널 생성/삭제 수신 (ref로 안정적 참조)
+  const selectedClassIdRef = useRef(selectedClassId);
+  selectedClassIdRef.current = selectedClassId;
+  const selectedChannelRef = useRef(selectedChannel);
+  selectedChannelRef.current = selectedChannel;
+
   useEffect(() => {
     function handleCreated(e: Event) {
       const { classId: cId, channel } = (e as CustomEvent).detail as { classId: string; channel: ChannelDto };
-      if (cId === selectedClassId && channel) {
+      if (cId === selectedClassIdRef.current && channel) {
         setChannels((prev) => {
           if (prev.some((ch) => ch.id === channel.id)) return prev;
           return [...prev, channel];
@@ -84,9 +89,9 @@ export function AppShell() {
     }
     function handleDeleted(e: Event) {
       const { classId: cId, channelId: chId } = (e as CustomEvent).detail as { classId: string; channelId: string };
-      if (cId === selectedClassId) {
+      if (cId === selectedClassIdRef.current) {
         setChannels((prev) => prev.filter((ch) => ch.id !== chId));
-        if (selectedChannel?.id === chId) {
+        if (selectedChannelRef.current?.id === chId) {
           setSelectedChannel(null);
           setSelectedChannelName(null);
         }
@@ -98,7 +103,7 @@ export function AppShell() {
       window.removeEventListener('channel-created', handleCreated);
       window.removeEventListener('channel-deleted', handleDeleted);
     };
-  }, [selectedClassId, selectedChannel]);
+  }, []); // mount 1회만 — ref로 최신값 참조
 
   // 초기 로딩 — 클래스 + 첫 클래스 채널을 한 번에 가져옴 (워터폴 제거)
   const initialLoadedRef = useRef(false);
@@ -293,7 +298,13 @@ export function AppShell() {
   }, []);
 
   // 현재 클래스에서의 역할
-  const currentClassRole = classes.find((c) => c.classId === selectedClassId)?.role;
+  const currentClassRole = useMemo(() => classes.find((c) => c.classId === selectedClassId)?.role, [classes, selectedClassId]);
+
+  // SearchModal용 채널 목록 메모이제이션
+  const searchableChannels = useMemo(() =>
+    channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name })),
+    [channels],
+  );
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
 
   return (
@@ -408,7 +419,7 @@ export function AppShell() {
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        channels={channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name }))}
+        channels={searchableChannels}
         onNavigate={(channelId) => {
           // 채널 찾기
           const ch = channels.find((c) => c.id === channelId);

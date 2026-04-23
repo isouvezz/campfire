@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -43,7 +43,7 @@ interface SidebarProps {
   onClose?: () => void;
 }
 
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   classes,
   selectedClassId,
   channels,
@@ -369,7 +369,7 @@ export function Sidebar({
       )}
     </>
   );
-}
+});
 
 function UserPanel() {
   const { data: session } = useSession();
@@ -400,7 +400,7 @@ function UserPanel() {
   );
 }
 
-function SortableChannelItem({
+const SortableChannelItem = memo(function SortableChannelItem({
   ch, isActive, unread, canManage, isDraggable, onSelect, onSettings,
 }: {
   ch: ChannelDto;
@@ -459,4 +459,4 @@ function SortableChannelItem({
       </button>
     </li>
   );
-}
+});
