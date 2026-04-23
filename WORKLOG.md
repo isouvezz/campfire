@@ -29,34 +29,29 @@
 
 ---
 
-## 2026-04-23 (Session 3 — User Testing + Feature Fixes)
+## 2026-04-23 (Session 3 — User Testing + Features + Performance)
 
 ### Completed
-- **음성채널 전면 개편 (17건)**:
-  - CRITICAL: sendBeacon으로 탭 닫기 시 stale participant 방지
-  - CRITICAL: 채널 삭제 시 voiceParticipant FK 에러 수정
-  - CRITICAL: join 순서 변경 (실패 시 기존 채널 유지)
-  - 소켓 기반 실시간 참여자 갱신 (10초 폴링 → 즉시)
-  - 사이드바 뮤트/스피킹 인디케이터
-  - ControlBar 마이크/카메라/화면공유 버튼 표시
-  - 인라인 나가기 버튼, expand 상태 유지, 토큰 갱신
-- **채팅 기본기능 수정 (9건)**:
-  - 메시지 전송 시 '나' 대신 실제 이름 표시 + 그룹핑 정상화
-  - 스크롤 점프 수정 (Virtuoso → 네이티브 스크롤 복원)
-  - 전송 후 입력창 포커스 유지
-  - Edit/Delete 실패 시 원본 복원 (전체 재조회 제거)
-  - 파일 업로드 중 Enter 전송 방지
+- **음성채널 전면 개편 (17건)**: sendBeacon stale 방지, 소켓 실시간 갱신, 뮤트/스피킹 인디케이터, ControlBar, 토큰 갱신
+- **채팅 기본기능 수정 (9건)**: '나' 이름 → 실명, 스크롤 안정화, 포커스 유지, Edit/Delete 롤백
+- **비공개 채널 기능**: isPrivate + ChannelMember 모델, 전 API 접근 제어 (12곳), 멤버 초대 UI, 디스코드형 생성 모달
+- **실시간 기능 완성 (10/10)**: 이모지 반응, 핀, 스레드, 채널 CRUD, 비공개 채널 초대 — 모두 소켓 즉시 반영
+- **채널 설정 모달**: 이름 변경, 2단계 삭제 확인, 드래그앤드롭 순서 변경
 - **성능 최적화**:
-  - /api/v1/init 초기 로딩 워터폴 제거 (클래스+채널 1회 요청)
-  - 메시지 복합 DB 인덱스 추가
-  - react-virtuoso 도입 후 네이티브 스크롤로 안정화
-  - 메시지 버퍼 500개 상한
-- **인프라**: LAN 접속 지원 (0.0.0.0 바인딩, CORS 다중 origin)
-- 38 commits, 18 files changed (+651, -212)
+  - 페이지 로드 HTTP: 7+ → 3 (init API, autoJoinChannels 제거)
+  - 소켓 connect DB: 90쿼리 → 3 (배치 join)
+  - 채널 열 때: 50 reaction fetch → 0 (API 응답 포함)
+  - Unread count: N×2쿼리 → N×1 (lastReadAt 직접 사용)
+  - React.memo: MessageItem, Sidebar, SortableChannelItem
+  - useMemo/ref: AppShell effect 재구독 제거, SearchModal 배열 안정화
+  - 폴링 간격: DM 30s→60s, Voice 10s→30s
+  - 미사용 react-virtuoso 제거, Message.userId 인덱스 추가
+- **인프라**: LAN 접속 (0.0.0.0), CORS 다중 origin, AUTH_TRUST_HOST
 
 ### Code Stats
 - typecheck + lint + test: 11/11 pass
 - API regression: 6/6 OK
+- npm audit: 1 low (@auth/core upstream)
 - npm audit: 1 low (@auth/core cookie — upstream)
 
 ---
