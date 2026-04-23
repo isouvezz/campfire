@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2 } from 'lucide-react';
-import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { FileAttachment } from './FileAttachment';
@@ -17,6 +16,7 @@ interface MessageListProps {
   isLoading: boolean;
   currentUserId: string;
   currentUserRole: string;
+  channelId?: string | null;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
   onOpenThread?: (message: MessageDto) => void;
@@ -219,40 +219,75 @@ function MessageSkeleton() {
   );
 }
 
-// 가상 리스트의 안정적인 시작 인덱스를 계산 (loadMore 시 스크롤 유지)
-const START_INDEX = 100000;
-
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply, channelId }: MessageListProps & { channelId?: string | null }) {
-  const virtuosoRef = useRef<VirtuosoHandle>(null);
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply }: MessageListProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
-  const isAtBottomRef = useRef(true);
+  const isNearBottomRef = useRef(true);
+  const prevChannelRef = useRef(channelId);
+  const prevScrollHeightRef = useRef(0);
+  const isLoadingMoreRef = useRef(false);
 
-  // 메시지를 오래된 순서(위→아래)로 — useMemo로 매 렌더 복사 방지
+  // 메시지를 오래된 순서(위→아래)로
   const sorted = useMemo(() => [...messages].reverse(), [messages]);
 
-  // firstItemIndex: START_INDEX에서 메시지 수만큼 빼서 상단 prepend 시 스크롤 안정
-  const firstItemIndex = useMemo(() => START_INDEX - sorted.length, [sorted.length]);
+  // 채널 변경 시 하단 스크롤
+  useEffect(() => {
+    if (channelId !== prevChannelRef.current) {
+      prevChannelRef.current = channelId;
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView();
+      });
+    }
+  }, [channelId, sorted.length]);
 
-  const handleAtBottomChange = useCallback((atBottom: boolean) => {
-    isAtBottomRef.current = atBottom;
-    setShowScrollBtn(!atBottom);
-  }, []);
+  // 초기 로드 완료 시 하단 스크롤
+  useEffect(() => {
+    if (!isLoading && sorted.length > 0 && scrollRef.current) {
+      const el = scrollRef.current;
+      // loadMore 후 스크롤 위치 복원
+      if (isLoadingMoreRef.current) {
+        const newScrollHeight = el.scrollHeight;
+        const addedHeight = newScrollHeight - prevScrollHeightRef.current;
+        el.scrollTop = addedHeight;
+        isLoadingMoreRef.current = false;
+        return;
+      }
+      // 첫 로드 시 하단
+      bottomRef.current?.scrollIntoView();
+    }
+  }, [isLoading, sorted.length]);
 
-  // followOutput: 하단에 있을 때만 새 메시지 추가 시 자동 스크롤
-  const handleFollowOutput = useCallback((isAtBottom: boolean) => {
-    return isAtBottom ? 'smooth' as const : false as const;
-  }, []);
+  // 새 메시지 추가 시 하단에 있으면 자동 스크롤
+  const prevMsgCountRef = useRef(sorted.length);
+  useEffect(() => {
+    if (sorted.length > prevMsgCountRef.current && isNearBottomRef.current) {
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      });
+    }
+    prevMsgCountRef.current = sorted.length;
+  }, [sorted.length]);
 
-  const handleStartReached = useCallback(() => {
-    if (hasMore && onLoadMore && !isLoading) {
+  const handleScroll = useCallback(() => {
+    if (!scrollRef.current) return;
+    const el = scrollRef.current;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = distFromBottom < 100;
+    setShowScrollBtn(distFromBottom > 300);
+
+    // 상단 도달 시 이전 메시지 로드
+    if (el.scrollTop < 50 && hasMore && onLoadMore && !isLoadingMoreRef.current) {
+      isLoadingMoreRef.current = true;
+      prevScrollHeightRef.current = el.scrollHeight;
       onLoadMore();
     }
-  }, [hasMore, onLoadMore, isLoading]);
+  }, [hasMore, onLoadMore]);
 
-  const scrollToBottom = useCallback(() => {
-    virtuosoRef.current?.scrollToIndex({ index: sorted.length - 1, behavior: 'smooth' });
+  function scrollToBottom() {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     setShowScrollBtn(false);
-  }, [sorted.length]);
+  }
 
   if (isLoading && messages.length === 0) {
     return (
@@ -274,25 +309,15 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
 
   return (
     <div className="relative flex-1 overflow-hidden">
-      <Virtuoso
-        key={channelId ?? 'empty'}
-        ref={virtuosoRef}
-        data={sorted}
-        className="h-full"
-        firstItemIndex={firstItemIndex}
-        initialTopMostItemIndex={sorted.length - 1}
-        followOutput={handleFollowOutput}
-        atBottomStateChange={handleAtBottomChange}
-        startReached={handleStartReached}
-        overscan={200}
-        increaseViewportBy={{ top: 400, bottom: 200 }}
-        itemContent={(index, msg) => {
-          const prevMsg = index > 0 ? sorted[index - 1] : undefined;
+      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto px-2 py-2" onScroll={handleScroll} role="log" aria-live="polite" aria-label="메시지 목록">
+        {sorted.map((msg, i) => {
+          const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);
           const showDateSep = needsDateSeparator(prevMsg, msg);
 
           return (
             <MessageItem
+              key={msg.id}
               msg={msg}
               isGroupStart={isGroupStart}
               showDateSep={showDateSep}
@@ -306,8 +331,9 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               onReply={onReply}
             />
           );
-        }}
-      />
+        })}
+        <div ref={bottomRef} />
+      </div>
 
       {showScrollBtn && (
         <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-orange-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-orange-500">
