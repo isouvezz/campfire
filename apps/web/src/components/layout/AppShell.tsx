@@ -70,20 +70,27 @@ export function AppShell() {
     return () => window.removeEventListener('user-status-change', handleStatusChange);
   }, []);
 
-  // 소켓 메시지 수신 시 브라우저 알림
+  // ref로 최신값 참조 (stale closure 방지용)
+  const channelsRef = useRef(channels);
+  channelsRef.current = channels;
+  const routerRef = useRef(router);
+  routerRef.current = router;
+  const selectedClassIdRef = useRef(selectedClassId);
+  selectedClassIdRef.current = selectedClassId;
+  const selectedChannelRef = useRef(selectedChannel);
+  selectedChannelRef.current = selectedChannel;
+
   useEffect(() => {
     if (!socket) return;
     function handleNotification(payload: { userName: string; content: string; channelId: string }) {
       import('@/lib/browser-notification').then((m) => {
-        // 알림 클릭 시 해당 채널로 이동
-        const ch = channels.find((c) => c.id === payload.channelId);
-        const url = ch
-          ? `/channels/${ch.classId || selectedClassId}/${payload.channelId}`
-          : `/dm/${payload.channelId}`;
+        const ch = channelsRef.current.find((c) => c.id === payload.channelId);
+        const classId = ch?.classId || selectedClassIdRef.current;
+        const url = ch ? `/channels/${classId}/${payload.channelId}` : `/dm/${payload.channelId}`;
         m.showBrowserNotification(
           `${payload.userName}`,
           payload.content.substring(0, 100),
-          () => { window.focus(); router.push(url); },
+          () => { window.focus(); routerRef.current.push(url); },
         );
       });
     }
@@ -110,11 +117,7 @@ export function AppShell() {
     document.title = total > 0 ? `(${total > 99 ? '99+' : total}) Campfire` : 'Campfire';
   }, [unreadCounts]);
 
-  // 다른 사용자의 채널 생성/삭제 수신 (ref로 안정적 참조)
-  const selectedClassIdRef = useRef(selectedClassId);
-  selectedClassIdRef.current = selectedClassId;
-  const selectedChannelRef = useRef(selectedChannel);
-  selectedChannelRef.current = selectedChannel;
+  // 다른 사용자의 채널 생성/삭제 수신
 
   useEffect(() => {
     function handleCreated(e: Event) {
@@ -197,23 +200,25 @@ export function AppShell() {
     if (prevClassIdRef.current === selectedClassId) return;
     prevClassIdRef.current = selectedClassId;
 
-    fetch(`/api/v1/classes/${selectedClassId}/channels`)
+    const controller = new AbortController();
+    fetch(`/api/v1/classes/${selectedClassId}/channels`, { signal: controller.signal })
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then((json: { data: ChannelDto[] }) => {
+        if (controller.signal.aborted) return;
         setChannels(json.data);
-        // URL에 채널이 지정 안 됐으면(`_`) 첫 채널로 리다이렉트
         if (routeChannelId === '_' && json.data.length > 0) {
-          router.replace(`/channels/${selectedClassId}/${json.data[0]!.id}`);
+          routerRef.current.replace(`/channels/${selectedClassId}/${json.data[0]!.id}`);
         }
         const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
         if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
 
-        // 새 클래스의 채널들도 소켓 join
         const channelIds = json.data.map((c: ChannelDto) => c.id);
         window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: channelIds }));
       })
-      .catch(() => { toast('채널 목록 로드 실패', 'error'); });
-  }, [selectedClassId, routeChannelId, router]);
+      .catch((e) => { if (e instanceof Error && e.name !== 'AbortError') toast('채널 목록 로드 실패', 'error'); });
+
+    return () => controller.abort();
+  }, [selectedClassId, routeChannelId, voice, toast]);
 
   // selectedChannel 변경 시 channelName 자동 파생
   useEffect(() => {
@@ -221,6 +226,24 @@ export function AppShell() {
       setSelectedChannelName(selectedChannel.name);
     }
   }, [selectedChannel, routeIsDm]);
+
+  // DM 직접 접속 시 (새로고침/딥링크) 채널 정보 fetch
+  useEffect(() => {
+    if (!routeIsDm || !routeChannelId || dmChannelInfo?.id === routeChannelId) return;
+
+    fetch('/api/v1/dm')
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (!json?.data) return;
+        const dm = (json.data as { channelId: string; otherUser: { id: string; name: string } }[])
+          .find((d) => d.channelId === routeChannelId);
+        if (dm) {
+          setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '' });
+          setSelectedChannelName(dm.otherUser.name);
+        }
+      })
+      .catch(() => {});
+  }, [routeIsDm, routeChannelId, dmChannelInfo?.id]);
 
   const handleClassSelect = useCallback((classId: string) => {
     // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
