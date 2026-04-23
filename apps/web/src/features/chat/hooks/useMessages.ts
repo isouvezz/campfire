@@ -16,6 +16,13 @@ interface UseMessagesResult {
   deleteMessage: (messageId: string) => void;
 }
 
+// 메모리 내 최대 메시지 수 (이 이상이면 오래된 메시지부터 제거)
+const MAX_MESSAGES = 500;
+
+function trimMessages(msgs: MessageDto[]): MessageDto[] {
+  return msgs.length > MAX_MESSAGES ? msgs.slice(0, MAX_MESSAGES) : msgs;
+}
+
 export function useMessages(channelId: string | null, socket: Socket | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -98,7 +105,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
 
       setMessages((prev) => {
         if (prev.some((m) => m.id === msg.id)) return prev;
-        return [msg, ...prev];
+        return trimMessages([msg, ...prev]);
       });
 
       // 탭이 비활성일 때 알림음

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2 } from 'lucide-react';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { FileAttachment } from './FileAttachment';
@@ -41,11 +42,6 @@ function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
   return Math.abs(diff) < 5 * 60 * 1000;
 }
 
-// 채널 변경 감지용 (메시지 ID 기반)
-function channelKey(msgs: MessageDto[]): string {
-  return msgs.length > 0 ? (msgs[msgs.length - 1]?.id ?? '') : '';
-}
-
 function needsDateSeparator(prev: MessageDto | undefined, curr: MessageDto): boolean {
   if (!prev) return true;
   return formatDate(prev.createdAt) !== formatDate(curr.createdAt);
@@ -54,6 +50,7 @@ function needsDateSeparator(prev: MessageDto | undefined, curr: MessageDto): boo
 function MessageItem({
   msg,
   isGroupStart,
+  showDateSep,
   currentUserId,
   currentUserRole,
   onEdit,
@@ -65,6 +62,7 @@ function MessageItem({
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
+  showDateSep: boolean;
   currentUserId: string;
   currentUserRole: string;
   onEdit: (messageId: string, content: string) => void;
@@ -106,94 +104,102 @@ function MessageItem({
   const noop = () => {};
 
   return (
-    <div className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''}`}>
-      {!isOptimistic && !isEditing && (
-        <div className="absolute -top-3 right-2 hidden gap-0.5 rounded border border-zinc-700 bg-zinc-800 p-0.5 shadow-lg group-hover:flex">
-          <button onClick={() => onReply?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="답장">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
-          </button>
-          {isOwner && (
-            <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="수정">
-              <Pencil size={14} />
-            </button>
-          )}
-          {canDelete && (
-            <button onClick={() => { onDelete(msg.id); toast('메시지가 삭제되었습니다', 'success'); }} className="rounded p-1 text-zinc-400 hover:bg-red-900/50 hover:text-red-400" title="삭제">
-              <Trash2 size={14} />
-            </button>
-          )}
-          <button
-            onClick={async () => { await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' }); toast('핀이 토글되었습니다', 'success'); }}
-            className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="핀"
-          >
-            <Pin size={14} />
-          </button>
-          <EmojiPickerButton onSelect={async (emoji) => { await fetch(`/api/v1/messages/${msg.id}/reactions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji }) }); }} />
-          <button onClick={() => onOpenThread?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="스레드">
-            <MessageSquare size={14} />
-          </button>
+    <>
+      {showDateSep && (
+        <div className="my-4 flex items-center gap-3">
+          <div className="flex-1 border-t border-zinc-800" />
+          <span className="text-[11px] font-medium text-zinc-500">{formatDate(msg.createdAt)}</span>
+          <div className="flex-1 border-t border-zinc-800" />
         </div>
       )}
-
-      <div className="flex gap-3">
-        <div className="w-10 flex-shrink-0">
-          {isGroupStart ? (
-            <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-              <Avatar userId={msg.userId} name={msg.userName || '나'} size="md" />
-            </ClickableUser>
-          ) : (
-            <div className="flex h-full items-center justify-center">
-              <span className="hidden text-[10px] text-zinc-600 group-hover:block">{formatTime(msg.createdAt)}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          {isGroupStart && (
-            <div className="flex items-baseline gap-2">
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
-              </ClickableUser>
-              {msg.isBot && (
-                <span className="rounded bg-purple-500/20 px-1 py-0.5 text-[9px] font-bold text-purple-400">BOT</span>
-              )}
-              <span className="text-[11px] text-zinc-600">{formatTime(msg.createdAt)}</span>
-              {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
-            </div>
-          )}
-
-          {/* 그룹 중간 메시지에서도 수정됨 표시 */}
-          {!isGroupStart && isEdited && !isOptimistic && (
-            <span className="text-[10px] text-zinc-600">(수정됨)</span>
-          )}
-
-          {isEditing ? (
-            <div className="mt-1">
-              <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
-                className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
-                rows={Math.min(editContent.split('\n').length + 1, 8)} />
-              <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
-                <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
-              </div>
-            </div>
-          ) : (
-            <MarkdownContent content={msg.content} />
-          )}
-
-          {msg.attachments && msg.attachments.length > 0 && (
-            <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
-          )}
-
-          {!isOptimistic && <ReactionBar messageId={msg.id} />}
-
-          {(msg.replyCount ?? 0) > 0 && (
-            <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-blue-400 hover:underline">
-              <MessageSquare size={12} /><span>{msg.replyCount}개의 답글</span>
+      <div className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''}`}>
+        {!isOptimistic && !isEditing && (
+          <div className="absolute -top-3 right-2 hidden gap-0.5 rounded border border-zinc-700 bg-zinc-800 p-0.5 shadow-lg group-hover:flex z-10">
+            <button onClick={() => onReply?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="답장">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
             </button>
-          )}
+            {isOwner && (
+              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="수정">
+                <Pencil size={14} />
+              </button>
+            )}
+            {canDelete && (
+              <button onClick={() => { onDelete(msg.id); toast('메시지가 삭제되었습니다', 'success'); }} className="rounded p-1 text-zinc-400 hover:bg-red-900/50 hover:text-red-400" title="삭제">
+                <Trash2 size={14} />
+              </button>
+            )}
+            <button
+              onClick={async () => { await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' }); toast('핀이 토글되었습니다', 'success'); }}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="핀"
+            >
+              <Pin size={14} />
+            </button>
+            <EmojiPickerButton onSelect={async (emoji) => { await fetch(`/api/v1/messages/${msg.id}/reactions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji }) }); }} />
+            <button onClick={() => onOpenThread?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="스레드">
+              <MessageSquare size={14} />
+            </button>
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          <div className="w-10 flex-shrink-0">
+            {isGroupStart ? (
+              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <Avatar userId={msg.userId} name={msg.userName || '나'} size="md" />
+              </ClickableUser>
+            ) : (
+              <div className="flex h-full items-center justify-center">
+                <span className="hidden text-[10px] text-zinc-600 group-hover:block">{formatTime(msg.createdAt)}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            {isGroupStart && (
+              <div className="flex items-baseline gap-2">
+                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                  <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
+                </ClickableUser>
+                {msg.isBot && (
+                  <span className="rounded bg-purple-500/20 px-1 py-0.5 text-[9px] font-bold text-purple-400">BOT</span>
+                )}
+                <span className="text-[11px] text-zinc-600">{formatTime(msg.createdAt)}</span>
+                {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
+              </div>
+            )}
+
+            {!isGroupStart && isEdited && !isOptimistic && (
+              <span className="text-[10px] text-zinc-600">(수정됨)</span>
+            )}
+
+            {isEditing ? (
+              <div className="mt-1">
+                <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
+                  className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  rows={Math.min(editContent.split('\n').length + 1, 8)} />
+                <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+                  <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
+                </div>
+              </div>
+            ) : (
+              <MarkdownContent content={msg.content} />
+            )}
+
+            {msg.attachments && msg.attachments.length > 0 && (
+              <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
+            )}
+
+            {!isOptimistic && <ReactionBar messageId={msg.id} />}
+
+            {(msg.replyCount ?? 0) > 0 && (
+              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-blue-400 hover:underline">
+                <MessageSquare size={12} /><span>{msg.replyCount}개의 답글</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -214,44 +220,39 @@ function MessageSkeleton() {
 }
 
 export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply }: MessageListProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const virtuosoRef = useRef<VirtuosoHandle>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
-  const isNearBottomRef = useRef(true);
-  const prevMessageCountRef = useRef(messages.length);
+  const isAtBottomRef = useRef(true);
 
-  // 새 메시지가 추가되면 하단에 있을 때 자동 스크롤
+  // 메시지를 오래된 순서(위→아래)로 — useMemo로 매 렌더 복사 방지
+  const sorted = useMemo(() => [...messages].reverse(), [messages]);
+
+  // 새 메시지 도착 시 하단에 있으면 자동 스크롤
+  const prevCountRef = useRef(sorted.length);
   useEffect(() => {
-    if (messages.length > prevMessageCountRef.current && isNearBottomRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (sorted.length > prevCountRef.current && isAtBottomRef.current) {
+      requestAnimationFrame(() => {
+        virtuosoRef.current?.scrollToIndex({ index: sorted.length - 1, behavior: 'smooth' });
+      });
     }
-    prevMessageCountRef.current = messages.length;
-  }, [messages.length]);
+    prevCountRef.current = sorted.length;
+  }, [sorted.length]);
 
-  // 초기 로드 시 하단으로 스크롤
-  useEffect(() => {
-    if (!isLoading && messages.length > 0) {
-      bottomRef.current?.scrollIntoView();
-    }
-  }, [isLoading, channelKey(messages)]);
+  const handleAtBottomChange = useCallback((atBottom: boolean) => {
+    isAtBottomRef.current = atBottom;
+    setShowScrollBtn(!atBottom);
+  }, []);
 
-  function handleScroll() {
-    if (!scrollRef.current) return;
-    const el = scrollRef.current;
-    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    isNearBottomRef.current = distFromBottom < 100;
-    setShowScrollBtn(distFromBottom > 300);
-
-    // 상단 도달 시 이전 메시지 로드
-    if (el.scrollTop < 50 && hasMore && onLoadMore) {
+  const handleStartReached = useCallback(() => {
+    if (hasMore && onLoadMore && !isLoading) {
       onLoadMore();
     }
-  }
+  }, [hasMore, onLoadMore, isLoading]);
 
-  function scrollToBottom() {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToBottom = useCallback(() => {
+    virtuosoRef.current?.scrollToIndex({ index: sorted.length - 1, behavior: 'smooth' });
     setShowScrollBtn(false);
-  }
+  }, [sorted.length]);
 
   if (isLoading && messages.length === 0) {
     return (
@@ -271,38 +272,43 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     );
   }
 
-  // 메시지를 오래된 순서(위→아래)로 표시
-  const sorted = [...messages].reverse();
-
   return (
     <div className="relative flex-1 overflow-hidden">
-      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto px-2 py-2" onScroll={handleScroll} role="log" aria-live="polite" aria-label="메시지 목록">
-        {sorted.map((msg, i) => {
-          const prevMsg = sorted[i - 1];
+      <Virtuoso
+        ref={virtuosoRef}
+        data={sorted}
+        className="h-full"
+        initialTopMostItemIndex={sorted.length - 1}
+        followOutput="smooth"
+        atBottomStateChange={handleAtBottomChange}
+        startReached={handleStartReached}
+        overscan={200}
+        increaseViewportBy={{ top: 400, bottom: 200 }}
+        itemContent={(index, msg) => {
+          const prevMsg = index > 0 ? sorted[index - 1] : undefined;
           const isGroupStart = !isSameGroup(prevMsg, msg);
           const showDateSep = needsDateSeparator(prevMsg, msg);
 
           return (
-            <div key={msg.id}>
-              {showDateSep && (
-                <div className="my-4 flex items-center gap-3">
-                  <div className="flex-1 border-t border-zinc-800" />
-                  <span className="text-[11px] font-medium text-zinc-500">{formatDate(msg.createdAt)}</span>
-                  <div className="flex-1 border-t border-zinc-800" />
-                </div>
-              )}
-              <MessageItem
-                msg={msg} isGroupStart={isGroupStart} currentUserId={currentUserId} currentUserRole={currentUserRole}
-                onEdit={onEdit} onDelete={onDelete} onOpenThread={onOpenThread} onSendDM={onSendDM} onMention={onMention} onReply={onReply}
-              />
-            </div>
+            <MessageItem
+              msg={msg}
+              isGroupStart={isGroupStart}
+              showDateSep={showDateSep}
+              currentUserId={currentUserId}
+              currentUserRole={currentUserRole}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              onOpenThread={onOpenThread}
+              onSendDM={onSendDM}
+              onMention={onMention}
+              onReply={onReply}
+            />
           );
-        })}
-        <div ref={bottomRef} />
-      </div>
+        }}
+      />
 
       {showScrollBtn && (
-        <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-orange-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-orange-500">
+        <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-orange-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-orange-500">
           새 메시지 ↓
         </button>
       )}
