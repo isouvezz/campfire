@@ -58,6 +58,9 @@ async function start(): Promise<void> {
     // eslint-disable-next-line no-console
     console.log(`[socket] connected: ${authedSocket.user.name} (${authedSocket.user.id})`);
 
+    // 사용자별 룸에 join (1:1 알림용 — 채널 초대, 채널 생성 등)
+    authedSocket.join(`user:${authedSocket.user.id}`);
+
     registerChatHandlers(io, authedSocket);
     registerPresenceHandlers(io, authedSocket);
     registerVideoHandlers(io, authedSocket);

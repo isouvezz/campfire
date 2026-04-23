@@ -192,6 +192,24 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     return () => window.removeEventListener('thread-reply-request', handleThreadRequest);
   }, []);
 
+  // 비공개 채널 멤버 추가 → 소켓으로 초대 알림
+  useEffect(() => {
+    function handleMemberAdded(e: Event) {
+      const detail = (e as CustomEvent).detail as { classId: string; channelId: string; userId: string; channelName: string };
+      const s = socketRef.current;
+      if (s?.connected) {
+        s.emit('channel:member:added', {
+          classId: detail.classId,
+          channelId: detail.channelId,
+          userId: detail.userId,
+          channel: { id: detail.channelId, classId: detail.classId, name: detail.channelName, type: 'TEXT', isPrivate: true, createdAt: new Date().toISOString() },
+        });
+      }
+    }
+    window.addEventListener('channel-member-added', handleMemberAdded);
+    return () => window.removeEventListener('channel-member-added', handleMemberAdded);
+  }, []);
+
   // Pin toggle → 소켓으로 알림
   useEffect(() => {
     function handlePinToggle(e: Event) {

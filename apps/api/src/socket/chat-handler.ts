@@ -274,29 +274,37 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     });
   });
 
-  // 채널 생성/삭제 알림 — 같은 클래스의 다른 채널 룸에만 브로드캐스트
-  // (해당 클래스에 등록된 사용자는 이미 그 클래스의 채널 룸에 join되어 있음)
+  // 채널 생성/삭제 알림 — 같은 클래스의 등록 사용자에게만 전송
   socket.on('channel:created', async (data: { classId: string; channel: unknown }) => {
     if (!data?.classId) return;
-    const channels = await prisma.channel.findMany({
+    // 같은 클래스 등록 사용자 조회 → 각 사용자의 소켓에 emit
+    const enrollments = await prisma.enrollment.findMany({
       where: { classId: data.classId },
-      select: { id: true },
-      take: 50,
+      select: { userId: true },
     });
-    for (const ch of channels) {
-      socket.to(`channel:${ch.id}`).emit('channel:created', data);
+    for (const e of enrollments) {
+      if (e.userId !== socket.user.id) {
+        io.to(`user:${e.userId}`).emit('channel:created', data);
+      }
     }
   });
 
   socket.on('channel:deleted', async (data: { classId: string; channelId: string }) => {
     if (!data?.classId || !data?.channelId) return;
-    const channels = await prisma.channel.findMany({
+    const enrollments = await prisma.enrollment.findMany({
       where: { classId: data.classId },
-      select: { id: true },
-      take: 50,
+      select: { userId: true },
     });
-    for (const ch of channels) {
-      socket.to(`channel:${ch.id}`).emit('channel:deleted', data);
+    for (const e of enrollments) {
+      if (e.userId !== socket.user.id) {
+        io.to(`user:${e.userId}`).emit('channel:deleted', data);
+      }
     }
+  });
+
+  // 비공개 채널 멤버 초대 알림 — 초대된 사용자에게 채널 목록 갱신 신호
+  socket.on('channel:member:added', (data: { classId: string; channelId: string; userId: string; channel: unknown }) => {
+    if (!data?.userId) return;
+    io.to(`user:${data.userId}`).emit('channel:created', { classId: data.classId, channel: data.channel });
   });
 }

@@ -86,6 +86,10 @@ export function ChannelMembersModal({ isOpen, channelId, channelName, classId, c
       await loadMembers();
       setSearchQuery('');
       setSearchResults([]);
+      // 초대된 사용자에게 소켓 알림
+      window.dispatchEvent(new CustomEvent('channel-member-added', {
+        detail: { classId, channelId, userId, channelName },
+      }));
     }
   }
 
