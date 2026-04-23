@@ -7,11 +7,9 @@ const BASE = 'http://localhost:3000';
 describe('Messages API', () => {
   let headers: Record<string, string>;
   let channelId: string;
-  let userId: string;
 
   beforeAll(async () => {
     const user = await createTestUser({ email: 'msg-test@test.com', name: 'MsgTest', password: 'test1234' });
-    userId = user.id;
     const cls = await createTestClass('MsgTestClass');
     await enrollUser(user.id, cls.id, 'STUDENT');
     headers = await authHeaders(user);
