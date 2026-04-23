@@ -103,7 +103,9 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     let html = '';
     const decoder = new TextDecoder();
     let done = false;
+    const readStart = Date.now();
     while (!done && html.length < 50000) {
+      if (Date.now() - readStart > 5000) { reader.cancel().catch(() => {}); break; } // 읽기 타임아웃
       const chunk = await reader.read();
       done = chunk.done;
       if (chunk.value) html += decoder.decode(chunk.value, { stream: true });

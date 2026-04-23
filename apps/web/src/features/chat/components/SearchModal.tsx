@@ -28,6 +28,8 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const abortRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
     if (isOpen) {
       inputRef.current?.focus();
@@ -37,6 +39,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
     }
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      abortRef.current?.abort();
     };
   }, [isOpen]);
 
@@ -45,13 +48,22 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
       setResults([]);
       return;
     }
+    // 이전 검색 취소
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setIsSearching(true);
-    const params = new URLSearchParams({ q });
-    if (channelId) params.set('channelId', channelId);
-    const res = await fetch(`/api/v1/search?${params}`);
-    if (res.ok) {
-      const json = await res.json() as { data: SearchResult[] };
-      setResults(json.data);
+    try {
+      const params = new URLSearchParams({ q });
+      if (channelId) params.set('channelId', channelId);
+      const res = await fetch(`/api/v1/search?${params}`, { signal: controller.signal });
+      if (res.ok) {
+        const json = await res.json() as { data: SearchResult[] };
+        setResults(json.data);
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
     }
     setIsSearching(false);
   }, []);
