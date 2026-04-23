@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { CreateChannelSchema } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -20,8 +19,20 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
   }
 
+  const isAdmin = session.user.role === 'ADMIN';
+  const isInstructor = enrollment.role === 'INSTRUCTOR';
+
   const channels = await prisma.channel.findMany({
-    where: { classId },
+    where: {
+      classId,
+      OR: [
+        { isPrivate: false },
+        // 비공개 채널은 멤버이거나 강사/어드민만 볼 수 있음
+        ...(isAdmin || isInstructor
+          ? [{ isPrivate: true }]
+          : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
+      ],
+    },
     orderBy: { createdAt: 'asc' },
   });
 
@@ -30,6 +41,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     classId: ch.classId,
     name: ch.name,
     type: ch.type,
+    isPrivate: ch.isPrivate,
     createdAt: ch.createdAt.toISOString(),
   }));
 
@@ -52,18 +64,27 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can create channels' } }, { status: 403 });
   }
 
-  const body: unknown = await req.json();
-  const parsed = CreateChannelSchema.safeParse({ ...body as Record<string, unknown>, classId });
+  const body = await req.json() as { name?: string; type?: string; isPrivate?: boolean };
 
-  if (!parsed.success) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid input', details: parsed.error.flatten() } }, { status: 400 });
+  if (!body.name?.trim()) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Channel name required' } }, { status: 400 });
+  }
+
+  const type = body.type ?? 'TEXT';
+  if (!['TEXT', 'VOICE', 'ANNOUNCEMENT'].includes(type)) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid channel type' } }, { status: 400 });
   }
 
   const channel = await prisma.channel.create({
     data: {
-      classId: parsed.data.classId,
-      name: parsed.data.name,
-      type: parsed.data.type,
+      classId,
+      name: body.name.trim(),
+      type: type as 'TEXT' | 'VOICE' | 'ANNOUNCEMENT',
+      isPrivate: body.isPrivate ?? false,
+      // 비공개 채널이면 생성자를 멤버로 자동 추가
+      ...(body.isPrivate ? {
+        members: { create: { userId: session.user.id } },
+      } : {}),
     },
   });
 
@@ -73,6 +94,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       classId: channel.classId,
       name: channel.name,
       type: channel.type,
+      isPrivate: channel.isPrivate,
       createdAt: channel.createdAt.toISOString(),
     },
   }, { status: 201 });

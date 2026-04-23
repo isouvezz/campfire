@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff } from 'lucide-react';
+import { Hash, LogOut, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock } from 'lucide-react';
+import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { useSession, signOut } from 'next-auth/react';
 import { Avatar } from '@/components/ui/Avatar';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
@@ -22,7 +23,7 @@ interface SidebarProps {
   onClassSelect: (classId: string) => void;
   onChannelSelect: (channel: ChannelDto) => void;
   onDmSelect?: (channelId: string, userName: string) => void;
-  onCreateChannel?: (name: string, type: string) => void;
+  onCreateChannel?: (name: string, type: string, isPrivate: boolean) => void;
   onDeleteChannel?: (channelId: string) => void;
   onVoiceJoin?: (channelId: string) => void;
   onVoiceLeave?: () => void;
@@ -62,9 +63,7 @@ export function Sidebar({
   const [dmList, setDmList] = useState<DmConversation[]>([]);
   const [channelsCollapsed, setChannelsCollapsed] = useState(false);
   const [dmCollapsed, setDmCollapsed] = useState(false);
-  const [showCreateChannel, setShowCreateChannel] = useState(false);
-  const [newChannelName, setNewChannelName] = useState('');
-  const [newChannelType, setNewChannelType] = useState('TEXT');
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
 
@@ -151,7 +150,7 @@ export function Sidebar({
               </button>
               {canCreateChannel && (
                 <button
-                  onClick={() => setShowCreateChannel((v) => !v)}
+                  onClick={() => setShowCreateModal(true)}
                   className="text-zinc-500 hover:text-zinc-300"
                   title="채널 만들기"
                 >
@@ -160,48 +159,10 @@ export function Sidebar({
               )}
             </div>
 
-            {/* 채널 생성 폼 */}
-            {showCreateChannel && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const name = newChannelName.trim();
-                  if (name && onCreateChannel) {
-                    onCreateChannel(name, newChannelType);
-                    setNewChannelName('');
-                    setNewChannelType('TEXT');
-                    setShowCreateChannel(false);
-                  }
-                }}
-                className="mx-1 mt-1 mb-2 space-y-1"
-              >
-                <div className="flex gap-1">
-                  <select
-                    value={newChannelType}
-                    onChange={(e) => setNewChannelType(e.target.value)}
-                    className="rounded bg-zinc-800 px-1.5 py-1 text-[11px] text-zinc-300 focus:outline-none"
-                  >
-                    <option value="TEXT">텍스트</option>
-                    <option value="VOICE">음성</option>
-                    <option value="ANNOUNCEMENT">공지</option>
-                  </select>
-                </div>
-                <input
-                  type="text"
-                  value={newChannelName}
-                  onChange={(e) => setNewChannelName(e.target.value)}
-                  placeholder="새 채널 이름"
-                  autoFocus
-                  className="w-full rounded bg-zinc-800 px-2 py-1 text-[12px] text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  onKeyDown={(e) => e.key === 'Escape' && setShowCreateChannel(false)}
-                />
-              </form>
-            )}
-
             {!channelsCollapsed && (
               <ul className="mt-1 space-y-px">
                 {channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE').map((ch) => {
-                  const Icon = ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
+                  const Icon = ch.isPrivate ? Lock : ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
                   const unread = unreadCounts.get(ch.id) ?? 0;
                   const hasUnread = unread > 0 && selectedChannelId !== ch.id;
                   const isActive = selectedChannelId === ch.id;
@@ -377,6 +338,13 @@ export function Sidebar({
         {/* 사용자 영역 */}
         <UserPanel />
       </aside>
+
+      {/* 채널 생성 모달 */}
+      <CreateChannelModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onCreate={(name, type, isPrivate) => onCreateChannel?.(name, type, isPrivate)}
+      />
     </>
   );
 }

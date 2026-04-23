@@ -32,8 +32,19 @@ export const GET = withErrorHandler(async () => {
 
   if (enrollments.length > 0) {
     const firstClassId = enrollments[0]!.classId;
+    const firstEnrollment = enrollments[0]!;
+    const isAdminOrInstructor = session.user.role === 'ADMIN' || firstEnrollment.role === 'INSTRUCTOR';
+
     const channelRows = await prisma.channel.findMany({
-      where: { classId: firstClassId },
+      where: {
+        classId: firstClassId,
+        OR: [
+          { isPrivate: false },
+          ...(isAdminOrInstructor
+            ? [{ isPrivate: true }]
+            : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
+        ],
+      },
       orderBy: { createdAt: 'asc' },
     });
 
@@ -42,6 +53,7 @@ export const GET = withErrorHandler(async () => {
       classId: ch.classId,
       name: ch.name,
       type: ch.type,
+      isPrivate: ch.isPrivate,
       createdAt: ch.createdAt.toISOString(),
     }));
   }

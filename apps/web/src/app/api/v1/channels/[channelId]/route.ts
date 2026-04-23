@@ -39,6 +39,7 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
 
   // 채널 + 관련 데이터 삭제 (cascade)
   await prisma.$transaction([
+    prisma.channelMember.deleteMany({ where: { channelId } }),
     prisma.voiceParticipant.deleteMany({ where: { channelId } }),
     prisma.reaction.deleteMany({ where: { message: { channelId } } }),
     prisma.attachment.deleteMany({ where: { message: { channelId } } }),

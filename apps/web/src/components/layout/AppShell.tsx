@@ -154,14 +154,14 @@ export function AppShell() {
   }, []);
 
   const creatingRef = useRef(false);
-  const handleCreateChannel = useCallback(async (name: string, type: string) => {
+  const handleCreateChannel = useCallback(async (name: string, type: string, isPrivate: boolean = false) => {
     if (!selectedClassId || creatingRef.current) return;
     creatingRef.current = true;
     try {
       const res = await fetch(`/api/v1/classes/${selectedClassId}/channels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, type }),
+        body: JSON.stringify({ name, type, isPrivate }),
       });
       if (res.ok) {
         const json = await res.json() as { data: ChannelDto };

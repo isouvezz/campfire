@@ -50,6 +50,7 @@ model User {
   voiceParticipants VoiceParticipant[]
   attendance       Attendance[]
   auditLogs        AuditLog[]
+  channelMembers   ChannelMember[]
 
   @@map("users")
 }
@@ -88,15 +89,30 @@ model Channel {
   classId   String      @map("class_id")
   name      String
   type      ChannelType @default(TEXT)
+  isPrivate Boolean     @default(false) @map("is_private")
   createdAt DateTime    @default(now()) @map("created_at")
 
   class             Class              @relation(fields: [classId], references: [id])
   messages          Message[]
   readStates        ChannelReadState[]
   voiceParticipants VoiceParticipant[]
+  members           ChannelMember[]
 
   @@index([classId])
   @@map("channels")
+}
+
+model ChannelMember {
+  id        String   @id @default(uuid())
+  channelId String   @map("channel_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([channelId, userId])
+  @@map("channel_members")
 }
 
 model Message {
