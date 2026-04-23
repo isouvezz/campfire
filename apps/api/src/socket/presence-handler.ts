@@ -43,8 +43,11 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
 
     const presence = onlineUsers.get(socket.user.id) ?? { status: 'ONLINE', statusMessage: null, statusEmoji: null };
 
-    if (data.status && ['ONLINE', 'IDLE', 'DND', 'INVISIBLE'].includes(data.status)) {
-      presence.status = data.status;
+    if (data.status) {
+      const upper = data.status.toUpperCase();
+      if (['ONLINE', 'IDLE', 'DND', 'INVISIBLE'].includes(upper)) {
+        presence.status = upper;
+      }
     }
     if (data.statusMessage !== undefined) presence.statusMessage = data.statusMessage;
     if (data.statusEmoji !== undefined) presence.statusEmoji = data.statusEmoji;

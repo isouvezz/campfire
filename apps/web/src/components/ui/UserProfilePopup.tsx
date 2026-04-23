@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { MessageSquare, AtSign, Settings } from 'lucide-react';
-import { Avatar } from './Avatar';
+import { AvatarWithStatus, getStatusLabel } from './AvatarWithStatus';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
 import { getAvatarColor } from '@/lib/avatar-color';
 
@@ -98,13 +98,8 @@ export function UserProfilePopup({
         {/* 아바타 + 상태 점 */}
         <div className="relative px-4">
           <div className="absolute -top-7">
-            <div className="relative rounded-full border-[3px] border-zinc-900">
-              <Avatar userId={userId} name={userName} size="lg" />
-              {(() => {
-                const st = userStatus ?? 'offline';
-                const c = st === 'online' ? 'bg-green-500' : st === 'idle' ? 'bg-yellow-500' : st === 'dnd' ? 'bg-red-500' : 'bg-zinc-500';
-                return <div className={`absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[3px] border-zinc-900 ${c}`} />;
-              })()}
+            <div className="rounded-full border-[3px] border-zinc-900">
+              <AvatarWithStatus userId={userId} name={userName} status={userStatus} size="lg" />
             </div>
           </div>
         </div>
@@ -121,7 +116,7 @@ export function UserProfilePopup({
           </div>
 
           <p className="mt-1 text-xs text-zinc-500">
-            {userStatus === 'online' ? '온라인' : userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : '오프라인'}
+            {getStatusLabel(userStatus)}
             {isSelf && ' · 내 프로필'}
           </p>
 

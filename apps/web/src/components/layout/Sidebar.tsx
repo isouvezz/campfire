@@ -412,7 +412,7 @@ function UserPanel() {
       body: JSON.stringify({ status }),
     }).catch(() => {});
     // 소켓으로 실시간 전파
-    window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: s } }));
+    window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: status.toUpperCase() } }));
   }
 
   function handleCustomStatus(message: string | null, emoji: string | null, expiresAt: string | null) {
