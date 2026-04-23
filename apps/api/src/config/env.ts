@@ -18,7 +18,7 @@ function optional(key: string, fallback: string): string {
 export const config = {
   port: parseInt(optional('API_PORT', '3001'), 10),
   cors: {
-    origin: optional('CORS_ORIGIN', 'http://localhost:3000'),
+    origin: optional('CORS_ORIGIN', 'http://localhost:3000').split(',').map((s) => s.trim()),
   },
   database: {
     url: required('DATABASE_URL'),
