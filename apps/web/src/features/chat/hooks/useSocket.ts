@@ -75,11 +75,13 @@ export function useSocket(): UseSocketResult {
 
     function handleJoinChannels(e: Event) {
       const channelIds = (e as CustomEvent).detail as string[];
-      for (const id of channelIds) {
-        if (!joinedChannelsRef.current.has(id)) {
-          socket!.emit('chat:channel:join', id);
-          joinedChannelsRef.current.add(id);
-        }
+      const newIds = channelIds.filter((id) => !joinedChannelsRef.current.has(id));
+      if (newIds.length === 0) return;
+
+      // 배치 join — 1회 소켓 이벤트로 여러 채널 join (서버 DB 3쿼리로 완료)
+      socket!.emit('chat:channels:join-batch', newIds);
+      for (const id of newIds) {
+        joinedChannelsRef.current.add(id);
       }
     }
 

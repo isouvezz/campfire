@@ -37,6 +37,52 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     socket.join(`channel:${channelId}`);
   });
 
+  // 배치 채널 입장 — 여러 채널을 한 번에 join (초기 로딩 최적화)
+  socket.on('chat:channels:join-batch', async (channelIds: string[]) => {
+    if (!Array.isArray(channelIds) || channelIds.length === 0) return;
+
+    // 한 번의 쿼리로 모든 채널 정보 조회
+    const channels = await prisma.channel.findMany({
+      where: { id: { in: channelIds.slice(0, 100) } },
+      select: { id: true, classId: true, type: true, name: true, isPrivate: true },
+    });
+
+    // 유저의 전체 enrollment 조회 (1회)
+    const enrollments = await prisma.enrollment.findMany({
+      where: { userId: socket.user.id },
+      select: { classId: true, role: true },
+    });
+    const enrollmentMap = new Map(enrollments.map((e) => [e.classId, e.role]));
+
+    // 비공개 채널 멤버십 조회 (1회)
+    const privateChannelIds = channels.filter((ch) => ch.isPrivate).map((ch) => ch.id);
+    const memberships = privateChannelIds.length > 0
+      ? await prisma.channelMember.findMany({
+          where: { userId: socket.user.id, channelId: { in: privateChannelIds } },
+          select: { channelId: true },
+        })
+      : [];
+    const memberSet = new Set(memberships.map((m) => m.channelId));
+
+    for (const ch of channels) {
+      if (ch.type === 'DM') {
+        if (ch.name.includes(socket.user.id)) {
+          socket.join(`channel:${ch.id}`);
+        }
+        continue;
+      }
+
+      const role = enrollmentMap.get(ch.classId);
+      if (!role) continue;
+
+      if (ch.isPrivate && role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN') {
+        if (!memberSet.has(ch.id)) continue;
+      }
+
+      socket.join(`channel:${ch.id}`);
+    }
+  });
+
   // 채널 퇴장
   socket.on('chat:channel:leave', (channelId: string) => {
     socket.leave(`channel:${channelId}`);
