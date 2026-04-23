@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Socket } from 'socket.io-client';
 
 interface VoiceConnection {
   token: string;
@@ -14,7 +15,7 @@ interface Participant {
   userName: string;
 }
 
-export function useVoiceChannel() {
+export function useVoiceChannel(socket?: Socket | null) {
   const [connection, setConnection] = useState<VoiceConnection | null>(null);
   const [activeChannelId, _setActiveChannelId] = useState<string | null>(null);
   const [participants, setParticipants] = useState<Map<string, Participant[]>>(new Map());
@@ -146,6 +147,18 @@ export function useVoiceChannel() {
     return () => clearInterval(interval);
   }, [pollingIds, fetchParticipants]);
 
+  // 소켓으로 타인의 join/leave를 즉시 감지 → 폴링 대기 없이 갱신
+  useEffect(() => {
+    if (!socket) return;
+
+    function handleParticipantChanged() {
+      fetchParticipants();
+    }
+
+    socket.on('voice:participant:changed', handleParticipantChanged);
+    return () => { socket.off('voice:participant:changed', handleParticipantChanged); };
+  }, [socket, fetchParticipants]);
+
   const startPolling = useCallback((channelIds: string[]) => {
     voiceChannelIdsRef.current = channelIds;
     setPollingIds(channelIds);
@@ -178,6 +191,7 @@ export function useVoiceChannel() {
       const prevChannelId = activeChannelIdRef.current;
       if (prevChannelId) {
         await fetch(`/api/v1/voice/${prevChannelId}/leave`, { method: 'POST' }).catch(() => {});
+        socket?.emit('voice:participant:left', prevChannelId);
       }
 
       const json = await res.json() as { data: VoiceConnection };
@@ -186,8 +200,9 @@ export function useVoiceChannel() {
       setConnection(json.data);
       setActiveChannelId(channelId);
 
-      // join 후 참여자 목록 갱신
-      setTimeout(() => { if (mountedRef.current) fetchParticipants(); }, 500);
+      // 소켓으로 타 사용자에게 알림 + 즉시 갱신
+      socket?.emit('voice:participant:joined', channelId);
+      setTimeout(() => { if (mountedRef.current) fetchParticipants(); }, 300);
     } catch {
       setJoinError('네트워크 오류');
     } finally {
@@ -204,14 +219,15 @@ export function useVoiceChannel() {
     try {
       if (chId) {
         await fetch(`/api/v1/voice/${chId}/leave`, { method: 'POST' });
+        socket?.emit('voice:participant:left', chId);
       }
     } catch {
       // leave failure is non-critical
     }
 
     // leave 후 참여자 목록 갱신
-    setTimeout(() => { if (mountedRef.current) fetchParticipants(); }, 500);
-  }, [fetchParticipants, setActiveChannelId]);
+    setTimeout(() => { if (mountedRef.current) fetchParticipants(); }, 300);
+  }, [fetchParticipants, setActiveChannelId, socket]);
 
   return {
     connection,

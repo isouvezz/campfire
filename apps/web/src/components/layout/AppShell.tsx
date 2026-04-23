@@ -30,7 +30,7 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline } = usePresence(socket);
-  const voice = useVoiceChannel();
+  const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
