@@ -1,9 +1,7 @@
 'use client';
 
 import { VideoRoom } from './VideoRoom';
-import { BreakoutPanel } from './BreakoutPanel';
 import { BreakoutRoomView } from './BreakoutRoomView';
-import { RecordingControl } from './RecordingControl';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
 import { Video } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
@@ -26,8 +24,10 @@ export function VideoPanel({
   classId, connection, isConnecting, error, isActiveTab, socket,
   currentUserId, currentClassRole, onConnect, onDisconnect, onSwitchToVideoTab,
 }: VideoPanelProps) {
+  // 브레이크아웃 룸은 음성 채널로 대체 — UI 숨김 (코드는 보존)
   const breakout = useBreakoutRooms(socket, classId, currentUserId);
   const isInstructor = currentClassRole === 'INSTRUCTOR';
+  const showBreakout = false; // 비활성화 — 음성 채널로 대체
 
   if (!classId) {
     if (!isActiveTab) return null;
@@ -38,8 +38,8 @@ export function VideoPanel({
     );
   }
 
-  // 브레이크아웃 룸에 참여 중인 학생 → BreakoutRoomView
-  if (breakout.isActive && breakout.connection && breakout.myRoomId) {
+  // 브레이크아웃 룸에 참여 중인 학생 → BreakoutRoomView (숨김)
+  if (showBreakout && breakout.isActive && breakout.connection && breakout.myRoomId) {
     const myRoom = breakout.rooms.find((r) => r.id === breakout.myRoomId);
     return (
       <BreakoutRoomView
@@ -54,8 +54,8 @@ export function VideoPanel({
     );
   }
 
-  // 브레이크아웃 활성 + self-select 모드 + 학생이 아직 룸 선택 안 함
-  if (breakout.isActive && breakout.mode === 'self-select' && !breakout.myRoomId && !isInstructor) {
+  // 브레이크아웃 활성 + self-select 모드 + 학생이 아직 룸 선택 안 함 (숨김)
+  if (showBreakout && breakout.isActive && breakout.mode === 'self-select' && !breakout.myRoomId && !isInstructor) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-8">
         <h2 className="text-lg font-semibold text-white">브레이크아웃 룸에 참여하세요</h2>
@@ -93,18 +93,7 @@ export function VideoPanel({
             onToggleMode={onSwitchToVideoTab}
           />
         </div>
-        {isActiveTab && isInstructor && (
-          <div className="hidden w-72 overflow-y-auto border-l border-zinc-800 bg-zinc-900 p-3 space-y-3 md:block">
-            <RecordingControl classId={classId} roomName={connection.roomName} />
-            <BreakoutPanel
-              state={breakout}
-              onCreateBreakout={breakout.createBreakout}
-              onCloseBreakout={breakout.closeBreakout}
-              onBroadcast={breakout.broadcast}
-              onClearHelp={breakout.clearHelp}
-            />
-          </div>
-        )}
+        {/* 녹화는 음성채널 하단바로 이동, 브레이크아웃은 숨김 */}
       </div>
     );
   }
