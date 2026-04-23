@@ -17,13 +17,14 @@ interface ChatPanelProps {
   channelId: string | null;
   channelName: string | null;
   classId: string | null;
+  classRole?: string;
   isPrivateChannel?: boolean;
   socket: Socket | null;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   onNavigateDm?: (targetUserId: string) => void;
 }
 
-export function ChatPanel({ channelId, channelName, classId, isPrivateChannel, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, classId, classRole, isPrivateChannel, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
   const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
   const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser);
@@ -184,7 +185,7 @@ export function ChatPanel({ channelId, channelName, classId, isPrivateChannel, s
           channelId={channelId}
           channelName={channelName ?? ''}
           classId={classId}
-          canManage={userRole === 'ADMIN' || userRole === 'INSTRUCTOR'}
+          canManage={session?.user?.role === 'ADMIN' || classRole === 'INSTRUCTOR'}
           onClose={() => setIsMemberModalOpen(false)}
         />
       )}

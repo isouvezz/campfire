@@ -285,6 +285,7 @@ export function AppShell() {
               channelId={selectedChannel?.id ?? null}
               channelName={selectedChannelName}
               classId={selectedClassId}
+              classRole={currentClassRole}
               isPrivateChannel={selectedChannel?.isPrivate ?? false}
               socket={socket}
               onMarkAsRead={markAsRead}
