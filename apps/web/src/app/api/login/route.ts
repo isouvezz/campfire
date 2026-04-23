@@ -4,8 +4,39 @@ import { prisma } from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { encode } from 'next-auth/jwt';
 
+// 로그인 시도 제한 (IP 기반, 메모리)
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_ATTEMPTS = 5;
+const WINDOW_MS = 60 * 1000; // 1분
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = loginAttempts.get(ip);
+
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+    return true;
+  }
+
+  if (entry.count >= MAX_ATTEMPTS) {
+    return false;
+  }
+
+  entry.count++;
+  return true;
+}
+
 export async function POST(req: Request) {
   try {
+    // IP 기반 rate limit
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { error: { code: 'RATE_LIMITED', message: '로그인 시도가 너무 많습니다. 1분 후 다시 시도하세요.' } },
+        { status: 429 },
+      );
+    }
+
     const { email, password } = (await req.json()) as { email: string; password: string };
 
     if (!email || !password) {
@@ -43,9 +74,12 @@ export async function POST(req: Request) {
       maxAge: 30 * 24 * 60 * 60,
     });
 
-    // 감�� 로그
+    // 감사 로그
     const { logAudit } = await import('@/lib/audit');
     await logAudit({ userId: user.id, action: 'LOGIN', target: user.email });
+
+    // 성공 시 rate limit 카운트 리셋
+    loginAttempts.delete(ip);
 
     return NextResponse.json({ ok: true });
   } catch (err) {
