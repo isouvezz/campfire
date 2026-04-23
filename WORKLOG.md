@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-04-23 (Session 4 — Features + Hardening)
+
+### Completed
+- **브레이크아웃 룸**: 인메모리 세션, 강사 배정/학생 자유선택 모드, 타이머, 도움 요청, 전체 공지
+- **LiveKit 녹화**: Egress API 연동, 강사 사이드바 녹화 시작/중지
+- **보이스 전체화면**: PiP → 전체화면 전환, 화상 탭 = 전체 강의실 역할 정리
+- **모바일 웹 대응**: 롱프레스 메시지 메뉴, 패널 반응형, 터치 DnD
+- **사용자 상태 시스템**: ONLINE/IDLE/DND/INVISIBLE enum, 커스텀 상태 메시지+이모지+만료, UserStatusPopup (디스코드형), 소켓 실시간 전파, presence:initial (초기 온라인 목록), AvatarWithStatus 통합 컴포넌트
+- **멤버 패널**: 역할별 그룹핑, 온라인 상태 표시, 프로필 팝업, 역할 변경/퇴장 (강사)
+- **프로덕션 강화**: rate limiting, 로그인 시도 제한, 헬스체크(DB), Docker 빌드, Prisma migrate, 28개 API 테스트
+- **메타버스 제거**: 15개 파일에서 모든 참조 삭제, TabBar 정리
+- **EMFILE 대응**: WATCHPACK_POLLING + webpack watchOptions
+- **소켓 최적화 회귀 수정**: pendingJoinRef 대기열, 채널 생성/삭제/초대 시 룸 join, stale closure 4건
+
+### Code Stats
+- typecheck + lint + test: 11/11 pass (28 tests)
+- API regression: 5/5 OK
+
+---
+
 ## 2026-04-23 (Session 3 — User Testing + Features + Performance)
 
 ### Completed
