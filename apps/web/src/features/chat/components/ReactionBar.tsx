@@ -5,11 +5,17 @@ import type { ReactionGroup } from '@campfire/shared';
 
 interface ReactionBarProps {
   messageId: string;
+  initialReactions?: ReactionGroup[];
 }
 
-export function ReactionBar({ messageId }: ReactionBarProps) {
-  const [reactions, setReactions] = useState<ReactionGroup[]>([]);
+export function ReactionBar({ messageId, initialReactions }: ReactionBarProps) {
+  const [reactions, setReactions] = useState<ReactionGroup[]>(initialReactions ?? []);
   const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // initialReactions이 바뀌면 (메시지 재로드 시) 반영
+  useEffect(() => {
+    if (initialReactions) setReactions(initialReactions);
+  }, [initialReactions]);
 
   const fetchReactions = useCallback(async () => {
     try {
@@ -21,14 +27,7 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
     } catch { /* ignore */ }
   }, [messageId]);
 
-  useEffect(() => {
-    fetchReactions();
-    return () => {
-      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
-    };
-  }, [fetchReactions]);
-
-  // 소켓 이벤트 수신 (window custom event) → 즉시 갱신
+  // 소켓 이벤트 수신 → 서버에서 최신 데이터 가져옴
   useEffect(() => {
     function handleUpdate(e: Event) {
       const detail = (e as CustomEvent).detail as { messageId: string };
@@ -37,11 +36,13 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
       }
     }
     window.addEventListener('reaction-updated', handleUpdate);
-    return () => window.removeEventListener('reaction-updated', handleUpdate);
+    return () => {
+      window.removeEventListener('reaction-updated', handleUpdate);
+      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+    };
   }, [messageId, fetchReactions]);
 
   function toggleReaction(emoji: string) {
-    // 낙관적 업데이트
     setReactions((prev) => {
       const existing = prev.find((r) => r.emoji === emoji);
       if (existing) {
@@ -51,11 +52,9 @@ export function ReactionBar({ messageId }: ReactionBarProps) {
             : { ...r, count: r.count + 1, reacted: true }))
           .filter((r) => r.count > 0);
       }
-      // 새 이모지 추가
       return [...prev, { emoji, count: 1, users: [], reacted: true }];
     });
 
-    // 소켓으로 토글 요청 (window event → useMessages가 소켓 emit)
     window.dispatchEvent(new CustomEvent('reaction-toggle-request', {
       detail: { messageId, emoji },
     }));

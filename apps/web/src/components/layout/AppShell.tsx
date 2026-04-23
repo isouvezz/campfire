@@ -126,7 +126,22 @@ export function AppShell() {
 
           const voiceIds = chs.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
           if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
+
+          // 소켓에 채널 룸 join 요청 (autoJoinChannels 대체)
+          const allChannelIds = chs.map((c: ChannelDto) => c.id);
+          window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: allChannelIds }));
         }
+
+        // DM 채널도 join
+        fetch('/api/v1/dm')
+          .then((r) => r.ok ? r.json() : null)
+          .then((json) => {
+            if (json?.data) {
+              const dmIds = (json.data as { channelId: string }[]).map((d) => d.channelId);
+              window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: dmIds }));
+            }
+          })
+          .catch(() => {});
       })
       .catch(() => { toast('초기 데이터 로드 실패', 'error'); })
       .finally(() => setIsLoadingData(false));
@@ -159,6 +174,10 @@ export function AppShell() {
         }
         const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
         if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
+
+        // 새 클래스의 채널들도 소켓 join
+        const channelIds = json.data.map((c: ChannelDto) => c.id);
+        window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: channelIds }));
       })
       .catch(() => { toast('채널 목록 로드 실패', 'error'); });
   }, [selectedClassId]);

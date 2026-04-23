@@ -53,6 +53,7 @@ export interface MessageDto {
   updatedAt: string;
   replyCount?: number;
   attachments?: AttachmentDto[];
+  reactions?: ReactionGroup[];
 }
 
 export interface ClassDto {

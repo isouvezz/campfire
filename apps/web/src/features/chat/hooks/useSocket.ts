@@ -14,6 +14,7 @@ export function useSocket(): UseSocketResult {
   const [isConnected, setIsConnected] = useState(false);
   const [socket, setSocket] = useState<Socket | null>(null);
   const socketRef = useRef<Socket | null>(null);
+  const joinedChannelsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -26,7 +27,6 @@ export function useSocket(): UseSocketResult {
       .then((json: { token: string }) => {
         if (cancelled) return;
 
-        // 이미 연결된 소켓이 있으면 재사용
         if (socketRef.current?.connected) {
           setSocket(socketRef.current);
           setIsConnected(true);
@@ -43,7 +43,10 @@ export function useSocket(): UseSocketResult {
         s.on('connect', () => {
           if (cancelled) return;
           setIsConnected(true);
-          autoJoinChannels(s);
+          // reconnect 시 이전에 join했던 채널 재가입
+          for (const chId of joinedChannelsRef.current) {
+            s.emit('chat:channel:join', chId);
+          }
         });
 
         s.on('disconnect', () => {
@@ -64,36 +67,25 @@ export function useSocket(): UseSocketResult {
         setIsConnected(false);
       }
     };
-  }, []); // 마운트 시 1회
+  }, []);
 
-  return { socket, isConnected };
-}
+  // 외부에서 호출: 채널 목록이 로드되면 소켓 룸 join
+  useEffect(() => {
+    if (!socket) return;
 
-async function autoJoinChannels(s: Socket) {
-  try {
-    // 클래스 채널
-    const classesRes = await fetch('/api/v1/classes');
-    if (classesRes.ok) {
-      const classesJson = await classesRes.json() as { data: { classId: string }[] };
-      for (const cls of classesJson.data) {
-        const chRes = await fetch(`/api/v1/classes/${cls.classId}/channels`);
-        if (!chRes.ok) continue;
-        const chJson = await chRes.json() as { data: { id: string }[] };
-        for (const ch of chJson.data) {
-          s.emit('chat:channel:join', ch.id);
+    function handleJoinChannels(e: Event) {
+      const channelIds = (e as CustomEvent).detail as string[];
+      for (const id of channelIds) {
+        if (!joinedChannelsRef.current.has(id)) {
+          socket!.emit('chat:channel:join', id);
+          joinedChannelsRef.current.add(id);
         }
       }
     }
 
-    // DM 채널
-    const dmRes = await fetch('/api/v1/dm');
-    if (dmRes.ok) {
-      const dmJson = await dmRes.json() as { data: { channelId: string }[] };
-      for (const dm of dmJson.data) {
-        s.emit('chat:channel:join', dm.channelId);
-      }
-    }
-  } catch {
-    // 자동 join 실패는 무시 (메인 기능 방해하지 않음)
-  }
+    window.addEventListener('socket-join-channels', handleJoinChannels);
+    return () => window.removeEventListener('socket-join-channels', handleJoinChannels);
+  }, [socket]);
+
+  return { socket, isConnected };
 }

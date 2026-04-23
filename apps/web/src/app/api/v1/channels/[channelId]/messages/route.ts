@@ -50,6 +50,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     include: {
       user: { select: { id: true, name: true, globalRole: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+      reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
       _count: { select: { replies: { where: { deletedAt: null } } } },
     },
   });
@@ -57,18 +58,34 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   const hasMore = messages.length > limit;
   const items = hasMore ? messages.slice(0, limit) : messages;
 
-  const data = items.map((m) => ({
-    id: m.id,
-    channelId: m.channelId,
-    userId: m.user.id,
-    userName: m.user.name,
-    isBot: m.user.globalRole === 'BOT',
-    content: m.content,
-    createdAt: m.createdAt.toISOString(),
-    updatedAt: m.updatedAt.toISOString(),
-    replyCount: m._count.replies,
-    attachments: m.attachments,
-  }));
+  const data = items.map((m) => {
+    // 반응 집계
+    const reactionMap = new Map<string, { count: number; users: string[]; reacted: boolean }>();
+    for (const r of m.reactions) {
+      const entry = reactionMap.get(r.emoji) ?? { count: 0, users: [], reacted: false };
+      entry.count++;
+      entry.users.push(r.user.name);
+      if (r.userId === session.user.id) entry.reacted = true;
+      reactionMap.set(r.emoji, entry);
+    }
+    const reactions = Array.from(reactionMap.entries()).map(([emoji, info]) => ({
+      emoji, count: info.count, users: info.users, reacted: info.reacted,
+    }));
+
+    return {
+      id: m.id,
+      channelId: m.channelId,
+      userId: m.user.id,
+      userName: m.user.name,
+      isBot: m.user.globalRole === 'BOT',
+      content: m.content,
+      createdAt: m.createdAt.toISOString(),
+      updatedAt: m.updatedAt.toISOString(),
+      replyCount: m._count.replies,
+      attachments: m.attachments,
+      reactions,
+    };
+  });
 
   return NextResponse.json({
     data,

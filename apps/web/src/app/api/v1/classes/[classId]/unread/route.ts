@@ -41,27 +41,21 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const readStates = await prisma.channelReadState.findMany({
     where: { userId: session.user.id, channelId: { in: channelIds } },
+    select: { channelId: true, lastReadAt: true },
   });
 
-  const readMap = new Map(readStates.map((rs) => [rs.channelId, rs.lastReadMessageId]));
+  const readMap = new Map(readStates.map((rs) => [rs.channelId, rs.lastReadAt]));
 
+  // 채널별 안읽음 수를 병렬로 1회 쿼리씩 (N+1 제거 — lastReadAt 직접 사용)
   const unreadCounts = await Promise.all(
     channelIds.map(async (channelId) => {
-      const lastReadId = readMap.get(channelId);
+      const lastReadAt = readMap.get(channelId);
       let count: number;
 
-      if (lastReadId) {
-        const lastReadMsg = await prisma.message.findUnique({
-          where: { id: lastReadId },
-          select: { createdAt: true },
+      if (lastReadAt) {
+        count = await prisma.message.count({
+          where: { channelId, deletedAt: null, createdAt: { gt: lastReadAt } },
         });
-        if (lastReadMsg) {
-          count = await prisma.message.count({
-            where: { channelId, deletedAt: null, createdAt: { gt: lastReadMsg.createdAt } },
-          });
-        } else {
-          count = await prisma.message.count({ where: { channelId, deletedAt: null } });
-        }
       } else {
         count = await prisma.message.count({ where: { channelId, deletedAt: null } });
       }

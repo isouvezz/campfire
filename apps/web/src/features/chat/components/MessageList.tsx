@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
@@ -42,12 +42,14 @@ function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
   return Math.abs(diff) < 5 * 60 * 1000;
 }
 
+const noop = () => {};
+
 function needsDateSeparator(prev: MessageDto | undefined, curr: MessageDto): boolean {
   if (!prev) return true;
   return formatDate(prev.createdAt) !== formatDate(curr.createdAt);
 }
 
-function MessageItem({
+const MessageItem = memo(function MessageItem({
   msg,
   isGroupStart,
   showDateSep,
@@ -100,8 +102,6 @@ function MessageItem({
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleEditSubmit(); }
     if (e.key === 'Escape') { setEditContent(msg.content); setIsEditing(false); }
   }
-
-  const noop = () => {};
 
   return (
     <>
@@ -196,7 +196,7 @@ function MessageItem({
               <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
             )}
 
-            {!isOptimistic && <ReactionBar messageId={msg.id} />}
+            {!isOptimistic && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} />}
 
             {(msg.replyCount ?? 0) > 0 && (
               <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-blue-400 hover:underline">
@@ -208,7 +208,7 @@ function MessageItem({
       </div>
     </>
   );
-}
+});
 
 function MessageSkeleton() {
   return (
