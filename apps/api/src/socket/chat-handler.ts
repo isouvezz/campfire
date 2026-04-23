@@ -262,7 +262,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   // 핀 변경 알림 (클라이언트가 REST 성공 후 emit)
   socket.on('chat:pin:changed', (channelId: string) => {
     if (!channelId || typeof channelId !== 'string') return;
-    socket.to(`channel:${channelId}`).emit('chat:pin:changed', { channelId });
+    io.to(`channel:${channelId}`).emit('chat:pin:changed', { channelId });
   });
 
   // 스레드 답글 알림 (클라이언트가 REST 성공 후 emit)

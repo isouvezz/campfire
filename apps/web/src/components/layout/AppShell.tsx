@@ -211,6 +211,14 @@ export function AppShell() {
   }, [selectedClassId, handleChannelSelect, toast]);
 
   const handleDeleteChannel = useCallback(async (channelId: string) => {
+    // 삭제 전에 classId 캡처 (channels에서 조회)
+    let deletedClassId: string | undefined;
+    setChannels((prev) => {
+      const ch = prev.find((c) => c.id === channelId);
+      deletedClassId = ch?.classId;
+      return prev;
+    });
+
     const res = await fetch(`/api/v1/channels/${channelId}`, { method: 'DELETE' });
     if (res.ok) {
       setChannels((prev) => prev.filter((ch) => ch.id !== channelId));
@@ -219,7 +227,9 @@ export function AppShell() {
         setSelectedChannelName(null);
       }
       toast('채널이 삭제되었습니다', 'success');
-      socketRef.current?.emit('channel:deleted', { classId: selectedClassId, channelId });
+      if (deletedClassId) {
+        socketRef.current?.emit('channel:deleted', { classId: deletedClassId, channelId });
+      }
     } else {
       const err = await res.json() as { error?: { message?: string } };
       toast(err.error?.message ?? '채널 삭제 실패', 'error');
