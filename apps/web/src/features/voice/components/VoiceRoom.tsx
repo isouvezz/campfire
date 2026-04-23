@@ -6,13 +6,12 @@ import {
   GridLayout,
   ParticipantTile,
   RoomAudioRenderer,
-  MediaDeviceMenu,
   useTracks,
   useParticipants,
   useLocalParticipant,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square, ChevronDown } from 'lucide-react';
 import '@livekit/components-styles';
 
 export interface VoiceParticipantState {
@@ -64,7 +63,66 @@ function ParticipantStateMonitor() {
   return null;
 }
 
-/** 커스텀 컨트롤바 — 디스코드 스타일 */
+/** 장비 선택 드롭다운 */
+function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; participant: ReturnType<typeof useLocalParticipant>['localParticipant'] }) {
+  const [open, setOpen] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    navigator.mediaDevices.enumerateDevices().then((all) => {
+      setDevices(all.filter((d) => d.kind === kind && d.deviceId));
+    });
+  }, [open, kind]);
+
+  async function selectDevice(deviceId: string) {
+    if (kind === 'audioinput') {
+      await participant.setMicrophoneEnabled(true);
+      const pub = participant.getTrackPublication(Track.Source.Microphone);
+      if (pub?.track) await pub.track.setDeviceId(deviceId);
+    } else if (kind === 'videoinput') {
+      await participant.setCameraEnabled(true);
+      const pub = participant.getTrackPublication(Track.Source.Camera);
+      if (pub?.track) await pub.track.setDeviceId(deviceId);
+    }
+    setOpen(false);
+  }
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="rounded-r-full p-2 text-zinc-400 hover:text-white transition-colors"
+      >
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute bottom-full right-0 mb-2 z-50 w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+            <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              {kind === 'audioinput' ? '마이크 선택' : '카메라 선택'}
+            </div>
+            {devices.length === 0 && (
+              <div className="px-3 py-2 text-xs text-zinc-500">장비를 찾을 수 없습니다</div>
+            )}
+            {devices.map((d) => (
+              <button
+                key={d.deviceId}
+                onClick={() => selectDevice(d.deviceId)}
+                className="w-full truncate px-3 py-2 text-left text-xs text-zinc-300 hover:bg-zinc-700"
+              >
+                {d.label || `${kind === 'audioinput' ? '마이크' : '카메라'} ${d.deviceId.slice(0, 8)}`}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 커스텀 컨트롤바 */
 function CustomControlBar({ showRecording, classId }: { showRecording?: boolean; classId?: string }) {
   const { localParticipant } = useLocalParticipant();
   const [isRecording, setIsRecording] = useState(false);
@@ -88,57 +146,43 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
   }
 
   return (
-    <div className="flex items-center justify-center gap-2 border-t border-zinc-800 bg-zinc-900/80 px-4 py-3">
-      {/* 마이크 토글 + 장비 선택 */}
-      <div className="flex items-center">
+    <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-zinc-900/80 px-4 py-2.5">
+      {/* 마이크 */}
+      <div className={`flex items-center rounded-full transition-colors ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
-          className={`flex items-center gap-2 rounded-l-full px-4 py-2 text-sm font-medium transition-colors ${
-            isMicOn
-              ? 'bg-zinc-700 text-white hover:bg-zinc-600'
-              : 'bg-red-600/80 text-white hover:bg-red-500'
-          }`}
+          className="flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium text-white"
         >
-          {isMicOn ? <Mic size={16} /> : <MicOff size={16} />}
+          {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
           <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
         </button>
-        <div className={`relative rounded-r-full border-l border-zinc-600/50 py-2 px-1.5 transition-colors ${
-          isMicOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-red-600/80 hover:bg-red-500'
-        }`}>
-          <MediaDeviceMenu kind="audioinput" />
-        </div>
+        <div className="h-4 w-px bg-zinc-600/40" />
+        <DeviceDropdown kind="audioinput" participant={localParticipant} />
       </div>
 
-      {/* 카메라 토글 + 장비 선택 */}
-      <div className="flex items-center">
+      {/* 카메라 */}
+      <div className={`flex items-center rounded-full transition-colors ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
         <button
           onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
-          className={`flex items-center gap-2 rounded-l-full px-4 py-2 text-sm font-medium transition-colors ${
-            isCamOn
-              ? 'bg-zinc-700 text-white hover:bg-zinc-600'
-              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
-          }`}
+          className={`flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
         >
-          {isCamOn ? <Video size={16} /> : <VideoOff size={16} />}
+          {isCamOn ? <Video size={15} /> : <VideoOff size={15} />}
           <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
-        <div className={`relative rounded-r-full border-l border-zinc-600/50 py-2 px-1.5 transition-colors ${
-          isCamOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-700/50 hover:bg-zinc-600'
-        }`}>
-          <MediaDeviceMenu kind="videoinput" />
-        </div>
+        <div className="h-4 w-px bg-zinc-600/40" />
+        <DeviceDropdown kind="videoinput" participant={localParticipant} />
       </div>
 
       {/* 화면 공유 */}
       <button
         onClick={() => localParticipant.setScreenShareEnabled(!isScreenOn)}
-        className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
             : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
         }`}
       >
-        {isScreenOn ? <MonitorOff size={16} /> : <MonitorUp size={16} />}
+        {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
