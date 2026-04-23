@@ -59,13 +59,19 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
 
+  // markAsRead 디바운스 — 빠른 메시지 수신 시 API 폭격 방지
+  const markAsReadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (channelId && messages.length > 0 && onMarkAsRead) {
       const latest = messages[0];
       if (latest && !latest.id.startsWith('temp-')) {
-        onMarkAsRead(channelId, latest.id);
+        if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current);
+        markAsReadTimerRef.current = setTimeout(() => {
+          onMarkAsRead(channelId, latest.id);
+        }, 500);
       }
     }
+    return () => { if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current); };
   }, [channelId, messages, onMarkAsRead]);
 
   useEffect(() => {

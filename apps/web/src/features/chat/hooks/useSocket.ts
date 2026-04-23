@@ -86,8 +86,10 @@ export function useSocket(): UseSocketResult {
         s.emit('chat:channels:join-batch', newIds);
         for (const id of newIds) joinedChannelsRef.current.add(id);
       } else {
-        // 소켓 미연결 → 대기열에 저장 (연결 시 자동 join)
-        pendingJoinRef.current.push(...newIds);
+        // 소켓 미연결 → 대기열에 저장 (연결 시 자동 join, 중복 제거)
+        for (const id of newIds) {
+          if (!pendingJoinRef.current.includes(id)) pendingJoinRef.current.push(id);
+        }
       }
     }
 
