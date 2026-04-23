@@ -17,6 +17,17 @@ export function usePresence(socket: Socket | null) {
   useEffect(() => {
     if (!socket) return;
 
+    // 초기 연결 시 현재 온라인 사용자 목록 수신
+    function handlePresenceInitial(users: { userId: string; status: string; statusMessage: string | null; statusEmoji: string | null }[]) {
+      setPresenceMap((prev) => {
+        const next = new Map(prev);
+        for (const u of users) {
+          next.set(u.userId, { status: u.status, statusMessage: u.statusMessage, statusEmoji: u.statusEmoji });
+        }
+        return next;
+      });
+    }
+
     function handlePresenceUpdate(payload: { userId: string; status: string; statusMessage?: string | null; statusEmoji?: string | null }) {
       setPresenceMap((prev) => {
         const next = new Map(prev);
@@ -33,8 +44,12 @@ export function usePresence(socket: Socket | null) {
       });
     }
 
+    socket.on('presence:initial', handlePresenceInitial);
     socket.on('presence:update', handlePresenceUpdate);
-    return () => { socket.off('presence:update', handlePresenceUpdate); };
+    return () => {
+      socket.off('presence:initial', handlePresenceInitial);
+      socket.off('presence:update', handlePresenceUpdate);
+    };
   }, [socket]);
 
   const isOnline = useCallback((userId: string): boolean => {

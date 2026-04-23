@@ -12,6 +12,16 @@ interface UserPresence {
 const onlineUsers = new Map<string, UserPresence>();
 
 export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket): void {
+  // 현재 온라인 사용자 목록을 신규 연결자에게 전송
+  const currentPresence: { userId: string; status: string; statusMessage: string | null; statusEmoji: string | null }[] = [];
+  for (const [uid, p] of onlineUsers) {
+    if (p.status === 'INVISIBLE') continue;
+    currentPresence.push({ userId: uid, status: p.status.toLowerCase(), statusMessage: p.statusMessage, statusEmoji: p.statusEmoji });
+  }
+  if (currentPresence.length > 0) {
+    socket.emit('presence:initial', currentPresence);
+  }
+
   // 연결 시 DB에서 상태 로드 + 온라인 마킹
   prisma.user.findUnique({
     where: { id: socket.user.id },
