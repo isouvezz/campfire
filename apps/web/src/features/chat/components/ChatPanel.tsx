@@ -78,11 +78,12 @@ export function ChatPanel({ channelId, channelName, classId, isPrivateChannel, s
   return (
     <div className="flex h-full">
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 채널 헤더 — 데스크톱에서만 (모바일은 AppShell 헤더) */}
-        <div className="hidden items-center justify-between border-b border-zinc-800 px-4 py-2 md:flex">
-          <span className="text-sm font-medium text-zinc-300">
-            {channelName ? `# ${channelName}` : '채널을 선택하세요'}
-          </span>
+        {/* 채널 헤더 */}
+        <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
+          <div className="flex items-center gap-1.5 text-sm font-medium text-zinc-300">
+            {isPrivateChannel && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>}
+            <span>{channelName ? `# ${channelName}` : '채널을 선택하세요'}</span>
+          </div>
           {channelId && (
             <div className="flex items-center gap-1">
               {isPrivateChannel && (
