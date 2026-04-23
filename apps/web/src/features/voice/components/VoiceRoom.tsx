@@ -30,6 +30,7 @@ function VoiceParticipants() {
     [
       { source: Track.Source.Camera, withPlaceholder: true },
       { source: Track.Source.Microphone, withPlaceholder: false },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
     ],
     { onlySubscribed: false },
   );
@@ -47,7 +48,6 @@ function VoiceParticipants() {
 function ParticipantStateMonitor() {
   const participants = useParticipants();
 
-  // 참여자 상태를 직렬화하여 실제 변경 시에만 이벤트 발생
   const stateKey = participants.map((p) => `${p.identity}:${p.isMicrophoneEnabled}:${p.isSpeaking}`).join('|');
 
   useEffect(() => {
@@ -78,7 +78,14 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       className="flex h-full flex-col"
     >
       <VoiceParticipants />
-      <ControlBar variation="minimal" controls={{ camera: false, screenShare: false }} />
+      <ControlBar
+        controls={{
+          microphone: true,
+          camera: true,
+          screenShare: true,
+          leave: false,
+        }}
+      />
       <RoomAudioRenderer />
       <ParticipantStateMonitor />
     </LiveKitRoom>

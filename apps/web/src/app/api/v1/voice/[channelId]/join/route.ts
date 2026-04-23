@@ -46,7 +46,6 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
   }
 
   const roomName = `voice-${channelId}`;
-  const isInstructor = enrollment.role === 'INSTRUCTOR';
 
   const at = new AccessToken(apiKey, apiSecret, {
     identity: session.user.id,
@@ -60,9 +59,7 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     canPublish: true,
     canSubscribe: true,
     canPublishData: true,
-    canPublishSources: isInstructor
-      ? [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO]
-      : [TrackSource.CAMERA, TrackSource.MICROPHONE],
+    canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
   });
 
   const token = await at.toJwt();

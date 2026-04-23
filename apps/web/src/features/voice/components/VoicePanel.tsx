@@ -41,7 +41,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggle
 
       {/* 비디오 영역 — 펼치면 표시 */}
       {isExpanded && (
-        <div className="h-64">
+        <div className="h-80">
           <VoiceRoom
             token={token}
             serverUrl={serverUrl}
