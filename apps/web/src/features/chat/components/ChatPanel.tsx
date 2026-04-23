@@ -10,6 +10,8 @@ import { useMessages } from '../hooks/useMessages';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
+import { MemberPanel } from './MemberPanel';
+import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import type { Socket } from 'socket.io-client';
 import type { MessageDto } from '@campfire/shared';
 
@@ -20,18 +22,21 @@ interface ChatPanelProps {
   classRole?: string;
   isPrivateChannel?: boolean;
   socket: Socket | null;
+  getUserStatus?: (userId: string) => string;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   onNavigateDm?: (targetUserId: string) => void;
 }
 
-export function ChatPanel({ channelId, channelName, classId, classRole, isPrivateChannel, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
   const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
   const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
+  const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
+  const [profilePopup, setProfilePopup] = useState<{ userId: string; userName: string; userRole: string; position: { x: number; y: number } } | null>(null);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
   const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(null);
@@ -102,6 +107,13 @@ export function ChatPanel({ channelId, channelName, classId, classRole, isPrivat
                 title="고정된 메시지"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+              </button>
+              <button
+                onClick={() => setIsMemberPanelOpen((v) => !v)}
+                className={`rounded p-1 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                title="멤버 목록"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               </button>
             </div>
           )}
@@ -176,6 +188,36 @@ export function ChatPanel({ channelId, channelName, classId, classRole, isPrivat
           channelId={channelId}
           isOpen={isPinPanelOpen}
           onClose={() => setIsPinPanelOpen(false)}
+        />
+      )}
+
+      {/* 멤버 목록 패널 */}
+      {classId && (
+        <MemberPanel
+          classId={classId}
+          isOpen={isMemberPanelOpen}
+          currentUserId={userId}
+          currentUserRole={classRole === 'INSTRUCTOR' ? 'INSTRUCTOR' : session?.user?.role === 'ADMIN' ? 'ADMIN' : 'STUDENT'}
+          getUserStatus={getUserStatus ?? (() => 'offline')}
+          onClose={() => setIsMemberPanelOpen(false)}
+          onMemberClick={(uid, name, role, e) => {
+            setProfilePopup({ userId: uid, userName: name, userRole: role, position: { x: e.clientX, y: e.clientY } });
+          }}
+        />
+      )}
+
+      {/* 프로필 팝업 (멤버 클릭 시) */}
+      {profilePopup && (
+        <UserProfilePopup
+          userId={profilePopup.userId}
+          userName={profilePopup.userName}
+          userRole={profilePopup.userRole}
+          userStatus={getUserStatus?.(profilePopup.userId)}
+          currentUserId={userId}
+          position={profilePopup.position}
+          onClose={() => setProfilePopup(null)}
+          onSendDM={handleSendDm}
+          onMention={handleMention}
         />
       )}
 

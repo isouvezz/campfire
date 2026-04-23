@@ -14,7 +14,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const enrollments = await prisma.enrollment.findMany({
     where: { classId }, take: 200,
-    include: { user: { select: { id: true, name: true, email: true } } },
+    include: { user: { select: { id: true, name: true, email: true, status: true, statusMessage: true, statusEmoji: true } } },
     orderBy: [{ role: 'asc' }, { enrolledAt: 'asc' }],
   });
 
@@ -23,6 +23,9 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     name: e.user.name,
     email: e.user.email,
     role: e.role,
+    status: e.user.status,
+    statusMessage: e.user.statusMessage,
+    statusEmoji: e.user.statusEmoji,
     enrolledAt: e.enrolledAt.toISOString(),
   }));
 
@@ -92,6 +95,52 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   return NextResponse.json({
     data: { userId: user.id, name: user.name, email: user.email, role },
   }, { status: 201 });
+});
+
+// 멤버 역할 변경 (강사/어드민만)
+export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { classId } = await params;
+  const body = (await req.json()) as { userId?: string; role?: string };
+
+  if (!body.userId || !body.role) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'userId and role required' } }, { status: 400 });
+  }
+
+  if (!['INSTRUCTOR', 'TA', 'STUDENT'].includes(body.role)) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid role' } }, { status: 400 });
+  }
+
+  const isAdmin = session.user.role === 'ADMIN';
+  if (!isAdmin) {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId } },
+    });
+    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can change roles' } }, { status: 403 });
+    }
+  }
+
+  const target = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: body.userId, classId } },
+  });
+  if (!target) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Enrollment not found' } }, { status: 404 });
+  }
+
+  const updated = await prisma.enrollment.update({
+    where: { id: target.id },
+    data: { role: body.role as 'INSTRUCTOR' | 'TA' | 'STUDENT' },
+    include: { user: { select: { id: true, name: true } } },
+  });
+
+  return NextResponse.json({
+    data: { userId: updated.userId, name: updated.user.name, role: updated.role },
+  });
 });
 
 // 멤버 제거 (강사/어드민만)
