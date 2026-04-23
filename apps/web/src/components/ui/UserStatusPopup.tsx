@@ -88,7 +88,7 @@ export function UserStatusPopup({
 
   const popupStyle = anchorRect ? {
     position: 'fixed' as const,
-    left: 0,
+    left: 12,
     bottom: window.innerHeight - anchorRect.bottom + 4,
     zIndex: 60,
   } : {};
@@ -99,7 +99,7 @@ export function UserStatusPopup({
     <div
       ref={popupRef}
       style={popupStyle}
-      className="w-64 rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl z-[60]"
+      className="w-[232px] rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl z-[60]"
     >
       {/* 유저 정보 */}
       <div className="flex items-center gap-2.5 border-b border-zinc-700 px-3 py-3">
