@@ -86,10 +86,9 @@ export function UserStatusPopup({
     setShowCustomForm(false);
   }
 
-  // 클릭한 UserPanel 바로 위에 표시 (디스코드 동일)
   const popupStyle = anchorRect ? {
     position: 'fixed' as const,
-    left: anchorRect.left,
+    left: 0,
     bottom: window.innerHeight - anchorRect.bottom + 4,
     zIndex: 60,
   } : {};
