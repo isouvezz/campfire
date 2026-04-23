@@ -23,7 +23,8 @@ interface ChatPanelProps {
 
 export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRead, onNavigateDm }: ChatPanelProps) {
   const { data: session } = useSession();
-  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket);
+  const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
+  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);

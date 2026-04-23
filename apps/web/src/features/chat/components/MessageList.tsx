@@ -219,6 +219,9 @@ function MessageSkeleton() {
   );
 }
 
+// 가상 리스트의 안정적인 시작 인덱스를 계산 (loadMore 시 스크롤 유지)
+const START_INDEX = 100000;
+
 export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply, channelId }: MessageListProps & { channelId?: string | null }) {
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -227,20 +230,17 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // 메시지를 오래된 순서(위→아래)로 — useMemo로 매 렌더 복사 방지
   const sorted = useMemo(() => [...messages].reverse(), [messages]);
 
-  // 새 메시지 도착 시 하단에 있으면 자동 스크롤
-  const prevCountRef = useRef(sorted.length);
-  useEffect(() => {
-    if (sorted.length > prevCountRef.current && isAtBottomRef.current) {
-      requestAnimationFrame(() => {
-        virtuosoRef.current?.scrollToIndex({ index: sorted.length - 1, behavior: 'smooth' });
-      });
-    }
-    prevCountRef.current = sorted.length;
-  }, [sorted.length]);
+  // firstItemIndex: START_INDEX에서 메시지 수만큼 빼서 상단 prepend 시 스크롤 안정
+  const firstItemIndex = useMemo(() => START_INDEX - sorted.length, [sorted.length]);
 
   const handleAtBottomChange = useCallback((atBottom: boolean) => {
     isAtBottomRef.current = atBottom;
     setShowScrollBtn(!atBottom);
+  }, []);
+
+  // followOutput: 하단에 있을 때만 새 메시지 추가 시 자동 스크롤
+  const handleFollowOutput = useCallback((isAtBottom: boolean) => {
+    return isAtBottom ? 'smooth' as const : false as const;
   }, []);
 
   const handleStartReached = useCallback(() => {
@@ -279,8 +279,9 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
         ref={virtuosoRef}
         data={sorted}
         className="h-full"
+        firstItemIndex={firstItemIndex}
         initialTopMostItemIndex={sorted.length - 1}
-        followOutput="smooth"
+        followOutput={handleFollowOutput}
         atBottomStateChange={handleAtBottomChange}
         startReached={handleStartReached}
         overscan={200}

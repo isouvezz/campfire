@@ -77,7 +77,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     const content = value.trim();
     const uploadedFiles = files.filter((f) => f.result).map((f) => f.result!);
 
-    if ((!content && uploadedFiles.length === 0) || isSending) return;
+    const hasUploading = files.some((f) => !f.result && !f.error);
+    if ((!content && uploadedFiles.length === 0) || isSending || hasUploading) return;
 
     setIsSending(true);
     setValue('');

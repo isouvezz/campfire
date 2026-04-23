@@ -23,7 +23,7 @@ function trimMessages(msgs: MessageDto[]): MessageDto[] {
   return msgs.length > MAX_MESSAGES ? msgs.slice(0, MAX_MESSAGES) : msgs;
 }
 
-export function useMessages(channelId: string | null, socket: Socket | null): UseMessagesResult {
+export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string }): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -31,6 +31,8 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
   const lastLoadedChannelRef = useRef<string | null>(null);
   const socketRef = useRef(socket);
   socketRef.current = socket;
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
 
   // 채널 변경 시에만 히스토리 로드
   useEffect(() => {
@@ -176,7 +178,7 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
           data: MessageDto[];
           meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
         };
-        setMessages((prev) => [...prev, ...data.data]);
+        setMessages((prev) => trimMessages([...prev, ...data.data]));
         cursorRef.current = data.meta.pagination.nextCursor;
         setHasMore(data.meta.pagination.hasMore);
         setIsLoading(false);
@@ -192,8 +194,8 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
     const optimistic: MessageDto = {
       id: tempId,
       channelId: ch,
-      userId: '',
-      userName: '나',
+      userId: currentUserRef.current?.id ?? '',
+      userName: currentUserRef.current?.name ?? '나',
       content,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -212,10 +214,11 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
             // ack 성공: 낙관적 메시지를 확정된 메시지로 교체
             // (서버가 sender에게는 broadcast하지 않으므로 ack에서 직접 확정)
             const confirmedId = result.messageId;
+            const user = currentUserRef.current;
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === tempId
-                  ? { ...m, id: confirmedId }
+                  ? { ...m, id: confirmedId, userId: user?.id ?? m.userId, userName: user?.name ?? m.userName }
                   : m,
               ),
             );
@@ -244,42 +247,50 @@ export function useMessages(channelId: string | null, socket: Socket | null): Us
   }, []);
 
   const editMessage = useCallback((messageId: string, content: string) => {
+    // 원본 보존 (실패 시 롤백용)
+    let originalContent = content;
     setMessages((prev) =>
-      prev.map((m) =>
-        m.id === messageId ? { ...m, content, updatedAt: new Date().toISOString() } : m,
-      ),
+      prev.map((m) => {
+        if (m.id === messageId) {
+          originalContent = m.content;
+          return { ...m, content, updatedAt: new Date().toISOString() };
+        }
+        return m;
+      }),
     );
 
     const s = socketRef.current;
     if (s?.connected) {
       s.emit('chat:message:edit', { messageId, content }, (result: { ok: boolean }) => {
         if (!result.ok) {
-          const ch = lastLoadedChannelRef.current;
-          if (ch) {
-            fetch(`/api/v1/channels/${ch}/messages?limit=50`)
-              .then((r) => r.json())
-              .then((json: { data: MessageDto[] }) => setMessages(json.data))
-              .catch(() => {});
-          }
+          // 실패 시 원본 복원 — 전체 재조회 대신 해당 메시지만 되돌림
+          setMessages((prev) =>
+            prev.map((m) => m.id === messageId ? { ...m, content: originalContent } : m),
+          );
         }
       });
     }
   }, []);
 
   const deleteMessage = useCallback((messageId: string) => {
-    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    // 삭제 전 메시지 백업 (실패 시 복원용)
+    let deleted: MessageDto | undefined;
+    setMessages((prev) => {
+      deleted = prev.find((m) => m.id === messageId);
+      return prev.filter((m) => m.id !== messageId);
+    });
 
     const s = socketRef.current;
     if (s?.connected) {
       s.emit('chat:message:delete', { messageId }, (result: { ok: boolean }) => {
-        if (!result.ok) {
-          const ch = lastLoadedChannelRef.current;
-          if (ch) {
-            fetch(`/api/v1/channels/${ch}/messages?limit=50`)
-              .then((r) => r.json())
-              .then((json: { data: MessageDto[] }) => setMessages(json.data))
-              .catch(() => {});
-          }
+        if (!result.ok && deleted) {
+          // 실패 시 메시지 복원
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === messageId)) return prev;
+            return [deleted!, ...prev].sort((a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+            );
+          });
         }
       });
     }
