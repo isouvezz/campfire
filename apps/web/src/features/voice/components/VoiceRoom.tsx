@@ -47,6 +47,9 @@ function VoiceParticipants() {
 function ParticipantStateMonitor() {
   const participants = useParticipants();
 
+  // 참여자 상태를 직렬화하여 실제 변경 시에만 이벤트 발생
+  const stateKey = participants.map((p) => `${p.identity}:${p.isMicrophoneEnabled}:${p.isSpeaking}`).join('|');
+
   useEffect(() => {
     const states: VoiceParticipantState[] = participants.map((p) => ({
       identity: p.identity,
@@ -57,7 +60,7 @@ function ParticipantStateMonitor() {
     window.dispatchEvent(
       new CustomEvent('voice-participant-states', { detail: states }),
     );
-  }, [participants, ...participants.map((p) => `${p.identity}:${p.isMicrophoneEnabled}:${p.isSpeaking}`)]);
+  }, [stateKey]);
 
   return null;
 }

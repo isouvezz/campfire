@@ -91,6 +91,7 @@ export function ChatPanel({ channelId, channelName, classId, socket, onMarkAsRea
         </div>
 
         <MessageList
+          channelId={channelId}
           messages={messages}
           isLoading={isLoading}
           currentUserId={userId}

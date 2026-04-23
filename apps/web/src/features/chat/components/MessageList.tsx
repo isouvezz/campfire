@@ -219,7 +219,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply, channelId }: MessageListProps & { channelId?: string | null }) {
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const isAtBottomRef = useRef(true);
@@ -275,6 +275,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   return (
     <div className="relative flex-1 overflow-hidden">
       <Virtuoso
+        key={channelId ?? 'empty'}
         ref={virtuosoRef}
         data={sorted}
         className="h-full"
