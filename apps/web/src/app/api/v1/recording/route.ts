@@ -1,0 +1,107 @@
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+import { EgressClient, EncodedFileOutput, EncodedFileType } from 'livekit-server-sdk';
+
+const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
+const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
+const livekitHost = process.env['LIVEKIT_HOST'] ?? 'http://localhost:7880';
+
+// 녹화 시작
+export const POST = withErrorHandler(async (req: Request) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const body = (await req.json()) as { classId?: string; roomName?: string };
+  if (!body.classId || !body.roomName) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId and roomName required' } }, { status: 400 });
+  }
+
+  // 강사/어드민만 녹화 가능
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: body.classId } },
+  });
+
+  if (!enrollment || (enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN')) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can record' } }, { status: 403 });
+  }
+
+  if (!apiKey || !apiSecret) {
+    return NextResponse.json({ error: { code: 'SERVER_ERROR', message: 'LiveKit not configured' } }, { status: 500 });
+  }
+
+  try {
+    const egressClient = new EgressClient(livekitHost, apiKey, apiSecret);
+
+    const output = new EncodedFileOutput({
+      fileType: EncodedFileType.MP4,
+      filepath: `recordings/${body.classId}/{room_name}-{time}.mp4`,
+    });
+
+    const info = await egressClient.startRoomCompositeEgress(body.roomName, { file: output });
+
+    // 감사 로그
+    const { logAudit } = await import('@/lib/audit');
+    await logAudit({
+      userId: session.user.id,
+      action: 'RECORDING_START',
+      target: body.roomName,
+      details: { egressId: info.egressId },
+    });
+
+    return NextResponse.json({
+      data: {
+        egressId: info.egressId,
+        status: 'recording',
+      },
+    });
+  } catch (err) {
+    console.error('[recording:start]', err);
+    return NextResponse.json({
+      error: { code: 'RECORDING_ERROR', message: 'Failed to start recording. Is LiveKit Egress configured?' },
+    }, { status: 500 });
+  }
+});
+
+// 녹화 중지
+export const DELETE = withErrorHandler(async (req: Request) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const body = (await req.json()) as { egressId?: string; classId?: string };
+  if (!body.egressId || !body.classId) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'egressId and classId required' } }, { status: 400 });
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: body.classId } },
+  });
+
+  if (!enrollment || (enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN')) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can stop recording' } }, { status: 403 });
+  }
+
+  try {
+    const egressClient = new EgressClient(livekitHost, apiKey, apiSecret);
+    await egressClient.stopEgress(body.egressId);
+
+    const { logAudit } = await import('@/lib/audit');
+    await logAudit({
+      userId: session.user.id,
+      action: 'RECORDING_STOP',
+      target: body.egressId,
+    });
+
+    return NextResponse.json({ data: { status: 'stopped' } });
+  } catch (err) {
+    console.error('[recording:stop]', err);
+    return NextResponse.json({
+      error: { code: 'RECORDING_ERROR', message: 'Failed to stop recording' },
+    }, { status: 500 });
+  }
+});
