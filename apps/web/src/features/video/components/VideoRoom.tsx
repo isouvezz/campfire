@@ -6,6 +6,7 @@ import {
   GridLayout,
   ParticipantTile,
   RoomAudioRenderer,
+  VideoTrack,
   useTracks,
   useLocalParticipant,
   useParticipants,
@@ -226,19 +227,29 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const participants = useParticipants();
   const isMuted = !localParticipant.isMicrophoneEnabled;
   const isCamOff = !localParticipant.isCameraEnabled;
+  const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
 
   return (
     <div className="fixed bottom-4 right-4 z-[90] w-80 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
       <div className="relative h-48 bg-zinc-800">
-        <div className="flex h-full items-center justify-center text-zinc-500">
-          <div className="text-center">
-            <div className="text-2xl">📹</div>
-            <div className="mt-1 text-xs">{participants.length}명 참여 중</div>
+        {camTrack?.track && !isCamOff ? (
+          <VideoTrack trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }} className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full items-center justify-center text-zinc-500">
+            <div className="text-center">
+              <div className="flex h-16 w-16 mx-auto items-center justify-center rounded-full bg-zinc-700 text-2xl font-bold text-zinc-300">
+                {localParticipant.name?.charAt(0) ?? '?'}
+              </div>
+              <div className="mt-2 text-xs">{participants.length}명 참여 중</div>
+            </div>
           </div>
-        </div>
+        )}
         <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
           <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
           <span className="text-[10px] text-white">화상 연결됨</span>
+        </div>
+        <div className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5">
+          <span className="text-[10px] text-white">{participants.length}명</span>
         </div>
       </div>
       <div className="flex items-center justify-between px-3 py-2">
