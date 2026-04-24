@@ -322,6 +322,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [newMsgCount, setNewMsgCount] = useState(0);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const isNearBottomRef = useRef(true);
   const prevChannelRef = useRef(channelId);
@@ -331,10 +332,11 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // 메시지를 오래된 순서(위→아래)로
   const sorted = useMemo(() => [...messages].reverse(), [messages]);
 
-  // 채널 변경 시 하단 스크롤
+  // 채널 변경 시 하단 스크롤 + 카운터 리셋
   useEffect(() => {
     if (channelId !== prevChannelRef.current) {
       prevChannelRef.current = channelId;
+      setNewMsgCount(0);
       requestAnimationFrame(() => {
         bottomRef.current?.scrollIntoView();
       });
@@ -358,13 +360,19 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     }
   }, [isLoading, sorted.length]);
 
-  // 새 메시지 추가 시 하단에 있으면 자동 스크롤
+  // 새 메시지 추가 시 하단에 있으면 자동 스크롤, 아니면 카운터 증가
   const prevMsgCountRef = useRef(sorted.length);
   useEffect(() => {
-    if (sorted.length > prevMsgCountRef.current && isNearBottomRef.current) {
-      requestAnimationFrame(() => {
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-      });
+    const added = sorted.length - prevMsgCountRef.current;
+    if (added > 0) {
+      if (isNearBottomRef.current) {
+        requestAnimationFrame(() => {
+          bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        });
+        setNewMsgCount(0);
+      } else {
+        setNewMsgCount((c) => c + added);
+      }
     }
     prevMsgCountRef.current = sorted.length;
   }, [sorted.length]);
@@ -416,6 +424,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   function scrollToBottom() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     setShowScrollBtn(false);
+    setNewMsgCount(0);
   }
 
   if (isLoading && messages.length === 0) {
@@ -473,8 +482,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
       </div>
 
       {showScrollBtn && (
-        <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-orange-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-orange-500">
-          새 메시지 ↓
+        <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-orange-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-orange-500 transition-colors">
+          {newMsgCount > 0 ? `${newMsgCount}개의 새 메시지 ↓` : '최하단으로 이동 ↓'}
         </button>
       )}
     </div>
