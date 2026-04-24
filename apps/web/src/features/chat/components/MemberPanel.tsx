@@ -49,11 +49,9 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       if (res.ok) {
         const json = await res.json() as { data: Member[] };
         setMembers(json.data);
-      } else {
-        console.error('[MemberPanel] fetch failed:', res.status, await res.text().catch(() => ''));
       }
-    } catch (err) {
-      console.error('[MemberPanel] fetch error:', err);
+    } catch {
+      // network error — 조용히 실패 (재시도 가능)
     }
     setIsLoading(false);
   }, [classId]);
