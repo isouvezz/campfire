@@ -173,7 +173,9 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       content: message.content,
       createdAt: message.createdAt.toISOString(),
       updatedAt: message.updatedAt.toISOString(),
+      replyCount: 0,
       attachments: message.attachments,
+      reactions: [],
     },
   }, { status: 201 });
 });
