@@ -41,7 +41,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   const pins = await prisma.message.findMany({
     where: { channelId, deletedAt: null, pinnedAt: { not: null } },
     orderBy: { pinnedAt: 'desc' },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
 
   const data = pins.map((m) => ({
@@ -49,6 +49,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     channelId: m.channelId,
     userId: m.user.id,
     userName: m.user.name,
+    userAvatarUrl: m.user.avatarUrl,
     content: m.content,
     createdAt: m.createdAt.toISOString(),
     pinnedAt: m.pinnedAt!.toISOString(),

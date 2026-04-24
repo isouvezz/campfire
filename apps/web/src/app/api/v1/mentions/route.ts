@@ -29,7 +29,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     include: {
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, avatarUrl: true } },
       channel: { select: { id: true, name: true, classId: true } },
     },
   });
@@ -44,6 +44,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     classId: m.channel.classId,
     userId: m.user.id,
     userName: m.user.name,
+    userAvatarUrl: m.user.avatarUrl,
     content: m.content,
     createdAt: m.createdAt.toISOString(),
   }));

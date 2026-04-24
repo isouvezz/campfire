@@ -30,7 +30,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
   const updated = await prisma.message.update({
     where: { id: messageId },
     data: { content: parsed.data.content },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
 
   return NextResponse.json({
