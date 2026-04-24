@@ -218,7 +218,7 @@ const MessageItem = memo(function MessageItem({
         <div className="flex gap-3">
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
                 <Avatar userId={msg.userId} name={msg.userName || '나'} avatarUrl={msg.userAvatarUrl} size="md" />
               </ClickableUser>
             ) : (
@@ -231,7 +231,7 @@ const MessageItem = memo(function MessageItem({
           <div className="min-w-0 flex-1">
             {isGroupStart && (
               <div className="flex items-baseline gap-2">
-                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
                   <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (

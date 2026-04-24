@@ -51,7 +51,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
     if (channelId) setIsMuted(isChannelMuted(channelId));
   }, [channelId]);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
-  const [profilePopup, setProfilePopup] = useState<{ userId: string; userName: string; userRole: string; position: { x: number; y: number } } | null>(null);
+  const [profilePopup, setProfilePopup] = useState<{ userId: string; userName: string; userAvatarUrl?: string | null; userRole: string; position: { x: number; y: number } } | null>(null);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
   const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(null);
@@ -272,8 +272,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           currentUserRole={classRole === 'INSTRUCTOR' ? 'INSTRUCTOR' : session?.user?.role === 'ADMIN' ? 'ADMIN' : 'STUDENT'}
           getUserStatus={getUserStatus ?? (() => 'offline')}
           onClose={() => setIsMemberPanelOpen(false)}
-          onMemberClick={(uid, name, role, e) => {
-            setProfilePopup({ userId: uid, userName: name, userRole: role, position: { x: e.clientX, y: e.clientY } });
+          onMemberClick={(uid, name, role, avatarUrl, e) => {
+            setProfilePopup({ userId: uid, userName: name, userAvatarUrl: avatarUrl, userRole: role, position: { x: e.clientX, y: e.clientY } });
           }}
         />
       )}
@@ -283,6 +283,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         <UserProfilePopup
           userId={profilePopup.userId}
           userName={profilePopup.userName}
+          userAvatarUrl={profilePopup.userAvatarUrl}
           userRole={profilePopup.userRole}
           userStatus={getUserStatus?.(profilePopup.userId)}
           currentUserId={userId}

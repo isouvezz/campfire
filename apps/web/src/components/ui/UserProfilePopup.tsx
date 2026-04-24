@@ -9,6 +9,7 @@ import { getAvatarColor } from '@/lib/avatar-color';
 interface UserProfilePopupProps {
   userId: string;
   userName: string;
+  userAvatarUrl?: string | null;
   userEmail?: string;
   userRole?: string;
   userStatus?: string;
@@ -51,6 +52,7 @@ function getBannerGradient(userId: string): string {
 export function UserProfilePopup({
   userId,
   userName,
+  userAvatarUrl,
   userEmail,
   userRole,
   userStatus,
@@ -71,6 +73,7 @@ export function UserProfilePopup({
         userName={userName}
         userEmail={userEmail ?? ''}
         userRole={userRole ?? ''}
+        userAvatarUrl={userAvatarUrl}
         isOpen={true}
         onClose={() => { setShowSettings(false); onClose(); }}
         onUpdateProfile={() => {
@@ -98,7 +101,7 @@ export function UserProfilePopup({
         <div className="relative px-4">
           <div className="absolute -top-7">
             <div className="rounded-full border-[3px] border-zinc-900">
-              <AvatarWithStatus userId={userId} name={userName} status={userStatus} size="lg" />
+              <AvatarWithStatus userId={userId} name={userName} avatarUrl={userAvatarUrl} status={userStatus} size="lg" />
             </div>
           </div>
         </div>
@@ -161,6 +164,7 @@ export function UserProfilePopup({
 interface ClickableUserProps {
   userId: string;
   userName: string;
+  userAvatarUrl?: string | null;
   userRole?: string;
   userStatus?: string;
   currentUserId?: string;
@@ -169,7 +173,7 @@ interface ClickableUserProps {
   onMention: (userName: string) => void;
 }
 
-export function ClickableUser({ userId, userName, userRole, userStatus, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
+export function ClickableUser({ userId, userName, userAvatarUrl, userRole, userStatus, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
   const [popup, setPopup] = useState<{ x: number; y: number } | null>(null);
 
   return (
@@ -184,6 +188,7 @@ export function ClickableUser({ userId, userName, userRole, userStatus, currentU
         <UserProfilePopup
           userId={userId}
           userName={userName}
+          userAvatarUrl={userAvatarUrl}
           userRole={userRole}
           userStatus={userStatus}
           currentUserId={currentUserId}

@@ -23,12 +23,12 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const members = await prisma.channelMember.findMany({
     where: { channelId },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     orderBy: { createdAt: 'asc' },
   });
 
   return NextResponse.json({
-    data: members.map((m) => ({ userId: m.user.id, userName: m.user.name })),
+    data: members.map((m) => ({ userId: m.user.id, userName: m.user.name, avatarUrl: m.user.avatarUrl })),
   });
 });
 

@@ -10,6 +10,7 @@ import { StatusIndicator, getStatusLabel } from './StatusIndicator';
 interface UserStatusPopupProps {
   userId: string;
   userName: string;
+  userAvatarUrl?: string | null;
   currentStatus: string;
   statusMessage: string | null;
   statusEmoji: string | null;
@@ -36,7 +37,7 @@ const EXPIRY_OPTIONS = [
 ];
 
 export function UserStatusPopup({
-  userId, userName, currentStatus, statusMessage, statusEmoji, anchorRect,
+  userId, userName, userAvatarUrl, currentStatus, statusMessage, statusEmoji, anchorRect,
   onClose, onStatusChange, onCustomStatus, onOpenProfileSettings,
 }: UserStatusPopupProps) {
   const [showCustomForm, setShowCustomForm] = useState(false);
@@ -104,7 +105,7 @@ export function UserStatusPopup({
       {/* 유저 정보 */}
       <div className="flex items-center gap-2.5 border-b border-zinc-700 px-3 py-3">
         <div className="relative flex-shrink-0">
-          <Avatar userId={userId} name={userName} size="md" />
+          <Avatar userId={userId} name={userName} avatarUrl={userAvatarUrl} size="md" />
           <div className="absolute -bottom-0.5 -right-0.5">
             <StatusIndicator status={currentStatus} size="md" />
           </div>

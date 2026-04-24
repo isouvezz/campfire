@@ -7,11 +7,13 @@ import { Avatar } from './Avatar';
 interface Member {
   userId: string;
   userName: string;
+  avatarUrl?: string | null;
 }
 
 interface ClassMember {
   id: string;
   name: string;
+  avatarUrl?: string | null;
   role: string;
 }
 
@@ -160,7 +162,7 @@ export function ChannelMembersModal({ isOpen, channelId, channelName, classId, c
                         onClick={() => addMember(user.id)}
                         className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-zinc-800 transition-colors"
                       >
-                        <Avatar userId={user.id} name={user.name} size="sm" />
+                        <Avatar userId={user.id} name={user.name} avatarUrl={user.avatarUrl} size="sm" />
                         <div className="flex-1 min-w-0">
                           <div className="text-sm text-zinc-200">{user.name}</div>
                           <div className="text-[10px] text-zinc-500">{user.role}</div>
@@ -199,7 +201,7 @@ export function ChannelMembersModal({ isOpen, channelId, channelName, classId, c
                 <div className="max-h-60 overflow-y-auto space-y-0.5">
                   {members.map((m) => (
                     <div key={m.userId} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-zinc-700/30">
-                      <Avatar userId={m.userId} name={m.userName} size="sm" />
+                      <Avatar userId={m.userId} name={m.userName} avatarUrl={m.avatarUrl} size="sm" />
                       <span className="flex-1 text-sm text-zinc-200">{m.userName}</span>
                       {canManage && (
                         <button

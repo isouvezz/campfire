@@ -13,13 +13,14 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const participants = await prisma.voiceParticipant.findMany({
     where: { channelId },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     orderBy: { joinedAt: 'asc' },
   });
 
   const data = participants.map((p) => ({
     userId: p.user.id,
     userName: p.user.name,
+    avatarUrl: p.user.avatarUrl,
     joinedAt: p.joinedAt.toISOString(),
   }));
 

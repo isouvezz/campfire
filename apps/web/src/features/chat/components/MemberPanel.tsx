@@ -8,6 +8,7 @@ interface Member {
   userId: string;
   name: string;
   email: string;
+  avatarUrl?: string | null;
   role: string;
   status: string;
   statusMessage: string | null;
@@ -21,7 +22,7 @@ interface MemberPanelProps {
   currentUserRole: string;
   getUserStatus: (userId: string) => string;
   onClose: () => void;
-  onMemberClick: (userId: string, userName: string, userRole: string, e: React.MouseEvent) => void;
+  onMemberClick: (userId: string, userName: string, userRole: string, avatarUrl: string | null, e: React.MouseEvent) => void;
 }
 
 const ROLE_ORDER: Record<string, number> = { INSTRUCTOR: 0, TA: 1, STUDENT: 2 };
@@ -157,7 +158,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   status={getUserStatus(m.userId)}
                   isSelf={m.userId === currentUserId}
                   canManage={canManage}
-                  onClick={(e) => onMemberClick(m.userId, m.name, m.role, e)}
+                  onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
                   onAction={(e) => setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY })}
                 />
               ))}
@@ -170,7 +171,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   status="offline"
                   isSelf={m.userId === currentUserId}
                   canManage={canManage}
-                  onClick={(e) => onMemberClick(m.userId, m.name, m.role, e)}
+                  onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
                   onAction={(e) => setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY })}
                   dimmed
                 />
@@ -229,7 +230,7 @@ function MemberItem({
       className={`group flex items-center gap-2 rounded px-1 py-1 hover:bg-zinc-800/60 cursor-pointer ${dimmed ? 'opacity-40' : ''}`}
       onClick={onClick}
     >
-      <AvatarWithStatus userId={member.userId} name={member.name} status={status} size="sm" />
+      <AvatarWithStatus userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} status={status} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
           <span className={`truncate text-[13px] ${dimmed ? 'text-zinc-600' : 'text-zinc-300'}`}>{member.name}</span>

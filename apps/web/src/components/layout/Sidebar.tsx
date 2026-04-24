@@ -16,7 +16,7 @@ import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
 interface DmConversation {
   channelId: string;
-  otherUser: { id: string; name: string };
+  otherUser: { id: string; name: string; avatarUrl?: string | null };
   lastMessage: { content: string; createdAt: string } | null;
 }
 
@@ -339,7 +339,7 @@ export const Sidebar = memo(function Sidebar({
                             : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
                       }`}
                     >
-                      <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
+                      <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px]">{dm.otherUser.name}</div>
                         {dm.lastMessage && (
@@ -494,6 +494,7 @@ function UserPanel() {
         <UserStatusPopup
           userId={userId}
           userName={userName}
+          userAvatarUrl={resolvedAvatarUrl}
           currentStatus={userStatus}
           statusMessage={statusMessage}
           statusEmoji={statusEmoji}
@@ -511,6 +512,7 @@ function UserPanel() {
           userName={userName}
           userEmail={session?.user?.email ?? ''}
           userRole={session?.user?.role ?? ''}
+          userAvatarUrl={resolvedAvatarUrl}
           isOpen={true}
           onClose={() => setShowProfileSettings(false)}
           onUpdateProfile={() => window.location.reload()}
