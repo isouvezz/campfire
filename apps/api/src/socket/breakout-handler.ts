@@ -100,7 +100,8 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
   // 학생 배정 (강사)
   socket.on('breakout:assign', (payload: { classId: string; assignments: { roomId: string; userId: string }[] }) => {
     const session = sessions.get(payload?.classId);
-    if (!session || session.instructorId !== socket.user.id) return;
+    if (!session || session.instructorId !== socket.user?.id) return;
+    if (!Array.isArray(payload?.assignments)) return;
 
     for (const { roomId, userId } of payload.assignments) {
       // 기존 룸에서 제거
@@ -159,7 +160,8 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
   // 도움 요청 해제 (강사)
   socket.on('breakout:help:clear', (payload: { classId: string; userId: string }) => {
     const session = sessions.get(payload?.classId);
-    if (!session || session.instructorId !== socket.user.id) return;
+    if (!session || session.instructorId !== socket.user?.id) return;
+    if (!payload?.userId) return;
     session.helpRequests.delete(payload.userId);
   });
 
