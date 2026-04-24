@@ -90,9 +90,7 @@ export function useVoiceChannel(socket?: Socket | null) {
 
       const map = new Map<string, Participant[]>();
       for (const r of results) {
-        if (r.data.length > 0) {
-          map.set(r.id, r.data);
-        }
+        map.set(r.id, r.data);
       }
       setParticipants(map);
     } catch {

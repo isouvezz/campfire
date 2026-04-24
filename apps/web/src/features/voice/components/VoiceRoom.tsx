@@ -38,9 +38,14 @@ function VoiceParticipants() {
     { onlySubscribed: false },
   );
 
+  // 화면 공유 중인 트랙만 포함 (공유 안 하면 ScreenShare 트랙 제외)
+  const filteredTracks = tracks.filter(
+    (t) => t.source !== Track.Source.ScreenShare || t.publication?.isSubscribed,
+  );
+
   return (
     <div className="flex-1 overflow-auto p-2">
-      <GridLayout tracks={tracks} className="h-full">
+      <GridLayout tracks={filteredTracks} className="h-full [&_.lk-participant-tile]:aspect-video">
         <ParticipantTile />
       </GridLayout>
     </div>

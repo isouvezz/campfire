@@ -148,8 +148,11 @@ function VideoControlBar({ onDisconnect }: { onDisconnect: () => void }) {
   );
 }
 
-/** 비디오 그리드 */
+/** 비디오 그리드 (25명 페이지네이션) */
 function VideoParticipants() {
+  const [currentPage, setCurrentPage] = useState(0);
+  const ITEMS_PER_PAGE = 25;
+
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -159,11 +162,61 @@ function VideoParticipants() {
     { onlySubscribed: false },
   );
 
+  // 화면 공유 중인 트랙만 포함 (공유 안 하면 ScreenShare 트랙 제외)
+  const filteredTracks = tracks.filter(
+    (t) => t.source !== Track.Source.ScreenShare || t.publication?.isSubscribed,
+  );
+
+  const totalPages = Math.ceil(filteredTracks.length / ITEMS_PER_PAGE);
+  const safeCurrentPage = Math.min(currentPage, Math.max(0, totalPages - 1));
+  const paginatedTracks = filteredTracks.slice(
+    safeCurrentPage * ITEMS_PER_PAGE,
+    (safeCurrentPage + 1) * ITEMS_PER_PAGE,
+  );
+
   return (
-    <div className="flex-1 overflow-auto p-2">
-      <GridLayout tracks={tracks} className="h-full">
-        <ParticipantTile />
-      </GridLayout>
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex-1 overflow-auto p-2">
+        <GridLayout tracks={paginatedTracks} className="h-full [&_.lk-participant-tile]:aspect-video">
+          <ParticipantTile />
+        </GridLayout>
+      </div>
+
+      {/* 페이지네이션 */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-zinc-900/60 px-4 py-2">
+          <button
+            onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+            disabled={safeCurrentPage === 0}
+            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            ← 이전
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrentPage(i)}
+              className={`h-7 w-7 rounded text-xs font-medium transition-colors ${
+                i === safeCurrentPage
+                  ? 'bg-orange-600 text-white'
+                  : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+          <button
+            onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={safeCurrentPage >= totalPages - 1}
+            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            다음 →
+          </button>
+          <span className="ml-2 text-[11px] text-zinc-500">
+            {filteredTracks.length}명 중 {safeCurrentPage * ITEMS_PER_PAGE + 1}-{Math.min((safeCurrentPage + 1) * ITEMS_PER_PAGE, filteredTracks.length)}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

@@ -389,7 +389,12 @@ export function AppShell() {
         onUpdateChannel={handleUpdateChannel}
         onDeleteChannel={handleDeleteChannel}
         onReorderChannels={handleReorderChannels}
-        onVoiceJoin={voice.join}
+        onVoiceJoin={(channelId: string) => {
+          voice.join(channelId);
+          router.push(`/channels/${selectedClassId}/${channelId}`);
+          setActiveTab('chat');
+          setIsSidebarOpen(false);
+        }}
         onVoiceLeave={voice.leave}
         voiceActiveChannelId={voice.activeChannelId}
         voiceIsConnecting={voice.isConnecting}
