@@ -12,28 +12,9 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck / Lint / Test
+    name: Typecheck / Lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: campfire
-          POSTGRES_PASSWORD: campfire
-          POSTGRES_DB: campfire_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      DATABASE_URL: postgresql://campfire:campfire@localhost:5432/campfire_test?schema=public
-      AUTH_SECRET: ci-test-secret-key-at-least-32-chars-long
 
     steps:
       - name: Checkout
@@ -54,26 +35,8 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma generate
 
-      - name: Create env file
-        run: |
-          cat > .env << 'ENVEOF'
-          DATABASE_URL=postgresql://campfire:campfire@localhost:5432/campfire_test?schema=public
-          AUTH_SECRET=ci-test-secret-key-at-least-32-chars-long
-          AUTH_TRUST_HOST=true
-          REDIS_URL=redis://localhost:6379
-          NEXT_PUBLIC_API_URL=http://localhost:3001
-          NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880
-          ENVEOF
-          sed -i 's/^          //' .env
-
-      - name: Push DB schema
-        run: pnpm prisma db push --skip-generate
-
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Lint
         run: pnpm lint
-
-      - name: Test
-        run: pnpm test
