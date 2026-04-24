@@ -86,7 +86,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-1/4 z-50 w-full max-w-lg -translate-x-1/2 animate-fade-in rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-1/4 z-50 w-full max-w-lg -translate-x-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
         {/* 검색 입력 */}
         <div className="flex items-center gap-2 border-b border-[#202225] px-4 py-3">
           <Search size={18} className="text-zinc-500" />

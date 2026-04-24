@@ -87,7 +87,7 @@ export function UserProfilePopup({
     <>
       <div className="fixed inset-0 z-50" onClick={onClose} />
       <div
-        className="fixed z-50 w-72 max-w-[90vw] overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-2xl"
+        className="fixed z-50 w-72 max-w-[90vw] overflow-hidden rounded-xl border border-[#202225] bg-[#232428] shadow-2xl"
         style={{
           left: position ? Math.min(position.x, window.innerWidth - Math.min(288, window.innerWidth * 0.9) - 8) : '50%',
           top: position ? Math.min(position.y, window.innerHeight - 280) : '50%',

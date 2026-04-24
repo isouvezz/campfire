@@ -110,7 +110,7 @@ export function ProfileSettingsModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] bg-black/60" onClick={onClose} />
-      <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-2xl">
+      <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
           <h2 className="text-lg font-semibold text-white">프로필 설정</h2>
