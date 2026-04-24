@@ -14,7 +14,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const enrollments = await prisma.enrollment.findMany({
     where: { classId }, take: 200,
-    include: { user: { select: { id: true, name: true, email: true, status: true, statusMessage: true, statusEmoji: true } } },
+    include: { user: { select: { id: true, name: true, email: true, avatarUrl: true, status: true, statusMessage: true, statusEmoji: true } } },
     orderBy: [{ role: 'asc' }, { enrolledAt: 'asc' }],
   });
 

@@ -59,7 +59,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   }
 
   const includeRelations = {
-    user: { select: { id: true, name: true, globalRole: true } },
+    user: { select: { id: true, name: true, globalRole: true, avatarUrl: true } },
     attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
     reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
     _count: { select: { replies: { where: { deletedAt: null } } } },
@@ -112,6 +112,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       channelId: m.channelId,
       userId: m.user.id,
       userName: m.user.name,
+      userAvatarUrl: m.user.avatarUrl,
       isBot: m.user.globalRole === 'BOT',
       content: m.content,
       createdAt: m.createdAt.toISOString(),
