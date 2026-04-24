@@ -29,6 +29,67 @@
 
 ---
 
+## 2026-04-25 (Session 8 — 디스코드 수준 UI/UX + 보안 + 반응형 + 성능)
+
+### Completed
+
+**디자인 통일 (Discord 팔레트 완전 적용)**
+- bg-zinc-900 30+ 위치 완전 제거 → Discord 톤 (#1e1f22, #2c2e35, #232428)
+- 관리자 페이지, 로그인, 404, 모달 6종, Voice/Video 4종, 코드블록 전부 통일
+
+**빈 상태 / 로딩 상태 개선**
+- ThreadPanel: 스켈레톤 로딩 + 대화 시작 유도 빈 상태
+- PinPanel: 스켈레톤 + 핀 안내 빈 상태
+- MentionInbox: 스켈레톤 로더
+- SearchModal: 검색 안내 빈 상태
+- Sidebar: 클래스/DM 빈 상태에 아이콘 + 안내
+- Admin 페이지: 테이블 스켈레톤, 빈 상태, 새로고침 버튼, 로딩 스피너
+
+**신규 기능**
+- 키보드 단축키 모달 (? 키로 열기) — 일반/메시지/서식/이미지뷰어 단축키
+- 이미지 라이트박스 강화: 줌(+/-/휠), 회전(R), 더블클릭 리셋, 퍼센트 표시
+- 메시지 전송 실패 재시도 UI: 빨간 테두리 + 재시도/삭제 버튼
+- 스크롤 버튼: 새 메시지 수 표시 ("3개의 새 메시지 ↓")
+- 타이핑 인디케이터: 서버 10초 자동 해제 + 클라이언트 stop 이벤트 수신
+
+**보안 수정 (3건 CRITICAL/HIGH)**
+- SSRF: unfurl 엔드포인트에 내부 IP 차단 (127.x, 10.x, 172.16-31.x, 192.168.x)
+- IDOR 3건: users/search, members GET, unread counts에 enrollment 검증 추가
+- REST API 삭제 권한: INSTRUCTOR도 소속 클래스 메시지 삭제 가능 (소켓과 일치)
+
+**성능 / 메모리**
+- LinkPreview: TTL 캐시 (30분) + LRU 퇴거 (최대 200개) — 메모리 누수 방지
+- ThreadPanel: 3초 → 10초 가시성 기반 폴링 (탭 미표시 시 중지)
+
+**모바일 반응형**
+- MentionInbox/PinPanel: 모바일 전체 너비
+- 멘션 팝업: 반응형 w-56/w-64, 이름 truncate
+- ThreadPanel 답글 버튼: 터치 타겟 확대
+- VideoRoom PiP: 모바일 w-64 h-40으로 축소
+- FileAttachment: 반응형 max-width (280/350/400px)
+- 코드블록: overflow-x-auto
+- iOS safe area: viewport-fit=cover, 하단 탭 바 safe-area-inset-bottom
+- UserProfilePopup: max-h-[85vh] overflow-y-auto
+- Voice 컨트롤: flex-wrap + 모바일 패딩 축소
+
+**접근성**
+- VoiceRoom 버튼: aria-label 추가 (마이크/카메라/화면공유)
+- MemberPanel: native alert → toast, confirm → 인라인 확인 UI
+
+### Code Stats
+- 7 commits (689af76 → 29bb8fb)
+- 35+ files modified, ~600 lines changed
+- CI: typecheck + lint 연속 통과
+- 프로덕션: https://152.70.246.166, 6/6 컨테이너 정상
+
+### Next
+- 추가 모바일 터치 타겟 개선 (44px 미달 요소)
+- border 색상 통일 (border-zinc-700 → border-[#202225])
+- Admin 페이지 디자인 현대화
+- 도메인 확정 후 Let's Encrypt SSL
+
+---
+
 ## 2026-04-24 (Session 7 — 품질 검증 루프 + UI/UX 고도화 + 아바타 + 파일 업로드)
 
 ### Completed
