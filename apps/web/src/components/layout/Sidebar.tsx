@@ -241,7 +241,10 @@ export const Sidebar = memo(function Sidebar({
                   return (
                     <li key={ch.id} className="group/voice">
                       <button
-                        onClick={() => isActive ? undefined : onVoiceJoin?.(ch.id)}
+                        onClick={() => {
+                          if (!isActive) onVoiceJoin?.(ch.id);
+                          else onChannelSelect(ch);
+                        }}
                         disabled={voiceIsConnecting}
                         className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
