@@ -23,6 +23,12 @@
     border-width: 0;
   }
 
+  /* 텍스트 선택 색상 — 오렌지 브랜드 */
+  ::selection {
+    background-color: rgba(251, 146, 60, 0.35);
+    color: white;
+  }
+
   /* 스크롤바 스타일 (다크 모드) */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -45,7 +51,7 @@
 /* TipTap 리치 에디터 스타일 */
 .tiptap {
   outline: none;
-  min-height: 20px;
+  min-height: 36px;
   max-height: 144px;
   overflow-y: auto;
 }
@@ -74,7 +80,7 @@
 
 /* 코드 블록 */
 .tiptap pre {
-  background-color: rgb(24 24 27); /* zinc-900 */
+  background-color: rgb(30 31 34); /* #1e1f22 */
   border-radius: 6px;
   padding: 8px 12px;
   margin: 4px 0;

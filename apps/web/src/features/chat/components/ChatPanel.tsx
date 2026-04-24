@@ -124,7 +124,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
             {channelDescription && channelType !== 'DM' && (
               <>
                 <div className="hidden md:block h-4 w-px bg-zinc-700 shrink-0" />
-                <span className="hidden md:block truncate text-xs text-zinc-500">{channelDescription}</span>
+                <span className="hidden md:block truncate text-xs text-zinc-500 cursor-default" title={channelDescription ?? undefined}>{channelDescription}</span>
               </>
             )}
           </div>

@@ -2,6 +2,12 @@
 const nextConfig = {
   output: 'standalone',
   transpilePackages: ['@campfire/shared', '@campfire/ui'],
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: '**' },
+      { protocol: 'http', hostname: 'localhost' },
+    ],
+  },
   async headers() {
     return [
       {
