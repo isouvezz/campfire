@@ -10,7 +10,8 @@
       "persistent": true
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["DATABASE_URL", "AUTH_SECRET", "AUTH_TRUST_HOST", "REDIS_URL", "NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_LIVEKIT_URL"]
     },
     "lint": {
       "dependsOn": ["^build"]

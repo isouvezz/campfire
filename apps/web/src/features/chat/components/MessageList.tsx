@@ -406,10 +406,14 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
 
   if (messages.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center text-zinc-500">
-        <div className="mb-2 text-4xl">💬</div>
-        <p className="text-sm">아직 메시지가 없습니다</p>
-        <p className="text-xs text-zinc-600">첫 메시지를 보내보세요!</p>
+      <div className="flex flex-1 flex-col items-center justify-center text-zinc-500 animate-fade-in">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-800/50 border border-zinc-700/30">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-zinc-600">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        </div>
+        <p className="text-sm font-medium text-zinc-400">아직 메시지가 없습니다</p>
+        <p className="mt-1 text-xs text-zinc-600">첫 메시지를 보내 대화를 시작해보세요</p>
       </div>
     );
   }
