@@ -42,7 +42,7 @@ async function uploadToOci(buffer: Buffer, key: string, contentType: string): Pr
   const endpoint = `https://${OCI_NAMESPACE}.compat.objectstorage.${OCI_REGION}.oraclecloud.com`;
 
   const s3 = new S3Client({
-    region: OCI_REGION,
+    region: 'us-east-1', // OCI S3 호환은 리전 무관 — endpoint가 결정
     endpoint,
     forcePathStyle: true,
     credentials: {
