@@ -61,7 +61,7 @@ export function MentionInbox({ isOpen, onClose, onNavigate }: MentionInboxProps)
           <Inbox size={16} className="text-zinc-400" />
           <h3 className="text-sm font-semibold text-white">받은 편지함</h3>
         </div>
-        <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:text-white">
+        <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-white" aria-label="받은 편지함 닫기">
           <X size={16} />
         </button>
       </div>

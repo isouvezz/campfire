@@ -131,7 +131,7 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
       {/* 헤더 */}
       <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
         <span className="text-sm font-medium text-white">스레드</span>
-        <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white">
+        <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="스레드 닫기">
           <X size={16} />
         </button>
       </div>

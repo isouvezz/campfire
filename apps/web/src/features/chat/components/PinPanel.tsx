@@ -59,7 +59,7 @@ export function PinPanel({ channelId, isOpen, onClose }: PinPanelProps) {
           <span>고정된 메시지</span>
           <span className="text-zinc-500">({pins.length})</span>
         </div>
-        <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white">
+        <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="핀 패널 닫기">
           <X size={16} />
         </button>
       </div>
