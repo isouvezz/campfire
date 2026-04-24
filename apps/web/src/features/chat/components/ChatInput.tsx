@@ -261,10 +261,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
   }
 
-  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const selected = e.target.files;
-    if (!selected) return;
-    const newFiles: PendingFile[] = Array.from(selected).map((f) => ({ file: f, uploading: true }));
+  function processFiles(fileList: File[]) {
+    if (fileList.length === 0) return;
+    const newFiles: PendingFile[] = fileList.map((f) => ({ file: f, uploading: true }));
     setFiles((prev) => [...prev, ...newFiles]);
 
     newFiles.forEach(async (pf) => {
@@ -275,9 +274,57 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, error: (e instanceof Error ? e.message : '업로드 실패') } : f));
       }
     });
+  }
 
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = e.target.files;
+    if (!selected) return;
+    processFiles(Array.from(selected));
     if (fileInputRef.current) fileInputRef.current.value = '';
     editor?.commands.focus();
+  }
+
+  // 드래그앤드롭
+  const [isDragging, setIsDragging] = useState(false);
+
+  function handleDragOver(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  }
+
+  function handleDragLeave(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  }
+
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const droppedFiles = Array.from(e.dataTransfer.files);
+    if (droppedFiles.length > 0) {
+      processFiles(droppedFiles);
+      editor?.commands.focus();
+    }
+  }
+
+  // 클립보드 붙여넣기 (이미지)
+  function handlePaste(e: React.ClipboardEvent) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const pastedFiles: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i]!.kind === 'file') {
+        const file = items[i]!.getAsFile();
+        if (file) pastedFiles.push(file);
+      }
+    }
+    if (pastedFiles.length > 0) {
+      e.preventDefault();
+      processFiles(pastedFiles);
+    }
   }
 
   function removeFile(index: number) {
@@ -310,7 +357,27 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const isEmpty = !editor?.getText().trim();
 
   return (
-    <form id="chat-input-form" onSubmit={handleSubmit} className="relative border-t border-zinc-800 p-4">
+    <form
+      id="chat-input-form"
+      onSubmit={handleSubmit}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      onPaste={handlePaste}
+      className="relative border-t border-zinc-800 p-4"
+    >
+      {/* 드래그 오버레이 */}
+      {isDragging && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-orange-500/50 bg-orange-500/5 backdrop-blur-sm">
+          <div className="text-center">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mx-auto text-orange-400">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <p className="mt-2 text-sm font-medium text-orange-400">파일을 놓아서 업로드</p>
+          </div>
+        </div>
+      )}
+
       {/* 멘션 팝업 */}
       {mentionPopup && classId && (
         <MentionPopupWrapper
