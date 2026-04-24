@@ -46,7 +46,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4">
       <div className="w-full max-w-sm animate-fade-in">
         {/* 로고 + 브랜딩 */}
         <div className="mb-8 text-center">

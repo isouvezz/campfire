@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950 text-white">
+    <div className="flex h-screen items-center justify-center bg-[#1e1f22] text-white">
       <div className="animate-fade-in text-center space-y-5">
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl bg-zinc-900 border border-zinc-800">
           <span className="text-4xl">🔥</span>

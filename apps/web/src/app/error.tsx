@@ -8,7 +8,7 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
   }, [error]);
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950 text-white">
+    <div className="flex h-screen items-center justify-center bg-[#1e1f22] text-white">
       <div className="animate-fade-in text-center space-y-5 max-w-sm px-4">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-950/50 border border-red-900/50">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-400">
