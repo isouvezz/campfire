@@ -356,7 +356,9 @@ export const Sidebar = memo(function Sidebar({
                   );
                 })}
                 {dmList.length === 0 && (
-                  <li className="px-2 py-1 text-[11px] text-zinc-600">DM 없음</li>
+                  <li className="px-3 py-3 text-center text-[11px] text-zinc-600">
+                    아직 대화가 없습니다
+                  </li>
                 )}
               </ul>
             )}

@@ -133,7 +133,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               {onSearchOpen && (
                 <button
                   onClick={onSearchOpen}
-                  className="hidden md:flex items-center gap-1.5 rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-500 hover:bg-zinc-700 hover:text-zinc-300 transition-colors"
+                  className="hidden md:flex items-center gap-1.5 rounded-lg bg-zinc-800/60 px-2.5 py-1.5 text-xs text-zinc-500 hover:bg-zinc-700 hover:text-zinc-300 transition-colors"
                   title="검색 (Ctrl+K)"
                 >
                   <Search size={14} />
