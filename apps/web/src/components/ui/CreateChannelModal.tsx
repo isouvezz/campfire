@@ -51,9 +51,9 @@ export function CreateChannelModal({ isOpen, onClose, onCreate }: CreateChannelM
 
       {/* 모달 */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-xl bg-zinc-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="w-full max-w-md rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
           {/* 헤더 */}
-          <div className="flex items-center justify-between border-b border-zinc-700 px-5 py-4">
+          <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
             <h2 className="text-lg font-semibold text-white">채널 만들기</h2>
             <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
               <X size={18} />

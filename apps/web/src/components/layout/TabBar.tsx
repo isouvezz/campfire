@@ -16,7 +16,7 @@ const TABS = [
 
 export function TabBar({ activeTab, onTabChange }: TabBarProps) {
   return (
-    <nav className="flex border-b border-zinc-800 bg-zinc-900">
+    <nav className="flex border-b border-[#202225] bg-[#2c2e35]">
       {TABS.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
@@ -27,8 +27,8 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
             onClick={() => onTabChange(tab.id)}
             className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition-colors ${
               isActive
-                ? 'border-b-2 border-orange-500 text-white'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'border-b-2 border-white text-white'
+                : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
             <Icon size={16} />

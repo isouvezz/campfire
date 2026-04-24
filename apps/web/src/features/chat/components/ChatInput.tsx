@@ -364,7 +364,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onPaste={handlePaste}
-      className="relative border-t border-zinc-800 p-4"
+      className="relative border-t border-[#202225] p-4"
     >
       {/* 드래그 오버레이 */}
       {isDragging && (
