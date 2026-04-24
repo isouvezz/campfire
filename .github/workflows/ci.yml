@@ -54,6 +54,17 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma generate
 
+      - name: Create env file
+        run: |
+          cat > .env <<EOF
+          DATABASE_URL=postgresql://campfire:campfire@localhost:5432/campfire_test?schema=public
+          AUTH_SECRET=ci-test-secret-key-at-least-32-chars-long
+          AUTH_TRUST_HOST=true
+          REDIS_URL=redis://localhost:6379
+          NEXT_PUBLIC_API_URL=http://localhost:3001
+          NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880
+          EOF
+
       - name: Push DB schema
         run: pnpm prisma db push --skip-generate
 
