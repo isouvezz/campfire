@@ -139,7 +139,19 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   }
 
   const bodyObj = body as Record<string, unknown>;
-  const attachmentData = bodyObj['attachments'] as { fileName: string; fileSize: number; mimeType: string; url: string }[] | undefined;
+  const rawAttachments = bodyObj['attachments'] as { fileName: string; fileSize: number; mimeType: string; url: string }[] | undefined;
+
+  // 첨부파일 검증 — URL 형식, 파일명 길이, 파일 크기 제한
+  const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+  const attachmentData = rawAttachments?.map((a) => {
+    try { new URL(a.url); } catch { return null; }
+    return {
+      fileName: String(a.fileName ?? '').slice(0, 255),
+      fileSize: Math.min(Number(a.fileSize) || 0, MAX_FILE_SIZE),
+      mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
+      url: a.url,
+    };
+  }).filter((a): a is NonNullable<typeof a> => a !== null);
 
   const message = await prisma.message.create({
     data: {
