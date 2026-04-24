@@ -347,7 +347,7 @@ export const Sidebar = memo(function Sidebar({
                         )}
                       </div>
                       {hasDmUnread && (
-                        <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[10px] font-bold text-white">
+                        <span className="min-w-[18px] rounded-full bg-orange-600 px-1.5 text-center text-[10px] font-bold text-white">
                           {dmUnread > 99 ? '99+' : dmUnread}
                         </span>
                       )}
@@ -529,8 +529,11 @@ const SortableChannelItem = memo(function SortableChannelItem({
 
   return (
     <li ref={setNodeRef} style={style} className="group/ch relative" {...attributes} {...(isDraggable ? listeners : {})}>
-      {hasUnread && (
-        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
+      {isActive && (
+        <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-orange-500" />
+      )}
+      {hasUnread && !isActive && (
+        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-orange-500/70" />
       )}
       <button
         onClick={onSelect}
@@ -545,7 +548,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
         <Icon size={15} className="flex-shrink-0 opacity-60" />
         <span className="flex-1 truncate text-left">{ch.name}</span>
         {hasUnread && (
-          <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[10px] font-bold text-white">
+          <span className="min-w-[18px] rounded-full bg-orange-600 px-1.5 text-center text-[10px] font-bold text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
