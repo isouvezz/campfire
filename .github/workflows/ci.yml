@@ -16,6 +16,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: campfire
+          POSTGRES_PASSWORD: campfire
+          POSTGRES_DB: campfire_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://campfire:campfire@localhost:5432/campfire_test?schema=public
+      AUTH_SECRET: ci-test-secret-key-at-least-32-chars-long
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +53,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: pnpm prisma generate
+
+      - name: Push DB schema
+        run: pnpm prisma db push --skip-generate
 
       - name: Typecheck
         run: pnpm typecheck
