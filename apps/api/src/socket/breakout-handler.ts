@@ -54,7 +54,7 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
 
     // 강사 확인
     const enrollment = await prisma.enrollment.findUnique({
-      where: { userId_classId: { userId: socket.user.id, classId: payload.classId } },
+      where: { userId_classId: { userId: socket.user?.id, classId: payload.classId } },
     });
     if (!enrollment || (enrollment.role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN')) return;
 
@@ -69,7 +69,7 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
 
     const session: BreakoutSession = {
       classId: payload.classId,
-      instructorId: socket.user.id,
+      instructorId: socket.user?.id,
       rooms,
       mode: payload.mode ?? 'self-select',
       timerEndsAt: payload.durationMinutes ? Date.now() + payload.durationMinutes * 60 * 1000 : null,
@@ -123,11 +123,11 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
 
     // 기존 룸에서 제거
     for (const room of session.rooms) {
-      room.participants = room.participants.filter((id) => id !== socket.user.id);
+      room.participants = room.participants.filter((id) => id !== socket.user?.id);
     }
     // 새 룸에 추가
     const target = session.rooms.find((r) => r.id === payload.roomId);
-    if (target) target.participants.push(socket.user.id);
+    if (target) target.participants.push(socket.user?.id);
 
     broadcastUpdate(io, session);
   });
@@ -138,7 +138,7 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
     if (!session) return;
 
     for (const room of session.rooms) {
-      room.participants = room.participants.filter((id) => id !== socket.user.id);
+      room.participants = room.participants.filter((id) => id !== socket.user?.id);
     }
 
     broadcastUpdate(io, session);
@@ -149,10 +149,10 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
     const session = sessions.get(payload?.classId);
     if (!session) return;
 
-    session.helpRequests.add(socket.user.id);
+    session.helpRequests.add(socket.user?.id);
     io.to(`user:${session.instructorId}`).emit('breakout:help:requested', {
       classId: payload.classId,
-      userId: socket.user.id,
+      userId: socket.user?.id,
       userName: socket.user.name,
     });
   });
@@ -168,7 +168,7 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
   // 전체 공지
   socket.on('breakout:broadcast', (payload: { classId: string; message: string }) => {
     const session = sessions.get(payload?.classId);
-    if (!session || session.instructorId !== socket.user.id) return;
+    if (!session || session.instructorId !== socket.user?.id) return;
     if (!payload.message?.trim()) return;
 
     for (const room of session.rooms) {
@@ -185,7 +185,7 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
   // 세션 종료 (강사)
   socket.on('breakout:close', (payload: { classId: string }) => {
     const session = sessions.get(payload?.classId);
-    if (!session || session.instructorId !== socket.user.id) return;
+    if (!session || session.instructorId !== socket.user?.id) return;
     closeSession(io, payload.classId);
   });
 }
