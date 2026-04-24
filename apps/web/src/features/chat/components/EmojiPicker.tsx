@@ -16,8 +16,9 @@ export function EmojiPickerButton({ onSelect }: EmojiPickerProps) {
     <div className="relative">
       <button
         onClick={() => setIsOpen((v) => !v)}
-        className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white"
+        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors"
         title="반응 추가"
+        aria-label="반응 추가"
       >
         <Smile size={14} />
       </button>
