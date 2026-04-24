@@ -130,7 +130,7 @@ export function ChannelMembersModal({ isOpen, channelId, channelName, classId, c
               <h2 className="text-lg font-semibold text-white">채널 멤버</h2>
               <p className="text-xs text-zinc-500"># {channelName}</p>
             </div>
-            <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white">
+            <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
               <X size={18} />
             </button>
           </div>

@@ -62,14 +62,14 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
         <div className="flex items-center gap-1">
           <button
             onClick={onToggleFullscreen}
-            className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="닫기"
             title="전체화면"
           >
             <Maximize2 size={14} />
           </button>
           <button
             onClick={onToggleExpand}
-            className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="닫기"
             title={isExpanded ? '접기' : '펼치기'}
           >
             {isExpanded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}

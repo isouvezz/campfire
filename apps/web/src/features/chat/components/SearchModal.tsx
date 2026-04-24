@@ -99,7 +99,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
             className="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
             onKeyDown={(e) => e.key === 'Escape' && onClose()}
           />
-          <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:text-white">
+          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-500 hover:text-white" aria-label="닫기">
             <X size={16} />
           </button>
         </div>
