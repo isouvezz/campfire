@@ -15,6 +15,18 @@ interface OgData {
 const cache = new Map<string, { data: OgData; expiresAt: number }>();
 const CACHE_TTL = 10 * 60 * 1000;
 
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'");
+}
+
 function extractOgTag(html: string, property: string): string | null {
   // og:property 또는 name=property
   const ogRegex = new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]+content=["']([^"']+)["']`, 'i');
@@ -112,12 +124,16 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     }
     reader.cancel().catch(() => {});
 
+    const rawTitle = extractOgTag(html, 'og:title') ?? extractTitle(html);
+    const rawDesc = extractOgTag(html, 'og:description') ?? extractOgTag(html, 'description');
+    const rawSiteName = extractOgTag(html, 'og:site_name');
+
     const ogData: OgData = {
       url,
-      title: extractOgTag(html, 'og:title') ?? extractTitle(html),
-      description: extractOgTag(html, 'og:description') ?? extractOgTag(html, 'description'),
+      title: rawTitle ? decodeHtmlEntities(rawTitle) : null,
+      description: rawDesc ? decodeHtmlEntities(rawDesc) : null,
       image: extractOgTag(html, 'og:image'),
-      siteName: extractOgTag(html, 'og:site_name'),
+      siteName: rawSiteName ? decodeHtmlEntities(rawSiteName) : null,
       favicon: extractFavicon(url, html),
     };
 

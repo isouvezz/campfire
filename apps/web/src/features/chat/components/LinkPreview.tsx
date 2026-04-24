@@ -13,6 +13,8 @@ interface OgData {
 
 // 컴포넌트 레벨 캐시 (중복 fetch 방지)
 const previewCache = new Map<string, OgData | null>();
+// 진행 중인 요청 추적 (동일 URL 중복 fetch 방지)
+const inFlightRequests = new Map<string, Promise<OgData | null>>();
 
 /** 메시지 텍스트에서 첫 번째 URL 추출 */
 export function extractFirstUrl(text: string): string | null {
@@ -35,26 +37,55 @@ export function LinkPreview({ url }: LinkPreviewProps) {
       return;
     }
 
-    const controller = new AbortController();
+    let cancelled = false;
 
-    fetch(`/api/v1/unfurl?url=${encodeURIComponent(url)}`, { signal: controller.signal })
-      .then((r) => r.ok ? r.json() : null)
-      .then((json) => {
-        if (controller.signal.aborted) return;
-        const og = json?.data as OgData | undefined;
-        previewCache.set(url, og ?? null);
-        setData(og ?? null);
-        setLoaded(true);
-      })
-      .catch((e) => {
-        if (e instanceof DOMException && e.name === 'AbortError') return;
-        if (!controller.signal.aborted) {
-          previewCache.set(url, null);
+    // 이미 같은 URL을 fetch 중이면 그 결과를 기다림
+    const existing = inFlightRequests.get(url);
+    if (existing) {
+      existing.then((og) => {
+        if (!cancelled) {
+          setData(og);
           setLoaded(true);
         }
       });
+      return () => { cancelled = true; };
+    }
 
-    return () => controller.abort();
+    const controller = new AbortController();
+
+    const promise = fetch(`/api/v1/unfurl?url=${encodeURIComponent(url)}`, { signal: controller.signal })
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        const og = json?.data as OgData | undefined;
+        previewCache.set(url, og ?? null);
+        return og ?? null;
+      })
+      .catch((e) => {
+        if (e instanceof DOMException && e.name === 'AbortError') return null;
+        previewCache.set(url, null);
+        return null;
+      })
+      .finally(() => {
+        inFlightRequests.delete(url);
+      });
+
+    inFlightRequests.set(url, promise);
+
+    promise.then((og) => {
+      if (!cancelled) {
+        setData(og);
+        setLoaded(true);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      // 이 컴포넌트가 유일한 요청자인 경우에만 abort
+      if (!previewCache.has(url) && inFlightRequests.get(url) === promise) {
+        controller.abort();
+        inFlightRequests.delete(url);
+      }
+    };
   }, [url]);
 
   // 프리뷰 로드 완료 시 스크롤 조정 요청
