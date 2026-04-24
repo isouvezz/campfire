@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2 } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { LinkPreview, extractFirstUrl } from './LinkPreview';
@@ -34,6 +34,10 @@ interface MessageListProps {
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatFullDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 /** 호버용 짧은 시간 — "1:52" 형태 (아바타 너비 안에 맞도록) */
@@ -190,6 +194,12 @@ const MessageItem = memo(function MessageItem({
             >
               <Pin size={14} />
             </button>
+            <button
+              onClick={() => { navigator.clipboard.writeText(msg.content); toast('메시지가 복사되었습니다', 'success'); }}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="복사"
+            >
+              <Copy size={14} />
+            </button>
             <EmojiPickerButton onSelect={(emoji) => {
               window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
             }} />
@@ -218,6 +228,9 @@ const MessageItem = memo(function MessageItem({
                   <Trash2 size={14} /> 삭제
                 </button>
               )}
+              <button onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
+                <Copy size={14} /> 복사
+              </button>
               <button onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
                 <MessageSquare size={14} /> 스레드
               </button>
@@ -247,7 +260,7 @@ const MessageItem = memo(function MessageItem({
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
                 )}
-                <span className="text-[11px] text-zinc-600 cursor-default" title={formatTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
+                <span className="text-[11px] text-zinc-600 cursor-default" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
               </div>
             )}
