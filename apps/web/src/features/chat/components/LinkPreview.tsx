@@ -35,25 +35,26 @@ export function LinkPreview({ url }: LinkPreviewProps) {
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
 
-    fetch(`/api/v1/unfurl?url=${encodeURIComponent(url)}`)
+    fetch(`/api/v1/unfurl?url=${encodeURIComponent(url)}`, { signal: controller.signal })
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const og = json?.data as OgData | undefined;
         previewCache.set(url, og ?? null);
         setData(og ?? null);
         setLoaded(true);
       })
-      .catch(() => {
-        if (!cancelled) {
+      .catch((e) => {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
           previewCache.set(url, null);
           setLoaded(true);
         }
       });
 
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [url]);
 
   // 프리뷰 로드 완료 시 스크롤 조정 요청

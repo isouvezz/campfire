@@ -76,13 +76,15 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
 
   // 연결 해제 시
   socket.on('disconnect', () => {
+    const userId = socket.user?.id;
+    if (!userId) return; // socket.user가 없으면 무시
     const userSockets = [...io.sockets.sockets.values()].filter(
-      (s) => (s as AuthenticatedSocket).user?.id === socket.user.id,
+      (s) => (s as AuthenticatedSocket).user?.id === userId,
     );
 
     if (userSockets.length === 0) {
-      onlineUsers.delete(socket.user.id);
-      io.emit('presence:update', { userId: socket.user.id, status: 'offline', statusMessage: null, statusEmoji: null });
+      onlineUsers.delete(userId);
+      io.emit('presence:update', { userId, status: 'offline', statusMessage: null, statusEmoji: null });
     }
   });
 }

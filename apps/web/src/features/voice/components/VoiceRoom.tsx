@@ -1,16 +1,17 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   LiveKitRoom,
   GridLayout,
   ParticipantTile,
   RoomAudioRenderer,
-  ControlBar,
   useTracks,
   useParticipants,
+  useLocalParticipant,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square, ChevronDown } from 'lucide-react';
 import '@livekit/components-styles';
 
 export interface VoiceParticipantState {
@@ -23,6 +24,8 @@ interface VoiceRoomProps {
   token: string;
   serverUrl: string;
   onLeave: () => void;
+  showRecording?: boolean;
+  classId?: string;
 }
 
 function VoiceParticipants() {
@@ -44,10 +47,8 @@ function VoiceParticipants() {
   );
 }
 
-/** LiveKit 참여자 오디오 상태를 window event로 브로드캐스트 */
 function ParticipantStateMonitor() {
   const participants = useParticipants();
-
   const stateKey = participants.map((p) => `${p.identity}:${p.isMicrophoneEnabled}:${p.isSpeaking}`).join('|');
 
   useEffect(() => {
@@ -56,16 +57,186 @@ function ParticipantStateMonitor() {
       isMicrophoneEnabled: p.isMicrophoneEnabled,
       isSpeaking: p.isSpeaking,
     }));
-
-    window.dispatchEvent(
-      new CustomEvent('voice-participant-states', { detail: states }),
-    );
+    window.dispatchEvent(new CustomEvent('voice-participant-states', { detail: states }));
   }, [stateKey]);
 
   return null;
 }
 
-export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
+/** 장비 선택 드롭다운 */
+function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; participant: ReturnType<typeof useLocalParticipant>['localParticipant'] }) {
+  const [open, setOpen] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    navigator.mediaDevices.enumerateDevices().then((all) => {
+      setDevices(all.filter((d) => d.kind === kind && d.deviceId));
+    });
+  }, [open, kind]);
+
+  async function selectDevice(deviceId: string) {
+    if (kind === 'audioinput') {
+      await participant.setMicrophoneEnabled(true);
+      const pub = participant.getTrackPublication(Track.Source.Microphone);
+      if (pub?.track) await pub.track.setDeviceId(deviceId);
+    } else if (kind === 'videoinput') {
+      await participant.setCameraEnabled(true);
+      const pub = participant.getTrackPublication(Track.Source.Camera);
+      if (pub?.track) await pub.track.setDeviceId(deviceId);
+    }
+    setOpen(false);
+  }
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="rounded-r-full p-2 text-zinc-400 hover:text-white transition-colors"
+      >
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute bottom-full right-0 mb-2 z-50 w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+            <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              {kind === 'audioinput' ? '마이크 선택' : '카메라 선택'}
+            </div>
+            {devices.length === 0 && (
+              <div className="px-3 py-2 text-xs text-zinc-500">장비를 찾을 수 없습니다</div>
+            )}
+            {devices.map((d) => (
+              <button
+                key={d.deviceId}
+                onClick={() => selectDevice(d.deviceId)}
+                className="w-full truncate px-3 py-2 text-left text-xs text-zinc-300 hover:bg-zinc-700"
+              >
+                {d.label || `${kind === 'audioinput' ? '마이크' : '카메라'} ${d.deviceId.slice(0, 8)}`}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 커스텀 컨트롤바 */
+function CustomControlBar({ showRecording, classId }: { showRecording?: boolean; classId?: string }) {
+  const { localParticipant } = useLocalParticipant();
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordLoading, setRecordLoading] = useState(false);
+
+  const isMicOn = localParticipant.isMicrophoneEnabled;
+  const isCamOn = localParticipant.isCameraEnabled;
+  const isScreenOn = localParticipant.isScreenShareEnabled;
+
+  const [recordError, setRecordError] = useState<string | null>(null);
+
+  async function toggleRecording() {
+    if (!classId) return;
+    setRecordLoading(true);
+    setRecordError(null);
+    try {
+      const method = isRecording ? 'DELETE' : 'POST';
+      const res = await fetch('/api/v1/recording', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId }),
+      });
+      if (res.ok) {
+        setIsRecording(!isRecording);
+      } else {
+        setRecordError('녹화 처리에 실패했습니다');
+        setTimeout(() => setRecordError(null), 3000);
+      }
+    } catch {
+      setRecordError('네트워크 오류');
+      setTimeout(() => setRecordError(null), 3000);
+    }
+    setRecordLoading(false);
+  }
+
+  return (
+    <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-zinc-900/80 px-4 py-2.5">
+      {/* 마이크 */}
+      <div className={`flex items-center rounded-full transition-colors ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
+        <button
+          onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
+          className="flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium text-white"
+        >
+          {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
+          <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
+        </button>
+        <div className="h-4 w-px bg-zinc-600/40" />
+        <DeviceDropdown kind="audioinput" participant={localParticipant} />
+      </div>
+
+      {/* 카메라 */}
+      <div className={`flex items-center rounded-full transition-colors ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
+        <button
+          onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
+          className={`flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+        >
+          {isCamOn ? <Video size={15} /> : <VideoOff size={15} />}
+          <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
+        </button>
+        <div className="h-4 w-px bg-zinc-600/40" />
+        <DeviceDropdown kind="videoinput" participant={localParticipant} />
+      </div>
+
+      {/* 화면 공유 */}
+      <button
+        onClick={() => localParticipant.setScreenShareEnabled(!isScreenOn)}
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
+          isScreenOn
+            ? 'bg-blue-600 text-white hover:bg-blue-500'
+            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+        }`}
+      >
+        {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
+        <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
+      </button>
+
+      {/* 녹화 — 강사만 */}
+      {showRecording && (
+        <>
+          <div className="mx-1 h-6 w-px bg-zinc-700" />
+          <button
+            onClick={toggleRecording}
+            disabled={recordLoading}
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
+              isRecording
+                ? 'bg-red-600 text-white hover:bg-red-500'
+                : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+            }`}
+          >
+            {isRecording ? (
+              <>
+                <Square size={14} className="fill-current" />
+                <span className="hidden sm:flex items-center gap-1.5">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-red-400" />
+                  녹화 중
+                </span>
+              </>
+            ) : (
+              <>
+                <Circle size={14} className="text-red-400" />
+                <span className="hidden sm:inline">녹화</span>
+              </>
+            )}
+          </button>
+          {recordError && (
+            <span className="text-[11px] text-red-400">{recordError}</span>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function VoiceRoom({ token, serverUrl, onLeave, showRecording, classId }: VoiceRoomProps) {
   return (
     <LiveKitRoom
       token={token}
@@ -78,14 +249,7 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       className="flex h-full flex-col"
     >
       <VoiceParticipants />
-      <ControlBar
-        controls={{
-          microphone: true,
-          camera: true,
-          screenShare: true,
-          leave: false,
-        }}
-      />
+      <CustomControlBar showRecording={showRecording} classId={classId} />
       <RoomAudioRenderer />
       <ParticipantStateMonitor />
     </LiveKitRoom>

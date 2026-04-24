@@ -27,22 +27,28 @@ export const GET = withErrorHandler(async () => {
     },
   });
 
-  const data = await Promise.all(
-    channels.map(async (ch) => {
-      // DM 상대방 찾기
-      const parts = ch.name.split(':');
-      const otherUserId = parts.find((p) => p !== 'dm' && p !== session.user.id);
-      const otherUser = otherUserId
-        ? await prisma.user.findUnique({ where: { id: otherUserId }, select: { id: true, name: true } })
-        : null;
+  // 상대방 ID 추출 + 배치 조회 (N+1 방지)
+  const channelUserMap = new Map<string, string>();
+  for (const ch of channels) {
+    const parts = ch.name.split(':');
+    const otherUserId = parts.find((p) => p !== 'dm' && p !== session.user.id);
+    if (otherUserId) channelUserMap.set(ch.id, otherUserId);
+  }
 
-      return {
-        channelId: ch.id,
-        otherUser: otherUser ?? { id: 'unknown', name: 'Unknown' },
-        lastMessage: ch.messages[0] ?? null,
-      };
-    }),
-  );
+  const userIds = [...new Set(channelUserMap.values())];
+  const users = userIds.length > 0
+    ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
+    : [];
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  const data = channels
+    .map((ch) => {
+      const otherUserId = channelUserMap.get(ch.id);
+      if (!otherUserId) return null;
+      const otherUser = userMap.get(otherUserId) ?? { id: otherUserId, name: 'Unknown' };
+      return { channelId: ch.id, otherUser, lastMessage: ch.messages[0] ?? null };
+    })
+    .filter(Boolean);
 
   return NextResponse.json({ data });
 });

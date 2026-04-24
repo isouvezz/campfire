@@ -59,13 +59,19 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
 
+  // markAsRead 디바운스 — 빠른 메시지 수신 시 API 폭격 방지
+  const markAsReadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (channelId && messages.length > 0 && onMarkAsRead) {
       const latest = messages[0];
       if (latest && !latest.id.startsWith('temp-')) {
-        onMarkAsRead(channelId, latest.id);
+        if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current);
+        markAsReadTimerRef.current = setTimeout(() => {
+          onMarkAsRead(channelId, latest.id);
+        }, 500);
       }
     }
+    return () => { if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current); };
   }, [channelId, messages, onMarkAsRead]);
 
   useEffect(() => {
@@ -74,6 +80,9 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
 
   const handleOpenThread = useCallback((msg: MessageDto) => {
     setThreadMessage(msg);
+    setIsPinPanelOpen(false);
+    setIsMemberPanelOpen(false);
+    setIsMentionInboxOpen(false);
   }, []);
 
   const handleSendDm = useCallback(async (targetUserId: string) => {
@@ -99,8 +108,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   return (
     <div className="flex h-full">
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 채널 헤더 */}
-        <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
+        {/* 채널 헤더 — 모바일에서는 AppShell 모바일 헤더가 대체 */}
+        <div className="hidden md:flex items-center justify-between border-b border-zinc-800 px-4 py-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 text-sm font-medium text-zinc-300 shrink-0">
               {channelType === 'DM' ? (
@@ -133,7 +142,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
                 </button>
               )}
               <button
-                onClick={() => setIsMentionInboxOpen((v) => !v)}
+                onClick={() => { setIsMentionInboxOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMemberPanelOpen(false); } return !v; }); }}
                 className={`rounded p-1 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                 title="받은 편지함"
               >
@@ -156,14 +165,14 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
                 </button>
               )}
               <button
-                onClick={() => setIsPinPanelOpen((v) => !v)}
+                onClick={() => { setIsPinPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
                 className={`rounded p-1 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                 title="고정된 메시지"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
               </button>
               <button
-                onClick={() => setIsMemberPanelOpen((v) => !v)}
+                onClick={() => { setIsMemberPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
                 className={`rounded p-1 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                 title="멤버 목록"
               >

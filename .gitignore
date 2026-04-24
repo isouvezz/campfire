@@ -36,3 +36,4 @@ prisma/*.db
 
 # test
 coverage/
+.playwright-mcp/

@@ -138,11 +138,12 @@ export function useVoiceChannel(socket?: Socket | null) {
   useEffect(() => {
     if (pollingIds.length === 0) return;
 
-    // 즉시 1회 조회 + 이후 10초 간격
+    // 즉시 1회 조회 + 이후 30초(+jitter) 간격 폴링
     fetchParticipants();
+    const jitter = Math.floor(Math.random() * 5000);
     const interval = setInterval(() => {
       fetchParticipants();
-    }, 30000); // 소켓이 즉시 반영, 폴링은 안전망
+    }, 30000 + jitter); // jitter로 동시 폴링 방지
 
     return () => clearInterval(interval);
   }, [pollingIds, fetchParticipants]);

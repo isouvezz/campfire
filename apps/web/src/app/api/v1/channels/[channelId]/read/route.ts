@@ -49,6 +49,17 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     }
   }
 
+  // messageId가 해당 채널에 존재하는지 검증
+  if (body.messageId) {
+    const msg = await prisma.message.findFirst({
+      where: { id: body.messageId, channelId },
+      select: { id: true },
+    });
+    if (!msg) {
+      return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid messageId' } }, { status: 400 });
+    }
+  }
+
   await prisma.channelReadState.upsert({
     where: { userId_channelId: { userId: session.user.id, channelId } },
     update: { lastReadMessageId: body.messageId, lastReadAt: new Date() },

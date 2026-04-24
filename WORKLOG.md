@@ -29,9 +29,11 @@
 
 ---
 
-## 2026-04-23 (Session 5 — UX 고도화 + 검색 + 리치 에디터)
+## 2026-04-23 (Session 5 — UX 고도화 + URL 라우팅 + 음성 UI + 품질 검증)
 
 ### Completed
+
+**기능 구현**
 - **DM 헤더 수정**: UUID 노출 → `@ 사용자이름` 표시, init/channels API에서 DM 채널 제외
 - **상태 표시 수정**: 오프라인 유저에도 회색 상태 점 표시
 - **검색 기능 고도화**:
@@ -47,20 +49,48 @@
   - 이모지 숏코드 자동완성 (`:fire` → 🔥 팝업)
   - 이모지 피커, 파일 첨부, Ctrl+B/I/E 단축키
 - **상대 시간 표시**: "2분 전", "1시간 전" — 호버 시 절대 시간
-- **호버 시간 UI 수정**: 두 줄 깨짐 → 짧은 형식 + nowrap
 - **멘션 모아보기 (받은 편지함)**: API + 사이드 패널, 클릭 시 메시지로 이동
 - **링크 프리뷰**: OG unfurl API + 카드형 프리뷰 (제목/설명/썸네일) + 프리뷰 로드 후 자동 스크롤
 - **알림 설정**: 채널별 음소거 토글 (벨 아이콘) + 소리 차단 연동
 - **스레드 답글 편집/삭제**: 본인 답글에 호버 시 연필/휴지통 + 인라인 편집
 - **음성 채널 설정**: 호버 시 톱니바퀴 추가 — 이름 변경/삭제 가능
 - **문서 타이틀 뱃지**: 안읽은 수 `(N) Campfire` 표시
-- **ROADMAP AI봇 항목 제거**
+
+**URL 기반 라우팅 전환**
+- `(chat)` 라우트 그룹 + layout.tsx로 AppShell 1회 마운트 (채널 전환 시 리마운트 방지)
+- `/channels/[classId]/[channelId]`, `/dm/[channelId]` 딥링크 지원
+- useParams/usePathname 기반 → props/state 제거, router.push 네비게이션
+- DM 딥링크: 직접 URL 접속 시 DM 채널 정보 fetch
+- Stale closure 방지: channelsRef, routerRef, selectedClassIdRef
+- AbortController: 채널 전환 시 이전 fetch 취소
+- 404 페이지 + 에러 바운더리 (error.tsx)
+
+**음성/화상 채널 UI 개편**
+- LiveKit 기본 ControlBar → 커스텀 한국어 컨트롤 바
+- 커스텀 DeviceDropdown (navigator.mediaDevices.enumerateDevices)
+- 브레이크아웃 룸 UI 숨김 (showBreakout=false)
+- 녹화 버튼 하단바로 이동
+
+**품질 검증 루프 (33회 반복, 100+ 테스트 항목)**
+- 브라우저 기능 테스트: 채널/DM/검색/스레드/핀/멤버/편집/음성/화상
+- 모바일/태블릿 뷰 (375px, 768px, 1024px)
+- 보안 스캔: XSS, SQL 인젝션, 인증, 파일 업로드
+- 접근성: ARIA, 키보드 탐색, 색상 대비
+- 성능: API 응답, 동시 전송, 레이스 컨디션
+- 코드 스캔: 소켓 핸들러, Prisma, 타입 계약
+- 발견된 24건 버그 즉시 수정 (0 미해결)
 
 ### Code Stats
 - typecheck + lint + test: 28/28 pass
-- 신규 파일 7개, 수정 파일 20개
+- 15 commits on `feature/url-based-routing` (5033512 → bbb6303)
+- 신규 파일 7개, 수정 파일 21개, +534/-180 lines
 - TipTap 에디터 의존성 추가 (@tiptap/react, starter-kit, mention, placeholder)
 - DB 마이그레이션 2건 (FTS GIN 인덱스, 채널 description 컬럼)
+
+### Next
+- feature/url-based-routing → main PR 생성 및 머지
+- ROADMAP AI봇 항목 제거 반영
+- 추가 엣지 케이스 검증 (존재하지 않는 채널 ID, 권한 없는 채널 접근)
 
 ---
 

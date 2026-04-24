@@ -22,8 +22,11 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
   const editRef = useRef<HTMLInputElement>(null);
 
   const cancelledRef = useRef(false);
+  const fetchingRef = useRef(false);
 
   const fetchReplies = useCallback(async () => {
+    if (fetchingRef.current) return; // 중복 fetch 방지
+    fetchingRef.current = true;
     try {
       setIsLoading(true);
       const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=100`);
@@ -35,6 +38,7 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
     } catch {
       // network error
     } finally {
+      fetchingRef.current = false;
       if (!cancelledRef.current) setIsLoading(false);
     }
   }, [parentMessage.id]);

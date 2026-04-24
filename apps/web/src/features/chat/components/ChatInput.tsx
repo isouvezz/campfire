@@ -384,8 +384,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       </div>
 
-      {/* 단축키 힌트 */}
-      <div className="mt-1 flex items-center gap-3 px-1 text-[10px] text-zinc-600">
+      {/* 단축키 힌트 — 모바일에서 숨김 */}
+      <div className="mt-1 hidden sm:flex items-center gap-3 px-1 text-[10px] text-zinc-600">
         <span>Enter 전송</span>
         <span>Shift+Enter 줄바꿈</span>
         <span>**굵게** *기울임* `코드`</span>

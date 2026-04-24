@@ -46,62 +46,62 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     if (!channelId) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function load() {
       setIsLoading(true);
       try {
-        const res = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`);
-        if (cancelled) return;
+        const res = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         if (!res.ok) { setIsLoading(false); return; }
         const json = await res.json() as {
           data: MessageDto[];
           meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
         };
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setMessages(json.data);
         cursorRef.current = json.meta.pagination.nextCursor;
         setHasMore(json.meta.pagination.hasMore);
-      } catch {
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
         // network error — non-critical
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
     load();
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [channelId]);
 
   // targetMessageId가 설정되면 context API로 대상 메시지 중심 로드
   useEffect(() => {
     if (!targetMessageId || !channelId) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function loadContext() {
       setIsLoading(true);
       try {
-        const res = await fetch(`/api/v1/channels/${channelId}/messages/${targetMessageId}/context?limit=25`);
-        if (cancelled || !res.ok) { setIsLoading(false); return; }
+        const res = await fetch(`/api/v1/channels/${channelId}/messages/${targetMessageId}/context?limit=25`, { signal: controller.signal });
+        if (controller.signal.aborted || !res.ok) { if (!controller.signal.aborted) setIsLoading(false); return; }
         const json = await res.json() as {
           data: MessageDto[];
           meta: { targetIndex: number; hasMoreBefore: boolean; hasMoreAfter: boolean };
         };
-        if (cancelled) return;
-        // context API는 시간순(오래된→최신) 반환, 기존 messages는 최신→오래된이므로 역순
+        if (controller.signal.aborted) return;
         setMessages(json.data.reverse());
         cursorRef.current = json.data.length > 0 ? json.data[json.data.length - 1]!.id : null;
         setHasMore(json.meta.hasMoreBefore);
-      } catch {
-        // network error
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
     loadContext();
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [targetMessageId, channelId]);
 
   // Socket.io 룸 join/leave + reconnect re-join

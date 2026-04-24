@@ -12,9 +12,11 @@ interface VoicePanelProps {
   onToggleExpand: () => void;
   onToggleFullscreen: () => void;
   onLeave: () => void;
+  showRecording?: boolean;
+  classId?: string;
 }
 
-export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullscreen, onToggleExpand, onToggleFullscreen, onLeave }: VoicePanelProps) {
+export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullscreen, onToggleExpand, onToggleFullscreen, onLeave, showRecording, classId }: VoicePanelProps) {
   // 전체화면 모드 — 메인 영역 전체를 차지
   if (isFullscreen) {
     return (
@@ -43,7 +45,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
         </div>
         {/* 전체화면 VoiceRoom */}
         <div className="flex-1">
-          <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} />
+          <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} showRecording={showRecording} classId={classId} />
         </div>
       </div>
     );
@@ -84,7 +86,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
 
       {isExpanded && (
         <div className="h-52 md:h-80">
-          <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} />
+          <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} showRecording={showRecording} classId={classId} />
         </div>
       )}
     </div>
