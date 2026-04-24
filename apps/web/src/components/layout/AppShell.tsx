@@ -545,7 +545,7 @@ export function AppShell() {
         )}
 
         {/* 모바일 하단 탭 바 */}
-        <div className="md:hidden">
+        <div className="md:hidden pb-[env(safe-area-inset-bottom)]">
           <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
       </div>

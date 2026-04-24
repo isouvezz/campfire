@@ -168,12 +168,13 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
   }
 
   return (
-    <div className="flex items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-4 py-2.5">
+    <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2 sm:py-2.5">
       {/* 마이크 */}
       <div className={`flex items-center rounded-full transition-colors ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
           className="flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium text-white"
+          aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
           <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
@@ -187,6 +188,7 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
         <button
           onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
           className={`flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+          aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <Video size={15} /> : <VideoOff size={15} />}
           <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
@@ -198,6 +200,7 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
       {/* 화면 공유 */}
       <button
         onClick={() => localParticipant.setScreenShareEnabled(!isScreenOn)}
+        aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유 시작'}
         className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'

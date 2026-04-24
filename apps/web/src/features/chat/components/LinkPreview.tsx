@@ -11,10 +11,28 @@ interface OgData {
   favicon: string | null;
 }
 
-// 컴포넌트 레벨 캐시 (중복 fetch 방지)
-const previewCache = new Map<string, OgData | null>();
+// 컴포넌트 레벨 캐시 (중복 fetch 방지, TTL 30분, 최대 200개)
+const CACHE_MAX = 200;
+const CACHE_TTL = 30 * 60 * 1000;
+const previewCache = new Map<string, { data: OgData | null; expiresAt: number }>();
 // 진행 중인 요청 추적 (동일 URL 중복 fetch 방지)
 const inFlightRequests = new Map<string, Promise<OgData | null>>();
+
+function getCached(url: string): OgData | null | undefined {
+  const entry = previewCache.get(url);
+  if (!entry) return undefined;
+  if (entry.expiresAt < Date.now()) { previewCache.delete(url); return undefined; }
+  return entry.data;
+}
+
+function setCache(url: string, data: OgData | null) {
+  previewCache.set(url, { data, expiresAt: Date.now() + CACHE_TTL });
+  // LRU eviction: 오래된 항목 제거
+  if (previewCache.size > CACHE_MAX) {
+    const first = previewCache.keys().next().value;
+    if (first !== undefined) previewCache.delete(first);
+  }
+}
 
 /** 메시지 텍스트에서 첫 번째 URL 추출 */
 export function extractFirstUrl(text: string): string | null {
@@ -27,12 +45,13 @@ interface LinkPreviewProps {
 }
 
 export function LinkPreview({ url }: LinkPreviewProps) {
-  const [data, setData] = useState<OgData | null>(previewCache.get(url) ?? null);
-  const [loaded, setLoaded] = useState(previewCache.has(url));
+  const [data, setData] = useState<OgData | null>(getCached(url) ?? null);
+  const [loaded, setLoaded] = useState(getCached(url) !== undefined);
 
   useEffect(() => {
-    if (previewCache.has(url)) {
-      setData(previewCache.get(url) ?? null);
+    const cached = getCached(url);
+    if (cached !== undefined) {
+      setData(cached);
       setLoaded(true);
       return;
     }
@@ -57,12 +76,12 @@ export function LinkPreview({ url }: LinkPreviewProps) {
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
         const og = json?.data as OgData | undefined;
-        previewCache.set(url, og ?? null);
+        setCache(url, og ?? null);
         return og ?? null;
       })
       .catch((e) => {
         if (e instanceof DOMException && e.name === 'AbortError') return null;
-        previewCache.set(url, null);
+        setCache(url, null);
         return null;
       })
       .finally(() => {
