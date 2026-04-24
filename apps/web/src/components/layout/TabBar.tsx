@@ -16,7 +16,7 @@ const TABS = [
 
 export function TabBar({ activeTab, onTabChange }: TabBarProps) {
   return (
-    <nav className="flex border-b border-[#202225] bg-[#2c2e35]">
+    <nav role="tablist" aria-label="콘텐츠 탭" className="flex border-b border-[#202225] bg-[#2c2e35]">
       {TABS.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
@@ -24,11 +24,13 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
         return (
           <button
             key={tab.id}
+            role="tab"
+            aria-selected={isActive}
             onClick={() => onTabChange(tab.id)}
             className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition-colors ${
               isActive
-                ? 'border-b-2 border-white text-white'
-                : 'text-zinc-500 hover:text-zinc-300'
+                ? 'border-b-2 border-white text-white bg-white/5'
+                : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.02]'
             }`}
           >
             <Icon size={16} />

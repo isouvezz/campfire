@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
 
       {/* 토스트 컨테이너 */}
-      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2">
+      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 pb-[env(safe-area-inset-bottom)]" role="region" aria-label="알림">
         {toasts.map((t) => {
           const Icon = t.type === 'success' ? CheckCircle : t.type === 'error' ? AlertCircle : Info;
           const colors = {
@@ -54,14 +54,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           return (
             <div
               key={t.id}
-              className={`flex items-center gap-2 rounded-lg border px-4 py-3 shadow-lg backdrop-blur-sm animate-in slide-in-from-right ${colors[t.type]}`}
+              role="alert"
+              className={`flex items-center gap-2 rounded-lg border px-4 py-3 shadow-lg backdrop-blur-sm animate-in slide-in-from-right max-w-[90vw] ${colors[t.type]}`}
               style={{ animation: 'slideIn 200ms ease-out' }}
             >
-              <Icon size={16} />
+              <Icon size={16} className="shrink-0" />
               <span className="text-sm">{t.message}</span>
               <button
                 onClick={() => removeToast(t.id)}
-                className="ml-2 rounded p-0.5 opacity-60 hover:opacity-100"
+                className="ml-2 shrink-0 rounded p-1 opacity-60 hover:opacity-100"
+                aria-label="알림 닫기"
               >
                 <X size={14} />
               </button>

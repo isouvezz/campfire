@@ -110,7 +110,7 @@ export function ProfileSettingsModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] bg-black/60" onClick={onClose} />
-      <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
+      <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
           <h2 className="text-lg font-semibold text-white">프로필 설정</h2>
@@ -174,6 +174,7 @@ export function ProfileSettingsModal({
               className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
               maxLength={30}
             />
+            <p className="mt-1 text-right text-[10px] text-zinc-600">{name.length}/30</p>
           </div>
 
           <div>
