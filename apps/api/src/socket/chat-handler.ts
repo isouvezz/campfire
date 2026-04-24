@@ -43,7 +43,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
     // 한 번의 쿼리로 모든 채널 정보 조회
     const channels = await prisma.channel.findMany({
-      where: { id: { in: channelIds.slice(0, 100) } },
+      where: { id: { in: channelIds.slice(0, 50) } },
       select: { id: true, classId: true, type: true, name: true, isPrivate: true },
     });
 
@@ -307,7 +307,8 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
   // DM 생성 알림 → 상대방의 사이드바 DM 목록 갱신
   socket.on('dm:created', (data: { targetUserId: string; channelId: string }) => {
-    if (!data?.targetUserId) return;
+    if (!data?.targetUserId || typeof data.targetUserId !== 'string') return;
+    if (!data?.channelId || typeof data.channelId !== 'string') return;
     io.to(`user:${data.targetUserId}`).emit('dm:created', { channelId: data.channelId });
   });
 
@@ -328,7 +329,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
   // 채널 생성/삭제 알림 — 같은 클래스의 등록 사용자에게만 전송
   socket.on('channel:created', async (data: { classId: string; channel: unknown }) => {
-    if (!data?.classId) return;
+    if (!data?.classId || typeof data.classId !== 'string') return;
     const enrollments = await prisma.enrollment.findMany({
       where: { classId: data.classId },
       select: { userId: true },
@@ -341,7 +342,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   });
 
   socket.on('channel:deleted', async (data: { classId: string; channelId: string }) => {
-    if (!data?.classId || !data?.channelId) return;
+    if (!data?.classId || typeof data.classId !== 'string' || !data?.channelId || typeof data.channelId !== 'string') return;
     const enrollments = await prisma.enrollment.findMany({
       where: { classId: data.classId },
       select: { userId: true },
@@ -355,7 +356,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
   // 비공개 채널 멤버 초대 알림 — 초대된 사용자에게 채널 목록 갱신 신호
   socket.on('channel:member:added', (data: { classId: string; channelId: string; userId: string; channel: unknown }) => {
-    if (!data?.userId) return;
+    if (!data?.userId || typeof data.userId !== 'string') return;
     io.to(`user:${data.userId}`).emit('channel:created', { classId: data.classId, channel: data.channel });
   });
 }
