@@ -77,7 +77,7 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     data: {
       token,
       roomName,
-      livekitUrl: process.env['NEXT_PUBLIC_LIVEKIT_URL'] ?? 'ws://localhost:7880',
+      livekitUrl: process.env['NEXT_PUBLIC_LIVEKIT_URL'] ?? (process.env['NODE_ENV'] === 'production' ? '' : 'ws://localhost:7880'),
       channelName: channel.name,
     },
   });

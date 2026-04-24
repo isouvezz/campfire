@@ -48,17 +48,17 @@ cd /opt/campfire/infra/docker
 if [ ! -f .env.production ] || grep -q "YOUR_SERVER_IP" .env.production; then
   SERVER_IP=$(curl -s http://169.254.169.254/opc/v1/vnics/ | grep -o '"publicIp":"[^"]*"' | head -1 | cut -d'"' -f4)
   DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
-  AUTH_SECRET=$(openssl rand -base64 32)
+  AUTH_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
   LIVEKIT_API_KEY="campfire_$(openssl rand -hex 8)"
   LIVEKIT_API_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
 
   cat > .env.production <<EOF
-APP_URL=http://$SERVER_IP
+APP_URL=https://$SERVER_IP
 DB_USER=campfire
 DB_PASSWORD=$DB_PASSWORD
 DB_NAME=campfire
 AUTH_SECRET=$AUTH_SECRET
-LIVEKIT_URL=ws://$SERVER_IP:7880
+LIVEKIT_URL=wss://$SERVER_IP/livekit/
 LIVEKIT_API_KEY=$LIVEKIT_API_KEY
 LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET
 EOF
@@ -132,7 +132,7 @@ echo "=========================================="
 echo " ✅ 배포 완료!"
 echo "=========================================="
 echo ""
-echo " 접속: http://$SERVER_IP"
+echo " 접속: https://$SERVER_IP"
 echo " SSH:  ssh ubuntu@$SERVER_IP"
 echo " 로그: ssh ubuntu@$SERVER_IP 'cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml logs -f'"
 echo ""

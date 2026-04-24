@@ -70,9 +70,13 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
 
   useEffect(() => {
     if (!open) return;
+    if (!navigator.mediaDevices?.enumerateDevices) {
+      setDevices([]);
+      return;
+    }
     navigator.mediaDevices.enumerateDevices().then((all) => {
       setDevices(all.filter((d) => d.kind === kind && d.deviceId));
-    });
+    }).catch(() => setDevices([]));
   }, [open, kind]);
 
   async function selectDevice(deviceId: string) {

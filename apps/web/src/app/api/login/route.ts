@@ -55,6 +55,9 @@ export async function POST(req: Request) {
 
     const secret = process.env['AUTH_SECRET'] ?? '';
 
+    const isSecure = (process.env['NEXTAUTH_URL'] ?? '').startsWith('https');
+    const cookieName = isSecure ? '__Secure-authjs.session-token' : 'authjs.session-token';
+
     const token = await encode({
       token: {
         id: user.id,
@@ -63,15 +66,16 @@ export async function POST(req: Request) {
         role: user.globalRole,
       },
       secret,
-      salt: 'authjs.session-token',
+      salt: cookieName,
     });
 
     const cookieStore = await cookies();
-    cookieStore.set('authjs.session-token', token, {
+    cookieStore.set(cookieName, token, {
       httpOnly: true,
       sameSite: 'lax',
       path: '/',
       maxAge: 30 * 24 * 60 * 60,
+      secure: isSecure,
     });
 
     // 감사 로그

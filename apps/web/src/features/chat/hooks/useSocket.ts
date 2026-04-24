@@ -8,7 +8,12 @@ interface UseSocketResult {
   isConnected: boolean;
 }
 
-const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+// 프로덕션: 같은 origin 사용 (nginx가 /socket.io/ → API 서버로 프록시)
+// 개발: localhost:3001 직접 연결
+const API_URL =
+  typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+    ? window.location.origin
+    : (process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001');
 
 export function useSocket(): UseSocketResult {
   const [isConnected, setIsConnected] = useState(false);
