@@ -168,7 +168,7 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
   }
 
   return (
-    <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-zinc-900/80 px-4 py-2.5">
+    <div className="flex items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-4 py-2.5">
       {/* 마이크 */}
       <div className={`flex items-center rounded-full transition-colors ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button

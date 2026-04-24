@@ -461,7 +461,7 @@ function UserPanel() {
 
   if (isLoading) {
     return (
-      <div className="border-t border-zinc-800 p-3">
+      <div className="border-t border-[#202225] bg-[#232428] p-3">
         <div className="flex items-center gap-2 px-1 py-0.5">
           <div className="h-7 w-7 animate-pulse rounded-full bg-zinc-700" />
           <div className="flex-1 min-w-0">
@@ -474,7 +474,7 @@ function UserPanel() {
   }
 
   return (
-    <div ref={panelRef} className="border-t border-zinc-800 p-3">
+    <div ref={panelRef} className="border-t border-[#202225] bg-[#232428] p-3">
       <button
         onClick={handleTogglePopup}
         className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-zinc-800/60"

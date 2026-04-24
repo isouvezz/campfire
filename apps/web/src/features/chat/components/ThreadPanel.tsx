@@ -127,7 +127,7 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
   }
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-zinc-800 bg-zinc-900 md:w-[400px]">
+    <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-[400px]">
       {/* 헤더 */}
       <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
         <span className="text-sm font-medium text-white">스레드</span>

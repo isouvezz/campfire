@@ -52,7 +52,7 @@ export function PinPanel({ channelId, isOpen, onClose }: PinPanelProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-zinc-800 bg-zinc-900 md:w-80">
+    <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-80">
       <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
         <div className="flex items-center gap-1.5 text-sm font-medium text-white">
           <Pin size={14} />
