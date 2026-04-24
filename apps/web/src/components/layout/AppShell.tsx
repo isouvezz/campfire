@@ -410,7 +410,7 @@ export function AppShell() {
       <div className="flex flex-1 flex-col min-w-0">
         {/* 모바일 헤더 */}
         <div className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-900 px-3 py-2 md:hidden">
-          <button onClick={() => setIsSidebarOpen(true)} className="rounded p-1 text-zinc-400 hover:text-white">
+          <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
           <span className="flex-1 truncate text-sm font-medium text-zinc-300">
@@ -420,7 +420,7 @@ export function AppShell() {
                 : `# ${selectedChannelName}`
               : 'Campfire'}
           </span>
-          <button onClick={() => setIsSearchOpen(true)} className="rounded p-1 text-zinc-400 hover:text-white">
+          <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
             <Search size={18} />
           </button>
         </div>

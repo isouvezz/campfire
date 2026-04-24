@@ -119,7 +119,7 @@ export const Sidebar = memo(function Sidebar({
       `}>
         {/* 모바일 닫기 */}
         {onClose && (
-          <button onClick={onClose} className="absolute right-2 top-2 rounded p-1 text-zinc-500 hover:text-white md:hidden">
+          <button onClick={onClose} className="absolute right-2 top-2 rounded-lg p-2 text-zinc-500 hover:bg-zinc-800 hover:text-white md:hidden" aria-label="사이드바 닫기">
             <X size={18} />
           </button>
         )}
@@ -555,7 +555,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
         {canManage && (
           <span
             onClick={(e) => { e.stopPropagation(); onSettings(); }}
-            className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover/ch:inline-block"
+            className="hidden rounded p-1.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover/ch:inline-block"
             title="채널 설정"
           >
             <Settings size={12} />
