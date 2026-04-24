@@ -37,3 +37,14 @@ prisma/*.db
 # test
 coverage/
 .playwright-mcp/
+
+# terraform
+infra/terraform/.terraform/
+infra/terraform/.terraform.lock.hcl
+infra/terraform/terraform.tfstate*
+infra/terraform/terraform.tfvars
+infra/terraform/*.pem
+
+# production secrets
+infra/docker/.env.production
+!infra/docker/.env.production.example

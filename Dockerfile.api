@@ -17,9 +17,12 @@ WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
 COPY . .
 
-RUN pnpm prisma generate
+RUN pnpm prisma generate && \
+    mkdir -p node_modules/.prisma && \
+    cp -r node_modules/.pnpm/@prisma+client@*/node_modules/.prisma/* node_modules/.prisma/ 2>/dev/null || true
 RUN pnpm --filter @campfire/shared build 2>/dev/null || true
 RUN pnpm --filter @campfire/api build 2>/dev/null || true
 

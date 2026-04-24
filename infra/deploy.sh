@@ -1,0 +1,138 @@
+#!/bin/bash
+set -euo pipefail
+
+# ============================================
+# Campfire 배포 스크립트
+# 사용법: ./deploy.sh <SERVER_IP>
+# ============================================
+
+SERVER_IP="${1:?사용법: ./deploy.sh <SERVER_IP>}"
+SSH_USER="ubuntu"
+REMOTE_DIR="/opt/campfire"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+echo "=========================================="
+echo " Campfire Deploy → $SERVER_IP"
+echo "=========================================="
+
+# --- 1. cloud-init 완료 확인 ---
+echo "[1/7] cloud-init 완료 확인..."
+ssh -o StrictHostKeyChecking=no "$SSH_USER@$SERVER_IP" \
+  "until [ -f /opt/campfire/.cloud-init-done ]; do echo '  대기 중...'; sleep 5; done"
+echo "  ✓ cloud-init 완료"
+
+# --- 2. 프로젝트 전송 ---
+echo "[2/7] 소스코드 전송..."
+rsync -azP --delete \
+  --exclude='node_modules' \
+  --exclude='.next' \
+  --exclude='dist' \
+  --exclude='.turbo' \
+  --exclude='.git' \
+  --exclude='.env' \
+  --exclude='.env.local' \
+  --exclude='infra/terraform/.terraform' \
+  --exclude='infra/terraform/terraform.tfstate*' \
+  --exclude='infra/terraform/terraform.tfvars' \
+  --exclude='.playwright-mcp' \
+  "$PROJECT_ROOT/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
+echo "  ✓ 전송 완료"
+
+# --- 3. 환경 변수 생성 ---
+echo "[3/7] 환경 변수 생성..."
+ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
+cd /opt/campfire/infra/docker
+
+# .env.production이 없으면 자동 생성
+if [ ! -f .env.production ] || grep -q "YOUR_SERVER_IP" .env.production; then
+  SERVER_IP=$(curl -s http://169.254.169.254/opc/v1/vnics/ | grep -o '"publicIp":"[^"]*"' | head -1 | cut -d'"' -f4)
+  DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+  AUTH_SECRET=$(openssl rand -base64 32)
+  LIVEKIT_API_KEY="campfire_$(openssl rand -hex 8)"
+  LIVEKIT_API_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
+
+  cat > .env.production <<EOF
+APP_URL=http://$SERVER_IP
+DB_USER=campfire
+DB_PASSWORD=$DB_PASSWORD
+DB_NAME=campfire
+AUTH_SECRET=$AUTH_SECRET
+LIVEKIT_URL=ws://$SERVER_IP:7880
+LIVEKIT_API_KEY=$LIVEKIT_API_KEY
+LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET
+EOF
+
+  # LiveKit 설정 파일에 키 반영
+  cd /opt/campfire/infra/docker
+  sed -i "s/LIVEKIT_API_KEY/$LIVEKIT_API_KEY/g" livekit.yml
+  sed -i "s/LIVEKIT_API_SECRET_PLACEHOLDER/$LIVEKIT_API_SECRET/g" livekit.yml
+
+  echo "  ✓ 환경 변수 자동 생성 완료"
+else
+  echo "  ✓ 기존 환경 변수 사용"
+fi
+REMOTE_SCRIPT
+
+# --- 4. Docker 이미지 빌드 ---
+echo "[4/7] Docker 이미지 빌드..."
+ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
+cd /opt/campfire/infra/docker
+docker compose -f docker-compose.prod.yml --env-file .env.production build --no-cache web api
+REMOTE_SCRIPT
+echo "  ✓ 빌드 완료"
+
+# --- 5. 서비스 시작 ---
+echo "[5/7] 서비스 시작..."
+ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
+cd /opt/campfire/infra/docker
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+REMOTE_SCRIPT
+echo "  ✓ 서비스 시작"
+
+# --- 6. DB 마이그레이션 ---
+echo "[6/7] Prisma 마이그레이션..."
+ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
+cd /opt/campfire/infra/docker
+
+# .env.production에서 DB 정보 읽기
+source .env.production
+DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@localhost:5432/$DB_NAME?schema=public"
+
+# web 컨테이너에서 마이그레이션 실행 (postgres는 이미 healthy)
+sleep 5
+docker compose -f docker-compose.prod.yml exec -T web npx prisma migrate deploy 2>/dev/null || \
+  docker run --rm --network=docker_default \
+    -e DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@postgres:5432/$DB_NAME?schema=public" \
+    -v /opt/campfire/prisma:/app/prisma \
+    node:20-alpine sh -c "npm i -g prisma && prisma migrate deploy"
+
+echo "  ✓ 마이그레이션 완료"
+REMOTE_SCRIPT
+
+# --- 7. Seed 데이터 ---
+echo "[7/7] 시드 데이터 확인..."
+ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
+cd /opt/campfire/infra/docker
+source .env.production
+DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@localhost:5432/$DB_NAME?schema=public"
+
+# 유저가 없으면 시드 실행
+USER_COUNT=$(docker compose -f docker-compose.prod.yml exec -T postgres psql -U $DB_USER -d $DB_NAME -tAc "SELECT COUNT(*) FROM \"User\"" 2>/dev/null || echo "0")
+if [ "$USER_COUNT" = "0" ] || [ -z "$USER_COUNT" ]; then
+  docker compose -f docker-compose.prod.yml exec -T web npx prisma db seed 2>/dev/null || echo "  ⚠ 시드 실패 — 수동 실행 필요"
+else
+  echo "  ✓ 기존 데이터 존재 ($USER_COUNT명)"
+fi
+REMOTE_SCRIPT
+
+# --- 완료 ---
+echo ""
+echo "=========================================="
+echo " ✅ 배포 완료!"
+echo "=========================================="
+echo ""
+echo " 접속: http://$SERVER_IP"
+echo " SSH:  ssh ubuntu@$SERVER_IP"
+echo " 로그: ssh ubuntu@$SERVER_IP 'cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml logs -f'"
+echo ""

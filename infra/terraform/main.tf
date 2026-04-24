@@ -1,0 +1,180 @@
+# ============================================
+# Campfire OCI Infrastructure
+# VM 1대에 Docker Compose로 전체 스택 배포
+# ============================================
+
+# --- Ubuntu 22.04 이미지 조회 (ARM) ---
+data "oci_core_images" "ubuntu" {
+  compartment_id           = var.compartment_ocid
+  operating_system         = "Canonical Ubuntu"
+  operating_system_version = "22.04"
+  shape                    = var.instance_shape
+  sort_by                  = "TIMECREATED"
+  sort_order               = "DESC"
+}
+
+# ============================================
+# 네트워크: VCN + Public Subnet
+# ============================================
+
+resource "oci_core_vcn" "campfire" {
+  compartment_id = var.compartment_ocid
+  cidr_blocks    = [var.vcn_cidr]
+  display_name   = "campfire-vcn"
+  dns_label      = "campfire"
+}
+
+resource "oci_core_internet_gateway" "campfire" {
+  compartment_id = var.compartment_ocid
+  vcn_id         = oci_core_vcn.campfire.id
+  display_name   = "campfire-igw"
+  enabled        = true
+}
+
+resource "oci_core_route_table" "campfire" {
+  compartment_id = var.compartment_ocid
+  vcn_id         = oci_core_vcn.campfire.id
+  display_name   = "campfire-rt"
+
+  route_rules {
+    destination       = "0.0.0.0/0"
+    network_entity_id = oci_core_internet_gateway.campfire.id
+  }
+}
+
+resource "oci_core_security_list" "campfire" {
+  compartment_id = var.compartment_ocid
+  vcn_id         = oci_core_vcn.campfire.id
+  display_name   = "campfire-sl"
+
+  # --- Egress: 전체 허용 ---
+  egress_security_rules {
+    protocol    = "all"
+    destination = "0.0.0.0/0"
+  }
+
+  # --- Ingress: SSH ---
+  ingress_security_rules {
+    protocol = "6" # TCP
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 22
+      max = 22
+    }
+  }
+
+  # --- Ingress: HTTP ---
+  ingress_security_rules {
+    protocol = "6"
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 80
+      max = 80
+    }
+  }
+
+  # --- Ingress: HTTPS ---
+  ingress_security_rules {
+    protocol = "6"
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 443
+      max = 443
+    }
+  }
+
+  # --- Ingress: LiveKit API (WebSocket) ---
+  ingress_security_rules {
+    protocol = "6"
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 7880
+      max = 7880
+    }
+  }
+
+  # --- Ingress: LiveKit RTC (TCP) ---
+  ingress_security_rules {
+    protocol = "6"
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 7881
+      max = 7881
+    }
+  }
+
+  # --- Ingress: LiveKit RTC (UDP) ---
+  ingress_security_rules {
+    protocol = "17" # UDP
+    source   = "0.0.0.0/0"
+    udp_options {
+      min = 7882
+      max = 7882
+    }
+  }
+
+  # --- Ingress: Socket.io API 서버 (내부 디버깅용, 추후 제거 가능) ---
+  ingress_security_rules {
+    protocol = "6"
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 3001
+      max = 3001
+    }
+  }
+}
+
+resource "oci_core_subnet" "campfire" {
+  compartment_id    = var.compartment_ocid
+  vcn_id            = oci_core_vcn.campfire.id
+  cidr_block        = var.subnet_cidr
+  display_name      = "campfire-public-subnet"
+  dns_label         = "public"
+  route_table_id    = oci_core_route_table.campfire.id
+  security_list_ids = [oci_core_security_list.campfire.id]
+}
+
+# ============================================
+# Compute: VM Instance
+# ============================================
+
+resource "oci_core_instance" "campfire" {
+  compartment_id      = var.compartment_ocid
+  availability_domain = data.oci_identity_availability_domains.ads.availability_domains[0].name
+  shape               = var.instance_shape
+  display_name        = var.instance_name
+
+  shape_config {
+    ocpus         = var.instance_ocpus
+    memory_in_gbs = var.instance_memory_gb
+  }
+
+  source_details {
+    source_type             = "image"
+    source_id               = data.oci_core_images.ubuntu.images[0].id
+    boot_volume_size_in_gbs = var.boot_volume_gb
+  }
+
+  create_vnic_details {
+    subnet_id        = oci_core_subnet.campfire.id
+    assign_public_ip = true
+    display_name     = "campfire-vnic"
+  }
+
+  metadata = {
+    ssh_authorized_keys = file(pathexpand(var.ssh_public_key_path))
+    user_data = base64encode(templatefile("${path.module}/cloud-init.yml", {
+      # cloud-init에서 사용할 변수 (없음 — 스크립트 내장)
+    }))
+  }
+
+  freeform_tags = {
+    project = "campfire"
+    env     = "production"
+  }
+}
+
+# --- Availability Domains 조회 ---
+data "oci_identity_availability_domains" "ads" {
+  compartment_id = var.tenancy_ocid
+}

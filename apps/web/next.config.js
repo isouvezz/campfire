@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'standalone',
   transpilePackages: ['@campfire/shared', '@campfire/ui'],
   webpack: (config) => {
     // EMFILE 방지 — polling 방식으로 전환

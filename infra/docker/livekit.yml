@@ -1,0 +1,17 @@
+# LiveKit 프로덕션 설정
+# API 키/시크릿은 deploy.sh에서 자동 생성
+
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 7882
+  port_range_end: 7882
+  use_external_ip: true
+
+keys:
+  # deploy.sh에서 sed로 치환됨
+  LIVEKIT_API_KEY: LIVEKIT_API_SECRET_PLACEHOLDER
+
+logging:
+  level: info
+  json: true
