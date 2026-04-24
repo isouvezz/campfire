@@ -1,18 +1,37 @@
 'use client';
 
+import { useEffect } from 'react';
+
 export default function ChatError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => {
+    console.error('[ChatError]', error);
+  }, [error]);
+
   return (
     <div className="flex h-screen items-center justify-center bg-zinc-950 text-white">
-      <div className="text-center space-y-4">
-        <div className="text-4xl">⚠️</div>
+      <div className="animate-fade-in text-center space-y-5 max-w-sm px-4">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-950/50 border border-red-900/50">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-400">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </div>
         <h2 className="text-lg font-semibold">문제가 발생했습니다</h2>
-        <p className="text-sm text-zinc-400">{error.message || '알 수 없는 오류가 발생했습니다'}</p>
-        <button
-          onClick={reset}
-          className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium hover:bg-orange-500"
-        >
-          다시 시도
-        </button>
+        <p className="text-sm text-zinc-500">{error.message || '알 수 없는 오류가 발생했습니다'}</p>
+        <div className="flex justify-center gap-3">
+          <button
+            onClick={reset}
+            className="rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-orange-500"
+          >
+            다시 시도
+          </button>
+          <button
+            onClick={() => window.location.href = '/'}
+            className="rounded-lg border border-zinc-700 px-5 py-2.5 text-sm font-medium text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+          >
+            홈으로
+          </button>
+        </div>
       </div>
     </div>
   );

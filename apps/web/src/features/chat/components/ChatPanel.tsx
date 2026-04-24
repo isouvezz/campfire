@@ -202,11 +202,11 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
         <div className="h-6 px-4 flex items-center">
           {typingText && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 animate-fade-in">
               <span className="flex gap-0.5">
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" style={{ animationDelay: '0ms' }} />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" style={{ animationDelay: '150ms' }} />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" style={{ animationDelay: '300ms' }} />
+                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '0ms' }} />
+                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '200ms' }} />
+                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '400ms' }} />
               </span>
               <span className="text-xs text-zinc-500">{typingText}</span>
             </div>
