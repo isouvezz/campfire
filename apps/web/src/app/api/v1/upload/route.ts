@@ -9,15 +9,29 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 const UPLOAD_DIR = join(process.cwd(), 'public', 'uploads');
 
 const ALLOWED_TYPES = new Set([
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml',
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+  // SVG 제외 — XSS 위험 (내장 스크립트 실행 가능)
   'application/pdf',
-  'text/plain', 'text/csv', 'text/html', 'text/css', 'text/javascript',
-  'application/json', 'application/xml',
-  'application/zip', 'application/gzip',
+  'text/plain', 'text/csv',
+  'application/json',
+  'application/zip', 'application/gzip', 'application/x-zip-compressed',
   'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ]);
+
+// MIME → 확장자 매핑 (폴백 없이 이 목록에 없으면 거부)
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp',
+  'application/pdf': 'pdf', 'text/plain': 'txt', 'text/csv': 'csv', 'application/json': 'json',
+  'application/zip': 'zip', 'application/x-zip-compressed': 'zip', 'application/gzip': 'gz',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-powerpoint': 'ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+};
 
 export const POST = withErrorHandler(async (req: Request) => {
   const session = await auth();
@@ -29,24 +43,22 @@ export const POST = withErrorHandler(async (req: Request) => {
   const file = formData.get('file') as File | null;
 
   if (!file) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'No file provided' } }, { status: 400 });
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '파일이 없습니다' } }, { status: 400 });
   }
 
   if (file.size > MAX_FILE_SIZE) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'File too large (max 25MB)' } }, { status: 400 });
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '파일 크기가 25MB를 초과합니다' } }, { status: 400 });
   }
 
   if (!ALLOWED_TYPES.has(file.type)) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'File type not allowed' } }, { status: 400 });
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: `지원하지 않는 파일 형식입니다 (${file.type})` } }, { status: 400 });
   }
 
-  // MIME 기반 안전한 확장자 매핑 (클라이언트 파일명에서 추출하지 않음)
-  const MIME_TO_EXT: Record<string, string> = {
-    'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg',
-    'application/pdf': 'pdf', 'text/plain': 'txt', 'text/csv': 'csv', 'application/json': 'json',
-    'application/zip': 'zip', 'application/x-zip-compressed': 'zip',
-  };
-  const ext = MIME_TO_EXT[file.type] ?? file.name.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '') ?? 'bin';
+  const ext = MIME_TO_EXT[file.type];
+  if (!ext) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '파일 확장자를 결정할 수 없습니다' } }, { status: 400 });
+  }
+
   const storedName = `${randomUUID()}.${ext}`;
 
   await mkdir(UPLOAD_DIR, { recursive: true });
@@ -57,7 +69,7 @@ export const POST = withErrorHandler(async (req: Request) => {
 
   return NextResponse.json({
     data: {
-      fileName: file.name,
+      fileName: String(file.name).slice(0, 255),
       fileSize: file.size,
       mimeType: file.type,
       url,

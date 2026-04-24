@@ -66,6 +66,8 @@ services:
       NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL 필수}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET 필수}
+    volumes:
+      - uploads-data:/app/apps/web/public/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,3 +115,4 @@ services:
 volumes:
   postgres-data:
   redis-data:
+  uploads-data:

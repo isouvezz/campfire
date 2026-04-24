@@ -247,9 +247,18 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     const formData = new FormData();
     formData.append('file', file);
     const res = await fetch('/api/v1/upload', { method: 'POST', body: formData });
-    if (!res.ok) throw new Error('Upload failed');
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error?.message ?? '업로드에 실패했습니다');
+    }
     const json = await res.json() as { data: PendingFile['result'] };
     return json.data;
+  }
+
+  function formatFileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes}B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
   }
 
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -262,8 +271,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       try {
         const result = await uploadFile(pf.file);
         setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, result: result ?? undefined } : f));
-      } catch {
-        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, error: 'Upload failed' } : f));
+      } catch (e) {
+        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, error: (e instanceof Error ? e.message : '업로드 실패') } : f));
       }
     });
 
@@ -316,10 +325,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       {files.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
           {files.map((pf, i) => (
-            <div key={pf.file.name + pf.file.size} className="flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-xs">
+            <div key={pf.file.name + pf.file.size} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs">
               <span className={`truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>{pf.file.name}</span>
-              {pf.uploading && <span className="text-zinc-500">...</span>}
-              {pf.error && <span className="text-red-400">!</span>}
+              <span className="text-zinc-600">{formatFileSize(pf.file.size)}</span>
+              {pf.uploading && <svg className="h-3 w-3 animate-spin text-zinc-500" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" /><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" /></svg>}
+              {pf.error && <span className="text-red-400" title={pf.error}>!</span>}
               <button type="button" onClick={() => removeFile(i)} className="text-zinc-500 hover:text-white"><X size={12} /></button>
             </div>
           ))}
@@ -337,7 +347,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           >
             <Paperclip size={18} />
           </button>
-          <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" />
+          <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={handleFileSelect} className="hidden" />
 
           {/* TipTap 에디터 */}
           <div className="flex-1 min-w-0">
