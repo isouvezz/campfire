@@ -23,6 +23,7 @@ interface MessageListProps {
   onOpenThread?: (message: MessageDto) => void;
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
+  getUserStatus?: (userId: string) => string;
   onLoadMore?: () => void;
   hasMore?: boolean;
   onReply?: (message: MessageDto) => void;
@@ -80,6 +81,7 @@ const MessageItem = memo(function MessageItem({
   onOpenThread,
   onSendDM,
   onMention,
+  getUserStatus,
   onReply,
   isHighlighted,
 }: {
@@ -93,6 +95,7 @@ const MessageItem = memo(function MessageItem({
   onOpenThread?: (message: MessageDto) => void;
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
+  getUserStatus?: (userId: string) => string;
   onReply?: (message: MessageDto) => void;
   isHighlighted?: boolean;
 }) {
@@ -218,7 +221,7 @@ const MessageItem = memo(function MessageItem({
         <div className="flex gap-3">
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
                 <Avatar userId={msg.userId} name={msg.userName || '나'} avatarUrl={msg.userAvatarUrl} size="md" />
               </ClickableUser>
             ) : (
@@ -231,7 +234,7 @@ const MessageItem = memo(function MessageItem({
           <div className="min-w-0 flex-1">
             {isGroupStart && (
               <div className="flex items-baseline gap-2">
-                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
                   <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
@@ -296,7 +299,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onLoadMore, hasMore, onReply, targetMessageId }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -439,6 +442,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               onOpenThread={onOpenThread}
               onSendDM={onSendDM}
               onMention={onMention}
+              getUserStatus={getUserStatus}
               onReply={onReply}
               isHighlighted={msg.id === highlightId}
             />

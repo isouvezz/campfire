@@ -193,6 +193,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           onOpenThread={handleOpenThread}
           onSendDM={handleSendDm}
           onMention={handleMention}
+          getUserStatus={getUserStatus}
           onLoadMore={loadMore}
           hasMore={hasMore}
           onReply={setReplyTo}
