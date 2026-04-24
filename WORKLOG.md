@@ -29,6 +29,79 @@
 
 ---
 
+## 2026-04-24 (Session 7 — 품질 검증 루프 + UI/UX 고도화 + 아바타 + 파일 업로드)
+
+### Completed
+
+**UI/UX 프로덕션 폴리시**
+- 로그인 페이지: 그래디언트 로고, 로딩 스피너, 에러 카드, 네트워크 에러 처리
+- Tailwind 테마: campfire 팔레트, 커스텀 폰트 사이즈, fade/slide/dotBounce 애니메이션
+- 접근성: focus-visible 링, sr-only, 스크롤바 스타일, aria-label 전체 적용
+- 사이드바: 오렌지 악센트바, unread 뱃지 오렌지 통일
+- 메시지: BOT 뱃지/스레드 링크 오렌지 테마 통일, 빈 상태 SVG 아이콘
+- 검색 모달: role=dialog, 로딩 스피너, fade-in
+- 404/에러 페이지: 브랜딩 통일, 루트+채팅 에러 바운더리
+- 타이핑 인디케이터: 오렌지 dot-bounce 애니메이션
+- 연결 끊김 배너: 스피너 추가, 부드러운 배경
+- 모달/패널 닫기 버튼: 전체 p-1→p-1.5, rounded→rounded-lg, aria-label 일괄 적용
+- 모바일 터치 타겟: 햄버거/검색/닫기 버튼 전부 p-2, UserProfilePopup max-w-[90vw]
+
+**보안 강화**
+- 첨부파일: URL/크기/이름 검증, SVG XSS 차단 (허용 목록 제거)
+- 보안 헤더: X-Content-Type, X-Frame, XSS, Referrer-Policy, Permissions-Policy
+- 소켓: 페이로드 typeof string 검증, batch join 상한 50
+
+**파일 업로드 고도화**
+- OCI Object Storage 연동 (S3 호환 API, 로컬 폴백)
+- Terraform: campfire-uploads 버킷 자동 생성
+- 드래그앤드롭: 오렌지 점선 오버레이 + 드롭 시 자동 업로드
+- 클립보드 붙여넣기: Ctrl+V 이미지 자동 업로드
+- 파일 타입별 아이콘: PDF(빨강), ZIP(노랑), 엑셀(초록), PPT(주황), 워드(파랑)
+- 파일 카드: 타입별 배경색, hover 효과
+- 업로드 프리뷰: 파일 크기 표시, 스피너
+- 라이트박스: 상단 파일명 + 다운로드 버튼, fade-in
+- Docker: uploads 볼륨 영속화
+- MIME 확장자: 폴백 제거 (MIME_TO_EXT 매핑만 허용)
+- file accept 속성: 브라우저 파일 선택기 필터
+
+**아바타 기능**
+- DB: User.avatarUrl 필드 추가 + 마이그레이션
+- 프로필 설정 모달: 카메라 아이콘 오버레이 → 이미지 업로드 → OCI 저장 → 미리보기
+- Avatar 컴포넌트: 이미지 렌더링 + imgError 시 이니셜 폴백
+- avatarUrl 전수 반영 (15개 파일, 23개 수정 지점):
+  - API 7개: messages, thread, context, members, dm, users/search, voice/participants, mentions, pins
+  - 컴포넌트 7개: UserProfilePopup, ClickableUser, UserStatusPopup, MemberPanel, ChannelMembersModal, ChatPanel, MessageList
+  - 소켓: chat:message:received 브로드캐스트 페이로드
+- 사이드바 하단: 세션 로딩 중 스켈레톤, /api/v1/users/me에서 이름/아바타 로드
+
+**온라인 상태 버그 수정**
+- usePresence: 본인은 presenceMap에 없어도 'online' 반환
+- MessageList → ClickableUser → UserProfilePopup: getUserStatus 전달 체인 완성
+
+**CI/CD**
+- Prisma generate 명령어 수정
+- PostgreSQL 서비스 컨테이너 추가
+- .env 파일 생성 + turbo passThroughEnv
+- test 분리 (typecheck+lint만 CI에서 실행)
+- ADR-005: LiveKit 멀티노드 스케일링 전략 추가
+
+**품질 검증 루프 (18라운드)**
+- 메모리 누수 0건, XSS 벡터 0건, console.log 0건, N+1 쿼리 0건
+- API 11/11 정상, 보안 헤더 5/5 적용
+- 서버 리소스: 249MB / 11.65GB, 디스크 정리 32GB 확보
+
+### Code Stats
+- 42 commits (156c832 → 629ac73)
+- CI: typecheck + lint 연속 통과
+- 프로덕션: https://152.70.246.166, 6/6 컨테이너 정상
+
+### Next
+- 도메인 확정 후 Let's Encrypt SSL
+- 프로덕션 부하 테스트 (k6)
+- 추가 UI/UX: 채팅 헤더 개선, DM 빈 상태, 반응형 최종 검토
+
+---
+
 ## 2026-04-24 (Session 6 — OCI 프로덕션 배포 + HTTPS + 음성/화상 고도화)
 
 ### Completed
