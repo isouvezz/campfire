@@ -76,6 +76,8 @@ interface ChatInputProps {
   onTyping?: () => void;
   disabled?: boolean;
   classId?: string | null;
+  channelName?: string | null;
+  channelType?: string;
 }
 
 interface PendingFile {
@@ -90,7 +92,7 @@ export interface ChatInputHandle {
   focus: () => void;
 }
 
-export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId }, ref) {
+export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId, channelName, channelType }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
@@ -135,7 +137,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         strike: { HTMLAttributes: { class: 'line-through text-zinc-500' } },
       }),
       Placeholder.configure({
-        placeholder: '메시지를 입력하세요...',
+        placeholder: channelName
+          ? channelType === 'DM'
+            ? `@ ${channelName}에게 메시지 보내기`
+            : `# ${channelName}에 메시지 보내기`
+          : '메시지를 입력하세요...',
         emptyEditorClass: 'is-editor-empty',
       }),
       Mention.configure({
@@ -404,15 +410,16 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       )}
 
       <div className="rounded-lg bg-[#383a40]">
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex items-center gap-2 px-4 py-2.5">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled}
-            className="rounded p-1 text-zinc-500 hover:text-zinc-300 disabled:opacity-30 shrink-0"
+            className="rounded-md p-1.5 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
             title="파일 첨부"
+            aria-label="파일 첨부"
           >
-            <Paperclip size={18} />
+            <Paperclip size={20} />
           </button>
           <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={handleFileSelect} className="hidden" />
 
@@ -427,10 +434,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               type="button"
               onClick={() => setShowEmoji((v) => !v)}
               disabled={disabled}
-              className="rounded p-1 text-zinc-500 hover:text-zinc-300 disabled:opacity-30"
+              className="rounded-md p-1.5 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 transition-colors"
               title="이모지"
+              aria-label="이모지"
             >
-              <Smile size={18} />
+              <Smile size={20} />
             </button>
             {showEmoji && (
               <>
@@ -454,9 +462,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           <button
             type="submit"
             disabled={(isEmpty && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
-            className="rounded p-1 text-zinc-500 hover:text-green-400 disabled:cursor-not-allowed disabled:opacity-30 shrink-0 transition-colors"
+            className="rounded-md p-1.5 text-zinc-400 hover:text-green-400 disabled:cursor-not-allowed disabled:opacity-30 shrink-0 transition-colors"
+            aria-label="전송"
           >
-            <Send size={18} />
+            <Send size={20} />
           </button>
         </div>
       </div>
