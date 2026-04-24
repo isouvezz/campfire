@@ -22,3 +22,18 @@ output "livekit_url" {
   description = "LiveKit WebSocket URL"
   value       = "ws://${oci_core_instance.campfire.public_ip}:7880"
 }
+
+output "oci_storage_namespace" {
+  description = "OCI Object Storage Namespace"
+  value       = data.oci_objectstorage_namespace.ns.namespace
+}
+
+output "oci_storage_bucket" {
+  description = "OCI Object Storage Bucket Name"
+  value       = oci_objectstorage_bucket.uploads.name
+}
+
+output "oci_storage_url" {
+  description = "OCI Object Storage Public URL"
+  value       = "https://objectstorage.${var.region}.oraclecloud.com/n/${data.oci_objectstorage_namespace.ns.namespace}/b/campfire-uploads/o/"
+}

@@ -66,6 +66,11 @@ services:
       NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL 필수}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET 필수}
+      OCI_STORAGE_NAMESPACE: ${OCI_STORAGE_NAMESPACE:-}
+      OCI_STORAGE_BUCKET: ${OCI_STORAGE_BUCKET:-campfire-uploads}
+      OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-chuncheon-1}
+      OCI_STORAGE_ACCESS_KEY: ${OCI_STORAGE_ACCESS_KEY:-}
+      OCI_STORAGE_SECRET_KEY: ${OCI_STORAGE_SECRET_KEY:-}
     volumes:
       - uploads-data:/app/apps/web/public/uploads
     depends_on:

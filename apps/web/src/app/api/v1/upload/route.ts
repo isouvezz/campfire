@@ -1,16 +1,12 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { writeFile, mkdir } from 'fs/promises';
-import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { withErrorHandler } from '@/lib/api-error';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
-const UPLOAD_DIR = join(process.cwd(), 'public', 'uploads');
 
 const ALLOWED_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-  // SVG 제외 — XSS 위험 (내장 스크립트 실행 가능)
   'application/pdf',
   'text/plain', 'text/csv',
   'application/json',
@@ -20,7 +16,6 @@ const ALLOWED_TYPES = new Set([
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ]);
 
-// MIME → 확장자 매핑 (폴백 없이 이 목록에 없으면 거부)
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp',
   'application/pdf': 'pdf', 'text/plain': 'txt', 'text/csv': 'csv', 'application/json': 'json',
@@ -32,6 +27,50 @@ const MIME_TO_EXT: Record<string, string> = {
   'application/vnd.ms-powerpoint': 'ppt',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
 };
+
+// OCI Object Storage 설정
+const OCI_NAMESPACE = process.env['OCI_STORAGE_NAMESPACE'] ?? '';
+const OCI_BUCKET = process.env['OCI_STORAGE_BUCKET'] ?? 'campfire-uploads';
+const OCI_REGION = process.env['OCI_STORAGE_REGION'] ?? process.env['OCI_REGION'] ?? 'ap-chuncheon-1';
+const OCI_ACCESS_KEY = process.env['OCI_STORAGE_ACCESS_KEY'] ?? '';
+const OCI_SECRET_KEY = process.env['OCI_STORAGE_SECRET_KEY'] ?? '';
+const USE_OCI_STORAGE = !!(OCI_NAMESPACE && OCI_ACCESS_KEY && OCI_SECRET_KEY);
+
+async function uploadToOci(buffer: Buffer, key: string, contentType: string): Promise<string> {
+  const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+
+  const endpoint = `https://${OCI_NAMESPACE}.compat.objectstorage.${OCI_REGION}.oraclecloud.com`;
+
+  const s3 = new S3Client({
+    region: OCI_REGION,
+    endpoint,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: OCI_ACCESS_KEY,
+      secretAccessKey: OCI_SECRET_KEY,
+    },
+  });
+
+  await s3.send(new PutObjectCommand({
+    Bucket: OCI_BUCKET,
+    Key: key,
+    Body: buffer,
+    ContentType: contentType,
+  }));
+
+  // Public URL (bucket access_type = ObjectReadWithoutList)
+  return `https://objectstorage.${OCI_REGION}.oraclecloud.com/n/${OCI_NAMESPACE}/b/${OCI_BUCKET}/o/${encodeURIComponent(key)}`;
+}
+
+async function uploadToLocal(buffer: Buffer, storedName: string): Promise<string> {
+  const { writeFile, mkdir } = await import('fs/promises');
+  const { join } = await import('path');
+
+  const uploadDir = join(process.cwd(), 'public', 'uploads');
+  await mkdir(uploadDir, { recursive: true });
+  await writeFile(join(uploadDir, storedName), buffer);
+  return `/uploads/${storedName}`;
+}
 
 export const POST = withErrorHandler(async (req: Request) => {
   const session = await auth();
@@ -60,12 +99,14 @@ export const POST = withErrorHandler(async (req: Request) => {
   }
 
   const storedName = `${randomUUID()}.${ext}`;
-
-  await mkdir(UPLOAD_DIR, { recursive: true });
   const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(join(UPLOAD_DIR, storedName), buffer);
 
-  const url = `/uploads/${storedName}`;
+  let url: string;
+  if (USE_OCI_STORAGE) {
+    url = await uploadToOci(buffer, storedName, file.type);
+  } else {
+    url = await uploadToLocal(buffer, storedName);
+  }
 
   return NextResponse.json({
     data: {

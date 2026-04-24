@@ -178,3 +178,24 @@ resource "oci_core_instance" "campfire" {
 data "oci_identity_availability_domains" "ads" {
   compartment_id = var.tenancy_ocid
 }
+
+# ============================================
+# Object Storage: 파일 업로드 버킷
+# ============================================
+
+data "oci_objectstorage_namespace" "ns" {
+  compartment_id = var.compartment_ocid
+}
+
+resource "oci_objectstorage_bucket" "uploads" {
+  compartment_id = var.compartment_ocid
+  namespace      = data.oci_objectstorage_namespace.ns.namespace
+  name           = "campfire-uploads"
+  access_type    = "ObjectReadWithoutList"
+  storage_tier   = "Standard"
+
+  freeform_tags = {
+    project = "campfire"
+    env     = "production"
+  }
+}
