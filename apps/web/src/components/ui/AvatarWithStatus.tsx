@@ -13,6 +13,7 @@ const STATUS_COLORS: Record<string, string> = {
 interface AvatarWithStatusProps {
   userId: string;
   name: string;
+  avatarUrl?: string | null;
   status?: string; // online, idle, dnd, invisible, offline
   size?: 'sm' | 'md' | 'lg';
   showStatus?: boolean;
@@ -22,14 +23,14 @@ interface AvatarWithStatusProps {
  * 아바타 + 상태 점 통합 컴포넌트.
  * 앱 전체에서 사용자 아바타를 표시할 때 이 컴포넌트를 사용합니다.
  */
-export function AvatarWithStatus({ userId, name, status, size = 'sm', showStatus = true }: AvatarWithStatusProps) {
+export function AvatarWithStatus({ userId, name, avatarUrl, status, size = 'sm', showStatus = true }: AvatarWithStatusProps) {
   const s = status?.toLowerCase() ?? 'offline';
   const dotColor = STATUS_COLORS[s] ?? STATUS_COLORS['offline'];
   const dotSize = size === 'lg' ? 'h-4 w-4 border-[3px]' : size === 'md' ? 'h-3 w-3 border-2' : 'h-2.5 w-2.5 border-2';
 
   return (
     <div className="relative flex-shrink-0">
-      <Avatar userId={userId} name={name} size={size} />
+      <Avatar userId={userId} name={name} avatarUrl={avatarUrl} size={size} />
       {showStatus && (
         <div className={`absolute -bottom-0.5 -right-0.5 rounded-full border-zinc-900 ${dotSize} ${dotColor}`} />
       )}

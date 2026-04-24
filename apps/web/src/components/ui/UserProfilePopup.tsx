@@ -73,8 +73,7 @@ export function UserProfilePopup({
         userRole={userRole ?? ''}
         isOpen={true}
         onClose={() => { setShowSettings(false); onClose(); }}
-        onUpdateName={(_newName) => {
-          // 세션에 반영하기 위해 페이지 데이터 갱신
+        onUpdateProfile={() => {
           window.location.reload();
         }}
       />

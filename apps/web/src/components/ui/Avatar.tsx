@@ -5,6 +5,7 @@ import { getAvatarColor, getAvatarInitial } from '@/lib/avatar-color';
 interface AvatarProps {
   userId: string;
   name: string;
+  avatarUrl?: string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
   onClick?: (e: React.MouseEvent) => void;
@@ -16,9 +17,21 @@ const sizeClasses = {
   lg: 'h-16 w-16 text-xl',
 };
 
-export function Avatar({ userId, name, size = 'md', className = '', onClick }: AvatarProps) {
+export function Avatar({ userId, name, avatarUrl, size = 'md', className = '', onClick }: AvatarProps) {
   const color = getAvatarColor(userId);
   const initial = getAvatarInitial(name);
+
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={name}
+        className={`rounded-full object-cover ${sizeClasses[size]} ${onClick ? 'cursor-pointer' : ''} ${className}`}
+        onClick={onClick}
+        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden'); }}
+      />
+    );
+  }
 
   return (
     <div

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { X, Check } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { X, Check, Camera } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { useToast } from './Toast';
 
@@ -10,9 +10,10 @@ interface ProfileSettingsModalProps {
   userName: string;
   userEmail: string;
   userRole: string;
+  userAvatarUrl?: string | null;
   isOpen: boolean;
   onClose: () => void;
-  onUpdateName: (newName: string) => void;
+  onUpdateProfile: (data: { name?: string; avatarUrl?: string | null }) => void;
 }
 
 export function ProfileSettingsModal({
@@ -20,35 +21,80 @@ export function ProfileSettingsModal({
   userName,
   userEmail,
   userRole,
+  userAvatarUrl,
   isOpen,
   onClose,
-  onUpdateName,
+  onUpdateProfile,
 }: ProfileSettingsModalProps) {
   const [name, setName] = useState(userName);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(userAvatarUrl ?? null);
+  const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  // userName이 바뀌면 input 값도 갱신
   useEffect(() => { setName(userName); }, [userName]);
+  useEffect(() => { setAvatarUrl(userAvatarUrl ?? null); }, [userAvatarUrl]);
 
   if (!isOpen) return null;
 
+  async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast('이미지 파일만 업로드할 수 있습니다', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast('이미지 크기는 5MB 이하여야 합니다', 'error');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/v1/upload', { method: 'POST', body: formData });
+      if (res.ok) {
+        const json = await res.json() as { data: { url: string } };
+        setAvatarUrl(json.data.url);
+      } else {
+        toast('이미지 업로드에 실패했습니다', 'error');
+      }
+    } catch {
+      toast('네트워크 오류', 'error');
+    }
+    setIsUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
   async function handleSave() {
-    const trimmed = name.trim();
-    if (!trimmed || trimmed === userName) {
+    const trimmedName = name.trim();
+    const nameChanged = trimmedName && trimmedName !== userName;
+    const avatarChanged = avatarUrl !== (userAvatarUrl ?? null);
+
+    if (!nameChanged && !avatarChanged) {
       onClose();
       return;
     }
 
     setIsSaving(true);
     try {
+      const body: Record<string, unknown> = {};
+      if (nameChanged) body['name'] = trimmedName;
+      if (avatarChanged) body['avatarUrl'] = avatarUrl;
+
       const res = await fetch('/api/v1/users/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
-        onUpdateName(trimmed);
+        onUpdateProfile({
+          ...(nameChanged ? { name: trimmedName } : {}),
+          ...(avatarChanged ? { avatarUrl } : {}),
+        });
         toast('프로필이 업데이트되었습니다', 'success');
         onClose();
       } else {
@@ -64,18 +110,50 @@ export function ProfileSettingsModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] bg-black/60" onClick={onClose} />
-      <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
+      <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h2 className="text-lg font-semibold text-white">프로필 설정</h2>
-          <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white">
+          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="닫기">
             <X size={18} />
           </button>
         </div>
 
-        {/* 프로필 미리보기 */}
+        {/* 아바타 + 업로드 */}
         <div className="flex flex-col items-center gap-3 px-6 py-6">
-          <Avatar userId={userId} name={name || userName} size="lg" />
+          <div className="relative">
+            <Avatar userId={userId} name={name || userName} avatarUrl={avatarUrl} size="lg" />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-orange-600 text-white shadow-md transition-colors hover:bg-orange-500 disabled:opacity-50"
+              aria-label="아바타 변경"
+            >
+              {isUploading ? (
+                <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+                  <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+                </svg>
+              ) : (
+                <Camera size={14} />
+              )}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              onChange={handleAvatarUpload}
+              className="hidden"
+            />
+          </div>
+          {avatarUrl && (
+            <button
+              onClick={() => setAvatarUrl(null)}
+              className="text-xs text-zinc-500 hover:text-zinc-300"
+            >
+              아바타 제거
+            </button>
+          )}
           <div className="text-center">
             <div className="text-lg font-medium text-white">{name || userName}</div>
             <div className="text-sm text-zinc-500">{userEmail}</div>
@@ -85,7 +163,7 @@ export function ProfileSettingsModal({
         {/* 설정 폼 */}
         <div className="space-y-4 border-t border-zinc-800 px-6 py-4">
           <div>
-            <label htmlFor="profile-name" className="mb-1 block text-sm font-medium text-zinc-300">
+            <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
               표시 이름
             </label>
             <input
@@ -93,14 +171,14 @@ export function ProfileSettingsModal({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-md border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
               maxLength={30}
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-zinc-300">역할</label>
-            <div className="rounded-md border border-zinc-700 bg-zinc-800/50 px-3 py-2 text-sm text-zinc-400">
+            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">역할</label>
+            <div className="rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-400">
               {userRole === 'ADMIN' ? '관리자' : userRole === 'INSTRUCTOR' ? '강사' : userRole === 'TA' ? '조교' : '수강생'}
             </div>
           </div>
@@ -110,14 +188,14 @@ export function ProfileSettingsModal({
         <div className="flex justify-end gap-2 border-t border-zinc-800 px-6 py-4">
           <button
             onClick={onClose}
-            className="rounded-md bg-zinc-800 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
+            className="rounded-lg bg-zinc-800 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-700"
           >
             취소
           </button>
           <button
             onClick={handleSave}
             disabled={isSaving || !name.trim()}
-            className="flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:opacity-50"
           >
             <Check size={14} />
             <span>{isSaving ? '저장 중...' : '저장'}</span>

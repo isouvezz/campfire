@@ -48,6 +48,7 @@ export interface MessageDto {
   threadId?: string | null;
   userId: string;
   userName: string;
+  userAvatarUrl?: string | null;
   isBot?: boolean;
   content: string;
   createdAt: string;

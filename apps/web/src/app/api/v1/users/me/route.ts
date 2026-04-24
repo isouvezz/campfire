@@ -11,7 +11,7 @@ export const GET = withErrorHandler(async () => {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, globalRole: true, status: true, statusMessage: true, statusEmoji: true, statusExpiresAt: true },
+    select: { id: true, name: true, email: true, globalRole: true, avatarUrl: true, status: true, statusMessage: true, statusEmoji: true, statusExpiresAt: true },
   });
 
   if (!user) {
@@ -45,6 +45,7 @@ export const PATCH = withErrorHandler(async (req: Request) => {
 
   const body = (await req.json()) as {
     name?: string;
+    avatarUrl?: string | null;
     status?: string;
     statusMessage?: string | null;
     statusEmoji?: string | null;
@@ -53,11 +54,19 @@ export const PATCH = withErrorHandler(async (req: Request) => {
 
   const updateData: {
     name?: string;
+    avatarUrl?: string | null;
     status?: 'ONLINE' | 'IDLE' | 'DND' | 'INVISIBLE';
     statusMessage?: string | null;
     statusEmoji?: string | null;
     statusExpiresAt?: Date | null;
   } = {};
+
+  if (body.avatarUrl !== undefined) {
+    if (body.avatarUrl !== null && typeof body.avatarUrl === 'string') {
+      try { new URL(body.avatarUrl); } catch { return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid avatar URL' } }, { status: 400 }); }
+    }
+    updateData.avatarUrl = body.avatarUrl;
+  }
 
   if (body.name !== undefined) {
     const trimmed = body.name.trim();
@@ -101,7 +110,7 @@ export const PATCH = withErrorHandler(async (req: Request) => {
   const updated = await prisma.user.update({
     where: { id: session.user.id },
     data: updateData,
-    select: { id: true, name: true, email: true, globalRole: true, status: true, statusMessage: true, statusEmoji: true, statusExpiresAt: true },
+    select: { id: true, name: true, email: true, globalRole: true, avatarUrl: true, status: true, statusMessage: true, statusEmoji: true, statusExpiresAt: true },
   });
 
   return NextResponse.json({

@@ -219,7 +219,7 @@ const MessageItem = memo(function MessageItem({
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
               <ClickableUser userId={msg.userId} userName={msg.userName || '나'} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                <Avatar userId={msg.userId} name={msg.userName || '나'} size="md" />
+                <Avatar userId={msg.userId} name={msg.userName || '나'} avatarUrl={msg.userAvatarUrl} size="md" />
               </ClickableUser>
             ) : (
               <div className="flex h-full items-center justify-center">

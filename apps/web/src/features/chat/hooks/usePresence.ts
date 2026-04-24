@@ -11,7 +11,7 @@ interface UserPresenceInfo {
 
 type PresenceMap = Map<string, UserPresenceInfo>;
 
-export function usePresence(socket: Socket | null) {
+export function usePresence(socket: Socket | null, currentUserId?: string) {
   const [presenceMap, setPresenceMap] = useState<PresenceMap>(new Map());
 
   useEffect(() => {
@@ -57,8 +57,12 @@ export function usePresence(socket: Socket | null) {
   }, [presenceMap]);
 
   const getUserStatus = useCallback((userId: string): string => {
+    // 본인은 항상 온라인 (presence:initial에 자기 자신이 포함 안 될 수 있음)
+    if (currentUserId && userId === currentUserId && !presenceMap.has(userId)) {
+      return 'online';
+    }
     return presenceMap.get(userId)?.status ?? 'offline';
-  }, [presenceMap]);
+  }, [presenceMap, currentUserId]);
 
   const getUserPresence = useCallback((userId: string): UserPresenceInfo | null => {
     return presenceMap.get(userId) ?? null;

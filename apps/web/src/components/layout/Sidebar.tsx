@@ -494,7 +494,7 @@ function UserPanel() {
           userRole={session?.user?.role ?? ''}
           isOpen={true}
           onClose={() => setShowProfileSettings(false)}
-          onUpdateName={() => window.location.reload()}
+          onUpdateProfile={() => window.location.reload()}
         />,
         document.body,
       )}
