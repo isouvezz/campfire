@@ -86,7 +86,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
-      <div className="fixed left-1/2 top-1/4 z-50 w-full max-w-lg -translate-x-1/2 rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-1/4 z-50 w-full max-w-lg -translate-x-1/2 animate-fade-in rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-2xl">
         {/* 검색 입력 */}
         <div className="flex items-center gap-2 border-b border-zinc-800 px-4 py-3">
           <Search size={18} className="text-zinc-500" />
@@ -122,7 +122,13 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
         {/* 결과 */}
         <div className="max-h-80 overflow-y-auto">
           {isSearching && (
-            <div className="py-8 text-center text-sm text-zinc-500">검색 중...</div>
+            <div className="flex items-center justify-center gap-2 py-8 text-sm text-zinc-500">
+              <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+                <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+              </svg>
+              검색 중...
+            </div>
           )}
           {!isSearching && query.length >= 2 && results.length === 0 && (
             <div className="py-8 text-center text-sm text-zinc-500">검색 결과가 없습니다</div>

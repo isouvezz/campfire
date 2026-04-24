@@ -235,7 +235,7 @@ const MessageItem = memo(function MessageItem({
                   <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
-                  <span className="rounded bg-purple-500/20 px-1 py-0.5 text-[9px] font-bold text-purple-400">BOT</span>
+                  <span className="rounded bg-orange-500/20 px-1 py-0.5 text-[9px] font-bold text-orange-400">BOT</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default" title={formatTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
@@ -269,7 +269,7 @@ const MessageItem = memo(function MessageItem({
             {!isOptimistic && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} />}
 
             {(msg.replyCount ?? 0) > 0 && (
-              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-blue-400 hover:underline">
+              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300 hover:underline">
                 <MessageSquare size={12} /><span>{msg.replyCount}개의 답글</span>
               </button>
             )}

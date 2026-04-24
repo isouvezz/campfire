@@ -2,6 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 접근성: 키보드 포커스 링 */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid rgb(251 146 60 / 0.6); /* orange-400/60 */
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* 스크린 리더 전용 */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  /* 스크롤바 스타일 (다크 모드) */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgb(63 63 70); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgb(82 82 91); }
+}
+
 /* highlight.js dark theme for code blocks */
 @import 'highlight.js/styles/github-dark.css';
 

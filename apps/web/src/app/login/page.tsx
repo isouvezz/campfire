@@ -9,104 +9,121 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [loadingAccount, setLoadingAccount] = useState<string | null>(null);
 
   async function login(e: string, p: string) {
     setError('');
     setIsLoading(true);
 
-    const res = await fetch('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: e, password: p }),
-    });
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: e, password: p }),
+      });
 
-    if (!res.ok) {
-      setError('이메일 또는 비밀번호가 올바르지 않습니다.');
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        setError(json?.error?.message ?? '이메일 또는 비밀번호가 올바르지 않습니다.');
+        setIsLoading(false);
+        return;
+      }
+
+      router.push('/');
+      router.refresh();
+    } catch {
+      setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.');
       setIsLoading(false);
-      return;
     }
-
-    router.push('/');
-    router.refresh();
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      setError('이메일과 비밀번호를 입력해주세요.');
+      return;
+    }
     login(email, password);
   }
 
-  const testAccounts = [
-    { label: '관리자', email: 'admin@likelion.org', color: 'bg-red-700 hover:bg-red-600' },
-    { label: '강사', email: 'instructor@likelion.org', color: 'bg-blue-700 hover:bg-blue-600' },
-    { label: '수강생', email: 'student@likelion.org', color: 'bg-green-700 hover:bg-green-600' },
-  ];
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-950">
-      <div className="w-full max-w-sm space-y-6 rounded-lg border border-zinc-800 bg-zinc-900 p-8">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-white">Campfire</h1>
-          <p className="mt-1 text-sm text-zinc-400">멋쟁이사자처럼 교육 플랫폼</p>
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4">
+      <div className="w-full max-w-sm animate-fade-in">
+        {/* 로고 + 브랜딩 */}
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-700 shadow-lg shadow-orange-600/20">
+            <span className="text-3xl">🔥</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Campfire</h1>
+          <p className="mt-1.5 text-sm text-zinc-500">멋쟁이사자처럼 교육 플랫폼</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-zinc-300">
-              이메일
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
-              placeholder="you@likelion.org"
-            />
-          </div>
+        {/* 로그인 카드 */}
+        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/80 p-6 shadow-xl backdrop-blur-sm">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="email" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+                이메일
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                placeholder="you@likelion.org"
+              />
+            </div>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-zinc-300">
-              비밀번호
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
-              placeholder="••••••••"
-            />
-          </div>
+            <div>
+              <label htmlFor="password" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+                비밀번호
+              </label>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+                className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                placeholder="••••••••"
+              />
+            </div>
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
+            {/* 에러 메시지 */}
+            {error && (
+              <div className="flex items-center gap-2 rounded-lg bg-red-950/50 px-3 py-2.5 text-sm text-red-400">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                  <circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" />
+                </svg>
+                {error}
+              </div>
+            )}
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-zinc-900 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isLoading ? '로그인 중...' : '로그인'}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-orange-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-zinc-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLoading ? (
+                <>
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+                    <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+                  </svg>
+                  로그인 중...
+                </>
+              ) : '로그인'}
+            </button>
+          </form>
+        </div>
 
-        {process.env.NODE_ENV === 'development' && <div className="border-t border-zinc-800 pt-4">
-          <p className="mb-2 text-center text-xs text-zinc-500">테스트 계정 (개발 전용)</p>
-          <div className="flex gap-2">
-            {testAccounts.map((acc) => (
-              <button
-                key={acc.email}
-                onClick={() => { setLoadingAccount(acc.email); login(acc.email, 'password123'); }}
-                disabled={isLoading}
-                className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50 ${acc.color}`}
-              >
-                {loadingAccount === acc.email ? '...' : acc.label}
-              </button>
-            ))}
-          </div>
-        </div>}
+        {/* 하단 정보 */}
+        <p className="mt-6 text-center text-xs text-zinc-600">
+          © 2026 멋쟁이사자처럼. All rights reserved.
+        </p>
       </div>
     </div>
   );
