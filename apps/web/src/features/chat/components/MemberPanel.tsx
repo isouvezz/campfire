@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X, Shield, Crown, GraduationCap, MoreVertical } from 'lucide-react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
+import { useToast } from '@/components/ui/Toast';
 
 interface Member {
   userId: string;
@@ -37,6 +38,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [actionMenu, setActionMenu] = useState<{ userId: string; x: number; y: number } | null>(null);
+  const { toast } = useToast();
 
   const canManage = currentUserRole === 'INSTRUCTOR' || currentUserRole === 'ADMIN';
 
@@ -69,17 +71,19 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       });
       if (res.ok) {
         setMembers((prev) => prev.map((m) => m.userId === userId ? { ...m, role: newRole } : m));
+        toast('역할이 변경되었습니다', 'success');
       } else {
-        alert('역할 변경에 실패했습니다.');
+        toast('역할 변경에 실패했습니다', 'error');
       }
     } catch {
-      alert('네트워크 오류가 발생했습니다.');
+      toast('네트워크 오류가 발생했습니다', 'error');
     }
     setActionMenu(null);
   }
 
+  const [kickConfirm, setKickConfirm] = useState<string | null>(null);
+
   async function handleKick(userId: string) {
-    if (!confirm('이 멤버를 퇴장시키시겠습니까?')) return;
     try {
       const res = await fetch(`/api/v1/classes/${classId}/members`, {
         method: 'DELETE',
@@ -88,11 +92,12 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       });
       if (res.ok) {
         setMembers((prev) => prev.filter((m) => m.userId !== userId));
+        toast('멤버가 퇴장되었습니다', 'success');
       } else {
-        alert('퇴장 처리에 실패했습니다.');
+        toast('퇴장 처리에 실패했습니다', 'error');
       }
     } catch {
-      alert('네트워크 오류가 발생했습니다.');
+      toast('네트워크 오류가 발생했습니다', 'error');
     }
     setActionMenu(null);
   }
@@ -201,12 +206,22 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
               </button>
             ))}
             <div className="my-1 border-t border-zinc-700" />
-            <button
-              onClick={() => handleKick(actionMenu.userId)}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700"
-            >
-              퇴장시키기
-            </button>
+            {kickConfirm === actionMenu.userId ? (
+              <div className="px-3 py-1.5">
+                <p className="text-[10px] text-red-400 mb-1">정말 퇴장시키겠습니까?</p>
+                <div className="flex gap-1">
+                  <button onClick={() => { handleKick(actionMenu.userId); setKickConfirm(null); }} className="rounded bg-red-600 px-2 py-0.5 text-[10px] text-white hover:bg-red-500">확인</button>
+                  <button onClick={() => setKickConfirm(null)} className="rounded bg-zinc-700 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-zinc-600">취소</button>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={() => setKickConfirm(actionMenu.userId)}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700"
+              >
+                퇴장시키기
+              </button>
+            )}
           </div>
         </>
       )}

@@ -15,6 +15,7 @@ import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
 import { VoicePanel } from '@/features/voice/components/VoicePanel';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
+import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 
@@ -50,6 +51,7 @@ export function AppShell() {
   const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
@@ -98,12 +100,21 @@ export function AppShell() {
     return () => { socket.off('chat:message:received', handleNotification); };
   }, [socket]);
 
-  // Ctrl+K 검색
+  // 전역 키보드 단축키
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      // Ctrl+K: 검색
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setIsSearchOpen((v) => !v);
+        return;
+      }
+      // ?: 키보드 단축키 도움말 (입력 필드가 아닐 때만)
+      const tag = (e.target as HTMLElement).tagName;
+      const isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable;
+      if (e.key === '?' && !isEditable && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setIsShortcutsOpen((v) => !v);
       }
     }
     document.addEventListener('keydown', handleKeyDown);
@@ -556,6 +567,7 @@ export function AppShell() {
           setIsSearchOpen(false);
         }}
       />
+      <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
     </div>
   );
 }
