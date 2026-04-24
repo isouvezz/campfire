@@ -216,7 +216,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
 
         {/* 답장 대상 표시 */}
         {replyTo && (
-          <div className="flex items-center gap-2 border-t border-zinc-800 bg-zinc-900/80 px-4 py-1.5">
+          <div className="flex items-center gap-2 border-t border-[#202225] bg-zinc-900/80 px-4 py-1.5">
             <div className="h-0.5 w-4 rounded bg-orange-500" />
             <span className="text-xs text-zinc-400">
               <span className="font-medium text-orange-400">{replyTo.userName}</span>

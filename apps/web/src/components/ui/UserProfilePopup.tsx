@@ -122,7 +122,7 @@ export function UserProfilePopup({
             {isSelf && ' · 내 프로필'}
           </p>
 
-          <div className="mt-3 border-t border-zinc-800 pt-3">
+          <div className="mt-3 border-t border-[#202225] pt-3">
             {userRole === 'BOT' ? (
               <div className="text-center text-xs text-zinc-500">이 사용자는 봇입니다</div>
             ) : isSelf ? (

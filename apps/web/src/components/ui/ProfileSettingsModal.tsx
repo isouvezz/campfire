@@ -112,7 +112,7 @@ export function ProfileSettingsModal({
       <div className="fixed inset-0 z-[100] bg-black/60" onClick={onClose} />
       <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-2xl">
         {/* 헤더 */}
-        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
           <h2 className="text-lg font-semibold text-white">프로필 설정</h2>
           <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="닫기">
             <X size={18} />
@@ -161,7 +161,7 @@ export function ProfileSettingsModal({
         </div>
 
         {/* 설정 폼 */}
-        <div className="space-y-4 border-t border-zinc-800 px-6 py-4">
+        <div className="space-y-4 border-t border-[#202225] px-6 py-4">
           <div>
             <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
               표시 이름
@@ -185,7 +185,7 @@ export function ProfileSettingsModal({
         </div>
 
         {/* 버튼 */}
-        <div className="flex justify-end gap-2 border-t border-zinc-800 px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-[#202225] px-6 py-4">
           <button
             onClick={onClose}
             className="rounded-lg bg-zinc-800 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-700"

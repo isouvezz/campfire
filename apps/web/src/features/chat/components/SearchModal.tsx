@@ -88,7 +88,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
       <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-1/4 z-50 w-full max-w-lg -translate-x-1/2 animate-fade-in rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-2xl">
         {/* 검색 입력 */}
-        <div className="flex items-center gap-2 border-b border-zinc-800 px-4 py-3">
+        <div className="flex items-center gap-2 border-b border-[#202225] px-4 py-3">
           <Search size={18} className="text-zinc-500" />
           <input
             ref={inputRef}
@@ -105,7 +105,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
         </div>
 
         {/* 필터 */}
-        <div className="flex items-center gap-2 border-b border-zinc-800/50 px-4 py-2">
+        <div className="flex items-center gap-2 border-b border-[#202225]/50 px-4 py-2">
           <span className="text-[11px] text-zinc-500">필터:</span>
           <select
             value={filterChannel}
@@ -140,7 +140,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
                 onNavigate?.(r.channelId, r.id);
                 onClose();
               }}
-              className="w-full border-b border-zinc-800/50 px-4 py-3 text-left hover:bg-zinc-800/50"
+              className="w-full border-b border-[#202225]/50 px-4 py-3 text-left hover:bg-zinc-800/50"
             >
               <div className="flex items-center gap-2 text-[11px] text-zinc-500">
                 <span>#{r.channelName}</span>
@@ -155,7 +155,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
         </div>
 
         {/* 단축키 힌트 */}
-        <div className="border-t border-zinc-800 px-4 py-2 text-[10px] text-zinc-600">
+        <div className="border-t border-[#202225] px-4 py-2 text-[10px] text-zinc-600">
           ESC 닫기 · 최소 2글자 입력
         </div>
       </div>

@@ -125,12 +125,12 @@ export const Sidebar = memo(function Sidebar({
         )}
 
         {/* 헤더 */}
-        <div className="border-b border-zinc-800 px-4 py-3">
+        <div className="border-b border-[#202225] px-4 py-3">
           <h1 className="text-sm font-bold text-white">🔥 Campfire</h1>
         </div>
 
         {/* 클래스 */}
-        <div className="border-b border-zinc-800 px-3 py-2">
+        <div className="border-b border-[#202225] px-3 py-2">
           <h2 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">클래스</h2>
           <ul className="mt-1 space-y-0.5">
             {isLoading && classes.length === 0 && (

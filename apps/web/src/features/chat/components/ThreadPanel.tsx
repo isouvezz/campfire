@@ -129,7 +129,7 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
   return (
     <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-[400px]">
       {/* 헤더 */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
+      <div className="flex items-center justify-between border-b border-[#202225] px-4 py-2">
         <span className="text-sm font-medium text-white">스레드</span>
         <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="스레드 닫기">
           <X size={16} />
@@ -137,7 +137,7 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
       </div>
 
       {/* 부모 메시지 */}
-      <div className="border-b border-zinc-800 px-4 py-3">
+      <div className="border-b border-[#202225] px-4 py-3">
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-medium text-orange-400">{parentMessage.userName}</span>
           <span className="text-[10px] text-zinc-600">{formatRelative(parentMessage.createdAt)}</span>
@@ -210,7 +210,7 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
       </div>
 
       {/* 답글 입력 */}
-      <form onSubmit={handleSend} className="border-t border-zinc-800 p-3">
+      <form onSubmit={handleSend} className="border-t border-[#202225] p-3">
         <div className="flex items-center gap-2 rounded-lg bg-zinc-800 px-3 py-2">
           <input
             type="text"

@@ -112,7 +112,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   return (
     <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-60">
       {/* 헤더 */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-2">
+      <div className="flex items-center justify-between border-b border-[#202225] px-3 py-2">
         <span className="text-xs font-semibold text-zinc-400">멤버 — {members.length}</span>
         <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-white md:hidden" aria-label="멤버 패널 닫기">
           <X size={14} />
