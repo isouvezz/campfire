@@ -1,12 +1,17 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import {
   LiveKitRoom,
-  VideoConference,
+  GridLayout,
+  ParticipantTile,
+  RoomAudioRenderer,
+  useTracks,
   useLocalParticipant,
   useParticipants,
 } from '@livekit/components-react';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff } from 'lucide-react';
+import { Track } from 'livekit-client';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown } from 'lucide-react';
 import '@livekit/components-styles';
 
 interface VideoRoomProps {
@@ -15,6 +20,152 @@ interface VideoRoomProps {
   mode: 'full' | 'pip';
   onDisconnect: () => void;
   onToggleMode?: () => void;
+  showRecording?: boolean;
+  classId?: string;
+}
+
+/** 장비 선택 드롭다운 (음성 채널과 동일) */
+function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; participant: ReturnType<typeof useLocalParticipant>['localParticipant'] }) {
+  const [open, setOpen] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!navigator.mediaDevices?.enumerateDevices) {
+      setDevices([]);
+      return;
+    }
+    navigator.mediaDevices.enumerateDevices().then((all) => {
+      setDevices(all.filter((d) => d.kind === kind && d.deviceId));
+    }).catch(() => setDevices([]));
+  }, [open, kind]);
+
+  async function selectDevice(deviceId: string) {
+    if (kind === 'audioinput') {
+      await participant.setMicrophoneEnabled(true);
+      const pub = participant.getTrackPublication(Track.Source.Microphone);
+      if (pub?.track) await pub.track.setDeviceId(deviceId);
+    } else if (kind === 'videoinput') {
+      await participant.setCameraEnabled(true);
+      const pub = participant.getTrackPublication(Track.Source.Camera);
+      if (pub?.track) await pub.track.setDeviceId(deviceId);
+    }
+    setOpen(false);
+  }
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="rounded-r-full p-2 text-zinc-400 hover:text-white transition-colors"
+      >
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute bottom-full right-0 mb-2 z-50 w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+            <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              {kind === 'audioinput' ? '마이크 선택' : '카메라 선택'}
+            </div>
+            {devices.length === 0 && (
+              <div className="px-3 py-2 text-xs text-zinc-500">장비를 찾을 수 없습니다</div>
+            )}
+            {devices.map((d) => (
+              <button
+                key={d.deviceId}
+                onClick={() => selectDevice(d.deviceId)}
+                className="w-full truncate px-3 py-2 text-left text-xs text-zinc-300 hover:bg-zinc-700"
+              >
+                {d.label || `${kind === 'audioinput' ? '마이크' : '카메라'} ${d.deviceId.slice(0, 8)}`}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 화상 컨트롤바 (음성 채널과 동일 디자인) */
+function VideoControlBar({ onDisconnect }: { onDisconnect: () => void }) {
+  const { localParticipant } = useLocalParticipant();
+  const isMicOn = localParticipant.isMicrophoneEnabled;
+  const isCamOn = localParticipant.isCameraEnabled;
+  const isScreenOn = localParticipant.isScreenShareEnabled;
+
+  return (
+    <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-zinc-900/80 px-4 py-2.5">
+      {/* 마이크 */}
+      <div className={`flex items-center rounded-full transition-colors ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
+        <button
+          onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
+          className="flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium text-white"
+        >
+          {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
+          <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
+        </button>
+        <div className="h-4 w-px bg-zinc-600/40" />
+        <DeviceDropdown kind="audioinput" participant={localParticipant} />
+      </div>
+
+      {/* 카메라 */}
+      <div className={`flex items-center rounded-full transition-colors ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
+        <button
+          onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
+          className={`flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+        >
+          {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
+          <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
+        </button>
+        <div className="h-4 w-px bg-zinc-600/40" />
+        <DeviceDropdown kind="videoinput" participant={localParticipant} />
+      </div>
+
+      {/* 화면 공유 */}
+      <button
+        onClick={() => localParticipant.setScreenShareEnabled(!isScreenOn)}
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
+          isScreenOn
+            ? 'bg-blue-600 text-white hover:bg-blue-500'
+            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+        }`}
+      >
+        {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
+        <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
+      </button>
+
+      {/* 퇴장 */}
+      <div className="mx-1 h-6 w-px bg-zinc-700" />
+      <button
+        onClick={onDisconnect}
+        className="flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors"
+      >
+        <PhoneOff size={15} />
+        <span className="hidden sm:inline">퇴장</span>
+      </button>
+    </div>
+  );
+}
+
+/** 비디오 그리드 */
+function VideoParticipants() {
+  const tracks = useTracks(
+    [
+      { source: Track.Source.Camera, withPlaceholder: true },
+      { source: Track.Source.Microphone, withPlaceholder: false },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
+    ],
+    { onlySubscribed: false },
+  );
+
+  return (
+    <div className="flex-1 overflow-auto p-2">
+      <GridLayout tracks={tracks} className="h-full">
+        <ParticipantTile />
+      </GridLayout>
+    </div>
+  );
 }
 
 function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () => void }) {
@@ -25,7 +176,6 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
 
   return (
     <div className="fixed bottom-4 right-4 z-[90] w-80 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
-      {/* 미니 비디오 영역 */}
       <div className="relative h-48 bg-zinc-800">
         <div className="flex h-full items-center justify-center text-zinc-500">
           <div className="text-center">
@@ -33,15 +183,11 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
             <div className="mt-1 text-xs">{participants.length}명 참여 중</div>
           </div>
         </div>
-
-        {/* 상단 정보 */}
         <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
           <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
           <span className="text-[10px] text-white">화상 연결됨</span>
         </div>
       </div>
-
-      {/* 컨트롤 */}
       <div className="flex items-center justify-between px-3 py-2">
         <div className="text-xs text-zinc-400">{participants.length}명</div>
         <div className="flex gap-1">
@@ -79,9 +225,17 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode }
       connect={true}
       onDisconnected={onDisconnect}
       data-lk-theme="default"
-      className={mode === 'full' ? 'h-full' : ''}
+      audio={true}
+      video={true}
+      className={mode === 'full' ? 'flex h-full flex-col' : ''}
     >
-      {mode === 'full' && <VideoConference />}
+      {mode === 'full' && (
+        <>
+          <VideoParticipants />
+          <VideoControlBar onDisconnect={onDisconnect} />
+          <RoomAudioRenderer />
+        </>
+      )}
       {mode === 'pip' && (
         <PiPView
           onMaximize={() => onToggleMode?.()}
