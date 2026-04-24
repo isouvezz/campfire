@@ -33,7 +33,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma Client
-        run: pnpm --filter @campfire/api db:generate
+        run: pnpm prisma generate
 
       - name: Typecheck
         run: pnpm typecheck
