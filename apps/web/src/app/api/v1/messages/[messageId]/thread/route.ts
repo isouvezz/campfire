@@ -48,7 +48,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     orderBy: { createdAt: 'asc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
 
   const hasMore = replies.length > limit;
@@ -66,6 +66,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       threadId: m.threadId,
       userId: m.user.id,
       userName: m.user.name,
+      userAvatarUrl: m.user.avatarUrl,
       content: m.content,
       createdAt: m.createdAt.toISOString(),
       updatedAt: m.updatedAt.toISOString(),
@@ -129,7 +130,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       threadId: parent.id,
       content: body.content,
     },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
 
   return NextResponse.json({
@@ -139,6 +140,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       threadId: reply.threadId,
       userId: reply.user.id,
       userName: reply.user.name,
+      userAvatarUrl: reply.user.avatarUrl,
       content: reply.content,
       createdAt: reply.createdAt.toISOString(),
       updatedAt: reply.updatedAt.toISOString(),

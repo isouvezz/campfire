@@ -138,6 +138,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
           userId: socket.user.id,
           content: parsed.data.content,
         },
+        include: { user: { select: { avatarUrl: true } } },
       });
 
       const broadcastPayload = {
@@ -145,6 +146,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         channelId: message.channelId,
         userId: socket.user.id,
         userName: socket.user.name,
+        userAvatarUrl: message.user.avatarUrl,
         content: message.content,
         createdAt: message.createdAt.toISOString(),
       };
