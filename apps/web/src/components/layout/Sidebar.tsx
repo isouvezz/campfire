@@ -393,21 +393,26 @@ export const Sidebar = memo(function Sidebar({
 });
 
 function UserPanel() {
-  const { data: session } = useSession();
-  const userName = session?.user?.name ?? '사용자';
+  const { data: session, status: sessionStatus } = useSession();
+  const [resolvedName, setResolvedName] = useState<string | null>(null);
+  const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(null);
+  const userName = resolvedName ?? session?.user?.name ?? '';
   const userId = session?.user?.id ?? '';
+  const isLoading = sessionStatus === 'loading' || (!resolvedName && !session?.user?.name);
   const [showPopup, setShowPopup] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [userStatus, setUserStatus] = useState('online');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusEmoji, setStatusEmoji] = useState<string | null>(null);
 
-  // 초기 상태 로드
+  // 초기 상태 + 이름 로드
   useEffect(() => {
     fetch('/api/v1/users/me')
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
         if (json?.data) {
+          setResolvedName(json.data.name ?? null);
+          setResolvedAvatarUrl(json.data.avatarUrl ?? null);
           setUserStatus(json.data.status?.toLowerCase() ?? 'online');
           setStatusMessage(json.data.statusMessage ?? null);
           setStatusEmoji(json.data.statusEmoji ?? null);
@@ -452,13 +457,27 @@ function UserPanel() {
     setShowPopup((v) => !v);
   }
 
+  if (isLoading) {
+    return (
+      <div className="border-t border-zinc-800 p-3">
+        <div className="flex items-center gap-2 px-1 py-0.5">
+          <div className="h-7 w-7 animate-pulse rounded-full bg-zinc-700" />
+          <div className="flex-1 min-w-0">
+            <div className="h-3.5 w-20 animate-pulse rounded bg-zinc-700" />
+            <div className="mt-1 h-2.5 w-14 animate-pulse rounded bg-zinc-800" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div ref={panelRef} className="border-t border-zinc-800 p-3">
       <button
         onClick={handleTogglePopup}
         className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-zinc-800/60"
       >
-        <AvatarWithStatus userId={userId} name={userName} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
+        <AvatarWithStatus userId={userId} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
         <div className="flex-1 min-w-0 text-left">
           <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
           <div className="truncate text-[10px] text-zinc-500">

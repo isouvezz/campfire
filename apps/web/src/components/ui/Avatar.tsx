@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { getAvatarColor, getAvatarInitial } from '@/lib/avatar-color';
 
 interface AvatarProps {
@@ -18,17 +19,20 @@ const sizeClasses = {
 };
 
 export function Avatar({ userId, name, avatarUrl, size = 'md', className = '', onClick }: AvatarProps) {
+  const [imgError, setImgError] = useState(false);
   const color = getAvatarColor(userId);
   const initial = getAvatarInitial(name);
 
-  if (avatarUrl) {
+  const showImage = avatarUrl && !imgError;
+
+  if (showImage) {
     return (
       <img
         src={avatarUrl}
         alt={name}
         className={`rounded-full object-cover ${sizeClasses[size]} ${onClick ? 'cursor-pointer' : ''} ${className}`}
         onClick={onClick}
-        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden'); }}
+        onError={() => setImgError(true)}
       />
     );
   }

@@ -22,6 +22,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     userId: e.user.id,
     name: e.user.name,
     email: e.user.email,
+    avatarUrl: e.user.avatarUrl,
     role: e.role,
     status: e.user.status,
     statusMessage: e.user.statusMessage,
