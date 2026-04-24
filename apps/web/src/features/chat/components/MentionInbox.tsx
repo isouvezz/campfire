@@ -54,7 +54,7 @@ export function MentionInbox({ isOpen, onClose, onNavigate }: MentionInboxProps)
   if (!isOpen) return null;
 
   return (
-    <div className="flex h-full w-80 flex-col border-l border-[#202225] bg-[#2c2e35]">
+    <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-80">
       {/* 헤더 */}
       <div className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
         <div className="flex items-center gap-2">

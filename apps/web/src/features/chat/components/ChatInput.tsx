@@ -127,7 +127,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       }),
       StarterKit.configure({
         hardBreak: false, // Shift+Enter를 splitBlock으로 대체
-        codeBlock: { HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1' } },
+        codeBlock: { HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1 overflow-x-auto max-w-full' } },
         code: { HTMLAttributes: { class: 'rounded bg-zinc-700/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
         bulletList: { HTMLAttributes: { class: 'ml-4 list-disc' } },
         orderedList: { HTMLAttributes: { class: 'ml-4 list-decimal' } },
@@ -396,7 +396,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
       {/* 파일 미리보기 */}
       {files.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
+        <div className="mb-2 flex flex-wrap gap-2 max-h-[100px] overflow-y-auto">
           {files.map((pf, i) => (
             <div key={pf.file.name + pf.file.size} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs">
               <span className={`truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>{pf.file.name}</span>
@@ -527,7 +527,7 @@ function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
   if (users.length === 0) return null;
 
   return (
-    <div className="absolute bottom-full left-0 mb-1 w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div className="absolute bottom-full left-0 mb-1 w-56 sm:w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
       {users.map((user, i) => (
         <button
           key={user.id}
@@ -539,8 +539,8 @@ function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
           <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700 text-[10px] font-bold text-white">
             {user.name.charAt(0)}
           </div>
-          <div>
-            <div className="text-sm">{user.name}</div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm">{user.name}</div>
             <div className="text-[10px] text-zinc-500">{user.role}</div>
           </div>
         </button>

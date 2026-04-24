@@ -42,7 +42,7 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
   if (isImage) {
     return (
       <>
-        <div className="mt-1.5 max-w-[400px]">
+        <div className="mt-1.5 max-w-[280px] sm:max-w-[350px] md:max-w-[400px]">
           <button onClick={() => setLightboxOpen(true)} className="block overflow-hidden rounded-lg">
             <img
               src={attachment.url}

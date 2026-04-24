@@ -16,6 +16,12 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   });
 
   const isAdmin = session.user.role === 'ADMIN';
+
+  // 요청자가 해당 클래스에 등록되어 있는지 확인
+  if (!enrollment && !isAdmin) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
+  }
+
   const isInstructor = enrollment?.role === 'INSTRUCTOR';
 
   const channels = await prisma.channel.findMany({

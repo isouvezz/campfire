@@ -230,8 +230,8 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
 
   return (
-    <div className="fixed bottom-4 right-4 z-[90] w-80 overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl">
-      <div className="relative h-48 bg-zinc-800">
+    <div className="fixed bottom-4 right-4 z-[90] w-64 sm:w-80 overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl">
+      <div className="relative h-40 sm:h-48 bg-zinc-800">
         {camTrack?.track && !isCamOff ? (
           <VideoTrack trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }} className="h-full w-full object-cover" />
         ) : (

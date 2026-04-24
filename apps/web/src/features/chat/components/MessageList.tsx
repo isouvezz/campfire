@@ -240,9 +240,9 @@ const MessageItem = memo(function MessageItem({
 
           <div className="min-w-0 flex-1">
             {isGroupStart && (
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline gap-2 min-w-0">
                 <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className="text-[15px] font-bold text-white hover:underline">{msg.userName || '나'}</span>
+                  <span className="truncate text-[15px] font-bold text-white hover:underline max-w-[200px] inline-block">{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>

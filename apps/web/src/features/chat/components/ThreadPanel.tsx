@@ -202,17 +202,17 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
                   <span className="ml-auto hidden items-center gap-1 group-hover/reply:flex">
                     <button
                       onClick={() => { setEditingId(reply.id); setEditContent(reply.content); }}
-                      className="rounded p-0.5 text-zinc-600 hover:text-zinc-300"
+                      className="rounded p-1.5 text-zinc-600 hover:text-zinc-300 hover:bg-zinc-700/50"
                       title="수정"
                     >
-                      <Pencil size={12} />
+                      <Pencil size={14} />
                     </button>
                     <button
                       onClick={() => handleDelete(reply.id)}
-                      className="rounded p-0.5 text-zinc-600 hover:text-red-400"
+                      className="rounded p-1.5 text-zinc-600 hover:text-red-400 hover:bg-red-900/30"
                       title="삭제"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={14} />
                     </button>
                   </span>
                 )}

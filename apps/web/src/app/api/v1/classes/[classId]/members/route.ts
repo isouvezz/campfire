@@ -12,6 +12,16 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const { classId } = await params;
 
+  // 요청자가 해당 클래스에 등록되어 있는지 확인 (ADMIN은 예외)
+  if (session.user.role !== 'ADMIN') {
+    const myEnrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId } },
+    });
+    if (!myEnrollment) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
+    }
+  }
+
   const enrollments = await prisma.enrollment.findMany({
     where: { classId }, take: 200,
     include: { user: { select: { id: true, name: true, email: true, avatarUrl: true, status: true, statusMessage: true, statusEmoji: true } } },

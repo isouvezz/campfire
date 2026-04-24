@@ -77,10 +77,21 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   }
 
   // URL 유효성 검사
+  let parsed: URL;
   try {
-    new URL(url);
+    parsed = new URL(url);
   } catch {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid URL' } }, { status: 400 });
+  }
+
+  // SSRF 방어: 프로토콜 제한 + 내부 IP 차단
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Only HTTP/HTTPS URLs allowed' } }, { status: 400 });
+  }
+  const hostname = parsed.hostname;
+  const isPrivateIp = /^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.|169\.254\.|::1|localhost|fc00:|fd00:)/i.test(hostname);
+  if (isPrivateIp) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Internal URLs not allowed' } }, { status: 400 });
   }
 
   // 캐시 확인
@@ -91,16 +102,28 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 3000);
 
     const res = await fetch(url, {
       signal: controller.signal,
+      redirect: 'follow',
       headers: {
         'User-Agent': 'Campfire/1.0 (Link Preview Bot)',
         'Accept': 'text/html',
       },
     });
     clearTimeout(timeout);
+
+    // 리다이렉트 후 최종 URL도 내부 IP인지 확인
+    if (res.url !== url) {
+      try {
+        const finalUrl = new URL(res.url);
+        const finalHost = finalUrl.hostname;
+        if (/^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.|169\.254\.|::1|localhost|fc00:|fd00:)/i.test(finalHost)) {
+          return NextResponse.json({ data: { url, title: null, description: null, image: null, siteName: null, favicon: null } });
+        }
+      } catch { /* ignore parse error */ }
+    }
 
     if (!res.ok) {
       return NextResponse.json({ data: { url, title: null, description: null, image: null, siteName: null, favicon: null } });
