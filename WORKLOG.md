@@ -29,6 +29,64 @@
 
 ---
 
+## 2026-04-24 (Session 6 — OCI 프로덕션 배포 + HTTPS + 음성/화상 고도화)
+
+### Completed
+
+**OCI 인프라 구축 (Terraform)**
+- VM.Standard.A1.Flex (2 OCPU / 12GB RAM) 서울 리전 프로비저닝
+- VCN + Public Subnet + Security List + Internet Gateway 자동 생성
+- cloud-init으로 Docker + Docker Compose 자동 설치
+- Terraform 코드: provider, variables, main, outputs, cloud-init.yml
+- `.tfvars` 템플릿 + `.gitignore` 민감 파일 보호
+
+**프로덕션 Docker Compose 배포**
+- 6개 컨테이너: postgres, redis, livekit, web, api, nginx
+- Nginx 리버스 프록시: HTTP→HTTPS 리다이렉트, Socket.io/LiveKit 프록시
+- `deploy.sh` 원클릭 배포 스크립트 (rsync → 빌드 → 기동 → 마이그레이션 → 시드)
+- Dockerfile 수정: pnpm Prisma 경로 호환, shared/node_modules 복사, `output: 'standalone'`
+- DB 마이그레이션 4건 적용 (user_status enum 추가 포함)
+- 시드 데이터 16계정 (관리자 1, 강사 5, 수강생 10)
+
+**HTTPS 전환 (자체 서명 인증서)**
+- nginx SSL 종단 + 자체 서명 인증서 생성
+- NextAuth 쿠키: `__Secure-` 접두사 + `secure` 플래그 자동 감지
+- Socket.io: `window.location.origin` 자동 감지 (빌드타임 의존 제거)
+- LiveKit: `wss://` nginx 프록시 경유 (`/livekit/` → 내부 7880)
+- CORS origin HTTPS 통일
+- deploy.sh / docker-compose: https/wss 기본값
+
+**음성/화상 버그 수정**
+- LiveKit 크래시: `use_external_ip` → `node_ip` 명시로 해결
+- 카메라 드롭다운 크래시: `navigator.mediaDevices` null 가드
+- AUTH_SECRET 특수문자 제거 → 소켓 인증/세션 쿠키 정상화
+
+**음성/화상 UX 개선**
+- 화상 탭 컨트롤바: 기본 `<VideoConference />` → 커스텀 (음성 채널과 동일 디자인)
+- 화상 25명 페이지네이션: 이전/다음 + 번호 버튼 + "N명 중 M-K" 표시
+- PiP 카메라: 텍스트 플레이스홀더 → 실제 카메라 영상 렌더링
+- 음성채널 참여자 목록: 두 번째 이후 채널에도 정상 표시
+- 음성채널 채팅 재진입: 이미 연결 중이어도 클릭 시 채팅 패널 전환
+- 참여자 타일 비율: `aspect-video` (16:9) 적용
+- 화면공유 빈 자리: 공유 안 할 때 ScreenShare 트랙 필터링
+
+**기타 수정**
+- 링크 프리뷰 HTML 엔티티 디코딩 (`&#39;` → `'`)
+- unfurl 중복 요청 방지 (in-flight dedup)
+
+### Code Stats
+- typecheck + lint + test: 11/11 pass, 28/28 tests
+- Terraform 6개 리소스 생성
+- 커밋 10건 (156c832 → 09e4028)
+- 프로덕션 URL: https://152.70.246.166
+
+### Next
+- 도메인 확정 후 Let's Encrypt SSL 전환
+- 프로덕션 환경 부하 테스트 (k6)
+- 추가 엣지 케이스 검증
+
+---
+
 ## 2026-04-23 (Session 5 — UX 고도화 + URL 라우팅 + 음성 UI + 품질 검증)
 
 ### Completed
