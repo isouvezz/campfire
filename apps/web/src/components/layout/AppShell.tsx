@@ -431,7 +431,11 @@ export function AppShell() {
 
         {/* 소켓 연결 해제 배너 */}
         {socket && !isConnected && (
-          <div className="bg-red-900/80 px-4 py-1.5 text-center text-xs text-red-200">
+          <div className="flex items-center justify-center gap-2 bg-red-900/60 px-4 py-1.5 text-xs text-red-200 animate-fade-in">
+            <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+              <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+            </svg>
             서버와 연결이 끊어졌습니다. 재연결 중...
           </div>
         )}
