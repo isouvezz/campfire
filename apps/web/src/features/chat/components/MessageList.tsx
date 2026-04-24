@@ -28,6 +28,8 @@ interface MessageListProps {
   hasMore?: boolean;
   onReply?: (message: MessageDto) => void;
   targetMessageId?: string | null;
+  onRetry?: (failedId: string) => void;
+  onDismissFailed?: (failedId: string) => void;
 }
 
 function formatTime(iso: string): string {
@@ -84,6 +86,8 @@ const MessageItem = memo(function MessageItem({
   getUserStatus,
   onReply,
   isHighlighted,
+  onRetry,
+  onDismissFailed,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -98,12 +102,15 @@ const MessageItem = memo(function MessageItem({
   getUserStatus?: (userId: string) => string;
   onReply?: (message: MessageDto) => void;
   isHighlighted?: boolean;
+  onRetry?: (failedId: string) => void;
+  onDismissFailed?: (failedId: string) => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
   const editRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const isOptimistic = msg.id.startsWith('temp-');
+  const isFailed = msg.id.startsWith('failed-');
   const isOwner = msg.userId === currentUserId;
   const canDelete = isOwner || currentUserRole === 'ADMIN' || currentUserRole === 'INSTRUCTOR';
   const isEdited = msg.updatedAt !== msg.createdAt;
@@ -151,7 +158,7 @@ const MessageItem = memo(function MessageItem({
       )}
       <div
         id={`msg-${msg.id}`}
-        className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 transition-colors hover:bg-[#2e3035] ${isOptimistic ? 'opacity-50' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
+        className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 transition-colors hover:bg-[#2e3035] ${isOptimistic ? 'opacity-50' : ''} ${isFailed ? 'border-l-2 border-red-500/50 bg-red-950/10' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchEnd}
@@ -269,7 +276,19 @@ const MessageItem = memo(function MessageItem({
               <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
             )}
 
-            {!isOptimistic && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} />}
+            {!isOptimistic && !isFailed && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} />}
+
+            {isFailed && (
+              <div className="mt-1 flex items-center gap-2 text-xs">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-400">
+                  <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                <span className="text-red-400">전송 실패</span>
+                <button onClick={() => onRetry?.(msg.id)} className="text-orange-400 hover:text-orange-300 hover:underline">재시도</button>
+                <span className="text-zinc-700">·</span>
+                <button onClick={() => onDismissFailed?.(msg.id)} className="text-zinc-500 hover:text-zinc-300 hover:underline">삭제</button>
+              </div>
+            )}
 
             {(msg.replyCount ?? 0) > 0 && (
               <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300 hover:underline">
@@ -299,7 +318,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -445,6 +464,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               getUserStatus={getUserStatus}
               onReply={onReply}
               isHighlighted={msg.id === highlightId}
+              onRetry={onRetry}
+              onDismissFailed={onDismissFailed}
             />
           );
         })}

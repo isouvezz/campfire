@@ -76,7 +76,7 @@ export function RecordingControl({ classId, roomName }: RecordingControlProps) {
         className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium disabled:opacity-50 ${
           isRecording
             ? 'bg-red-600 text-white hover:bg-red-500'
-            : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
+            : 'bg-[#232428] text-zinc-300 hover:bg-zinc-800'
         }`}
       >
         {isRecording ? (

@@ -27,8 +27,17 @@ export function useTypingIndicator(channelId: string | null, socket: Socket | nu
       });
     }
 
+    function handleTypingStop(payload: { channelId: string; userId: string }) {
+      if (payload.channelId !== channelId) return;
+      setTypingUsers((prev) => prev.filter((u) => u.userId !== payload.userId));
+    }
+
     socket.on('chat:typing', handleTyping);
-    return () => { socket.off('chat:typing', handleTyping); };
+    socket.on('chat:typing:stop', handleTypingStop);
+    return () => {
+      socket.off('chat:typing', handleTyping);
+      socket.off('chat:typing:stop', handleTypingStop);
+    };
   }, [socket, channelId]);
 
   // 3초 후 자동 제거

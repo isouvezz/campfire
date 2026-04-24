@@ -69,7 +69,19 @@ export function MentionInbox({ isOpen, onClose, onNavigate }: MentionInboxProps)
       {/* 내용 */}
       <div className="flex-1 overflow-y-auto">
         {isLoading && (
-          <div className="py-8 text-center text-sm text-zinc-500">로딩 중...</div>
+          <div className="space-y-0">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse border-b border-[#202225]/50 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-6 w-6 rounded-full bg-zinc-700/50" />
+                  <div className="h-3 w-20 rounded bg-zinc-700/50" />
+                  <div className="ml-auto h-2.5 w-10 rounded bg-zinc-800/50" />
+                </div>
+                <div className="mt-2 h-2.5 w-16 rounded bg-zinc-800/40" />
+                <div className="mt-1.5 h-3 w-full rounded bg-zinc-700/30" />
+              </div>
+            ))}
+          </div>
         )}
 
         {!isLoading && mentions.length === 0 && (

@@ -23,7 +23,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content }: Markdo
             const btnRef = { current: null as HTMLButtonElement | null };
             return (
               <div className="group/code relative my-1.5">
-                <pre ref={(el) => { preRef.current = el; }} className="overflow-x-auto rounded-lg bg-zinc-900 p-3 text-xs">{children}</pre>
+                <pre ref={(el) => { preRef.current = el; }} className="overflow-x-auto rounded-lg bg-[#1e1f22] p-3 text-xs">{children}</pre>
                 <button
                   ref={(el) => { btnRef.current = el; }}
                   onClick={() => {

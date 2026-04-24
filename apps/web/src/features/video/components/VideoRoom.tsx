@@ -185,7 +185,7 @@ function VideoParticipants() {
 
       {/* 페이지네이션 */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-zinc-900/60 px-4 py-2">
+        <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-[#232428]/60 px-4 py-2">
           <button
             onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
             disabled={safeCurrentPage === 0}
@@ -230,7 +230,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
 
   return (
-    <div className="fixed bottom-4 right-4 z-[90] w-80 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
+    <div className="fixed bottom-4 right-4 z-[90] w-80 overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl">
       <div className="relative h-48 bg-zinc-800">
         {camTrack?.track && !isCamOff ? (
           <VideoTrack trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }} className="h-full w-full object-cover" />

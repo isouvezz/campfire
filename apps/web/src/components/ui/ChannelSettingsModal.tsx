@@ -84,7 +84,7 @@ export function ChannelSettingsModal({
 
           <div className="px-5 py-4 space-y-5">
             {/* 채널 정보 */}
-            <div className="flex items-center gap-3 rounded-lg bg-zinc-900 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg bg-[#2c2e35] px-4 py-3">
               <div className="text-xs text-zinc-500">
                 <div>유형: <span className="text-zinc-300">{typeLabel}</span></div>
                 {isPrivate && <div className="mt-0.5">공개: <span className="text-orange-400">비공개</span></div>}
@@ -104,7 +104,7 @@ export function ChannelSettingsModal({
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSave()}
                 maxLength={50}
-                className="w-full rounded-lg bg-zinc-900 px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
               />
             </div>
 
@@ -121,7 +121,7 @@ export function ChannelSettingsModal({
                 onKeyDown={(e) => e.key === 'Enter' && handleSave()}
                 maxLength={200}
                 placeholder="이 채널의 주제를 설명하세요"
-                className="w-full rounded-lg bg-zinc-900 px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
               />
               <p className="mt-1 text-[10px] text-zinc-600">{description.length}/200</p>
             </div>

@@ -58,7 +58,7 @@ export default function LoginPage() {
         </div>
 
         {/* 로그인 카드 */}
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/80 p-6 shadow-xl backdrop-blur-sm">
+        <div className="rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="email" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">

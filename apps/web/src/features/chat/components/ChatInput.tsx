@@ -127,7 +127,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       }),
       StarterKit.configure({
         hardBreak: false, // Shift+Enter를 splitBlock으로 대체
-        codeBlock: { HTMLAttributes: { class: 'rounded bg-zinc-900 p-2 font-mono text-xs text-zinc-300 my-1' } },
+        codeBlock: { HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1' } },
         code: { HTMLAttributes: { class: 'rounded bg-zinc-700/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
         bulletList: { HTMLAttributes: { class: 'ml-4 list-disc' } },
         orderedList: { HTMLAttributes: { class: 'ml-4 list-decimal' } },

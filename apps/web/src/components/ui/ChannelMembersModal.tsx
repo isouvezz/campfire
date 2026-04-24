@@ -142,7 +142,7 @@ export function ChannelMembersModal({ isOpen, channelId, channelName, classId, c
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
                   멤버 초대
                 </label>
-                <div className="flex items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2">
+                <div className="flex items-center gap-2 rounded-lg bg-[#2c2e35] px-3 py-2">
                   <Search size={14} className="flex-shrink-0 text-zinc-500" />
                   <input
                     type="text"
@@ -155,7 +155,7 @@ export function ChannelMembersModal({ isOpen, channelId, channelName, classId, c
 
                 {/* 검색 결과 */}
                 {searchResults.length > 0 && (
-                  <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-900">
+                  <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-zinc-700 bg-[#2c2e35]">
                     {searchResults.map((user) => (
                       <button
                         key={user.id}

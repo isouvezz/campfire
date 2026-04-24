@@ -154,7 +154,10 @@ export const Sidebar = memo(function Sidebar({
               </li>
             ))}
             {classes.length === 0 && (
-              <li className="px-2 py-1 text-[11px] text-zinc-600">등록된 클래스 없음</li>
+              <li className="flex flex-col items-center py-4 text-zinc-600">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mb-1.5 opacity-40"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                <span className="text-[11px]">등록된 클래스가 없습니다</span>
+              </li>
             )}
           </ul>
         </div>
@@ -356,8 +359,10 @@ export const Sidebar = memo(function Sidebar({
                   );
                 })}
                 {dmList.length === 0 && (
-                  <li className="px-3 py-3 text-center text-[11px] text-zinc-600">
-                    아직 대화가 없습니다
+                  <li className="flex flex-col items-center py-6 text-zinc-600">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mb-2 opacity-30"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    <span className="text-[11px]">아직 대화가 없습니다</span>
+                    <span className="mt-0.5 text-[10px] text-zinc-700">멤버를 클릭하여 DM을 시작하세요</span>
                   </li>
                 )}
               </ul>

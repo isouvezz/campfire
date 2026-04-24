@@ -15,6 +15,8 @@ interface UseMessagesResult {
   sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
+  retryMessage: (failedId: string) => void;
+  dismissFailedMessage: (failedId: string) => void;
 }
 
 // 메모리 내 최대 메시지 수 (이 이상이면 오래된 메시지부터 제거)
@@ -26,6 +28,8 @@ function trimMessages(msgs: MessageDto[]): MessageDto[] {
 
 export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string }, targetMessageId?: string | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>([]);
+  const messagesRef = useRef<MessageDto[]>([]);
+  messagesRef.current = messages;
   const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const cursorRef = useRef<string | null>(null);
@@ -369,8 +373,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
               ),
             );
           } else {
-            // 실패: 낙관적 메시지 제거
-            setMessages((prev) => prev.filter((m) => m.id !== tempId));
+            // 실패: 메시지를 failed 상태로 표시 (재시도 가능)
+            setMessages((prev) =>
+              prev.map((m) => (m.id === tempId ? { ...m, id: `failed-${tempId}` } : m)),
+            );
           }
         },
       );
@@ -388,7 +394,9 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       const json = await res.json() as { data: MessageDto };
       setMessages((prev) => prev.map((m) => (m.id === tempId ? json.data : m)));
     } else {
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, id: `failed-${tempId}` } : m)),
+      );
     }
   }, []);
 
@@ -442,5 +450,19 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     }
   }, []);
 
-  return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage };
+  // 실패한 메시지 재전송
+  const retryMessage = useCallback((failedId: string) => {
+    const msg = messagesRef.current.find((m) => m.id === failedId);
+    if (!msg) return;
+    // 실패 메시지 제거 후 재전송
+    setMessages((prev) => prev.filter((m) => m.id !== failedId));
+    sendMessage(msg.content, msg.attachments);
+  }, [sendMessage]);
+
+  // 실패한 메시지 삭제
+  const dismissFailedMessage = useCallback((failedId: string) => {
+    setMessages((prev) => prev.filter((m) => m.id !== failedId));
+  }, []);
+
+  return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage };
 }

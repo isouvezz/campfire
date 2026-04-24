@@ -130,7 +130,7 @@ export function CreateChannelModal({ isOpen, onClose, onCreate }: CreateChannelM
               <label htmlFor="channelName" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 채널 이름
               </label>
-              <div className="flex items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2.5">
+              <div className="flex items-center gap-2 rounded-lg bg-[#2c2e35] px-3 py-2.5">
                 {type === 'TEXT' ? (
                   <Hash size={16} className="flex-shrink-0 text-zinc-500" />
                 ) : (
@@ -150,7 +150,7 @@ export function CreateChannelModal({ isOpen, onClose, onCreate }: CreateChannelM
             </div>
 
             {/* 비공개 토글 */}
-            <div className="flex items-center justify-between rounded-lg bg-zinc-900 px-4 py-3">
+            <div className="flex items-center justify-between rounded-lg bg-[#2c2e35] px-4 py-3">
               <div>
                 <div className="text-sm font-medium text-zinc-200">비공개 채널</div>
                 <div className="text-xs text-zinc-500">선택된 멤버만 이 채널을 볼 수 있습니다</div>

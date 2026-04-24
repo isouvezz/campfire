@@ -43,13 +43,30 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
     }
   }, [parentMessage.id]);
 
+  // 가시성 기반 폴링: 탭이 보일 때만 10초 간격, 안 보이면 중지
   useEffect(() => {
     cancelledRef.current = false;
     fetchReplies();
-    const interval = setInterval(fetchReplies, 3000);
+
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    function startPolling() {
+      if (!interval) interval = setInterval(fetchReplies, 10000);
+    }
+    function stopPolling() {
+      if (interval) { clearInterval(interval); interval = null; }
+    }
+    function handleVisibility() {
+      if (document.hidden) stopPolling(); else startPolling();
+    }
+
+    if (!document.hidden) startPolling();
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       cancelledRef.current = true;
-      clearInterval(interval);
+      stopPolling();
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [fetchReplies]);
 
@@ -148,10 +165,26 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
       {/* 답글 목록 */}
       <div className="flex-1 overflow-y-auto px-4 py-2">
         {isLoading && replies.length === 0 && (
-          <div className="py-4 text-center text-sm text-zinc-500">로딩 중...</div>
+          <div className="space-y-3 py-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse">
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-16 rounded bg-zinc-700/50" />
+                  <div className="h-2.5 w-10 rounded bg-zinc-800/50" />
+                </div>
+                <div className="mt-1.5 h-3 w-3/4 rounded bg-zinc-700/30" />
+              </div>
+            ))}
+          </div>
         )}
         {!isLoading && replies.length === 0 && (
-          <div className="py-4 text-center text-sm text-zinc-500">아직 답글이 없습니다</div>
+          <div className="flex flex-col items-center justify-center py-10 text-zinc-500">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mb-3 opacity-40">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            <p className="text-sm font-medium">아직 답글이 없습니다</p>
+            <p className="mt-1 text-xs text-zinc-600">대화를 시작해 보세요</p>
+          </div>
         )}
         {replies.map((reply) => {
           const isOwn = reply.userId === currentUserId;

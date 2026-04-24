@@ -131,7 +131,11 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
             </div>
           )}
           {!isSearching && query.length >= 2 && results.length === 0 && (
-            <div className="py-8 text-center text-sm text-zinc-500">검색 결과가 없습니다</div>
+            <div className="flex flex-col items-center justify-center py-10 text-zinc-500">
+              <Search size={28} className="mb-3 opacity-30" />
+              <p className="text-sm font-medium">검색 결과가 없습니다</p>
+              <p className="mt-1 text-xs text-zinc-600">다른 키워드로 검색해 보세요</p>
+            </div>
           )}
           {results.map((r) => (
             <button

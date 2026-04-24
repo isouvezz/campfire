@@ -33,20 +33,20 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
             onChange={(e) => setRoomCount(Math.min(20, Math.max(2, parseInt(e.target.value) || 2)))}
             min={2}
             max={20}
-            className="w-16 rounded bg-zinc-900 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+            className="w-16 rounded bg-[#232428] px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
           />
         </div>
 
         <div className="flex gap-2">
           <button
             onClick={() => setMode('self-select')}
-            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'self-select' ? 'bg-orange-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800'}`}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'self-select' ? 'bg-orange-600 text-white' : 'bg-[#232428] text-zinc-400 hover:bg-zinc-800'}`}
           >
             학생 자유 선택
           </button>
           <button
             onClick={() => setMode('assigned')}
-            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'assigned' ? 'bg-orange-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800'}`}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'assigned' ? 'bg-orange-600 text-white' : 'bg-[#232428] text-zinc-400 hover:bg-zinc-800'}`}
           >
             강사 배정
           </button>
@@ -70,7 +70,7 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
                 onChange={(e) => setDuration(Math.min(120, Math.max(1, parseInt(e.target.value) || 1)))}
                 min={1}
                 max={120}
-                className="w-14 rounded bg-zinc-900 px-2 py-1 text-sm text-white focus:outline-none"
+                className="w-14 rounded bg-[#232428] px-2 py-1 text-sm text-white focus:outline-none"
               />
               <span className="text-xs text-zinc-500">분</span>
             </div>
@@ -110,7 +110,7 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
       {/* 룸 목록 */}
       <div className="space-y-1.5">
         {state.rooms.map((room) => (
-          <div key={room.id} className="flex items-center justify-between rounded bg-zinc-900 px-3 py-2">
+          <div key={room.id} className="flex items-center justify-between rounded bg-[#232428] px-3 py-2">
             <div className="flex items-center gap-2">
               <Users size={12} className="text-zinc-500" />
               <span className="text-xs text-zinc-300">{room.name}</span>
@@ -145,7 +145,7 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
             }
           }}
           placeholder="전체 공지..."
-          className="flex-1 rounded bg-zinc-900 px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="flex-1 rounded bg-[#232428] px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
         <button
           onClick={() => { if (broadcastMsg.trim()) { onBroadcast(broadcastMsg.trim()); setBroadcastMsg(''); } }}
@@ -174,7 +174,7 @@ function TimerBar({ endsAt }: { endsAt: number }) {
   const isUrgent = remaining < 60000;
 
   return (
-    <div className={`rounded px-3 py-1.5 text-center text-xs font-mono ${isUrgent ? 'bg-red-600/20 text-red-400' : 'bg-zinc-900 text-zinc-400'}`}>
+    <div className={`rounded px-3 py-1.5 text-center text-xs font-mono ${isUrgent ? 'bg-red-600/20 text-red-400' : 'bg-[#232428] text-zinc-400'}`}>
       남은 시간: {mins}:{secs.toString().padStart(2, '0')}
     </div>
   );

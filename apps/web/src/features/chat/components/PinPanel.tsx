@@ -66,10 +66,25 @@ export function PinPanel({ channelId, isOpen, onClose }: PinPanelProps) {
 
       <div className="flex-1 overflow-y-auto">
         {isLoading && (
-          <div className="py-8 text-center text-sm text-zinc-500">로딩 중...</div>
+          <div className="space-y-0">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse border-b border-[#202225]/50 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-20 rounded bg-zinc-700/50" />
+                  <div className="h-2.5 w-12 rounded bg-zinc-800/50" />
+                </div>
+                <div className="mt-2 h-3 w-full rounded bg-zinc-700/30" />
+                <div className="mt-1.5 h-3 w-2/3 rounded bg-zinc-700/20" />
+              </div>
+            ))}
+          </div>
         )}
         {!isLoading && pins.length === 0 && (
-          <div className="py-8 text-center text-sm text-zinc-500">고정된 메시지가 없습니다</div>
+          <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+            <Pin size={32} className="mb-3 opacity-30" />
+            <p className="text-sm font-medium">고정된 메시지가 없습니다</p>
+            <p className="mt-1 text-xs text-zinc-600">중요한 메시지를 우클릭하여 고정하세요</p>
+          </div>
         )}
         {pins.map((pin) => (
           <div key={pin.id} className="border-b border-[#202225]/50 px-4 py-3 hover:bg-zinc-800/30">

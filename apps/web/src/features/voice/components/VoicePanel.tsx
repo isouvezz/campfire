@@ -20,7 +20,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
   // 전체화면 모드 — 메인 영역 전체를 차지
   if (isFullscreen) {
     return (
-      <div className="flex h-full flex-col bg-zinc-900">
+      <div className="flex h-full flex-col bg-[#232428]">
         {/* 전체화면 헤더 */}
         <div className="flex items-center justify-between border-b border-zinc-700 px-4 py-2">
           <div className="flex items-center gap-2">
@@ -53,7 +53,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
 
   // 하단 패널 모드 (기존)
   return (
-    <div className="border-t border-zinc-700 bg-zinc-900">
+    <div className="border-t border-zinc-700 bg-[#232428]">
       <div className="flex items-center justify-between px-3 py-1.5">
         <div className="flex items-center gap-2">
           <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />

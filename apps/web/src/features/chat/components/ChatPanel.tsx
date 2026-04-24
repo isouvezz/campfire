@@ -38,7 +38,7 @@ interface ChatPanelProps {
 export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId }: ChatPanelProps) {
   const { data: session } = useSession();
   const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
-  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage } = useMessages(channelId, socket, currentUser, targetMessageId);
+  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage } = useMessages(channelId, socket, currentUser, targetMessageId);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
@@ -198,6 +198,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           hasMore={hasMore}
           onReply={setReplyTo}
           targetMessageId={targetMessageId}
+          onRetry={retryMessage}
+          onDismissFailed={dismissFailedMessage}
         />
 
         {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
@@ -216,7 +218,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
 
         {/* 답장 대상 표시 */}
         {replyTo && (
-          <div className="flex items-center gap-2 border-t border-[#202225] bg-zinc-900/80 px-4 py-1.5">
+          <div className="flex items-center gap-2 border-t border-[#202225] bg-[#2c2e35]/80 px-4 py-1.5">
             <div className="h-0.5 w-4 rounded bg-orange-500" />
             <span className="text-xs text-zinc-400">
               <span className="font-medium text-orange-400">{replyTo.userName}</span>

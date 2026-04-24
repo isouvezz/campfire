@@ -134,7 +134,7 @@ export function UserStatusPopup({
               onChange={(e) => setCustomEmoji(e.target.value)}
               placeholder="😀"
               maxLength={4}
-              className="w-10 rounded bg-zinc-900 px-1.5 py-1.5 text-center text-sm focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-10 rounded bg-[#2c2e35] px-1.5 py-1.5 text-center text-sm focus:outline-none focus:ring-1 focus:ring-orange-500"
             />
             <input
               type="text"
@@ -143,13 +143,13 @@ export function UserStatusPopup({
               placeholder="상태 메시지..."
               maxLength={50}
               autoFocus
-              className="flex-1 rounded bg-zinc-900 px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="flex-1 rounded bg-[#2c2e35] px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
             />
           </div>
           <select
             value={expiryMinutes ?? ''}
             onChange={(e) => setExpiryMinutes(e.target.value ? Number(e.target.value) : null)}
-            className="w-full rounded bg-zinc-900 px-2 py-1.5 text-xs text-zinc-300 focus:outline-none"
+            className="w-full rounded bg-[#2c2e35] px-2 py-1.5 text-xs text-zinc-300 focus:outline-none"
           >
             {EXPIRY_OPTIONS.map((opt) => (
               <option key={opt.label} value={opt.value ?? ''}>{opt.label}</option>

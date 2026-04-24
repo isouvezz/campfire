@@ -259,13 +259,33 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     }
   });
 
-  // 타이핑 인디케이터
+  // 타이핑 인디케이터 — 10초 후 자동 해제 (클라이언트 크래시 대비)
+  const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
   socket.on('chat:typing:start', (channelId: string) => {
     socket.to(`channel:${channelId}`).emit('chat:typing', {
       channelId,
       userId: socket.user.id,
       userName: socket.user.name,
     });
+
+    // 이전 타이머 클리어 후 10초 타임아웃 설정
+    const key = `${socket.user.id}:${channelId}`;
+    const prev = typingTimers.get(key);
+    if (prev) clearTimeout(prev);
+    typingTimers.set(key, setTimeout(() => {
+      socket.to(`channel:${channelId}`).emit('chat:typing:stop', {
+        channelId,
+        userId: socket.user.id,
+      });
+      typingTimers.delete(key);
+    }, 10000));
+  });
+
+  // 연결 해제 시 모든 타이핑 타이머 정리
+  socket.on('disconnect', () => {
+    for (const timer of typingTimers.values()) clearTimeout(timer);
+    typingTimers.clear();
   });
 
   // 이모지 반응 (실시간 동기화)
