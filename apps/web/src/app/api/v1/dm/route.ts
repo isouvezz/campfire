@@ -89,13 +89,24 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'No class enrollment' } }, { status: 403 });
     }
 
-    channel = await prisma.channel.create({
-      data: {
-        name: dmName,
-        type: 'DM',
-        classId: sharedEnrollment.classId,
-      },
-    });
+    // 동시 요청 시 중복 생성 방지: create 실패 시 기존 채널 반환
+    try {
+      channel = await prisma.channel.create({
+        data: {
+          name: dmName,
+          type: 'DM',
+          classId: sharedEnrollment.classId,
+        },
+      });
+    } catch {
+      // 다른 요청이 먼저 생성한 경우 → 기존 채널 조회
+      channel = await prisma.channel.findFirst({
+        where: { type: 'DM', name: dmName },
+      });
+      if (!channel) {
+        return NextResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to create DM' } }, { status: 500 });
+      }
+    }
   }
 
   const otherUser = await prisma.user.findUnique({
