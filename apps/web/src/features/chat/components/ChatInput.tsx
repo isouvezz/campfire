@@ -403,7 +403,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       )}
 
-      <div className="rounded-lg bg-zinc-800">
+      <div className="rounded-lg bg-[#383a40]">
         <div className="flex items-center gap-2 px-3 py-2">
           <button
             type="button"
@@ -454,7 +454,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           <button
             type="submit"
             disabled={(isEmpty && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
-            className="rounded p-1 text-zinc-500 hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-30 shrink-0"
+            className="rounded p-1 text-zinc-500 hover:text-green-400 disabled:cursor-not-allowed disabled:opacity-30 shrink-0 transition-colors"
           >
             <Send size={18} />
           </button>

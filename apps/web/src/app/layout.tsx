@@ -4,8 +4,20 @@ import { ToastProvider } from '@/components/ui/Toast';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Campfire',
-  description: '멋쟁이사자처럼 내부 교육 플랫폼',
+  title: {
+    default: 'Campfire',
+    template: '%s | Campfire',
+  },
+  description: '멋쟁이사자처럼 내부 교육 플랫폼 — 채팅, 화상, 음성을 하나로',
+  icons: {
+    icon: '/favicon.svg',
+  },
+  openGraph: {
+    title: 'Campfire',
+    description: '멋쟁이사자처럼 내부 교육 플랫폼',
+    type: 'website',
+    siteName: 'Campfire',
+  },
 };
 
 export default function RootLayout({

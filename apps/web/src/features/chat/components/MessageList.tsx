@@ -151,7 +151,7 @@ const MessageItem = memo(function MessageItem({
       )}
       <div
         id={`msg-${msg.id}`}
-        className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 hover:bg-zinc-800/30 ${isOptimistic ? 'opacity-50' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
+        className={`group relative ${isGroupStart ? 'mt-4 pt-0.5' : 'py-0.5'} rounded px-2 transition-colors hover:bg-[#2e3035] ${isOptimistic ? 'opacity-50' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchEnd}
@@ -235,10 +235,10 @@ const MessageItem = memo(function MessageItem({
             {isGroupStart && (
               <div className="flex items-baseline gap-2">
                 <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className="text-sm font-semibold text-orange-400 hover:underline">{msg.userName || '나'}</span>
+                  <span className="text-[15px] font-bold text-white hover:underline">{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
-                  <span className="rounded bg-orange-500/20 px-1 py-0.5 text-[9px] font-bold text-orange-400">BOT</span>
+                  <span className="rounded bg-blue-500/20 px-1 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default" title={formatTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}

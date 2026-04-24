@@ -111,7 +111,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         {/* 채널 헤더 — 모바일에서는 AppShell 모바일 헤더가 대체 */}
         <div className="hidden md:flex items-center justify-between border-b border-zinc-800 px-4 py-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex items-center gap-1.5 text-sm font-medium text-zinc-300 shrink-0">
+            <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
               {channelType === 'DM' ? (
                 <span>@ {channelName}</span>
               ) : (

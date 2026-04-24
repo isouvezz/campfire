@@ -374,7 +374,7 @@ export function AppShell() {
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
 
   return (
-    <div className="flex h-screen bg-zinc-950 text-white">
+    <div className="flex h-screen bg-[#313338] text-white">
       <Sidebar
         classes={classes}
         selectedClassId={selectedClassId}

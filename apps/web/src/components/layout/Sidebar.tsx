@@ -113,7 +113,7 @@ export const Sidebar = memo(function Sidebar({
       )}
 
       <aside role="navigation" aria-label="사이드바" className={`
-        fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-zinc-800 bg-zinc-900 transition-transform duration-200
+        fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-[#202225] bg-[#2c2e35] transition-transform duration-200
         md:relative md:translate-x-0
         ${isOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
@@ -347,7 +347,7 @@ export const Sidebar = memo(function Sidebar({
                         )}
                       </div>
                       {hasDmUnread && (
-                        <span className="min-w-[18px] rounded-full bg-orange-600 px-1.5 text-center text-[10px] font-bold text-white">
+                        <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
                           {dmUnread > 99 ? '99+' : dmUnread}
                         </span>
                       )}
@@ -553,25 +553,25 @@ const SortableChannelItem = memo(function SortableChannelItem({
   return (
     <li ref={setNodeRef} style={style} className="group/ch relative" {...attributes} {...(isDraggable ? listeners : {})}>
       {isActive && (
-        <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-orange-500" />
+        <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white" />
       )}
       {hasUnread && !isActive && (
-        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-orange-500/70" />
+        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
       )}
       <button
         onClick={onSelect}
-        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors ${
+        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors ${
           isActive
-            ? 'bg-zinc-700/60 text-white'
+            ? 'bg-[#3a3c42] text-white'
             : hasUnread
-              ? 'font-medium text-white hover:bg-zinc-800/60'
-              : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
+              ? 'font-medium text-white hover:bg-[#35373c]'
+              : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
         } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >
         <Icon size={15} className="flex-shrink-0 opacity-60" />
         <span className="flex-1 truncate text-left">{ch.name}</span>
         {hasUnread && (
-          <span className="min-w-[18px] rounded-full bg-orange-600 px-1.5 text-center text-[10px] font-bold text-white">
+          <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
