@@ -1,0 +1,283 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { AdminSidebar } from '@/components/AdminSidebar';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ArrowLeft, Save, KeyRound, Plus, X } from 'lucide-react';
+
+const ROLE_BADGE: Record<string, string> = {
+  ADMIN: 'bg-red-500/10 text-red-400',
+  INSTRUCTOR: 'bg-yellow-500/10 text-yellow-400',
+  TA: 'bg-purple-500/10 text-purple-400',
+  STUDENT: 'bg-green-500/10 text-green-400',
+  BOT: 'bg-blue-500/10 text-blue-400',
+  USER: 'bg-zinc-700 text-zinc-400',
+};
+
+interface UserDetail {
+  id: string;
+  name: string;
+  email: string;
+  globalRole: string;
+  isActive: boolean;
+  createdAt: string;
+  enrollments: Array<{
+    id: string;
+    role: string;
+    class: { id: string; name: string };
+  }>;
+}
+
+interface ActivityStats {
+  messageCount: number;
+  attendanceCount: number;
+  totalDuration: number;
+}
+
+export default function UserDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const userId = params['userId'] as string;
+
+  const [user, setUser] = useState<UserDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editRole, setEditRole] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [showResetPw, setShowResetPw] = useState(false);
+  const [activity, setActivity] = useState<ActivityStats | null>(null);
+
+  // Add to class
+  const [addClassId, setAddClassId] = useState('');
+  const [addClassRole, setAddClassRole] = useState('STUDENT');
+  const [addingClass, setAddingClass] = useState(false);
+  const [removeEnrollmentId, setRemoveEnrollmentId] = useState<string | null>(null);
+
+  const loadUser = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}`);
+      if (res.ok) {
+        const json = await res.json();
+        const data = json.data;
+        setUser(data);
+        setEditName(data.name);
+        setEditEmail(data.email);
+        setEditRole(data.globalRole);
+      }
+    } catch { /* ignore */ }
+    setIsLoading(false);
+  }, [userId]);
+
+  const loadActivity = useCallback(async () => {
+    try {
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}/activity`);
+      if (res.ok) {
+        const json = await res.json();
+        setActivity(json.data ?? null);
+      }
+    } catch { /* ignore */ }
+  }, [userId]);
+
+  useEffect(() => { loadUser(); loadActivity(); }, [loadUser, loadActivity]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await fetch(`/admin/api/v1/admin/users/${userId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: editName.trim(), email: editEmail.trim(), globalRole: editRole }),
+      });
+      await loadUser();
+    } catch { /* ignore */ }
+    setSaving(false);
+  };
+
+  const handleResetPassword = async () => {
+    await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
+    setShowResetPw(false);
+  };
+
+  const handleAddToClass = async () => {
+    if (!addClassId.trim()) return;
+    setAddingClass(true);
+    try {
+      await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId: addClassId.trim(), role: addClassRole }),
+      });
+      setAddClassId('');
+      await loadUser();
+    } catch { /* ignore */ }
+    setAddingClass(false);
+  };
+
+  const handleRemoveEnrollment = async () => {
+    if (!removeEnrollmentId) return;
+    await fetch(`/admin/api/v1/admin/users/${userId}/enrollments/${removeEnrollmentId}`, { method: 'DELETE' });
+    setRemoveEnrollmentId(null);
+    await loadUser();
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen bg-zinc-950">
+        <AdminSidebar active="users" />
+        <main className="flex-1 p-8">
+          <div className="animate-pulse space-y-4">
+            <div className="h-8 w-48 rounded bg-zinc-800" />
+            <div className="h-64 rounded-xl bg-zinc-800/50" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen bg-zinc-950">
+        <AdminSidebar active="users" />
+        <main className="flex flex-1 items-center justify-center">
+          <p className="text-zinc-500">유저를 찾을 수 없습니다</p>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen bg-zinc-950">
+      <AdminSidebar active="users" />
+      <main className="flex-1 p-8">
+        <button onClick={() => router.push('/admin/users')} className="mb-4 flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-300">
+          <ArrowLeft size={14} /> 유저 목록
+        </button>
+
+        <div className="mb-6">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-white">{user.name}</h1>
+            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_BADGE[user.globalRole] ?? ROLE_BADGE['USER']}`}>
+              {user.globalRole}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-zinc-500">{user.email}</p>
+        </div>
+
+        {/* Profile Section */}
+        <div className="mb-6 rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
+          <h3 className="mb-4 text-sm font-semibold text-white">프로필 수정</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-1 block text-xs text-zinc-500">이름</label>
+              <input type="text" value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-500">이메일</label>
+              <input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-500">역할</label>
+              <select value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
+                <option value="USER">일반</option>
+                <option value="ADMIN">관리자</option>
+                <option value="BOT">봇</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-500">상태</label>
+              <div className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${user.isActive ? 'bg-green-500/10 text-green-400' : 'bg-zinc-700 text-zinc-500'}`}>
+                {user.isActive ? '활성' : '비활성'}
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
+              <Save size={14} /> {saving ? '저장 중...' : '저장'}
+            </button>
+            <button onClick={() => setShowResetPw(true)} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-blue-400">
+              <KeyRound size={14} /> 비밀번호 초기화
+            </button>
+          </div>
+        </div>
+
+        {/* Class Enrollments */}
+        <div className="mb-6 rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
+          <h3 className="mb-4 text-sm font-semibold text-white">클래스 등록 ({user.enrollments.length})</h3>
+          <div className="mb-4 flex gap-3">
+            <input type="text" value={addClassId} onChange={(e) => setAddClassId(e.target.value)} placeholder="클래스 ID" className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none" />
+            <select value={addClassRole} onChange={(e) => setAddClassRole(e.target.value)} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
+              <option value="STUDENT">수강생</option>
+              <option value="TA">TA</option>
+              <option value="INSTRUCTOR">강사</option>
+            </select>
+            <button onClick={handleAddToClass} disabled={addingClass || !addClassId.trim()} className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
+              <Plus size={14} /> 추가
+            </button>
+          </div>
+          <div className="space-y-2">
+            {user.enrollments.map((e) => (
+              <div key={e.id} className="flex items-center justify-between rounded-lg border border-zinc-800/50 bg-zinc-900 px-4 py-2.5">
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-medium text-white">{e.class.name}</span>
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[e.role]}`}>
+                    {e.role}
+                  </span>
+                </div>
+                <button onClick={() => setRemoveEnrollmentId(e.id)} className="rounded p-1 text-zinc-500 hover:text-red-400">
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+            {user.enrollments.length === 0 && <p className="py-4 text-center text-sm text-zinc-600">등록된 클래스가 없습니다</p>}
+          </div>
+        </div>
+
+        {/* Activity Section */}
+        <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
+          <h3 className="mb-4 text-sm font-semibold text-white">활동 요약</h3>
+          {activity ? (
+            <div className="grid grid-cols-3 gap-4">
+              <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
+                <div className="text-xs text-zinc-500">메시지 수</div>
+                <div className="mt-1 text-2xl font-bold text-white">{activity.messageCount.toLocaleString()}</div>
+              </div>
+              <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
+                <div className="text-xs text-zinc-500">출석 횟수</div>
+                <div className="mt-1 text-2xl font-bold text-white">{activity.attendanceCount}</div>
+              </div>
+              <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
+                <div className="text-xs text-zinc-500">총 접속 시간 (분)</div>
+                <div className="mt-1 text-2xl font-bold text-white">{Math.round(activity.totalDuration / 60)}</div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-600">활동 데이터를 불러오는 중...</p>
+          )}
+        </div>
+
+        {/* Dialogs */}
+        <ConfirmDialog
+          isOpen={showResetPw}
+          title="비밀번호 초기화"
+          message={`'${user.name}'의 비밀번호를 초기화하시겠습니까?`}
+          confirmText="초기화"
+          onConfirm={handleResetPassword}
+          onCancel={() => setShowResetPw(false)}
+        />
+
+        <ConfirmDialog
+          isOpen={!!removeEnrollmentId}
+          title="클래스 등록 해제"
+          message="이 클래스에서 유저를 제거하시겠습니까?"
+          confirmText="제거"
+          danger
+          onConfirm={handleRemoveEnrollment}
+          onCancel={() => setRemoveEnrollmentId(null)}
+        />
+      </main>
+    </div>
+  );
+}

@@ -51,3 +51,4 @@ infra/docker/.env.production
 
 # SSL certs
 infra/nginx/ssl/selfsigned.*
+*.png

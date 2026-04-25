@@ -1,0 +1,112 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { hash } from 'bcryptjs';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+import { logAudit } from '@/lib/audit';
+
+export const GET = withErrorHandler(async (req: NextRequest) => {
+  const session = await auth();
+  if (!session?.user || session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
+  }
+
+  const url = req.nextUrl;
+  const role = url.searchParams.get('role');
+  const q = url.searchParams.get('q');
+  const cursor = url.searchParams.get('cursor');
+  const limitParam = url.searchParams.get('limit');
+  const limit = Math.min(Math.max(parseInt(limitParam ?? '50', 10) || 50, 1), 100);
+
+  const where: Record<string, unknown> = {};
+
+  if (role) {
+    const validRoles = ['ADMIN', 'USER', 'BOT'];
+    if (validRoles.includes(role)) {
+      where['globalRole'] = role;
+    }
+  }
+
+  if (q) {
+    where['OR'] = [
+      { name: { contains: q, mode: 'insensitive' } },
+      { email: { contains: q, mode: 'insensitive' } },
+    ];
+  }
+
+  const users = await prisma.user.findMany({
+    where,
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      globalRole: true,
+      isActive: true,
+      createdAt: true,
+      _count: { select: { enrollments: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  });
+
+  const hasMore = users.length > limit;
+  const items = hasMore ? users.slice(0, limit) : users;
+  const nextCursor = hasMore ? items[items.length - 1]?.id : null;
+
+  const data = items.map((u) => ({
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    globalRole: u.globalRole,
+    isActive: u.isActive,
+    createdAt: u.createdAt,
+    enrollmentCount: u._count.enrollments,
+  }));
+
+  return NextResponse.json({ data, pagination: { nextCursor, hasMore } });
+});
+
+export const POST = withErrorHandler(async (req: NextRequest) => {
+  const session = await auth();
+  if (!session?.user || session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
+  }
+
+  const body = await req.json() as { name: string; email: string; password: string; globalRole?: string };
+  const { name, email, password, globalRole } = body;
+
+  if (!name || !email || !password) {
+    return NextResponse.json(
+      { error: { code: 'BAD_REQUEST', message: 'name, email, and password are required' } },
+      { status: 400 },
+    );
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    return NextResponse.json(
+      { error: { code: 'CONFLICT', message: 'Email already in use' } },
+      { status: 409 },
+    );
+  }
+
+  const validRoles = ['ADMIN', 'USER', 'BOT'];
+  const role = globalRole && validRoles.includes(globalRole) ? globalRole : 'USER';
+
+  const passwordHash = await hash(password, 12);
+
+  const user = await prisma.user.create({
+    data: { name, email, passwordHash, globalRole: role as 'ADMIN' | 'USER' | 'BOT' },
+    select: { id: true, email: true, name: true, globalRole: true, isActive: true, createdAt: true },
+  });
+
+  await logAudit({
+    userId: session.user.id,
+    action: 'user.create',
+    target: user.id,
+    details: { email, globalRole: role },
+  });
+
+  return NextResponse.json({ data: user }, { status: 201 });
+});

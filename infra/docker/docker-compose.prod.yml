@@ -135,6 +135,60 @@ services:
       redis:
         condition: service_healthy
 
+  # --- Admin Dashboard ---
+  admin:
+    build:
+      context: ../../
+      dockerfile: Dockerfile.admin
+    container_name: campfire-admin
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-campfire}?schema=public
+      REDIS_URL: redis://redis:6379
+      AUTH_SECRET: ${AUTH_SECRET}
+      AUTH_TRUST_HOST: "true"
+      NEXTAUTH_URL: ${APP_URL}/admin
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      LIVEKIT_HOST: http://livekit:7880
+      OCI_STORAGE_NAMESPACE: ${OCI_STORAGE_NAMESPACE:-}
+      OCI_STORAGE_BUCKET: ${OCI_STORAGE_BUCKET:-campfire-uploads}
+      OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-seoul-1}
+      OCI_STORAGE_ACCESS_KEY: ${OCI_STORAGE_ACCESS_KEY:-}
+      OCI_STORAGE_SECRET_KEY: ${OCI_STORAGE_SECRET_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # --- Prometheus ---
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: campfire-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--web.external-url=/prometheus/'
+
+  # --- Grafana ---
+  grafana:
+    image: grafana/grafana:latest
+    container_name: campfire-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-campfire2026}
+      GF_SERVER_ROOT_URL: ${APP_URL}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - grafana-data:/var/lib/grafana
+
   # --- Nginx 리버스 프록시 ---
   nginx:
     image: nginx:alpine
@@ -154,3 +208,5 @@ volumes:
   postgres-data:
   redis-data:
   uploads-data:
+  prometheus-data:
+  grafana-data:

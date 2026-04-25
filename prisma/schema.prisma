@@ -53,6 +53,7 @@ model User {
   statusEmoji     String?    @map("status_emoji") @db.VarChar(10)
   statusExpiresAt DateTime?  @map("status_expires_at")
   createdAt       DateTime   @default(now()) @map("created_at")
+  isActive        Boolean    @default(true) @map("is_active")
   updatedAt       DateTime   @updatedAt @map("updated_at")
 
   enrollments      Enrollment[]
@@ -71,6 +72,7 @@ model Class {
   id          String   @id @default(uuid())
   name        String
   description String?
+  isArchived  Boolean  @default(false) @map("is_archived")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -79,6 +81,14 @@ model Class {
   attendance  Attendance[]
 
   @@map("classes")
+}
+
+model SystemSetting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("system_settings")
 }
 
 model Enrollment {
@@ -238,5 +248,7 @@ model AuditLog {
   user User? @relation(fields: [userId], references: [id])
 
   @@index([createdAt(sort: Desc)])
+  @@index([action])
+  @@index([userId])
   @@map("audit_logs")
 }
