@@ -336,12 +336,12 @@ export const Sidebar = memo(function Sidebar({
                     )}
                     <button
                       onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
-                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-colors ${
+                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-all duration-150 ${
                         selectedChannelId === dm.channelId
-                          ? 'bg-zinc-700/60 text-white'
+                          ? 'bg-[#3a3c42] text-white'
                           : hasDmUnread
-                            ? 'font-medium text-white hover:bg-zinc-800/60'
-                            : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
+                            ? 'font-semibold text-white hover:bg-[#35373c]'
+                            : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
                       }`}
                     >
                       <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
@@ -560,14 +560,14 @@ const SortableChannelItem = memo(function SortableChannelItem({
   return (
     <li ref={setNodeRef} style={style} className="group/ch relative" {...attributes} {...(isDraggable ? listeners : {})}>
       {isActive && (
-        <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white" />
+        <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
       )}
       {hasUnread && !isActive && (
-        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white" />
+        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
       )}
       <button
         onClick={onSelect}
-        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors ${
+        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-all duration-150 ${
           isActive
             ? 'bg-[#3a3c42] text-white'
             : hasUnread

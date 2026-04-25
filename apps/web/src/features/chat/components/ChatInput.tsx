@@ -104,6 +104,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const filesRef = useRef(files);
   filesRef.current = files;
 
+  const [charCount, setCharCount] = useState(0);
   // 멘션 팝업 state
   const [mentionPopup, setMentionPopup] = useState<{ query: string; onSelect: (user: { id: string; name: string }) => void; onDeny: () => void } | null>(null);
 
@@ -218,8 +219,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         return false;
       },
     },
-    onUpdate: () => {
+    onUpdate: ({ editor: e }) => {
       onTyping?.();
+      setCharCount(e.getText().length);
     },
     editable: !disabled,
     immediatelyRender: false,
@@ -470,13 +472,18 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       </div>
 
-      {/* 단축키 힌트 — 모바일에서 숨김 */}
+      {/* 단축키 힌트 + 글자 수 */}
       <div className="mt-1 hidden sm:flex items-center gap-3 px-1 text-[10px] text-zinc-600">
         <span>Enter 전송</span>
         <span>Shift+Enter 줄바꿈</span>
         <span>**굵게** *기울임* `코드`</span>
         <span>- 리스트</span>
         <span>&gt; 인용</span>
+        {charCount > 3500 && (
+          <span className={`ml-auto ${charCount > 4000 ? 'text-red-400 font-medium' : 'text-zinc-500'}`}>
+            {charCount}/4000
+          </span>
+        )}
       </div>
     </form>
   );
