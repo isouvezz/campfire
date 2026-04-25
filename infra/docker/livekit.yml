@@ -1,15 +1,17 @@
 # LiveKit 프로덕션 설정
-# API 키/시크릿은 deploy.sh에서 자동 생성
+# 주의: deploy.sh 또는 수동으로 keys를 실제 값으로 교체해야 합니다
+# rsync 시 이 파일이 프로덕션을 덮어쓰지 않도록 주의
 
 port: 7880
 rtc:
   tcp_port: 7881
   port_range_start: 7882
   port_range_end: 7882
-  use_external_ip: true
+  use_external_ip: false
+  node_ip: 152.70.246.166
 
 keys:
-  # deploy.sh에서 sed로 치환됨
+  # deploy.sh에서 sed로 치환되거나 수동 설정
   LIVEKIT_API_KEY: LIVEKIT_API_SECRET_PLACEHOLDER
 
 logging:

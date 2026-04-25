@@ -61,6 +61,13 @@ services:
         redis:
           address: redis:6379
         log_level: info
+        enable_chrome_sandbox: false
+        cpu_cost:
+          room_composite_cpu_cost: 1.5
+          web_cpu_cost: 1.5
+          participant_cpu_cost: 1.0
+          track_composite_cpu_cost: 1.0
+          track_cpu_cost: 0.5
         s3:
           access_key: ${OCI_STORAGE_ACCESS_KEY}
           secret: ${OCI_STORAGE_SECRET_KEY}
@@ -71,6 +78,7 @@ services:
       - SYS_ADMIN
     depends_on:
       - livekit
+      - redis
 
   # --- Next.js Web ---
   web:
