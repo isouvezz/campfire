@@ -295,15 +295,15 @@ const MessageItem = memo(function MessageItem({
 
           <div className="min-w-0 flex-1">
             {isGroupStart && (
-              <div className="flex h-5 items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className={`truncate text-[15px] font-bold hover:underline max-w-[200px] ${ROLE_COLORS[msg.userRole ?? ''] ?? 'text-white'}`}>{msg.userName || '나'}</span>
+                  <span className={`text-[15px] font-bold hover:underline ${ROLE_COLORS[msg.userRole ?? ''] ?? 'text-white'}`}>{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
-                  <span className="flex items-center rounded bg-blue-500/20 px-1.5 text-[9px] font-bold text-blue-400 h-[18px]">BOT</span>
+                  <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
                 )}
                 {msg.userRole && ROLE_BADGES[msg.userRole] && (
-                  <span className={`flex items-center rounded px-1.5 text-[9px] font-bold h-[18px] ${ROLE_BADGES[msg.userRole]!.color}`}>{ROLE_BADGES[msg.userRole]!.label}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ROLE_BADGES[msg.userRole]!.color}`}>{ROLE_BADGES[msg.userRole]!.label}</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600 shrink-0">(수정됨)</span>}
