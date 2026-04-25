@@ -48,6 +48,28 @@ services:
       - ./livekit.yml:/etc/livekit.yml
     command: --config /etc/livekit.yml
 
+  # --- LiveKit Egress (녹화) ---
+  egress:
+    image: livekit/egress:latest
+    container_name: campfire-egress
+    restart: unless-stopped
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY:-devkey}
+        api_secret: ${LIVEKIT_API_SECRET}
+        ws_url: ws://livekit:7880
+        log_level: info
+        s3:
+          access_key: ${OCI_STORAGE_ACCESS_KEY}
+          secret: ${OCI_STORAGE_SECRET_KEY}
+          region: ${OCI_STORAGE_REGION:-ap-seoul-1}
+          endpoint: https://${OCI_STORAGE_NAMESPACE}.compat.objectstorage.${OCI_STORAGE_REGION:-ap-seoul-1}.oraclecloud.com
+          bucket: ${OCI_STORAGE_BUCKET:-campfire-uploads}
+    cap_add:
+      - SYS_ADMIN
+    depends_on:
+      - livekit
+
   # --- Next.js Web ---
   web:
     build:
@@ -66,6 +88,7 @@ services:
       NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL 필수}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET 필수}
+      LIVEKIT_HOST: http://livekit:7880
       OCI_STORAGE_NAMESPACE: ${OCI_STORAGE_NAMESPACE:-}
       OCI_STORAGE_BUCKET: ${OCI_STORAGE_BUCKET:-campfire-uploads}
       OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-chuncheon-1}

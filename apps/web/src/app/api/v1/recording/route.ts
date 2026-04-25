@@ -2,11 +2,35 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { EgressClient, EncodedFileOutput, EncodedFileType } from 'livekit-server-sdk';
+import { EgressClient, EncodedFileOutput, EncodedFileType, S3Upload } from 'livekit-server-sdk';
 
 const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
 const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
-const livekitHost = process.env['LIVEKIT_HOST'] ?? 'http://localhost:7880';
+const livekitHost = process.env['LIVEKIT_HOST'] ?? 'http://livekit:7880';
+
+// OCI S3 호환 설정
+const ociNamespace = process.env['OCI_STORAGE_NAMESPACE'] ?? '';
+const ociBucket = process.env['OCI_STORAGE_BUCKET'] ?? 'campfire-uploads';
+const ociRegion = process.env['OCI_STORAGE_REGION'] ?? 'ap-seoul-1';
+const ociAccessKey = process.env['OCI_STORAGE_ACCESS_KEY'] ?? '';
+const ociSecretKey = process.env['OCI_STORAGE_SECRET_KEY'] ?? '';
+
+function createS3Output(classId: string): EncodedFileOutput {
+  const s3 = new S3Upload({
+    accessKey: ociAccessKey,
+    secret: ociSecretKey,
+    region: ociRegion,
+    endpoint: `https://${ociNamespace}.compat.objectstorage.${ociRegion}.oraclecloud.com`,
+    bucket: ociBucket,
+    forcePathStyle: true,
+  });
+
+  return new EncodedFileOutput({
+    fileType: EncodedFileType.MP4,
+    filepath: `recordings/${classId}/{room_name}-{time}.mp4`,
+    output: { case: 's3', value: s3 },
+  });
+}
 
 // 녹화 시작
 export const POST = withErrorHandler(async (req: Request) => {
@@ -35,12 +59,7 @@ export const POST = withErrorHandler(async (req: Request) => {
 
   try {
     const egressClient = new EgressClient(livekitHost, apiKey, apiSecret);
-
-    const output = new EncodedFileOutput({
-      fileType: EncodedFileType.MP4,
-      filepath: `recordings/${body.classId}/{room_name}-{time}.mp4`,
-    });
-
+    const output = createS3Output(body.classId);
     const info = await egressClient.startRoomCompositeEgress(body.roomName, { file: output });
 
     // 감사 로그
@@ -61,7 +80,7 @@ export const POST = withErrorHandler(async (req: Request) => {
   } catch (err) {
     console.error('[recording:start]', err);
     return NextResponse.json({
-      error: { code: 'RECORDING_ERROR', message: 'Failed to start recording. Is LiveKit Egress configured?' },
+      error: { code: 'RECORDING_ERROR', message: 'Failed to start recording. Check LiveKit Egress service.' },
     }, { status: 500 });
   }
 });
