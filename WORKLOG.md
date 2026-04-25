@@ -76,17 +76,32 @@
 - VoiceRoom 버튼: aria-label 추가 (마이크/카메라/화면공유)
 - MemberPanel: native alert → toast, confirm → 인라인 확인 UI
 
+**디스코드 수준 비주얼 폴리시 (2차 패스)**
+- 역할 뱃지: 메시지에 강사(노랑)/조교(보라) 뱃지 + 역할별 이름 색상
+- userRole: API (GET/POST) + 소켓 브로드캐스트 전부 포함
+- 메시지 hover 메뉴: 16px 아이콘, 더 넓은 패딩, 어두운 bg, fade-in, 삭제 앞 디바이더
+- 패널 헤더: MemberPanel/PinPanel/ThreadPanel/MentionInbox 전부 subtle bg + 통일된 스타일
+- 호버 상태: 핀/멘션/검색 아이템 전부 hover:bg-[#35373c] + transition duration-150
+- 리액션 바: hover:scale-105, 넓은 패딩, 호버 배경
+- 채널 헤더: 하단 box-shadow (디스코드 스타일)
+- 사이드바: transition-all 150ms, 안읽음 font-semibold, DM 호버 통일
+- 글자 수 카운터: 3500자 초과 시 N/4000 표시
+- "NEW" 안읽음 구분선: 빨간색 디바이더 + 스크롤 시 자동 해제
+- 알림 사운드: 단순 beep → 디스코드 스타일 2음 팝 사운드
+- 멤버 패널: 역할별 이름 색상 (강사/조교)
+- 음성 참여자: 사이드바에 이니셜 아바타 + 말하는 중 초록 링
+- 메시지 그룹핑: 연속 메시지 간격 더 타이트 (py-px)
+- 모바일 헤더: box-shadow 추가
+
 ### Code Stats
-- 7 commits (689af76 → 29bb8fb)
-- 35+ files modified, ~600 lines changed
+- 24 commits (689af76 → latest)
+- 50+ files modified, ~1000+ lines changed
 - CI: typecheck + lint 연속 통과
-- 프로덕션: https://152.70.246.166, 6/6 컨테이너 정상
+- 프로덕션: https://152.70.246.166, 6/6 컨테이너 28h+ 무중단
 
 ### Next
-- 추가 모바일 터치 타겟 개선 (44px 미달 요소)
-- border 색상 통일 (border-zinc-700 → border-[#202225])
-- Admin 페이지 디자인 현대화
 - 도메인 확정 후 Let's Encrypt SSL
+- 프로덕션 부하 테스트 (k6)
 
 ---
 

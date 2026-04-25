@@ -420,7 +420,7 @@ export function AppShell() {
 
       <div className="flex flex-1 flex-col min-w-0">
         {/* 모바일 헤더 */}
-        <div className="flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 md:hidden">
+        <div className="flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden">
           <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
