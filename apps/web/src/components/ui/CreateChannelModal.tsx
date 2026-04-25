@@ -47,7 +47,7 @@ export function CreateChannelModal({ isOpen, onClose, onCreate }: CreateChannelM
   return (
     <>
       {/* 오버레이 */}
-      <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
+      <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
 
       {/* 모달 */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

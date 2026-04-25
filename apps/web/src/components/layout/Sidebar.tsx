@@ -288,9 +288,11 @@ export const Sidebar = memo(function Sidebar({
                             const isMuted = audioState?.isMuted ?? false;
                             return (
                               <div key={p.userId} className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-                                <div className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                                  isSpeaking ? 'bg-green-400 ring-2 ring-green-400/30' : 'bg-green-500'
-                                }`} />
+                                <div className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white shrink-0 ${
+                                  isSpeaking ? 'bg-green-600 ring-2 ring-green-400/40' : 'bg-zinc-600'
+                                }`}>
+                                  {p.userName?.charAt(0) ?? '?'}
+                                </div>
                                 <span className={`flex-1 truncate ${isSpeaking ? 'text-zinc-300' : ''}`}>{p.userName}</span>
                                 {isMuted && (
                                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 text-red-400" aria-label="뮤트">
@@ -561,7 +563,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
         <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white" />
       )}
       {hasUnread && !isActive && (
-        <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
+        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white" />
       )}
       <button
         onClick={onSelect}
@@ -569,7 +571,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
           isActive
             ? 'bg-[#3a3c42] text-white'
             : hasUnread
-              ? 'font-medium text-white hover:bg-[#35373c]'
+              ? 'font-semibold text-white hover:bg-[#35373c]'
               : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
         } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
       >

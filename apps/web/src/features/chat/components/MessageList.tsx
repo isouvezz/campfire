@@ -62,6 +62,17 @@ function formatRelativeTime(iso: string): string {
   return formatTime(iso);
 }
 
+const ROLE_COLORS: Record<string, string> = {
+  INSTRUCTOR: 'text-yellow-400',
+  TA: 'text-purple-400',
+  STUDENT: 'text-zinc-200',
+};
+
+const ROLE_BADGES: Record<string, { label: string; color: string }> = {
+  INSTRUCTOR: { label: '강사', color: 'bg-yellow-500/20 text-yellow-400' },
+  TA: { label: '조교', color: 'bg-purple-500/20 text-purple-400' },
+};
+
 function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
   if (!prev) return false;
   if (prev.userId !== curr.userId) return false;
@@ -169,43 +180,45 @@ const MessageItem = memo(function MessageItem({
       >
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
-          <div className="absolute -top-3 right-2 hidden gap-0.5 rounded border border-zinc-700 bg-zinc-800 p-0.5 shadow-lg group-hover:flex z-10">
-            <button onClick={() => onReply?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="답장">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+          <div className="absolute -top-3.5 right-2 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover:flex z-10 animate-fade-in">
+            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
             </button>
             {isOwner && (
-              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="수정">
-                <Pencil size={14} />
+              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="수정">
+                <Pencil size={16} />
               </button>
             )}
-            {canDelete && (
-              <button onClick={() => { onDelete(msg.id); toast('메시지가 삭제되었습니다', 'success'); }} className="rounded p-1 text-zinc-400 hover:bg-red-900/50 hover:text-red-400" title="삭제">
-                <Trash2 size={14} />
-              </button>
-            )}
+            <button
+              onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); }}
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="복사"
+            >
+              <Copy size={16} />
+            </button>
             <button
               onClick={async () => {
                 await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
                 toast('핀이 토글되었습니다', 'success');
-                // 소켓으로 핀 변경 알림
                 window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
               }}
-              className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="핀"
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="핀"
             >
-              <Pin size={14} />
-            </button>
-            <button
-              onClick={() => { navigator.clipboard.writeText(msg.content); toast('메시지가 복사되었습니다', 'success'); }}
-              className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="복사"
-            >
-              <Copy size={14} />
+              <Pin size={16} />
             </button>
             <EmojiPickerButton onSelect={(emoji) => {
               window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
             }} />
-            <button onClick={() => onOpenThread?.(msg)} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="스레드">
-              <MessageSquare size={14} />
+            <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드">
+              <MessageSquare size={16} />
             </button>
+            {canDelete && (
+              <>
+                <div className="mx-0.5 h-4 w-px bg-zinc-700/50" />
+                <button onClick={() => { onDelete(msg.id); toast('메시지가 삭제되었습니다', 'success'); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제">
+                  <Trash2 size={16} />
+                </button>
+              </>
+            )}
           </div>
         )}
 
@@ -255,10 +268,13 @@ const MessageItem = memo(function MessageItem({
             {isGroupStart && (
               <div className="flex items-baseline gap-2 min-w-0">
                 <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className="truncate text-[15px] font-bold text-white hover:underline max-w-[200px] inline-block">{msg.userName || '나'}</span>
+                  <span className={`truncate text-[15px] font-bold hover:underline max-w-[200px] inline-block ${ROLE_COLORS[msg.userRole ?? ''] ?? 'text-white'}`}>{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
+                )}
+                {msg.userRole && ROLE_BADGES[msg.userRole] && (
+                  <span className={`rounded px-1 py-0.5 text-[9px] font-bold ${ROLE_BADGES[msg.userRole]!.color}`}>{ROLE_BADGES[msg.userRole]!.label}</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600">(수정됨)</span>}

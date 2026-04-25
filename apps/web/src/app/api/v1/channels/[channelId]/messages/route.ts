@@ -58,6 +58,17 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   const hasMore = messages.length > limit;
   const items = hasMore ? messages.slice(0, limit) : messages;
 
+  // 유저별 클래스 역할 배치 조회 (DM 제외)
+  const userIds = [...new Set(items.map((m) => m.user.id))];
+  const roleMap = new Map<string, string>();
+  if (channel.classId && userIds.length > 0) {
+    const enrollments = await prisma.enrollment.findMany({
+      where: { classId: channel.classId, userId: { in: userIds } },
+      select: { userId: true, role: true },
+    });
+    for (const e of enrollments) roleMap.set(e.userId, e.role);
+  }
+
   const data = items.map((m) => {
     // 반응 집계
     const reactionMap = new Map<string, { count: number; users: string[]; reacted: boolean }>();
@@ -78,6 +89,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       userId: m.user.id,
       userName: m.user.name,
       userAvatarUrl: m.user.avatarUrl,
+      userRole: roleMap.get(m.user.id) ?? null,
       isBot: m.user.globalRole === 'BOT',
       content: m.content,
       createdAt: m.createdAt.toISOString(),
