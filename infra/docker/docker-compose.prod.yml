@@ -58,6 +58,8 @@ services:
         api_key: ${LIVEKIT_API_KEY:-devkey}
         api_secret: ${LIVEKIT_API_SECRET}
         ws_url: ws://livekit:7880
+        redis:
+          address: redis:6379
         log_level: info
         s3:
           access_key: ${OCI_STORAGE_ACCESS_KEY}
