@@ -12,7 +12,7 @@ const SHORTCUT_GROUPS = [
   {
     title: '일반',
     shortcuts: [
-      { keys: ['⌘', 'K'], description: '메시지 ��색' },
+      { keys: ['⌘', 'K'], description: '메시지 검색' },
       { keys: ['?'], description: '키보드 단축키 도움말' },
       { keys: ['Esc'], description: '현재 패널 닫기' },
     ],
@@ -26,10 +26,17 @@ const SHORTCUT_GROUPS = [
     ],
   },
   {
+    title: '메시지 수정',
+    shortcuts: [
+      { keys: ['Enter'], description: '수정 저장' },
+      { keys: ['Esc'], description: '수정 취소' },
+    ],
+  },
+  {
     title: '서식',
     shortcuts: [
       { keys: ['⌘', 'B'], description: '굵게' },
-      { keys: ['⌘', 'I'], description: '기울��' },
+      { keys: ['⌘', 'I'], description: '기울임' },
       { keys: ['⌘', 'Shift', 'X'], description: '취소선' },
       { keys: ['⌘', 'E'], description: '인라인 코드' },
     ],
@@ -99,7 +106,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
         </div>
 
         <div className="border-t border-[#202225] px-5 py-2.5 text-center text-[10px] text-zinc-600">
-          ? 키를 눌러 이 도움말을 다��� 볼 수 있습니다
+          ? 키를 눌러 이 도움말을 다시 볼 수 있습니다
         </div>
       </div>
     </>
