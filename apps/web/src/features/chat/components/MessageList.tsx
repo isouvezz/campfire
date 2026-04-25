@@ -103,6 +103,8 @@ const MessageItem = memo(function MessageItem({
   isHighlighted,
   onRetry,
   onDismissFailed,
+  editRequested,
+  onEditRequestHandled,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -119,6 +121,8 @@ const MessageItem = memo(function MessageItem({
   isHighlighted?: boolean;
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
+  editRequested?: boolean;
+  onEditRequestHandled?: () => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -129,6 +133,15 @@ const MessageItem = memo(function MessageItem({
   const isOwner = msg.userId === currentUserId;
   const canDelete = isOwner || currentUserRole === 'ADMIN' || currentUserRole === 'INSTRUCTOR';
   const isEdited = msg.updatedAt !== msg.createdAt;
+
+  // ↑키 수정 요청 처리
+  useEffect(() => {
+    if (editRequested && isOwner && !isEditing) {
+      setEditContent(msg.content);
+      setIsEditing(true);
+      onEditRequestHandled?.();
+    }
+  }, [editRequested, isOwner, isEditing, msg.content, onEditRequestHandled]);
 
   useEffect(() => {
     if (isEditing && editRef.current) {
@@ -376,6 +389,24 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   const prevChannelRef = useRef(channelId);
   const prevScrollHeightRef = useRef(0);
   const isLoadingMoreRef = useRef(false);
+  const [editRequestId, setEditRequestId] = useState<string | null>(null);
+
+  // ↑키로 마지막 내 메시지 수정 요청 수신
+  useEffect(() => {
+    function handleEditLast() {
+      // 최신순(messages[0])에서 내 메시지 중 가장 최근 것 찾기
+      const lastOwn = messages.find((m) => m.userId === currentUserId && !m.id.startsWith('temp-') && !m.id.startsWith('failed-'));
+      if (lastOwn) {
+        setEditRequestId(lastOwn.id);
+        // 해당 메시지로 스크롤
+        requestAnimationFrame(() => {
+          document.getElementById(`msg-${lastOwn.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
+    }
+    window.addEventListener('edit-last-message', handleEditLast);
+    return () => window.removeEventListener('edit-last-message', handleEditLast);
+  }, [messages, currentUserId]);
 
   // 메시지를 오래된 순서(위→아래)로
   const sorted = useMemo(() => [...messages].reverse(), [messages]);
@@ -550,6 +581,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               isHighlighted={msg.id === highlightId}
               onRetry={onRetry}
               onDismissFailed={onDismissFailed}
+              editRequested={editRequestId === msg.id}
+              onEditRequestHandled={() => setEditRequestId(null)}
             />
             </div>
           );

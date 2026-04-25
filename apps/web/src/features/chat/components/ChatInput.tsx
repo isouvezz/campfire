@@ -216,6 +216,12 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           return true;
         }
 
+        // ↑ 빈 입력창에서 → 마지막 내 메시지 수정 (디스코드 동작)
+        if (event.key === 'ArrowUp' && _view.state.doc.textContent.length === 0) {
+          window.dispatchEvent(new CustomEvent('edit-last-message'));
+          return true;
+        }
+
         return false;
       },
     },
