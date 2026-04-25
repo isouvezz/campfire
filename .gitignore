@@ -48,3 +48,6 @@ infra/terraform/*.pem
 # production secrets
 infra/docker/.env.production
 !infra/docker/.env.production.example
+
+# SSL certs
+infra/nginx/ssl/selfsigned.*
