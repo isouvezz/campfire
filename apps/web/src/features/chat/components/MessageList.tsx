@@ -354,6 +354,9 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   const [newMsgCount, setNewMsgCount] = useState(0);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const isNearBottomRef = useRef(true);
+  // "NEW" 라인 — 채널 진입 시 마지막으로 본 메시지 ID 저장
+  const seenBoundaryRef = useRef<string | null>(null);
+  const [newLineAfterMsgId, setNewLineAfterMsgId] = useState<string | null>(null);
   const prevChannelRef = useRef(channelId);
   const prevScrollHeightRef = useRef(0);
   const isLoadingMoreRef = useRef(false);
@@ -361,11 +364,13 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // 메시지를 오래된 순서(위→아래)로
   const sorted = useMemo(() => [...messages].reverse(), [messages]);
 
-  // 채널 변경 시 하단 스크롤 + 카운터 리셋
+  // 채널 변경 시 하단 스크롤 + 카운터 리셋 + NEW 라인 경계 설정
   useEffect(() => {
     if (channelId !== prevChannelRef.current) {
       prevChannelRef.current = channelId;
       setNewMsgCount(0);
+      seenBoundaryRef.current = null; // 새 채널 로드 시 초기화
+      setNewLineAfterMsgId(null);
       requestAnimationFrame(() => {
         bottomRef.current?.scrollIntoView();
       });
@@ -389,7 +394,17 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     }
   }, [isLoading, sorted.length]);
 
-  // 새 메시지 추가 시 하단에 있으면 자동 스크롤, 아니면 카운터 증가
+  // 초기 로드 완료 후 "seen boundary" 설정 — 이후 메시지가 NEW 라인 아래로
+  useEffect(() => {
+    if (!isLoading && sorted.length > 0 && !seenBoundaryRef.current) {
+      const latestId = sorted[sorted.length - 1]?.id;
+      if (latestId && !latestId.startsWith('temp-')) {
+        seenBoundaryRef.current = latestId;
+      }
+    }
+  }, [isLoading, sorted]);
+
+  // 새 메시지 추가 시 하단에 있으면 자동 스크롤, 아니면 카운터 증가 + NEW 라인
   const prevMsgCountRef = useRef(sorted.length);
   useEffect(() => {
     const added = sorted.length - prevMsgCountRef.current;
@@ -399,12 +414,19 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         });
         setNewMsgCount(0);
+        // 하단에 있으면 NEW 라인 제거 (이미 봤으니)
+        setNewLineAfterMsgId(null);
+        seenBoundaryRef.current = sorted[sorted.length - 1]?.id ?? null;
       } else {
         setNewMsgCount((c) => c + added);
+        // 스크롤 올린 상태에서 새 메시지 → NEW 라인 표시
+        if (!newLineAfterMsgId && seenBoundaryRef.current) {
+          setNewLineAfterMsgId(seenBoundaryRef.current);
+        }
       }
     }
     prevMsgCountRef.current = sorted.length;
-  }, [sorted.length]);
+  }, [sorted.length, newLineAfterMsgId]);
 
   // targetMessageId로 스크롤 이동 + 하이라이트
   useEffect(() => {
@@ -485,10 +507,18 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
           const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);
           const showDateSep = needsDateSeparator(prevMsg, msg);
+          const showNewLine = newLineAfterMsgId && prevMsg?.id === newLineAfterMsgId;
 
           return (
+            <div key={msg.id}>
+              {showNewLine && (
+                <div className="my-2 flex items-center gap-2">
+                  <div className="flex-1 border-t border-red-500/50" />
+                  <span className="text-[10px] font-bold text-red-400">NEW</span>
+                  <div className="flex-1 border-t border-red-500/50" />
+                </div>
+              )}
             <MessageItem
-              key={msg.id}
               msg={msg}
               isGroupStart={isGroupStart}
               showDateSep={showDateSep}
@@ -505,6 +535,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               onRetry={onRetry}
               onDismissFailed={onDismissFailed}
             />
+            </div>
           );
         })}
         <div ref={bottomRef} />
