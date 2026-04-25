@@ -143,7 +143,7 @@ export const Sidebar = memo(function Sidebar({
               <li key={cls.classId}>
                 <button
                   onClick={() => onClassSelect(cls.classId)}
-                  className={`w-full rounded px-2 py-1 text-left text-[13px] transition-colors ${
+                  className={`w-full rounded px-2 py-1.5 text-left text-[13px] transition-colors ${
                     selectedClassId === cls.classId
                       ? 'bg-zinc-700/60 text-white'
                       : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
@@ -249,7 +249,7 @@ export const Sidebar = memo(function Sidebar({
                           else onChannelSelect(ch);
                         }}
                         disabled={voiceIsConnecting}
-                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-[13px] transition-colors disabled:opacity-50 ${
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
                             ? 'bg-green-900/30 text-green-400'
                             : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
