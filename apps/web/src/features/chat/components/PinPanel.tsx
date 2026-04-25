@@ -53,11 +53,11 @@ export function PinPanel({ channelId, isOpen, onClose }: PinPanelProps) {
 
   return (
     <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-80">
-      <div className="flex items-center justify-between border-b border-[#202225] px-4 py-2">
-        <div className="flex items-center gap-1.5 text-sm font-medium text-white">
-          <Pin size={14} />
+      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2.5">
+        <div className="flex items-center gap-1.5 text-sm font-semibold text-white">
+          <Pin size={14} className="text-zinc-400" />
           <span>고정된 메시지</span>
-          <span className="text-zinc-500">({pins.length})</span>
+          <span className="rounded-full bg-zinc-700/50 px-1.5 text-[10px] font-bold text-zinc-400">{pins.length}</span>
         </div>
         <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="핀 패널 닫기">
           <X size={16} />
@@ -87,7 +87,7 @@ export function PinPanel({ channelId, isOpen, onClose }: PinPanelProps) {
           </div>
         )}
         {pins.map((pin) => (
-          <div key={pin.id} className="border-b border-[#202225]/50 px-4 py-3 hover:bg-zinc-800/30">
+          <div key={pin.id} className="border-b border-[#202225]/50 px-4 py-3 transition-colors duration-150 hover:bg-[#35373c]">
             <div className="flex items-baseline gap-2">
               <span className="text-sm font-medium text-orange-400">{pin.userName}</span>
               <span className="text-[10px] text-zinc-600">

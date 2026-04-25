@@ -144,7 +144,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
                 onNavigate?.(r.channelId, r.id);
                 onClose();
               }}
-              className="w-full border-b border-[#202225]/50 px-4 py-3 text-left hover:bg-zinc-800/50"
+              className="w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-colors duration-150 hover:bg-[#35373c]"
             >
               <div className="flex items-center gap-2 text-[11px] text-zinc-500">
                 <span>#{r.channelName}</span>

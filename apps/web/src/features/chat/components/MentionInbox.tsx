@@ -56,7 +56,7 @@ export function MentionInbox({ isOpen, onClose, onNavigate }: MentionInboxProps)
   return (
     <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-80">
       {/* 헤더 */}
-      <div className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
+      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3">
         <div className="flex items-center gap-2">
           <Inbox size={16} className="text-zinc-400" />
           <h3 className="text-sm font-semibold text-white">받은 편지함</h3>
@@ -98,7 +98,7 @@ export function MentionInbox({ isOpen, onClose, onNavigate }: MentionInboxProps)
               onNavigate?.(m.channelId, m.id);
               onClose();
             }}
-            className="w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-colors hover:bg-zinc-800/50"
+            className="w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-all duration-150 hover:bg-[#35373c]"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
