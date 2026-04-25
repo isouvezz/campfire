@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-04-26 (Session 9 — 슈퍼어드민 대시보드)
+
+### Completed
+
+**Admin 앱 분리 + 전체 구현 (70+ 파일)**
+- `apps/admin` 별도 Next.js 앱 생성 (Turborepo 모노레포)
+- Dockerfile.admin + docker-compose에 admin/prometheus/grafana 추가
+- nginx 프록시: /admin/, /grafana/, /prometheus/
+- DB 마이그레이션: users.isActive, classes.isArchived, system_settings 테이블
+- 14개 API 엔드포인트: 유저CRUD, 클래스CRUD, 녹화, 감사, 설정, 모니터링, 브로드캐스트
+- 10개 페이지: 대시보드, 클래스(상세5탭), 인력관리(역할필터), 녹화, 모니터링, 감사, 설정, 브로드캐스트
+- 프로덕션 배포: 10/10 컨테이너 정상
+
+### Code Stats
+- 70+ files, 4300+ lines
+- 10 Docker containers (admin, prometheus, grafana 신규)
+- typecheck 통과
+
+---
+
 ## 2026-04-25 (Session 8 — 디스코드 수준 UI/UX + 보안 + 반응형 + 성능)
 
 ### Completed
