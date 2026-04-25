@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { LinkPreview, extractFirstUrl } from './LinkPreview';
@@ -191,9 +191,19 @@ const MessageItem = memo(function MessageItem({
             )}
             <button
               onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); }}
-              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="복사"
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="텍스트 복사"
             >
               <Copy size={16} />
+            </button>
+            <button
+              onClick={() => {
+                const link = `${window.location.origin}${window.location.pathname}?msg=${msg.id}`;
+                navigator.clipboard.writeText(link);
+                toast('메시지 링크 복사됨', 'success');
+              }}
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="링크 복사"
+            >
+              <Link2 size={16} />
             </button>
             <button
               onClick={async () => {
@@ -242,7 +252,13 @@ const MessageItem = memo(function MessageItem({
                 </button>
               )}
               <button onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <Copy size={14} /> 복사
+                <Copy size={14} /> 텍스트 복사
+              </button>
+              <button onClick={() => {
+                const link = `${window.location.origin}${window.location.pathname}?msg=${msg.id}`;
+                navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
+              }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
+                <Link2 size={14} /> 링크 복사
               </button>
               <button onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
                 <MessageSquare size={14} /> 스레드
