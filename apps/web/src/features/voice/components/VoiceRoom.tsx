@@ -9,6 +9,7 @@ import {
   useTracks,
   useParticipants,
   useLocalParticipant,
+  useRoomContext,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square, ChevronDown } from 'lucide-react';
@@ -134,8 +135,10 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
 /** 커스텀 컨트롤바 */
 function CustomControlBar({ showRecording, classId }: { showRecording?: boolean; classId?: string }) {
   const { localParticipant } = useLocalParticipant();
+  const room = useRoomContext();
   const [isRecording, setIsRecording] = useState(false);
   const [recordLoading, setRecordLoading] = useState(false);
+  const [egressId, setEgressId] = useState<string | null>(null);
 
   const isMicOn = localParticipant.isMicrophoneEnabled;
   const isCamOn = localParticipant.isCameraEnabled;
@@ -148,17 +151,36 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
     setRecordLoading(true);
     setRecordError(null);
     try {
-      const method = isRecording ? 'DELETE' : 'POST';
-      const res = await fetch('/api/v1/recording', {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId }),
-      });
-      if (res.ok) {
-        setIsRecording(!isRecording);
+      if (isRecording && egressId) {
+        // 녹화 중지
+        const res = await fetch('/api/v1/recording', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ egressId, classId }),
+        });
+        if (res.ok) {
+          setIsRecording(false);
+          setEgressId(null);
+        } else {
+          setRecordError('녹화 중지 실패');
+          setTimeout(() => setRecordError(null), 3000);
+        }
       } else {
-        setRecordError('녹화 처리에 실패했습니다');
-        setTimeout(() => setRecordError(null), 3000);
+        // 녹화 시작
+        const res = await fetch('/api/v1/recording', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ classId, roomName: room.name }),
+        });
+        if (res.ok) {
+          const json = await res.json() as { data: { egressId: string } };
+          setEgressId(json.data.egressId);
+          setIsRecording(true);
+        } else {
+          const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+          setRecordError(err?.error?.message ?? '녹화 시작 실패');
+          setTimeout(() => setRecordError(null), 3000);
+        }
       }
     } catch {
       setRecordError('네트워크 오류');
