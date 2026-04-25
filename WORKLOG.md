@@ -93,15 +93,31 @@
 - 메시지 그룹핑: 연속 메시지 간격 더 타이트 (py-px)
 - 모바일 헤더: box-shadow 추가
 
+**녹화 기능 (LiveKit Egress → OCI Storage)**
+- docker-compose: livekit-egress 컨테이너 추가
+- LiveKit 서버: Redis 연결 추가 (Egress psrpc 통신용)
+- 녹화 API: S3Upload으로 OCI Object Storage 직접 업로드
+- VoiceRoom: roomName/egressId 누락 버그 수정
+- CPU 비용 오버라이드: 2-CPU 서버에서 동작하도록 room_composite_cpu_cost 1.5
+- E2E 검증: room 생성 → 녹화 시작 → 중지 → status COMPLETE 확인
+
+**시각 검증 (Playwright 브라우저 테스트)**
+- 데스크톱(1280px): 메시지 정렬 pixel-verified, 호버 메뉴, 입력란
+- 태블릿(768px): 사이드바 + 채팅 정상
+- 모바일(375px): 헤더, 사이드바 슬라이드, 빈 상태, 입력란
+- 모달: 채널 만들기, 검색, 키보드 단축키 전부 검증
+- 404 페이지, 유저 상태 팝업 검증
+
 ### Code Stats
-- 24 commits (689af76 → latest)
-- 50+ files modified, ~1000+ lines changed
+- 35 commits (689af76 → bd7f992)
+- 60+ files modified, ~1500+ lines changed
 - CI: typecheck + lint 연속 통과
-- 프로덕션: https://152.70.246.166, 6/6 컨테이너 28h+ 무중단
+- 프로덕션: https://152.70.246.166, 7/7 컨테이너 (egress 추가) 35h+ 무중단
 
 ### Next
 - 도메인 확정 후 Let's Encrypt SSL
 - 프로덕션 부하 테스트 (k6)
+- 녹화 파일 목록 조회 UI
 
 ---
 
