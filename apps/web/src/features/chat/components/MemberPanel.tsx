@@ -246,7 +246,7 @@ function MemberItem({
       <AvatarWithStatus userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} status={status} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
-          <span className={`truncate text-[13px] ${dimmed ? 'text-zinc-600' : 'text-zinc-300'}`}>{member.name}</span>
+          <span className={`truncate text-[13px] ${dimmed ? 'text-zinc-600' : member.role === 'INSTRUCTOR' ? 'text-yellow-400' : member.role === 'TA' ? 'text-purple-400' : 'text-zinc-300'}`}>{member.name}</span>
           {isSelf && <span className="text-[9px] text-zinc-600">(나)</span>}
         </div>
         {member.statusMessage && !dimmed && (
