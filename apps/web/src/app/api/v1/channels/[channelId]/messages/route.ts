@@ -195,6 +195,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       userId: message.user.id,
       userName: message.user.name,
       userAvatarUrl: message.user.avatarUrl,
+      userRole: enrollment?.role ?? null,
       isBot: message.user.globalRole === 'BOT',
       content: message.content,
       createdAt: message.createdAt.toISOString(),

@@ -147,6 +147,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         userId: socket.user.id,
         userName: socket.user.name,
         userAvatarUrl: message.user.avatarUrl,
+        userRole: enrollment?.role ?? null,
         content: message.content,
         createdAt: message.createdAt.toISOString(),
       };
