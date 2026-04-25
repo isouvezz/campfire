@@ -199,7 +199,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     ],
     editorProps: {
       attributes: {
-        class: 'prose-sm max-w-none text-sm text-white focus:outline-none min-h-[36px] max-h-[144px] overflow-y-auto px-1',
+        class: 'prose-sm max-w-none text-sm text-white focus:outline-none min-h-[20px] max-h-[144px] overflow-y-auto px-1',
         'aria-label': '메시지 입력',
         role: 'textbox',
       },
