@@ -18,19 +18,14 @@ interface AuditLogItem {
 
 const ACTION_TYPES = [
   'all',
-  'USER_CREATE',
-  'USER_UPDATE',
-  'USER_DELETE',
-  'CLASS_CREATE',
-  'CLASS_UPDATE',
-  'CLASS_DELETE',
-  'MEMBER_ADD',
-  'MEMBER_REMOVE',
-  'CHANNEL_CREATE',
-  'CHANNEL_DELETE',
-  'SETTING_UPDATE',
-  'LOGIN',
-  'LOGOUT',
+  'LOGIN', 'ADMIN_LOGIN',
+  'user.create', 'user.update', 'user.delete', 'user.bulk_create', 'user.reset_password',
+  'user.enrollment.add', 'user.enrollment.remove',
+  'CREATE_CLASS', 'class.update', 'class.delete',
+  'class.members.bulk_add',
+  'MEMBER_ADD', 'MEMBER_REMOVE', 'MEMBER_ROLE_CHANGE',
+  'CHANNEL_CREATE', 'CHANNEL_DELETE',
+  'settings.update', 'recording.delete', 'broadcast.send',
 ] as const;
 
 const ACTION_ICONS: Record<string, string> = {
@@ -222,7 +217,7 @@ export default function AuditPage() {
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
             {ACTION_TYPES.map((a) => (
-              <option key={a} value={a}>{a === 'all' ? '전체 액션' : a}</option>
+              <option key={a} value={a}>{a === 'all' ? '전체 액션' : (ACTION_LABELS[a] ?? a)}</option>
             ))}
           </select>
 
