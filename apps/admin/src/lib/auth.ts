@@ -40,9 +40,10 @@ const nextAuth = NextAuth({
   callbacks: {
     authorized({ auth: session, request: { nextUrl } }) {
       const isLoggedIn = !!session?.user;
-      const isOnLogin = nextUrl.pathname === '/login';
-      if (isOnLogin) {
-        if (isLoggedIn) return Response.redirect(new URL('/', nextUrl));
+      const path = nextUrl.pathname;
+      // basePath=/admin 포함 또는 미포함 모두 처리
+      if (path === '/login' || path === '/admin/login') {
+        if (isLoggedIn) return Response.redirect(new URL('/admin', nextUrl.origin));
         return true;
       }
       if (!isLoggedIn) return false;
@@ -57,7 +58,7 @@ const nextAuth = NextAuth({
       return session;
     },
   },
-  pages: { signIn: '/login' },
+  pages: { signIn: '/admin/login' },
 });
 
 export const handlers = nextAuth.handlers;

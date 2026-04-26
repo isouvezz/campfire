@@ -148,7 +148,7 @@ services:
       REDIS_URL: redis://redis:6379
       AUTH_SECRET: ${AUTH_SECRET}
       AUTH_TRUST_HOST: "true"
-      NEXTAUTH_URL: ${APP_URL}
+      NEXTAUTH_URL: ${APP_URL}/admin
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
       LIVEKIT_HOST: http://livekit:7880

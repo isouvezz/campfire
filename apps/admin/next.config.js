@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  basePath: '/admin',
   transpilePackages: ['@campfire/shared'],
   async headers() {
     return [
