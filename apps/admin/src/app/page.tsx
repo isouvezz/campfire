@@ -34,8 +34,9 @@ interface ClassSummary {
   id: string;
   name: string;
   isArchived: boolean;
-  _count: { enrollments: number };
-  enrollments: Array<{ user: { name: string }; role: string }>;
+  memberCount: number;
+  channelCount: number;
+  instructors: string[];
 }
 
 function StatCard({ label, value, icon: Icon, color }: { label: string; value: number | string; icon: React.ElementType; color: string }) {
@@ -304,10 +305,7 @@ export default function AdminDashboard() {
                     </thead>
                     <tbody>
                       {classes.map((cls) => {
-                        const instructors = cls.enrollments
-                          ?.filter((e) => e.role === 'INSTRUCTOR')
-                          .map((e) => e.user.name)
-                          .join(', ') || '-';
+                        const instructorNames = cls.instructors?.join(', ') || '-';
                         return (
                           <tr
                             key={cls.id}
@@ -315,9 +313,9 @@ export default function AdminDashboard() {
                             className="cursor-pointer border-b border-zinc-800/30 transition-colors hover:bg-zinc-800/40"
                           >
                             <td className="py-2.5 pr-4 font-medium text-white">{cls.name}</td>
-                            <td className="py-2.5 pr-4 text-zinc-400">{instructors}</td>
+                            <td className="py-2.5 pr-4 text-zinc-400">{instructorNames}</td>
                             <td className="py-2.5 pr-4 text-right text-zinc-400">
-                              {cls._count?.enrollments ?? 0}
+                              {cls.memberCount ?? 0}
                             </td>
                             <td className="py-2.5">
                               <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
