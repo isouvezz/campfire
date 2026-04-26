@@ -1,0 +1,62 @@
+import { NextResponse } from 'next/server';
+import { compare } from 'bcryptjs';
+import { prisma } from '@/lib/prisma';
+import { cookies } from 'next/headers';
+import { encode } from 'next-auth/jwt';
+import { logAudit } from '@/lib/audit';
+
+export async function POST(req: Request) {
+  try {
+    const { email, password } = (await req.json()) as { email: string; password: string };
+
+    if (!email || !password) {
+      return NextResponse.json({ error: 'Email and password required' }, { status: 400 });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+
+    // ADMIN만 허용
+    if (user.globalRole !== 'ADMIN') {
+      return NextResponse.json({ error: 'Admin access only' }, { status: 403 });
+    }
+
+    const valid = await compare(password, user.passwordHash);
+    if (!valid) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+
+    const secret = process.env['AUTH_SECRET'] ?? '';
+    const isSecure = (process.env['NEXTAUTH_URL'] ?? '').startsWith('https');
+    const cookieName = isSecure ? '__Secure-authjs.session-token' : 'authjs.session-token';
+
+    const token = await encode({
+      token: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.globalRole,
+      },
+      secret,
+      salt: cookieName,
+    });
+
+    const cookieStore = await cookies();
+    cookieStore.set(cookieName, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60,
+      secure: isSecure,
+    });
+
+    await logAudit({ userId: user.id, action: 'ADMIN_LOGIN', target: user.email });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('[admin:login]', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

@@ -2,6 +2,7 @@
 const nextConfig = {
   output: 'standalone',
   basePath: '/admin',
+  trailingSlash: false,
   transpilePackages: ['@campfire/shared'],
   async headers() {
     return [

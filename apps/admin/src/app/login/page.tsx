@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 
 export default function AdminLoginPage() {
@@ -20,17 +19,23 @@ export default function AdminLoginPage() {
     setIsLoading(true);
     setError('');
 
-    const result = await signIn('credentials', {
-      email,
-      password,
-      redirect: false,
-    });
+    try {
+      const res = await fetch('/admin/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
 
-    if (result?.error) {
-      setError('관리자 계정 정보가 올바르지 않습니다.');
+      if (res.ok) {
+        window.location.href = '/admin';
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error === 'Admin access only' ? '관리자 계정만 접근 가능합니다.' : '이메일 또는 비밀번호가 올바르지 않습니다.');
+        setIsLoading(false);
+      }
+    } catch {
+      setError('네트워크 오류가 발생했습니다.');
       setIsLoading(false);
-    } else {
-      router.push('/');
     }
   }
 
