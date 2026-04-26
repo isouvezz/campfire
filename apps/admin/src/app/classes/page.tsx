@@ -7,7 +7,8 @@ import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { BookOpen, Plus, Archive, Trash2, Eye, RotateCcw } from 'lucide-react';
+import { BookOpen, Plus, Archive, Trash2, Eye, RotateCcw, Copy } from 'lucide-react';
+import { useToast } from '@/components/Toast';
 
 interface ClassItem {
   id: string;
@@ -32,6 +33,7 @@ export default function ClassesPage() {
   const [createDesc, setCreateDesc] = useState('');
   const [creating, setCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ClassItem | null>(null);
+  const { toast } = useToast();
 
   const loadClasses = useCallback(async () => {
     setIsLoading(true);
@@ -71,6 +73,23 @@ export default function ClassesPage() {
       }
     } catch { /* ignore */ }
     setCreating(false);
+  };
+
+  const handleClone = async (cls: ClassItem) => {
+    try {
+      const res = await fetch(`/admin/api/v1/admin/classes/${cls.id}/clone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: `${cls.name} (복사본)` }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        toast(`'${json.data.name}' 클래스가 복제되었습니다 (채널 ${json.data.channelCount}개)`, 'success');
+        await loadClasses();
+      } else {
+        toast('클래스 복제 실패', 'error');
+      }
+    } catch { toast('클래스 복제 실패', 'error'); }
   };
 
   const handleArchiveToggle = async (cls: ClassItem) => {
@@ -121,6 +140,9 @@ export default function ClassesPage() {
         <div className="flex items-center gap-1">
           <button onClick={(e) => { e.stopPropagation(); router.push(`/classes/${r.id}`); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-white" title="상세보기">
             <Eye size={14} />
+          </button>
+          <button onClick={(e) => { e.stopPropagation(); handleClone(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="복제">
+            <Copy size={14} />
           </button>
           <button onClick={(e) => { e.stopPropagation(); handleArchiveToggle(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-yellow-400" title={r.isArchived ? '보관 해제' : '보관'}>
             {r.isArchived ? <RotateCcw size={14} /> : <Archive size={14} />}
