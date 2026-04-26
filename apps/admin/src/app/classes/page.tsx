@@ -6,6 +6,7 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Breadcrumb } from '@/components/Breadcrumb';
 import { BookOpen, Plus, Archive, Trash2, Eye, RotateCcw } from 'lucide-react';
 
 interface ClassItem {
@@ -142,6 +143,7 @@ export default function ClassesPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="classes" />
       <main className="flex-1 p-8">
+        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '클래스 관리' }]} />
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">클래스 관리</h1>

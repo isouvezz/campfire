@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Breadcrumb } from '@/components/Breadcrumb';
 import { ArrowLeft, Save, KeyRound, Plus, X } from 'lucide-react';
 
 const ROLE_BADGE: Record<string, string> = {
@@ -152,9 +153,7 @@ export default function UserDetailPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="users" />
       <main className="flex-1 p-8">
-        <button onClick={() => router.push('/users')} className="mb-4 flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-300">
-          <ArrowLeft size={14} /> 유저 목록
-        </button>
+        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '인력 관리', href: '/users' }, { label: user.name }]} />
 
         <div className="mb-6">
           <div className="flex items-center gap-3">

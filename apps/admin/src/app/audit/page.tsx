@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
-import { FileText } from 'lucide-react';
+import { Breadcrumb } from '@/components/Breadcrumb';
+import { FileText, ChevronDown, ChevronRight } from 'lucide-react';
 
 interface AuditLogItem {
   id: string;
@@ -31,6 +32,89 @@ const ACTION_TYPES = [
   'LOGIN',
   'LOGOUT',
 ] as const;
+
+const ACTION_ICONS: Record<string, string> = {
+  LOGIN: '\uD83D\uDD11',
+  LOGOUT: '\uD83D\uDEAA',
+  ADMIN_LOGIN: '\uD83D\uDEE1\uFE0F',
+  USER_CREATE: '\uD83D\uDC64',
+  USER_UPDATE: '\u270F\uFE0F',
+  USER_DELETE: '\uD83D\uDDD1\uFE0F',
+  CLASS_CREATE: '\uD83D\uDCDA',
+  CLASS_UPDATE: '\uD83D\uDCDD',
+  CLASS_DELETE: '\uD83D\uDDD1\uFE0F',
+  MEMBER_ADD: '\u2795',
+  MEMBER_REMOVE: '\u2796',
+  CHANNEL_CREATE: '\uD83D\uDCAC',
+  CHANNEL_DELETE: '\uD83D\uDDD1\uFE0F',
+  SETTING_UPDATE: '\u2699\uFE0F',
+  RECORDING_START: '\uD83D\uDD34',
+  RECORDING_STOP: '\u23F9\uFE0F',
+};
+
+function getActionColor(action: string): { bg: string; text: string } {
+  if (action.includes('CREATE') || action.includes('ADD')) {
+    return { bg: 'bg-green-500/10 border-green-500/20', text: 'text-green-400' };
+  }
+  if (action.includes('DELETE') || action.includes('REMOVE')) {
+    return { bg: 'bg-red-500/10 border-red-500/20', text: 'text-red-400' };
+  }
+  if (action.includes('UPDATE')) {
+    return { bg: 'bg-blue-500/10 border-blue-500/20', text: 'text-blue-400' };
+  }
+  if (action.includes('LOGIN') || action.includes('LOGOUT')) {
+    return { bg: 'bg-zinc-500/10 border-zinc-500/20', text: 'text-zinc-400' };
+  }
+  return { bg: 'bg-zinc-500/10 border-zinc-500/20', text: 'text-zinc-400' };
+}
+
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  const month = d.getMonth() + 1;
+  const day = d.getDate();
+  const hours = d.getHours();
+  const minutes = d.getMinutes().toString().padStart(2, '0');
+  const ampm = hours < 12 ? '\uC624\uC804' : '\uC624\uD6C4';
+  const displayHour = hours % 12 || 12;
+  return `${month}\uC6D4 ${day}\uC77C ${ampm} ${displayHour}:${minutes}`;
+}
+
+function DetailsCell({ details }: { details: Record<string, unknown> | null }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!details || Object.keys(details).length === 0) {
+    return <span className="text-zinc-600">-</span>;
+  }
+
+  const entries = Object.entries(details);
+  const preview = entries.slice(0, 2).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(', ');
+
+  return (
+    <div className="max-w-xs">
+      <button
+        onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
+        className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+      >
+        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <span>{expanded ? '\uC811\uAE30' : '\uC790\uC138\uD788'}</span>
+      </button>
+      {expanded ? (
+        <div className="mt-2 space-y-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-2.5">
+          {entries.map(([key, value]) => (
+            <div key={key} className="flex gap-2 text-xs">
+              <span className="shrink-0 font-medium text-zinc-400">{key}:</span>
+              <span className="text-zinc-500 break-all">
+                {typeof value === 'object' ? JSON.stringify(value) : String(value ?? '-')}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-0.5 truncate text-xs text-zinc-600">{preview}</p>
+      )}
+    </div>
+  );
+}
 
 export default function AuditPage() {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
@@ -62,35 +146,44 @@ export default function AuditPage() {
 
   const columns: Column<AuditLogItem>[] = [
     {
-      key: 'createdAt', label: '시간',
+      key: 'createdAt', label: '\uC2DC\uAC04',
       render: (r) => (
-        <span className="whitespace-nowrap text-zinc-400">
-          {new Date(r.createdAt).toLocaleString('ko-KR')}
+        <span className="whitespace-nowrap text-zinc-400 text-xs">
+          {formatDate(r.createdAt)}
         </span>
       ),
     },
     {
-      key: 'user', label: '사용자',
+      key: 'user', label: '\uC0AC\uC6A9\uC790',
       render: (r) => r.user ? (
-        <span className="text-white">{r.user.name}</span>
+        <div>
+          <span className="text-white">{r.user.name}</span>
+          <span className="ml-1.5 text-xs text-zinc-600">{r.user.email}</span>
+        </div>
       ) : (
-        <span className="text-zinc-600">시스템</span>
+        <span className="text-zinc-600">\uC2DC\uC2A4\uD15C</span>
       ),
     },
     {
-      key: 'action', label: '액션',
-      render: (r) => (
-        <span className="rounded bg-zinc-700 px-2 py-0.5 font-mono text-xs text-zinc-300">{r.action}</span>
-      ),
+      key: 'action', label: '\uC561\uC158',
+      render: (r) => {
+        const icon = ACTION_ICONS[r.action] ?? '\uD83D\uDD39';
+        const color = getActionColor(r.action);
+        return (
+          <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${color.bg} ${color.text}`}>
+            <span>{icon}</span>
+            {r.action}
+          </span>
+        );
+      },
     },
-    { key: 'target', label: '대상', render: (r) => <span className="text-zinc-400">{r.target ?? '-'}</span> },
     {
-      key: 'details', label: '상세',
-      render: (r) => r.details ? (
-        <span className="max-w-xs truncate text-xs text-zinc-500" title={JSON.stringify(r.details)}>
-          {JSON.stringify(r.details).slice(0, 60)}
-        </span>
-      ) : '-',
+      key: 'target', label: '\uB300\uC0C1',
+      render: (r) => <span className="text-zinc-400">{r.target ?? '-'}</span>,
+    },
+    {
+      key: 'details', label: '\uC0C1\uC138', sortable: false,
+      render: (r) => <DetailsCell details={r.details} />,
     },
   ];
 
@@ -98,9 +191,10 @@ export default function AuditPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="audit" />
       <main className="flex-1 p-8">
+        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '감사 로그' }]} />
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">감사 로그</h1>
-          <p className="mt-1 text-sm text-zinc-500">시스템 활동 기록 조회</p>
+          <h1 className="text-2xl font-bold text-white">\uAC10\uC0AC \uB85C\uADF8</h1>
+          <p className="mt-1 text-sm text-zinc-500">\uC2DC\uC2A4\uD15C \uD65C\uB3D9 \uAE30\uB85D \uC870\uD68C</p>
         </div>
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -110,12 +204,12 @@ export default function AuditPage() {
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
             {ACTION_TYPES.map((a) => (
-              <option key={a} value={a}>{a === 'all' ? '전체 액션' : a}</option>
+              <option key={a} value={a}>{a === 'all' ? '\uC804\uCCB4 \uC561\uC158' : a}</option>
             ))}
           </select>
 
           <div className="w-56">
-            <SearchInput value={userSearch} onChange={setUserSearch} placeholder="사용자 검색..." />
+            <SearchInput value={userSearch} onChange={setUserSearch} placeholder="\uC0AC\uC6A9\uC790 \uAC80\uC0C9..." />
           </div>
 
           <div className="flex items-center gap-2">
@@ -139,7 +233,8 @@ export default function AuditPage() {
           columns={columns}
           data={logs}
           isLoading={isLoading}
-          emptyMessage="감사 로그가 없습니다"
+          emptyMessage="\uAC10\uC0AC \uB85C\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4"
+          emptyDescription="\uC120\uD0DD\uD55C \uD544\uD130 \uC870\uAC74\uC5D0 \uD574\uB2F9\uD558\uB294 \uB85C\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4"
           emptyIcon={FileText}
         />
       </main>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
+import { Breadcrumb } from '@/components/Breadcrumb';
 import { RefreshCw, Server, Database, Wifi, Video } from 'lucide-react';
 
 interface CheckResult {
@@ -80,6 +81,7 @@ export default function MonitoringPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="monitoring" />
       <main className="flex-1 p-8">
+        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '서버 모니터링' }]} />
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">서버 모니터링</h1>

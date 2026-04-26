@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Breadcrumb } from '@/components/Breadcrumb';
 import {
   ArrowLeft, Save, Archive, Trash2, Plus, X,
   Users, Hash, ClipboardList, BarChart3,
@@ -237,9 +238,7 @@ export default function ClassDetailPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="classes" />
       <main className="flex-1 p-8">
-        <button onClick={() => router.push('/classes')} className="mb-4 flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-300">
-          <ArrowLeft size={14} /> 클래스 목록
-        </button>
+        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '클래스 관리', href: '/classes' }, { label: cls.name }]} />
 
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-white">{cls.name}</h1>

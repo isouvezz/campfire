@@ -1,15 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { Video, Download, Trash2, Play, X } from 'lucide-react';
+import { Breadcrumb } from '@/components/Breadcrumb';
+import { Video, Download, Trash2, Play, X, FileVideo, FileText } from 'lucide-react';
 
 interface Recording {
   key: string;
   size: number;
   lastModified: string;
+  duration?: number;
 }
 
 interface ClassOption {
@@ -24,6 +26,52 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
+function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function parseRecordingKey(key: string, classMap: Map<string, string>): { displayName: string; dateStr: string } {
+  const parts = key.split('/');
+  const filename = parts[parts.length - 1] ?? key;
+
+  // Try to extract classId from path
+  let className = '';
+  for (const part of parts) {
+    if (classMap.has(part)) {
+      className = classMap.get(part) ?? '';
+      break;
+    }
+  }
+
+  // Try to extract date from filename
+  let dateStr = '';
+  const dateMatch = filename.match(/(\d{4})-(\d{2})-(\d{2})T?(\d{2}):?(\d{2}):?(\d{2})?/);
+  if (dateMatch) {
+    const [, year, month, day, hour, min] = dateMatch;
+    dateStr = `${year}.${month}.${day} ${hour}:${min}`;
+  }
+
+  if (className && dateStr) {
+    return { displayName: className, dateStr };
+  }
+
+  return { displayName: filename, dateStr };
+}
+
+function getFileIcon(key: string) {
+  if (key.endsWith('.mp4') || key.endsWith('.webm') || key.endsWith('.mkv')) {
+    return <FileVideo size={16} className="text-orange-400" />;
+  }
+  if (key.endsWith('.json') || key.endsWith('.txt') || key.endsWith('.log')) {
+    return <FileText size={16} className="text-blue-400" />;
+  }
+  return <FileVideo size={16} className="text-zinc-500" />;
+}
+
 export default function RecordingsPage() {
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
@@ -33,6 +81,14 @@ export default function RecordingsPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+
+  const classMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of classes) {
+      map.set(c.id, c.name);
+    }
+    return map;
+  }, [classes]);
 
   const loadRecordings = useCallback(async () => {
     setIsLoading(true);
@@ -89,7 +145,8 @@ export default function RecordingsPage() {
       return;
     }
     setPreviewLoading(true);
-    setPreviewName(r.key.split('/').pop() ?? '');
+    const parsed = parseRecordingKey(r.key, classMap);
+    setPreviewName(parsed.displayName + (parsed.dateStr ? ` \xB7 ${parsed.dateStr}` : ''));
     const url = await getDownloadUrl(r.key);
     setPreviewUrl(url);
     setPreviewLoading(false);
@@ -97,32 +154,72 @@ export default function RecordingsPage() {
 
   const columns: Column<Recording>[] = [
     {
-      key: 'key', label: '파일명',
+      key: 'key', label: '\uD30C\uC77C\uBA85',
+      render: (r) => {
+        const parsed = parseRecordingKey(r.key, classMap);
+        const isVideo = r.key.endsWith('.mp4') || r.key.endsWith('.webm');
+        return (
+          <button
+            onClick={() => handlePreview(r)}
+            className="flex items-center gap-3 text-left transition-colors hover:text-orange-400"
+          >
+            {isVideo ? (
+              <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-zinc-800 border border-zinc-700">
+                <Play size={14} className="text-orange-400" />
+              </div>
+            ) : (
+              <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-zinc-800 border border-zinc-700">
+                {getFileIcon(r.key)}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                {getFileIcon(r.key)}
+                <span className="font-medium text-white truncate">{parsed.displayName}</span>
+              </div>
+              {parsed.dateStr && (
+                <span className="text-xs text-zinc-500">{parsed.dateStr}</span>
+              )}
+            </div>
+          </button>
+        );
+      },
+    },
+    {
+      key: 'duration', label: '\uC7AC\uC0DD\uC2DC\uAC04',
       render: (r) => (
-        <button
-          onClick={() => handlePreview(r)}
-          className="flex items-center gap-2 font-medium text-white hover:text-orange-400 transition-colors"
-        >
-          {r.key.endsWith('.mp4') && <Play size={14} className="text-orange-400" />}
-          <span>{r.key.split('/').pop()}</span>
-        </button>
+        <span className="text-zinc-400 text-sm">
+          {r.duration != null ? formatDuration(r.duration) : '\u2014'}
+        </span>
       ),
     },
-    { key: 'size', label: '크기', render: (r) => formatFileSize(r.size) },
-    { key: 'lastModified', label: '날짜', render: (r) => new Date(r.lastModified).toLocaleDateString('ko-KR') },
+    { key: 'size', label: '\uD06C\uAE30', render: (r) => <span className="text-zinc-400">{formatFileSize(r.size)}</span> },
     {
-      key: 'actions', label: '',
+      key: 'lastModified', label: '\uB0A0\uC9DC',
+      render: (r) => {
+        const d = new Date(r.lastModified);
+        const month = d.getMonth() + 1;
+        const day = d.getDate();
+        const hours = d.getHours();
+        const minutes = d.getMinutes().toString().padStart(2, '0');
+        const ampm = hours < 12 ? '\uC624\uC804' : '\uC624\uD6C4';
+        const displayHour = hours % 12 || 12;
+        return <span className="whitespace-nowrap text-xs text-zinc-500">{month}\uC6D4 {day}\uC77C {ampm} {displayHour}:{minutes}</span>;
+      },
+    },
+    {
+      key: 'actions', label: '', sortable: false,
       render: (r) => (
         <div className="flex items-center gap-1">
           {r.key.endsWith('.mp4') && (
-            <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="재생">
+            <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="\uC7AC\uC0DD">
               <Play size={14} />
             </button>
           )}
-          <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
+          <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="\uB2E4\uC6B4\uB85C\uB4DC">
             <Download size={14} />
           </button>
-          <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
+          <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="\uC0AD\uC81C">
             <Trash2 size={14} />
           </button>
         </div>
@@ -134,9 +231,10 @@ export default function RecordingsPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="recordings" />
       <main className="flex-1 p-8">
+        <Breadcrumb items={[{ label: '\uB300\uC2DC\uBCF4\uB4DC', href: '/' }, { label: '\uB179\uD654 \uAD00\uB9AC' }]} />
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">녹화 관리</h1>
-          <p className="mt-1 text-sm text-zinc-500">녹화 파일 조회 및 관리</p>
+          <h1 className="text-2xl font-bold text-white">\uB179\uD654 \uAD00\uB9AC</h1>
+          <p className="mt-1 text-sm text-zinc-500">\uB179\uD654 \uD30C\uC77C \uC870\uD68C \uBC0F \uAD00\uB9AC</p>
         </div>
 
         <div className="mb-4">
@@ -145,7 +243,7 @@ export default function RecordingsPage() {
             onChange={(e) => setClassFilter(e.target.value)}
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
-            <option value="all">전체 클래스</option>
+            <option value="all">\uC804\uCCB4 \uD074\uB798\uC2A4</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -156,26 +254,25 @@ export default function RecordingsPage() {
           columns={columns}
           data={recordings}
           isLoading={isLoading}
-          emptyMessage="녹화 파일이 없습니다"
+          emptyMessage="\uB179\uD654 \uD30C\uC77C\uC774 \uC5C6\uC2B5\uB2C8\uB2E4"
+          emptyDescription="\uC120\uD0DD\uD55C \uD074\uB798\uC2A4\uC5D0 \uB179\uD654 \uD30C\uC77C\uC774 \uC544\uC9C1 \uC5C6\uC2B5\uB2C8\uB2E4"
           emptyIcon={Video}
         />
 
         <ConfirmDialog
           isOpen={!!deleteTarget}
-          title="녹화 삭제"
-          message={`'${deleteTarget?.key.split('/').pop()}' 파일을 삭제하시겠습니까?`}
-          confirmText="삭제"
+          title="\uB179\uD654 \uC0AD\uC81C"
+          message={`'${deleteTarget?.key.split('/').pop()}' \uD30C\uC77C\uC744 \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`}
+          confirmText="\uC0AD\uC81C"
           danger
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
         />
 
-        {/* 영상 미리보기 모달 */}
         {(previewUrl || previewLoading) && (
           <>
             <div className="fixed inset-0 z-50 bg-black/80 animate-fade-in" onClick={() => { setPreviewUrl(null); setPreviewLoading(false); }} />
             <div className="fixed inset-4 z-50 flex flex-col items-center justify-center animate-fade-in">
-              {/* 상단 바 */}
               <div className="mb-4 flex w-full max-w-4xl items-center justify-between">
                 <span className="truncate text-sm text-zinc-400">{previewName}</span>
                 <div className="flex items-center gap-2">
@@ -185,7 +282,7 @@ export default function RecordingsPage() {
                       download
                       onClick={(e) => e.stopPropagation()}
                       className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
-                      title="다운로드"
+                      title="\uB2E4\uC6B4\uB85C\uB4DC"
                     >
                       <Download size={18} />
                     </a>
@@ -199,7 +296,6 @@ export default function RecordingsPage() {
                 </div>
               </div>
 
-              {/* 영상 플레이어 */}
               {previewLoading ? (
                 <div className="flex h-96 w-full max-w-4xl items-center justify-center rounded-xl bg-zinc-900">
                   <div className="flex items-center gap-3 text-zinc-500">
@@ -207,7 +303,7 @@ export default function RecordingsPage() {
                       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
                       <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
                     </svg>
-                    영상 로딩 중...
+                    \uC601\uC0C1 \uB85C\uB529 \uC911...
                   </div>
                 </div>
               ) : previewUrl ? (
