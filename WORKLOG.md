@@ -70,6 +70,16 @@
 - 온라인 상태: 사이드바/DM에서 정상 표시, 메시지 아바타에는 의도적 미표시 ✅
 - 소켓 HTTPS: window.location.origin 사용으로 자동 대응 ✅
 
+**추가 수정**
+- 대시보드 클래스 현황: 멤버 수 0→17 실데이터 표시, 강사명 표시
+- 시스템 설정 저장 405 에러 수정 (PUT→PATCH + body 형식 수정)
+- 대시보드 접속 수 Prometheus 메트릭에서 실시간 연동
+
+### Code Stats
+- 16 commits, ~40 files changed
+- 10 admin pages all browser-tested
+- 0 critical bugs remaining
+
 ### Next
 - Grafana 대시보드 프로비저닝
 - 어드민: 출석률 차트, 접속 통계 시각화
