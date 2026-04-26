@@ -6,6 +6,45 @@ import { logAudit } from '@/lib/audit';
 
 type RouteContext = { params: Promise<{ userId: string }> };
 
+// 유저 상세 조회
+export const GET = withErrorHandler(async (_req: NextRequest, ctx: RouteContext) => {
+  const session = await auth();
+  if (!session?.user || session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
+  }
+
+  const { userId } = await ctx.params;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true, email: true, name: true, globalRole: true,
+      avatarUrl: true, createdAt: true,
+      isActive: true,
+      enrollments: {
+        include: { class: { select: { id: true, name: true } } },
+      },
+    },
+  });
+
+  if (!user) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'User not found' } }, { status: 404 });
+  }
+
+  return NextResponse.json({
+    data: {
+      ...user,
+      createdAt: user.createdAt.toISOString(),
+      enrollments: user.enrollments.map((e) => ({
+        id: e.id,
+        role: e.role,
+        enrolledAt: e.enrolledAt.toISOString(),
+        class: e.class,
+      })),
+    },
+  });
+});
+
 export const PATCH = withErrorHandler(async (req: NextRequest, ctx: RouteContext) => {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') {

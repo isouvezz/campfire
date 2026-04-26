@@ -58,9 +58,10 @@ export default function MonitoringPage() {
     setIsLoading(true);
     try {
       const res = await fetch('/admin/api/v1/admin/monitoring');
-      if (res.ok) {
-        const json = await res.json();
-        setHealth(json.data ?? null);
+      // 503도 데이터를 반환하므로 파싱 (unhealthy 상태 표시)
+      const json = await res.json();
+      if (json.data) {
+        setHealth(json.data);
         setLastChecked(new Date());
       }
     } catch { /* ignore */ }
