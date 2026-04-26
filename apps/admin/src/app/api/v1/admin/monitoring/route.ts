@@ -50,7 +50,7 @@ export const GET = withErrorHandler(async () => {
   // LiveKit rooms count
   const livekitStart = Date.now();
   try {
-    const livekitHost = process.env['LIVEKIT_URL'] ?? process.env['LIVEKIT_WS_URL'];
+    const livekitHost = process.env['LIVEKIT_HOST'] ?? process.env['LIVEKIT_URL'] ?? process.env['LIVEKIT_WS_URL'];
     if (livekitHost) {
       const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
       const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
