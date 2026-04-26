@@ -142,14 +142,14 @@ export default function SettingsPage() {
   const handleSaveSection = async (section: SettingSection) => {
     setSavingSection(section.id);
     try {
-      const entries = section.settings.map((d) => ({
-        key: d.key,
-        value: settings[d.key] ?? '',
-      }));
+      const body: Record<string, unknown> = {};
+      for (const d of section.settings) {
+        body[d.key] = settings[d.key] ?? '';
+      }
       const res = await fetch('/admin/api/v1/admin/settings', {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: entries }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
         toast(`${section.title} 저장되었습니다`, 'success');
