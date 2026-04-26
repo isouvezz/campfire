@@ -4,11 +4,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { RefreshCw, Server, Database, Wifi, Video } from 'lucide-react';
 
+interface CheckResult {
+  status: string;
+  latencyMs?: number;
+  error?: string;
+}
+
 interface HealthStatus {
-  api: 'healthy' | 'degraded' | 'down';
-  database: 'healthy' | 'degraded' | 'down';
-  redis: 'healthy' | 'degraded' | 'down';
-  livekit: 'healthy' | 'degraded' | 'down';
+  healthy: boolean;
+  checks: {
+    postgres: CheckResult;
+    redis: CheckResult;
+    livekit: CheckResult;
+  };
 }
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
@@ -100,10 +108,10 @@ export default function MonitoringPage() {
         ) : health ? (
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4">
-              <HealthCard label="API 서버" status={health.api} icon={Server} />
-              <HealthCard label="데이터베이스 (PostgreSQL)" status={health.database} icon={Database} />
-              <HealthCard label="Redis" status={health.redis} icon={Wifi} />
-              <HealthCard label="LiveKit (화상)" status={health.livekit} icon={Video} />
+              <HealthCard label="전체 상태" status={health.healthy ? 'healthy' : 'degraded'} icon={Server} />
+              <HealthCard label="PostgreSQL" status={health.checks.postgres?.status === 'ok' ? 'healthy' : 'down'} icon={Database} />
+              <HealthCard label="Redis" status={health.checks.redis?.status === 'ok' ? 'healthy' : 'down'} icon={Wifi} />
+              <HealthCard label="LiveKit" status={health.checks.livekit?.status === 'ok' ? 'healthy' : health.checks.livekit?.status === 'error' ? 'down' : 'degraded'} icon={Video} />
             </div>
 
             {/* Grafana embed placeholder */}

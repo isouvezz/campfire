@@ -6,6 +6,48 @@ import { logAudit } from '@/lib/audit';
 
 type RouteContext = { params: Promise<{ classId: string }> };
 
+// 클래스 상세 조회
+export const GET = withErrorHandler(async (_req: NextRequest, ctx: RouteContext) => {
+  const session = await auth();
+  if (!session?.user || session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
+  }
+
+  const { classId } = await ctx.params;
+
+  const cls = await prisma.class.findUnique({
+    where: { id: classId },
+    include: {
+      channels: { orderBy: { position: 'asc' }, select: { id: true, name: true, type: true, createdAt: true } },
+      enrollments: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+        orderBy: [{ role: 'asc' }, { enrolledAt: 'asc' }],
+      },
+    },
+  });
+
+  if (!cls) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Class not found' } }, { status: 404 });
+  }
+
+  return NextResponse.json({
+    data: {
+      id: cls.id,
+      name: cls.name,
+      description: cls.description,
+      isArchived: (cls as Record<string, unknown>)['isArchived'] ?? false,
+      createdAt: cls.createdAt.toISOString(),
+      channels: cls.channels,
+      enrollments: cls.enrollments.map((e) => ({
+        id: e.id,
+        role: e.role,
+        enrolledAt: e.enrolledAt.toISOString(),
+        user: e.user,
+      })),
+    },
+  });
+});
+
 export const PATCH = withErrorHandler(async (_req: NextRequest, ctx: RouteContext) => {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') {
