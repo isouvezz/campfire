@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { Video, Download, Trash2 } from 'lucide-react';
+import { Video, Download, Trash2, Play, X } from 'lucide-react';
 
 interface Recording {
   key: string;
@@ -30,6 +30,9 @@ export default function RecordingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [classFilter, setClassFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState<Recording | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewName, setPreviewName] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const loadRecordings = useCallback(async () => {
     setIsLoading(true);
@@ -64,14 +67,48 @@ export default function RecordingsPage() {
     await loadRecordings();
   };
 
+  const handlePreview = async (r: Recording) => {
+    if (!r.key.endsWith('.mp4')) {
+      // MP4가 아닌 파일은 다운로드
+      window.open(`/admin/api/v1/admin/recordings/${encodeURIComponent(r.key)}/download`);
+      return;
+    }
+    setPreviewLoading(true);
+    setPreviewName(r.key.split('/').pop() ?? '');
+    try {
+      const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(r.key)}/download`);
+      if (res.ok) {
+        const json = await res.json();
+        setPreviewUrl(json.data?.url ?? null);
+      }
+    } catch { /* ignore */ }
+    setPreviewLoading(false);
+  };
+
   const columns: Column<Recording>[] = [
-    { key: 'key', label: '파일명', render: (r) => <span className="font-medium text-white">{r.key.split('/').pop()}</span> },
+    {
+      key: 'key', label: '파일명',
+      render: (r) => (
+        <button
+          onClick={() => handlePreview(r)}
+          className="flex items-center gap-2 font-medium text-white hover:text-orange-400 transition-colors"
+        >
+          {r.key.endsWith('.mp4') && <Play size={14} className="text-orange-400" />}
+          <span>{r.key.split('/').pop()}</span>
+        </button>
+      ),
+    },
     { key: 'size', label: '크기', render: (r) => formatFileSize(r.size) },
     { key: 'lastModified', label: '날짜', render: (r) => new Date(r.lastModified).toLocaleDateString('ko-KR') },
     {
       key: 'actions', label: '',
       render: (r) => (
         <div className="flex items-center gap-1">
+          {r.key.endsWith('.mp4') && (
+            <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="재생">
+              <Play size={14} />
+            </button>
+          )}
           <button onClick={() => window.open(`/admin/api/v1/admin/recordings/${encodeURIComponent(r.key)}/download`)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
             <Download size={14} />
           </button>
@@ -122,6 +159,59 @@ export default function RecordingsPage() {
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
         />
+
+        {/* 영상 미리보기 모달 */}
+        {(previewUrl || previewLoading) && (
+          <>
+            <div className="fixed inset-0 z-50 bg-black/80 animate-fade-in" onClick={() => { setPreviewUrl(null); setPreviewLoading(false); }} />
+            <div className="fixed inset-4 z-50 flex flex-col items-center justify-center animate-fade-in">
+              {/* 상단 바 */}
+              <div className="mb-4 flex w-full max-w-4xl items-center justify-between">
+                <span className="truncate text-sm text-zinc-400">{previewName}</span>
+                <div className="flex items-center gap-2">
+                  {previewUrl && (
+                    <a
+                      href={previewUrl}
+                      download
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+                      title="다운로드"
+                    >
+                      <Download size={18} />
+                    </a>
+                  )}
+                  <button
+                    onClick={() => { setPreviewUrl(null); setPreviewLoading(false); }}
+                    className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {/* 영상 플레이어 */}
+              {previewLoading ? (
+                <div className="flex h-96 w-full max-w-4xl items-center justify-center rounded-xl bg-zinc-900">
+                  <div className="flex items-center gap-3 text-zinc-500">
+                    <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+                      <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+                    </svg>
+                    영상 로딩 중...
+                  </div>
+                </div>
+              ) : previewUrl ? (
+                <video
+                  src={previewUrl}
+                  controls
+                  autoPlay
+                  className="max-h-[80vh] w-full max-w-4xl rounded-xl bg-black"
+                  onClick={(e) => e.stopPropagation()}
+                />
+              ) : null}
+            </div>
+          </>
+        )}
       </main>
     </div>
   );
