@@ -48,6 +48,7 @@ export default function UserDetailPage() {
   const [editRole, setEditRole] = useState('');
   const [saving, setSaving] = useState(false);
   const [showResetPw, setShowResetPw] = useState(false);
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [activity, setActivity] = useState<ActivityStats | null>(null);
 
   // Add to class
@@ -55,6 +56,7 @@ export default function UserDetailPage() {
   const [addClassRole, setAddClassRole] = useState('STUDENT');
   const [addingClass, setAddingClass] = useState(false);
   const [removeEnrollmentId, setRemoveEnrollmentId] = useState<string | null>(null);
+  const [allClasses, setAllClasses] = useState<{ id: string; name: string }[]>([]);
 
   const loadUser = useCallback(async () => {
     setIsLoading(true);
@@ -84,6 +86,20 @@ export default function UserDetailPage() {
 
   useEffect(() => { loadUser(); loadActivity(); }, [loadUser, loadActivity]);
 
+  // Load all classes for dropdown
+  useEffect(() => {
+    async function loadClasses() {
+      try {
+        const res = await fetch('/admin/api/v1/admin/classes');
+        if (res.ok) {
+          const json = await res.json();
+          setAllClasses((json.data ?? []).map((c: { id: string; name: string }) => ({ id: c.id, name: c.name })));
+        }
+      } catch { /* ignore */ }
+    }
+    loadClasses();
+  }, []);
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -98,7 +114,11 @@ export default function UserDetailPage() {
   };
 
   const handleResetPassword = async () => {
-    await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
+    const res = await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
+    if (res.ok) {
+      const json = await res.json();
+      setTempPassword(json.data?.temporaryPassword ?? null);
+    }
     setShowResetPw(false);
   };
 
@@ -119,7 +139,12 @@ export default function UserDetailPage() {
 
   const handleRemoveEnrollment = async () => {
     if (!removeEnrollmentId) return;
-    await fetch(`/admin/api/v1/admin/users/${userId}/enrollments/${removeEnrollmentId}`, { method: 'DELETE' });
+    // removeEnrollmentId is the classId for API compatibility
+    await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ classId: removeEnrollmentId }),
+    });
     setRemoveEnrollmentId(null);
     await loadUser();
   };
@@ -192,7 +217,7 @@ export default function UserDetailPage() {
               </div>
             </div>
           </div>
-          <div className="mt-4 flex gap-2">
+          <div className="mt-4 flex items-center gap-2">
             <button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
               <Save size={14} /> {saving ? '저장 중...' : '저장'}
             </button>
@@ -200,13 +225,28 @@ export default function UserDetailPage() {
               <KeyRound size={14} /> 비밀번호 초기화
             </button>
           </div>
+          {tempPassword && (
+            <div className="mt-3 flex items-center gap-3 rounded-lg bg-green-950/30 border border-green-800/30 px-4 py-3">
+              <KeyRound size={16} className="text-green-400 shrink-0" />
+              <div>
+                <p className="text-xs text-green-400">임시 비밀번호가 생성되었습니다</p>
+                <p className="mt-0.5 font-mono text-sm text-white select-all">{tempPassword}</p>
+              </div>
+              <button onClick={() => setTempPassword(null)} className="ml-auto text-zinc-500 hover:text-zinc-300"><X size={14} /></button>
+            </div>
+          )}
         </div>
 
         {/* Class Enrollments */}
         <div className="mb-6 rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
           <h3 className="mb-4 text-sm font-semibold text-white">클래스 등록 ({user.enrollments.length})</h3>
           <div className="mb-4 flex gap-3">
-            <input type="text" value={addClassId} onChange={(e) => setAddClassId(e.target.value)} placeholder="클래스 ID" className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none" />
+            <select value={addClassId} onChange={(e) => setAddClassId(e.target.value)} className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
+              <option value="">클래스 선택...</option>
+              {allClasses.filter(c => !user.enrollments.some(e => e.class.id === c.id)).map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
             <select value={addClassRole} onChange={(e) => setAddClassRole(e.target.value)} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
               <option value="STUDENT">수강생</option>
               <option value="TA">TA</option>
@@ -225,7 +265,7 @@ export default function UserDetailPage() {
                     {e.role}
                   </span>
                 </div>
-                <button onClick={() => setRemoveEnrollmentId(e.id)} className="rounded p-1 text-zinc-500 hover:text-red-400">
+                <button onClick={() => setRemoveEnrollmentId(e.class.id)} className="rounded p-1 text-zinc-500 hover:text-red-400">
                   <X size={14} />
                 </button>
               </div>
