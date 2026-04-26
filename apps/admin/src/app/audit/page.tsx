@@ -36,7 +36,7 @@ const ACTION_TYPES = [
 const ACTION_ICONS: Record<string, string> = {
   'LOGIN': '🔑', 'LOGOUT': '🚪', 'ADMIN_LOGIN': '🛡️',
   'USER_CREATE': '👤', 'USER_UPDATE': '✏️', 'USER_DELETE': '🗑️',
-  'CLASS_CREATE': '📚', 'CLASS_UPDATE': '📝', 'CLASS_DELETE': '🗑️',
+  'CREATE_CLASS': '📚', 'CLASS_CREATE': '📚', 'CLASS_UPDATE': '📝', 'CLASS_DELETE': '🗑️',
   'MEMBER_ADD': '➕', 'MEMBER_REMOVE': '➖', 'MEMBER_ROLE_CHANGE': '🔄',
   'CHANNEL_CREATE': '💬', 'CHANNEL_DELETE': '🗑️',
   'SETTING_UPDATE': '⚙️', 'RECORDING_START': '🔴', 'RECORDING_STOP': '⏹️',
@@ -53,7 +53,7 @@ const ACTION_ICONS: Record<string, string> = {
 const ACTION_LABELS: Record<string, string> = {
   'LOGIN': '로그인', 'LOGOUT': '로그아웃', 'ADMIN_LOGIN': '관리자 로그인',
   'USER_CREATE': '유저 생성', 'USER_UPDATE': '유저 수정', 'USER_DELETE': '유저 삭제',
-  'CLASS_CREATE': '클래스 생성', 'CLASS_UPDATE': '클래스 수정', 'CLASS_DELETE': '클래스 삭제',
+  'CREATE_CLASS': '클래스 생성', 'CLASS_CREATE': '클래스 생성', 'CLASS_UPDATE': '클래스 수정', 'CLASS_DELETE': '클래스 삭제',
   'MEMBER_ADD': '멤버 추가', 'MEMBER_REMOVE': '멤버 제거', 'MEMBER_ROLE_CHANGE': '역할 변경',
   'CHANNEL_CREATE': '채널 생성', 'CHANNEL_DELETE': '채널 삭제',
   'SETTING_UPDATE': '설정 변경', 'RECORDING_START': '녹화 시작', 'RECORDING_STOP': '녹화 중지',
