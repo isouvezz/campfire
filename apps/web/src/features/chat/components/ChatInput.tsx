@@ -417,7 +417,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       )}
 
-      <div className="rounded-lg bg-[#383a40]">
+      <div className="rounded-lg bg-[#40444b]">
         <div className="flex items-center gap-2 px-4 py-2.5">
           <button
             type="button"
@@ -470,7 +470,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           <button
             type="submit"
             disabled={(isEmpty && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
-            className="rounded-md p-1.5 text-zinc-400 hover:text-green-400 disabled:cursor-not-allowed disabled:opacity-30 shrink-0 transition-colors"
+            className={`rounded-md p-1.5 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || files.filter((f) => f.result).length > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
             aria-label="전송"
           >
             <Send size={20} />

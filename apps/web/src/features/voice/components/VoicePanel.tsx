@@ -76,7 +76,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
           </button>
           <button
             onClick={onLeave}
-            className="rounded bg-red-600 p-1 text-white hover:bg-red-500"
+            className="rounded bg-red-600 p-1 text-white hover:bg-red-500 hover:scale-110 transition-all"
             title="퇴장"
           >
             <PhoneOff size={14} />

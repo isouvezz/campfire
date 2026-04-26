@@ -146,7 +146,7 @@ export const Sidebar = memo(function Sidebar({
                   className={`w-full rounded px-2 py-1.5 text-left text-[13px] transition-colors ${
                     selectedClassId === cls.classId
                       ? 'bg-zinc-700/60 text-white'
-                      : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
+                      : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
                   }`}
                 >
                   {cls.className}
@@ -252,7 +252,7 @@ export const Sidebar = memo(function Sidebar({
                         className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
                             ? 'bg-green-900/30 text-green-400'
-                            : 'text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-300'
+                            : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
                         }`}
                       >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
@@ -484,7 +484,7 @@ function UserPanel() {
     <div ref={panelRef} className="border-t border-[#202225] bg-[#232428] p-3">
       <button
         onClick={handleTogglePopup}
-        className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-zinc-800/60"
+        className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-[#35373c]"
       >
         <AvatarWithStatus userId={userId} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
         <div className="flex-1 min-w-0 text-left">

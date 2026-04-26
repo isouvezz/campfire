@@ -560,9 +560,9 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
             <div key={msg.id}>
               {showNewLine && (
                 <div className="my-2 flex items-center gap-2">
-                  <div className="flex-1 border-t border-red-500/50" />
-                  <span className="text-[10px] font-bold text-red-400">NEW</span>
-                  <div className="flex-1 border-t border-red-500/50" />
+                  <div className="flex-1 border-t border-orange-500/60" />
+                  <span className="text-[10px] font-bold text-orange-400">NEW</span>
+                  <div className="flex-1 border-t border-orange-500/60" />
                 </div>
               )}
             <MessageItem
