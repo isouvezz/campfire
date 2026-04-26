@@ -7,13 +7,9 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Video, Download, Trash2 } from 'lucide-react';
 
 interface Recording {
-  id: string;
-  fileName: string;
-  className: string;
-  classId: string;
-  fileSize: number;
-  createdAt: string;
-  url: string;
+  key: string;
+  size: number;
+  lastModified: string;
 }
 
 interface ClassOption {
@@ -42,7 +38,7 @@ export default function RecordingsPage() {
       const res = await fetch(`/admin/api/v1/admin/recordings${params}`);
       if (res.ok) {
         const json = await res.json();
-        setRecordings(json.data ?? []);
+        setRecordings(json.data?.recordings ?? json.data ?? []);
       }
     } catch { /* ignore */ }
     setIsLoading(false);
@@ -63,23 +59,22 @@ export default function RecordingsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    await fetch(`/admin/api/v1/admin/recordings/${deleteTarget.id}`, { method: 'DELETE' });
+    await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(deleteTarget.key)}`, { method: 'DELETE' });
     setDeleteTarget(null);
     await loadRecordings();
   };
 
   const columns: Column<Recording>[] = [
-    { key: 'fileName', label: '파일명', render: (r) => <span className="font-medium text-white">{r.fileName}</span> },
-    { key: 'className', label: '클래스', render: (r) => <span className="text-zinc-400">{r.className}</span> },
-    { key: 'fileSize', label: '크기', render: (r) => formatFileSize(r.fileSize) },
-    { key: 'createdAt', label: '날짜', render: (r) => new Date(r.createdAt).toLocaleDateString('ko-KR') },
+    { key: 'key', label: '파일명', render: (r) => <span className="font-medium text-white">{r.key.split('/').pop()}</span> },
+    { key: 'size', label: '크기', render: (r) => formatFileSize(r.size) },
+    { key: 'lastModified', label: '날짜', render: (r) => new Date(r.lastModified).toLocaleDateString('ko-KR') },
     {
       key: 'actions', label: '',
       render: (r) => (
         <div className="flex items-center gap-1">
-          <a href={r.url} target="_blank" rel="noopener noreferrer" className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
+          <button onClick={() => window.open(`/admin/api/v1/admin/recordings/${encodeURIComponent(r.key)}/download`)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
             <Download size={14} />
-          </a>
+          </button>
           <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
             <Trash2 size={14} />
           </button>
@@ -121,7 +116,7 @@ export default function RecordingsPage() {
         <ConfirmDialog
           isOpen={!!deleteTarget}
           title="녹화 삭제"
-          message={`'${deleteTarget?.fileName}' 파일을 삭제하시겠습니까?`}
+          message={`'${deleteTarget?.key.split('/').pop()}' 파일을 삭제하시겠습니까?`}
           confirmText="삭제"
           danger
           onConfirm={handleDelete}
