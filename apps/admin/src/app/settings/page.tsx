@@ -23,41 +23,41 @@ interface SettingSection {
 const SECTIONS: SettingSection[] = [
   {
     id: 'file',
-    icon: '\uD83D\uDCC1',
-    title: '\uD30C\uC77C \uC124\uC815',
+    icon: '📁',
+    title: '파일 설정',
     settings: [
-      { key: 'site.maxUploadSize', label: '\uCD5C\uB300 \uC5C5\uB85C\uB4DC \uD06C\uAE30 (MB)', description: '\uD30C\uC77C \uC5C5\uB85C\uB4DC \uC2DC \uD5C8\uC6A9\uB418\uB294 \uCD5C\uB300 \uC6A9\uB7C9\uC744 MB \uB2E8\uC704\uB85C \uC124\uC815\uD569\uB2C8\uB2E4.', type: 'number' },
-      { key: 'site.allowedFileTypes', label: '\uD5C8\uC6A9 \uD30C\uC77C \uD0C0\uC785', description: '\uC5C5\uB85C\uB4DC \uAC00\uB2A5\uD55C \uD30C\uC77C \uD655\uC7A5\uC790 \uBAA9\uB85D (ex: jpg,png,pdf,mp4)', type: 'text' },
+      { key: 'site.maxUploadSize', label: '최대 업로드 크기 (MB)', description: '파일 업로드 시 허용되는 최대 용량을 MB 단위로 설정합니다.', type: 'number' },
+      { key: 'site.allowedFileTypes', label: '허용 파일 타입', description: '업로드 가능한 파일 확장자 목록 (ex: jpg,png,pdf,mp4)', type: 'text' },
     ],
   },
   {
     id: 'class',
-    icon: '\uD83D\uDC65',
-    title: '\uD074\uB798\uC2A4 \uC124\uC815',
+    icon: '👥',
+    title: '클래스 설정',
     settings: [
-      { key: 'livekit.maxParticipants', label: '\uCD5C\uB300 \uD654\uC0C1 \uCC38\uAC00\uC790', description: '\uD654\uC0C1 \uCC44\uB110\uC5D0 \uB3D9\uC2DC \uCC38\uC5EC \uAC00\uB2A5\uD55C \uCD5C\uB300 \uC778\uC6D0\uC785\uB2C8\uB2E4.', type: 'number' },
-      { key: 'site.maxMessageLength', label: '\uCD5C\uB300 \uBA54\uC2DC\uC9C0 \uAE38\uC774', description: '\uCC44\uD305 \uBA54\uC2DC\uC9C0 \uD55C \uAC74\uC758 \uCD5C\uB300 \uBB38\uC790 \uC218\uC785\uB2C8\uB2E4.', type: 'number' },
+      { key: 'livekit.maxParticipants', label: '최대 화상 참가자', description: '화상 채널에 동시 참여 가능한 최대 인원입니다.', type: 'number' },
+      { key: 'site.maxMessageLength', label: '최대 메시지 길이', description: '채팅 메시지 한 건의 최대 문자 수입니다.', type: 'number' },
     ],
   },
   {
     id: 'recording',
-    icon: '\uD83C\uDFA5',
-    title: '\uB179\uD654 \uC124\uC815',
+    icon: '🎥',
+    title: '녹화 설정',
     settings: [
-      { key: 'recording.enabled', label: '\uB179\uD654 \uAE30\uB2A5', description: '\uD654\uC0C1 \uCC44\uB110 \uB179\uD654 \uAE30\uB2A5\uC744 \uD65C\uC131\uD654\uD569\uB2C8\uB2E4.', type: 'boolean' },
-      { key: 'recording.autoDelete', label: '\uB179\uD654 \uC790\uB3D9 \uC0AD\uC81C (\uC77C)', description: '\uB179\uD654 \uD30C\uC77C\uC744 \uC790\uB3D9\uC73C\uB85C \uC0AD\uC81C\uD558\uB294 \uAE30\uAC04 (\uC77C \uB2E8\uC704). 0\uC774\uBA74 \uC790\uB3D9 \uC0AD\uC81C\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.', type: 'number' },
+      { key: 'recording.enabled', label: '녹화 기능', description: '화상 채널 녹화 기능을 활성화합니다.', type: 'boolean' },
+      { key: 'recording.autoDelete', label: '녹화 자동 삭제 (일)', description: '녹화 파일을 자동으로 삭제하는 기간 (일 단위). 0이면 자동 삭제하지 않습니다.', type: 'number' },
     ],
   },
   {
     id: 'system',
-    icon: '\u2699\uFE0F',
-    title: '\uC2DC\uC2A4\uD15C',
+    icon: '⚙️',
+    title: '시스템',
     settings: [
-      { key: 'site.name', label: '\uC0AC\uC774\uD2B8 \uC774\uB984', description: '\uD50C\uB7AB\uD3FC\uC5D0 \uD45C\uC2DC\uB418\uB294 \uC774\uB984\uC785\uB2C8\uB2E4.', type: 'text' },
-      { key: 'auth.sessionTimeout', label: '\uC138\uC158 \uD0C0\uC784\uC544\uC6C3 (\uBD84)', description: '\uBE44\uD65C\uB3D9 \uC2DC \uC790\uB3D9 \uB85C\uADF8\uC544\uC6C3\uB418\uB294 \uC2DC\uAC04 (\uBD84 \uB2E8\uC704)\uC785\uB2C8\uB2E4.', type: 'number' },
-      { key: 'auth.maxLoginAttempts', label: '\uCD5C\uB300 \uB85C\uADF8\uC778 \uC2DC\uB3C4', description: '\uACC4\uC815 \uC7A0\uAE08 \uC804 \uD5C8\uC6A9\uB418\uB294 \uB85C\uADF8\uC778 \uC2DC\uB3C4 \uD69F\uC218\uC785\uB2C8\uB2E4.', type: 'number' },
-      { key: 'notification.emailEnabled', label: '\uC774\uBA54\uC77C \uC54C\uB9BC', description: '\uC774\uBA54\uC77C \uC54C\uB9BC \uBC1C\uC1A1 \uAE30\uB2A5\uC744 \uD65C\uC131\uD654\uD569\uB2C8\uB2E4.', type: 'boolean' },
-      { key: 'maintenance.mode', label: '\uC720\uC9C0\uBCF4\uC218 \uBAA8\uB4DC', description: '\uD65C\uC131\uD654 \uC2DC \uAD00\uB9AC\uC790 \uC678 \uC811\uADFC\uC774 \uCC28\uB2E8\uB429\uB2C8\uB2E4.', type: 'boolean' },
+      { key: 'site.name', label: '사이트 이름', description: '플랫폼에 표시되는 이름입니다.', type: 'text' },
+      { key: 'auth.sessionTimeout', label: '세션 타임아웃 (분)', description: '비활동 시 자동 로그아웃되는 시간 (분 단위)입니다.', type: 'number' },
+      { key: 'auth.maxLoginAttempts', label: '최대 로그인 시도', description: '계정 잠금 전 허용되는 로그인 시도 횟수입니다.', type: 'number' },
+      { key: 'notification.emailEnabled', label: '이메일 알림', description: '이메일 알림 발송 기능을 활성화합니다.', type: 'boolean' },
+      { key: 'maintenance.mode', label: '유지보수 모드', description: '활성화 시 관리자 외 접근이 차단됩니다.', type: 'boolean' },
     ],
   },
 ];
@@ -152,12 +152,12 @@ export default function SettingsPage() {
         body: JSON.stringify({ settings: entries }),
       });
       if (res.ok) {
-        toast(`${section.title} \uC800\uC7A5\uB418\uC5C8\uC2B5\uB2C8\uB2E4`, 'success');
+        toast(`${section.title} 저장되었습니다`, 'success');
       } else {
-        toast('\uC800\uC7A5\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4', 'error');
+        toast('저장에 실패했습니다', 'error');
       }
     } catch {
-      toast('\uC800\uC7A5\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4', 'error');
+      toast('저장에 실패했습니다', 'error');
     }
     setSavingSection(null);
   };
@@ -181,7 +181,7 @@ export default function SettingsPage() {
               onChange={(v) => updateSetting(def.key, v ? 'true' : 'false')}
             />
             <span className="text-xs text-zinc-500">
-              {isBoolTrue(def.key) ? '\uD65C\uC131' : '\uBE44\uD65C\uC131'}
+              {isBoolTrue(def.key) ? '활성' : '비활성'}
             </span>
           </div>
         );
@@ -212,12 +212,12 @@ export default function SettingsPage() {
         <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '시스템 설정' }]} />
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-white">\uC2DC\uC2A4\uD15C \uC124\uC815</h1>
-            <p className="mt-1 text-sm text-zinc-500">\uD50C\uB7AB\uD3FC \uC804\uC5ED \uC124\uC815 \uAD00\uB9AC</p>
+            <h1 className="text-2xl font-bold text-white">시스템 설정</h1>
+            <p className="mt-1 text-sm text-zinc-500">플랫폼 전역 설정 관리</p>
           </div>
           <button onClick={loadSettings} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white">
             <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
-            \uC0C8\uB85C\uACE0\uCE68
+            새로고침
           </button>
         </div>
 
@@ -271,7 +271,7 @@ export default function SettingsPage() {
                     className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-orange-500 disabled:opacity-40"
                   >
                     <Save size={13} />
-                    {savingSection === section.id ? '\uC800\uC7A5 \uC911...' : '\uC800\uC7A5'}
+                    {savingSection === section.id ? '저장 중...' : '저장'}
                   </button>
                 </div>
               </div>

@@ -34,22 +34,22 @@ const ACTION_TYPES = [
 ] as const;
 
 const ACTION_ICONS: Record<string, string> = {
-  LOGIN: '\uD83D\uDD11',
-  LOGOUT: '\uD83D\uDEAA',
-  ADMIN_LOGIN: '\uD83D\uDEE1\uFE0F',
-  USER_CREATE: '\uD83D\uDC64',
-  USER_UPDATE: '\u270F\uFE0F',
-  USER_DELETE: '\uD83D\uDDD1\uFE0F',
-  CLASS_CREATE: '\uD83D\uDCDA',
-  CLASS_UPDATE: '\uD83D\uDCDD',
-  CLASS_DELETE: '\uD83D\uDDD1\uFE0F',
-  MEMBER_ADD: '\u2795',
-  MEMBER_REMOVE: '\u2796',
-  CHANNEL_CREATE: '\uD83D\uDCAC',
-  CHANNEL_DELETE: '\uD83D\uDDD1\uFE0F',
-  SETTING_UPDATE: '\u2699\uFE0F',
-  RECORDING_START: '\uD83D\uDD34',
-  RECORDING_STOP: '\u23F9\uFE0F',
+  LOGIN: '🔑',
+  LOGOUT: '🚪',
+  ADMIN_LOGIN: '🛡️',
+  USER_CREATE: '👤',
+  USER_UPDATE: '✏️',
+  USER_DELETE: '🗑️',
+  CLASS_CREATE: '📚',
+  CLASS_UPDATE: '📝',
+  CLASS_DELETE: '🗑️',
+  MEMBER_ADD: '➕',
+  MEMBER_REMOVE: '➖',
+  CHANNEL_CREATE: '💬',
+  CHANNEL_DELETE: '🗑️',
+  SETTING_UPDATE: '⚙️',
+  RECORDING_START: '🔴',
+  RECORDING_STOP: '⏹️',
 };
 
 function getActionColor(action: string): { bg: string; text: string } {
@@ -74,9 +74,9 @@ function formatDate(dateStr: string): string {
   const day = d.getDate();
   const hours = d.getHours();
   const minutes = d.getMinutes().toString().padStart(2, '0');
-  const ampm = hours < 12 ? '\uC624\uC804' : '\uC624\uD6C4';
+  const ampm = hours < 12 ? '오전' : '오후';
   const displayHour = hours % 12 || 12;
-  return `${month}\uC6D4 ${day}\uC77C ${ampm} ${displayHour}:${minutes}`;
+  return `${month}월 ${day}일 ${ampm} ${displayHour}:${minutes}`;
 }
 
 function DetailsCell({ details }: { details: Record<string, unknown> | null }) {
@@ -96,7 +96,7 @@ function DetailsCell({ details }: { details: Record<string, unknown> | null }) {
         className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
       >
         {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <span>{expanded ? '\uC811\uAE30' : '\uC790\uC138\uD788'}</span>
+        <span>{expanded ? '접기' : '자세히'}</span>
       </button>
       {expanded ? (
         <div className="mt-2 space-y-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-2.5">
@@ -146,7 +146,7 @@ export default function AuditPage() {
 
   const columns: Column<AuditLogItem>[] = [
     {
-      key: 'createdAt', label: '\uC2DC\uAC04',
+      key: 'createdAt', label: '시간',
       render: (r) => (
         <span className="whitespace-nowrap text-zinc-400 text-xs">
           {formatDate(r.createdAt)}
@@ -154,20 +154,20 @@ export default function AuditPage() {
       ),
     },
     {
-      key: 'user', label: '\uC0AC\uC6A9\uC790',
+      key: 'user', label: '사용자',
       render: (r) => r.user ? (
         <div>
           <span className="text-white">{r.user.name}</span>
           <span className="ml-1.5 text-xs text-zinc-600">{r.user.email}</span>
         </div>
       ) : (
-        <span className="text-zinc-600">\uC2DC\uC2A4\uD15C</span>
+        <span className="text-zinc-600">시스템</span>
       ),
     },
     {
-      key: 'action', label: '\uC561\uC158',
+      key: 'action', label: '액션',
       render: (r) => {
-        const icon = ACTION_ICONS[r.action] ?? '\uD83D\uDD39';
+        const icon = ACTION_ICONS[r.action] ?? '🔹';
         const color = getActionColor(r.action);
         return (
           <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${color.bg} ${color.text}`}>
@@ -178,11 +178,11 @@ export default function AuditPage() {
       },
     },
     {
-      key: 'target', label: '\uB300\uC0C1',
+      key: 'target', label: '대상',
       render: (r) => <span className="text-zinc-400">{r.target ?? '-'}</span>,
     },
     {
-      key: 'details', label: '\uC0C1\uC138', sortable: false,
+      key: 'details', label: '상세', sortable: false,
       render: (r) => <DetailsCell details={r.details} />,
     },
   ];
@@ -193,8 +193,8 @@ export default function AuditPage() {
       <main className="flex-1 p-8">
         <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '감사 로그' }]} />
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">\uAC10\uC0AC \uB85C\uADF8</h1>
-          <p className="mt-1 text-sm text-zinc-500">\uC2DC\uC2A4\uD15C \uD65C\uB3D9 \uAE30\uB85D \uC870\uD68C</p>
+          <h1 className="text-2xl font-bold text-white">감사 로그</h1>
+          <p className="mt-1 text-sm text-zinc-500">시스템 활동 기록 조회</p>
         </div>
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -204,12 +204,12 @@ export default function AuditPage() {
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
             {ACTION_TYPES.map((a) => (
-              <option key={a} value={a}>{a === 'all' ? '\uC804\uCCB4 \uC561\uC158' : a}</option>
+              <option key={a} value={a}>{a === 'all' ? '전체 액션' : a}</option>
             ))}
           </select>
 
           <div className="w-56">
-            <SearchInput value={userSearch} onChange={setUserSearch} placeholder="\uC0AC\uC6A9\uC790 \uAC80\uC0C9..." />
+            <SearchInput value={userSearch} onChange={setUserSearch} placeholder="사용자 검색..." />
           </div>
 
           <div className="flex items-center gap-2">
@@ -233,8 +233,8 @@ export default function AuditPage() {
           columns={columns}
           data={logs}
           isLoading={isLoading}
-          emptyMessage="\uAC10\uC0AC \uB85C\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4"
-          emptyDescription="\uC120\uD0DD\uD55C \uD544\uD130 \uC870\uAC74\uC5D0 \uD574\uB2F9\uD558\uB294 \uB85C\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4"
+          emptyMessage="감사 로그가 없습니다"
+          emptyDescription="선택한 필터 조건에 해당하는 로그가 없습니다"
           emptyIcon={FileText}
         />
       </main>

@@ -154,7 +154,7 @@ export default function RecordingsPage() {
 
   const columns: Column<Recording>[] = [
     {
-      key: 'key', label: '\uD30C\uC77C\uBA85',
+      key: 'key', label: '파일명',
       render: (r) => {
         const parsed = parseRecordingKey(r.key, classMap);
         const isVideo = r.key.endsWith('.mp4') || r.key.endsWith('.webm');
@@ -186,25 +186,25 @@ export default function RecordingsPage() {
       },
     },
     {
-      key: 'duration', label: '\uC7AC\uC0DD\uC2DC\uAC04',
+      key: 'duration', label: '재생시간',
       render: (r) => (
         <span className="text-zinc-400 text-sm">
-          {r.duration != null ? formatDuration(r.duration) : '\u2014'}
+          {r.duration != null ? formatDuration(r.duration) : '—'}
         </span>
       ),
     },
-    { key: 'size', label: '\uD06C\uAE30', render: (r) => <span className="text-zinc-400">{formatFileSize(r.size)}</span> },
+    { key: 'size', label: '크기', render: (r) => <span className="text-zinc-400">{formatFileSize(r.size)}</span> },
     {
-      key: 'lastModified', label: '\uB0A0\uC9DC',
+      key: 'lastModified', label: '날짜',
       render: (r) => {
         const d = new Date(r.lastModified);
         const month = d.getMonth() + 1;
         const day = d.getDate();
         const hours = d.getHours();
         const minutes = d.getMinutes().toString().padStart(2, '0');
-        const ampm = hours < 12 ? '\uC624\uC804' : '\uC624\uD6C4';
+        const ampm = hours < 12 ? '오전' : '오후';
         const displayHour = hours % 12 || 12;
-        return <span className="whitespace-nowrap text-xs text-zinc-500">{month}\uC6D4 {day}\uC77C {ampm} {displayHour}:{minutes}</span>;
+        return <span className="whitespace-nowrap text-xs text-zinc-500">{month}월 {day}일 {ampm} {displayHour}:{minutes}</span>;
       },
     },
     {
@@ -212,14 +212,14 @@ export default function RecordingsPage() {
       render: (r) => (
         <div className="flex items-center gap-1">
           {r.key.endsWith('.mp4') && (
-            <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="\uC7AC\uC0DD">
+            <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="재생">
               <Play size={14} />
             </button>
           )}
-          <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="\uB2E4\uC6B4\uB85C\uB4DC">
+          <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
             <Download size={14} />
           </button>
-          <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="\uC0AD\uC81C">
+          <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
             <Trash2 size={14} />
           </button>
         </div>
@@ -231,10 +231,10 @@ export default function RecordingsPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="recordings" />
       <main className="flex-1 p-8">
-        <Breadcrumb items={[{ label: '\uB300\uC2DC\uBCF4\uB4DC', href: '/' }, { label: '\uB179\uD654 \uAD00\uB9AC' }]} />
+        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '녹화 관리' }]} />
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">\uB179\uD654 \uAD00\uB9AC</h1>
-          <p className="mt-1 text-sm text-zinc-500">\uB179\uD654 \uD30C\uC77C \uC870\uD68C \uBC0F \uAD00\uB9AC</p>
+          <h1 className="text-2xl font-bold text-white">녹화 관리</h1>
+          <p className="mt-1 text-sm text-zinc-500">녹화 파일 조회 및 관리</p>
         </div>
 
         <div className="mb-4">
@@ -243,7 +243,7 @@ export default function RecordingsPage() {
             onChange={(e) => setClassFilter(e.target.value)}
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
-            <option value="all">\uC804\uCCB4 \uD074\uB798\uC2A4</option>
+            <option value="all">전체 클래스</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -254,16 +254,16 @@ export default function RecordingsPage() {
           columns={columns}
           data={recordings}
           isLoading={isLoading}
-          emptyMessage="\uB179\uD654 \uD30C\uC77C\uC774 \uC5C6\uC2B5\uB2C8\uB2E4"
-          emptyDescription="\uC120\uD0DD\uD55C \uD074\uB798\uC2A4\uC5D0 \uB179\uD654 \uD30C\uC77C\uC774 \uC544\uC9C1 \uC5C6\uC2B5\uB2C8\uB2E4"
+          emptyMessage="녹화 파일이 없습니다"
+          emptyDescription="선택한 클래스에 녹화 파일이 아직 없습니다"
           emptyIcon={Video}
         />
 
         <ConfirmDialog
           isOpen={!!deleteTarget}
-          title="\uB179\uD654 \uC0AD\uC81C"
-          message={`'${deleteTarget?.key.split('/').pop()}' \uD30C\uC77C\uC744 \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`}
-          confirmText="\uC0AD\uC81C"
+          title="녹화 삭제"
+          message={`'${deleteTarget?.key.split('/').pop()}' 파일을 삭제하시겠습니까?`}
+          confirmText="삭제"
           danger
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
@@ -282,7 +282,7 @@ export default function RecordingsPage() {
                       download
                       onClick={(e) => e.stopPropagation()}
                       className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
-                      title="\uB2E4\uC6B4\uB85C\uB4DC"
+                      title="다운로드"
                     >
                       <Download size={18} />
                     </a>
@@ -303,7 +303,7 @@ export default function RecordingsPage() {
                       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
                       <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
                     </svg>
-                    \uC601\uC0C1 \uB85C\uB529 \uC911...
+                    영상 로딩 중...
                   </div>
                 </div>
               ) : previewUrl ? (
