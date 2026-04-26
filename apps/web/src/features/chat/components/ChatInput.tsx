@@ -506,15 +506,19 @@ function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetch_() {
-      const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(query)}&classId=${classId}`);
-      if (res.ok) {
-        const json = await res.json() as { data: { id: string; name: string; role: string }[] };
-        setUsers(json.data);
-        setSelectedIndex(0);
-      }
+      try {
+        const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(query)}&classId=${classId}`, { signal: controller.signal });
+        if (res.ok) {
+          const json = await res.json() as { data: { id: string; name: string; role: string }[] };
+          setUsers(json.data);
+          setSelectedIndex(0);
+        }
+      } catch { /* aborted */ }
     }
     fetch_();
+    return () => controller.abort();
   }, [query, classId]);
 
   useEffect(() => {
