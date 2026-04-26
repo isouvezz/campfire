@@ -35,7 +35,7 @@ export default function ClassesPage() {
   const loadClasses = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/v1/admin/classes');
+      const res = await fetch('/admin/api/v1/admin/classes');
       if (res.ok) {
         const json = await res.json();
         setClasses(json.data ?? []);
@@ -57,7 +57,7 @@ export default function ClassesPage() {
     if (!createName.trim()) return;
     setCreating(true);
     try {
-      const res = await fetch('/api/v1/admin/classes', {
+      const res = await fetch('/admin/api/v1/admin/classes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: createName.trim(), description: createDesc.trim() || null }),
@@ -74,7 +74,7 @@ export default function ClassesPage() {
 
   const handleArchiveToggle = async (cls: ClassItem) => {
     try {
-      await fetch(`/api/v1/admin/classes/${cls.id}`, {
+      await fetch(`/admin/api/v1/admin/classes/${cls.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isArchived: !cls.isArchived }),
@@ -86,7 +86,7 @@ export default function ClassesPage() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await fetch(`/api/v1/admin/classes/${deleteTarget.id}`, { method: 'DELETE' });
+      await fetch(`/admin/api/v1/admin/classes/${deleteTarget.id}`, { method: 'DELETE' });
       setDeleteTarget(null);
       await loadClasses();
     } catch { /* ignore */ }

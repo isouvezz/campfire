@@ -42,7 +42,7 @@ export default function AdminDashboard() {
   const loadStats = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/v1/admin/stats');
+      const res = await fetch('/admin/api/v1/admin/stats');
       if (res.ok) setStats((await res.json()).data);
     } catch { /* ignore */ }
     setIsLoading(false);

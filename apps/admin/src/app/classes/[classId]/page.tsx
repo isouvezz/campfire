@@ -78,7 +78,7 @@ export default function ClassDetailPage() {
   const loadClass = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/v1/admin/classes/${classId}`);
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}`);
       if (res.ok) {
         const json = await res.json();
         const data = json.data;
@@ -95,7 +95,7 @@ export default function ClassDetailPage() {
   const loadAttendance = useCallback(async () => {
     setLoadingAttendance(true);
     try {
-      const res = await fetch(`/api/v1/admin/classes/${classId}/attendance`);
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}/attendance`);
       if (res.ok) {
         const json = await res.json();
         setAttendance(json.data ?? []);
@@ -106,7 +106,7 @@ export default function ClassDetailPage() {
 
   const loadActivity = useCallback(async () => {
     try {
-      const res = await fetch(`/api/v1/admin/classes/${classId}/activity`);
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}/activity`);
       if (res.ok) {
         const json = await res.json();
         setActivityStats(json.data ?? null);
@@ -122,7 +122,7 @@ export default function ClassDetailPage() {
   const handleSaveInfo = async () => {
     setSaving(true);
     try {
-      await fetch(`/api/v1/admin/classes/${classId}`, {
+      await fetch(`/admin/api/v1/admin/classes/${classId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: editName.trim(), description: editDesc.trim() || null }),
@@ -134,7 +134,7 @@ export default function ClassDetailPage() {
 
   const handleArchive = async () => {
     if (!cls) return;
-    await fetch(`/api/v1/admin/classes/${classId}`, {
+    await fetch(`/admin/api/v1/admin/classes/${classId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isArchived: !cls.isArchived }),
@@ -143,7 +143,7 @@ export default function ClassDetailPage() {
   };
 
   const handleDeleteClass = async () => {
-    await fetch(`/api/v1/admin/classes/${classId}`, { method: 'DELETE' });
+    await fetch(`/admin/api/v1/admin/classes/${classId}`, { method: 'DELETE' });
     router.push('/classes');
   };
 
@@ -151,7 +151,7 @@ export default function ClassDetailPage() {
     if (!newChannelName.trim()) return;
     setCreatingChannel(true);
     try {
-      await fetch(`/api/v1/admin/classes/${classId}/channels`, {
+      await fetch(`/admin/api/v1/admin/classes/${classId}/channels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newChannelName.trim(), type: newChannelType }),
@@ -164,7 +164,7 @@ export default function ClassDetailPage() {
 
   const handleDeleteChannel = async () => {
     if (!deleteChannelId) return;
-    await fetch(`/api/v1/admin/classes/${classId}/channels/${deleteChannelId}`, { method: 'DELETE' });
+    await fetch(`/admin/api/v1/admin/classes/${classId}/channels/${deleteChannelId}`, { method: 'DELETE' });
     setDeleteChannelId(null);
     await loadClass();
   };
@@ -173,7 +173,7 @@ export default function ClassDetailPage() {
     if (!addEmail.trim()) return;
     setAddingMember(true);
     try {
-      await fetch(`/api/v1/admin/classes/${classId}/members`, {
+      await fetch(`/admin/api/v1/admin/classes/${classId}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: addEmail.trim(), role: addRole }),
@@ -186,13 +186,13 @@ export default function ClassDetailPage() {
 
   const handleRemoveMember = async () => {
     if (!removeMemberId) return;
-    await fetch(`/api/v1/admin/classes/${classId}/members/${removeMemberId}`, { method: 'DELETE' });
+    await fetch(`/admin/api/v1/admin/classes/${classId}/members/${removeMemberId}`, { method: 'DELETE' });
     setRemoveMemberId(null);
     await loadClass();
   };
 
   const handleRoleChange = async (enrollmentId: string, newRole: string) => {
-    await fetch(`/api/v1/admin/classes/${classId}/members/${enrollmentId}`, {
+    await fetch(`/admin/api/v1/admin/classes/${classId}/members/${enrollmentId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: newRole }),

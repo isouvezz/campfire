@@ -58,7 +58,7 @@ export default function UserDetailPage() {
   const loadUser = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/v1/admin/users/${userId}`);
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}`);
       if (res.ok) {
         const json = await res.json();
         const data = json.data;
@@ -73,7 +73,7 @@ export default function UserDetailPage() {
 
   const loadActivity = useCallback(async () => {
     try {
-      const res = await fetch(`/api/v1/admin/users/${userId}/activity`);
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}/activity`);
       if (res.ok) {
         const json = await res.json();
         setActivity(json.data ?? null);
@@ -86,7 +86,7 @@ export default function UserDetailPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await fetch(`/api/v1/admin/users/${userId}`, {
+      await fetch(`/admin/api/v1/admin/users/${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: editName.trim(), email: editEmail.trim(), globalRole: editRole }),
@@ -97,7 +97,7 @@ export default function UserDetailPage() {
   };
 
   const handleResetPassword = async () => {
-    await fetch(`/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
+    await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
     setShowResetPw(false);
   };
 
@@ -105,7 +105,7 @@ export default function UserDetailPage() {
     if (!addClassId.trim()) return;
     setAddingClass(true);
     try {
-      await fetch(`/api/v1/admin/users/${userId}/enrollments`, {
+      await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ classId: addClassId.trim(), role: addClassRole }),
@@ -118,7 +118,7 @@ export default function UserDetailPage() {
 
   const handleRemoveEnrollment = async () => {
     if (!removeEnrollmentId) return;
-    await fetch(`/api/v1/admin/users/${userId}/enrollments/${removeEnrollmentId}`, { method: 'DELETE' });
+    await fetch(`/admin/api/v1/admin/users/${userId}/enrollments/${removeEnrollmentId}`, { method: 'DELETE' });
     setRemoveEnrollmentId(null);
     await loadUser();
   };

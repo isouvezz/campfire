@@ -23,7 +23,7 @@ export default function BroadcastPage() {
 
   const loadClasses = useCallback(async () => {
     try {
-      const res = await fetch('/api/v1/admin/classes');
+      const res = await fetch('/admin/api/v1/admin/classes');
       if (res.ok) {
         const json = await res.json();
         setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
@@ -52,7 +52,7 @@ export default function BroadcastPage() {
     setSending(true);
     setSent(false);
     try {
-      const res = await fetch('/api/v1/admin/broadcast', {
+      const res = await fetch('/admin/api/v1/admin/broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

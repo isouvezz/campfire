@@ -31,7 +31,7 @@ export default function SettingsPage() {
   const loadSettings = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/v1/admin/settings');
+      const res = await fetch('/admin/api/v1/admin/settings');
       if (res.ok) {
         const json = await res.json();
         const data = json.data ?? {};
@@ -61,7 +61,7 @@ export default function SettingsPage() {
         key: d.key,
         value: settings[d.key] ?? '',
       }));
-      const res = await fetch('/api/v1/admin/settings', {
+      const res = await fetch('/admin/api/v1/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ settings: entries }),
