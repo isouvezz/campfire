@@ -217,7 +217,7 @@ export default function UsersPage() {
               <Download size={14} /> CSV 내보내기
             </button>
             <button onClick={() => setShowCSVModal(true)} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white">
-              <Upload size={14} /> CSV ��져오기
+              <Upload size={14} /> CSV 가져오기
             </button>
             <button
               onClick={() => setShowCreateModal(true)}
