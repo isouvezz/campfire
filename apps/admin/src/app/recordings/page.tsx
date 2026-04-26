@@ -67,21 +67,31 @@ export default function RecordingsPage() {
     await loadRecordings();
   };
 
+  const getDownloadUrl = async (key: string): Promise<string | null> => {
+    try {
+      const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(key)}/download`);
+      if (res.ok) {
+        const json = await res.json();
+        return json.data?.url ?? null;
+      }
+    } catch { /* ignore */ }
+    return null;
+  };
+
+  const handleDownload = async (r: Recording) => {
+    const url = await getDownloadUrl(r.key);
+    if (url) window.open(url, '_blank');
+  };
+
   const handlePreview = async (r: Recording) => {
     if (!r.key.endsWith('.mp4')) {
-      // MP4가 아닌 파일은 다운로드
-      window.open(`/admin/api/v1/admin/recordings/${encodeURIComponent(r.key)}/download`);
+      await handleDownload(r);
       return;
     }
     setPreviewLoading(true);
     setPreviewName(r.key.split('/').pop() ?? '');
-    try {
-      const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(r.key)}/download`);
-      if (res.ok) {
-        const json = await res.json();
-        setPreviewUrl(json.data?.url ?? null);
-      }
-    } catch { /* ignore */ }
+    const url = await getDownloadUrl(r.key);
+    setPreviewUrl(url);
     setPreviewLoading(false);
   };
 
@@ -109,7 +119,7 @@ export default function RecordingsPage() {
               <Play size={14} />
             </button>
           )}
-          <button onClick={() => window.open(`/admin/api/v1/admin/recordings/${encodeURIComponent(r.key)}/download`)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
+          <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
             <Download size={14} />
           </button>
           <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
