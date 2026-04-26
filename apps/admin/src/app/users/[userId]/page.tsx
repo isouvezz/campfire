@@ -30,9 +30,9 @@ interface UserDetail {
 }
 
 interface ActivityStats {
-  messageCount: number;
-  attendanceCount: number;
-  totalDuration: number;
+  messages?: { last7Days: number; last30Days: number };
+  attendance?: { totalSessions: number; totalDurationSeconds: number };
+  [key: string]: unknown;
 }
 
 export default function UserDetailPage() {
@@ -241,16 +241,16 @@ export default function UserDetailPage() {
           {activity ? (
             <div className="grid grid-cols-3 gap-4">
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
-                <div className="text-xs text-zinc-500">메시지 수</div>
-                <div className="mt-1 text-2xl font-bold text-white">{activity.messageCount.toLocaleString()}</div>
+                <div className="text-xs text-zinc-500">메시지 (30일)</div>
+                <div className="mt-1 text-2xl font-bold text-white">{(activity.messages?.last30Days ?? 0).toLocaleString()}</div>
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">출석 횟수</div>
-                <div className="mt-1 text-2xl font-bold text-white">{activity.attendanceCount}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{activity.attendance?.totalSessions ?? 0}</div>
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">총 접속 시간 (분)</div>
-                <div className="mt-1 text-2xl font-bold text-white">{Math.round(activity.totalDuration / 60)}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{Math.round((activity.attendance?.totalDurationSeconds ?? 0) / 60)}</div>
               </div>
             </div>
           ) : (
