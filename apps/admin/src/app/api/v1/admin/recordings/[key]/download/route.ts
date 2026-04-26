@@ -25,7 +25,7 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx: RouteContext)
   }
 
   const { key } = await ctx.params;
-  const objectKey = `recordings/${decodeURIComponent(key)}`;
+  const objectKey = decodeURIComponent(key);
 
   const command = new GetObjectCommand({
     Bucket: bucket,
