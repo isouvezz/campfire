@@ -155,7 +155,7 @@ export default function UsersPage() {
       key: 'actions', label: '',
       render: (r) => (
         <div className="flex items-center gap-1">
-          <button onClick={(e) => { e.stopPropagation(); router.push(`/admin/users/${r.id}`); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-white" title="상세보기">
+          <button onClick={(e) => { e.stopPropagation(); router.push(`/users/${r.id}`); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-white" title="상세보기">
             <Eye size={14} />
           </button>
           <button onClick={(e) => { e.stopPropagation(); setDeactivateTarget(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-yellow-400" title={r.isActive ? '비활성화' : '활성화'}>
@@ -225,7 +225,7 @@ export default function UsersPage() {
           isLoading={isLoading}
           emptyMessage="유저가 없습니다"
           emptyIcon={Users}
-          onRowClick={(r) => router.push(`/admin/users/${(r as unknown as UserItem).id}`)}
+          onRowClick={(r) => router.push(`/users/${(r as unknown as UserItem).id}`)}
         />
 
         {/* Create User Modal */}

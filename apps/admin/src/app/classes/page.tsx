@@ -118,7 +118,7 @@ export default function ClassesPage() {
       key: 'actions', label: '',
       render: (r) => (
         <div className="flex items-center gap-1">
-          <button onClick={(e) => { e.stopPropagation(); router.push(`/admin/classes/${r.id}`); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-white" title="상세보기">
+          <button onClick={(e) => { e.stopPropagation(); router.push(`/classes/${r.id}`); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-white" title="상세보기">
             <Eye size={14} />
           </button>
           <button onClick={(e) => { e.stopPropagation(); handleArchiveToggle(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-yellow-400" title={r.isArchived ? '보관 해제' : '보관'}>
@@ -213,7 +213,7 @@ export default function ClassesPage() {
           isLoading={isLoading}
           emptyMessage="클래스가 없습니다"
           emptyIcon={BookOpen}
-          onRowClick={(r) => router.push(`/admin/classes/${(r as unknown as ClassItem).id}`)}
+          onRowClick={(r) => router.push(`/classes/${(r as unknown as ClassItem).id}`)}
         />
 
         <ConfirmDialog
