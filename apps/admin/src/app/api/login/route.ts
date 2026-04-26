@@ -4,9 +4,16 @@ import { prisma } from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { encode } from 'next-auth/jwt';
 import { logAudit } from '@/lib/audit';
+import { rateLimit } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
   try {
+    // Rate limit: 5 attempts per minute per IP
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+    if (!rateLimit(ip, 5, 60000)) {
+      return NextResponse.json({ error: 'Too many login attempts. Try again later.' }, { status: 429 });
+    }
+
     const { email, password } = (await req.json()) as { email: string; password: string };
 
     if (!email || !password) {

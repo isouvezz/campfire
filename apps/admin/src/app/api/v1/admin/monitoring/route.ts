@@ -14,7 +14,7 @@ export const GET = withErrorHandler(async () => {
   // PostgreSQL health check
   const pgStart = Date.now();
   try {
-    await prisma.$queryRawUnsafe('SELECT 1');
+    await prisma.$queryRaw`SELECT 1`;
     checks['postgres'] = { status: 'ok', latencyMs: Date.now() - pgStart };
   } catch (err) {
     checks['postgres'] = { status: 'error', latencyMs: Date.now() - pgStart, error: err instanceof Error ? err.message : 'Unknown error' };

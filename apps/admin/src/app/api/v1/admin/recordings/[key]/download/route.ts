@@ -27,6 +27,16 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx: RouteContext)
   const { key } = await ctx.params;
   const objectKey = decodeURIComponent(key);
 
+  // Path traversal prevention
+  if (objectKey.includes('..') || objectKey.startsWith('/')) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Invalid key' } }, { status: 400 });
+  }
+
+  // Ensure key is within recordings prefix
+  if (!objectKey.startsWith('recordings/')) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Invalid recording key' } }, { status: 400 });
+  }
+
   const command = new GetObjectCommand({
     Bucket: bucket,
     Key: objectKey,

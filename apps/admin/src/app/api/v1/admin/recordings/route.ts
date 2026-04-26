@@ -65,6 +65,13 @@ export const DELETE = withErrorHandler(async (req: NextRequest) => {
     );
   }
 
+  if (body.key.includes('..') || body.key.startsWith('/')) {
+    return NextResponse.json(
+      { error: { code: 'BAD_REQUEST', message: 'Invalid key' } },
+      { status: 400 },
+    );
+  }
+
   if (!body.key.startsWith('recordings/')) {
     return NextResponse.json(
       { error: { code: 'BAD_REQUEST', message: 'Key must be under recordings/ prefix' } },
