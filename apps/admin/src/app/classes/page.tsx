@@ -74,7 +74,7 @@ export default function ClassesPage() {
 
   const handleArchiveToggle = async (cls: ClassItem) => {
     try {
-      await fetch(`/admin/api/v1/admin/classes/${cls.id}`, {
+      await fetch(`/api/v1/admin/classes/${cls.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isArchived: !cls.isArchived }),
@@ -86,7 +86,7 @@ export default function ClassesPage() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await fetch(`/admin/api/v1/admin/classes/${deleteTarget.id}`, { method: 'DELETE' });
+      await fetch(`/api/v1/admin/classes/${deleteTarget.id}`, { method: 'DELETE' });
       setDeleteTarget(null);
       await loadClasses();
     } catch { /* ignore */ }

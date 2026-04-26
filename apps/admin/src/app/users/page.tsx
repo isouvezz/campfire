@@ -99,14 +99,14 @@ export default function UsersPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    await fetch(`/admin/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
+    await fetch(`/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
     setDeleteTarget(null);
     await loadUsers();
   };
 
   const handleDeactivate = async () => {
     if (!deactivateTarget) return;
-    await fetch(`/admin/api/v1/admin/users/${deactivateTarget.id}`, {
+    await fetch(`/api/v1/admin/users/${deactivateTarget.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isActive: !deactivateTarget.isActive }),
@@ -117,12 +117,12 @@ export default function UsersPage() {
 
   const handleResetPassword = async () => {
     if (!resetPwTarget) return;
-    await fetch(`/admin/api/v1/admin/users/${resetPwTarget.id}/reset-password`, { method: 'POST' });
+    await fetch(`/api/v1/admin/users/${resetPwTarget.id}/reset-password`, { method: 'POST' });
     setResetPwTarget(null);
   };
 
   const handleRoleChange = async (user: UserItem, newRole: string) => {
-    await fetch(`/admin/api/v1/admin/users/${user.id}`, {
+    await fetch(`/api/v1/admin/users/${user.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ globalRole: newRole }),

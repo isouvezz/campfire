@@ -39,7 +39,7 @@ export default function RecordingsPage() {
     setIsLoading(true);
     try {
       const params = classFilter !== 'all' ? `?classId=${classFilter}` : '';
-      const res = await fetch(`/admin/api/v1/admin/recordings${params}`);
+      const res = await fetch(`/api/v1/admin/recordings${params}`);
       if (res.ok) {
         const json = await res.json();
         setRecordings(json.data ?? []);
@@ -63,7 +63,7 @@ export default function RecordingsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    await fetch(`/admin/api/v1/admin/recordings/${deleteTarget.id}`, { method: 'DELETE' });
+    await fetch(`/api/v1/admin/recordings/${deleteTarget.id}`, { method: 'DELETE' });
     setDeleteTarget(null);
     await loadRecordings();
   };

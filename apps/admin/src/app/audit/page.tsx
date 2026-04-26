@@ -49,7 +49,7 @@ export default function AuditPage() {
       if (dateFrom) params.set('from', dateFrom);
       if (dateTo) params.set('to', dateTo);
       const qs = params.toString();
-      const res = await fetch(`/admin/api/v1/admin/audit${qs ? `?${qs}` : ''}`);
+      const res = await fetch(`/api/v1/admin/audit${qs ? `?${qs}` : ''}`);
       if (res.ok) {
         const json = await res.json();
         setLogs(json.data ?? []);
