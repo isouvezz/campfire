@@ -91,8 +91,10 @@ export const GET = withErrorHandler(async () => {
 
   const allHealthy = Object.values(checks).every((c) => c.status === 'ok');
 
+  // Always return 200 so the frontend can display per-service status
+  // instead of treating the entire response as an error
   return NextResponse.json(
     { data: { healthy: allHealthy, checks, timestamp: new Date().toISOString() } },
-    { status: allHealthy ? 200 : 503 },
+    { status: 200 },
   );
 });

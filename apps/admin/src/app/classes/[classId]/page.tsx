@@ -7,9 +7,10 @@ import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import {
-  ArrowLeft, Save, Archive, Trash2, Plus, X,
+  ArrowLeft, Save, Archive, Trash2, Plus, X, Upload,
   Users, Hash, ClipboardList, BarChart3,
 } from 'lucide-react';
+import { CSVImportModal } from '@/components/CSVImportModal';
 
 type Tab = 'info' | 'channels' | 'members' | 'attendance' | 'activity';
 
@@ -65,6 +66,7 @@ export default function ClassDetailPage() {
   const [addRole, setAddRole] = useState('STUDENT');
   const [addingMember, setAddingMember] = useState(false);
   const [removeMemberId, setRemoveMemberId] = useState<string | null>(null);
+  const [showMemberCSV, setShowMemberCSV] = useState(false);
 
   // Attendance tab state
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
@@ -190,6 +192,20 @@ export default function ClassDetailPage() {
     await fetch(`/admin/api/v1/admin/classes/${classId}/members/${removeMemberId}`, { method: 'DELETE' });
     setRemoveMemberId(null);
     await loadClass();
+  };
+
+  const handleBulkMembers = async (rows: Record<string, string>[]) => {
+    const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ members: rows.map(r => ({ email: r['email'] ?? '', role: r['role'] ?? 'STUDENT' })) }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      await loadClass();
+      return { success: json.data?.added ?? 0, failed: json.data?.failed ?? 0, errors: json.data?.errors };
+    }
+    return { success: 0, failed: rows.length, errors: [json.error?.message ?? '요청 실패'] };
   };
 
   const handleRoleChange = async (enrollmentId: string, newRole: string) => {
@@ -358,7 +374,19 @@ export default function ClassDetailPage() {
               <button onClick={handleAddMember} disabled={addingMember || !addEmail.trim()} className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
                 <Plus size={14} /> 멤버 추가
               </button>
+              <button onClick={() => setShowMemberCSV(true)} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white">
+                <Upload size={14} /> CSV 벌크 추가
+              </button>
             </div>
+
+            <CSVImportModal
+              isOpen={showMemberCSV}
+              title="멤버 CSV 벌크 추가"
+              description="email, role 컬럼이 포함된 CSV 파일을 업로드하세요. role: STUDENT, TA, INSTRUCTOR"
+              requiredColumns={['email']}
+              onImport={handleBulkMembers}
+              onClose={() => setShowMemberCSV(false)}
+            />
 
             {ROLE_ORDER.map((role) => {
               const members = cls.enrollments.filter((e) => e.role === role);

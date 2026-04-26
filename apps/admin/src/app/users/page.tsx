@@ -7,7 +7,9 @@ import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { Users, Plus, Upload, Eye, UserX, KeyRound, Trash2, X } from 'lucide-react';
+import { Users, Plus, Upload, Download, Eye, UserX, KeyRound, Trash2, X } from 'lucide-react';
+import { CSVImportModal, downloadCSV } from '@/components/CSVImportModal';
+import { useToast } from '@/components/Toast';
 
 interface UserItem {
   id: string;
@@ -41,6 +43,10 @@ export default function UsersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+
+  // CSV import modal
+  const [showCSVModal, setShowCSVModal] = useState(false);
+  const { toast } = useToast();
 
   // Create user modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -122,6 +128,26 @@ export default function UsersPage() {
     setResetPwTarget(null);
   };
 
+  const handleCSVImport = async (rows: Record<string, string>[]) => {
+    const res = await fetch('/admin/api/v1/admin/users/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ users: rows.map(r => ({ name: r['name'] ?? '', email: r['email'] ?? '', password: r['password'] ?? 'changeme123!', globalRole: r['role'] ?? 'USER' })) }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      await loadUsers();
+      return { success: json.data?.created ?? 0, failed: json.data?.failed ?? 0, errors: json.data?.errors };
+    }
+    return { success: 0, failed: rows.length, errors: [json.error?.message ?? '요청 실패'] };
+  };
+
+  const handleExportCSV = () => {
+    if (filtered.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
+    downloadCSV(filtered.map(u => ({ 이름: u.name, 이메일: u.email, 역할: ROLE_LABELS[u.globalRole] ?? u.globalRole, 상태: u.isActive ? '활성' : '비활성', 클래스수: String(u._count?.enrollments ?? 0), 생성일: new Date(u.createdAt).toLocaleDateString('ko-KR') })), `users_${new Date().toISOString().slice(0,10)}`);
+    toast('CSV 내보내기 완료', 'success');
+  };
+
   const handleRoleChange = async (user: UserItem, newRole: string) => {
     await fetch(`/admin/api/v1/admin/users/${user.id}`, {
       method: 'PATCH',
@@ -190,8 +216,11 @@ export default function UsersPage() {
             <p className="mt-1 text-sm text-zinc-500">유저 생성, 역할 관리, 비활성화</p>
           </div>
           <div className="flex gap-2">
-            <button className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white">
-              <Upload size={14} /> CSV 가져오기
+            <button onClick={handleExportCSV} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white">
+              <Download size={14} /> CSV 내보내기
+            </button>
+            <button onClick={() => setShowCSVModal(true)} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white">
+              <Upload size={14} /> CSV ��져오기
             </button>
             <button
               onClick={() => setShowCreateModal(true)}
@@ -270,6 +299,16 @@ export default function UsersPage() {
             </div>
           </div>
         )}
+
+        {/* CSV Import Modal */}
+        <CSVImportModal
+          isOpen={showCSVModal}
+          title="유저 CSV 가져오기"
+          description="name, email, password, role 컬럼이 포함된 CSV 파일을 업로드하세요. password 미지정 시 기본값 적용."
+          requiredColumns={['name', 'email']}
+          onImport={handleCSVImport}
+          onClose={() => setShowCSVModal(false)}
+        />
 
         {/* Confirm Dialogs */}
         <ConfirmDialog
