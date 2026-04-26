@@ -50,7 +50,7 @@ export default function RecordingsPage() {
 
   const loadClasses = useCallback(async () => {
     try {
-      const res = await fetch('/admin/api/v1/admin/classes');
+      const res = await fetch('/api/v1/admin/classes');
       if (res.ok) {
         const json = await res.json();
         setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));

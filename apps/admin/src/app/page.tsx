@@ -36,13 +36,13 @@ export default function AdminDashboard() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (session && session.user?.role !== 'ADMIN') router.push('/admin/login');
+    if (session && session.user?.role !== 'ADMIN') router.push('/login');
   }, [session, router]);
 
   const loadStats = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/stats');
+      const res = await fetch('/api/v1/admin/stats');
       if (res.ok) setStats((await res.json()).data);
     } catch { /* ignore */ }
     setIsLoading(false);

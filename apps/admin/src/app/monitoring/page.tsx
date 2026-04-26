@@ -49,7 +49,7 @@ export default function MonitoringPage() {
   const loadHealth = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/health');
+      const res = await fetch('/api/v1/admin/health');
       if (res.ok) {
         const json = await res.json();
         setHealth(json.data ?? null);

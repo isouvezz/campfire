@@ -40,9 +40,10 @@ const nextAuth = NextAuth({
   callbacks: {
     authorized({ auth: session, request: { nextUrl } }) {
       const isLoggedIn = !!session?.user;
-      const isOnLogin = nextUrl.pathname === '/admin/login';
+      const path = nextUrl.pathname;
+      const isOnLogin = path === '/admin/login' || path === '/login';
       if (isOnLogin) {
-        if (isLoggedIn) return Response.redirect(new URL('/admin', nextUrl));
+        if (isLoggedIn) return Response.redirect(new URL('/', nextUrl));
         return true;
       }
       if (!isLoggedIn) return false;
@@ -57,7 +58,7 @@ const nextAuth = NextAuth({
       return session;
     },
   },
-  pages: { signIn: '/admin/login' },
+  pages: { signIn: '/login' },
 });
 
 export const handlers = nextAuth.handlers;

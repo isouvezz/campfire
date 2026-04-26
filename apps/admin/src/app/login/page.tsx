@@ -30,7 +30,7 @@ export default function AdminLoginPage() {
       setError('관리자 계정 정보가 올바르지 않습니다.');
       setIsLoading(false);
     } else {
-      router.push('/admin');
+      router.push('/');
     }
   }
 

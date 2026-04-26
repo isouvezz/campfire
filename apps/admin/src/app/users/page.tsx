@@ -54,7 +54,7 @@ export default function UsersPage() {
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/users');
+      const res = await fetch('/api/v1/admin/users');
       if (res.ok) {
         const json = await res.json();
         setUsers(json.data ?? []);
@@ -83,7 +83,7 @@ export default function UsersPage() {
     if (!createForm.name.trim() || !createForm.email.trim() || !createForm.password.trim()) return;
     setCreating(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/users', {
+      const res = await fetch('/api/v1/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(createForm),

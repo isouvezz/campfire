@@ -144,7 +144,7 @@ export default function ClassDetailPage() {
 
   const handleDeleteClass = async () => {
     await fetch(`/admin/api/v1/admin/classes/${classId}`, { method: 'DELETE' });
-    router.push('/admin/classes');
+    router.push('/classes');
   };
 
   const handleCreateChannel = async () => {
@@ -237,7 +237,7 @@ export default function ClassDetailPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="classes" />
       <main className="flex-1 p-8">
-        <button onClick={() => router.push('/admin/classes')} className="mb-4 flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-300">
+        <button onClick={() => router.push('/classes')} className="mb-4 flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-300">
           <ArrowLeft size={14} /> 클래스 목록
         </button>
 

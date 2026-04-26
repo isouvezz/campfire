@@ -35,7 +35,7 @@ export default function ClassesPage() {
   const loadClasses = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/classes');
+      const res = await fetch('/api/v1/admin/classes');
       if (res.ok) {
         const json = await res.json();
         setClasses(json.data ?? []);
@@ -57,7 +57,7 @@ export default function ClassesPage() {
     if (!createName.trim()) return;
     setCreating(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/classes', {
+      const res = await fetch('/api/v1/admin/classes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: createName.trim(), description: createDesc.trim() || null }),
