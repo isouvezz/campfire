@@ -22,6 +22,22 @@ export const GET = withErrorHandler(async () => {
     prisma.enrollment.count({ where: { role: 'STUDENT' } }),
   ]);
 
+  // Fetch active connections from API server Prometheus metrics
+  let activeConnections = 0;
+  try {
+    const apiHost = process.env['LIVEKIT_HOST']?.replace('http://livekit:7880', '') || '';
+    const metricsUrl = apiHost ? `http://api:3001/metrics` : 'http://localhost:3001/metrics';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2000);
+    const metricsRes = await fetch(metricsUrl, { signal: controller.signal }).catch(() => null);
+    clearTimeout(timeout);
+    if (metricsRes?.ok) {
+      const text = await metricsRes.text();
+      const match = text.match(/campfire_socket_connections_current\s+(\d+)/);
+      if (match) activeConnections = parseInt(match[1]!, 10);
+    }
+  } catch { /* ignore */ }
+
   return NextResponse.json({
     data: {
       userCount,
@@ -31,7 +47,7 @@ export const GET = withErrorHandler(async () => {
       channelCount,
       messageCount,
       todayMessages,
-      activeConnections: 0, // TODO: Socket.io gauge from Prometheus
+      activeConnections,
     },
   });
 });
