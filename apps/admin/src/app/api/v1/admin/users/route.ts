@@ -21,9 +21,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const where: Record<string, unknown> = {};
 
   if (role) {
-    const validRoles = ['ADMIN', 'USER', 'BOT'];
-    if (validRoles.includes(role)) {
+    const globalRoles = ['ADMIN', 'USER', 'BOT'];
+    const classRoles = ['INSTRUCTOR', 'TA', 'STUDENT'];
+    if (globalRoles.includes(role)) {
       where['globalRole'] = role;
+    } else if (classRoles.includes(role)) {
+      where['enrollments'] = { some: { role } };
     }
   }
 

@@ -18,10 +18,11 @@ interface UserItem {
   globalRole: string;
   isActive: boolean;
   createdAt: string;
-  _count: { enrollments: number };
+  enrollmentCount: number;
+  _count?: { enrollments: number };
 }
 
-type RoleFilter = 'all' | 'ADMIN' | 'INSTRUCTOR' | 'TA' | 'STUDENT' | 'BOT';
+type RoleFilter = 'all' | 'ADMIN' | 'INSTRUCTOR' | 'TA' | 'STUDENT' | 'BOT' | 'USER';
 
 const ROLE_BADGE: Record<string, string> = {
   ADMIN: 'bg-red-500/10 text-red-400',
@@ -61,30 +62,23 @@ export default function UsersPage() {
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/users');
+      const params = new URLSearchParams();
+      if (roleFilter !== 'all') params.set('role', roleFilter);
+      if (search) params.set('q', search);
+      const qs = params.toString();
+      const res = await fetch(`/admin/api/v1/admin/users${qs ? `?${qs}` : ''}`);
       if (res.ok) {
         const json = await res.json();
         setUsers(json.data ?? []);
       }
     } catch { /* ignore */ }
     setIsLoading(false);
-  }, []);
+  }, [roleFilter, search]);
 
   useEffect(() => { loadUsers(); }, [loadUsers]);
 
-  // For filtering: map role filter to applicable globalRole or enrollment role
-  const filtered = users.filter((u) => {
-    if (search) {
-      const q = search.toLowerCase();
-      if (!u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) return false;
-    }
-    if (roleFilter === 'all') return true;
-    if (roleFilter === 'ADMIN') return u.globalRole === 'ADMIN';
-    if (roleFilter === 'BOT') return u.globalRole === 'BOT';
-    // For class roles, the server should annotate; for now filter by globalRole USER
-    // These filters are placeholders that work when the API returns enriched data
-    return true;
-  });
+  // Server-side filtering — users already filtered by role and search
+  const filtered = users;
 
   const handleCreate = async () => {
     if (!createForm.name.trim() || !createForm.email.trim() || !createForm.password.trim()) return;
@@ -144,7 +138,7 @@ export default function UsersPage() {
 
   const handleExportCSV = () => {
     if (filtered.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
-    downloadCSV(filtered.map(u => ({ 이름: u.name, 이메일: u.email, 역할: ROLE_LABELS[u.globalRole] ?? u.globalRole, 상태: u.isActive ? '활성' : '비활성', 클래스수: String(u._count?.enrollments ?? 0), 생성일: new Date(u.createdAt).toLocaleDateString('ko-KR') })), `users_${new Date().toISOString().slice(0,10)}`);
+    downloadCSV(filtered.map(u => ({ 이름: u.name, 이메일: u.email, 역할: ROLE_LABELS[u.globalRole] ?? u.globalRole, 상태: u.isActive ? '활성' : '비활성', 클래스수: String(u.enrollmentCount ?? 0), 생성일: new Date(u.createdAt).toLocaleDateString('ko-KR') })), `users_${new Date().toISOString().slice(0,10)}`);
     toast('CSV 내보내기 완료', 'success');
   };
 
@@ -176,7 +170,7 @@ export default function UsersPage() {
         </span>
       ),
     },
-    { key: 'classes', label: '클래스', render: (r) => r._count?.enrollments ?? 0 },
+    { key: 'classes', label: '클래스', render: (r) => r.enrollmentCount ?? r._count?.enrollments ?? 0 },
     { key: 'createdAt', label: '생성일', render: (r) => new Date(r.createdAt).toLocaleDateString('ko-KR') },
     {
       key: 'actions', label: '',
@@ -201,6 +195,9 @@ export default function UsersPage() {
 
   const roleTabs: { key: RoleFilter; label: string }[] = [
     { key: 'all', label: '전체' },
+    { key: 'INSTRUCTOR', label: '강사' },
+    { key: 'TA', label: 'TA' },
+    { key: 'STUDENT', label: '수강생' },
     { key: 'ADMIN', label: '관리자' },
     { key: 'BOT', label: '봇' },
   ];
