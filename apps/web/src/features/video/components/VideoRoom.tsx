@@ -648,7 +648,8 @@ function VideoControlBar({
         const res = await fetch('/api/v1/recording', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ classId, roomName, layout: 'speaker' }),
+          // 수강생 모니터링 목적 — 모든 참가자를 한 화면에 격자로 합성
+          body: JSON.stringify({ classId, roomName, layout: 'grid' }),
         });
         if (res.ok) {
           const json = await res.json() as { data: { egressId: string } };
