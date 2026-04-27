@@ -201,8 +201,9 @@ function ParticipantStatusOverlay({ participant }: { participant: Participant })
         </div>
       )}
 
-      {/* 우하단 상태 영역 — ON 상태는 작은 아이콘만, 이상 상태(OFF·연결 문제)는 라벨 칩 */}
-      <div className="pointer-events-none absolute bottom-2 right-2 z-20 flex flex-wrap items-center justify-end gap-1">
+      {/* 우상단 상태 영역 — 우하단은 LiveKit의 ConnectionQualityIndicator(호버 시 그래프)와 겹쳐 우상단 사용
+        ON 상태는 작은 아이콘만, 이상 상태(OFF·연결 문제)는 라벨 칩 */}
+      <div className="pointer-events-none absolute right-2 top-2 z-20 flex flex-wrap items-center justify-end gap-1">
         {!micOn && (
           <span className="flex items-center gap-1 rounded bg-red-500/85 px-1.5 py-0.5 text-[10px] font-medium text-white shadow">
             <MicOff size={10} />음소거
