@@ -314,21 +314,10 @@ function FullRoomBody({
       <ConnectionBanner />
       {showRecording && !participantsOpen && <RaisedHandsPanel />}
       <ReactionLayer />
+      {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
       <div className="flex flex-1 overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
           {layout === 'grid' ? <VideoParticipants birdsEye={birdsEye} /> : <FocusParticipants />}
-          <VideoControlBar
-            onDisconnect={onDisconnect}
-            showRecording={showRecording}
-            classId={classId}
-            roomName={roomName}
-            participantsOpen={participantsOpen}
-            onToggleParticipants={() => setParticipantsOpen((v) => !v)}
-            layout={layout}
-            onToggleLayout={toggleLayout}
-            birdsEye={birdsEye}
-            onToggleBirdsEye={toggleBirdsEye}
-          />
         </div>
         {participantsOpen && (
           <ParticipantsPanel
@@ -339,6 +328,18 @@ function FullRoomBody({
           />
         )}
       </div>
+      <VideoControlBar
+        onDisconnect={onDisconnect}
+        showRecording={showRecording}
+        classId={classId}
+        roomName={roomName}
+        participantsOpen={participantsOpen}
+        onToggleParticipants={() => setParticipantsOpen((v) => !v)}
+        layout={layout}
+        onToggleLayout={toggleLayout}
+        birdsEye={birdsEye}
+        onToggleBirdsEye={toggleBirdsEye}
+      />
       <RoomAudioRenderer />
       {permissionError && (
         <PermissionErrorOverlay error={permissionError} onClose={onClearPermissionError} />
