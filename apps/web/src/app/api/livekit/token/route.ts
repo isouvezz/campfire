@@ -33,10 +33,6 @@ export async function POST(req: NextRequest) {
   }
 
   const roomName = `class-${classId}`;
-  // 화면 공유 권한 — 강사·TA·관리자
-  const isInstructor = enrollment.role === 'INSTRUCTOR' || enrollment.role === 'TA';
-  const isAdmin = session.user.role === 'ADMIN';
-  const canShareScreen = isInstructor || isAdmin;
 
   const at = new AccessToken(apiKey, apiSecret, {
     identity: session.user.id,
@@ -52,9 +48,8 @@ export async function POST(req: NextRequest) {
     canPublishData: true,
     // 손 들기 등 본인 attributes 갱신용
     canUpdateOwnMetadata: true,
-    canPublishSources: canShareScreen
-      ? [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO]
-      : [TrackSource.CAMERA, TrackSource.MICROPHONE],
+    // 화면 공유는 모든 참가자 허용 (정책)
+    canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
   });
 
   const token = await at.toJwt();
