@@ -234,9 +234,23 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         return;
       }
 
-      // 본인 메시지 또는 ADMIN/INSTRUCTOR
+      // 본인 메시지 또는 ADMIN, 또는 해당 채널 클래스의 INSTRUCTOR
       const isOwner = message.userId === socket.user.id;
-      const isPrivileged = socket.user.role === 'ADMIN' || socket.user.role === 'INSTRUCTOR';
+      let isPrivileged = socket.user.role === 'ADMIN';
+
+      if (!isOwner && !isPrivileged) {
+        const channel = await prisma.channel.findUnique({
+          where: { id: message.channelId },
+          select: { classId: true },
+        });
+        if (channel?.classId) {
+          const enrollment = await prisma.enrollment.findUnique({
+            where: { userId_classId: { userId: socket.user.id, classId: channel.classId } },
+          });
+          if (enrollment?.role === 'INSTRUCTOR') isPrivileged = true;
+        }
+      }
+
       if (!isOwner && !isPrivileged) {
         ack?.({ ok: false, error: 'Not authorized' });
         return;

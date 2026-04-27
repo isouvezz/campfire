@@ -12,9 +12,29 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck / Lint
+    name: Typecheck / Lint / Test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: campfire
+          POSTGRES_PASSWORD: campfire
+          POSTGRES_DB: campfire
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campfire"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://campfire:campfire@localhost:5432/campfire
+      AUTH_SECRET: ci-test-secret
+      NODE_ENV: test
 
     steps:
       - name: Checkout
@@ -35,8 +55,14 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma generate
 
+      - name: Apply DB migrations
+        run: pnpm prisma migrate deploy
+
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Lint
         run: pnpm lint
+
+      - name: Test
+        run: pnpm test
