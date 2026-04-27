@@ -13,6 +13,8 @@ services:
       POSTGRES_USER: ${DB_USER:-campfire}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 필수}
       POSTGRES_DB: ${DB_NAME:-campfire}
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
