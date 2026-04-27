@@ -12,8 +12,9 @@ import {
   useRoomContext,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square, ChevronDown } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square, ChevronDown, Settings } from 'lucide-react';
 import '@livekit/components-styles';
+import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 
 export interface VoiceParticipantState {
   identity: string;
@@ -145,6 +146,7 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
   const isScreenOn = localParticipant.isScreenShareEnabled;
 
   const [recordError, setRecordError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   async function toggleRecording() {
     if (!classId) return;
@@ -233,6 +235,16 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
+      {/* 설정 */}
+      <button
+        onClick={() => setSettingsOpen(true)}
+        aria-label="설정"
+        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
+      >
+        <Settings size={15} />
+        <span className="hidden sm:inline">설정</span>
+      </button>
+
       {/* 녹화 — 강사만 */}
       {showRecording && (
         <>
@@ -266,6 +278,8 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
           )}
         </>
       )}
+
+      <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} cameraOptional />
     </div>
   );
 }

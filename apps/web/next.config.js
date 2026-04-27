@@ -9,14 +9,20 @@ const nextConfig = {
     ],
   },
   async headers() {
+    const isDev = process.env.NODE_ENV !== 'production';
+    const connectSrc = isDev
+      ? "connect-src 'self' ws: wss: http: https:"
+      : "connect-src 'self' wss: https:";
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      // 'wasm-unsafe-eval' / cdn.jsdelivr.net — @livekit/track-processors가 사용하는 MediaPipe wasm 로드용
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
-      "media-src 'self' blob:",
+      "media-src 'self' blob: data:",
       "font-src 'self' data:",
-      "connect-src 'self' wss: https:",
+      "worker-src 'self' blob:",
+      connectSrc,
       "frame-src 'self'",
       "frame-ancestors 'none'",
       "object-src 'none'",

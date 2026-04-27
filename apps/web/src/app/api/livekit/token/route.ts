@@ -47,6 +47,8 @@ export async function POST(req: NextRequest) {
     canPublish: true,
     canSubscribe: true,
     canPublishData: true,
+    // 손 들기 등 본인 attributes 갱신용
+    canUpdateOwnMetadata: true,
     // 화면 공유는 강사만
     canPublishSources: isInstructor
       ? [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO]

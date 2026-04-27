@@ -5,16 +5,21 @@ import {
   LiveKitRoom,
   GridLayout,
   ParticipantTile,
+  ParticipantContextIfNeeded,
   RoomAudioRenderer,
   VideoTrack,
   useTracks,
   useLocalParticipant,
   useParticipants,
+  useParticipantAttribute,
+  useMaybeTrackRefContext,
   useConnectionState,
+  type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
-import { Track, ConnectionState } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand } from 'lucide-react';
+import { Track, ConnectionState, ParticipantEvent } from 'livekit-client';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings } from 'lucide-react';
 import '@livekit/components-styles';
+import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 
 interface VideoRoomProps {
   token: string;
@@ -90,6 +95,83 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
   );
 }
 
+/** handRaised attribute 값 → 손 든 상태인지 판정. 'false'/빈/없음이면 false, 그 외(timestamp string 또는 'true')는 true */
+function isHandRaised(value: string | undefined): boolean {
+  return !!value && value !== 'false';
+}
+
+/** 손 든 시점 (오래된 순으로 정렬용) — timestamp가 아니면 0으로 처리해 가장 앞으로 */
+function handRaisedAt(value: string | undefined): number {
+  if (!isHandRaised(value)) return Number.POSITIVE_INFINITY;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** 그리드 타일 좌상단 손 들기 배지 — ParticipantContext 안에서 동작 */
+function HandRaisedBadge() {
+  const value = useParticipantAttribute('handRaised');
+  if (!isHandRaised(value)) return null;
+  return (
+    <div className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-full bg-amber-400/95 px-2 py-0.5 text-[11px] font-semibold text-zinc-900 shadow-lg ring-2 ring-amber-300/40">
+      <Hand size={11} className="animate-pulse" />
+      손 들기
+    </div>
+  );
+}
+
+/** ParticipantTile + 손 들기 오버레이. GridLayout이 children에 TrackRefContext를 제공한다.
+ *  한 참가자가 카메라+화면공유를 동시에 publish하면 두 타일이 그려지므로,
+ *  배지는 카메라 트랙에만 표시해 중복을 피한다. */
+function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholder }) {
+  const ctxRef = useMaybeTrackRefContext();
+  const trackRef = props.trackRef ?? ctxRef;
+  const showBadge = trackRef?.source === Track.Source.Camera;
+  return (
+    <ParticipantContextIfNeeded participant={trackRef?.participant}>
+      <div className="relative h-full w-full">
+        <ParticipantTile {...props} />
+        {showBadge && <HandRaisedBadge />}
+      </div>
+    </ParticipantContextIfNeeded>
+  );
+}
+
+/** 강사·관리자만 보이는 "손 든 사람" 목록 패널 — 손 든 순서대로 표시 */
+function RaisedHandsPanel() {
+  const participants = useParticipants();
+  const [, setTick] = useState(0);
+
+  // 어느 참가자든 attributes가 바뀌면 리렌더 — 강사가 다른 참가자의 손 들기를 즉시 보려면 필요
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    participants.forEach((p) => p.on(ParticipantEvent.AttributesChanged, bump));
+    return () => { participants.forEach((p) => p.off(ParticipantEvent.AttributesChanged, bump)); };
+  }, [participants]);
+
+  const raised = participants
+    .filter((p) => isHandRaised(p.attributes?.['handRaised']))
+    .sort((a, b) => handRaisedAt(a.attributes?.['handRaised']) - handRaisedAt(b.attributes?.['handRaised']));
+
+  if (raised.length === 0) return null;
+
+  return (
+    <div className="absolute right-3 top-3 z-30 w-56 max-w-[80vw] rounded-lg border border-amber-400/40 bg-[#232428]/95 shadow-xl backdrop-blur-sm">
+      <div className="flex items-center gap-1.5 border-b border-amber-400/20 px-3 py-2 text-[12px] font-semibold text-amber-300">
+        <Hand size={13} className="animate-pulse" />
+        손 든 참가자 ({raised.length})
+      </div>
+      <ol className="max-h-64 overflow-y-auto py-1">
+        {raised.map((p, i) => (
+          <li key={p.identity} className="flex items-center gap-2 px-3 py-1.5 text-[12px] text-zinc-200">
+            <span className="w-4 text-center text-[10px] text-zinc-500">{i + 1}</span>
+            <span className="truncate">{p.name || p.identity}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /** 화상 컨트롤바 (음성 채널과 동일 디자인) */
 function VideoControlBar({
   onDisconnect,
@@ -112,12 +194,22 @@ function VideoControlBar({
   const [egressId, setEgressId] = useState<string | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
 
-  const handRaised = localParticipant.attributes?.['handRaised'] === 'true';
+  const [handRaised, setHandRaised] = useState(false);
   const [muteAllLoading, setMuteAllLoading] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // useLocalParticipant 훅은 attributes 변경에 재렌더를 트리거하지 않으므로 직접 listen
+  useEffect(() => {
+    const sync = () => setHandRaised(isHandRaised(localParticipant.attributes?.['handRaised']));
+    sync();
+    localParticipant.on(ParticipantEvent.AttributesChanged, sync);
+    return () => { localParticipant.off(ParticipantEvent.AttributesChanged, sync); };
+  }, [localParticipant]);
 
   async function toggleHand() {
     try {
-      await localParticipant.setAttributes({ handRaised: handRaised ? '' : 'true' });
+      // 손 든 시점을 timestamp로 저장하면 강사 패널에서 손 든 순서대로 정렬할 수 있음
+      await localParticipant.setAttributes({ handRaised: handRaised ? 'false' : String(Date.now()) });
     } catch (err) {
       console.error('toggle hand failed:', err);
     }
@@ -223,6 +315,16 @@ function VideoControlBar({
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
+      {/* 설정 */}
+      <button
+        onClick={() => setSettingsOpen(true)}
+        aria-label="설정"
+        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
+      >
+        <Settings size={15} />
+        <span className="hidden sm:inline">설정</span>
+      </button>
+
       <div className="mx-1 h-6 w-px bg-zinc-700" />
       <button
         onClick={toggleHand}
@@ -293,6 +395,8 @@ function VideoControlBar({
         <PhoneOff size={15} />
         <span className="hidden sm:inline">퇴장</span>
       </button>
+
+      <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }
@@ -327,7 +431,7 @@ function VideoParticipants() {
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="flex-1 overflow-auto p-2">
         <GridLayout tracks={paginatedTracks} className="h-full [&_.lk-participant-tile]:aspect-video">
-          <ParticipantTile />
+          <ParticipantTileWithBadge />
         </GridLayout>
       </div>
 
@@ -504,6 +608,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       {mode === 'full' && (
         <>
           <ConnectionBanner />
+          {showRecording && <RaisedHandsPanel />}
           <VideoParticipants />
           <VideoControlBar
             onDisconnect={onDisconnect}
