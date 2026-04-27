@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { useToast } from '@/components/Toast';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { Save, RefreshCw, Minus, Plus } from 'lucide-react';
+import { Save, RefreshCw, Minus, Plus, Trash2, Video } from 'lucide-react';
 
 interface SettingDef {
   key: string;
@@ -114,6 +114,10 @@ export default function SettingsPage() {
   const [savingSection, setSavingSection] = useState<string | null>(null);
   const { toast } = useToast();
 
+  // LiveKit nodes array (separate from key-value settings)
+  const [lkNodes, setLkNodes] = useState<{ id: string; label: string; url: string }[]>([]);
+  const [savingNodes, setSavingNodes] = useState(false);
+
   const loadSettings = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -132,6 +136,14 @@ export default function SettingsPage() {
           });
         }
         setSettings(map);
+        // Parse livekit.nodes if exists
+        try {
+          const nodesRaw = map['livekit.nodes'];
+          if (nodesRaw) {
+            const parsed = JSON.parse(nodesRaw);
+            if (Array.isArray(parsed)) setLkNodes(parsed);
+          }
+        } catch { /* ignore */ }
       }
     } catch { /* ignore */ }
     setIsLoading(false);
@@ -160,6 +172,36 @@ export default function SettingsPage() {
       toast('저장에 실패했습니다', 'error');
     }
     setSavingSection(null);
+  };
+
+  const handleSaveNodes = async () => {
+    setSavingNodes(true);
+    try {
+      const valid = lkNodes.filter(n => n.url.trim());
+      const res = await fetch('/admin/api/v1/admin/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 'livekit.nodes': valid }),
+      });
+      if (res.ok) {
+        toast('LiveKit 노드 설정이 저장되었습니다', 'success');
+      } else {
+        toast('저장 실패', 'error');
+      }
+    } catch { toast('저장 실패', 'error'); }
+    setSavingNodes(false);
+  };
+
+  const addNode = () => {
+    setLkNodes(prev => [...prev, { id: `node-${Date.now()}`, label: `LiveKit ${prev.length + 1}`, url: '' }]);
+  };
+
+  const removeNode = (idx: number) => {
+    setLkNodes(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const updateNode = (idx: number, field: 'label' | 'url', value: string) => {
+    setLkNodes(prev => prev.map((n, i) => i === idx ? { ...n, [field]: value } : n));
   };
 
   const updateSetting = (key: string, value: string) => {
@@ -237,15 +279,12 @@ export default function SettingsPage() {
           <div className="space-y-6">
             {SECTIONS.map((section) => (
               <div key={section.id} className="rounded-xl border border-zinc-800 bg-[#2c2e35]">
-                {/* Section header */}
                 <div className="border-b border-zinc-800 px-6 py-4">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-white">
                     <span>{section.icon}</span>
                     {section.title}
                   </h2>
                 </div>
-
-                {/* Settings */}
                 <div className="divide-y divide-zinc-800/60 px-6">
                   {section.settings.map((def) => (
                     <div key={def.key} className="flex items-start justify-between gap-8 py-5">
@@ -262,8 +301,6 @@ export default function SettingsPage() {
                     </div>
                   ))}
                 </div>
-
-                {/* Section save button */}
                 <div className="border-t border-zinc-800 px-6 py-3 flex justify-end">
                   <button
                     onClick={() => handleSaveSection(section)}
@@ -276,6 +313,62 @@ export default function SettingsPage() {
                 </div>
               </div>
             ))}
+
+            {/* LiveKit 노드 관리 */}
+            <div className="rounded-xl border border-zinc-800 bg-[#2c2e35]">
+              <div className="border-b border-zinc-800 px-6 py-4">
+                <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+                  <Video size={18} className="text-orange-400" />
+                  LiveKit 노드 관리
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500">멀티 노드 구성 시 각 LiveKit 서버 엔드포인트를 등록합니다. 미등록 시 환경변수(LIVEKIT_HOST) 사용.</p>
+              </div>
+              <div className="px-6 py-4 space-y-3">
+                {lkNodes.map((node, idx) => (
+                  <div key={node.id} className="flex items-center gap-3">
+                    <input
+                      type="text"
+                      value={node.label}
+                      onChange={(e) => updateNode(idx, 'label', e.target.value)}
+                      placeholder="노드 이름"
+                      className="w-40 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={node.url}
+                      onChange={(e) => updateNode(idx, 'url', e.target.value)}
+                      placeholder="http://livekit-1:7880"
+                      className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none font-mono"
+                    />
+                    <button
+                      onClick={() => removeNode(idx)}
+                      className="rounded p-2 text-zinc-500 hover:bg-zinc-700 hover:text-red-400"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+                {lkNodes.length === 0 && (
+                  <p className="py-4 text-center text-sm text-zinc-600">등록된 노드가 없습니다. 기본 환경변수(LIVEKIT_HOST)를 사용합니다.</p>
+                )}
+              </div>
+              <div className="border-t border-zinc-800 px-6 py-3 flex items-center justify-between">
+                <button
+                  onClick={addNode}
+                  className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white"
+                >
+                  <Plus size={13} /> 노드 추가
+                </button>
+                <button
+                  onClick={handleSaveNodes}
+                  disabled={savingNodes}
+                  className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-orange-500 disabled:opacity-40"
+                >
+                  <Save size={13} />
+                  {savingNodes ? '저장 중...' : '저장'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </main>

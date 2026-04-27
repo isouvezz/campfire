@@ -3,43 +3,70 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { RefreshCw, Server, Database, Wifi, Video } from 'lucide-react';
+import { RefreshCw, Server, Database, Wifi, Video, Activity, Users } from 'lucide-react';
 
 interface CheckResult {
-  status: string;
+  status: 'ok' | 'error' | 'degraded';
   latencyMs?: number;
+  error?: string;
+  details?: { roomCount?: number; participantCount?: number };
+}
+
+interface NodeResult {
+  id: string;
+  label: string;
+  url: string;
+  status: 'ok' | 'error';
+  latencyMs: number;
+  roomCount: number;
+  participantCount: number;
   error?: string;
 }
 
-interface HealthStatus {
+interface ClusterStats {
+  totalNodes: number;
+  upNodes: number;
+  totalRooms: number;
+  totalParticipants: number;
+  maxCapacity: number;
+  utilizationPct: number;
+}
+
+interface HealthData {
   healthy: boolean;
   checks: {
     postgres: CheckResult;
     redis: CheckResult;
     livekit: CheckResult;
   };
+  livekitNodes?: NodeResult[];
+  clusterStats?: ClusterStats;
+  timestamp: string;
 }
 
-const STATUS_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
-  healthy: { bg: 'bg-green-500/10', text: 'text-green-400', dot: 'bg-green-400' },
-  degraded: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', dot: 'bg-yellow-400' },
-  down: { bg: 'bg-red-500/10', text: 'text-red-400', dot: 'bg-red-400' },
+const STATUS_COLORS: Record<string, { bg: string; border: string; text: string; dot: string }> = {
+  healthy: { bg: 'bg-green-500/10', border: 'border-green-500/20', text: 'text-green-400', dot: 'bg-green-400' },
+  degraded: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', text: 'text-yellow-400', dot: 'bg-yellow-400' },
+  down: { bg: 'bg-red-500/10', border: 'border-red-500/20', text: 'text-red-400', dot: 'bg-red-400' },
 };
 
 const STATUS_LABELS: Record<string, string> = {
   healthy: '정상',
-  degraded: '성능 저하',
+  degraded: '부분 장애',
   down: '중단',
 };
 
-function HealthCard({ label, status, icon: Icon }: { label: string; status: string; icon: React.ElementType }) {
-  const colors = STATUS_COLORS[status] ?? { bg: 'bg-red-500/10', text: 'text-red-400', dot: 'bg-red-400' };
+function HealthCard({ label, status, icon: Icon, detail }: { label: string; status: string; icon: React.ElementType; detail?: string }) {
+  const colors = STATUS_COLORS[status] ?? STATUS_COLORS['down']!;
   return (
-    <div className={`rounded-xl border border-zinc-800 ${colors.bg} p-5`}>
+    <div className={`rounded-xl border ${colors.border} ${colors.bg} p-5`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Icon size={20} className={colors.text} />
-          <span className="text-sm font-medium text-white">{label}</span>
+          <div>
+            <span className="text-sm font-medium text-white">{label}</span>
+            {detail && <p className="mt-0.5 text-[10px] text-zinc-500">{detail}</p>}
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <span className={`inline-block h-2.5 w-2.5 rounded-full ${colors.dot}`} />
@@ -50,8 +77,61 @@ function HealthCard({ label, status, icon: Icon }: { label: string; status: stri
   );
 }
 
+function CapacityBar({ current, max, pct }: { current: number; max: number; pct: number }) {
+  const color = pct < 60 ? 'bg-green-500' : pct < 80 ? 'bg-yellow-500' : 'bg-red-500';
+  const textColor = pct < 60 ? 'text-green-400' : pct < 80 ? 'text-yellow-400' : 'text-red-400';
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Activity size={16} className="text-zinc-400" />
+          <span className="text-sm font-medium text-white">클러스터 용량</span>
+        </div>
+        <span className={`text-sm font-bold ${textColor}`}>{pct}%</span>
+      </div>
+      <div className="h-3 overflow-hidden rounded-full bg-zinc-800">
+        <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+      </div>
+      <div className="mt-2 flex items-center justify-between text-xs text-zinc-500">
+        <span>현재 {current}명</span>
+        <span>최대 {max}명</span>
+      </div>
+    </div>
+  );
+}
+
+function NodeCard({ node }: { node: NodeResult }) {
+  const isOk = node.status === 'ok';
+  return (
+    <div className={`rounded-xl border p-4 ${isOk ? 'border-zinc-800 bg-[#2c2e35]' : 'border-red-800/50 bg-red-950/20'}`}>
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className={`inline-block h-2 w-2 rounded-full ${isOk ? 'bg-green-400' : 'bg-red-400'}`} />
+          <span className="text-sm font-medium text-white">{node.label}</span>
+        </div>
+        {isOk && <span className="text-[10px] text-zinc-600">{node.latencyMs}ms</span>}
+      </div>
+      <p className="mb-2 truncate text-[10px] text-zinc-600">{node.url}</p>
+      {isOk ? (
+        <div className="flex gap-4">
+          <div>
+            <div className="text-lg font-bold text-white">{node.roomCount}</div>
+            <div className="text-[10px] text-zinc-500">활성 방</div>
+          </div>
+          <div>
+            <div className="text-lg font-bold text-white">{node.participantCount}</div>
+            <div className="text-[10px] text-zinc-500">참여자</div>
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-red-400">{node.error ?? '연결 실패'}</p>
+      )}
+    </div>
+  );
+}
+
 export default function MonitoringPage() {
-  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [health, setHealth] = useState<HealthData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
@@ -59,7 +139,6 @@ export default function MonitoringPage() {
     setIsLoading(true);
     try {
       const res = await fetch('/admin/api/v1/admin/monitoring');
-      // 503도 데이터를 반환하므로 파싱 (unhealthy 상태 표시)
       const json = await res.json();
       if (json.data) {
         setHealth(json.data);
@@ -70,12 +149,21 @@ export default function MonitoringPage() {
   }, []);
 
   useEffect(() => { loadHealth(); }, [loadHealth]);
-
-  // Auto-refresh every 30 seconds
   useEffect(() => {
     const interval = setInterval(loadHealth, 30000);
     return () => clearInterval(interval);
   }, [loadHealth]);
+
+  function checkStatus(c?: CheckResult): string {
+    if (!c) return 'down';
+    if (c.status === 'ok') return 'healthy';
+    if (c.status === 'degraded') return 'degraded';
+    return 'down';
+  }
+
+  const nodes = health?.livekitNodes ?? [];
+  const cluster = health?.clusterStats;
+  const livekitDetail = cluster ? `${cluster.upNodes}/${cluster.totalNodes} 노드 정상` : undefined;
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
@@ -110,17 +198,40 @@ export default function MonitoringPage() {
           </div>
         ) : health ? (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4">
+            {/* Row 1: Infrastructure health cards */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <HealthCard label="전체 상태" status={health.healthy ? 'healthy' : 'degraded'} icon={Server} />
-              <HealthCard label="PostgreSQL" status={health.checks.postgres?.status === 'ok' ? 'healthy' : 'down'} icon={Database} />
-              <HealthCard label="Redis" status={health.checks.redis?.status === 'ok' ? 'healthy' : 'down'} icon={Wifi} />
-              <HealthCard label="LiveKit" status={health.checks.livekit?.status === 'ok' ? 'healthy' : health.checks.livekit?.status === 'error' ? 'down' : 'degraded'} icon={Video} />
+              <HealthCard label="PostgreSQL" status={checkStatus(health.checks.postgres)} icon={Database}
+                detail={health.checks.postgres?.latencyMs ? `${health.checks.postgres.latencyMs}ms` : undefined} />
+              <HealthCard label="Redis" status={checkStatus(health.checks.redis)} icon={Wifi}
+                detail={health.checks.redis?.latencyMs ? `${health.checks.redis.latencyMs}ms` : undefined} />
+              <HealthCard label="LiveKit 클러스터" status={checkStatus(health.checks.livekit)} icon={Video} detail={livekitDetail} />
             </div>
 
-            {/* Grafana embed placeholder */}
+            {/* Row 2: Cluster capacity bar */}
+            {cluster && (
+              <CapacityBar current={cluster.totalParticipants} max={cluster.maxCapacity} pct={cluster.utilizationPct} />
+            )}
+
+            {/* Row 3: Per-node cards */}
+            {nodes.length > 0 && (
+              <div>
+                <div className="mb-3 flex items-center gap-2">
+                  <Users size={16} className="text-zinc-400" />
+                  <h2 className="text-sm font-semibold text-white">LiveKit 노드 ({nodes.length})</h2>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {nodes.map((node) => (
+                    <NodeCard key={node.id} node={node} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Grafana placeholder */}
             <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
               <h3 className="mb-4 text-sm font-semibold text-white">상세 모니터링</h3>
-              <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-zinc-700 bg-zinc-900">
+              <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-zinc-700 bg-zinc-900">
                 <p className="text-sm text-zinc-600">Grafana 대시보드 연동 예정</p>
               </div>
             </div>
