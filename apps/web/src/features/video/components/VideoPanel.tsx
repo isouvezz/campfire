@@ -91,9 +91,12 @@ export function VideoPanel({
             mode={isActiveTab ? 'full' : 'pip'}
             onDisconnect={onDisconnect}
             onToggleMode={onSwitchToVideoTab}
+            showRecording={isInstructor}
+            classId={classId}
+            roomName={connection.roomName}
           />
         </div>
-        {/* 녹화는 음성채널 하단바로 이동, 브레이크아웃은 숨김 */}
+        {/* 브레이크아웃은 숨김 */}
       </div>
     );
   }

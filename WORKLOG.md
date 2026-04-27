@@ -29,6 +29,44 @@
 
 ---
 
+## 2026-04-27 (Session 11 — 화상 탭 녹화 버튼 + speaker 레이아웃)
+
+### Completed
+
+**화상 탭 녹화 버튼 추가**
+- `VideoRoom.tsx`의 `VideoControlBar`에 녹화 버튼 추가 (마이크/카메라/공유/**녹화**/퇴장)
+- 강사/어드민에게만 노출 (`showRecording={isInstructor}`)
+- `VideoPanel`에서 `classId`, `roomName`, `showRecording` prop 전달
+- 토글 동작: 미녹화 → 빨간 원 + "녹화" / 녹화 중 → 사각형 + "녹화 중" + 펄스 점
+
+**API 레이아웃 옵션 추가**
+- `POST /api/v1/recording` body에 `layout?: 'grid' | 'speaker' | 'single-speaker'` 수용
+- 기본값 `'speaker'` — 화면공유 메인 영역 + 참가자 카메라 사이드 (Zoom 스타일)
+- `egressClient.startRoomCompositeEgress(roomName, output, { layout })` 전달
+- 감사 로그 details에 `layout` 기록
+
+**정리**
+- `RecordingControl.tsx` 삭제 (어디서도 import 안 되던 dead code)
+
+### Verified
+- `pnpm typecheck` 통과
+- `pnpm lint` 통과
+- LiveKit SDK 시그니처 확인 (`RoomCompositeOptions { layout?: string }`)
+- 브라우저 (Playwright): 강사 계정 화상 탭 진입 → "녹화" 버튼 노출 확인 (스크린샷: `video-tab-with-recording-button.png`)
+
+### Pending
+- **실 녹화 동작은 prod 배포 후 검증 필요** — 로컬에 Egress 컨테이너 없음
+- 배포 후 검증 항목:
+  1. 강사 계정으로 화상 탭 → 녹화 시작 → 30초 → 중지
+  2. 어드민 → 녹화 관리에서 MP4 다운로드
+  3. 화면공유가 메인, 참가자 카메라가 사이드에 합성됐는지 확인 (speaker 레이아웃)
+
+### Code Stats
+- 4 files changed, 116 insertions(+), 106 deletions(-) — RecordingControl 삭제 포함
+- 미커밋 상태 (다음 세션에서 커밋 + 배포)
+
+---
+
 ## 2026-04-27 (Session 10 — 어드민 UX 개선 + 보안 하드닝)
 
 ### Completed

@@ -39,10 +39,13 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
   }
 
-  const body = (await req.json()) as { classId?: string; roomName?: string };
+  const body = (await req.json()) as { classId?: string; roomName?: string; layout?: string };
   if (!body.classId || !body.roomName) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId and roomName required' } }, { status: 400 });
   }
+
+  const allowedLayouts = ['grid', 'speaker', 'single-speaker'];
+  const layout = body.layout && allowedLayouts.includes(body.layout) ? body.layout : 'speaker';
 
   // 강사/어드민만 녹화 가능
   const enrollment = await prisma.enrollment.findUnique({
@@ -60,7 +63,11 @@ export const POST = withErrorHandler(async (req: Request) => {
   try {
     const egressClient = new EgressClient(livekitHost, apiKey, apiSecret);
     const output = createS3Output(body.classId);
-    const info = await egressClient.startRoomCompositeEgress(body.roomName, { file: output });
+    const info = await egressClient.startRoomCompositeEgress(
+      body.roomName,
+      { file: output },
+      { layout },
+    );
 
     // 감사 로그
     const { logAudit } = await import('@/lib/audit');
@@ -68,7 +75,7 @@ export const POST = withErrorHandler(async (req: Request) => {
       userId: session.user.id,
       action: 'RECORDING_START',
       target: body.roomName,
-      details: { egressId: info.egressId },
+      details: { egressId: info.egressId, layout },
     });
 
     return NextResponse.json({
