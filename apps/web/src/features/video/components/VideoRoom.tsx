@@ -10,9 +10,10 @@ import {
   useTracks,
   useLocalParticipant,
   useParticipants,
+  useConnectionState,
 } from '@livekit/components-react';
-import { Track } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square } from 'lucide-react';
+import { Track, ConnectionState } from 'livekit-client';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand } from 'lucide-react';
 import '@livekit/components-styles';
 
 interface VideoRoomProps {
@@ -111,6 +112,39 @@ function VideoControlBar({
   const [egressId, setEgressId] = useState<string | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
 
+  const [handRaised, setHandRaised] = useState(
+    () => localParticipant.attributes?.['handRaised'] === 'true',
+  );
+  const [muteAllLoading, setMuteAllLoading] = useState(false);
+
+  async function toggleHand() {
+    const next = !handRaised;
+    setHandRaised(next);
+    try {
+      await localParticipant.setAttributes({ handRaised: next ? 'true' : '' });
+    } catch {
+      setHandRaised(!next);
+    }
+  }
+
+  async function muteAll() {
+    if (!classId || !roomName) return;
+    if (!confirm('현재 강의실의 모든 참가자 마이크를 끕니다. 계속할까요?')) return;
+    setMuteAllLoading(true);
+    try {
+      const res = await fetch('/api/v1/livekit/mute-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId, roomName }),
+      });
+      if (!res.ok) alert('전체 음소거 실패');
+    } catch {
+      alert('네트워크 오류');
+    } finally {
+      setMuteAllLoading(false);
+    }
+  }
+
   async function toggleRecording() {
     if (!classId || !roomName) return;
     setRecordLoading(true);
@@ -192,6 +226,34 @@ function VideoControlBar({
         {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
+
+      {/* 손들기 — 모두 */}
+      <div className="mx-1 h-6 w-px bg-zinc-700" />
+      <button
+        onClick={toggleHand}
+        aria-label={handRaised ? '손 내리기' : '손 들기'}
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
+          handRaised
+            ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
+            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+        }`}
+      >
+        <Hand size={15} className={handRaised ? 'animate-pulse' : ''} />
+        <span className="hidden sm:inline">{handRaised ? '손 내리기' : '손 들기'}</span>
+      </button>
+
+      {/* 전체 음소거 — 강사/어드민만 */}
+      {showRecording && (
+        <button
+          onClick={muteAll}
+          disabled={muteAllLoading}
+          aria-label="전체 음소거"
+          className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 hover:bg-zinc-600 hover:text-white disabled:opacity-50"
+        >
+          <MicOff size={15} />
+          <span className="hidden sm:inline">전체 음소거</span>
+        </button>
+      )}
 
       {/* 녹화 — 강사/어드민만 */}
       {showRecording && (
@@ -373,20 +435,83 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   );
 }
 
+/** 연결 상태 배너 — 재연결 중·실패 시 노출 */
+function ConnectionBanner() {
+  const state = useConnectionState();
+  if (state === ConnectionState.Connected || state === ConnectionState.Disconnected) return null;
+
+  const message =
+    state === ConnectionState.Connecting ? '연결 중…' :
+    state === ConnectionState.Reconnecting ? '연결이 끊겼습니다. 자동 재연결 중…' :
+    '연결 상태 확인 중…';
+
+  return (
+    <div className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-amber-500/90 px-4 py-1.5 text-xs font-medium text-zinc-900 shadow-lg">
+      {message}
+    </div>
+  );
+}
+
+/** 권한 거부 오버레이 — 카메라/마이크 권한 거부 시 안내 */
+function PermissionErrorOverlay({ error, onClose }: { error: string; onClose: () => void }) {
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="max-w-md rounded-lg bg-[#2c2e35] p-6 text-center">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/20">
+          <MicOff size={24} className="text-red-400" />
+        </div>
+        <h3 className="mb-1 text-base font-semibold text-white">카메라·마이크 권한 필요</h3>
+        <p className="mb-4 text-sm text-zinc-400">{error}</p>
+        <p className="mb-4 text-xs text-zinc-500">
+          브라우저 주소창 좌측의 자물쇠 아이콘 → 권한에서 카메라·마이크를 허용해 주세요.
+        </p>
+        <button
+          onClick={onClose}
+          className="rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500"
+        >
+          확인
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName }: VideoRoomProps) {
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+
+  function handleError(err: Error) {
+    const msg = err.message ?? '';
+    if (err.name === 'NotAllowedError' || /permission|denied|allow/i.test(msg)) {
+      setPermissionError('브라우저에서 카메라 또는 마이크 권한을 거부했습니다.');
+    } else if (err.name === 'NotFoundError' || /not found|no device/i.test(msg)) {
+      setPermissionError('카메라·마이크 장치를 찾을 수 없습니다. 연결 상태를 확인해 주세요.');
+    }
+  }
+
   return (
     <LiveKitRoom
       token={token}
       serverUrl={serverUrl}
       connect={true}
       onDisconnected={onDisconnect}
+      onError={handleError}
+      onMediaDeviceFailure={(failure) => {
+        if (failure === 'PermissionDenied') {
+          setPermissionError('브라우저에서 카메라 또는 마이크 권한을 거부했습니다.');
+        } else if (failure === 'NotFound') {
+          setPermissionError('카메라·마이크 장치를 찾을 수 없습니다.');
+        } else if (failure === 'DeviceInUse') {
+          setPermissionError('다른 앱이 카메라·마이크를 사용 중입니다.');
+        }
+      }}
       data-lk-theme="default"
       audio={true}
       video={true}
-      className={mode === 'full' ? 'flex h-full flex-col' : ''}
+      className={mode === 'full' ? 'relative flex h-full flex-col' : ''}
     >
       {mode === 'full' && (
         <>
+          <ConnectionBanner />
           <VideoParticipants />
           <VideoControlBar
             onDisconnect={onDisconnect}
@@ -395,6 +520,9 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
             roomName={roomName}
           />
           <RoomAudioRenderer />
+          {permissionError && (
+            <PermissionErrorOverlay error={permissionError} onClose={() => setPermissionError(null)} />
+          )}
         </>
       )}
       {mode === 'pip' && (
