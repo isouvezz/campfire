@@ -14,11 +14,12 @@ import {
   useMaybeTrackRefContext,
   useSpeakingParticipants,
   useConnectionState,
+  useConnectionQualityIndicator,
   CarouselLayout,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
-import { Track, ConnectionState, ParticipantEvent } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus } from 'lucide-react';
+import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, type Participant } from 'livekit-client';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
@@ -124,22 +125,131 @@ function HandRaisedBadge() {
   );
 }
 
-/** ParticipantTile + 손 들기 오버레이. GridLayout이 children에 TrackRefContext를 제공한다.
+/** ParticipantTile + 손 들기 오버레이 + 상태 칩.
  *  한 참가자가 카메라+화면공유를 동시에 publish하면 두 타일이 그려지므로,
  *  배지는 카메라 트랙에만 표시해 중복을 피한다. */
 function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholder }) {
   const ctxRef = useMaybeTrackRefContext();
   const trackRef = props.trackRef ?? ctxRef;
-  const showBadge = trackRef?.source === Track.Source.Camera;
+  const isCameraTile = trackRef?.source === Track.Source.Camera;
   // ParticipantTile이 자체적으로 16:9 비율을 강제하므로 grid cell을 가득 채우려면 !h-full 필수
   return (
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
       <div className="relative h-full w-full overflow-hidden rounded-md">
         <ParticipantTile {...props} className="!h-full !w-full" />
-        {showBadge && <HandRaisedBadge />}
+        {isCameraTile && trackRef?.participant && (
+          <>
+            <HandRaisedBadge />
+            <ParticipantStatusOverlay participant={trackRef.participant} />
+          </>
+        )}
       </div>
     </ParticipantContextIfNeeded>
   );
+}
+
+/** 타일 좌하단의 상태 칩 + 카메라 ON인데 영상 수신 안 될 때 안내 오버레이 */
+function ParticipantStatusOverlay({ participant }: { participant: Participant }) {
+  const [, setTick] = useState(0);
+  const { quality } = useConnectionQualityIndicator({ participant });
+
+  // mic/cam/track 상태 변화에 React 리렌더 트리거
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    participant
+      .on(ParticipantEvent.TrackMuted, bump)
+      .on(ParticipantEvent.TrackUnmuted, bump)
+      .on(ParticipantEvent.LocalTrackPublished, bump)
+      .on(ParticipantEvent.LocalTrackUnpublished, bump)
+      .on(ParticipantEvent.TrackSubscribed, bump)
+      .on(ParticipantEvent.TrackUnsubscribed, bump)
+      .on(ParticipantEvent.TrackStreamStateChanged, bump);
+    return () => {
+      participant
+        .off(ParticipantEvent.TrackMuted, bump)
+        .off(ParticipantEvent.TrackUnmuted, bump)
+        .off(ParticipantEvent.LocalTrackPublished, bump)
+        .off(ParticipantEvent.LocalTrackUnpublished, bump)
+        .off(ParticipantEvent.TrackSubscribed, bump)
+        .off(ParticipantEvent.TrackUnsubscribed, bump)
+        .off(ParticipantEvent.TrackStreamStateChanged, bump);
+    };
+  }, [participant]);
+
+  const camOn = participant.isCameraEnabled;
+  const micOn = participant.isMicrophoneEnabled;
+  const camPub = participant.getTrackPublication(Track.Source.Camera);
+
+  // 카메라가 켜져 있는데 영상이 실제로 도달하지 않는 경우:
+  //   - 원격 참가자: subscribed 안 됐거나 streamState가 paused
+  //   - 로컬: 자기 트랙은 항상 active이므로 해당 없음
+  const remoteVideoStuck = !participant.isLocal
+    && camOn
+    && (!camPub?.isSubscribed || camPub?.track?.streamState === 'paused');
+
+  // 연결 끊김(Lost)도 영상 끊김의 한 원인 — 별도 메시지로
+  const connectionLost = quality === ConnectionQuality.Lost;
+  const showVideoStuckOverlay = remoteVideoStuck || (connectionLost && camOn);
+
+  return (
+    <>
+      {showVideoStuckOverlay && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/75 backdrop-blur-sm">
+          <WifiOff size={28} className="text-amber-400" />
+          <div className="text-xs font-medium text-amber-200">연결 상태 불량</div>
+          <div className="text-[10px] text-zinc-400">영상이 일시적으로 수신되지 않습니다</div>
+        </div>
+      )}
+
+      {/* 우하단 상태 영역 — ON 상태는 작은 아이콘만, 이상 상태(OFF·연결 문제)는 라벨 칩 */}
+      <div className="pointer-events-none absolute bottom-2 right-2 z-20 flex flex-wrap items-center justify-end gap-1">
+        {!micOn && (
+          <span className="flex items-center gap-1 rounded bg-red-500/85 px-1.5 py-0.5 text-[10px] font-medium text-white shadow">
+            <MicOff size={10} />음소거
+          </span>
+        )}
+        {!camOn && (
+          <span className="flex items-center gap-1 rounded bg-zinc-900/85 px-1.5 py-0.5 text-[10px] font-medium text-zinc-200 shadow">
+            <VideoOff size={10} />카메라 꺼짐
+          </span>
+        )}
+        {quality === ConnectionQuality.Poor && (
+          <span className="flex items-center gap-1 rounded bg-amber-500/85 px-1.5 py-0.5 text-[10px] font-medium text-zinc-900 shadow">
+            <Wifi size={10} />연결 불안정
+          </span>
+        )}
+        {quality === ConnectionQuality.Lost && (
+          <span className="flex items-center gap-1 rounded bg-red-600/85 px-1.5 py-0.5 text-[10px] font-medium text-white shadow">
+            <WifiOff size={10} />연결 끊김
+          </span>
+        )}
+        {/* 평소(전부 정상)엔 아이콘 묶음만 작게 */}
+        {micOn && camOn && (quality === ConnectionQuality.Excellent || quality === ConnectionQuality.Good) && (
+          <span className="flex items-center gap-1 rounded bg-black/55 px-1.5 py-0.5 text-zinc-200 shadow backdrop-blur-sm">
+            <Mic size={10} />
+            <VideoIcon size={10} />
+            <ConnectionDot quality={quality} />
+          </span>
+        )}
+      </div>
+    </>
+  );
+}
+
+function ConnectionDot({ quality }: { quality: ConnectionQuality }) {
+  if (quality === ConnectionQuality.Excellent) {
+    return <Wifi size={11} className="text-emerald-400" aria-label="연결 우수" />;
+  }
+  if (quality === ConnectionQuality.Good) {
+    return <Wifi size={11} className="text-zinc-300" aria-label="연결 양호" />;
+  }
+  if (quality === ConnectionQuality.Poor) {
+    return <Wifi size={11} className="text-amber-400" aria-label="연결 불안정" />;
+  }
+  if (quality === ConnectionQuality.Lost) {
+    return <WifiOff size={11} className="text-red-400" aria-label="연결 끊김" />;
+  }
+  return null;
 }
 
 /** 강사·관리자만 보이는 "손 든 사람" 목록 패널 — 손 든 순서대로 표시 */
