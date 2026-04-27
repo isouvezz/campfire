@@ -1,0 +1,181 @@
+# Backlog (이연 작업)
+
+> 2026-04-27 코드베이스 전수 검토 후 분류한 미진행/미래 작업 목록.
+> P0·P1의 일부는 이미 진행 중이며, **여기 적힌 항목은 명시적으로 후순위로 미뤄둔 것**입니다.
+> 각 항목 진입 시 별도 SPEC 문서 작성 권장.
+
+---
+
+## P1 — 미진행 (학생/강사 일상 가치 高)
+
+### B1. 학생 마이페이지
+- **현황**: 어드민에서만 출석/녹화 조회 가능, 학생 본인 화면 없음
+- **요구**:
+  - 내 클래스 진행률·출석률 카드
+  - 내 녹화 다운로드 목록 (강사가 공개한 것만)
+  - 내 출석 기록 타임라인
+  - 추후 LMS 통합 시 과제 목록 자리 마련
+- **연관 파일**: `apps/web/src/app/(authenticated)/me/` (신규 라우트), `apps/web/src/components/ui/ProfileSettingsModal.tsx`
+- **추정 공수**: 3~5일
+
+### B2. 출석 강사 수동 보정 UI
+- **현황**: 자동 기록(joinedAt/leftAt/duration)만, 어드민에 조회 화면 있고 편집 불가
+- **요구**:
+  - 어드민 클래스 상세 → 출석 탭에서 행 클릭 → 사유 입력 후 출결 변경
+  - 변경 시 감사 로그 자동 기록 (`AUDIT_ATTENDANCE_OVERRIDE`)
+  - 강사가 결석 사유(병결/공결) 라벨 부착
+- **연관 파일**: `apps/admin/src/app/classes/[classId]/attendance/`, `apps/web/src/app/api/v1/attendance/`
+- **추정 공수**: 2~3일
+
+### B3. 시간표/캘린더
+- **현황**: 클래스에 `scheduledStartAt`/`scheduledEndAt` 정도만, 일정 관리 UI 없음
+- **요구**:
+  - 클래스별 회차 스케줄 (Lesson 모델 신설)
+  - 캘린더 뷰 (월/주) — 학생용·강사용
+  - "다음 수업까지 30분" 알림 카드
+  - iCal 내보내기 (선택)
+- **연관 파일**: `prisma/schema.prisma` (Lesson 모델 신설), 신규 `apps/web/src/features/schedule/`
+- **추정 공수**: 5~7일
+
+### B4. 클래스 자료 라이브러리
+- **현황**: 파일은 메시지 첨부에만 묻혀 있음, 강의별 자료 모음 없음
+- **요구**:
+  - 클래스별 "자료실" 탭 (사이드바 채팅/화상 옆)
+  - 폴더 구조 (회차별, 카테고리별)
+  - 파일 업로드/검색/태그
+  - 댓글·읽음 표시 (선택)
+- **연관 파일**: `prisma/schema.prisma` (ClassResource 모델), 신규 `apps/web/src/features/resources/`
+- **추정 공수**: 5~7일
+
+### B5. 이메일 알림
+- **현황**: 웹푸시(브라우저)만, 이메일 미구현
+- **요구**:
+  - 트랜잭셔널 메일 발송 (Postmark / Resend / 자체 SMTP)
+  - 사용자별 알림 설정 (수업 시작 30분 전, 멘션, DM, 과제 마감, 공지)
+  - 템플릿 시스템 (한글)
+  - 발송 이력 + 실패 재시도 큐
+- **연관 파일**: 신규 `apps/api/src/notifications/email/`, `prisma/schema.prisma` (NotificationPreference 모델)
+- **추정 공수**: 4~6일
+
+---
+
+## P2 — Phase 3 진입 전 권장 (운영·인프라)
+
+### B6. LMS 통합 (과제·성적·수강이력)
+- **ROADMAP 2.7**: 명시적 미체크 항목
+- **요구**:
+  - Assignment 모델 (제목, 설명, 마감, 첨부, 채점기준)
+  - Submission 모델 (학생별 제출, 파일, 코멘트, 점수)
+  - 강사 채점 UI (목록 → 채점 모달 → 일괄 피드백)
+  - 학생 제출 UI + 마감 카운트다운
+  - 진도/성적 통계 대시보드
+- **선결 작업**: B1(학생 마이페이지) 완료 후 진입 권장
+- **추정 공수**: 2주+
+
+### B7. 온보딩 가이드
+- **요구**:
+  - 신규 가입 직후 3단계 튜토리얼 오버레이 (사이드바 → 채팅 → 화상)
+  - 첫 클래스 입장 시 환영 메시지·핵심 기능 소개
+  - 빈 상태(empty state) 일관 개선
+  - "내 가이드 다시 보기" 옵션 (헬프 메뉴)
+- **연관 파일**: 신규 `apps/web/src/features/onboarding/`
+- **추정 공수**: 3~4일
+
+### B8. E2E 테스트 (Playwright)
+- **현황**: vitest unit/integration만, E2E 없음
+- **요구**:
+  - 핵심 플로우 5~10개 (로그인, 채널 메시지 송수신, 파일 업로드, 화상 입장, DM, 검색, 어드민 클래스 생성)
+  - 헤드리스 + 헤디드 모드 모두
+  - CI 통합 (배포 전 게이트)
+- **연관 파일**: 신규 `tests/e2e/`
+- **추정 공수**: 4~5일
+
+### B9. 배포 자동화
+- **현황**: 수동 rsync + ssh docker compose
+- **요구**:
+  - GitHub Actions: main 머지 → SSH 배포 자동 실행
+  - 빌드 캐시 활용 (단계별 Docker 이미지 캐시)
+  - 배포 전 헬스체크, 실패 시 자동 롤백 (이전 이미지 태그 복원)
+  - Slack 배포 시작/완료 알림
+- **연관 파일**: `.github/workflows/deploy.yml` (신규), `infra/deploy.sh` 개선
+- **추정 공수**: 2~3일
+
+### B10. Grafana 대시보드 프로비저닝
+- **현황**: 수동 GUI 설정만 (코드화 안 됨)
+- **요구**:
+  - `infra/grafana/dashboards/*.json` 대시보드 코드화
+  - 주요 패널: CCU, 메시지 처리량, 화상 연결 성공률, 에러율, DB 커넥션 풀
+  - 컨테이너 시작 시 자동 임포트 (provisioning)
+- **연관 파일**: 신규 `infra/grafana/provisioning/`, `infra/docker/docker-compose.prod.yml`
+- **추정 공수**: 2일
+
+### B11. Prometheus AlertManager
+- **현황**: Prometheus는 메트릭 수집만, 알림 룰 없음
+- **요구**:
+  - AlertManager 컨테이너 추가
+  - 핵심 알림 룰:
+    - 5분 평균 에러율 > 1%
+    - DB/Redis healthcheck 실패 1회
+    - LiveKit 노드 다운
+    - CCU 30분 내 50% 이상 급락
+  - Slack/이메일 알림 채널
+- **연관 파일**: `infra/prometheus/rules/*.yml`, `infra/docker/docker-compose.prod.yml`
+- **추정 공수**: 2일
+
+### B12. 백업 자동화
+- **요구**:
+  - 일 1회 PostgreSQL 덤프 → OCI Object Storage
+  - 7일 보관, 주 1회 영구 보관본
+  - 복구 절차 RUNBOOK 문서
+  - 월 1회 복구 훈련 (스테이징에 복원해서 검증)
+- **연관 파일**: `infra/backup/*.sh`, `docs/RUNBOOK_BACKUP.md`
+- **추정 공수**: 2일
+
+---
+
+## P3 — Nice-to-have (장기)
+
+### B13. 다국어 (i18n)
+- **현황**: 한글 하드코딩
+- **요구**: next-intl 도입, 한/영 기본, 강사·학생이 외국인일 때 영어 UI
+- **추정 공수**: 4~5일 (전수 번역 작업 시간 별도)
+
+### B14. 화상 가상 배경 / 노이즈 감소
+- **요구**:
+  - LiveKit 클라이언트 SDK 가상 배경 모듈 통합 (BackgroundTransformer)
+  - Krisp 또는 RNNoise 기반 노이즈 감소
+- **추정 공수**: 3~4일
+
+### B15. DM 미확인 인디케이터
+- **현황**: 사이드바 DM 섹션은 있는데 미읽은 메시지 카운트 없음
+- **요구**: 채널과 동일하게 unread badge + 정렬 (미읽은 DM 상위로)
+- **연관 파일**: `apps/web/src/features/chat/components/ChatSidebar.tsx`
+- **추정 공수**: 1일
+
+### B16. 스레드 답글 알림 토스트
+- **현황**: 소켓 이벤트 수신은 하지만 사용자에게 보이는 알림 UI 없음
+- **요구**: 자신이 작성한 메시지에 새 스레드 답글 → 우하단 토스트 + 사이드바 인디케이터
+- **연관 파일**: `apps/web/src/features/chat/hooks/useMessages.ts`
+- **추정 공수**: 1일
+
+---
+
+## 진입 전 체크리스트
+
+각 항목 시작 시:
+1. ROADMAP·BACKLOG에서 해당 항목 마크 (`[ ]` → `[진행중]`)
+2. `docs/spec-{name}.md` 작성 (요구·UI 와이어·API 계약)
+3. 필요한 ADR 작성 (새 모델·외부 서비스 도입 시)
+4. 추정 공수 1.5배 버퍼 — 화상/실시간 영역은 2배
+
+## 우선순위 재조정 트리거
+
+- 강사·수강생 인터뷰 결과 (ROADMAP Phase 0 미완료 항목)
+- 실제 클래스 운영 중 발견된 페인 포인트
+- 보안 감사 추가 발견 사항
+
+---
+
+## 변경 이력
+
+- **2026-04-27**: 초안 작성. P0·P1 일부 진행 중, 나머지를 여기로 이연.
