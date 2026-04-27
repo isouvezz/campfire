@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withErrorHandler } from '@/lib/api-error';
-import { RoomServiceClient } from 'livekit-server-sdk';
+import { getRoomServiceClient } from '@/lib/livekit';
 import { requireInstructor } from '../_auth';
-
-const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
-const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
-const livekitHost = process.env['LIVEKIT_HOST'] ?? 'http://livekit:7880';
 
 const MICROPHONE_SOURCE = 1;
 
@@ -18,7 +14,7 @@ export const POST = withErrorHandler(async (req: Request) => {
   const guard = await requireInstructor(body.classId);
   if (guard.error) return guard.error;
 
-  const client = new RoomServiceClient(livekitHost, apiKey, apiSecret);
+  const client = getRoomServiceClient();
   const participants = await client.listParticipants(body.roomName);
   const target = participants.find((p) => p.identity === body.identity);
   if (!target) {

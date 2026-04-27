@@ -2,11 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { RoomServiceClient } from 'livekit-server-sdk';
-
-const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
-const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
-const livekitHost = process.env['LIVEKIT_HOST'] ?? 'http://livekit:7880';
+import { getRoomServiceClient } from '@/lib/livekit';
 
 export const POST = withErrorHandler(async (req: Request) => {
   const session = await auth();
@@ -28,7 +24,7 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Instructor only' } }, { status: 403 });
   }
 
-  const client = new RoomServiceClient(livekitHost, apiKey, apiSecret);
+  const client = getRoomServiceClient();
   const participants = await client.listParticipants(body.roomName);
 
   const MICROPHONE_SOURCE = 1;
