@@ -1,0 +1,69 @@
+import { NextResponse } from 'next/server';
+import { compare, hash } from 'bcryptjs';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+import { logAudit } from '@/lib/audit';
+
+const MIN_PASSWORD_LENGTH = 8;
+
+export const POST = withErrorHandler(async (req: Request) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const body = (await req.json()) as { currentPassword?: string; newPassword?: string };
+  if (!body.currentPassword || !body.newPassword) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION_ERROR', message: '현재 비밀번호와 새 비밀번호를 모두 입력해 주세요' } },
+      { status: 400 },
+    );
+  }
+
+  if (body.newPassword.length < MIN_PASSWORD_LENGTH) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION_ERROR', message: `새 비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다` } },
+      { status: 400 },
+    );
+  }
+
+  if (body.currentPassword === body.newPassword) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION_ERROR', message: '새 비밀번호는 현재 비밀번호와 달라야 합니다' } },
+      { status: 400 },
+    );
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, email: true, passwordHash: true },
+  });
+
+  if (!user) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'User not found' } }, { status: 404 });
+  }
+
+  const ok = await compare(body.currentPassword, user.passwordHash);
+  if (!ok) {
+    return NextResponse.json(
+      { error: { code: 'INVALID_PASSWORD', message: '현재 비밀번호가 일치하지 않습니다' } },
+      { status: 400 },
+    );
+  }
+
+  const newHash = await hash(body.newPassword, 12);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: newHash },
+  });
+
+  await logAudit({
+    userId: user.id,
+    action: 'user.change_password',
+    target: user.id,
+    details: { email: user.email, self: true },
+  });
+
+  return NextResponse.json({ data: { ok: true } });
+});

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X, Check, Camera } from 'lucide-react';
+import { X, Check, Camera, Key } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { useToast } from './Toast';
 
@@ -30,6 +30,11 @@ export function ProfileSettingsModal({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(userAvatarUrl ?? null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showPasswordSection, setShowPasswordSection] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -107,6 +112,39 @@ export function ProfileSettingsModal({
     setIsSaving(false);
   }
 
+  async function handleChangePassword() {
+    if (newPassword.length < 8) {
+      toast('새 비밀번호는 8자 이상이어야 합니다', 'error');
+      return;
+    }
+    if (newPassword !== newPasswordConfirm) {
+      toast('새 비밀번호 확인이 일치하지 않습니다', 'error');
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      const res = await fetch('/api/v1/users/me/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (res.ok) {
+        toast('비밀번호가 변경되었습니다', 'success');
+        setCurrentPassword('');
+        setNewPassword('');
+        setNewPasswordConfirm('');
+        setShowPasswordSection(false);
+      } else {
+        const err = await res.json() as { error?: { message?: string } };
+        toast(err.error?.message ?? '비밀번호 변경 실패', 'error');
+      }
+    } catch {
+      toast('네트워크 오류', 'error');
+    }
+    setIsChangingPassword(false);
+  }
+
   return (
     <>
       <div className="fixed inset-0 z-[100] bg-black/60 animate-fade-in" onClick={onClose} />
@@ -182,6 +220,66 @@ export function ProfileSettingsModal({
             <div className="rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-400">
               {userRole === 'ADMIN' ? '관리자' : userRole === 'INSTRUCTOR' ? '강사' : userRole === 'TA' ? '조교' : '수강생'}
             </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowPasswordSection((v) => !v)}
+              className="flex w-full items-center justify-between rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:bg-zinc-800"
+            >
+              <span className="flex items-center gap-2">
+                <Key size={14} />
+                비밀번호 변경
+              </span>
+              <span className="text-xs text-zinc-500">{showPasswordSection ? '닫기' : '열기'}</span>
+            </button>
+
+            {showPasswordSection && (
+              <div className="mt-3 space-y-2.5 rounded-lg border border-zinc-700/80 bg-zinc-900/30 p-3.5">
+                <div>
+                  <label htmlFor="cur-pw" className="mb-1 block text-[11px] font-medium text-zinc-400">현재 비밀번호</label>
+                  <input
+                    id="cur-pw"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                    className="w-full rounded-md border border-zinc-700/80 bg-zinc-800/80 px-3 py-2 text-sm text-white focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-pw" className="mb-1 block text-[11px] font-medium text-zinc-400">새 비밀번호 (8자 이상)</label>
+                  <input
+                    id="new-pw"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    className="w-full rounded-md border border-zinc-700/80 bg-zinc-800/80 px-3 py-2 text-sm text-white focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-pw-confirm" className="mb-1 block text-[11px] font-medium text-zinc-400">새 비밀번호 확인</label>
+                  <input
+                    id="new-pw-confirm"
+                    type="password"
+                    value={newPasswordConfirm}
+                    onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                    autoComplete="new-password"
+                    className="w-full rounded-md border border-zinc-700/80 bg-zinc-800/80 px-3 py-2 text-sm text-white focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleChangePassword}
+                  disabled={isChangingPassword || !currentPassword || !newPassword || !newPasswordConfirm}
+                  className="mt-1 w-full rounded-md bg-orange-600 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:opacity-50"
+                >
+                  {isChangingPassword ? '변경 중…' : '비밀번호 변경'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
