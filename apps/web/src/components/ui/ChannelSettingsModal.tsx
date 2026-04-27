@@ -137,38 +137,43 @@ export function ChannelSettingsModal({
               </button>
             </div>
 
-            {/* 위험 영역 — 삭제 */}
-            <div className="border-t border-zinc-700 pt-4">
-              <h3 className="text-sm font-medium text-red-400">위험 영역</h3>
-              <p className="mt-1 text-xs text-zinc-500">
-                채널을 삭제하면 모든 메시지와 데이터가 영구적으로 삭제됩니다.
-              </p>
-              {!showDeleteConfirm ? (
-                <button
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="mt-3 flex items-center gap-1.5 rounded-lg border border-red-600/30 px-4 py-2 text-sm text-red-400 hover:bg-red-600/10"
-                >
-                  <Trash2 size={14} />
-                  <span>채널 삭제</span>
-                </button>
-              ) : (
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="text-xs text-red-400">정말 삭제하시겠습니까?</span>
+            {channelType === 'ANNOUNCEMENT' ? (
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300/80">
+                📢 공지 채널은 클래스마다 1개씩 자동 생성되며 삭제할 수 없습니다.
+              </div>
+            ) : (
+              <div className="border-t border-zinc-700 pt-4">
+                <h3 className="text-sm font-medium text-red-400">위험 영역</h3>
+                <p className="mt-1 text-xs text-zinc-500">
+                  채널을 삭제하면 모든 메시지와 데이터가 영구적으로 삭제됩니다.
+                </p>
+                {!showDeleteConfirm ? (
                   <button
-                    onClick={handleDelete}
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className="mt-3 flex items-center gap-1.5 rounded-lg border border-red-600/30 px-4 py-2 text-sm text-red-400 hover:bg-red-600/10"
                   >
-                    삭제
+                    <Trash2 size={14} />
+                    <span>채널 삭제</span>
                   </button>
-                  <button
-                    onClick={() => setShowDeleteConfirm(false)}
-                    className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
-                  >
-                    취소
-                  </button>
-                </div>
-              )}
-            </div>
+                ) : (
+                  <div className="mt-3 flex items-center gap-2">
+                    <span className="text-xs text-red-400">정말 삭제하시겠습니까?</span>
+                    <button
+                      onClick={handleDelete}
+                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+                    >
+                      삭제
+                    </button>
+                    <button
+                      onClick={() => setShowDeleteConfirm(false)}
+                      className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
+                    >
+                      취소
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

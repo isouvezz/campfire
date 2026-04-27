@@ -14,6 +14,20 @@ export const DELETE = withErrorHandler(async (_req: NextRequest, ctx: RouteConte
 
   const { classId, channelId } = await ctx.params;
 
+  const channel = await prisma.channel.findUnique({
+    where: { id: channelId },
+    select: { type: true },
+  });
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+  if (channel.type === 'ANNOUNCEMENT') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 삭제할 수 없습니다' } }, { status: 403 });
+  }
+  if (channel.type === 'DM') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot delete DM channels' } }, { status: 403 });
+  }
+
   await prisma.channel.delete({ where: { id: channelId } });
 
   await logAudit({ userId: session.user.id, action: 'CHANNEL_DELETE', target: classId, details: { channelId } });

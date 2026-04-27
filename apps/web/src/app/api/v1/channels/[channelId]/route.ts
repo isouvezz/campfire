@@ -82,9 +82,12 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
   }
 
-  // DM 채널은 삭제 불가
+  // DM·공지 채널은 삭제 불가 (공지: 클래스마다 1개 보장 정책)
   if (channel.type === 'DM') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot delete DM channels' } }, { status: 403 });
+  }
+  if (channel.type === 'ANNOUNCEMENT') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 삭제할 수 없습니다' } }, { status: 403 });
   }
 
   // 권한 확인: ADMIN 또는 해당 클래스 INSTRUCTOR
