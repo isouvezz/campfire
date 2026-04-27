@@ -29,6 +29,71 @@
 
 ---
 
+## 2026-04-27 (Session 12 — P0 보안 + P1 UX 8커밋 일괄 + 공지 정책)
+
+### Completed (전부 운영 배포 완료)
+
+**P0 보안 강화** (`b8bf454`)
+- 소켓 메시지 삭제: 글로벌 INSTRUCTOR가 다른 클래스 메시지 삭제하던 버그 수정 → enrollment 역할로 검증
+- CSRF: Origin/Referer 동일 출처 검증 (POST/PUT/PATCH/DELETE)
+- CSP 헤더: web/admin 양쪽 + LiveKit wss 허용
+- 의존성: postcss/cookie 패치 (pnpm overrides) → audit 0건
+- Sentry: web/admin 통합 (DSN 있을 때만 동작, 조건부 init)
+- CI: vitest run + PostgreSQL service 추가 (28개 테스트 통과)
+
+**P1 채팅 완성도** (`da23c01`)
+- 오프라인 큐: 소켓 재연결 시 실패 메시지 자동 재전송
+- 파일 업로드 진행률: XHR 기반 % 표시 + 1% 미만 변화는 setState 스킵
+- 검색어 하이라이트: useMemo로 query 단위 RegExp 캐싱
+- 공지 채널 게시 권한: 학생 입력 차단 (UI + API)
+
+**P1 화상 안정성** (`5acf302`)
+- ConnectionBanner: 재연결 중 상단 배너
+- 카메라/마이크 권한 거부 안내 오버레이
+- 손들기 토글 (localParticipant.attributes 기반)
+- 강사 전체 음소거 (mute-all API + RoomServiceClient.mutePublishedTrack 병렬)
+
+**P1 사용자** (`4f8551a`)
+- 본인 비밀번호 변경: ProfileSettingsModal 섹션 + `/api/v1/users/me/password` API
+- bcrypt 검증 + 8자 최소 길이 + 감사 로그
+
+**리팩토링** (`d8e66fa`)
+- `packages/shared/src/security/csrf.ts`: isSameOriginRequest 공통화 (web/admin 중복 해소)
+- 자명한 주석 정리 / mute-all 직렬→병렬 / handRaised mirror state→derived
+
+**공지 채널 라이프사이클 정책 (옵션 B)** (`0bdf3c9`)
+- 클래스 생성 시 # 공지 자동 생성 (이미 적용되어 있음, 정책 명시)
+- 기존 클래스 백필 마이그레이션 (idempotent, 운영 0건 → no-op)
+- 채널 DELETE API: ANNOUNCEMENT 거부 (web/admin 양쪽)
+- ChannelSettingsModal: ANNOUNCEMENT는 삭제 영역 대신 안내 메시지
+
+**기타**
+- TablePlus 셋업 + postgres 호스트 바인딩 (`eca4915`)
+- 스키마 drift 동기화 마이그레이션 (`0984280`)
+- BACKLOG 문서화 (P1 미진행/P2/P3 → `docs/BACKLOG.md`)
+
+### Verified
+- `pnpm typecheck` / `pnpm lint` / `pnpm test` (28개) 통과
+- 운영 배포 후 web/admin HTTP 200 (curl), 어드민 페이지 HTML 정상 렌더
+- 의존성 취약점 0건
+- CI에 테스트 단계 추가됨
+
+### Server State
+- 컨테이너 10개 정상 (web/admin/api/postgres/redis/livekit/egress/nginx/prometheus/grafana)
+- postgres `127.0.0.1:5432` 호스트 바인딩 (TablePlus SSH 터널 가능)
+- 마이그레이션 6개 동기화 완료 (drift 해소)
+
+### Next (다음 세션 진입점)
+- `docs/BACKLOG.md` 참조: B1 학생 마이페이지 / B2 출석 보정 UI / B3 시간표·캘린더 / B4 자료 라이브러리 / B5 이메일 알림
+- 선결 권장: 강사·수강생 인터뷰 (ROADMAP Phase 0 미완료, 우선순위 검증)
+
+### Notes
+- Sentry DSN 미발급 — 조건부 init이라 에러 미수집. 운영 장애 추적 필요 시 `NEXT_PUBLIC_SENTRY_DSN` + `SENTRY_DSN` 환경변수 추가만 하면 동작
+- 운영 nginx upstream DNS 캐시 stale 이슈 발견 → web/admin 재기동 후 nginx restart 필수
+- `~/.ssh/id_rsa_pem` PEM 키 추가 (TablePlus 호환)
+
+---
+
 ## 2026-04-27 (Session 11 — 화상 탭 녹화 버튼 + speaker 레이아웃)
 
 ### Completed
