@@ -1,0 +1,26 @@
+node_modules
+**/node_modules
+.next
+**/.next
+dist
+**/dist
+.git
+.github
+
+# dev 전용 .env가 빌드 시 NEXT_PUBLIC_* 값을 잘못 inline하지 않도록 제외
+**/.env
+**/.env.local
+**/.env.development
+**/.env.development.local
+
+# 로컬 빌드 산출물
+*.log
+npm-debug.log
+pnpm-debug.log
+yarn-debug.log
+yarn-error.log
+
+# 스크린샷·playwright 캐시
+.playwright-mcp
+*.png
+!apps/web/public/**/*.png
