@@ -22,7 +22,7 @@ const NAV_ITEMS = [
   { id: 'dashboard', label: '대시보드', href: '/', icon: LayoutDashboard, badge: 0 },
   { id: 'classes', label: '클래스 관리', href: '/classes', icon: BookOpen, badge: 0 },
   { id: 'users', label: '유저 관리', href: '/users', icon: Users, badge: 0 },
-  { id: 'recordings', label: '녹화 관리', href: '/recordings', icon: Video, badge: 3 },
+  { id: 'recordings', label: '녹화 관리', href: '/recordings', icon: Video, badge: 0 },
   { id: 'monitoring', label: '서버 모니터링', href: '/monitoring', icon: Activity, badge: 0 },
   { id: 'audit', label: '감사 로그', href: '/audit', icon: FileText, badge: 0 },
   { id: 'broadcast', label: '일괄 공지', href: '/broadcast', icon: Megaphone, badge: 0 },
