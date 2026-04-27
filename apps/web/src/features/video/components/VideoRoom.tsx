@@ -115,9 +115,16 @@ function handRaisedAt(value: string | undefined): number {
 }
 
 /** 그리드 타일 좌상단 손 들기 배지 — ParticipantContext 안에서 동작 */
-function HandRaisedBadge() {
+function HandRaisedBadge({ compact }: { compact?: boolean }) {
   const value = useParticipantAttribute('handRaised');
   if (!isHandRaised(value)) return null;
+  if (compact) {
+    return (
+      <div className="absolute left-1 top-1 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400/95 shadow ring-1 ring-amber-300/40">
+        <Hand size={10} className="animate-pulse text-zinc-900" />
+      </div>
+    );
+  }
   return (
     <div className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-full bg-amber-400/95 px-2 py-0.5 text-[11px] font-semibold text-zinc-900 shadow-lg ring-2 ring-amber-300/40">
       <Hand size={11} className="animate-pulse" />
@@ -128,20 +135,23 @@ function HandRaisedBadge() {
 
 /** ParticipantTile + 손 들기 오버레이 + 상태 칩.
  *  한 참가자가 카메라+화면공유를 동시에 publish하면 두 타일이 그려지므로,
- *  배지는 카메라 트랙에만 표시해 중복을 피한다. */
-function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholder }) {
+ *  배지는 카메라 트랙에만 표시해 중복을 피한다.
+ *  compact 모드(조감 7×7 등 작은 타일)는 오버레이 사이즈 축소. */
+function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholder; compact?: boolean }) {
   const ctxRef = useMaybeTrackRefContext();
   const trackRef = props.trackRef ?? ctxRef;
+  const { trackRef: _, compact, ...tileProps } = props;
   const isCameraTile = trackRef?.source === Track.Source.Camera;
   // ParticipantTile이 자체적으로 16:9 비율을 강제하므로 grid cell을 가득 채우려면 !h-full 필수
+  // compact일 땐 LiveKit이 그리는 이름 라벨도 globals.css의 .lk-tile-compact 룰로 축소
   return (
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
-      <div className="relative h-full w-full overflow-hidden rounded-md">
-        <ParticipantTile {...props} className="!h-full !w-full" />
+      <div className={`relative h-full w-full overflow-hidden rounded-md ${compact ? 'lk-tile-compact' : ''}`}>
+        <ParticipantTile {...tileProps} className="!h-full !w-full" />
         {isCameraTile && trackRef?.participant && (
           <>
-            <HandRaisedBadge />
-            <ParticipantStatusOverlay participant={trackRef.participant} />
+            <HandRaisedBadge compact={compact} />
+            <ParticipantStatusOverlay participant={trackRef.participant} compact={compact} />
           </>
         )}
       </div>
@@ -149,8 +159,8 @@ function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholde
   );
 }
 
-/** 타일 좌하단의 상태 칩 + 카메라 ON인데 영상 수신 안 될 때 안내 오버레이 */
-function ParticipantStatusOverlay({ participant }: { participant: Participant }) {
+/** 타일 우상단 상태 칩 + 카메라 ON인데 영상 수신 안 될 때 안내 오버레이 */
+function ParticipantStatusOverlay({ participant, compact }: { participant: Participant; compact?: boolean }) {
   const [, setTick] = useState(0);
   const { quality } = useConnectionQualityIndicator({ participant });
 
@@ -202,36 +212,41 @@ function ParticipantStatusOverlay({ participant }: { participant: Participant })
         </div>
       )}
 
-      {/* 우상단 상태 영역 — 항상 동일한 아이콘 묶음, OFF/이상 상태는 아이콘 색·모양으로만 표현 */}
-      <div className="pointer-events-none absolute right-2 top-2 z-20 flex items-center gap-2 rounded-md bg-black/65 px-2 py-1 shadow backdrop-blur-sm">
+      {/* 우상단 상태 영역 — compact 모드는 작게, 일반은 큼직하게 */}
+      <div
+        className={`pointer-events-none absolute z-20 flex items-center rounded-md bg-black/65 shadow backdrop-blur-sm ${
+          compact ? 'right-1 top-1 gap-1 px-1 py-0.5' : 'right-2 top-2 gap-2 px-2 py-1'
+        }`}
+      >
         {micOn ? (
-          <Mic size={16} className="text-zinc-100" aria-label="마이크 켜짐" />
+          <Mic size={compact ? 10 : 16} className="text-zinc-100" aria-label="마이크 켜짐" />
         ) : (
-          <MicOff size={16} className="text-red-400" aria-label="음소거" />
+          <MicOff size={compact ? 10 : 16} className="text-red-400" aria-label="음소거" />
         )}
         {camOn ? (
-          <VideoIcon size={16} className="text-zinc-100" aria-label="카메라 켜짐" />
+          <VideoIcon size={compact ? 10 : 16} className="text-zinc-100" aria-label="카메라 켜짐" />
         ) : (
-          <VideoOff size={16} className="text-zinc-500" aria-label="카메라 꺼짐" />
+          <VideoOff size={compact ? 10 : 16} className="text-zinc-500" aria-label="카메라 꺼짐" />
         )}
-        <ConnectionDot quality={quality} />
+        <ConnectionDot quality={quality} compact={compact} />
       </div>
     </>
   );
 }
 
-function ConnectionDot({ quality }: { quality: ConnectionQuality }) {
+function ConnectionDot({ quality, compact }: { quality: ConnectionQuality; compact?: boolean }) {
+  const size = compact ? 10 : 16;
   if (quality === ConnectionQuality.Excellent) {
-    return <Wifi size={16} className="text-emerald-400" aria-label="연결 우수" />;
+    return <Wifi size={size} className="text-emerald-400" aria-label="연결 우수" />;
   }
   if (quality === ConnectionQuality.Good) {
-    return <Wifi size={16} className="text-zinc-300" aria-label="연결 양호" />;
+    return <Wifi size={size} className="text-zinc-300" aria-label="연결 양호" />;
   }
   if (quality === ConnectionQuality.Poor) {
-    return <Wifi size={16} className="text-amber-400" aria-label="연결 불안정" />;
+    return <Wifi size={size} className="text-amber-400" aria-label="연결 불안정" />;
   }
   if (quality === ConnectionQuality.Lost) {
-    return <WifiOff size={16} className="text-red-400" aria-label="연결 끊김" />;
+    return <WifiOff size={size} className="text-red-400" aria-label="연결 끊김" />;
   }
   return null;
 }
@@ -846,7 +861,7 @@ function VideoParticipants({ birdsEye }: { birdsEye?: boolean }) {
         >
           {paginatedTracks.map((tr, i) => (
             <div key={`${tr.participant.identity}-${tr.source}-${i}`} className="aspect-video">
-              <ParticipantTileWithBadge trackRef={tr} />
+              <ParticipantTileWithBadge trackRef={tr} compact={birdsEye} />
             </div>
           ))}
         </div>

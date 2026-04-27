@@ -117,6 +117,19 @@
 .tiptap em { font-style: italic; }
 .tiptap s { text-decoration: line-through; color: rgb(113 113 122); }
 
+/* 조감(7×7) 모드 타일 — LiveKit이 자체적으로 그리는 이름·메타 라벨 축소 */
+.lk-tile-compact .lk-participant-name,
+.lk-tile-compact .lk-participant-metadata,
+.lk-tile-compact .lk-participant-metadata-item {
+  font-size: 9px !important;
+  padding: 1px 4px !important;
+}
+.lk-tile-compact .lk-participant-metadata-item svg,
+.lk-tile-compact .lk-participant-name svg {
+  width: 10px !important;
+  height: 10px !important;
+}
+
 /* 화상 룸 — 리액션 토스트 (페이드 인/아웃) */
 .reaction-toast {
   animation: reactionToast 3500ms ease-out forwards;
