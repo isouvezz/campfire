@@ -26,7 +26,7 @@ function trimMessages(msgs: MessageDto[]): MessageDto[] {
   return msgs.length > MAX_MESSAGES ? msgs.slice(0, MAX_MESSAGES) : msgs;
 }
 
-export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string }, targetMessageId?: string | null): UseMessagesResult {
+export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const messagesRef = useRef<MessageDto[]>([]);
   messagesRef.current = messages;
@@ -346,6 +346,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       channelId: ch,
       userId: currentUserRef.current?.id ?? '',
       userName: currentUserRef.current?.name ?? '나',
+      userRole: currentUserRef.current?.role,
       content,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

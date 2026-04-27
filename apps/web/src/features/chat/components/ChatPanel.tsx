@@ -37,7 +37,8 @@ interface ChatPanelProps {
 
 export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId }: ChatPanelProps) {
   const { data: session } = useSession();
-  const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '' } : undefined;
+  // 메시지에 표시할 역할은 클래스 단위(classRole) — 강사 태그/노란 이름은 enrollment.role 기준
+  const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '', role: classRole } : undefined;
   const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage } = useMessages(channelId, socket, currentUser, targetMessageId);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
