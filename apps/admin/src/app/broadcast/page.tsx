@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { Megaphone, Send, CheckSquare, Square } from 'lucide-react';
+import { Send, CheckSquare, Square } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
 interface ClassOption {

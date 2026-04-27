@@ -140,15 +140,6 @@ export default function UsersPage() {
     toast('CSV 내보내기 완료', 'success');
   };
 
-  const handleRoleChange = async (user: UserItem, newRole: string) => {
-    await fetch(`/admin/api/v1/admin/users/${user.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ globalRole: newRole }),
-    });
-    await loadUsers();
-  };
-
   const columns: Column<UserItem>[] = [
     { key: 'name', label: '이름', render: (r) => <span className="font-medium text-white">{r.name}</span> },
     { key: 'email', label: '이메일', render: (r) => <span className="text-zinc-400">{r.email}</span> },

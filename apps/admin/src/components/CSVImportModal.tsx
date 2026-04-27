@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Upload, X, AlertCircle, CheckCircle, FileText } from 'lucide-react';
+import { Upload, X, AlertCircle, CheckCircle } from 'lucide-react';
 
 interface CSVImportModalProps {
   isOpen: boolean;

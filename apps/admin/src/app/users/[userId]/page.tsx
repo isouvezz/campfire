@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
@@ -30,7 +30,6 @@ interface ActivityStats {
 
 export default function UserDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const userId = params['userId'] as string;
 
   const [user, setUser] = useState<UserDetail | null>(null);
