@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import {
   LiveKitRoom,
-  GridLayout,
   ParticipantTile,
   ParticipantContextIfNeeded,
   RoomAudioRenderer,
@@ -132,10 +131,11 @@ function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholde
   const ctxRef = useMaybeTrackRefContext();
   const trackRef = props.trackRef ?? ctxRef;
   const showBadge = trackRef?.source === Track.Source.Camera;
+  // ParticipantTile이 자체적으로 16:9 비율을 강제하므로 grid cell을 가득 채우려면 !h-full 필수
   return (
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
-      <div className="relative h-full w-full">
-        <ParticipantTile {...props} />
+      <div className="relative h-full w-full overflow-hidden rounded-md">
+        <ParticipantTile {...props} className="!h-full !w-full" />
         {showBadge && <HandRaisedBadge />}
       </div>
     </ParticipantContextIfNeeded>
@@ -581,10 +581,11 @@ function VideoParticipants() {
   const [currentPage, setCurrentPage] = useState(0);
   const ITEMS_PER_PAGE = 25;
 
+  // 그리드에는 영상 트랙만 — 마이크는 RoomAudioRenderer가 별도로 처리한다.
+  // (마이크를 포함하면 비디오 없는 빈 타일이 'xxx\'s screen'으로 잘못 라벨링되어 그려짐)
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
-      { source: Track.Source.Microphone, withPlaceholder: false },
       { source: Track.Source.ScreenShare, withPlaceholder: false },
     ],
     { onlySubscribed: false },
@@ -604,10 +605,15 @@ function VideoParticipants() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex-1 overflow-auto p-2">
-        <GridLayout tracks={paginatedTracks} className="h-full [&_.lk-participant-tile]:aspect-video">
-          <ParticipantTileWithBadge />
-        </GridLayout>
+      <div className="flex-1 overflow-y-auto p-2">
+        {/* 4컬럼 고정 그리드 — row는 참가자 수에 맞춰 자동, 각 타일은 16:9 유지 */}
+        <div className="grid grid-cols-4 gap-2">
+          {paginatedTracks.map((tr, i) => (
+            <div key={`${tr.participant.identity}-${tr.source}-${i}`} className="aspect-video">
+              <ParticipantTileWithBadge trackRef={tr} />
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* 페이지네이션 */}

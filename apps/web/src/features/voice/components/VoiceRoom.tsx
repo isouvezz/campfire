@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import {
   LiveKitRoom,
-  GridLayout,
   ParticipantTile,
   RoomAudioRenderer,
   useTracks,
@@ -33,10 +32,10 @@ interface VoiceRoomProps {
 }
 
 function VoiceParticipants() {
+  // 그리드에는 영상 트랙만 (마이크는 RoomAudioRenderer가 처리)
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
-      { source: Track.Source.Microphone, withPlaceholder: false },
       { source: Track.Source.ScreenShare, withPlaceholder: false },
     ],
     { onlySubscribed: false },
@@ -48,10 +47,15 @@ function VoiceParticipants() {
   );
 
   return (
-    <div className="flex-1 overflow-auto p-2">
-      <GridLayout tracks={filteredTracks} className="h-full [&_.lk-participant-tile]:aspect-video">
-        <ParticipantTile />
-      </GridLayout>
+    <div className="flex-1 overflow-y-auto p-2">
+      {/* 4컬럼 고정 그리드 — row는 참가자 수에 맞춰 자동, 각 타일은 16:9 유지 */}
+      <div className="grid grid-cols-4 gap-2">
+        {filteredTracks.map((tr, i) => (
+          <div key={`${tr.participant.identity}-${tr.source}-${i}`} className="aspect-video">
+            <ParticipantTile trackRef={tr} className="!h-full !w-full" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
