@@ -201,37 +201,20 @@ function ParticipantStatusOverlay({ participant }: { participant: Participant })
         </div>
       )}
 
-      {/* 우상단 상태 영역 — 우하단은 LiveKit의 ConnectionQualityIndicator(호버 시 그래프)와 겹쳐 우상단 사용
-        ON 상태는 작은 아이콘만, 이상 상태(OFF·연결 문제)는 라벨 칩 */}
-      <div className="pointer-events-none absolute right-2 top-2 z-20 flex flex-wrap items-center justify-end gap-1">
-        {!micOn && (
-          <span className="flex items-center gap-1 rounded bg-red-500/85 px-1.5 py-0.5 text-[10px] font-medium text-white shadow">
-            <MicOff size={10} />음소거
-          </span>
+      {/* 우상단 상태 영역 — 항상 동일한 아이콘 묶음, OFF/이상 상태는 아이콘 색·모양으로만 표현
+        (라벨 칩은 시각적 부담이 커서 빼고, 호버 시 aria-label로 안내) */}
+      <div className="pointer-events-none absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded bg-black/55 px-1.5 py-0.5 shadow backdrop-blur-sm">
+        {micOn ? (
+          <Mic size={11} className="text-zinc-200" aria-label="마이크 켜짐" />
+        ) : (
+          <MicOff size={11} className="text-red-400" aria-label="음소거" />
         )}
-        {!camOn && (
-          <span className="flex items-center gap-1 rounded bg-zinc-900/85 px-1.5 py-0.5 text-[10px] font-medium text-zinc-200 shadow">
-            <VideoOff size={10} />카메라 꺼짐
-          </span>
+        {camOn ? (
+          <VideoIcon size={11} className="text-zinc-200" aria-label="카메라 켜짐" />
+        ) : (
+          <VideoOff size={11} className="text-zinc-500" aria-label="카메라 꺼짐" />
         )}
-        {quality === ConnectionQuality.Poor && (
-          <span className="flex items-center gap-1 rounded bg-amber-500/85 px-1.5 py-0.5 text-[10px] font-medium text-zinc-900 shadow">
-            <Wifi size={10} />연결 불안정
-          </span>
-        )}
-        {quality === ConnectionQuality.Lost && (
-          <span className="flex items-center gap-1 rounded bg-red-600/85 px-1.5 py-0.5 text-[10px] font-medium text-white shadow">
-            <WifiOff size={10} />연결 끊김
-          </span>
-        )}
-        {/* 평소(전부 정상)엔 아이콘 묶음만 작게 */}
-        {micOn && camOn && (quality === ConnectionQuality.Excellent || quality === ConnectionQuality.Good) && (
-          <span className="flex items-center gap-1 rounded bg-black/55 px-1.5 py-0.5 text-zinc-200 shadow backdrop-blur-sm">
-            <Mic size={10} />
-            <VideoIcon size={10} />
-            <ConnectionDot quality={quality} />
-          </span>
-        )}
+        <ConnectionDot quality={quality} />
       </div>
     </>
   );
