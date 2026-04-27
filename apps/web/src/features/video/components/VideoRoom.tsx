@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   LiveKitRoom,
   ParticipantTile,
@@ -307,6 +307,21 @@ function FullRoomBody({
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
   const [birdsEye, setBirdsEye] = useState(false);
 
+  // 누군가 화면 공유 시작/종료 시 자동으로 focus ↔ 사용자 선호 layout 전환
+  const screenTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false });
+  const hasScreenShare = screenTracks.some((t) => !!t.publication && (t.participant.isLocal || t.publication.isSubscribed === true));
+  const prevHasScreenShareRef = useRef(false);
+
+  useEffect(() => {
+    if (hasScreenShare && !prevHasScreenShareRef.current) {
+      setLayout('focus');
+      setBirdsEye(false);
+    } else if (!hasScreenShare && prevHasScreenShareRef.current) {
+      setLayout(getMediaSettings().videoLayout);
+    }
+    prevHasScreenShareRef.current = hasScreenShare;
+  }, [hasScreenShare]);
+
   function toggleLayout() {
     const next: VideoLayout = layout === 'grid' ? 'focus' : 'grid';
     setLayout(next);
@@ -384,7 +399,11 @@ function FocusParticipants() {
   }, [speakers]);
 
   const cameraTracks = allTracks.filter((t) => t.source === Track.Source.Camera);
-  const screenTracks = allTracks.filter((t) => t.source === Track.Source.ScreenShare && t.publication?.isSubscribed);
+  const screenTracks = allTracks.filter((t) =>
+    t.source === Track.Source.ScreenShare
+    && !!t.publication
+    && (t.participant.isLocal || t.publication.isSubscribed === true),
+  );
 
   // focus 우선순위: 화면 공유 > 최근 활성 화자 카메라 > 첫 번째 카메라
   const focused: TrackReferenceOrPlaceholder | undefined =
@@ -804,10 +823,12 @@ function VideoParticipants({ birdsEye }: { birdsEye?: boolean }) {
     { onlySubscribed: false },
   );
 
-  // 화면 공유 중인 트랙만 포함 (공유 안 하면 ScreenShare 트랙 제외)
-  const filteredTracks = tracks.filter(
-    (t) => t.source !== Track.Source.ScreenShare || t.publication?.isSubscribed,
-  );
+  // 화면 공유 트랙은 publish된 경우만 표시 — 본인(LocalTrackPublication)도 포함
+  const filteredTracks = tracks.filter((t) => {
+    if (t.source !== Track.Source.ScreenShare) return true;
+    if (!t.publication) return false;
+    return t.participant.isLocal || t.publication.isSubscribed === true;
+  });
 
   const totalPages = Math.ceil(filteredTracks.length / ITEMS_PER_PAGE);
   const safeCurrentPage = Math.min(currentPage, Math.max(0, totalPages - 1));
