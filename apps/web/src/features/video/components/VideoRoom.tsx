@@ -906,6 +906,17 @@ function VideoParticipants({ birdsEye }: { birdsEye?: boolean }) {
   );
 }
 
+const PIP_POSITION_KEY = 'campfire:pip-position:v1';
+const PIP_DRAG_THRESHOLD = 4; // px — 이 이하 움직임은 클릭으로 처리
+
+function clampPipPosition(p: { x: number; y: number }, w: number, h: number): { x: number; y: number } {
+  const margin = 8;
+  return {
+    x: Math.max(margin, Math.min(window.innerWidth - w - margin, p.x)),
+    y: Math.max(margin, Math.min(window.innerHeight - h - margin, p.y)),
+  };
+}
+
 function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () => void }) {
   const { localParticipant } = useLocalParticipant();
   const participants = useParticipants();
@@ -913,26 +924,130 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const isCamOff = !localParticipant.isCameraEnabled;
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
+
+  // 초기 위치 복원: localStorage → 우측 하단 fallback
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    try {
+      const raw = localStorage.getItem(PIP_POSITION_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { x: number; y: number };
+        if (typeof saved.x === 'number' && typeof saved.y === 'number') {
+          setPosition(clampPipPosition(saved, w, h));
+          return;
+        }
+      }
+    } catch { /* 파싱 실패 무시 */ }
+    // 기본: 우측 하단
+    setPosition({ x: window.innerWidth - w - 16, y: window.innerHeight - h - 16 });
+  }, []);
+
+  // 창 리사이즈 시 PiP가 viewport 밖으로 안 나가도록 보정
+  useEffect(() => {
+    function onResize() {
+      const el = containerRef.current;
+      if (!el) return;
+      setPosition((prev) => prev ? clampPipPosition(prev, el.offsetWidth, el.offsetHeight) : prev);
+    }
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    // 좌클릭/터치만 허용
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: rect.left,
+      originY: rect.top,
+      moved: false,
+    };
+    (e.currentTarget).setPointerCapture(e.pointerId);
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const ds = dragRef.current;
+    if (!ds) return;
+    const dx = e.clientX - ds.startX;
+    const dy = e.clientY - ds.startY;
+    if (!ds.moved && Math.abs(dx) < PIP_DRAG_THRESHOLD && Math.abs(dy) < PIP_DRAG_THRESHOLD) return;
+    if (!ds.moved) {
+      ds.moved = true;
+      setIsDragging(true);
+    }
+    const el = containerRef.current;
+    if (!el) return;
+    setPosition(clampPipPosition({ x: ds.originX + dx, y: ds.originY + dy }, el.offsetWidth, el.offsetHeight));
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const ds = dragRef.current;
+    dragRef.current = null;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 캡처 안 됐을 수도 */ }
+    if (ds?.moved) {
+      setIsDragging(false);
+      // 영속화 — 이동된 최종 위치
+      if (position) {
+        try { localStorage.setItem(PIP_POSITION_KEY, JSON.stringify(position)); } catch { /* 쿼터 등 무시 */ }
+      }
+    }
+  }
+
+  // 위치 결정 — 초기 측정 전엔 우측 하단 default 클래스로 그려서 깜빡임 최소화
+  const positioned = position
+    ? { left: position.x, top: position.y }
+    : { right: 16, bottom: 16 };
+
   return (
-    <div className="fixed bottom-4 right-4 z-[90] w-64 sm:w-80 overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl">
-      <div className="relative h-40 sm:h-48 bg-zinc-800">
+    <div
+      ref={containerRef}
+      className={`fixed z-[90] w-64 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
+        isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
+      }`}
+      style={positioned}
+    >
+      {/* 비디오 영역 = 드래그 핸들. 컨트롤 버튼은 별도 영역이라 충돌 없음 */}
+      <div
+        role="button"
+        aria-label="PiP 드래그 핸들"
+        className={`relative h-40 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        style={{ touchAction: 'none' }}
+      >
         {camTrack?.track && !isCamOff ? (
-          <VideoTrack trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }} className="h-full w-full object-cover" />
+          <VideoTrack
+            trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }}
+            className="h-full w-full object-cover"
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-zinc-500">
             <div className="text-center">
-              <div className="flex h-16 w-16 mx-auto items-center justify-center rounded-full bg-zinc-700 text-2xl font-bold text-zinc-300">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-zinc-700 text-2xl font-bold text-zinc-300">
                 {localParticipant.name?.charAt(0) ?? '?'}
               </div>
               <div className="mt-2 text-xs">{participants.length}명 참여 중</div>
             </div>
           </div>
         )}
-        <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
+        <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
           <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
           <span className="text-[10px] text-white">화상 연결됨</span>
         </div>
-        <div className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5">
+        <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5">
           <span className="text-[10px] text-white">{participants.length}명</span>
         </div>
       </div>
