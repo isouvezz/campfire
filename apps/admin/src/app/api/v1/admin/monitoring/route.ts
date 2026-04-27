@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { AccessToken } from 'livekit-server-sdk';
 
 export const GET = withErrorHandler(async () => {
   const session = await auth();
@@ -55,6 +56,16 @@ export const GET = withErrorHandler(async () => {
       const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
       const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
       const httpUrl = livekitHost.replace('wss://', 'https://').replace('ws://', 'http://');
+
+      // Generate proper JWT token for LiveKit API
+      let authHeader = '';
+      if (apiKey && apiSecret) {
+        const at = new AccessToken(apiKey, apiSecret, { ttl: 30 });
+        at.addGrant({ roomList: true });
+        const jwt = await at.toJwt();
+        authHeader = `Bearer ${jwt}`;
+      }
+
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 5000);
       try {
@@ -62,7 +73,7 @@ export const GET = withErrorHandler(async () => {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(apiKey && apiSecret ? { 'Authorization': `Bearer ${apiKey}:${apiSecret}` } : {}),
+            ...(authHeader ? { 'Authorization': authHeader } : {}),
           },
           body: JSON.stringify({}),
           signal: controller.signal,
