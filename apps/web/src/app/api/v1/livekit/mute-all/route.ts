@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getRoomServiceClient } from '@/lib/livekit';
+import { TrackSource } from 'livekit-server-sdk';
 
 export const POST = withErrorHandler(async (req: Request) => {
   const session = await auth();
@@ -27,12 +28,11 @@ export const POST = withErrorHandler(async (req: Request) => {
   const client = getRoomServiceClient();
   const participants = await client.listParticipants(body.roomName);
 
-  const MICROPHONE_SOURCE = 1;
   const muteOps: Promise<boolean>[] = [];
   for (const p of participants) {
     if (p.identity === session.user.id) continue;
     for (const track of p.tracks) {
-      if (track.source !== MICROPHONE_SOURCE || track.muted) continue;
+      if (track.source !== TrackSource.MICROPHONE || track.muted) continue;
       muteOps.push(
         client.mutePublishedTrack(body.roomName, p.identity, track.sid, true)
           .then(() => true)

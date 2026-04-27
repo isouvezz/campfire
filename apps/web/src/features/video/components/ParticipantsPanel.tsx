@@ -230,6 +230,7 @@ function ParticipantRow({
               classId={classId}
               roomName={roomName}
               canMute={micOn}
+              canDisableCam={camOn}
               canLowerHand={handRaised}
               onClose={() => setMenuOpen(false)}
             />
@@ -254,6 +255,7 @@ function ParticipantMenu({
   classId,
   roomName,
   canMute,
+  canDisableCam,
   canLowerHand,
   onClose,
 }: {
@@ -261,21 +263,28 @@ function ParticipantMenu({
   classId?: string;
   roomName?: string;
   canMute: boolean;
+  canDisableCam: boolean;
   canLowerHand: boolean;
   onClose: () => void;
 }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
 
-  async function call(endpoint: string, label: string, confirmMessage?: string) {
+  async function call(
+    endpoint: string,
+    label: string,
+    options?: { confirmMessage?: string; source?: 'microphone' | 'camera' },
+  ) {
     if (!classId || !roomName) return;
-    if (confirmMessage && !confirm(confirmMessage)) return;
+    if (options?.confirmMessage && !confirm(options.confirmMessage)) return;
     setBusy(true);
     try {
+      const payload: Record<string, string> = { classId, roomName, identity: participant.identity };
+      if (options?.source) payload['source'] = options.source;
       const res = await fetch(`/api/v1/livekit/participant/${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId, roomName, identity: participant.identity }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         toast(`${label} 완료`, 'success');
@@ -296,10 +305,17 @@ function ParticipantMenu({
       <div className="absolute right-0 top-7 z-50 w-44 overflow-hidden rounded-md border border-zinc-700 bg-zinc-800 shadow-xl">
         <button
           disabled={!canMute || busy}
-          onClick={() => call('mute', '마이크 끄기')}
+          onClick={() => call('mute', '마이크 끄기', { source: 'microphone' })}
           className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <MicOffMenu size={12} /> 마이크 끄기
+        </button>
+        <button
+          disabled={!canDisableCam || busy}
+          onClick={() => call('mute', '카메라 끄기', { source: 'camera' })}
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <VideoOff size={12} /> 카메라 끄기
         </button>
         <button
           disabled={!canLowerHand || busy}
@@ -311,7 +327,7 @@ function ParticipantMenu({
         <div className="border-t border-zinc-700" />
         <button
           disabled={busy}
-          onClick={() => call('remove', '내보내기', `${participant.name ?? participant.identity}님을 강의실에서 내보낼까요?`)}
+          onClick={() => call('remove', '내보내기', { confirmMessage: `${participant.name ?? participant.identity}님을 강의실에서 내보낼까요?` })}
           className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-400 hover:bg-red-500/15 disabled:opacity-40"
         >
           <UserX size={12} /> 내보내기
