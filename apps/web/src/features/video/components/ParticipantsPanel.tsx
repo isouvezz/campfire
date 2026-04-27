@@ -92,7 +92,12 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
       name: p.name ?? p.identity,
       role: 'STUDENT',
     };
-    setPopup({ member: m, x: e.clientX, y: e.clientY });
+    // 클릭한 row의 위치 기준으로 popup 배치 — 패널이 viewport 우측이므로 popup은 row 왼쪽에
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const popupWidth = 288; // w-72
+    const x = Math.max(8, rect.left - popupWidth - 8);
+    const y = Math.max(8, rect.top);
+    setPopup({ member: m, x, y });
   }
 
   async function handleSendDm(targetUserId: string) {
