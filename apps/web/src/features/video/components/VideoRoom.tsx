@@ -202,18 +202,17 @@ function ParticipantStatusOverlay({ participant }: { participant: Participant })
         </div>
       )}
 
-      {/* 우상단 상태 영역 — 항상 동일한 아이콘 묶음, OFF/이상 상태는 아이콘 색·모양으로만 표현
-        (라벨 칩은 시각적 부담이 커서 빼고, 호버 시 aria-label로 안내) */}
-      <div className="pointer-events-none absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded bg-black/55 px-1.5 py-0.5 shadow backdrop-blur-sm">
+      {/* 우상단 상태 영역 — 항상 동일한 아이콘 묶음, OFF/이상 상태는 아이콘 색·모양으로만 표현 */}
+      <div className="pointer-events-none absolute right-2 top-2 z-20 flex items-center gap-2 rounded-md bg-black/65 px-2 py-1 shadow backdrop-blur-sm">
         {micOn ? (
-          <Mic size={11} className="text-zinc-200" aria-label="마이크 켜짐" />
+          <Mic size={16} className="text-zinc-100" aria-label="마이크 켜짐" />
         ) : (
-          <MicOff size={11} className="text-red-400" aria-label="음소거" />
+          <MicOff size={16} className="text-red-400" aria-label="음소거" />
         )}
         {camOn ? (
-          <VideoIcon size={11} className="text-zinc-200" aria-label="카메라 켜짐" />
+          <VideoIcon size={16} className="text-zinc-100" aria-label="카메라 켜짐" />
         ) : (
-          <VideoOff size={11} className="text-zinc-500" aria-label="카메라 꺼짐" />
+          <VideoOff size={16} className="text-zinc-500" aria-label="카메라 꺼짐" />
         )}
         <ConnectionDot quality={quality} />
       </div>
@@ -223,16 +222,16 @@ function ParticipantStatusOverlay({ participant }: { participant: Participant })
 
 function ConnectionDot({ quality }: { quality: ConnectionQuality }) {
   if (quality === ConnectionQuality.Excellent) {
-    return <Wifi size={11} className="text-emerald-400" aria-label="연결 우수" />;
+    return <Wifi size={16} className="text-emerald-400" aria-label="연결 우수" />;
   }
   if (quality === ConnectionQuality.Good) {
-    return <Wifi size={11} className="text-zinc-300" aria-label="연결 양호" />;
+    return <Wifi size={16} className="text-zinc-300" aria-label="연결 양호" />;
   }
   if (quality === ConnectionQuality.Poor) {
-    return <Wifi size={11} className="text-amber-400" aria-label="연결 불안정" />;
+    return <Wifi size={16} className="text-amber-400" aria-label="연결 불안정" />;
   }
   if (quality === ConnectionQuality.Lost) {
-    return <WifiOff size={11} className="text-red-400" aria-label="연결 끊김" />;
+    return <WifiOff size={16} className="text-red-400" aria-label="연결 끊김" />;
   }
   return null;
 }
