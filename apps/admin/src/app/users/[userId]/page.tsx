@@ -178,7 +178,7 @@ export default function UserDetailPage() {
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="users" />
       <main className="flex-1 p-8">
-        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '인력 관리', href: '/users' }, { label: user.name }]} />
+        <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '교육 인력', href: '/users' }, { label: user.name }]} />
 
         <div className="mb-6">
           <div className="flex items-center gap-3">
