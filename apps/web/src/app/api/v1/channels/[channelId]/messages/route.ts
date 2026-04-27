@@ -127,7 +127,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { classId: true, isPrivate: true },
+    select: { classId: true, isPrivate: true, type: true },
   });
 
   if (!channel) {
@@ -149,6 +149,15 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     if (!member) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
     }
+  }
+
+  // 공지 채널: 강사·조교·어드민만 게시 가능
+  if (channel.type === 'ANNOUNCEMENT'
+    && enrollment.role !== 'INSTRUCTOR'
+    && enrollment.role !== 'TA'
+    && session.user.role !== 'ADMIN'
+  ) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 강사/조교만 게시할 수 있습니다' } }, { status: 403 });
   }
 
   const bodyObj = body as Record<string, unknown>;

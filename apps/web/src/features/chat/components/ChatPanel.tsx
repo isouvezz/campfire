@@ -114,6 +114,12 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
             <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
               {channelType === 'DM' ? (
                 <span>@ {channelName}</span>
+              ) : channelType === 'ANNOUNCEMENT' ? (
+                <>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-400"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                  <span className="text-amber-300">{channelName}</span>
+                  <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400">공지</span>
+                </>
               ) : (
                 <>
                   {isPrivateChannel && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>}
@@ -231,18 +237,24 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           </div>
         )}
 
-        <ChatInput
-          ref={chatInputRef}
-          onSend={async (content, attachments) => {
-            await sendMessage(replyTo ? `> ${replyTo.userName}: ${replyTo.content.substring(0, 50)}\n\n${content}` : content, attachments);
-            setReplyTo(null);
-          }}
-          onTyping={emitTyping}
-          disabled={!channelId}
-          classId={classId}
-          channelName={channelName}
-          channelType={channelType}
-        />
+        {channelType === 'ANNOUNCEMENT' && classRole !== 'INSTRUCTOR' && classRole !== 'TA' ? (
+          <div className="border-t border-[#202225] bg-amber-500/5 px-4 py-3 text-center text-xs text-zinc-500">
+            <span className="text-amber-400/70">📢</span> 공지사항 채널은 강사·조교만 게시할 수 있습니다
+          </div>
+        ) : (
+          <ChatInput
+            ref={chatInputRef}
+            onSend={async (content, attachments) => {
+              await sendMessage(replyTo ? `> ${replyTo.userName}: ${replyTo.content.substring(0, 50)}\n\n${content}` : content, attachments);
+              setReplyTo(null);
+            }}
+            onTyping={emitTyping}
+            disabled={!channelId}
+            classId={classId}
+            channelName={channelName}
+            channelType={channelType}
+          />
+        )}
       </div>
 
       {threadMessage && (

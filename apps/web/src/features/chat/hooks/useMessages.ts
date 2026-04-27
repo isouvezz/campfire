@@ -464,5 +464,24 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     setMessages((prev) => prev.filter((m) => m.id !== failedId));
   }, []);
 
+  // 소켓 재연결 시 실패한 메시지 자동 재전송 (오프라인 큐)
+  useEffect(() => {
+    const s = socketRef.current;
+    if (!s) return;
+
+    function handleReconnect() {
+      const failed = messagesRef.current.filter((m) => m.id.startsWith('failed-'));
+      if (failed.length === 0) return;
+      // 오래된 순으로 재전송 (배열은 최신순이라 reverse)
+      [...failed].reverse().forEach((m) => {
+        setMessages((prev) => prev.filter((x) => x.id !== m.id));
+        sendMessage(m.content, m.attachments);
+      });
+    }
+
+    s.on('connect', handleReconnect);
+    return () => { s.off('connect', handleReconnect); };
+  }, [sendMessage]);
+
   return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage };
 }

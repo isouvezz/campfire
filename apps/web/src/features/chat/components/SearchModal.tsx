@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 
 interface SearchResult {
@@ -18,6 +18,22 @@ interface SearchModalProps {
   onClose: () => void;
   onNavigate?: (channelId: string, messageId: string) => void;
   channels?: { id: string; name: string }[];
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function highlightTerms(content: string, query: string): ReactNode {
+  const terms = query.split(/\s+/).filter((t) => t.length >= 2);
+  if (terms.length === 0) return content;
+  const pattern = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+  const parts = content.split(pattern);
+  return parts.map((part, i) =>
+    pattern.test(part)
+      ? <mark key={i} className="rounded bg-orange-500/30 px-0.5 text-orange-100">{part}</mark>
+      : <span key={i}>{part}</span>,
+  );
 }
 
 export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchModalProps) {
@@ -153,7 +169,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
                 <span>·</span>
                 <span>{new Date(r.createdAt).toLocaleDateString('ko-KR')}</span>
               </div>
-              <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{r.content}</div>
+              <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, query)}</div>
             </button>
           ))}
         </div>

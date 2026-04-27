@@ -83,6 +83,7 @@ interface ChatInputProps {
 interface PendingFile {
   file: File;
   uploading: boolean;
+  progress?: number; // 0-100
   error?: string;
   result?: { fileName: string; fileSize: number; mimeType: string; url: string };
 }
@@ -256,17 +257,40 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     },
   }));
 
-  // 파일 업로드
-  async function uploadFile(file: File): Promise<PendingFile['result']> {
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/v1/upload', { method: 'POST', body: formData });
-    if (!res.ok) {
-      const err = await res.json().catch(() => null);
-      throw new Error(err?.error?.message ?? '업로드에 실패했습니다');
-    }
-    const json = await res.json() as { data: PendingFile['result'] };
-    return json.data;
+  // 파일 업로드 (XHR로 진행률 추적)
+  function uploadFile(file: File, onProgress: (pct: number) => void): Promise<PendingFile['result']> {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/v1/upload');
+
+      xhr.upload.addEventListener('progress', (e) => {
+        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+      });
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const json = JSON.parse(xhr.responseText) as { data: PendingFile['result'] };
+            resolve(json.data);
+          } catch {
+            reject(new Error('업로드 응답 파싱 실패'));
+          }
+        } else {
+          let msg = '업로드에 실패했습니다';
+          try {
+            const err = JSON.parse(xhr.responseText) as { error?: { message?: string } };
+            if (err.error?.message) msg = err.error.message;
+          } catch { /* keep default */ }
+          reject(new Error(msg));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error('네트워크 오류'));
+      xhr.send(formData);
+    });
   }
 
   function formatFileSize(bytes: number): string {
@@ -277,13 +301,15 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
   function processFiles(fileList: File[]) {
     if (fileList.length === 0) return;
-    const newFiles: PendingFile[] = fileList.map((f) => ({ file: f, uploading: true }));
+    const newFiles: PendingFile[] = fileList.map((f) => ({ file: f, uploading: true, progress: 0 }));
     setFiles((prev) => [...prev, ...newFiles]);
 
     newFiles.forEach(async (pf) => {
       try {
-        const result = await uploadFile(pf.file);
-        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, result: result ?? undefined } : f));
+        const result = await uploadFile(pf.file, (pct) => {
+          setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, progress: pct } : f));
+        });
+        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, progress: 100, result: result ?? undefined } : f));
       } catch (e) {
         setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, error: (e instanceof Error ? e.message : '업로드 실패') } : f));
       }
@@ -406,11 +432,20 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       {files.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2 max-h-[100px] overflow-y-auto">
           {files.map((pf, i) => (
-            <div key={pf.file.name + pf.file.size} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs">
-              <span className={`truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>{pf.file.name}</span>
-              <span className="text-zinc-600">{formatFileSize(pf.file.size)}</span>
-              {pf.uploading && <svg className="h-3 w-3 animate-spin text-zinc-500" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" /><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" /></svg>}
-              {pf.error && <span className="text-red-400" title={pf.error}>!</span>}
+            <div key={pf.file.name + pf.file.size} className="relative flex items-center gap-1.5 overflow-hidden rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs">
+              {pf.uploading && pf.progress !== undefined && (
+                <div
+                  className="absolute inset-y-0 left-0 bg-orange-500/15 transition-all"
+                  style={{ width: `${pf.progress}%` }}
+                  aria-hidden="true"
+                />
+              )}
+              <span className={`relative truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>{pf.file.name}</span>
+              <span className="relative text-zinc-600">{formatFileSize(pf.file.size)}</span>
+              {pf.uploading && (
+                <span className="relative tabular-nums text-zinc-400">{pf.progress ?? 0}%</span>
+              )}
+              {pf.error && <span className="relative text-red-400" title={pf.error}>!</span>}
               <button type="button" onClick={() => removeFile(i)} className="text-zinc-500 hover:text-white"><X size={12} /></button>
             </div>
           ))}
