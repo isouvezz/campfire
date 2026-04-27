@@ -10,6 +10,7 @@ import { Breadcrumb } from '@/components/Breadcrumb';
 import { Users, Plus, Upload, Download, Eye, UserX, KeyRound, Trash2, X } from 'lucide-react';
 import { CSVImportModal, downloadCSV } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
+import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
 
 interface UserItem {
   id: string;
@@ -19,24 +20,9 @@ interface UserItem {
   isActive: boolean;
   createdAt: string;
   enrollmentCount: number;
-  _count?: { enrollments: number };
 }
 
 type RoleFilter = 'all' | 'ADMIN' | 'INSTRUCTOR' | 'TA' | 'STUDENT' | 'BOT' | 'USER';
-
-const ROLE_BADGE: Record<string, string> = {
-  ADMIN: 'bg-red-500/10 text-red-400',
-  INSTRUCTOR: 'bg-yellow-500/10 text-yellow-400',
-  TA: 'bg-purple-500/10 text-purple-400',
-  STUDENT: 'bg-green-500/10 text-green-400',
-  BOT: 'bg-blue-500/10 text-blue-400',
-  USER: 'bg-zinc-700 text-zinc-400',
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  ADMIN: '관리자', USER: '일반', BOT: '봇',
-  INSTRUCTOR: '강사', TA: 'TA', STUDENT: '수강생',
-};
 
 export default function UsersPage() {
   const router = useRouter();
@@ -100,25 +86,37 @@ export default function UsersPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    await fetch(`/admin/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
+    try {
+      await fetch(`/admin/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
+      toast('유저가 삭제되었습니다', 'success');
+    } catch { toast('삭제 실패', 'error'); }
     setDeleteTarget(null);
     await loadUsers();
   };
 
   const handleDeactivate = async () => {
     if (!deactivateTarget) return;
-    await fetch(`/admin/api/v1/admin/users/${deactivateTarget.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: !deactivateTarget.isActive }),
-    });
+    try {
+      await fetch(`/admin/api/v1/admin/users/${deactivateTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !deactivateTarget.isActive }),
+      });
+      toast(deactivateTarget.isActive ? '비활성화되었습니다' : '활성화되었습니다', 'success');
+    } catch { toast('처리 실패', 'error'); }
     setDeactivateTarget(null);
     await loadUsers();
   };
 
   const handleResetPassword = async () => {
     if (!resetPwTarget) return;
-    await fetch(`/admin/api/v1/admin/users/${resetPwTarget.id}/reset-password`, { method: 'POST' });
+    try {
+      const res = await fetch(`/admin/api/v1/admin/users/${resetPwTarget.id}/reset-password`, { method: 'POST' });
+      if (res.ok) {
+        const json = await res.json();
+        toast(`임시 비밀번호: ${json.data?.temporaryPassword ?? '(생성됨)'}`, 'success');
+      } else { toast('초기화 실패', 'error'); }
+    } catch { toast('초기화 실패', 'error'); }
     setResetPwTarget(null);
   };
 
@@ -170,7 +168,7 @@ export default function UsersPage() {
         </span>
       ),
     },
-    { key: 'classes', label: '클래스', render: (r) => r.enrollmentCount ?? r._count?.enrollments ?? 0 },
+    { key: 'classes', label: '클래스', render: (r) => r.enrollmentCount ?? 0 },
     { key: 'createdAt', label: '생성일', render: (r) => new Date(r.createdAt).toLocaleDateString('ko-KR') },
     {
       key: 'actions', label: '',
@@ -253,7 +251,7 @@ export default function UsersPage() {
           isLoading={isLoading}
           emptyMessage="유저가 없습니다"
           emptyIcon={Users}
-          onRowClick={(r) => router.push(`/users/${(r as unknown as UserItem).id}`)}
+          onRowClick={(r) => router.push(`/users/${r.id}`)}
         />
 
         {/* Create User Modal */}

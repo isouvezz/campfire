@@ -66,12 +66,13 @@ export default function ClassesPage() {
         body: JSON.stringify({ name: createName.trim(), description: createDesc.trim() || null }),
       });
       if (res.ok) {
+        toast('클래스가 생성되었습니다', 'success');
         setCreateName('');
         setCreateDesc('');
         setShowCreateForm(false);
         await loadClasses();
-      }
-    } catch { /* ignore */ }
+      } else { toast('생성 실패', 'error'); }
+    } catch { toast('생성 실패', 'error'); }
     setCreating(false);
   };
 
@@ -237,7 +238,7 @@ export default function ClassesPage() {
           isLoading={isLoading}
           emptyMessage="클래스가 없습니다"
           emptyIcon={BookOpen}
-          onRowClick={(r) => router.push(`/classes/${(r as unknown as ClassItem).id}`)}
+          onRowClick={(r) => router.push(`/classes/${r.id}`)}
         />
 
         <ConfirmDialog

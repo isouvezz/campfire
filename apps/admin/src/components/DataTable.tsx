@@ -180,9 +180,9 @@ export function DataTable<T extends Record<string, any>>({
             </tr>
           </thead>
           <tbody>
-            {paginatedData.map((row, i) => (
+            {paginatedData.map((row) => (
               <tr
-                key={i}
+                key={(row as Record<string, unknown>)['id'] as string ?? JSON.stringify(row)}
                 onClick={() => onRowClick?.(row)}
                 className={`border-b border-zinc-800/50 bg-[#2c2e35] transition-colors hover:bg-zinc-800/40 ${
                   onRowClick ? 'cursor-pointer' : ''

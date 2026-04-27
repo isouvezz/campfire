@@ -5,16 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { ArrowLeft, Save, KeyRound, Plus, X } from 'lucide-react';
-
-const ROLE_BADGE: Record<string, string> = {
-  ADMIN: 'bg-red-500/10 text-red-400',
-  INSTRUCTOR: 'bg-yellow-500/10 text-yellow-400',
-  TA: 'bg-purple-500/10 text-purple-400',
-  STUDENT: 'bg-green-500/10 text-green-400',
-  BOT: 'bg-blue-500/10 text-blue-400',
-  USER: 'bg-zinc-700 text-zinc-400',
-};
+import { Save, KeyRound, Plus, X } from 'lucide-react';
+import { ROLE_BADGE } from '@/lib/constants';
 
 interface UserDetail {
   id: string;

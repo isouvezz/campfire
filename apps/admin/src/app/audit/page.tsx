@@ -6,6 +6,7 @@ import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { FileText, ChevronDown, ChevronRight } from 'lucide-react';
+import { formatDateKR } from '@/lib/constants';
 
 interface AuditLogItem {
   id: string;
@@ -81,16 +82,7 @@ function getActionColor(action: string): { bg: string; text: string } {
   return { bg: 'bg-zinc-500/10 border-zinc-500/20', text: 'text-zinc-400' };
 }
 
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr);
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  const hours = d.getHours();
-  const minutes = d.getMinutes().toString().padStart(2, '0');
-  const ampm = hours < 12 ? '오전' : '오후';
-  const displayHour = hours % 12 || 12;
-  return `${month}월 ${day}일 ${ampm} ${displayHour}:${minutes}`;
-}
+// formatDateKR imported from @/lib/constants
 
 function DetailsCell({ details }: { details: Record<string, unknown> | null }) {
   const [expanded, setExpanded] = useState(false);
@@ -162,7 +154,7 @@ export default function AuditPage() {
       key: 'createdAt', label: '시간',
       render: (r) => (
         <span className="whitespace-nowrap text-zinc-400 text-xs">
-          {formatDate(r.createdAt)}
+          {formatDateKR(r.createdAt)}
         </span>
       ),
     },

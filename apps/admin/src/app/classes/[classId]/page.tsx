@@ -7,10 +7,12 @@ import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import {
-  ArrowLeft, Save, Archive, Trash2, Plus, X, Upload,
+  Save, Archive, Trash2, Plus, X, Upload,
   Users, Hash, ClipboardList, BarChart3,
 } from 'lucide-react';
 import { CSVImportModal } from '@/components/CSVImportModal';
+import { useToast } from '@/components/Toast';
+import { ROLE_BADGE } from '@/lib/constants';
 
 type Tab = 'info' | 'channels' | 'members' | 'attendance' | 'activity';
 
@@ -32,11 +34,7 @@ interface AttendanceRecord {
   user: { name: string; email: string };
 }
 
-const ROLE_BADGE: Record<string, string> = {
-  INSTRUCTOR: 'bg-yellow-500/10 text-yellow-400',
-  TA: 'bg-purple-500/10 text-purple-400',
-  STUDENT: 'bg-green-500/10 text-green-400',
-};
+// ROLE_BADGE imported from @/lib/constants
 
 const ROLE_ORDER = ['INSTRUCTOR', 'TA', 'STUDENT'];
 const ROLE_LABELS: Record<string, string> = { INSTRUCTOR: '강사', TA: 'TA', STUDENT: '수강생' };
@@ -77,6 +75,7 @@ export default function ClassDetailPage() {
 
   // Delete class dialog
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const { toast } = useToast();
 
   const loadClass = useCallback(async () => {
     setIsLoading(true);
@@ -125,13 +124,14 @@ export default function ClassDetailPage() {
   const handleSaveInfo = async () => {
     setSaving(true);
     try {
-      await fetch(`/admin/api/v1/admin/classes/${classId}`, {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: editName.trim(), description: editDesc.trim() || null }),
       });
-      await loadClass();
-    } catch { /* ignore */ }
+      if (res.ok) { toast('저장되었습니다', 'success'); await loadClass(); }
+      else toast('저장 실패', 'error');
+    } catch { toast('저장 실패', 'error'); }
     setSaving(false);
   };
 

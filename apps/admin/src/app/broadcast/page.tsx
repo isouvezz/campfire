@@ -5,6 +5,7 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Megaphone, Send, CheckSquare, Square } from 'lucide-react';
+import { useToast } from '@/components/Toast';
 
 interface ClassOption {
   id: string;
@@ -49,6 +50,8 @@ export default function BroadcastPage() {
     }
   };
 
+  const { toast } = useToast();
+
   const handleSend = async () => {
     setSending(true);
     setSent(false);
@@ -64,10 +67,13 @@ export default function BroadcastPage() {
       });
       if (res.ok) {
         setSent(true);
+        toast('공지가 전송되었습니다', 'success');
         setMessage('');
         setSelectedClassIds(new Set());
+      } else {
+        toast('전송 실패', 'error');
       }
-    } catch { /* ignore */ }
+    } catch { toast('전송 실패', 'error'); }
     setSending(false);
     setShowConfirm(false);
     setTimeout(() => setSent(false), 5000);
