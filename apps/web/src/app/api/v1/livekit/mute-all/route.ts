@@ -31,20 +31,24 @@ export const POST = withErrorHandler(async (req: Request) => {
   const client = new RoomServiceClient(livekitHost, apiKey, apiSecret);
   const participants = await client.listParticipants(body.roomName);
 
-  let muted = 0;
+  const MICROPHONE_SOURCE = 1;
+  const muteOps: Promise<boolean>[] = [];
   for (const p of participants) {
     if (p.identity === session.user.id) continue;
     for (const track of p.tracks) {
-      if (track.source === 1 /* MICROPHONE */ && !track.muted) {
-        try {
-          await client.mutePublishedTrack(body.roomName, p.identity, track.sid, true);
-          muted++;
-        } catch (err) {
-          console.error('mute track failed:', track.sid, err);
-        }
-      }
+      if (track.source !== MICROPHONE_SOURCE || track.muted) continue;
+      muteOps.push(
+        client.mutePublishedTrack(body.roomName, p.identity, track.sid, true)
+          .then(() => true)
+          .catch((err: unknown) => {
+            console.error('mute track failed:', track.sid, err);
+            return false;
+          }),
+      );
     }
   }
+  const results = await Promise.all(muteOps);
+  const muted = results.filter(Boolean).length;
 
   const { logAudit } = await import('@/lib/audit');
   await logAudit({

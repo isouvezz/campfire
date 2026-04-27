@@ -266,8 +266,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/v1/upload');
 
+      // 진행률 변화가 1% 미만이면 스킵해 setState 폭증 방지
+      let lastReported = -1;
       xhr.upload.addEventListener('progress', (e) => {
-        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+        if (!e.lengthComputable) return;
+        const pct = Math.round((e.loaded / e.total) * 100);
+        if (pct === lastReported) return;
+        lastReported = pct;
+        onProgress(pct);
       });
 
       xhr.onload = () => {

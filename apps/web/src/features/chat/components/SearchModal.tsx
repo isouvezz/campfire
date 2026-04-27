@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 
 interface SearchResult {
@@ -24,10 +24,14 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function highlightTerms(content: string, query: string): ReactNode {
+function buildHighlightPattern(query: string): RegExp | null {
   const terms = query.split(/\s+/).filter((t) => t.length >= 2);
-  if (terms.length === 0) return content;
-  const pattern = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+  if (terms.length === 0) return null;
+  return new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+}
+
+function highlightTerms(content: string, pattern: RegExp | null): ReactNode {
+  if (!pattern) return content;
   const parts = content.split(pattern);
   return parts.map((part, i) =>
     pattern.test(part)
@@ -41,6 +45,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [filterChannel, setFilterChannel] = useState('');
+  const highlightPattern = useMemo(() => buildHighlightPattern(query), [query]);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -169,7 +174,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
                 <span>·</span>
                 <span>{new Date(r.createdAt).toLocaleDateString('ko-KR')}</span>
               </div>
-              <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, query)}</div>
+              <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, highlightPattern)}</div>
             </button>
           ))}
         </div>

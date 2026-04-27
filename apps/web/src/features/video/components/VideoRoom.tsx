@@ -112,18 +112,14 @@ function VideoControlBar({
   const [egressId, setEgressId] = useState<string | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
 
-  const [handRaised, setHandRaised] = useState(
-    () => localParticipant.attributes?.['handRaised'] === 'true',
-  );
+  const handRaised = localParticipant.attributes?.['handRaised'] === 'true';
   const [muteAllLoading, setMuteAllLoading] = useState(false);
 
   async function toggleHand() {
-    const next = !handRaised;
-    setHandRaised(next);
     try {
-      await localParticipant.setAttributes({ handRaised: next ? 'true' : '' });
-    } catch {
-      setHandRaised(!next);
+      await localParticipant.setAttributes({ handRaised: handRaised ? '' : 'true' });
+    } catch (err) {
+      console.error('toggle hand failed:', err);
     }
   }
 
@@ -227,7 +223,6 @@ function VideoControlBar({
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
-      {/* 손들기 — 모두 */}
       <div className="mx-1 h-6 w-px bg-zinc-700" />
       <button
         onClick={toggleHand}
@@ -242,7 +237,6 @@ function VideoControlBar({
         <span className="hidden sm:inline">{handRaised ? '손 내리기' : '손 들기'}</span>
       </button>
 
-      {/* 전체 음소거 — 강사/어드민만 */}
       {showRecording && (
         <button
           onClick={muteAll}
@@ -435,7 +429,6 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   );
 }
 
-/** 연결 상태 배너 — 재연결 중·실패 시 노출 */
 function ConnectionBanner() {
   const state = useConnectionState();
   if (state === ConnectionState.Connected || state === ConnectionState.Disconnected) return null;
@@ -452,7 +445,6 @@ function ConnectionBanner() {
   );
 }
 
-/** 권한 거부 오버레이 — 카메라/마이크 권한 거부 시 안내 */
 function PermissionErrorOverlay({ error, onClose }: { error: string; onClose: () => void }) {
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm">
