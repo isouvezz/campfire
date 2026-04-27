@@ -19,7 +19,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
@@ -403,6 +403,124 @@ function FocusParticipants() {
   );
 }
 
+/** 컨트롤바 보조 액션을 묶는 ⋯ 메뉴.
+ *  강사·수강생 모두 동일 위치/스타일, 강사 전용 항목은 isModerator일 때만 노출. */
+function MoreActionsMenu({
+  isModerator,
+  layout,
+  onToggleLayout,
+  birdsEye,
+  onToggleBirdsEye,
+  participantsOpen,
+  onToggleParticipants,
+  onOpenSettings,
+  onMuteAll,
+  muteAllLoading,
+}: {
+  isModerator: boolean;
+  layout?: VideoLayout;
+  onToggleLayout?: () => void;
+  birdsEye?: boolean;
+  onToggleBirdsEye?: () => void;
+  participantsOpen?: boolean;
+  onToggleParticipants?: () => void;
+  onOpenSettings: () => void;
+  onMuteAll: () => void;
+  muteAllLoading: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  function handle(fn?: () => void) {
+    return () => {
+      if (fn) fn();
+      setOpen(false);
+    };
+  }
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="더보기"
+        aria-expanded={open}
+        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
+      >
+        <MoreHorizontal size={15} />
+        <span className="hidden sm:inline">더보기</span>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute bottom-full right-0 z-50 mb-2 w-56 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+            {onToggleLayout && (
+              <MenuItem
+                icon={layout === 'focus' ? <LayoutGrid size={14} /> : <Focus size={14} />}
+                label={layout === 'focus' ? '그리드 보기' : '활성 화자 보기'}
+                onClick={handle(onToggleLayout)}
+              />
+            )}
+            {isModerator && onToggleBirdsEye && (
+              <MenuItem
+                icon={<LayoutGrid size={14} />}
+                label={birdsEye ? '조감 모드 끄기' : '조감 모드 (7×7)'}
+                active={birdsEye}
+                onClick={handle(onToggleBirdsEye)}
+              />
+            )}
+            {onToggleParticipants && (
+              <MenuItem
+                icon={<Users size={14} />}
+                label={participantsOpen ? '참가자 패널 닫기' : '참가자 패널'}
+                active={participantsOpen}
+                onClick={handle(onToggleParticipants)}
+              />
+            )}
+            <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
+            {isModerator && (
+              <>
+                <div className="my-1 border-t border-zinc-700/60" />
+                <MenuItem
+                  icon={<MicOff size={14} className="text-red-400" />}
+                  label="전체 음소거"
+                  onClick={handle(() => { if (!muteAllLoading) onMuteAll(); })}
+                  disabled={muteAllLoading}
+                />
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function MenuItem({
+  icon,
+  label,
+  onClick,
+  active,
+  disabled,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+        active ? 'bg-orange-600/15 text-orange-300' : 'text-zinc-200 hover:bg-zinc-700'
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
 /** 화상 컨트롤바 (음성 채널과 동일 디자인) */
 function VideoControlBar({
   onDisconnect,
@@ -574,60 +692,6 @@ function VideoControlBar({
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
-      {/* 레이아웃 토글 */}
-      {onToggleLayout && (
-        <button
-          onClick={onToggleLayout}
-          aria-label={layout === 'focus' ? '그리드 보기' : '활성 화자 보기'}
-          className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
-        >
-          {layout === 'focus' ? <LayoutGrid size={15} /> : <Focus size={15} />}
-          <span className="hidden sm:inline">{layout === 'focus' ? '그리드' : '화자'}</span>
-        </button>
-      )}
-
-      {/* 조감 모드 (7×7) — 강사/관리자 전용 */}
-      {showRecording && onToggleBirdsEye && (
-        <button
-          onClick={onToggleBirdsEye}
-          aria-label={birdsEye ? '조감 모드 끄기' : '조감 모드 켜기'}
-          aria-pressed={birdsEye}
-          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
-            birdsEye
-              ? 'bg-orange-600 text-white hover:bg-orange-500'
-              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
-          }`}
-        >
-          <LayoutGrid size={15} />
-          <span className="hidden sm:inline">조감</span>
-        </button>
-      )}
-
-      {/* 참가자 패널 토글 */}
-      {onToggleParticipants && (
-        <button
-          onClick={onToggleParticipants}
-          aria-label="참가자"
-          aria-pressed={participantsOpen}
-          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
-            participantsOpen ? 'bg-orange-600 text-white hover:bg-orange-500' : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
-          }`}
-        >
-          <Users size={15} />
-          <span className="hidden sm:inline">참가자</span>
-        </button>
-      )}
-
-      {/* 설정 */}
-      <button
-        onClick={() => setSettingsOpen(true)}
-        aria-label="설정"
-        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
-      >
-        <Settings size={15} />
-        <span className="hidden sm:inline">설정</span>
-      </button>
-
       <div className="mx-1 h-6 w-px bg-zinc-700" />
       <ReactionPicker />
       <button
@@ -643,17 +707,19 @@ function VideoControlBar({
         <span className="hidden sm:inline">{handRaised ? '손 내리기' : '손 들기'}</span>
       </button>
 
-      {showRecording && (
-        <button
-          onClick={muteAll}
-          disabled={muteAllLoading}
-          aria-label="전체 음소거"
-          className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 hover:bg-zinc-600 hover:text-white disabled:opacity-50"
-        >
-          <MicOff size={15} />
-          <span className="hidden sm:inline">전체 음소거</span>
-        </button>
-      )}
+      {/* 보조 액션 — ⋯ 더보기 메뉴로 묶음 (강사·수강생 모두 동일 위치) */}
+      <MoreActionsMenu
+        isModerator={!!showRecording}
+        layout={layout}
+        onToggleLayout={onToggleLayout}
+        birdsEye={birdsEye}
+        onToggleBirdsEye={onToggleBirdsEye}
+        participantsOpen={participantsOpen}
+        onToggleParticipants={onToggleParticipants}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onMuteAll={muteAll}
+        muteAllLoading={muteAllLoading}
+      />
 
       {/* 녹화 — 강사/어드민만 */}
       {showRecording && (
