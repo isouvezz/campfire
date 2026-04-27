@@ -140,7 +140,7 @@ function HandRaisedBadge({ compact }: { compact?: boolean }) {
 function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholder; compact?: boolean }) {
   const ctxRef = useMaybeTrackRefContext();
   const trackRef = props.trackRef ?? ctxRef;
-  const { trackRef: _, compact, ...tileProps } = props;
+  const { compact, ...tileProps } = props;
   const isCameraTile = trackRef?.source === Track.Source.Camera;
   // ParticipantTile이 자체적으로 16:9 비율을 강제하므로 grid cell을 가득 채우려면 !h-full 필수
   // compact일 땐 LiveKit이 그리는 이름 라벨도 globals.css의 .lk-tile-compact 룰로 축소
