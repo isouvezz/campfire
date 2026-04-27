@@ -1,11 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParticipants, useConnectionQualityIndicator } from '@livekit/components-react';
+import { useParticipants, useLocalParticipant, useConnectionQualityIndicator } from '@livekit/components-react';
 import { ParticipantEvent, ConnectionQuality, type Participant } from 'livekit-client';
 import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX, MicOff as MicOffMenu, Wifi, WifiOff } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
+import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { useToast } from '@/components/ui/Toast';
+
+interface MemberInfo {
+  userId: string;
+  name: string;
+  email?: string;
+  avatarUrl?: string | null;
+  role: string;
+  status?: string;
+}
 
 interface ParticipantsPanelProps {
   classId?: string;
@@ -27,7 +37,25 @@ function handRaisedAt(value: string | undefined): number {
 
 export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: ParticipantsPanelProps) {
   const participants = useParticipants();
+  const { localParticipant } = useLocalParticipant();
+  const { toast } = useToast();
   const [, setTick] = useState(0);
+  const [members, setMembers] = useState<Record<string, MemberInfo>>({});
+  const [popup, setPopup] = useState<{ member: MemberInfo; x: number; y: number } | null>(null);
+
+  // 클래스 멤버 정보 fetch — 프로필 팝업에 표시할 avatarUrl/role/email 조달
+  useEffect(() => {
+    if (!classId) return;
+    let cancelled = false;
+    fetch(`/api/v1/classes/${classId}/members`).then(async (r) => {
+      if (!r.ok || cancelled) return;
+      const json = await r.json() as { data: MemberInfo[] };
+      const map: Record<string, MemberInfo> = {};
+      for (const m of json.data) map[m.userId] = m;
+      if (!cancelled) setMembers(map);
+    }).catch(() => { /* silent */ });
+    return () => { cancelled = true; };
+  }, [classId]);
 
   // 참가자 attributes / mute 상태 변경 감지 → 리렌더
   useEffect(() => {
@@ -58,6 +86,30 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
     return (a.name ?? a.identity).localeCompare(b.name ?? b.identity);
   });
 
+  function openProfile(p: Participant, e: React.MouseEvent) {
+    const m = members[p.identity] ?? {
+      userId: p.identity,
+      name: p.name ?? p.identity,
+      role: 'STUDENT',
+    };
+    setPopup({ member: m, x: e.clientX, y: e.clientY });
+  }
+
+  async function handleSendDm(targetUserId: string) {
+    setPopup(null);
+    try {
+      const res = await fetch('/api/v1/dm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId }),
+      });
+      if (res.ok) toast('DM 채널이 생성되었습니다', 'success');
+      else toast('DM 생성 실패', 'error');
+    } catch {
+      toast('네트워크 오류', 'error');
+    }
+  }
+
   return (
     <aside className="flex h-full w-72 shrink-0 flex-col border-l border-[#202225] bg-[#232428]">
       <header className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
@@ -68,9 +120,32 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
       </header>
       <ul className="flex-1 divide-y divide-[#202225]/60 overflow-y-auto">
         {sorted.map((p) => (
-          <ParticipantRow key={p.identity} participant={p} canModerate={canModerate} classId={classId} roomName={roomName} />
+          <ParticipantRow
+            key={p.identity}
+            participant={p}
+            canModerate={canModerate}
+            classId={classId}
+            roomName={roomName}
+            avatarUrl={members[p.identity]?.avatarUrl}
+            onProfileClick={(e) => openProfile(p, e)}
+          />
         ))}
       </ul>
+      {popup && (
+        <UserProfilePopup
+          userId={popup.member.userId}
+          userName={popup.member.name}
+          userAvatarUrl={popup.member.avatarUrl}
+          userEmail={popup.member.email}
+          userRole={popup.member.role}
+          userStatus={popup.member.status}
+          currentUserId={localParticipant.identity}
+          position={{ x: popup.x, y: popup.y }}
+          onClose={() => setPopup(null)}
+          onSendDM={handleSendDm}
+          onMention={() => setPopup(null)}
+        />
+      )}
     </aside>
   );
 }
@@ -80,11 +155,15 @@ function ParticipantRow({
   canModerate,
   classId,
   roomName,
+  avatarUrl,
+  onProfileClick,
 }: {
   participant: Participant;
   canModerate?: boolean;
   classId?: string;
   roomName?: string;
+  avatarUrl?: string | null;
+  onProfileClick: (e: React.MouseEvent) => void;
 }) {
   const { quality } = useConnectionQualityIndicator({ participant });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -97,21 +176,28 @@ function ParticipantRow({
 
   return (
     <li className={`relative flex items-center gap-2.5 px-3 py-2 transition-colors ${speaking ? 'bg-emerald-500/10' : 'hover:bg-zinc-800/40'}`}>
-      <Avatar userId={participant.identity} name={participant.name ?? participant.identity} size="sm" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate text-[13px] text-zinc-100">
-            {participant.name ?? participant.identity}
-            {participant.isLocal && <span className="ml-1 text-[10px] text-zinc-500">(나)</span>}
-          </span>
-          {handRaised && <Hand size={11} className="shrink-0 animate-pulse text-amber-400" />}
+      {/* 아바타 + 이름 영역 클릭 시 프로필 팝업 */}
+      <button
+        type="button"
+        onClick={onProfileClick}
+        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+      >
+        <Avatar userId={participant.identity} name={participant.name ?? participant.identity} avatarUrl={avatarUrl} size="sm" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] text-zinc-100 hover:underline">
+              {participant.name ?? participant.identity}
+              {participant.isLocal && <span className="ml-1 text-[10px] text-zinc-500">(나)</span>}
+            </span>
+            {handRaised && <Hand size={11} className="shrink-0 animate-pulse text-amber-400" />}
+          </div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
+            {micOn ? <Mic size={10} className={speaking ? 'text-emerald-400' : ''} /> : <MicOff size={10} className="text-red-400" />}
+            {camOn ? <VideoIcon size={10} /> : <VideoOff size={10} className="text-zinc-600" />}
+            <ConnectionDot quality={quality} />
+          </div>
         </div>
-        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
-          {micOn ? <Mic size={10} className={speaking ? 'text-emerald-400' : ''} /> : <MicOff size={10} className="text-red-400" />}
-          {camOn ? <VideoIcon size={10} /> : <VideoOff size={10} className="text-zinc-600" />}
-          <ConnectionDot quality={quality} />
-        </div>
-      </div>
+      </button>
       {showActions && (
         <div className="relative">
           <button
