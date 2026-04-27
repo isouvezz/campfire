@@ -290,11 +290,23 @@ function FullRoomBody({
 }) {
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
+  const [birdsEye, setBirdsEye] = useState(false);
 
   function toggleLayout() {
     const next: VideoLayout = layout === 'grid' ? 'focus' : 'grid';
     setLayout(next);
     saveMediaSettings({ videoLayout: next });
+    if (next === 'focus') setBirdsEye(false);
+  }
+
+  function toggleBirdsEye() {
+    const next = !birdsEye;
+    setBirdsEye(next);
+    // 조감 모드는 그리드 위에서만 의미있음 — focus면 자동으로 grid로 전환
+    if (next && layout === 'focus') {
+      setLayout('grid');
+      saveMediaSettings({ videoLayout: 'grid' });
+    }
   }
 
   return (
@@ -304,7 +316,7 @@ function FullRoomBody({
       <ReactionLayer />
       <div className="flex flex-1 overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
-          {layout === 'grid' ? <VideoParticipants /> : <FocusParticipants />}
+          {layout === 'grid' ? <VideoParticipants birdsEye={birdsEye} /> : <FocusParticipants />}
           <VideoControlBar
             onDisconnect={onDisconnect}
             showRecording={showRecording}
@@ -314,6 +326,8 @@ function FullRoomBody({
             onToggleParticipants={() => setParticipantsOpen((v) => !v)}
             layout={layout}
             onToggleLayout={toggleLayout}
+            birdsEye={birdsEye}
+            onToggleBirdsEye={toggleBirdsEye}
           />
         </div>
         {participantsOpen && (
@@ -399,6 +413,8 @@ function VideoControlBar({
   onToggleParticipants,
   layout,
   onToggleLayout,
+  birdsEye,
+  onToggleBirdsEye,
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
@@ -408,6 +424,8 @@ function VideoControlBar({
   onToggleParticipants?: () => void;
   layout?: VideoLayout;
   onToggleLayout?: () => void;
+  birdsEye?: boolean;
+  onToggleBirdsEye?: () => void;
 }) {
   const { localParticipant } = useLocalParticipant();
   const isMicOn = localParticipant.isMicrophoneEnabled;
@@ -568,6 +586,23 @@ function VideoControlBar({
         </button>
       )}
 
+      {/* 조감 모드 (7×7) — 강사/관리자 전용 */}
+      {showRecording && onToggleBirdsEye && (
+        <button
+          onClick={onToggleBirdsEye}
+          aria-label={birdsEye ? '조감 모드 끄기' : '조감 모드 켜기'}
+          aria-pressed={birdsEye}
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
+            birdsEye
+              ? 'bg-orange-600 text-white hover:bg-orange-500'
+              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+          }`}
+        >
+          <LayoutGrid size={15} />
+          <span className="hidden sm:inline">조감</span>
+        </button>
+      )}
+
       {/* 참가자 패널 토글 */}
       {onToggleParticipants && (
         <button
@@ -670,10 +705,11 @@ function VideoControlBar({
   );
 }
 
-/** 비디오 그리드 (25명 페이지네이션) */
-function VideoParticipants() {
+/** 비디오 그리드 — 기본 4컬럼(25명/페이지), 강사용 조감모드는 7×7(49명/페이지) */
+function VideoParticipants({ birdsEye }: { birdsEye?: boolean }) {
   const [currentPage, setCurrentPage] = useState(0);
-  const ITEMS_PER_PAGE = 25;
+  const ITEMS_PER_PAGE = birdsEye ? 49 : 25;
+  const cols = birdsEye ? 7 : 4;
 
   // 그리드에는 영상 트랙만 — 마이크는 RoomAudioRenderer가 별도로 처리한다.
   // (마이크를 포함하면 비디오 없는 빈 타일이 'xxx\'s screen'으로 잘못 라벨링되어 그려짐)
@@ -700,8 +736,11 @@ function VideoParticipants() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="flex-1 overflow-y-auto p-2">
-        {/* 4컬럼 고정 그리드 — row는 참가자 수에 맞춰 자동, 각 타일은 16:9 유지 */}
-        <div className="grid grid-cols-4 gap-2">
+        {/* 컬럼 수 동적 (4 또는 7) — row는 참가자 수에 맞춰 자동, 각 타일은 16:9 유지 */}
+        <div
+          className="grid gap-2"
+          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+        >
           {paginatedTracks.map((tr, i) => (
             <div key={`${tr.participant.identity}-${tr.source}-${i}`} className="aspect-video">
               <ParticipantTileWithBadge trackRef={tr} />
