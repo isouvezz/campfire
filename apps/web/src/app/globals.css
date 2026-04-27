@@ -116,3 +116,14 @@
 .tiptap strong { font-weight: 700; color: white; }
 .tiptap em { font-style: italic; }
 .tiptap s { text-decoration: line-through; color: rgb(113 113 122); }
+
+/* 화상 룸 — 리액션 토스트 (페이드 인/아웃) */
+.reaction-toast {
+  animation: reactionToast 3500ms ease-out forwards;
+}
+@keyframes reactionToast {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.95); }
+  10%  { opacity: 1; transform: translateY(0) scale(1); }
+  85%  { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-8px) scale(0.95); }
+}

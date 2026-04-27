@@ -24,17 +24,23 @@ export interface BackgroundEffect {
   imagePath?: string;
 }
 
+export type VideoLayout = 'grid' | 'focus';
+
 export interface MediaSettings {
   audioInputId?: string;
   videoInputId?: string;
   audioOutputId?: string;
   backgroundEffect: BackgroundEffect;
   customBackgrounds: string[];
+  noiseSuppression: boolean;
+  videoLayout: VideoLayout;
 }
 
 const DEFAULT_SETTINGS: MediaSettings = {
   backgroundEffect: { mode: 'none' },
   customBackgrounds: [],
+  noiseSuppression: true,
+  videoLayout: 'grid',
 };
 
 export function getMediaSettings(): MediaSettings {
@@ -78,4 +84,25 @@ export function removeCustomBackground(url: string): MediaSettings {
     patch.backgroundEffect = { mode: 'none' };
   }
   return saveMediaSettings(patch);
+}
+
+/** 마이크 트랙에 Krisp 노이즈 캔슬레이션을 적용. 성공 여부를 반환 (실패 시 호출자가 토글을 OFF로 되돌리고 안내) */
+export async function applyNoiseSuppression(
+  track: import('livekit-client').LocalAudioTrack | undefined,
+  enabled: boolean,
+): Promise<boolean> {
+  if (!track) return false;
+  try {
+    if (enabled) {
+      const { KrispNoiseFilter, isKrispNoiseFilterSupported } = await import('@livekit/krisp-noise-filter');
+      if (!isKrispNoiseFilterSupported()) return false;
+      await track.setProcessor(KrispNoiseFilter());
+    } else {
+      await track.stopProcessor();
+    }
+    return true;
+  } catch (err) {
+    console.warn('[media-settings] noise suppression apply failed', err);
+    return false;
+  }
 }

@@ -11,10 +11,12 @@ import {
   useLocalParticipant,
   useRoomContext,
 } from '@livekit/components-react';
-import { Track } from 'livekit-client';
+import { Track, ParticipantEvent } from 'livekit-client';
+import type { LocalAudioTrack } from 'livekit-client';
 import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square, ChevronDown, Settings } from 'lucide-react';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { applyNoiseSuppression, getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 
 export interface VoiceParticipantState {
   identity: string;
@@ -147,6 +149,22 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
 
   const [recordError, setRecordError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // 마이크 트랙 publish 시 노이즈 캔슬레이션 자동 적용 (실패 시 영속 OFF)
+  useEffect(() => {
+    const apply = async () => {
+      const pub = localParticipant.getTrackPublication(Track.Source.Microphone);
+      const track = pub?.track as LocalAudioTrack | undefined;
+      if (!track) return;
+      const cur = getMediaSettings();
+      if (!cur.noiseSuppression) return;
+      const ok = await applyNoiseSuppression(track, true);
+      if (!ok) saveMediaSettings({ noiseSuppression: false });
+    };
+    void apply();
+    localParticipant.on(ParticipantEvent.LocalTrackPublished, apply);
+    return () => { localParticipant.off(ParticipantEvent.LocalTrackPublished, apply); };
+  }, [localParticipant]);
 
   async function toggleRecording() {
     if (!classId) return;
@@ -291,6 +309,9 @@ export function VoiceRoom({ token, serverUrl, onLeave, showRecording, classId }:
       serverUrl={serverUrl}
       connect={true}
       onDisconnected={onLeave}
+      options={{
+        audioCaptureDefaults: { autoGainControl: true, echoCancellation: true, noiseSuppression: true },
+      }}
       data-lk-theme="default"
       audio={true}
       video={false}

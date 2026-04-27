@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Camera, Sparkles, Mic, Volume2, Upload, Trash2, Play } from 'lucide-react';
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
-import { Track, LocalVideoTrack } from 'livekit-client';
+import { Track, LocalVideoTrack, LocalAudioTrack } from 'livekit-client';
 import {
   getMediaSettings,
   saveMediaSettings,
   addCustomBackground,
   removeCustomBackground,
+  applyNoiseSuppression,
   PRESET_BACKGROUNDS,
   type BackgroundEffect,
   type MediaSettings,
@@ -473,6 +474,7 @@ function MicrophoneTab({
   onChange: (p: Partial<MediaSettings>) => void;
 }) {
   const { localParticipant } = useLocalParticipant();
+  const { toast } = useToast();
   const microphones = useDevices('audioinput');
   const [level, setLevel] = useState(0);
 
@@ -538,6 +540,18 @@ function MicrophoneTab({
     }
   }
 
+  async function toggleNoiseSuppression(enabled: boolean) {
+    onChange({ noiseSuppression: enabled });
+    const pub = localParticipant.getTrackPublication(Track.Source.Microphone);
+    const track = pub?.track as LocalAudioTrack | undefined;
+    const ok = await applyNoiseSuppression(track, enabled);
+    if (enabled && !ok) {
+      // Krisp 모듈 로드 실패(자체 호스팅 라이센스 등) — 토글을 다시 OFF로 되돌리고 안내
+      onChange({ noiseSuppression: false });
+      toast('이 환경에서는 고급 노이즈 캔슬레이션이 지원되지 않습니다 (브라우저 기본 억제는 항상 적용)', 'info');
+    }
+  }
+
   const segments = 16;
   const filled = Math.round(level * segments);
 
@@ -549,6 +563,13 @@ function MicrophoneTab({
         value={settings.audioInputId}
         onChange={selectDevice}
         emptyLabel="마이크를 찾을 수 없습니다"
+      />
+
+      <ToggleRow
+        label="고급 노이즈 캔슬레이션"
+        description="Krisp SDK로 키보드·주변 소음을 강력히 억제 (브라우저 기본 억제는 항상 적용됨)"
+        checked={settings.noiseSuppression}
+        onChange={toggleNoiseSuppression}
       />
 
       <div>
@@ -653,6 +674,36 @@ function SpeakerTab({
         />
       </div>
     </div>
+  );
+}
+
+function ToggleRow({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-900/40 px-3.5 py-2.5">
+      <span className="flex flex-col">
+        <span className="text-sm font-medium text-zinc-200">{label}</span>
+        {description && <span className="text-[11px] text-zinc-500">{description}</span>}
+      </span>
+      <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${checked ? 'bg-orange-500' : 'bg-zinc-700'}`}>
+        <input
+          type="checkbox"
+          className="absolute inset-0 cursor-pointer opacity-0"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-1'}`} />
+      </span>
+    </label>
   );
 }
 

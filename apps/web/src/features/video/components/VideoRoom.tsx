@@ -13,13 +13,19 @@ import {
   useParticipants,
   useParticipantAttribute,
   useMaybeTrackRefContext,
+  useSpeakingParticipants,
   useConnectionState,
+  CarouselLayout,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionState, ParticipantEvent } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus } from 'lucide-react';
+import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { ParticipantsPanel } from './ParticipantsPanel';
+import { ReactionLayer, ReactionPicker } from './Reactions';
+import { applyNoiseSuppression, getMediaSettings, saveMediaSettings, type VideoLayout } from '@/lib/media-settings';
 
 interface VideoRoomProps {
   token: string;
@@ -172,17 +178,142 @@ function RaisedHandsPanel() {
   );
 }
 
+/** 풀모드 룸 본문 — 그리드 + 우측 참가자 패널(토글) + 컨트롤바 */
+function FullRoomBody({
+  onDisconnect,
+  showRecording,
+  classId,
+  roomName,
+  permissionError,
+  onClearPermissionError,
+}: {
+  onDisconnect: () => void;
+  showRecording?: boolean;
+  classId?: string;
+  roomName?: string;
+  permissionError: string | null;
+  onClearPermissionError: () => void;
+}) {
+  const [participantsOpen, setParticipantsOpen] = useState(false);
+  const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
+
+  function toggleLayout() {
+    const next: VideoLayout = layout === 'grid' ? 'focus' : 'grid';
+    setLayout(next);
+    saveMediaSettings({ videoLayout: next });
+  }
+
+  return (
+    <>
+      <ConnectionBanner />
+      {showRecording && !participantsOpen && <RaisedHandsPanel />}
+      <ReactionLayer />
+      <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 flex-col overflow-hidden">
+          {layout === 'grid' ? <VideoParticipants /> : <FocusParticipants />}
+          <VideoControlBar
+            onDisconnect={onDisconnect}
+            showRecording={showRecording}
+            classId={classId}
+            roomName={roomName}
+            participantsOpen={participantsOpen}
+            onToggleParticipants={() => setParticipantsOpen((v) => !v)}
+            layout={layout}
+            onToggleLayout={toggleLayout}
+          />
+        </div>
+        {participantsOpen && (
+          <ParticipantsPanel
+            classId={classId}
+            roomName={roomName}
+            canModerate={showRecording}
+            onClose={() => setParticipantsOpen(false)}
+          />
+        )}
+      </div>
+      <RoomAudioRenderer />
+      {permissionError && (
+        <PermissionErrorOverlay error={permissionError} onClose={onClearPermissionError} />
+      )}
+    </>
+  );
+}
+
+/** 활성 화자 강조 레이아웃 — 화면 공유 우선, 그 다음 마지막으로 말한 사람의 카메라.
+ *  나머지 카메라 트랙들은 하단 캐러셀로. */
+function FocusParticipants() {
+  const allTracks = useTracks(
+    [
+      { source: Track.Source.Camera, withPlaceholder: true },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
+    ],
+    { onlySubscribed: false },
+  );
+  const speakers = useSpeakingParticipants();
+  const [lastSpeakerId, setLastSpeakerId] = useState<string | null>(null);
+
+  // 가장 최근 활성 화자 추적 — 잠시 멈춰도 layout이 바로 흔들리지 않도록 lastSpeakerId 유지
+  useEffect(() => {
+    if (speakers.length > 0 && speakers[0]?.identity) {
+      setLastSpeakerId(speakers[0].identity);
+    }
+  }, [speakers]);
+
+  const cameraTracks = allTracks.filter((t) => t.source === Track.Source.Camera);
+  const screenTracks = allTracks.filter((t) => t.source === Track.Source.ScreenShare && t.publication?.isSubscribed);
+
+  // focus 우선순위: 화면 공유 > 최근 활성 화자 카메라 > 첫 번째 카메라
+  const focused: TrackReferenceOrPlaceholder | undefined =
+    screenTracks[0] ??
+    cameraTracks.find((t) => t.participant.identity === lastSpeakerId) ??
+    cameraTracks[0];
+
+  // 캐러셀: focus를 제외한 나머지 (단, focus가 화면공유라면 화면공유 주인의 카메라는 캐러셀에 그대로 둠)
+  const others = cameraTracks.filter((t) => {
+    if (!focused) return true;
+    if (focused.source === Track.Source.ScreenShare) return true;
+    return t.participant.identity !== focused.participant.identity || t.source !== focused.source;
+  });
+
+  if (!focused) {
+    return <div className="flex flex-1 items-center justify-center text-zinc-500">참가자를 기다리는 중…</div>;
+  }
+
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden p-2">
+      <div className="flex flex-1 items-center justify-center overflow-hidden [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full">
+        <ParticipantTileWithBadge trackRef={focused} />
+      </div>
+      {others.length > 0 && (
+        <div className="mt-2 h-28 shrink-0 [&_.lk-carousel]:h-full [&_.lk-participant-tile]:aspect-video [&_.lk-participant-tile]:h-full">
+          <CarouselLayout tracks={others} orientation="horizontal">
+            <ParticipantTileWithBadge />
+          </CarouselLayout>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 화상 컨트롤바 (음성 채널과 동일 디자인) */
 function VideoControlBar({
   onDisconnect,
   showRecording,
   classId,
   roomName,
+  participantsOpen,
+  onToggleParticipants,
+  layout,
+  onToggleLayout,
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
   classId?: string;
   roomName?: string;
+  participantsOpen?: boolean;
+  onToggleParticipants?: () => void;
+  layout?: VideoLayout;
+  onToggleLayout?: () => void;
 }) {
   const { localParticipant } = useLocalParticipant();
   const isMicOn = localParticipant.isMicrophoneEnabled;
@@ -204,6 +335,22 @@ function VideoControlBar({
     sync();
     localParticipant.on(ParticipantEvent.AttributesChanged, sync);
     return () => { localParticipant.off(ParticipantEvent.AttributesChanged, sync); };
+  }, [localParticipant]);
+
+  // 마이크 트랙이 publish되면 저장된 노이즈 캔슬레이션 설정을 자동 적용 (실패 시 영속 OFF)
+  useEffect(() => {
+    const apply = async () => {
+      const pub = localParticipant.getTrackPublication(Track.Source.Microphone);
+      const track = pub?.track as LocalAudioTrack | undefined;
+      if (!track) return;
+      const cur = getMediaSettings();
+      if (!cur.noiseSuppression) return;
+      const ok = await applyNoiseSuppression(track, true);
+      if (!ok) saveMediaSettings({ noiseSuppression: false });
+    };
+    void apply();
+    localParticipant.on(ParticipantEvent.LocalTrackPublished, apply);
+    return () => { localParticipant.off(ParticipantEvent.LocalTrackPublished, apply); };
   }, [localParticipant]);
 
   async function toggleHand() {
@@ -315,6 +462,33 @@ function VideoControlBar({
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
+      {/* 레이아웃 토글 */}
+      {onToggleLayout && (
+        <button
+          onClick={onToggleLayout}
+          aria-label={layout === 'focus' ? '그리드 보기' : '활성 화자 보기'}
+          className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
+        >
+          {layout === 'focus' ? <LayoutGrid size={15} /> : <Focus size={15} />}
+          <span className="hidden sm:inline">{layout === 'focus' ? '그리드' : '화자'}</span>
+        </button>
+      )}
+
+      {/* 참가자 패널 토글 */}
+      {onToggleParticipants && (
+        <button
+          onClick={onToggleParticipants}
+          aria-label="참가자"
+          aria-pressed={participantsOpen}
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
+            participantsOpen ? 'bg-orange-600 text-white hover:bg-orange-500' : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+          }`}
+        >
+          <Users size={15} />
+          <span className="hidden sm:inline">참가자</span>
+        </button>
+      )}
+
       {/* 설정 */}
       <button
         onClick={() => setSettingsOpen(true)}
@@ -326,6 +500,7 @@ function VideoControlBar({
       </button>
 
       <div className="mx-1 h-6 w-px bg-zinc-700" />
+      <ReactionPicker />
       <button
         onClick={toggleHand}
         aria-label={handRaised ? '손 내리기' : '손 들기'}
@@ -600,27 +775,24 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
           setPermissionError('다른 앱이 카메라·마이크를 사용 중입니다.');
         }
       }}
+      options={{
+        // 브라우저 내장 노이즈 억제·에코 캔슬·자동 게인은 항상 적용 (Krisp는 별도 토글)
+        audioCaptureDefaults: { autoGainControl: true, echoCancellation: true, noiseSuppression: true },
+      }}
       data-lk-theme="default"
       audio={true}
       video={true}
       className={mode === 'full' ? 'relative flex h-full flex-col' : ''}
     >
       {mode === 'full' && (
-        <>
-          <ConnectionBanner />
-          {showRecording && <RaisedHandsPanel />}
-          <VideoParticipants />
-          <VideoControlBar
-            onDisconnect={onDisconnect}
-            showRecording={showRecording}
-            classId={classId}
-            roomName={roomName}
-          />
-          <RoomAudioRenderer />
-          {permissionError && (
-            <PermissionErrorOverlay error={permissionError} onClose={() => setPermissionError(null)} />
-          )}
-        </>
+        <FullRoomBody
+          onDisconnect={onDisconnect}
+          showRecording={showRecording}
+          classId={classId}
+          roomName={roomName}
+          permissionError={permissionError}
+          onClearPermissionError={() => setPermissionError(null)}
+        />
       )}
       {mode === 'pip' && (
         <PiPView
