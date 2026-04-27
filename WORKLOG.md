@@ -70,13 +70,35 @@
 - 온라인 상태: 사이드바/DM에서 정상 표시, 메시지 아바타에는 의도적 미표시 ✅
 - 소켓 HTTPS: window.location.origin 사용으로 자동 대응 ✅
 
-**추가 수정**
+**버그 수정**
 - 대시보드 클래스 현황: 멤버 수 0→17 실데이터 표시, 강사명 표시
 - 시스템 설정 저장 405 에러 수정 (PUT→PATCH + body 형식 수정)
 - 대시보드 접속 수 Prometheus 메트릭에서 실시간 연동
+- LiveKit 모니터링 JWT 인증 수정 (Bearer key:secret → 정식 JWT)
+- 녹화 관리 사이드바 하드코딩 배지 숫자 제거
+
+**네이밍 개선**
+- "인력 관리" → "유저 관리"로 명확한 이름 변경
+- 중복 accounts 페이지 생성 후 통합 정리
+
+**멀티 노드 LiveKit 모니터링 시스템**
+- RoomServiceClient 기반 노드별 헬스체크 (Promise.allSettled)
+- 클러스터 용량 바 (참여자/최대용량, 색상별 경고: 초록/노랑/빨강)
+- 노드별 카드 그리드 (상태, 레이턴시, 룸 수, 참여자 수)
+- 시스템 설정에서 노드 URL 동적 관리 (livekit.nodes JSON 배열)
+- Redis 헬스체크: 가짜 HTTP → 실제 TCP PING으로 수정
+- LIVEKIT_HOST 환경변수 폴백 (하위 호환)
+
+**코드 리팩토링**
+- lib/constants.ts 추출 (ROLE_BADGE, ROLE_LABELS, formatDateKR 공유)
+- 모든 mutation 핸들러에 toast 에러 피드백 추가 (P0)
+- `as unknown as` 타입 캐스트 제거 (P1)
+- DataTable row key: 배열 인덱스 → row.id (P3)
+- 미사용 import 정리 (ArrowLeft 등)
+- broadcast 페이지 toast 일관성 적용
 
 ### Code Stats
-- 16 commits, ~40 files changed
+- 40 commits, ~60 files changed
 - 10 admin pages all browser-tested
 - 0 critical bugs remaining
 
