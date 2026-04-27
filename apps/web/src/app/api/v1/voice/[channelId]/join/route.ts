@@ -62,6 +62,11 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     ttl: '4h',
   });
 
+  // 화면 공유는 강사·관리자만 (video 라우트와 동일 정책)
+  const isInstructor = enrollment.role === 'INSTRUCTOR' || enrollment.role === 'TA';
+  const isAdmin = session.user.role === 'ADMIN';
+  const canShareScreen = isInstructor || isAdmin;
+
   at.addGrant({
     room: roomName,
     roomJoin: true,
@@ -69,7 +74,9 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     canSubscribe: true,
     canPublishData: true,
     canUpdateOwnMetadata: true,
-    canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
+    canPublishSources: canShareScreen
+      ? [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO]
+      : [TrackSource.CAMERA, TrackSource.MICROPHONE],
   });
 
   const token = await at.toJwt();

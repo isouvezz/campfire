@@ -15,10 +15,11 @@ import {
   useSpeakingParticipants,
   useConnectionState,
   useConnectionQualityIndicator,
+  useRoomContext,
   CarouselLayout,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
-import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, type Participant } from 'livekit-client';
+import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
@@ -238,15 +239,29 @@ function ConnectionDot({ quality }: { quality: ConnectionQuality }) {
 
 /** 강사·관리자만 보이는 "손 든 사람" 목록 패널 — 손 든 순서대로 표시 */
 function RaisedHandsPanel() {
+  const room = useRoomContext();
   const participants = useParticipants();
   const [, setTick] = useState(0);
 
-  // 어느 참가자든 attributes가 바뀌면 리렌더 — 강사가 다른 참가자의 손 들기를 즉시 보려면 필요
+  // 어느 참가자든 attributes가 바뀌면 리렌더. participants 배열은 LiveKit이 매번 새 ref로
+  // 반환하므로 그것을 dep으로 쓰면 매 변경마다 .off→.on 폭주 → room 이벤트 기반으로 안정적으로 구독.
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
-    participants.forEach((p) => p.on(ParticipantEvent.AttributesChanged, bump));
-    return () => { participants.forEach((p) => p.off(ParticipantEvent.AttributesChanged, bump)); };
-  }, [participants]);
+    const attach = (p: Participant) => p.on(ParticipantEvent.AttributesChanged, bump);
+    const detach = (p: Participant) => p.off(ParticipantEvent.AttributesChanged, bump);
+
+    attach(room.localParticipant);
+    room.remoteParticipants.forEach(attach);
+    room.on(RoomEvent.ParticipantConnected, attach);
+    room.on(RoomEvent.ParticipantDisconnected, detach);
+
+    return () => {
+      detach(room.localParticipant);
+      room.remoteParticipants.forEach(detach);
+      room.off(RoomEvent.ParticipantConnected, attach);
+      room.off(RoomEvent.ParticipantDisconnected, detach);
+    };
+  }, [room]);
 
   const raised = participants
     .filter((p) => isHandRaised(p.attributes?.['handRaised']))

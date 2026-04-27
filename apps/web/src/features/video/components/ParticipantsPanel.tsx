@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParticipants, useLocalParticipant, useConnectionQualityIndicator } from '@livekit/components-react';
-import { ParticipantEvent, ConnectionQuality, type Participant } from 'livekit-client';
+import { useParticipants, useLocalParticipant, useConnectionQualityIndicator, useRoomContext } from '@livekit/components-react';
+import { ParticipantEvent, RoomEvent, ConnectionQuality, type Participant } from 'livekit-client';
 import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX, MicOff as MicOffMenu, Wifi, WifiOff } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
@@ -36,6 +36,7 @@ function handRaisedAt(value: string | undefined): number {
 }
 
 export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: ParticipantsPanelProps) {
+  const room = useRoomContext();
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
   const { toast } = useToast();
@@ -57,24 +58,35 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
     return () => { cancelled = true; };
   }, [classId]);
 
-  // 참가자 attributes / mute 상태 변경 감지 → 리렌더
+  // participant 변화 시마다 폭주하지 않도록 Room 이벤트 기반으로 한 번만 attach,
+  // ParticipantConnected/Disconnected에서 동적으로 add/remove.
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
-    participants.forEach((p) => {
+    const attach = (p: Participant) => {
       p.on(ParticipantEvent.AttributesChanged, bump);
       p.on(ParticipantEvent.TrackMuted, bump);
       p.on(ParticipantEvent.TrackUnmuted, bump);
       p.on(ParticipantEvent.IsSpeakingChanged, bump);
-    });
-    return () => {
-      participants.forEach((p) => {
-        p.off(ParticipantEvent.AttributesChanged, bump);
-        p.off(ParticipantEvent.TrackMuted, bump);
-        p.off(ParticipantEvent.TrackUnmuted, bump);
-        p.off(ParticipantEvent.IsSpeakingChanged, bump);
-      });
     };
-  }, [participants]);
+    const detach = (p: Participant) => {
+      p.off(ParticipantEvent.AttributesChanged, bump);
+      p.off(ParticipantEvent.TrackMuted, bump);
+      p.off(ParticipantEvent.TrackUnmuted, bump);
+      p.off(ParticipantEvent.IsSpeakingChanged, bump);
+    };
+
+    attach(room.localParticipant);
+    room.remoteParticipants.forEach(attach);
+    room.on(RoomEvent.ParticipantConnected, attach);
+    room.on(RoomEvent.ParticipantDisconnected, detach);
+
+    return () => {
+      detach(room.localParticipant);
+      room.remoteParticipants.forEach(detach);
+      room.off(RoomEvent.ParticipantConnected, attach);
+      room.off(RoomEvent.ParticipantDisconnected, detach);
+    };
+  }, [room]);
 
   const sorted = [...participants].sort((a, b) => {
     // 본인은 맨 위, 그 다음 손 든 사람(시간순), 나머지는 이름순
