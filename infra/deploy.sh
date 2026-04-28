@@ -49,6 +49,8 @@ rsync -azP --delete \
   --exclude='infra/terraform/terraform.tfstate*' \
   --exclude='infra/terraform/terraform.tfvars' \
   --exclude='.playwright-mcp' \
+  --exclude='backups/' \
+  --exclude='infra/nginx/ssl/' \
   "$PROJECT_ROOT/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
 echo "  ✓ 전송 완료"
 
