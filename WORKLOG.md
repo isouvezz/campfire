@@ -29,6 +29,54 @@
 
 ---
 
+## 2026-04-28 (Session 14 — 실교육 파일럿 대비 운영 정비)
+
+### Completed (브랜치 `feature/ops-rollback-alerting-backup`)
+
+**롤백 자동화** (B9 부분)
+- `infra/scripts/pre-deploy.sh`: 기존 `:latest` 이미지를 `:rollback`으로 보존 + 일일 DB 스냅샷 (KEEP_SNAPSHOTS=10)
+- `infra/scripts/health-check.sh`: 컨테이너 running + API /health + Web 응답 + DB pg_isready (90s timeout)
+- `infra/scripts/rollback.sh`: `:rollback` → `:latest` 복원 + force-recreate + health 재검증
+- `infra/deploy.sh` 통합: pre-deploy 호출 + 배포 후 health 실패 시 자동 롤백
+- `docs/RUNBOOK_ROLLBACK.md`: 시나리오별 절차(코드/DB/인프라), 사후 분석, 리허설 가이드
+
+**AlertManager 인프라** (B11)
+- `infra/docker/alertmanager.yml`: receivers 전부 'null' (Slack/SMTP 정책 결정 전 발송 X)
+- `infra/prometheus/rules/campfire.yml`: 5개 룰 (ApiDown, SocketCollapse, ChatErrorRate, ChatLatencyP95, VideoZero)
+- `infra/docker/prometheus.yml`: alertmanager 연결 + rule_files 로드
+- `docker-compose.prod.yml`: alertmanager 서비스 + 볼륨 + prometheus depends_on
+- `infra/nginx/nginx.conf`: `/alertmanager/` 라우트
+
+**OCI 백업** (B12)
+- `infra/scripts/backup-to-oci.sh`: pg_dump → docker amazon/aws-cli로 S3 호환 업로드 (호스트에 CLI 설치 불필요), DATE_KEY 기반 객체 prefix, 호스트 LOCAL_KEEP=3
+- `docs/RUNBOOK_BACKUP.md`: OCI 콘솔 셋업·Customer Secret Key 발급·cron 등록·복구 절차·복구 훈련
+
+**Grafana 프로비저닝** (B10)
+- `docker-compose.prod.yml`: provisioning + dashboards 마운트 추가 (지금까진 마운트 누락으로 파일들이 사용 안 됨)
+- `infra/grafana/dashboards/campfire-overview.json`: 7패널 (Socket/Video CCU·API up·Active alerts·메시지 rate·p95·error %·1h trend), refresh 10s
+
+### Verified
+- 모든 sh 파일 `bash -n` 구문 통과
+- alertmanager.yml/prometheus.yml/rules YAML 파싱 통과
+- Grafana JSON 파싱 통과
+- `docker compose config` (stub env) 통과 — 새 alertmanager 서비스 정상 등록
+
+### Server State (변경 없음 — 미배포)
+- 컨테이너 10개 + alertmanager(신규) → 11개 예정
+- OCI Object Storage 자격증명 미설정 (`OCI_STORAGE_*` 환경변수 0개) → 운영자 액션 필요
+- 호스트 디스크 80% 사용 중 — 백업 임시 파일 LOCAL_KEEP=3 유지
+
+### Next (다음 세션)
+- 운영자 액션: OCI 콘솔 버킷+Customer Secret Key 발급 → `.env.production`에 5종 추가 → cron 등록
+- 운영자 액션: Slack webhook 또는 SMTP 정책 결정 → `alertmanager.yml`의 receivers 활성화
+- 본 PR 머지 + 운영 배포 → 롤백 리허설(새벽) 1회 → 파일럿 클래스 진입
+
+### Notes
+- 화면 공유 정책 ADR-006 / PiP 래퍼화 / `isVisibleScreenShare` 헬퍼는 별도 PR #16 (Session 13 후속)
+- 부하검증(B-부하)은 보류 — Grafana로 실측 모니터링 후 임계 도달 시 진행
+
+---
+
 ## 2026-04-27 (Session 12 — P0 보안 + P1 UX 8커밋 일괄 + 공지 정책)
 
 ### Completed (전부 운영 배포 완료)

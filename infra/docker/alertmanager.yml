@@ -1,0 +1,55 @@
+global:
+  resolve_timeout: 5m
+
+# 라우팅 — 현재는 모든 알림을 'null' receiver로 보냄(채널 정책 미정).
+# Slack/이메일 정책 결정 후 receivers에 채널 추가하고 route를 분기하면 됨.
+route:
+  receiver: 'null'
+  group_by: ['alertname', 'component']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity = critical
+      receiver: 'null'  # TODO: Slack #campfire-alerts (정책 결정 후)
+    - matchers:
+        - severity = warning
+      receiver: 'null'  # TODO: Slack #campfire-warnings 또는 이메일
+    - matchers:
+        - severity = info
+      receiver: 'null'  # 정보용 — 별도 채널 불필요할 수 있음
+
+receivers:
+  # placeholder — 실제 채널 미연결. AlertManager가 알림을 받긴 하지만 발송 안 함.
+  # /alerts UI(http://<host>/alertmanager/)와 /metrics에서는 정상 확인 가능.
+  - name: 'null'
+
+  # 예시 — Slack webhook 정책 결정 후 활성화
+  # - name: 'slack-critical'
+  #   slack_configs:
+  #     - api_url: '${SLACK_WEBHOOK_URL}'
+  #       channel: '#campfire-alerts'
+  #       title: '🔥 [{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+  #       text: |
+  #         {{ range .Alerts }}
+  #         *{{ .Annotations.summary }}*
+  #         {{ .Annotations.description }}
+  #         {{ end }}
+
+  # 예시 — SMTP 결정 후 활성화
+  # - name: 'email-critical'
+  #   email_configs:
+  #     - to: 'oncall@likelion.net'
+  #       from: 'campfire-alerts@likelion.net'
+  #       smarthost: 'smtp.example.com:587'
+  #       auth_username: 'campfire-alerts'
+  #       auth_password: '${SMTP_PASSWORD}'
+
+inhibit_rules:
+  # critical이 발생하면 같은 component의 warning은 음소거
+  - source_matchers:
+      - severity = critical
+    target_matchers:
+      - severity = warning
+    equal: ['component']

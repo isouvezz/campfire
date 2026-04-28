@@ -44,15 +44,15 @@ echo "[3/7] 환경 변수 생성..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 
-# .env.production이 없으면 자동 생성
-if [ ! -f .env.production ] || grep -q "YOUR_SERVER_IP" .env.production; then
+# .env이 없으면 자동 생성
+if [ ! -f .env ] || grep -q "YOUR_SERVER_IP" .env; then
   SERVER_IP=$(curl -s http://169.254.169.254/opc/v1/vnics/ | grep -o '"publicIp":"[^"]*"' | head -1 | cut -d'"' -f4)
   DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
   AUTH_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
   LIVEKIT_API_KEY="campfire_$(openssl rand -hex 8)"
   LIVEKIT_API_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
 
-  cat > .env.production <<EOF
+  cat > .env <<EOF
 APP_URL=https://$SERVER_IP
 DB_USER=campfire
 DB_PASSWORD=$DB_PASSWORD
@@ -74,11 +74,15 @@ else
 fi
 REMOTE_SCRIPT
 
+# --- 3.5 사전 보존 (이미지 태그 + DB 스냅샷) ---
+echo "[3.5/7] 롤백 대비 — 이전 이미지 태그 보존 + DB 스냅샷..."
+ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/pre-deploy.sh
+
 # --- 4. Docker 이미지 빌드 ---
 echo "[4/7] Docker 이미지 빌드..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
-docker compose -f docker-compose.prod.yml --env-file .env.production build --no-cache web api
+docker compose -f docker-compose.prod.yml --env-file .env build --no-cache web api admin
 REMOTE_SCRIPT
 echo "  ✓ 빌드 완료"
 
@@ -86,7 +90,7 @@ echo "  ✓ 빌드 완료"
 echo "[5/7] 서비스 시작..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
-docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+docker compose -f docker-compose.prod.yml --env-file .env up -d
 REMOTE_SCRIPT
 echo "  ✓ 서비스 시작"
 
@@ -95,8 +99,8 @@ echo "[6/7] Prisma 마이그레이션..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 
-# .env.production에서 DB 정보 읽기
-source .env.production
+# .env에서 DB 정보 읽기
+source .env
 DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@localhost:5432/$DB_NAME?schema=public"
 
 # web 컨테이너에서 마이그레이션 실행 (postgres는 이미 healthy)
@@ -114,7 +118,7 @@ REMOTE_SCRIPT
 echo "[7/7] 시드 데이터 확인..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
-source .env.production
+source .env
 DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@localhost:5432/$DB_NAME?schema=public"
 
 # 유저가 없으면 시드 실행
@@ -125,6 +129,21 @@ else
   echo "  ✓ 기존 데이터 존재 ($USER_COUNT명)"
 fi
 REMOTE_SCRIPT
+
+# --- 7.5 health 검사 + 실패 시 자동 롤백 ---
+echo "[7.5/7] health 검사..."
+if ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/health-check.sh; then
+  echo "  ✓ health 통과"
+else
+  echo "  ✗ health 실패 → 자동 롤백 시도"
+  ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/rollback.sh
+  echo ""
+  echo "=========================================="
+  echo " ⚠ 배포 실패 — 롤백 실행됨"
+  echo "=========================================="
+  echo " 사고 분석 후 fix → 재배포"
+  exit 1
+fi
 
 # --- 완료 ---
 echo ""

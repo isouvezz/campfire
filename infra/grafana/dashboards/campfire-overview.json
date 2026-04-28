@@ -10,11 +10,50 @@
       "type": "stat",
       "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        {
-          "expr": "campfire_socket_connections_current",
-          "refId": "A"
-        }
+        { "expr": "campfire_socket_connections_current", "refId": "A" }
       ]
+    },
+    {
+      "title": "Video Participants (current)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        { "expr": "campfire_video_participants_current", "refId": "A" }
+      ]
+    },
+    {
+      "title": "API Up",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "up{job=\"campfire-api\"}", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "title": "Active Alerts",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        { "expr": "sum(ALERTS{alertstate=\"firing\"}) or vector(0)", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      }
     },
     {
       "title": "Chat Messages (rate/min)",
@@ -39,8 +78,33 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "title": "Chat Error Rate (%)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "expr": "100 * (sum(rate(campfire_chat_messages_total{status=\"error\"}[5m])) / sum(rate(campfire_chat_messages_total[5m])))",
+          "legendFormat": "error %",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent" }
+      }
+    },
+    {
+      "title": "Connections Trend (1h)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        { "expr": "campfire_socket_connections_current", "legendFormat": "socket", "refId": "A" },
+        { "expr": "campfire_video_participants_current", "legendFormat": "video", "refId": "B" }
+      ]
     }
   ],
+  "refresh": "10s",
   "schemaVersion": 39,
   "tags": ["campfire"],
   "templating": { "list": [] },

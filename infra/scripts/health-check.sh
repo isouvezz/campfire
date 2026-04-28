@@ -1,0 +1,80 @@
+#!/bin/bash
+# 배포 후 핵심 컨테이너 health 확인. 실패 시 비제로 종료.
+# 운영 서버에서 실행. 멱등.
+set -euo pipefail
+
+COMPOSE_DIR="${COMPOSE_DIR:-/opt/campfire/infra/docker}"
+COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+ENV_FILE="${ENV_FILE:-.env}"
+TIMEOUT_SECS="${TIMEOUT_SECS:-90}"
+INTERVAL_SECS="${INTERVAL_SECS:-5}"
+
+cd "$COMPOSE_DIR"
+
+# 1. 컨테이너 status — critical과 non-critical 분리
+#    critical: 사용자 트래픽 직접 영향 (실패 시 health 실패 + 자동 롤백)
+#    optional: 관측/알림/녹화 — 실패해도 사용자 영향 없으므로 경고만
+critical=(postgres redis livekit web api admin nginx)
+optional=(egress prometheus grafana alertmanager)
+
+echo "[health] 컨테이너 상태 확인 (critical=${#critical[@]}, optional=${#optional[@]})"
+deadline=$(( $(date +%s) + TIMEOUT_SECS ))
+ps_output=""
+while :; do
+  ps_output="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps --format '{{.Service}} {{.State}}')"
+  bad=()
+  for svc in "${critical[@]}"; do
+    state="$(echo "$ps_output" | awk -v s="$svc" '$1==s {print $2}')"
+    if [ "$state" != "running" ]; then
+      bad+=("$svc=${state:-missing}")
+    fi
+  done
+  if [ "${#bad[@]}" -eq 0 ]; then
+    echo "  ✓ critical 컨테이너 모두 running"
+    break
+  fi
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    echo "  ✗ critical 타임아웃: ${bad[*]}"
+    exit 1
+  fi
+  sleep "$INTERVAL_SECS"
+done
+
+# optional은 경고만
+for svc in "${optional[@]}"; do
+  state="$(echo "$ps_output" | awk -v s="$svc" '$1==s {print $2}')"
+  if [ "$state" != "running" ]; then
+    echo "  ⚠ optional $svc=${state:-missing} — 사용자 영향 없으나 점검 필요"
+  fi
+done
+
+# 2. API /health 엔드포인트
+echo "[health] API /health"
+if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T api \
+    sh -c 'wget -qO- -T 5 http://localhost:3001/health' >/dev/null 2>&1; then
+  echo "  ✓ API 200"
+else
+  echo "  ✗ API /health 실패"
+  exit 1
+fi
+
+# 3. Web — 컨테이너 내부 localhost:3000은 Next.js standalone 바인딩 특성상 거부됨.
+#    nginx 경유 https://localhost로 end-to-end 확인 (학생이 실제로 거치는 경로).
+echo "[health] Web (nginx 경유)"
+code="$(curl -ksS -o /dev/null -w '%{http_code}' --max-time 10 https://localhost/ || echo 000)"
+case "$code" in
+  2*|3*) echo "  ✓ Web $code" ;;
+  *)     echo "  ✗ Web https://localhost 응답 비정상: $code"; exit 1 ;;
+esac
+
+# 4. DB 연결
+echo "[health] DB 연결"
+if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T postgres \
+    pg_isready -U "${DB_USER:-campfire}" >/dev/null 2>&1; then
+  echo "  ✓ DB ready"
+else
+  echo "  ✗ DB pg_isready 실패"
+  exit 1
+fi
+
+echo "[health] 모든 검사 통과"

@@ -1,0 +1,72 @@
+groups:
+  - name: campfire-platform
+    interval: 30s
+    rules:
+      # --- 컨테이너/노드 down ---
+      - alert: ApiDown
+        expr: up{job="campfire-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "campfire-api scrape target down"
+          description: "Prometheus가 1분 이상 campfire-api 메트릭을 못 가져왔습니다. 컨테이너 다운/네트워크 단절 추정."
+
+      # --- 사용량 급락 (CCU) ---
+      - alert: SocketConnectionsCollapse
+        expr: |
+          (
+            avg_over_time(campfire_socket_connections_current[5m])
+            /
+            (avg_over_time(campfire_socket_connections_current[1h] offset 30m) > 5)
+          ) < 0.5
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "Socket.io 연결 수가 30분 전 평균의 50% 이하로 급락"
+          description: "장애 또는 대규모 클라이언트 단절. 현재 5분 평균={{ $value | humanize }}× 직전 평균."
+
+      # --- 채팅 에러율 ---
+      - alert: ChatErrorRateHigh
+        expr: |
+          sum(rate(campfire_chat_messages_total{status="error"}[5m]))
+          /
+          sum(rate(campfire_chat_messages_total[5m]))
+          > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          component: chat
+        annotations:
+          summary: "채팅 메시지 에러율 1% 초과 (5m)"
+          description: "현재 에러율 {{ $value | humanizePercentage }}. DB·소켓·검증 로직 점검."
+
+      # --- 채팅 latency p95 ---
+      - alert: ChatMessageLatencyHigh
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(campfire_chat_message_latency_ms_bucket[5m])) by (le)
+          ) > 1000
+        for: 10m
+        labels:
+          severity: warning
+          component: chat
+        annotations:
+          summary: "채팅 메시지 처리 p95 > 1000ms (10m)"
+          description: "현재 p95={{ $value | humanize }}ms. DB 슬로우 쿼리·소켓 백프레셔 추정."
+
+      # --- 화상 참가자 0 (라이브 시간대) ---
+      # 운영 시작 후 라이브 시간대 정의 가능해지면 활성화. 현재는 정보용.
+      - alert: VideoParticipantsZero
+        expr: campfire_video_participants_current == 0
+        for: 30m
+        labels:
+          severity: info
+          component: livekit
+        annotations:
+          summary: "30분간 화상 참가자 0명"
+          description: "라이브 수업 시간대인데도 0이면 LiveKit 연결 문제 가능."

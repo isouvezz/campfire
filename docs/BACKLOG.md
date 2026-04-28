@@ -90,46 +90,24 @@
 - **연관 파일**: 신규 `tests/e2e/`
 - **추정 공수**: 4~5일
 
-### B9. 배포 자동화
-- **현황**: 수동 rsync + ssh docker compose
-- **요구**:
-  - GitHub Actions: main 머지 → SSH 배포 자동 실행
-  - 빌드 캐시 활용 (단계별 Docker 이미지 캐시)
-  - 배포 전 헬스체크, 실패 시 자동 롤백 (이전 이미지 태그 복원)
-  - Slack 배포 시작/완료 알림
-- **연관 파일**: `.github/workflows/deploy.yml` (신규), `infra/deploy.sh` 개선
-- **추정 공수**: 2~3일
+### B9. 배포 자동화 — 🟡 롤백 완료 / GitHub Actions 미진행 (2026-04-28)
+- **완료**: `pre-deploy.sh`(이미지 태그 보존 + DB 스냅샷), `health-check.sh`(컨테이너+API+DB), `rollback.sh`(이미지 복원 + 재기동), deploy.sh 통합 (health 실패 시 자동 롤백), RUNBOOK_ROLLBACK
+- **남은 작업**: GitHub Actions 자동 배포(main 머지 → SSH), 빌드 캐시, Slack 배포 알림 — 채널 정책 결정 후 진행
+- **연관 파일**: `infra/scripts/{pre-deploy,health-check,rollback}.sh`, `infra/deploy.sh`, `docs/RUNBOOK_ROLLBACK.md`
 
-### B10. Grafana 대시보드 프로비저닝
-- **현황**: 수동 GUI 설정만 (코드화 안 됨)
-- **요구**:
-  - `infra/grafana/dashboards/*.json` 대시보드 코드화
-  - 주요 패널: CCU, 메시지 처리량, 화상 연결 성공률, 에러율, DB 커넥션 풀
-  - 컨테이너 시작 시 자동 임포트 (provisioning)
-- **연관 파일**: 신규 `infra/grafana/provisioning/`, `infra/docker/docker-compose.prod.yml`
-- **추정 공수**: 2일
+### B10. Grafana 대시보드 프로비저닝 — ✅ 완료 (2026-04-28)
+- **결과**: provisioning/dashboards 마운트 + Campfire Overview 대시보드 7패널 (Socket/Video CCU·API up·Active alerts·메시지 rate·p95·error %·1h trend)
+- **추가 패널 후보**: DB 커넥션 풀, LiveKit 노드별 CPU·대역폭 — 메트릭 노출 후 진행
 
-### B11. Prometheus AlertManager
-- **현황**: Prometheus는 메트릭 수집만, 알림 룰 없음
-- **요구**:
-  - AlertManager 컨테이너 추가
-  - 핵심 알림 룰:
-    - 5분 평균 에러율 > 1%
-    - DB/Redis healthcheck 실패 1회
-    - LiveKit 노드 다운
-    - CCU 30분 내 50% 이상 급락
-  - Slack/이메일 알림 채널
-- **연관 파일**: `infra/prometheus/rules/*.yml`, `infra/docker/docker-compose.prod.yml`
-- **추정 공수**: 2일
+### B11. Prometheus AlertManager — 🟡 인프라 완료 / 채널 보류 (2026-04-28)
+- **완료**: AlertManager 컨테이너 + 룰 파일 5종 (ApiDown, SocketConnectionsCollapse, ChatErrorRateHigh, ChatMessageLatencyHigh, VideoParticipantsZero) + nginx /alertmanager/ 라우트
+- **보류**: receivers 전부 'null' — Slack webhook / SMTP 정책 결정 후 receivers 추가만 하면 발송 시작
+- **연관 파일**: `infra/docker/alertmanager.yml`, `infra/prometheus/rules/campfire.yml`
 
-### B12. 백업 자동화
-- **요구**:
-  - 일 1회 PostgreSQL 덤프 → OCI Object Storage
-  - 7일 보관, 주 1회 영구 보관본
-  - 복구 절차 RUNBOOK 문서
-  - 월 1회 복구 훈련 (스테이징에 복원해서 검증)
-- **연관 파일**: `infra/backup/*.sh`, `docs/RUNBOOK_BACKUP.md`
-- **추정 공수**: 2일
+### B12. 백업 자동화 — 🟡 스크립트 완료 / OCI 자격증명 대기 (2026-04-28)
+- **완료**: `backup-to-oci.sh` (S3 호환 API, docker amazon/aws-cli 사용, 호스트에 CLI 설치 불필요), 복구 RUNBOOK
+- **운영자 액션 필요**: OCI Object Storage 버킷 생성 + Customer Secret Key 발급 + `.env.production`에 `OCI_STORAGE_*` 5종 추가 → cron 등록 (RUNBOOK_BACKUP §1·§3)
+- **연관 파일**: `infra/scripts/backup-to-oci.sh`, `docs/RUNBOOK_BACKUP.md`
 
 ---
 
@@ -178,4 +156,5 @@
 
 ## 변경 이력
 
+- **2026-04-28**: B9 롤백 자동화·B10 Grafana 프로비저닝 완료, B11 AlertManager 인프라 완료(채널 보류), B12 백업 스크립트 완료(자격증명 대기). 실교육 파일럿 진입 준비.
 - **2026-04-27**: 초안 작성. P0·P1 일부 진행 중, 나머지를 여기로 이연.

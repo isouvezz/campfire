@@ -181,10 +181,29 @@ services:
     restart: unless-stopped
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../prometheus/rules:/etc/prometheus/rules:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--web.external-url=/prometheus/'
+    depends_on:
+      - alertmanager
+
+  # --- AlertManager ---
+  # 알림 채널(Slack/이메일) 정책 미정 상태로 컨테이너만 띄움.
+  # alertmanager.yml의 receivers는 전부 'null' — 알림은 수신만 하고 발송은 안 함.
+  # 정책 결정 후 receivers 추가 + 환경변수로 webhook URL/SMTP 자격증명 주입.
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: campfire-alertmanager
+    restart: unless-stopped
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+      - '--web.external-url=/alertmanager/'
 
   # --- Grafana ---
   grafana:
@@ -199,6 +218,11 @@ services:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
     volumes:
       - grafana-data:/var/lib/grafana
+      # 데이터소스/대시보드 프로비저닝 — 컨테이너 시작 시 자동 적용
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
 
   # --- Nginx 리버스 프록시 ---
   nginx:
@@ -221,3 +245,4 @@ volumes:
   uploads-data:
   prometheus-data:
   grafana-data:
+  alertmanager-data:
