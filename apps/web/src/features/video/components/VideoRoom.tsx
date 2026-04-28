@@ -20,7 +20,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Pin, PinOff } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
@@ -114,6 +114,14 @@ function handRaisedAt(value: string | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** 사용자가 큰 화면으로 고정한 트랙. identity + source 쌍으로 동일인의 카메라/화면공유를 구분. */
+type PinnedTrack = { identity: string; source: Track.Source } | null;
+
+function isPinnedTrack(pinned: PinnedTrack, t: TrackReferenceOrPlaceholder): boolean {
+  if (!pinned) return false;
+  return pinned.identity === t.participant.identity && pinned.source === t.source;
+}
+
 /** 그리드 타일 좌상단 손 들기 배지 — ParticipantContext 안에서 동작 */
 function HandRaisedBadge({ compact }: { compact?: boolean }) {
   const value = useParticipantAttribute('handRaised');
@@ -137,22 +145,43 @@ function HandRaisedBadge({ compact }: { compact?: boolean }) {
  *  한 참가자가 카메라+화면공유를 동시에 publish하면 두 타일이 그려지므로,
  *  배지는 카메라 트랙에만 표시해 중복을 피한다.
  *  compact 모드(조감 7×7 등 작은 타일)는 오버레이 사이즈 축소. */
-function ParticipantTileWithBadge(props: { trackRef?: TrackReferenceOrPlaceholder; compact?: boolean }) {
+function ParticipantTileWithBadge(props: {
+  trackRef?: TrackReferenceOrPlaceholder;
+  compact?: boolean;
+  isPinned?: boolean;
+  onTogglePin?: () => void;
+}) {
   const ctxRef = useMaybeTrackRefContext();
   const trackRef = props.trackRef ?? ctxRef;
-  const { compact, ...tileProps } = props;
+  const { compact, isPinned, onTogglePin, ...tileProps } = props;
   const isCameraTile = trackRef?.source === Track.Source.Camera;
   // ParticipantTile이 자체적으로 16:9 비율을 강제하므로 grid cell을 가득 채우려면 !h-full 필수
   // compact일 땐 LiveKit이 그리는 이름 라벨도 globals.css의 .lk-tile-compact 룰로 축소
   return (
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
-      <div className={`relative h-full w-full overflow-hidden rounded-md ${compact ? 'lk-tile-compact' : ''}`}>
+      <div className={`group/tile relative h-full w-full overflow-hidden rounded-md ${compact ? 'lk-tile-compact' : ''}`}>
         <ParticipantTile {...tileProps} className="!h-full !w-full" />
         {isCameraTile && trackRef?.participant && (
           <>
             <HandRaisedBadge compact={compact} />
             <ParticipantStatusOverlay participant={trackRef.participant} compact={compact} />
           </>
+        )}
+        {/* 핀 버튼 — compact(7×7 조감) 모드는 너무 작아서 표시 안 함.
+            평소엔 호버 시 노출, 활성 상태(isPinned)엔 항상 표시 */}
+        {!compact && trackRef && onTogglePin && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onTogglePin(); }}
+            aria-label={isPinned ? '큰 화면에서 해제' : '큰 화면으로 보기'}
+            title={isPinned ? '큰 화면에서 해제 (ESC)' : '큰 화면으로 보기'}
+            className={`absolute left-2 bottom-2 z-20 flex h-7 w-7 items-center justify-center rounded-md backdrop-blur-sm transition-all ${
+              isPinned
+                ? 'bg-orange-500/90 text-white opacity-100 hover:bg-orange-400'
+                : 'bg-black/55 text-zinc-200 opacity-0 group-hover/tile:opacity-100 hover:bg-black/75'
+            }`}
+          >
+            {isPinned ? <PinOff size={14} /> : <Pin size={14} />}
+          </button>
         )}
       </div>
     </ParticipantContextIfNeeded>
@@ -321,12 +350,43 @@ function FullRoomBody({
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
   const [birdsEye, setBirdsEye] = useState(false);
 
+  // 사용자가 큰 화면으로 핀한 트랙 (본인 화면 한정 — broadcast 아님)
+  const [pinned, setPinned] = useState<PinnedTrack>(null);
+
+  function togglePin(identity: string, source: Track.Source) {
+    setPinned((prev) => {
+      const next = prev && prev.identity === identity && prev.source === source
+        ? null
+        : { identity, source };
+      // 핀 부여 시 focus 뷰로 자동 전환 (조감 모드도 해제)
+      if (next) {
+        setLayout('focus');
+        setBirdsEye(false);
+      }
+      return next;
+    });
+  }
+
   // 누군가 화면 공유 시작/종료 시 자동으로 focus ↔ 사용자 선호 layout 전환
-  const screenTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false });
-  const hasScreenShare = screenTracks.some((t) => !!t.publication && (t.participant.isLocal || t.publication.isSubscribed === true));
+  // 단, 사용자가 명시적으로 핀한 상태면 자동 layout 변경 무시 (핀이 우선)
+  const allTracksForPin = useTracks(
+    [
+      { source: Track.Source.Camera, withPlaceholder: false },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
+    ],
+    { onlySubscribed: false },
+  );
+  const hasScreenShare = allTracksForPin.some(
+    (t) => t.source === Track.Source.ScreenShare && !!t.publication && (t.participant.isLocal || t.publication.isSubscribed === true),
+  );
   const prevHasScreenShareRef = useRef(false);
 
   useEffect(() => {
+    if (pinned) {
+      // 핀이 있으면 자동 layout 전환 무시. prevRef는 갱신해서 다음 transition 추적
+      prevHasScreenShareRef.current = hasScreenShare;
+      return;
+    }
     if (hasScreenShare && !prevHasScreenShareRef.current) {
       setLayout('focus');
       setBirdsEye(false);
@@ -334,7 +394,26 @@ function FullRoomBody({
       setLayout(getMediaSettings().videoLayout);
     }
     prevHasScreenShareRef.current = hasScreenShare;
-  }, [hasScreenShare]);
+  }, [hasScreenShare, pinned]);
+
+  // 핀한 트랙 source가 사라지면 (참가자 퇴장·카메라 끔·공유 중단 등) 핀 자동 해제
+  useEffect(() => {
+    if (!pinned) return;
+    const stillExists = allTracksForPin.some(
+      (t) => t.participant.identity === pinned.identity && t.source === pinned.source,
+    );
+    if (!stillExists) setPinned(null);
+  }, [pinned, allTracksForPin]);
+
+  // ESC로 핀 해제 (focus 뷰에서만 의미)
+  useEffect(() => {
+    if (!pinned) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setPinned(null);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pinned]);
 
   function toggleLayout() {
     const next: VideoLayout = layout === 'grid' ? 'focus' : 'grid';
@@ -361,7 +440,9 @@ function FullRoomBody({
       {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
       <div className="flex flex-1 overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
-          {layout === 'grid' ? <VideoParticipants birdsEye={birdsEye} /> : <FocusParticipants />}
+          {layout === 'grid'
+            ? <VideoParticipants birdsEye={birdsEye} pinned={pinned} onTogglePin={togglePin} />
+            : <FocusParticipants pinned={pinned} onTogglePin={togglePin} />}
         </div>
         {participantsOpen && (
           <ParticipantsPanel
@@ -392,9 +473,9 @@ function FullRoomBody({
   );
 }
 
-/** 활성 화자 강조 레이아웃 — 화면 공유 우선, 그 다음 마지막으로 말한 사람의 카메라.
- *  나머지 카메라 트랙들은 하단 캐러셀로. */
-function FocusParticipants() {
+/** 활성 화자 강조 레이아웃 — 사용자 pin 우선, 그 다음 화면 공유, 그 다음 마지막으로 말한 사람의 카메라.
+ *  나머지 트랙들은 하단 캐러셀로. */
+function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTogglePin: (identity: string, source: Track.Source) => void }) {
   const allTracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -419,17 +500,22 @@ function FocusParticipants() {
     && (t.participant.isLocal || t.publication.isSubscribed === true),
   );
 
-  // focus 우선순위: 화면 공유 > 최근 활성 화자 카메라 > 첫 번째 카메라
+  // focus 우선순위: pinned > 화면 공유 > 최근 활성 화자 카메라 > 첫 번째 카메라
+  const pinnedTrack = pinned
+    ? allTracks.find((t) => t.participant.identity === pinned.identity && t.source === pinned.source)
+    : undefined;
   const focused: TrackReferenceOrPlaceholder | undefined =
+    pinnedTrack ??
     screenTracks[0] ??
     cameraTracks.find((t) => t.participant.identity === lastSpeakerId) ??
     cameraTracks[0];
 
-  // 캐러셀: focus를 제외한 나머지 (단, focus가 화면공유라면 화면공유 주인의 카메라는 캐러셀에 그대로 둠)
-  const others = cameraTracks.filter((t) => {
+  // 캐러셀: focus 제외 + 화면공유는 그 자체로도 카드(클릭으로 swap 가능)로 노출.
+  const carouselTracks = [...cameraTracks, ...screenTracks].filter((t) => {
     if (!focused) return true;
-    if (focused.source === Track.Source.ScreenShare) return true;
-    return t.participant.identity !== focused.participant.identity || t.source !== focused.source;
+    if (t.participant.identity === focused.participant.identity && t.source === focused.source) return false;
+    // focus가 화면공유면 그 화면공유 주인의 카메라도 캐러셀에 살려둠 (기존 동작)
+    return true;
   });
 
   if (!focused) {
@@ -439,16 +525,34 @@ function FocusParticipants() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden p-2">
       <div className="flex flex-1 items-center justify-center overflow-hidden [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full">
-        <ParticipantTileWithBadge trackRef={focused} />
+        <ParticipantTileWithBadge
+          trackRef={focused}
+          isPinned={isPinnedTrack(pinned, focused)}
+          onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
+        />
       </div>
-      {others.length > 0 && (
+      {carouselTracks.length > 0 && (
         <div className="mt-2 h-28 shrink-0 [&_.lk-carousel]:h-full [&_.lk-participant-tile]:aspect-video [&_.lk-participant-tile]:h-full">
-          <CarouselLayout tracks={others} orientation="horizontal">
-            <ParticipantTileWithBadge />
+          <CarouselLayout tracks={carouselTracks} orientation="horizontal">
+            <CarouselTile pinned={pinned} onTogglePin={onTogglePin} />
           </CarouselLayout>
         </div>
       )}
     </div>
+  );
+}
+
+/** 캐러셀 안에서 ParticipantTile을 wrapping — context에서 trackRef 가져와 pin 정보를 전달.
+ *  CarouselLayout이 자식 1개만 받으므로 이 컴포넌트가 매핑 역할을 함. */
+function CarouselTile({ pinned, onTogglePin }: { pinned: PinnedTrack; onTogglePin: (identity: string, source: Track.Source) => void }) {
+  const trackRef = useMaybeTrackRefContext();
+  if (!trackRef) return <ParticipantTileWithBadge />;
+  return (
+    <ParticipantTileWithBadge
+      trackRef={trackRef}
+      isPinned={isPinnedTrack(pinned, trackRef)}
+      onTogglePin={() => onTogglePin(trackRef.participant.identity, trackRef.source)}
+    />
   );
 }
 
@@ -822,7 +926,11 @@ function VideoControlBar({
 }
 
 /** 비디오 그리드 — 기본 4컬럼(25명/페이지), 강사용 조감모드는 7×7(49명/페이지) */
-function VideoParticipants({ birdsEye }: { birdsEye?: boolean }) {
+function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
+  birdsEye?: boolean;
+  pinned?: PinnedTrack;
+  onTogglePin?: (identity: string, source: Track.Source) => void;
+}) {
   const [currentPage, setCurrentPage] = useState(0);
   const ITEMS_PER_PAGE = birdsEye ? 49 : 25;
   const cols = birdsEye ? 7 : 4;
@@ -861,7 +969,12 @@ function VideoParticipants({ birdsEye }: { birdsEye?: boolean }) {
         >
           {paginatedTracks.map((tr, i) => (
             <div key={`${tr.participant.identity}-${tr.source}-${i}`} className="aspect-video">
-              <ParticipantTileWithBadge trackRef={tr} compact={birdsEye} />
+              <ParticipantTileWithBadge
+                trackRef={tr}
+                compact={birdsEye}
+                isPinned={pinned ? isPinnedTrack(pinned, tr) : false}
+                onTogglePin={onTogglePin ? () => onTogglePin(tr.participant.identity, tr.source) : undefined}
+              />
             </div>
           ))}
         </div>
