@@ -410,7 +410,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onPaste={handlePaste}
-      className="relative border-t border-[#202225] p-4"
+      className="relative border-t border-[#202225] px-4 py-2.5"
     >
       {/* 드래그 오버레이 */}
       {isDragging && (
@@ -459,16 +459,16 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       )}
 
       <div className="rounded-lg bg-[#40444b]">
-        <div className="flex items-center gap-2 px-4 py-2.5">
+        <div className="flex items-center gap-1.5 px-3 py-1.5">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled}
-            className="rounded-md p-1.5 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+            className="rounded-md p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
             title="파일 첨부"
             aria-label="파일 첨부"
           >
-            <Paperclip size={20} />
+            <Paperclip size={18} />
           </button>
           <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={handleFileSelect} className="hidden" />
 
@@ -483,11 +483,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               type="button"
               onClick={() => setShowEmoji((v) => !v)}
               disabled={disabled}
-              className="rounded-md p-1.5 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 transition-colors"
+              className="rounded-md p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 transition-colors"
               title="이모지"
               aria-label="이모지"
             >
-              <Smile size={20} />
+              <Smile size={18} />
             </button>
             {showEmoji && (
               <>
@@ -511,27 +511,22 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           <button
             type="submit"
             disabled={(isEmpty && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
-            className={`rounded-md p-1.5 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || files.filter((f) => f.result).length > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
+            className={`rounded-md p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || files.filter((f) => f.result).length > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
             aria-label="전송"
           >
-            <Send size={20} />
+            <Send size={18} />
           </button>
         </div>
       </div>
 
-      {/* 단축키 힌트 + 글자 수 */}
-      <div className="mt-1 hidden sm:flex items-center gap-3 px-1 text-[10px] text-zinc-600">
-        <span>Enter 전송</span>
-        <span>Shift+Enter 줄바꿈</span>
-        <span>**굵게** *기울임* `코드`</span>
-        <span>- 리스트</span>
-        <span>&gt; 인용</span>
-        {charCount > 3500 && (
-          <span className={`ml-auto ${charCount > 4000 ? 'text-red-400 font-medium' : 'text-zinc-500'}`}>
+      {/* 글자 수 경고만 표시 (단축키 힌트 제거 — 컴팩트화) */}
+      {charCount > 3500 && (
+        <div className="mt-1 px-1 text-right text-[10px]">
+          <span className={charCount > 4000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>
             {charCount}/4000
           </span>
-        )}
-      </div>
+        </div>
+      )}
     </form>
   );
 });
