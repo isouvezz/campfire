@@ -29,6 +29,92 @@
 
 ---
 
+## 2026-04-28 (Session 15 — 채팅·화상 UX 개선 + 관측성 인프라 + 일괄공지 정상화)
+
+### Completed (18 PR 머지·배포)
+
+**채팅 UX (PR #22, #25, #26, #35)**
+- 이미지 첨부 메시지 스크롤 회귀 (lazy load → onLoad에서 재스크롤)
+- 비이미지 첨부 스크롤 — optimistic 메시지에 attachments 누락이 근본 원인 → 포함
+- 첨부 카드 디자인 캠프파이어 톤(zinc + orange) 통일 — 컬러풀한 type별 배경 제거
+- 첨부 메시지 호버 시 하단 여백 (`pb-1.5`)
+- 채팅 입력 영역 ~92px → ~52px 컴팩트 (사이드바 프로필 row와 정렬), 단축키 힌트 제거
+
+**화상 Pin/Focus 기능 (PR #27, #28)**
+- 그리드/캐러셀 타일 더블클릭 → 큰 화면 고정 (Zoom 식)
+- 핀 우선순위: pinned > 화면공유 > 활성화자 > 첫카메라
+- 핀 활성 시 orange ring (ring-2), ESC 해제, 참가자 퇴장 시 자동 해제
+- 자동 layout 전환 effect는 핀 상태에선 비활성
+
+**deploy.sh 견고성 (PR #19, #20, #21, #23, #24, #29)**
+- cloud-init 무한 대기 → 60s timeout + 경고
+- nginx 재시작 단계 추가 (web/api/admin 재기동 시 upstream DNS 갱신)
+- Prisma 마이그레이션 npx 7.x 자동 fetch 차단 → `prisma@6` 명시 핀
+- OCI S3-compat: `AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED` 환경변수
+- `NO_CACHE=1` 환경변수 toggle (기본 layer cache, 배포 5~10분 → 2~3분)
+- rsync `--exclude=backups/ infra/nginx/ssl/` (sudo-created 디렉토리 충돌 차단)
+- docker `x-logging` anchor — max-size 50m / max-file 5 / compress, 호스트 디스크 폭주 차단
+
+**관측성 인프라 (PR #30, #31)**
+- LiveKit webhook → AuditLog: 8 액션 매핑 (VIDEO_JOIN/LEAVE/TRACK_PUBLISH/UNPUBLISH/ROOM_*/EGRESS_*)
+- WebhookReceiver JWT 검증 + admin /audit 페이지 ACTION_TYPES + 한글 라벨 + 아이콘 추가
+- LiveKit webhook 설정을 yml → compose env (LIVEKIT_WEBHOOK_API_KEY/URLS) — 비밀값 git 노출 차단
+- Loki + Promtail 통합 — 모든 컨테이너 docker logs JSON 파싱(level/msg/participant/room) → Grafana datasource 자동 등록
+- 14일 보존, filesystem 백엔드, Grafana Explore에서 LogQL 검색
+
+**Admin 일괄공지 (PR #32, #33, #34)**
+- 클라-서버 contract 미스매치(`message/classIds/channelTarget` ↔ `content/channelIds`) 수정 — channelTarget을 channel type 필터(ANNOUNCEMENT/TEXT/all)로 해석
+- broadcast 입력을 textarea → tiptap RichTextEditor (StarterKit + Placeholder, 7-button toolbar)
+- 채팅 ChatInput과 동일한 jsonToMarkdown 직렬화 → 받는 사용자 화면에서 일관 렌더
+- 실시간 전달: `@socket.io/redis-emitter`로 admin 외부 프로세스에서 socket 이벤트 발행 → useUnreadCounts 자동 카운터 증가
+
+**hotfix (PR #18)**
+- alertmanager 0.32 호환: `--web.external-url` → `--web.route-prefix` (전날 PR #17 배포 중 발견된 회귀)
+
+### Verified (운영 적용 + 실측)
+- typecheck/lint 전 패키지 통과
+- promtool/amtool config 검증 통과
+- 운영에서 webhook endpoint 401 (정상 인증 보호), Loki 라벨 6개 노출 (Promtail 푸시 정상)
+- 첫 cache-on 배포 ~2.5분 (이전 --no-cache 10분 대비 75% 감)
+- 활성 사용자 2명, 배포 중 자동 재연결 회복
+
+### Issues 발견·해결
+- 운영 사이트 502 (alertmanager crashloop ← yml에 placeholder api_key) — 5분 다운, 즉시 fix
+- broadcast 처음부터 동작 안 했음 (회귀 아님, 초기 contract부터 어긋남)
+
+### Code review (오늘 작업 전반)
+**🟢 강점**
+- PR scope discipline — 18개 PR 평균 ~30 LOC, 버그 fix와 feature 분리
+- hot-fix 즉시 격리 (#18, #19, #21, #24, #31)
+- 디자인 토큰 일관성: bg-[#2c2e35]·bg-[#232428]·orange-500·zinc-700/60
+- 캐시 사용 결정 후 안전장치(NO_CACHE toggle) 보존
+
+**🟡 개선 권장 (우선순위 낮음)**
+- `jsonToMarkdown` 함수가 `ChatInput.tsx`와 `RichTextEditor.tsx`에 중복 — `packages/shared/src/markdown/`로 추출 검토
+- `socket-emitter.ts`에 redis 재연결 로직 부재 (`client.on('error')` 시 cached null reset)
+- PR #16 (`isVisibleScreenShare` 헬퍼) 미머지 상태 — 결정 필요
+- Pin 상태 영속화 없음 — 의도된 단순화이나 사용자 혼란 가능성 (media-settings.ts에 옵션 추가 가능)
+- Sentry DSN 미발급 — 클라이언트 에러 가시성 갭
+
+### Server State
+- 컨테이너 13개 (loki + promtail 신규 추가, alertmanager 포함)
+- LiveKit webhook 활성 (env 기반)
+- Loki 14일 보존, filesystem 백엔드
+- AuditLog에 VIDEO_*·LOGIN·broadcast·mute 등 통합 기록
+
+### Next (다음 세션 진입점)
+- 🟡 사용자 액션: Sentry DSN 발급 → .env 추가 → 클라이언트 에러 수집 시작
+- 🟡 사용자 액션: Slack webhook 정책 결정 → alertmanager.yml receivers 활성화
+- 🟢 Option B 사용자 진단 페이지 (1~3일) — 파일럿 후 실제 페인 보고 결정
+- 🟢 BACKLOG B1~B5 — 학생 마이페이지·출석 보정·시간표·자료실·이메일 알림
+
+### Notes
+- LiveKit webhook URL은 `LIVEKIT_WEBHOOK_URLS` 환경변수, api_key는 `LIVEKIT_WEBHOOK_API_KEY` (LiveKit 자동 매핑). yml에 비밀값 박지 말 것.
+- broadcast의 redis emitter는 cached promise — redis 재시작 시 한 번 끊기면 admin 재기동 필요 (현실 발생 빈도 낮음)
+- 첨부 디자인은 zinc 톤 통일됨. 추후 재변경 시 ChatInput preview(`rounded-lg bg-zinc-800`)와 톤 매칭 유지
+
+---
+
 ## 2026-04-28 (Session 14 — 실교육 파일럿 대비 운영 정비)
 
 ### Completed (브랜치 `feature/ops-rollback-alerting-backup`)
