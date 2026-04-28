@@ -341,6 +341,16 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     if (!ch) return;
 
     const tempId = `temp-${Date.now()}`;
+    // 첨부파일도 optimistic 단계에 포함 — 안 그러면 서버 ack 후 메시지 높이가 자라면서
+    // 새 메시지 추가 useEffect의 scrollIntoView가 이미 지나간 시점이 되어 첨부 영역이 viewport 아래로 묻힘
+    const optimisticAttachments = attachments?.map((a, i) => ({
+      id: `${tempId}-att-${i}`,
+      fileName: a.fileName,
+      fileSize: a.fileSize,
+      mimeType: a.mimeType,
+      url: a.url,
+    }));
+
     const optimistic: MessageDto = {
       id: tempId,
       channelId: ch,
@@ -348,6 +358,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       userName: currentUserRef.current?.name ?? '나',
       userRole: currentUserRef.current?.role,
       content,
+      attachments: optimisticAttachments,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

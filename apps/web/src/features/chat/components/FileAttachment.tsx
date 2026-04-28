@@ -15,24 +15,15 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function getFileIcon(mimeType: string) {
-  if (mimeType.startsWith('image/')) return <FileImage size={20} className="text-green-400" />;
-  if (mimeType === 'application/pdf') return <FileText size={20} className="text-red-400" />;
-  if (mimeType.includes('zip') || mimeType.includes('gzip') || mimeType.includes('compress')) return <FileArchive size={20} className="text-yellow-400" />;
-  if (mimeType.includes('sheet') || mimeType === 'text/csv') return <FileSpreadsheet size={20} className="text-emerald-400" />;
-  if (mimeType.includes('presentation')) return <Presentation size={20} className="text-orange-400" />;
-  if (mimeType.includes('word') || mimeType.includes('document')) return <FileText size={20} className="text-blue-400" />;
-  if (mimeType === 'application/json' || mimeType === 'text/plain') return <FileText size={20} className="text-zinc-400" />;
-  return <FileText size={20} className="text-zinc-400" />;
-}
-
-function getFileColor(mimeType: string): string {
-  if (mimeType === 'application/pdf') return 'border-red-900/30 bg-red-950/20';
-  if (mimeType.includes('zip') || mimeType.includes('gzip')) return 'border-yellow-900/30 bg-yellow-950/20';
-  if (mimeType.includes('sheet') || mimeType === 'text/csv') return 'border-emerald-900/30 bg-emerald-950/20';
-  if (mimeType.includes('presentation')) return 'border-orange-900/30 bg-orange-950/20';
-  if (mimeType.includes('word') || mimeType.includes('document')) return 'border-blue-900/30 bg-blue-950/20';
-  return 'border-zinc-700 bg-zinc-800/50';
+/** 파일 아이콘 — Campfire 톤(zinc base)에서 type만 살짝 액센트로 구분 */
+function getFileIcon(mimeType: string, size = 18) {
+  if (mimeType === 'application/pdf') return <FileText size={size} className="text-red-300/80" />;
+  if (mimeType.includes('zip') || mimeType.includes('gzip') || mimeType.includes('compress')) return <FileArchive size={size} className="text-amber-300/80" />;
+  if (mimeType.includes('sheet') || mimeType === 'text/csv') return <FileSpreadsheet size={size} className="text-emerald-300/80" />;
+  if (mimeType.includes('presentation')) return <Presentation size={size} className="text-orange-300/80" />;
+  if (mimeType.includes('word') || mimeType.includes('document')) return <FileText size={size} className="text-blue-300/80" />;
+  if (mimeType.startsWith('image/')) return <FileImage size={size} className="text-zinc-300" />;
+  return <FileText size={size} className="text-zinc-300" />;
 }
 
 export function FileAttachment({ attachment }: FileAttachmentProps) {
@@ -48,12 +39,12 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
               src={attachment.url}
               alt={attachment.fileName}
               loading="lazy"
-              className="cursor-zoom-in rounded-lg border border-zinc-700/50 object-contain transition-all hover:brightness-90"
+              className="cursor-zoom-in rounded-lg border border-zinc-700/60 object-contain transition-all hover:brightness-90"
               style={{ maxHeight: 300 }}
               onLoad={() => window.dispatchEvent(new CustomEvent('chat-attachment-loaded'))}
             />
           </button>
-          <div className="mt-1 text-[10px] text-zinc-600">
+          <div className="mt-1 text-[10px] text-zinc-500">
             {attachment.fileName} · {formatFileSize(attachment.fileSize)}
           </div>
         </div>
@@ -68,21 +59,28 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
     );
   }
 
+  // 파일 카드 — 캠프파이어 톤(zinc + orange) 통일.
+  // 카드 전체 클릭 가능 (download). 우측 다운로드 아이콘은 호버 시 강조.
   return (
-    <div className={`mt-1.5 flex items-center gap-3 rounded-lg border px-3 py-2.5 ${getFileColor(attachment.mimeType)}`}>
-      {getFileIcon(attachment.mimeType)}
-      <div className="flex-1 min-w-0">
-        <div className="truncate text-sm font-medium text-zinc-300">{attachment.fileName}</div>
-        <div className="text-[10px] text-zinc-500">{formatFileSize(attachment.fileSize)}</div>
+    <a
+      href={attachment.url}
+      download={attachment.fileName}
+      className="group/att mt-1.5 flex max-w-md items-center gap-2.5 rounded-lg border border-zinc-700/60 bg-[#2c2e35] px-3 py-2 transition-colors hover:border-zinc-600 hover:bg-[#34363c]"
+      aria-label={`${attachment.fileName} 다운로드`}
+    >
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-zinc-700/40">
+        {getFileIcon(attachment.mimeType)}
       </div>
-      <a
-        href={attachment.url}
-        download={attachment.fileName}
-        className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
-        aria-label="다운로드"
-      >
-        <Download size={16} />
-      </a>
-    </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[13px] font-medium text-zinc-200 group-hover/att:text-white">
+          {attachment.fileName}
+        </div>
+        <div className="text-[11px] text-zinc-500">{formatFileSize(attachment.fileSize)}</div>
+      </div>
+      <Download
+        size={14}
+        className="shrink-0 text-zinc-500 transition-colors group-hover/att:text-zinc-200"
+      />
+    </a>
   );
 }
