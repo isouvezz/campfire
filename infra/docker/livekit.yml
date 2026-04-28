@@ -17,3 +17,11 @@ keys:
 logging:
   level: info
   json: true
+
+# Webhook — LiveKit 운영 이벤트를 web의 audit 라우트로 전송.
+# 핸들러가 토큰 검증(WebhookReceiver) 후 AuditLog에 기록 → admin /audit에서 검색.
+# api_key는 keys 섹션과 동일해야 검증 통과 (deploy.sh sed가 양쪽 모두 치환).
+webhook:
+  api_key: LIVEKIT_API_KEY
+  urls:
+    - http://web:3000/api/v1/livekit/webhook

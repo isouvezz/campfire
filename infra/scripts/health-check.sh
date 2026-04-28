@@ -15,7 +15,7 @@ cd "$COMPOSE_DIR"
 #    critical: 사용자 트래픽 직접 영향 (실패 시 health 실패 + 자동 롤백)
 #    optional: 관측/알림/녹화 — 실패해도 사용자 영향 없으므로 경고만
 critical=(postgres redis livekit web api admin nginx)
-optional=(egress prometheus grafana alertmanager)
+optional=(egress prometheus grafana alertmanager loki promtail)
 
 echo "[health] 컨테이너 상태 확인 (critical=${#critical[@]}, optional=${#optional[@]})"
 deadline=$(( $(date +%s) + TIMEOUT_SECS ))

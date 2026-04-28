@@ -1,0 +1,54 @@
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+# 단일 노드 운영용 — Phase 2에서 다중 노드 필요 시 schema 마이그레이션 별도 진행
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+# 보존 기간 — 14일. 호스트 디스크 9.9GB free라 너무 길게 잡지 않음.
+limits_config:
+  retention_period: 336h  # 14일
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+  max_query_lookback: 336h
+  ingestion_rate_mb: 10
+  ingestion_burst_size_mb: 20
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  retention_delete_delay: 2h
+  delete_request_store: filesystem
+
+ruler:
+  alertmanager_url: http://alertmanager:9093/alertmanager/
+
+# 정해진 사용처가 admin/audit 외 작아 query frontend는 단순화
+query_range:
+  cache_results: false
+
+analytics:
+  reporting_enabled: false

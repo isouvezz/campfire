@@ -1,0 +1,47 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+positions:
+  filename: /tmp/positions.yaml
+
+scrape_configs:
+  # 모든 docker 컨테이너의 stdout/stderr 수집.
+  # docker socket을 mount해서 컨테이너 메타(이름·이미지·라벨)를 라벨로 부여.
+  - job_name: docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 30s
+
+    relabel_configs:
+      # 컨테이너 이름 → label container
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/(.*)'
+        target_label: 'container'
+
+      # 이미지 → label image
+      - source_labels: ['__meta_docker_container_log_stream']
+        target_label: 'stream'
+
+      # docker compose project name → 'project' label (campfire 외 노이즈 필터용)
+      - source_labels: ['__meta_docker_container_label_com_docker_compose_project']
+        target_label: 'project'
+
+      # compose service 이름 → 'service' label (web, api, livekit 등)
+      - source_labels: ['__meta_docker_container_label_com_docker_compose_service']
+        target_label: 'service'
+
+    pipeline_stages:
+      # JSON 라인이면 파싱해서 level/msg 등 추출 (livekit·api 모두 JSON 출력)
+      - json:
+          expressions:
+            level: level
+            msg: msg
+            participant: participant
+            room: room
+      - labels:
+          level:

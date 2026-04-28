@@ -27,6 +27,12 @@ const ACTION_TYPES = [
   'MEMBER_ADD', 'MEMBER_REMOVE', 'MEMBER_ROLE_CHANGE',
   'CHANNEL_CREATE', 'CHANNEL_DELETE',
   'settings.update', 'recording.delete', 'broadcast.send',
+  // 화상 운영 이벤트 — LiveKit webhook → AuditLog
+  'VIDEO_JOIN', 'VIDEO_LEAVE',
+  'VIDEO_TRACK_PUBLISH', 'VIDEO_TRACK_UNPUBLISH',
+  'VIDEO_ROOM_STARTED', 'VIDEO_ROOM_FINISHED',
+  'VIDEO_EGRESS_STARTED', 'VIDEO_EGRESS_ENDED',
+  'VIDEO_MUTE_PARTICIPANT', 'VIDEO_DISABLE_CAMERA',
 ] as const;
 
 const ACTION_ICONS: Record<string, string> = {
@@ -44,6 +50,12 @@ const ACTION_ICONS: Record<string, string> = {
   'class.members.bulk_add': '👥',
   'settings.update': '⚙️', 'recording.delete': '🗑️',
   'broadcast.send': '📢',
+  // 화상 운영
+  'VIDEO_JOIN': '🎥', 'VIDEO_LEAVE': '🚪',
+  'VIDEO_TRACK_PUBLISH': '📡', 'VIDEO_TRACK_UNPUBLISH': '🔕',
+  'VIDEO_ROOM_STARTED': '🟢', 'VIDEO_ROOM_FINISHED': '⚫',
+  'VIDEO_EGRESS_STARTED': '🔴', 'VIDEO_EGRESS_ENDED': '⏹️',
+  'VIDEO_MUTE_PARTICIPANT': '🔇', 'VIDEO_DISABLE_CAMERA': '📷',
 };
 
 const ACTION_LABELS: Record<string, string> = {
@@ -60,6 +72,12 @@ const ACTION_LABELS: Record<string, string> = {
   'class.members.bulk_add': '멤버 일괄 추가',
   'settings.update': '설정 변경', 'recording.delete': '녹화 삭제',
   'broadcast.send': '일괄 공지',
+  // 화상 운영
+  'VIDEO_JOIN': '화상 입장', 'VIDEO_LEAVE': '화상 퇴장',
+  'VIDEO_TRACK_PUBLISH': '트랙 게시', 'VIDEO_TRACK_UNPUBLISH': '트랙 중단',
+  'VIDEO_ROOM_STARTED': '룸 시작', 'VIDEO_ROOM_FINISHED': '룸 종료',
+  'VIDEO_EGRESS_STARTED': '녹화 시작', 'VIDEO_EGRESS_ENDED': '녹화 종료',
+  'VIDEO_MUTE_PARTICIPANT': '마이크 끔(강제)', 'VIDEO_DISABLE_CAMERA': '카메라 끔(강제)',
 };
 
 function getActionColor(action: string): { bg: string; text: string } {

@@ -206,6 +206,33 @@ services:
     depends_on:
       - alertmanager
 
+  # --- Loki — 로그 집계/검색 (운영자가 grafana explore에서 사용) ---
+  loki:
+    image: grafana/loki:latest
+    container_name: campfire-loki
+    restart: unless-stopped
+    logging: *default-logging
+    volumes:
+      - ./loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/loki.yml
+    user: root  # /loki 내부 디렉토리 자동 생성을 위해
+
+  # --- Promtail — 모든 컨테이너의 docker logs를 loki로 push ---
+  promtail:
+    image: grafana/promtail:latest
+    container_name: campfire-promtail
+    restart: unless-stopped
+    logging: *default-logging
+    volumes:
+      - ./promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - promtail-positions:/tmp
+    command: -config.file=/etc/promtail/promtail.yml
+    depends_on:
+      - loki
+
   # --- AlertManager ---
   # 알림 채널(Slack/이메일) 정책 미정 상태로 컨테이너만 띄움.
   # alertmanager.yml의 receivers는 전부 'null' — 알림은 수신만 하고 발송은 안 함.
@@ -243,6 +270,7 @@ services:
       - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
+      - loki
 
   # --- Nginx 리버스 프록시 ---
   nginx:
@@ -267,3 +295,5 @@ volumes:
   prometheus-data:
   grafana-data:
   alertmanager-data:
+  loki-data:
+  promtail-positions:
