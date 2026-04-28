@@ -53,10 +53,14 @@ OCI_ENDPOINT="https://${OCI_STORAGE_NAMESPACE}.compat.objectstorage.${OCI_STORAG
 OBJECT_KEY="campfire/db/${DATE_KEY}/${FILENAME}"
 
 echo "[backup-to-oci] 업로드 → s3://${OCI_STORAGE_BUCKET}/${OBJECT_KEY}"
+# OCI Object Storage S3-compat은 aws-cli 2.x가 강제하는 X-Amz-Sdk-Checksum 헤더 미지원.
+# AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED로 PUT 시 checksum 헤더 생략 (Content-Length 정상화).
 docker run --rm \
   -e AWS_ACCESS_KEY_ID="$OCI_STORAGE_ACCESS_KEY" \
   -e AWS_SECRET_ACCESS_KEY="$OCI_STORAGE_SECRET_KEY" \
   -e AWS_DEFAULT_REGION="$OCI_STORAGE_REGION" \
+  -e AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED \
+  -e AWS_RESPONSE_CHECKSUM_VALIDATION=WHEN_REQUIRED \
   -v "$LOCAL_PATH:/tmp/$FILENAME:ro" \
   amazon/aws-cli:latest \
   s3 cp "/tmp/$FILENAME" "s3://${OCI_STORAGE_BUCKET}/${OBJECT_KEY}" \

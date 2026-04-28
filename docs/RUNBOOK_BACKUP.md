@@ -103,10 +103,13 @@ docker run --rm \
   | tail -10
 
 # 특정 백업 다운로드
+# OCI Object Storage 호환을 위해 AWS_REQUEST_CHECKSUM_CALCULATION 환경변수 필수.
 RESTORE_KEY="campfire/db/YYYY/MM/DD/db-backup-...sql.gz"
 docker run --rm \
   -e AWS_ACCESS_KEY_ID="$OCI_STORAGE_ACCESS_KEY" \
   -e AWS_SECRET_ACCESS_KEY="$OCI_STORAGE_SECRET_KEY" \
+  -e AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED \
+  -e AWS_RESPONSE_CHECKSUM_VALIDATION=WHEN_REQUIRED \
   -v /tmp:/out \
   amazon/aws-cli:latest \
   s3 cp "s3://${OCI_STORAGE_BUCKET}/${RESTORE_KEY}" /out/restore.sql.gz \
