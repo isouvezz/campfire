@@ -186,7 +186,7 @@ const MessageItem = memo(function MessageItem({
       )}
       <div
         id={`msg-${msg.id}`}
-        className={`group relative ${isGroupStart ? 'mt-3 pt-1' : 'py-px'} rounded px-2 transition-colors hover:bg-[#2e3035] ${isOptimistic ? 'opacity-50' : ''} ${isFailed ? 'border-l-2 border-red-500/50 bg-red-950/10' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
+        className={`group relative ${isGroupStart ? 'mt-3 pt-1' : 'pt-px'} ${(msg.attachments?.length ?? 0) > 0 ? 'pb-1.5' : 'pb-px'} rounded px-2 transition-colors hover:bg-[#2e3035] ${isOptimistic ? 'opacity-50' : ''} ${isFailed ? 'border-l-2 border-red-500/50 bg-red-950/10' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchEnd}
