@@ -77,6 +77,40 @@
 
 ---
 
+## 2026-04-28 (Session 14 — 운영 정비 PR 배포 + 즉시 핫픽스)
+
+### Completed
+- PR #17 (`544a5f1`) 머지 + 운영 배포
+  - 롤백 자동화 / AlertManager 룰 5종 / OCI 백업 스크립트 / Grafana 7패널 / 5개 운영 검증 버그 수정
+  - deploy.sh 첫 실행 시 `cloud-init-done` 무한 대기 → 마커 touch로 우회. 추후 deploy.sh에서 가드 조건 완화 검토 필요
+  - 배포 자체는 step 2 이후 silent 종료(grep 필터 head -200 영향) → 수동 단계로 빌드/up 완료
+- PR #18 (`1bc1458`) 머지 + 운영 핫픽스 (사이트 502 발생 후 즉시 복구)
+  - alertmanager 0.32가 `--web.external-url`에 absolute URL 요구 → crashloop → nginx의 alertmanager DNS resolve 실패 → 사이트 전체 502
+  - `--web.route-prefix=/alertmanager/`로 교체 → 정상
+
+### Verified (운영 실측)
+- 컨테이너 11개 모두 running (alertmanager 신규 포함)
+- https://152.70.246.166 → 307 (정상), /admin·/grafana/·/alertmanager/ → 200, /prometheus/ → 302
+- prometheus rules 5종 health=ok
+- 활성 socket 2명 자동 재연결 회복
+
+### Issues (추후 처리)
+- **prisma migrate deploy 실패**: prisma 7.8이 schema의 `url = env("DATABASE_URL")`을 reject. runtime 정상이나 마이그레이션 도구 차단. 다음 schema 변경 전 prisma 6 pin 또는 prisma.config.ts 마이그레이션 필요
+- **deploy.sh `cloud-init-done` 가드**: 기존 서버에는 적용 불가. 조건 완화 또는 마커 자동 생성 추가
+- **nginx upstream DNS 캐시**: web 컨테이너 재기동 시 nginx 수동 restart 없이 자동 갱신되는 구조 검토 (resolver 추가 등)
+
+### Server State
+- 컨테이너 11개 (alertmanager 신규 추가)
+- alertmanager UI: https://152.70.246.166/alertmanager/ — receivers='null'이므로 알림 발송 X (Slack/SMTP 정책 결정 후 활성화)
+- prometheus rules 자동 로드, 30s 간격 평가
+- grafana 새 패널 4개 (Video CCU, API up, Active alerts, 1h trend) 노출
+- Backup cron 미등록 (OCI 자격증명 대기)
+
+### Notes
+- 배포 도중 `사이트 전체 502 약 5분`. 활성 사용자 2명 영향. 자동 롤백 가드는 이번 케이스에선 작동 안 함 — alertmanager가 optional 분류라 health-check 통과했지만 nginx 의존성을 미고려. 차후 nginx upstream 호스트 누락 시 nginx 자체가 시작 거부되는 구조를 health-check에서 explicit하게 잡아야 함
+
+---
+
 ## 2026-04-27 (Session 12 — P0 보안 + P1 UX 8커밋 일괄 + 공지 정책)
 
 ### Completed (전부 운영 배포 완료)
