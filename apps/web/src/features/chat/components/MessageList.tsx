@@ -491,17 +491,22 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     });
   }, [targetMessageId, isLoading, sorted]);
 
-  // 링크 프리뷰 로드 완료 시 — 하단 근처면 스크롤 맞춤
+  // 링크 프리뷰 / 첨부 이미지 로드 완료 시 — 하단 근처면 스크롤 재맞춤.
+  // (이미지는 lazy load라 DOM 진입 시점엔 height 0 → 첫 scrollIntoView가 텍스트까지만 내려감)
   useEffect(() => {
-    function handlePreviewLoaded() {
+    function handleLazyLoaded() {
       if (isNearBottomRef.current) {
         requestAnimationFrame(() => {
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         });
       }
     }
-    window.addEventListener('link-preview-loaded', handlePreviewLoaded);
-    return () => window.removeEventListener('link-preview-loaded', handlePreviewLoaded);
+    window.addEventListener('link-preview-loaded', handleLazyLoaded);
+    window.addEventListener('chat-attachment-loaded', handleLazyLoaded);
+    return () => {
+      window.removeEventListener('link-preview-loaded', handleLazyLoaded);
+      window.removeEventListener('chat-attachment-loaded', handleLazyLoaded);
+    };
   }, []);
 
   const handleScroll = useCallback(() => {

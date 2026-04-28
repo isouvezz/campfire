@@ -50,6 +50,7 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
               loading="lazy"
               className="cursor-zoom-in rounded-lg border border-zinc-700/50 object-contain transition-all hover:brightness-90"
               style={{ maxHeight: 300 }}
+              onLoad={() => window.dispatchEvent(new CustomEvent('chat-attachment-loaded'))}
             />
           </button>
           <div className="mt-1 text-[10px] text-zinc-600">
