@@ -16,14 +16,17 @@ echo "=========================================="
 echo " Campfire Deploy → $SERVER_IP"
 echo "=========================================="
 
-# --- 1. cloud-init 완료 확인 ---
-echo "[1/7] cloud-init 완료 확인..."
-ssh -o StrictHostKeyChecking=no "$SSH_USER@$SERVER_IP" \
-  "until [ -f /opt/campfire/.cloud-init-done ]; do echo '  대기 중...'; sleep 5; done"
-echo "  ✓ cloud-init 완료"
+# --- 1. cloud-init 완료 확인 (최대 60s, 기존 서버는 마커 없을 수 있음) ---
+echo "[1/8] cloud-init 완료 확인..."
+if ssh -o StrictHostKeyChecking=no "$SSH_USER@$SERVER_IP" \
+    "timeout 60 bash -c 'until [ -f /opt/campfire/.cloud-init-done ]; do sleep 5; done'" 2>/dev/null; then
+  echo "  ✓ cloud-init 완료"
+else
+  echo "  ⚠ cloud-init 마커 없음 — 기존 서버이거나 미프로비저닝. 진행"
+fi
 
 # --- 2. 프로젝트 전송 ---
-echo "[2/7] 소스코드 전송..."
+echo "[2/8] 소스코드 전송..."
 rsync -azP --delete \
   --exclude='node_modules' \
   --exclude='.next' \
@@ -40,7 +43,7 @@ rsync -azP --delete \
 echo "  ✓ 전송 완료"
 
 # --- 3. 환경 변수 생성 ---
-echo "[3/7] 환경 변수 생성..."
+echo "[3/8] 환경 변수 생성..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 
@@ -75,11 +78,11 @@ fi
 REMOTE_SCRIPT
 
 # --- 3.5 사전 보존 (이미지 태그 + DB 스냅샷) ---
-echo "[3.5/7] 롤백 대비 — 이전 이미지 태그 보존 + DB 스냅샷..."
+echo "[3.5/8] 롤백 대비 — 이전 이미지 태그 보존 + DB 스냅샷..."
 ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/pre-deploy.sh
 
 # --- 4. Docker 이미지 빌드 ---
-echo "[4/7] Docker 이미지 빌드..."
+echo "[4/8] Docker 이미지 빌드..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 docker compose -f docker-compose.prod.yml --env-file .env build --no-cache web api admin
@@ -87,15 +90,22 @@ REMOTE_SCRIPT
 echo "  ✓ 빌드 완료"
 
 # --- 5. 서비스 시작 ---
-echo "[5/7] 서비스 시작..."
+echo "[5/8] 서비스 시작..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 docker compose -f docker-compose.prod.yml --env-file .env up -d
 REMOTE_SCRIPT
 echo "  ✓ 서비스 시작"
 
+# --- 5.5 nginx upstream DNS 갱신 ---
+# web/api/admin이 force-recreate되면 컨테이너 IP가 바뀌는데 nginx는 시작 시 DNS resolve를 캐시함.
+# 명시적으로 nginx restart해야 새 upstream IP로 라우팅됨 (안 하면 502 발생).
+echo "[5.5/8] nginx 재시작 (upstream DNS 갱신)..."
+ssh "$SSH_USER@$SERVER_IP" "docker restart campfire-nginx" >/dev/null
+echo "  ✓ nginx 재시작 완료"
+
 # --- 6. DB 마이그레이션 ---
-echo "[6/7] Prisma 마이그레이션..."
+echo "[6/8] Prisma 마이그레이션..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 
@@ -115,7 +125,7 @@ echo "  ✓ 마이그레이션 완료"
 REMOTE_SCRIPT
 
 # --- 7. Seed 데이터 ---
-echo "[7/7] 시드 데이터 확인..."
+echo "[7/8] 시드 데이터 확인..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 source .env
@@ -131,7 +141,7 @@ fi
 REMOTE_SCRIPT
 
 # --- 7.5 health 검사 + 실패 시 자동 롤백 ---
-echo "[7.5/7] health 검사..."
+echo "[8/8] health 검사..."
 if ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/health-check.sh; then
   echo "  ✓ health 통과"
 else
