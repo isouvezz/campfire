@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
+import { getEmitter } from '@/lib/socket-emitter';
 
 /**
  * 일괄 공지 — 선택된 클래스의 특정 타입 채널들에 메시지를 한 번에 게시.
@@ -79,6 +80,12 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     );
   }
 
+  // 보낸 사람 정보 조회 — socket payload 구성용
+  const sender = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, name: true, avatarUrl: true },
+  });
+
   // 트랜잭션으로 일괄 메시지 생성
   const messages = await prisma.$transaction(
     channels.map((c) =>
@@ -92,6 +99,29 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       }),
     ),
   );
+
+  // 실시간 전달 — api의 socket.io 룸으로 이벤트 발행 (redis emitter)
+  // 각 채널의 'channel:${channelId}' 룸에 chat:message:received emit
+  // → 클라이언트의 useUnreadCounts가 받아서 unread 카운터 증가 (sidebar 표시)
+  // → MessageList도 받아서 실시간 렌더 (해당 채널을 보고 있다면)
+  try {
+    const emitter = await getEmitter();
+    for (const m of messages) {
+      emitter.to(`channel:${m.channelId}`).emit('chat:message:received', {
+        id: m.id,
+        channelId: m.channelId,
+        userId: sender?.id ?? session.user.id,
+        userName: sender?.name ?? '관리자',
+        userAvatarUrl: sender?.avatarUrl ?? null,
+        userRole: 'ADMIN',
+        content: message,
+        createdAt: m.createdAt.toISOString(),
+      });
+    }
+  } catch (err) {
+    // 실패해도 DB에는 메시지 적재됐으니 다음 새로고침에서 보임 — 치명적이지 않음
+    console.error('[broadcast] socket emit failed', err);
+  }
 
   await logAudit({
     userId: session.user.id,

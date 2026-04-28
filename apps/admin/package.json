@@ -16,6 +16,8 @@
     "@campfire/shared": "workspace:*",
     "@prisma/client": "^6.19.3",
     "@sentry/nextjs": "^10.50.0",
+    "@socket.io/redis-emitter": "^5.1.0",
+    "redis": "^4.7.0",
     "@tiptap/extension-placeholder": "^3.22.4",
     "@tiptap/pm": "^3.22.4",
     "@tiptap/react": "^3.22.4",
