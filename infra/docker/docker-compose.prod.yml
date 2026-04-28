@@ -203,7 +203,8 @@ services:
     command:
       - '--config.file=/etc/alertmanager/alertmanager.yml'
       - '--storage.path=/alertmanager'
-      - '--web.external-url=/alertmanager/'
+      # 0.32부턴 --web.external-url이 absolute URL을 요구. sub-path 라우팅은 --web.route-prefix로
+      - '--web.route-prefix=/alertmanager/'
 
   # --- Grafana ---
   grafana:
