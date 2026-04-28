@@ -18,10 +18,6 @@ logging:
   level: info
   json: true
 
-# Webhook — LiveKit 운영 이벤트를 web의 audit 라우트로 전송.
-# 핸들러가 토큰 검증(WebhookReceiver) 후 AuditLog에 기록 → admin /audit에서 검색.
-# api_key는 keys 섹션과 동일해야 검증 통과 (deploy.sh sed가 양쪽 모두 치환).
-webhook:
-  api_key: LIVEKIT_API_KEY
-  urls:
-    - http://web:3000/api/v1/livekit/webhook
+# Webhook은 docker-compose의 LIVEKIT_WEBHOOK_API_KEY / LIVEKIT_WEBHOOK_URLS 환경변수로 설정.
+# yml에 직접 박지 않는 이유: api_key가 실제 비밀값이라 git에 커밋 불가.
+# (LiveKit은 LIVEKIT_* prefix 환경변수를 yml 키와 자동 매핑)
