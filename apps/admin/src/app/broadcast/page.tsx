@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { Send, CheckSquare, Square } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
@@ -101,14 +102,13 @@ export default function BroadcastPage() {
           {/* Message */}
           <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
             <label className="mb-2 block text-sm font-medium text-white">메시지 내용</label>
-            <textarea
+            <RichTextEditor
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              rows={6}
-              placeholder="공지 내용을 입력하세요..."
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+              onChange={setMessage}
+              placeholder="공지 내용을 입력하세요... (굵게·기울임·목록·인용 지원)"
+              disabled={sending}
             />
-            <p className="mt-1 text-xs text-zinc-600">{message.length} / 2000</p>
+            <p className="mt-1 text-xs text-zinc-600">{message.length} / 2000 · 채팅창과 동일한 마크다운으로 렌더됩니다</p>
           </div>
 
           {/* Class Selection */}

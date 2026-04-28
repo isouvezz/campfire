@@ -24,3 +24,45 @@
   from { opacity: 0; transform: translateX(16px); }
   to { opacity: 1; transform: translateX(0); }
 }
+
+/* TipTap 에디터 (broadcast 등) — 채팅과 동일한 톤 */
+.tiptap {
+  outline: none;
+}
+.tiptap p { margin: 0; }
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: rgb(113 113 122);
+  pointer-events: none;
+  height: 0;
+}
+.tiptap pre {
+  background-color: rgb(30 31 34);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 4px 0;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: rgb(212 212 216);
+}
+.tiptap code:not(pre code) {
+  background-color: rgba(63, 63, 70, 0.5);
+  color: rgb(253, 186, 116);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.tiptap ul { list-style: disc; margin-left: 16px; }
+.tiptap ol { list-style: decimal; margin-left: 16px; }
+.tiptap li { margin: 1px 0; }
+.tiptap blockquote {
+  border-left: 2px solid rgb(82 82 91);
+  padding-left: 12px;
+  color: rgb(161 161 170);
+  margin: 4px 0;
+}
+.tiptap strong { font-weight: 700; color: white; }
+.tiptap em { font-style: italic; }
+.tiptap s { text-decoration: line-through; color: rgb(113 113 122); }
