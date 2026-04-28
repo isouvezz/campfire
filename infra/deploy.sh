@@ -105,36 +105,41 @@ ssh "$SSH_USER@$SERVER_IP" "docker restart campfire-nginx" >/dev/null
 echo "  ✓ nginx 재시작 완료"
 
 # --- 6. DB 마이그레이션 ---
+# 주의: web/api 런타임 이미지엔 prisma CLI가 없음 (Next.js standalone가 .bin/prisma 제외).
+# 따라서 별도 node:20-alpine 컨테이너에서 프로젝트 핀(6.x)을 사용.
+# prisma 7.x는 schema의 url 필드를 reject하므로 명시적 6 핀 필수.
 echo "[6/8] Prisma 마이그레이션..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
-
-# .env에서 DB 정보 읽기
 source .env
-DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@localhost:5432/$DB_NAME?schema=public"
-
-# web 컨테이너에서 마이그레이션 실행 (postgres는 이미 healthy)
 sleep 5
-docker compose -f docker-compose.prod.yml exec -T web npx prisma migrate deploy 2>/dev/null || \
-  docker run --rm --network=docker_default \
-    -e DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@postgres:5432/$DB_NAME?schema=public" \
-    -v /opt/campfire/prisma:/app/prisma \
-    node:20-alpine sh -c "npm i -g prisma && prisma migrate deploy"
+
+# postgres 서비스의 docker network 자동 탐지 (compose project name 의존 회피)
+NETWORK=$(docker inspect campfire-postgres --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | head -1)
+NETWORK="${NETWORK:-docker_default}"
+
+docker run --rm --network="$NETWORK" \
+  -e DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@campfire-postgres:5432/$DB_NAME?schema=public" \
+  -v /opt/campfire/prisma:/app/prisma \
+  -w /app \
+  node:20-alpine sh -c "npm i -g prisma@6 --no-audit --no-fund --silent && prisma migrate deploy"
 
 echo "  ✓ 마이그레이션 완료"
 REMOTE_SCRIPT
 
 # --- 7. Seed 데이터 ---
+# 주의: db seed는 프로젝트의 tsx + prisma/seed.ts가 필요하므로 외부 컨테이너로 우회 어려움.
+# web 컨테이너에서 npx prisma@6 db seed를 시도하지만 prisma CLI가 standalone에 없어 실패할 수 있음.
+# 운영은 이미 데이터가 있어 무시되며, 신규 인스턴스에서만 수동 실행 필요.
 echo "[7/8] 시드 데이터 확인..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 source .env
-DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@localhost:5432/$DB_NAME?schema=public"
 
-# 유저가 없으면 시드 실행
 USER_COUNT=$(docker compose -f docker-compose.prod.yml exec -T postgres psql -U $DB_USER -d $DB_NAME -tAc "SELECT COUNT(*) FROM \"User\"" 2>/dev/null || echo "0")
 if [ "$USER_COUNT" = "0" ] || [ -z "$USER_COUNT" ]; then
-  docker compose -f docker-compose.prod.yml exec -T web npx prisma db seed 2>/dev/null || echo "  ⚠ 시드 실패 — 수동 실행 필요"
+  docker compose -f docker-compose.prod.yml exec -T web npx prisma@6 db seed 2>/dev/null \
+    || echo "  ⚠ 시드 실패 — 수동 실행 필요 (web 런타임에 prisma CLI 없음 한계)"
 else
   echo "  ✓ 기존 데이터 존재 ($USER_COUNT명)"
 fi
