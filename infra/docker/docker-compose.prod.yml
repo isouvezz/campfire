@@ -3,12 +3,22 @@
 # 사용법: docker compose -f docker-compose.prod.yml up -d
 # ============================================
 
+# 모든 서비스의 로그 rotation을 공유 — 호스트 디스크 폭주 방지.
+# 기본 docker json-file 드라이버는 rotation 없이 무한 증가.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"     # 컨테이너당 파일 1개 최대 50MB
+    max-file: "5"        # 5개 회전 = 컨테이너당 최대 250MB
+    compress: "true"     # 회전된 파일은 gzip 압축
+
 services:
   # --- PostgreSQL ---
   postgres:
     image: postgres:16-alpine
     container_name: campfire-postgres
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${DB_USER:-campfire}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 필수}
@@ -29,6 +39,7 @@ services:
     image: redis:7-alpine
     container_name: campfire-redis
     restart: unless-stopped
+    logging: *default-logging
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
     volumes:
       - redis-data:/data
@@ -43,6 +54,7 @@ services:
     image: livekit/livekit-server:latest
     container_name: campfire-livekit
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "7880:7880"
       - "7881:7881"
@@ -60,6 +72,7 @@ services:
     image: livekit/egress:latest
     container_name: campfire-egress
     restart: unless-stopped
+    logging: *default-logging
     environment:
       EGRESS_CONFIG_BODY: |
         api_key: ${LIVEKIT_API_KEY:-devkey}
@@ -98,6 +111,7 @@ services:
         NEXT_PUBLIC_API_URL: ${APP_URL:?APP_URL 필수}
     container_name: campfire-web
     restart: unless-stopped
+    logging: *default-logging
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-campfire}?schema=public
@@ -130,6 +144,7 @@ services:
       dockerfile: Dockerfile.api
     container_name: campfire-api
     restart: unless-stopped
+    logging: *default-logging
     environment:
       NODE_ENV: production
       API_PORT: "3001"
@@ -153,6 +168,7 @@ services:
       dockerfile: Dockerfile.admin
     container_name: campfire-admin
     restart: unless-stopped
+    logging: *default-logging
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-campfire}?schema=public
@@ -179,6 +195,7 @@ services:
     image: prom/prometheus:latest
     container_name: campfire-prometheus
     restart: unless-stopped
+    logging: *default-logging
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../prometheus/rules:/etc/prometheus/rules:ro
@@ -197,6 +214,7 @@ services:
     image: prom/alertmanager:latest
     container_name: campfire-alertmanager
     restart: unless-stopped
+    logging: *default-logging
     volumes:
       - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
@@ -211,6 +229,7 @@ services:
     image: grafana/grafana:latest
     container_name: campfire-grafana
     restart: unless-stopped
+    logging: *default-logging
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-campfire2026}
       GF_SERVER_ROOT_URL: ${APP_URL}/grafana/
@@ -230,6 +249,7 @@ services:
     image: nginx:alpine
     container_name: campfire-nginx
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
