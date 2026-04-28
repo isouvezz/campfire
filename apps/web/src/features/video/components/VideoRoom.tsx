@@ -20,7 +20,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Pin, PinOff } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
@@ -155,33 +155,25 @@ function ParticipantTileWithBadge(props: {
   const trackRef = props.trackRef ?? ctxRef;
   const { compact, isPinned, onTogglePin, ...tileProps } = props;
   const isCameraTile = trackRef?.source === Track.Source.Camera;
+  const canPin = !compact && !!trackRef && !!onTogglePin;
   // ParticipantTile이 자체적으로 16:9 비율을 강제하므로 grid cell을 가득 채우려면 !h-full 필수
   // compact일 땐 LiveKit이 그리는 이름 라벨도 globals.css의 .lk-tile-compact 룰로 축소
+  // 더블클릭으로 핀 토글 (Zoom·Teams 식). 핀 상태는 orange ring으로 표시.
   return (
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
-      <div className={`group/tile relative h-full w-full overflow-hidden rounded-md ${compact ? 'lk-tile-compact' : ''}`}>
+      <div
+        className={`group/tile relative h-full w-full overflow-hidden rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
+          isPinned ? 'ring-2 ring-orange-500/70' : ''
+        } ${canPin ? 'cursor-pointer' : ''}`}
+        onDoubleClick={canPin ? (e) => { e.stopPropagation(); onTogglePin!(); } : undefined}
+        title={canPin ? (isPinned ? '더블클릭하여 큰 화면 해제 (ESC)' : '더블클릭하여 큰 화면으로 보기') : undefined}
+      >
         <ParticipantTile {...tileProps} className="!h-full !w-full" />
         {isCameraTile && trackRef?.participant && (
           <>
             <HandRaisedBadge compact={compact} />
             <ParticipantStatusOverlay participant={trackRef.participant} compact={compact} />
           </>
-        )}
-        {/* 핀 버튼 — compact(7×7 조감) 모드는 너무 작아서 표시 안 함.
-            평소엔 호버 시 노출, 활성 상태(isPinned)엔 항상 표시 */}
-        {!compact && trackRef && onTogglePin && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onTogglePin(); }}
-            aria-label={isPinned ? '큰 화면에서 해제' : '큰 화면으로 보기'}
-            title={isPinned ? '큰 화면에서 해제 (ESC)' : '큰 화면으로 보기'}
-            className={`absolute left-2 bottom-2 z-20 flex h-7 w-7 items-center justify-center rounded-md backdrop-blur-sm transition-all ${
-              isPinned
-                ? 'bg-orange-500/90 text-white opacity-100 hover:bg-orange-400'
-                : 'bg-black/55 text-zinc-200 opacity-0 group-hover/tile:opacity-100 hover:bg-black/75'
-            }`}
-          >
-            {isPinned ? <PinOff size={14} /> : <Pin size={14} />}
-          </button>
         )}
       </div>
     </ParticipantContextIfNeeded>
