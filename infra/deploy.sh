@@ -12,6 +12,16 @@ REMOTE_DIR="/opt/campfire"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+# NO_CACHE=1로 호출 시 fresh build 강제. 기본은 layer cache 사용 (빠름).
+# 캐시 사용으로 stale 의심 시: NO_CACHE=1 ./deploy.sh <IP>
+BUILD_FLAGS=""
+if [ "${NO_CACHE:-0}" = "1" ]; then
+  BUILD_FLAGS="--no-cache"
+  echo " ⚠ NO_CACHE=1 — 모든 layer 재빌드 (5~10분 예상)"
+else
+  echo " ℹ layer cache 사용 — 코드만 변경 시 2~3분, 의존성 변경 시 5~10분"
+fi
+
 echo "=========================================="
 echo " Campfire Deploy → $SERVER_IP"
 echo "=========================================="
@@ -83,10 +93,7 @@ ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/pre-deploy.sh
 
 # --- 4. Docker 이미지 빌드 ---
 echo "[4/8] Docker 이미지 빌드..."
-ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
-cd /opt/campfire/infra/docker
-docker compose -f docker-compose.prod.yml --env-file .env build --no-cache web api admin
-REMOTE_SCRIPT
+ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env build $BUILD_FLAGS web api admin"
 echo "  ✓ 빌드 완료"
 
 # --- 5. 서비스 시작 ---
