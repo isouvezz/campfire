@@ -29,6 +29,30 @@
 
 ---
 
+## 2026-04-29 (Session 16-10 — 채팅 안정화 종합)
+
+### Critical fixes
+- **PR #61** (`fix(chat): isSessionReady 가드 제거`)
+  - PR #57 부작용 fix. 메시지 전송 후 또는 socket 끊김으로 useSession status가 transition하면 input 영구 disabled되던 stuck 근본 해결. 단순 `disabled={!channelId}`로 회귀.
+- **PR #62** (`revert: '나' fallback 제거 되돌림`)
+  - PR #56이 fallback 제거해서 currentUser race 시 빈 영역 표시 → 연속 전송 시 본인 초상화가 잠깐 나왔다 사라지는 flicker 부작용. 원본 `?? '나'` / `|| '나'` 패턴 복원.
+- **PR #63** (`fix(chat): 소켓 ack에 username 포함해 발신자 race '나' 표시 차단`)
+  - 진짜 근본 fix. `chat:message:send` ack 응답 타입에 `userId/userName/userRole` 추가. server `socket.user.name`을 ack로 반환. 클라이언트는 ack의 userName을 우선 사용.
+  - 이제 client `currentUserRef` race와 무관하게 서버가 보낸 발신자 이름이 항상 정확. `'나'` fallback이 trigger되는 케이스 자체가 사라짐.
+
+### 검증 (운영, instructor-bk5 + student@likelion.org)
+- 메시지 전송 → 발신자 이름 즉시 정확 ("이수강", "김강사 (BK5)" 등). '나' 표시 없음
+- 연속 전송 → 같은 사용자 group 묶임 (avatar 한 번만), flicker 없음
+- 30초 idle, 채널 이동, 새로고침 모두 input stuck 없음
+- 모든 메시지에 발신자 이름 정상 표시
+
+### 회고
+- PR #56-#57의 race 가드는 race 자체를 막으려 한 것이 *증상 차단*에 그쳤고, 새 부작용을 만듦.
+- PR #63은 server-side를 truth source로 만들어 race 자체를 무력화. 이게 정석이었음.
+- 검증 시 stale token + 메시지 전송 후 socket transition 시나리오를 세트로 돌리지 않은 게 두 차례 부작용 방치의 직접 원인.
+
+---
+
 ## 2026-04-29 (Session 16-9 — 핫픽스: ChatInput 영구 disabled)
 
 ### Critical
