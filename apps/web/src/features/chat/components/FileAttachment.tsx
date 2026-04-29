@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import { FileText, Download, FileSpreadsheet, FileImage, FileArchive, Presentation } from 'lucide-react';
 import type { AttachmentDto } from '@campfire/shared';
 import { Lightbox } from '@/components/ui/Lightbox';
@@ -28,21 +29,36 @@ function getFileIcon(mimeType: string, size = 18) {
 
 export function FileAttachment({ attachment }: FileAttachmentProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  // CLS 방지: 로드 전엔 4:3 placeholder, 로드 후 실측 비율로 갱신
+  const [aspectRatio, setAspectRatio] = useState<string>('4 / 3');
+  const [imgLoaded, setImgLoaded] = useState(false);
   const isImage = attachment.mimeType.startsWith('image/');
 
   if (isImage) {
+    const containerStyle: CSSProperties = { aspectRatio, maxHeight: 300 };
     return (
       <>
         <div className="mt-1.5 max-w-[280px] sm:max-w-[350px] md:max-w-[400px]">
-          <button onClick={() => setLightboxOpen(true)} className="block overflow-hidden rounded-lg">
-            <img
-              src={attachment.url}
-              alt={attachment.fileName}
-              loading="lazy"
-              className="cursor-zoom-in rounded-lg border border-zinc-700/60 object-contain transition-all hover:brightness-90"
-              style={{ maxHeight: 300 }}
-              onLoad={() => window.dispatchEvent(new CustomEvent('chat-attachment-loaded'))}
-            />
+          <button onClick={() => setLightboxOpen(true)} className="block w-full">
+            <div
+              className="relative overflow-hidden rounded-lg border border-zinc-700/60 bg-zinc-800/40"
+              style={containerStyle}
+            >
+              <img
+                src={attachment.url}
+                alt={attachment.fileName}
+                loading="lazy"
+                className={`absolute inset-0 h-full w-full cursor-zoom-in object-contain transition-opacity hover:brightness-90 ${imgLoaded ? 'opacity-100' : 'opacity-0'}`}
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth && img.naturalHeight) {
+                    setAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`);
+                  }
+                  setImgLoaded(true);
+                  window.dispatchEvent(new CustomEvent('chat-attachment-loaded'));
+                }}
+              />
+            </div>
           </button>
           <div className="mt-1 text-[10px] text-zinc-500">
             {attachment.fileName} · {formatFileSize(attachment.fileSize)}

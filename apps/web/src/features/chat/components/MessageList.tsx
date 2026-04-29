@@ -390,6 +390,10 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   const prevScrollHeightRef = useRef(0);
   const isLoadingMoreRef = useRef(false);
   const [editRequestId, setEditRequestId] = useState<string | null>(null);
+  // 첫 진입 스크롤 안정화 — 끝나기 전엔 컨테이너를 visibility:hidden 유지하여
+  // lazy load(이미지·링크프리뷰)로 인한 height 변화를 사용자가 보지 않게 함
+  const [isInitialScrollDone, setIsInitialScrollDone] = useState(true);
+  const isInitialScrollDoneRef = useRef(true);
 
   // ↑키로 마지막 내 메시지 수정 요청 수신
   useEffect(() => {
@@ -418,11 +422,11 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
       setNewMsgCount(0);
       seenBoundaryRef.current = null; // 새 채널 로드 시 초기화
       setNewLineAfterMsgId(null);
-      requestAnimationFrame(() => {
-        bottomRef.current?.scrollIntoView();
-      });
+      // 새 채널 로드 — 안정화 끝날 때까지 hidden
+      setIsInitialScrollDone(false);
+      isInitialScrollDoneRef.current = false;
     }
-  }, [channelId, sorted.length]);
+  }, [channelId]);
 
   // 초기 로드 완료 시 하단 스크롤
   useEffect(() => {
@@ -436,7 +440,23 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
         isLoadingMoreRef.current = false;
         return;
       }
-      // 첫 로드 시 하단
+      // 첫 진입 — 여러 프레임에 걸쳐 강제 최하단 (lazy load layout shift 흡수)
+      if (!isInitialScrollDoneRef.current) {
+        const scrollToBottomInstant = () => {
+          if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        };
+        scrollToBottomInstant();
+        requestAnimationFrame(() => {
+          scrollToBottomInstant();
+          requestAnimationFrame(() => {
+            scrollToBottomInstant();
+            isInitialScrollDoneRef.current = true;
+            setIsInitialScrollDone(true);
+          });
+        });
+        return;
+      }
+      // 초기 외 (메시지 카운트 변경 등) — 즉시
       bottomRef.current?.scrollIntoView();
     }
   }, [isLoading, sorted.length]);
@@ -495,11 +515,12 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // (이미지는 lazy load라 DOM 진입 시점엔 height 0 → 첫 scrollIntoView가 텍스트까지만 내려감)
   useEffect(() => {
     function handleLazyLoaded() {
-      if (isNearBottomRef.current) {
-        requestAnimationFrame(() => {
-          bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-        });
-      }
+      if (!isNearBottomRef.current) return;
+      // 첫 진입 안정화 중엔 instant — 사용자에게 보이는 smooth-scroll-down jank 방지
+      const behavior: ScrollBehavior = isInitialScrollDoneRef.current ? 'smooth' : 'auto';
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior });
+      });
     }
     window.addEventListener('link-preview-loaded', handleLazyLoaded);
     window.addEventListener('chat-attachment-loaded', handleLazyLoaded);
@@ -554,7 +575,15 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
 
   return (
     <div className="relative flex-1 overflow-hidden">
-      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto px-2 py-2" onScroll={handleScroll} role="log" aria-live="polite" aria-label="메시지 목록">
+      <div
+        ref={scrollRef}
+        className="absolute inset-0 overflow-y-auto px-2 py-2"
+        style={{ visibility: isInitialScrollDone ? 'visible' : 'hidden' }}
+        onScroll={handleScroll}
+        role="log"
+        aria-live="polite"
+        aria-label="메시지 목록"
+      >
         {sorted.map((msg, i) => {
           const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);

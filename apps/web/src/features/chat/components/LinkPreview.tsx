@@ -119,7 +119,27 @@ export function LinkPreview({ url }: LinkPreviewProps) {
     }
   }, [loaded, data]);
 
-  if (!loaded || !data || (!data.title && !data.description)) return null;
+  // 로드 중 — skeleton placeholder로 height reserve (CLS 방지)
+  if (!loaded) {
+    return (
+      <div
+        className="mt-1.5 flex max-w-md overflow-hidden rounded-lg border border-zinc-700/50 bg-zinc-800/30 animate-pulse"
+        aria-hidden="true"
+      >
+        <div className="w-1 shrink-0 bg-zinc-700/60" />
+        <div className="flex flex-1 gap-3 p-3 min-w-0">
+          <div className="flex-1 min-w-0 space-y-2">
+            <div className="h-3 w-16 rounded bg-zinc-700/60" />
+            <div className="h-4 w-3/4 rounded bg-zinc-700/60" />
+            <div className="h-3 w-full rounded bg-zinc-700/60" />
+          </div>
+          <div className="h-16 w-16 shrink-0 rounded bg-zinc-700/60" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!data || (!data.title && !data.description)) return null;
 
   return (
     <a

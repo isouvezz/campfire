@@ -149,6 +149,29 @@
 - **연관 파일**: `apps/web/src/features/chat/hooks/useMessages.ts`
 - **추정 공수**: 1일
 
+### B17. 채팅 메시지 가상 스크롤 (조건부)
+- **현황**: `useMessages.ts`의 `MAX_MESSAGES = 500`로 메모리 보호 중. 500개 mount는 modern 브라우저에서 무겁지 않음
+- **트리거 조건** (셋 중 하나 이상 충족 시 검토):
+  - cap을 1000+ 이상으로 올려야 하는 사용자 요구
+  - 사용자 보고로 스크롤 lag이 실측됨 (체감 또는 RUM)
+  - 모바일 저사양 기기에서 채팅 회귀 리포트
+- **도입 시 부작용 (사전 설계 필요)**:
+  - `getElementById('msg-${id}').scrollIntoView` 깨짐 (off-screen unmount) — permalink/`?msg=ID`/↑키 마지막 메시지 수정 모두 영향
+  - Ctrl+F 브라우저 검색 깨짐 — 직접 검색 UI 필요
+  - `MessageItem` 로컬 state(`isEditing`, 모바일 메뉴) recycling 시 손실 위험
+  - 호버 액션 메뉴(`absolute -top-3.5`로 셀 밖 표시)가 가상화 셀 overflow와 충돌 가능
+  - `role="log" aria-live="polite"` 스크린리더 회귀 위험
+  - 이미지·링크 프리뷰 lazy load CLS — 가상화 셀 height 측정 정확도까지 영향
+- **추천 라이브러리 (검토 시)**: react-virtuoso (bottom-anchored 채팅에 잘 맞음)
+- **연관 파일**: `apps/web/src/features/chat/components/MessageList.tsx`, `useMessages.ts`
+- **추정 공수**: 0.5~1일 + 위 부작용 회귀 테스트
+
+### B17-1. 첨부 이미지 업로드 시 width/height 저장 (CLS 완전 제거)
+- **현황**: 2026-04-29 PR로 `aspectRatio: 4/3` placeholder + onLoad 후 실측 비율로 갱신. 첫 paint 시 정확한 비율은 모름
+- **요구**: `Attachment` 모델에 `width`/`height` 컬럼 추가, 업로드 시 sharp/probe로 측정 → 클라이언트는 정확한 aspect-ratio 즉시 reserve → 이미지 로드 후에도 layout shift 0
+- **연관 파일**: `prisma/schema.prisma`, attachment upload route, `FileAttachment.tsx`
+- **추정 공수**: 0.5일 (마이그레이션 비파괴, 기존 데이터는 4:3 fallback 그대로)
+
 ---
 
 ## 진입 전 체크리스트
@@ -169,6 +192,7 @@
 
 ## 변경 이력
 
+- **2026-04-29**: B17 (채팅 메시지 가상 스크롤) + B17-1 (첨부 이미지 width/height 저장) 추가 — 채팅 초기 스크롤 jank fix(visibility-hidden + aspect-ratio placeholder + LinkPreview skeleton) 후 잔여 개선 항목 보관. B17은 cap 1000+ 또는 사용자 lag 보고가 트리거.
 - **2026-04-29**: B12-1 (CI 워크플로 재도입) 추가 — Session 13 코드 리뷰 후속, ADR-006 머지와 함께 정합성 회복.
 - **2026-04-28**: B9 롤백 자동화·B10 Grafana 프로비저닝 완료, B11 AlertManager 인프라 완료(채널 보류), B12 백업 스크립트 완료(자격증명 대기). 실교육 파일럿 진입 준비.
 - **2026-04-27**: 초안 작성. P0·P1 일부 진행 중, 나머지를 여기로 이연.
