@@ -29,6 +29,29 @@
 
 ---
 
+## 2026-04-29 (Session 16-6 — 운영 bulk seed 데이터)
+
+### Completed
+- **운영 DB에 대량 시드 데이터 적용** (실테스트 환경 확보)
+  - 신규 클래스 4개: 백엔드 5기 / 데이터분석 3기 / AI 풀스택 2기 / UX 디자인 1기
+  - 신규 사용자 162명 (학생 150 + 강사 4 + TA 8) — 비밀번호 `password123`
+  - enrollment 184건 (학생 ~15% 다른 클래스에도 중복 등록)
+  - 채널 28개 (클래스당 텍스트 5 + 음성 2)
+  - 메시지 6,800건 (BK5=3,000 / DA3=3,000 / AI2=800 / UX1=0)
+  - 리액션 669건, 스레드 답글 640건
+- 산출물:
+  - `prisma/seed-bulk.ts` — env guard(`SEED_BULK_CONFIRM=yes-production`) + dry-run + 멱등 upsert + 메시지 0건일 때만 삽입
+  - `prisma/seed-bulk-cleanup.ts` — ID prefix 매칭 롤백 (잔여 enrollment 있는 사용자는 보존)
+  - `docs/superpowers/specs/2026-04-29-bulk-seed-data-design.md`
+- 적용 방식: SSH 터널이 막혀 있어(`postgres` 컨테이너에 호스트 포트 노출 없음) `docker cp` + `docker exec campfire-api tsx prisma/seed-bulk.ts` 사용
+- 기존 Frontend 7기 데이터 무변화 확인 (메시지 38건, 멤버 17명 그대로)
+
+### Notes
+- 운영 postgres가 docker network에만 노출되어 있다는 점은 reference memory(2일 전) 정보가 outdated였음 — 다른 작업 시 참고
+- 메시지 ID는 `msg-<classCode>-NNNNN` 고정 prefix로 cleanup 가능
+
+---
+
 ## 2026-04-29 (Session 16-5 — 사이드바 voice 참여자 간격) — 세션 종료 시점
 
 ### Completed (이 세션)
