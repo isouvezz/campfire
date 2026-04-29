@@ -14,7 +14,6 @@ import { SearchModal } from '@/features/chat/components/SearchModal';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
 import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadReplyNotifications';
 import { VoicePanel } from '@/features/voice/components/VoicePanel';
-import { VoicePreJoin } from '@/features/voice/components/VoicePreJoin';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
@@ -70,13 +69,6 @@ export function AppShell() {
   useEffect(() => {
     import('@/lib/browser-notification').then((m) => m.requestNotificationPermission());
   }, []);
-
-  // voice join 실패 시 사용자에게 toast로 노출
-  useEffect(() => {
-    if (voice.joinError) {
-      toast(voice.joinError, 'error');
-    }
-  }, [voice.joinError, toast]);
 
   // UserPanel 상태 변경 → 소켓 전파
   useEffect(() => {
@@ -417,8 +409,8 @@ export function AppShell() {
         onUpdateChannel={handleUpdateChannel}
         onDeleteChannel={handleDeleteChannel}
         onReorderChannels={handleReorderChannels}
-        onVoiceJoin={(channelId: string, channelName: string) => {
-          voice.requestJoin(channelId, channelName);
+        onVoiceJoin={(channelId: string) => {
+          voice.join(channelId);
           router.push(`/channels/${selectedClassId}/${channelId}`);
           setActiveTab('chat');
           setIsSidebarOpen(false);
@@ -482,8 +474,6 @@ export function AppShell() {
               onLeave={() => { voice.leave(); setIsVoiceFullscreen(false); }}
               showRecording={currentClassRole === 'INSTRUCTOR' || session?.user?.role === 'ADMIN'}
               classId={selectedClassId ?? undefined}
-              audioEnabled={voice.connection.audioEnabled}
-              videoEnabled={voice.connection.videoEnabled}
             />
           ) : (
           <>
@@ -564,8 +554,6 @@ export function AppShell() {
             onLeave={voice.leave}
             showRecording={currentClassRole === 'INSTRUCTOR' || session?.user?.role === 'ADMIN'}
             classId={selectedClassId ?? undefined}
-            audioEnabled={voice.connection.audioEnabled}
-            videoEnabled={voice.connection.videoEnabled}
           />
         )}
 
@@ -574,14 +562,6 @@ export function AppShell() {
           <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
       </div>
-
-      {voice.pendingChannel && (
-        <VoicePreJoin
-          channelName={voice.pendingChannel.name}
-          onJoin={(opts) => voice.confirmJoin(opts)}
-          onCancel={() => voice.cancelJoin()}
-        />
-      )}
 
       <SearchModal
         isOpen={isSearchOpen}

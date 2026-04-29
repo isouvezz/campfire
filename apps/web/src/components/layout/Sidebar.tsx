@@ -36,7 +36,7 @@ interface SidebarProps {
   onUpdateChannel?: (channelId: string, name: string, description?: string | null) => void;
   onDeleteChannel?: (channelId: string) => void;
   onReorderChannels?: (reorderedChannels: ChannelDto[]) => void;
-  onVoiceJoin?: (channelId: string, channelName: string) => void;
+  onVoiceJoin?: (channelId: string) => void;
   onVoiceLeave?: () => void;
   voiceActiveChannelId?: string | null;
   voiceIsConnecting?: boolean;
@@ -253,7 +253,7 @@ export const Sidebar = memo(function Sidebar({
                     <li key={ch.id} className="group/voice">
                       <button
                         onClick={() => {
-                          if (!isActive) onVoiceJoin?.(ch.id, ch.name);
+                          if (!isActive) onVoiceJoin?.(ch.id);
                           else onChannelSelect(ch);
                         }}
                         disabled={voiceIsConnecting}
