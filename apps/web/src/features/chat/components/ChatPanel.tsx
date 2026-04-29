@@ -40,9 +40,13 @@ interface ChatPanelProps {
 }
 
 export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead }: ChatPanelProps) {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   // 메시지에 표시할 역할은 클래스 단위(classRole) — 강사 태그/노란 이름은 enrollment.role 기준
-  const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '', role: classRole } : undefined;
+  // session이 완전히 로드되어 user.name이 채워질 때만 currentUser 객체 생성 — 그래야 낙관적 메시지에 본인 이름이 정상 들어감
+  const isSessionReady = sessionStatus === 'authenticated' && !!session?.user?.name;
+  const currentUser = isSessionReady && session?.user
+    ? { id: session.user.id, name: session.user.name ?? '', role: classRole }
+    : undefined;
   const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage } = useMessages(channelId, socket, currentUser, targetMessageId);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
@@ -254,7 +258,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               setReplyTo(null);
             }}
             onTyping={emitTyping}
-            disabled={!channelId}
+            disabled={!channelId || !isSessionReady}
             classId={classId}
             channelName={channelName}
             channelType={channelType}
