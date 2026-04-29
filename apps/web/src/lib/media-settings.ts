@@ -26,6 +26,11 @@ export interface BackgroundEffect {
 
 export type VideoLayout = 'grid' | 'focus';
 
+export interface PipPosition {
+  x: number;
+  y: number;
+}
+
 export interface MediaSettings {
   audioInputId?: string;
   videoInputId?: string;
@@ -34,6 +39,8 @@ export interface MediaSettings {
   customBackgrounds: string[];
   noiseSuppression: boolean;
   videoLayout: VideoLayout;
+  /** 화상 PiP 좌상단 좌표(px) — 사용자가 드래그로 마지막에 둔 위치. 없으면 우측 하단 default */
+  pipPosition?: PipPosition;
 }
 
 const DEFAULT_SETTINGS: MediaSettings = {
@@ -74,6 +81,17 @@ export function addCustomBackground(url: string): MediaSettings {
   const current = getMediaSettings();
   if (current.customBackgrounds.includes(url)) return current;
   return saveMediaSettings({ customBackgrounds: [...current.customBackgrounds, url] });
+}
+
+export function getPipPosition(): PipPosition | undefined {
+  const saved = getMediaSettings().pipPosition;
+  if (!saved) return undefined;
+  if (typeof saved.x !== 'number' || typeof saved.y !== 'number') return undefined;
+  return saved;
+}
+
+export function savePipPosition(p: PipPosition): void {
+  saveMediaSettings({ pipPosition: p });
 }
 
 export function removeCustomBackground(url: string): MediaSettings {

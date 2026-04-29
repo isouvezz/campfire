@@ -26,7 +26,15 @@ import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { ReactionLayer, ReactionPicker } from './Reactions';
-import { applyNoiseSuppression, getMediaSettings, saveMediaSettings, type VideoLayout } from '@/lib/media-settings';
+import {
+  applyNoiseSuppression,
+  getMediaSettings,
+  getPipPosition,
+  saveMediaSettings,
+  savePipPosition,
+  type PipPosition,
+  type VideoLayout,
+} from '@/lib/media-settings';
 
 interface VideoRoomProps {
   token: string;
@@ -105,6 +113,14 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
 /** handRaised attribute 값 → 손 든 상태인지 판정. 'false'/빈/없음이면 false, 그 외(timestamp string 또는 'true')는 true */
 function isHandRaised(value: string | undefined): boolean {
   return !!value && value !== 'false';
+}
+
+/** 화면 공유 트랙 중 실제로 화면에 띄울 가치가 있는 것만 — 본인이 publish 중이거나 원격에서 subscribe 됐을 때.
+ *  Local publish는 isSubscribed가 undefined이므로 isLocal로 별도 판정해야 한다 */
+function isVisibleScreenShare(t: TrackReferenceOrPlaceholder): boolean {
+  if (t.source !== Track.Source.ScreenShare) return false;
+  if (!t.publication) return false;
+  return t.participant.isLocal || t.publication.isSubscribed === true;
 }
 
 /** 손 든 시점 (오래된 순으로 정렬용) — timestamp가 아니면 0으로 처리해 가장 앞으로 */
@@ -368,9 +384,7 @@ function FullRoomBody({
     ],
     { onlySubscribed: false },
   );
-  const hasScreenShare = allTracksForPin.some(
-    (t) => t.source === Track.Source.ScreenShare && !!t.publication && (t.participant.isLocal || t.publication.isSubscribed === true),
-  );
+  const hasScreenShare = allTracksForPin.some(isVisibleScreenShare);
   const prevHasScreenShareRef = useRef(false);
 
   useEffect(() => {
@@ -486,11 +500,7 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
   }, [speakers]);
 
   const cameraTracks = allTracks.filter((t) => t.source === Track.Source.Camera);
-  const screenTracks = allTracks.filter((t) =>
-    t.source === Track.Source.ScreenShare
-    && !!t.publication
-    && (t.participant.isLocal || t.publication.isSubscribed === true),
-  );
+  const screenTracks = allTracks.filter(isVisibleScreenShare);
 
   // focus 우선순위: pinned > 화면 공유 > 최근 활성 화자 카메라 > 첫 번째 카메라
   const pinnedTrack = pinned
@@ -938,11 +948,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   );
 
   // 화면 공유 트랙은 publish된 경우만 표시 — 본인(LocalTrackPublication)도 포함
-  const filteredTracks = tracks.filter((t) => {
-    if (t.source !== Track.Source.ScreenShare) return true;
-    if (!t.publication) return false;
-    return t.participant.isLocal || t.publication.isSubscribed === true;
-  });
+  const filteredTracks = tracks.filter((t) => t.source !== Track.Source.ScreenShare || isVisibleScreenShare(t));
 
   const totalPages = Math.ceil(filteredTracks.length / ITEMS_PER_PAGE);
   const safeCurrentPage = Math.min(currentPage, Math.max(0, totalPages - 1));
@@ -1011,10 +1017,9 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   );
 }
 
-const PIP_POSITION_KEY = 'campfire:pip-position:v1';
 const PIP_DRAG_THRESHOLD = 4; // px — 이 이하 움직임은 클릭으로 처리
 
-function clampPipPosition(p: { x: number; y: number }, w: number, h: number): { x: number; y: number } {
+function clampPipPosition(p: PipPosition, w: number, h: number): PipPosition {
   const margin = 8;
   return {
     x: Math.max(margin, Math.min(window.innerWidth - w - margin, p.x)),
@@ -1030,27 +1035,21 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [position, setPosition] = useState<PipPosition | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
 
-  // 초기 위치 복원: localStorage → 우측 하단 fallback
+  // 초기 위치 복원: 저장값 → 우측 하단 fallback
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    try {
-      const raw = localStorage.getItem(PIP_POSITION_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as { x: number; y: number };
-        if (typeof saved.x === 'number' && typeof saved.y === 'number') {
-          setPosition(clampPipPosition(saved, w, h));
-          return;
-        }
-      }
-    } catch { /* 파싱 실패 무시 */ }
-    // 기본: 우측 하단
+    const saved = getPipPosition();
+    if (saved) {
+      setPosition(clampPipPosition(saved, w, h));
+      return;
+    }
     setPosition({ x: window.innerWidth - w - 16, y: window.innerHeight - h - 16 });
   }, []);
 
@@ -1102,10 +1101,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 캡처 안 됐을 수도 */ }
     if (ds?.moved) {
       setIsDragging(false);
-      // 영속화 — 이동된 최종 위치
-      if (position) {
-        try { localStorage.setItem(PIP_POSITION_KEY, JSON.stringify(position)); } catch { /* 쿼터 등 무시 */ }
-      }
+      if (position) savePipPosition(position);
     }
   }
 
