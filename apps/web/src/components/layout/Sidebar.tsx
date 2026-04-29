@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -18,6 +18,7 @@ interface DmConversation {
   channelId: string;
   otherUser: { id: string; name: string; avatarUrl?: string | null };
   lastMessage: { content: string; createdAt: string } | null;
+  lastMessageAt: string;
 }
 
 interface SidebarProps {
@@ -74,6 +75,10 @@ export const Sidebar = memo(function Sidebar({
   onClose,
 }: SidebarProps) {
   const [dmList, setDmList] = useState<DmConversation[]>([]);
+  const sortedDmList = useMemo(
+    () => [...dmList].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()),
+    [dmList],
+  );
   const [channelsCollapsed, setChannelsCollapsed] = useState(false);
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -326,13 +331,13 @@ export const Sidebar = memo(function Sidebar({
 
             {!dmCollapsed && (
               <ul className="mt-1 space-y-px">
-                {dmList.map((dm) => {
+                {sortedDmList.map((dm) => {
                   const dmUnread = unreadCounts.get(dm.channelId) ?? 0;
                   const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
                   return (
                   <li key={dm.channelId} className="relative">
                     {hasDmUnread && (
-                      <div className="absolute -left-1 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-white" />
+                      <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
                     )}
                     <button
                       onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
@@ -360,7 +365,7 @@ export const Sidebar = memo(function Sidebar({
                   </li>
                   );
                 })}
-                {dmList.length === 0 && (
+                {sortedDmList.length === 0 && (
                   <li className="flex flex-col items-center py-6 text-zinc-600">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mb-2 opacity-30"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                     <span className="text-[11px]">아직 대화가 없습니다</span>

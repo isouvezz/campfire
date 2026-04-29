@@ -46,7 +46,13 @@ export const GET = withErrorHandler(async () => {
       const otherUserId = channelUserMap.get(ch.id);
       if (!otherUserId) return null;
       const otherUser = userMap.get(otherUserId) ?? { id: otherUserId, name: 'Unknown' };
-      return { channelId: ch.id, otherUser, lastMessage: ch.messages[0] ?? null };
+      const lastMessageAt = ch.messages[0]?.createdAt ?? ch.createdAt;
+      return {
+        channelId: ch.id,
+        otherUser,
+        lastMessage: ch.messages[0] ?? null,
+        lastMessageAt: lastMessageAt.toISOString(),
+      };
     })
     .filter(Boolean);
 
