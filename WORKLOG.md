@@ -29,6 +29,75 @@
 
 ---
 
+## 2026-04-29 (Session 16-2 — 채팅·화상 quick wins 4 PR + brainstorm/plan/subagent-driven flow)
+
+### Completed (PR #44~#47, 4개 머지·배포)
+
+**Brainstorming → Spec → Plan → Subagent-driven implementation 첫 본격 적용**
+- spec: `docs/superpowers/specs/2026-04-29-chat-video-quick-wins-design.md`
+- plan: `docs/superpowers/plans/2026-04-29-chat-video-quick-wins.md`
+- 4 PR을 fresh subagent per task + two-stage review (spec compliance → code quality)로 진행
+
+**PR #44 — 화면공유 끄기 강사 도구 (ADR-006 후속)**
+- mute API SOURCE_MAP에 `screen_share` + `VIDEO_DISABLE_SCREEN_SHARE` audit action
+- ParticipantsPanel에 조건부 "화면공유 끄기" 메뉴 (publication 있을 때만)
+- admin audit 페이지에 액션 매핑 (한글 라벨 "화면공유 끔(강제)" + 🖥️ 아이콘)
+- code review minor: SOURCE_LABEL "화면 공유" → "화면공유"로 UI 라벨 일관
+
+**PR #45 — DM 미확인 인디 + 최신순 정렬 (BACKLOG B15)**
+- `/api/v1/dm` 응답에 `lastMessageAt` 명시
+- Sidebar에서 `useMemo` 정렬 (`lastMessageAt` 내림차순), 채널 순서는 변경 없음
+- DM unread badge를 채널과 동일 마크업·className으로 통일
+
+**PR #46 — voice 채널 PreJoin 미리보기**
+- LiveKit `<PreJoin>` 통합. voice 클릭 시 토큰 발급 안 함 → 미리보기 + 디바이스 선택 → "참여" 클릭 후 토큰 발급
+- `useVoiceChannel`에 `requestJoin`/`confirmJoin`/`cancelJoin` 분리, `pendingChannel` state 추가
+- 마이크 default OFF로 변경 (voice 입장 시 사용자가 모르게 마이크 ON 페인 해소)
+- spec compliance 단계서 critical 발견: PreJoin의 audioEnabled가 LiveKitRoom까지 전파 안 됨 → AppShell→VoicePanel→VoiceRoom prop chain fix
+- code review polish: getMediaSettings lazy initializer, PreJoin onError toast, voice.joinError useEffect watch, 헤딩 prefix 🔊
+
+**PR #47 — 스레드 답글 알림 영속화 (BACKLOG B16)**
+- `Notification` 모델 신설 (THREAD_REPLY enum + 인덱스 3개 + Cascade onDelete)
+- `computeThreadReplyRecipients` (parent author + 답글 작성자 distinct, 본인 제외, 사적 채널이면 현재 멤버만)
+- 답글 작성 path에서 bulk Notification insert + chat:thread:reply 소켓 emit (redis-emitter)
+- Notification API: GET 목록 / PATCH read / PATCH read-all (channelId/type 필터)
+- `useThreadReplyNotifications` hook + 토스트 + 사이드바 채널 점 (오렌지 dot, 채널 unread badge와 별개) + MentionInbox → NotificationInbox rename + merge
+- spec compliance fix: replyPreview 80자 / read-all 필터 옵션 / navigateToReply 함수
+- code review fix: markChannelRead가 N+1이던 것 → read-all 한 번 호출, unreadByChannel useMemo
+
+### Verified
+- 4 PR 모두 typecheck/lint/test 통과
+- 운영 배포 1회 (deploy.sh): health 8/8, prisma migrate `20260429_add_notifications` 정상 적용, `notifications` 테이블 생성 확인 (psql `\dt notifications`)
+- admin /audit 드롭다운에 "화면공유 끔(강제)" 옵션 노출 ✅ (Playwright)
+- 외부 health: Web 307 / Admin 308
+
+### Pending — 사용자 운영 검증 부탁 (두 사용자/브라우저 협조 필요)
+1. **PR-A**: 강사 + 학생 두 브라우저 → 학생 화면공유 → 강사 ParticipantsPanel ⋯ 메뉴에 "화면공유 끄기" 노출 → 클릭 → 학생 자동 중지 + audit 행 추가
+2. **PR-B-1**: 사용자가 DM 3개 보유, 그중 가장 오래된 DM에 새 메시지 도착 → 사이드바 DM 영역 최상단으로 이동 + 채널 영역 순서 불변
+3. **PR-C**: voice 채널 클릭 → PreJoin 모달 노출 + 네트워크 탭에서 토큰 발급 안 됨 → 마이크 OFF 유지 후 "참여" → 입장 후 마이크 OFF 상태 유지
+4. **PR-B-2**: 사용자 A 메시지 → B 답글 → A 토스트(우하단) + 사이드바 채널 점 → A 채널 입장 후 점 사라짐 + 새로고침 후 알림 보존 + 본인 답글로 본인에게 알림 X
+
+### Code Stats
+- 4 PR (#44 #45 #46 #47), 31 files changed
+- typecheck/lint 통과율 100% (web/admin/shared)
+
+### Next (다음 세션 진입점)
+- 🟡 사용자 검증 결과 보고 후 회귀 발견 시 hotfix
+- 🟢 PR-B-2 후속 ticket 후보 (code review에서 미루어둠):
+  - `parentAuthorName` 빈값 dead data — API GET에서 join + select 추가
+  - `read-all` body Zod 검증 (CONSTITUTION 1.5 일치)
+  - `Notification.id`를 cuid → uuid (다른 모델과 일관)
+  - 멘션을 Notification 테이블로 이전 (현재 LIKE 검색 그대로)
+- 🟢 BACKLOG B1 학생 마이페이지 / B2 출석 보정 UI
+
+### Notes
+- subagent-driven-development skill 첫 본격 적용. 두 단계 review 가치 큼 — PR-C에서 audioEnabled propagation critical bug, PR-B-2에서 markChannelRead N+1 + 사적 채널 누수 모두 review가 잡았음
+- LiveKit `<PreJoin>` 컴포넌트 사용 — username 필드는 `defaults.username = ''`로 hide
+- `apps/web/src/lib/socket-emitter.ts` 신설 (admin/socket-emitter.ts와 동일 redis emitter 패턴, 재연결 cache invalidation 포함)
+- `Notification.classId`는 미래 확장(클래스별 알림 필터)을 위해 nullable로 두되 현재 query는 안 함
+
+---
+
 ## 2026-04-29 (Session 16 — 코드 리뷰 잔여 정리 + 어드민 전수조사 + 7건 일괄 수정)
 
 ### Completed (PR #36~#42, 7개 머지·배포)
