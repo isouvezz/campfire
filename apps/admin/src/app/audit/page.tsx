@@ -32,7 +32,7 @@ const ACTION_TYPES = [
   'VIDEO_TRACK_PUBLISH', 'VIDEO_TRACK_UNPUBLISH',
   'VIDEO_ROOM_STARTED', 'VIDEO_ROOM_FINISHED',
   'VIDEO_EGRESS_STARTED', 'VIDEO_EGRESS_ENDED',
-  'VIDEO_MUTE_PARTICIPANT', 'VIDEO_DISABLE_CAMERA',
+  'VIDEO_MUTE_PARTICIPANT', 'VIDEO_DISABLE_CAMERA', 'VIDEO_DISABLE_SCREEN_SHARE',
 ] as const;
 
 const ACTION_ICONS: Record<string, string> = {
@@ -55,7 +55,7 @@ const ACTION_ICONS: Record<string, string> = {
   'VIDEO_TRACK_PUBLISH': '📡', 'VIDEO_TRACK_UNPUBLISH': '🔕',
   'VIDEO_ROOM_STARTED': '🟢', 'VIDEO_ROOM_FINISHED': '⚫',
   'VIDEO_EGRESS_STARTED': '🔴', 'VIDEO_EGRESS_ENDED': '⏹️',
-  'VIDEO_MUTE_PARTICIPANT': '🔇', 'VIDEO_DISABLE_CAMERA': '📷',
+  'VIDEO_MUTE_PARTICIPANT': '🔇', 'VIDEO_DISABLE_CAMERA': '📷', 'VIDEO_DISABLE_SCREEN_SHARE': '🖥️',
 };
 
 const ACTION_LABELS: Record<string, string> = {
@@ -77,7 +77,7 @@ const ACTION_LABELS: Record<string, string> = {
   'VIDEO_TRACK_PUBLISH': '트랙 게시', 'VIDEO_TRACK_UNPUBLISH': '트랙 중단',
   'VIDEO_ROOM_STARTED': '룸 시작', 'VIDEO_ROOM_FINISHED': '룸 종료',
   'VIDEO_EGRESS_STARTED': '녹화 시작', 'VIDEO_EGRESS_ENDED': '녹화 종료',
-  'VIDEO_MUTE_PARTICIPANT': '마이크 끔(강제)', 'VIDEO_DISABLE_CAMERA': '카메라 끔(강제)',
+  'VIDEO_MUTE_PARTICIPANT': '마이크 끔(강제)', 'VIDEO_DISABLE_CAMERA': '카메라 끔(강제)', 'VIDEO_DISABLE_SCREEN_SHARE': '화면공유 끔(강제)',
 };
 
 function getActionColor(action: string): { bg: string; text: string } {

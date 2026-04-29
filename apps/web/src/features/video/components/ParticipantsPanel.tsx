@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useParticipants, useLocalParticipant, useConnectionQualityIndicator, useRoomContext } from '@livekit/components-react';
-import { ParticipantEvent, RoomEvent, ConnectionQuality, type Participant } from 'livekit-client';
-import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX, MicOff as MicOffMenu, Wifi, WifiOff } from 'lucide-react';
+import { Track, ParticipantEvent, RoomEvent, ConnectionQuality, type Participant } from 'livekit-client';
+import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX, MicOff as MicOffMenu, Wifi, WifiOff, MonitorOff } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { useToast } from '@/components/ui/Toast';
@@ -188,6 +188,7 @@ function ParticipantRow({
   const handRaised = isHandRaised(participant.attributes?.['handRaised']);
   const micOn = participant.isMicrophoneEnabled;
   const camOn = participant.isCameraEnabled;
+  const screenShareOn = !!participant.getTrackPublication(Track.Source.ScreenShare)?.track;
   const speaking = participant.isSpeaking && micOn;
   const showActions = !!canModerate && !participant.isLocal;
 
@@ -231,6 +232,7 @@ function ParticipantRow({
               roomName={roomName}
               canMute={micOn}
               canDisableCam={camOn}
+              canStopScreenShare={screenShareOn}
               canLowerHand={handRaised}
               onClose={() => setMenuOpen(false)}
             />
@@ -256,6 +258,7 @@ function ParticipantMenu({
   roomName,
   canMute,
   canDisableCam,
+  canStopScreenShare,
   canLowerHand,
   onClose,
 }: {
@@ -264,6 +267,7 @@ function ParticipantMenu({
   roomName?: string;
   canMute: boolean;
   canDisableCam: boolean;
+  canStopScreenShare: boolean;
   canLowerHand: boolean;
   onClose: () => void;
 }) {
@@ -273,7 +277,7 @@ function ParticipantMenu({
   async function call(
     endpoint: string,
     label: string,
-    options?: { confirmMessage?: string; source?: 'microphone' | 'camera' },
+    options?: { confirmMessage?: string; source?: 'microphone' | 'camera' | 'screen_share' },
   ) {
     if (!classId || !roomName) return;
     if (options?.confirmMessage && !confirm(options.confirmMessage)) return;
@@ -317,6 +321,16 @@ function ParticipantMenu({
         >
           <VideoOff size={12} /> 카메라 끄기
         </button>
+        {canStopScreenShare && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => call('mute', '화면공유 끄기', { source: 'screen_share' })}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <MonitorOff size={12} /> 화면공유 끄기
+          </button>
+        )}
         <button
           disabled={!canLowerHand || busy}
           onClick={() => call('lower-hand', '손 내리기')}

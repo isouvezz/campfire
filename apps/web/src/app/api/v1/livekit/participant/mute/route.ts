@@ -7,11 +7,13 @@ import { requireInstructor } from '../_auth';
 const SOURCE_MAP = {
   microphone: TrackSource.MICROPHONE,
   camera: TrackSource.CAMERA,
+  screen_share: TrackSource.SCREEN_SHARE,
 } as const;
 
 const SOURCE_LABEL: Record<keyof typeof SOURCE_MAP, string> = {
   microphone: '마이크',
   camera: '카메라',
+  screen_share: '화면공유',
 };
 
 type SourceKey = keyof typeof SOURCE_MAP;
@@ -53,10 +55,15 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'MUTE_FAILED', message: `${label} 음소거에 실패했습니다` } }, { status: 500 });
   }
 
+  const auditAction =
+    sourceKey === 'camera' ? 'VIDEO_DISABLE_CAMERA' :
+    sourceKey === 'screen_share' ? 'VIDEO_DISABLE_SCREEN_SHARE' :
+    'VIDEO_MUTE_PARTICIPANT';
+
   const { logAudit } = await import('@/lib/audit');
   await logAudit({
     userId: guard.session.user.id,
-    action: sourceKey === 'camera' ? 'VIDEO_DISABLE_CAMERA' : 'VIDEO_MUTE_PARTICIPANT',
+    action: auditAction,
     target: body.identity,
     details: { roomName: body.roomName, source: sourceKey, mutedCount: muted, attempted },
   });
