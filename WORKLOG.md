@@ -29,6 +29,16 @@
 
 ---
 
+## 2026-04-29 (Session 16-5 — 사이드바 voice 참여자 간격)
+
+### Completed
+- **PR #50** (`Sidebar.tsx:292-298`, +2/-2 className): 사이드바 voice 채널 참여자 목록 간격 완화
+  - wrapper `space-y-0.5`(2px) → `space-y-1`(4px) + `mt-0.5`, `pb-1` → `pb-1.5`
+  - 각 행 `gap-1.5` → `gap-2`, `py-0.5` 추가
+- typecheck/lint 통과, 로컬 Playwright로 className 적용 + 시각 확인, 운영 배포 health 통과
+
+---
+
 ## 2026-04-29 (Session 16-4 — 채팅 초기 스크롤 jank fix)
 
 ### Completed
