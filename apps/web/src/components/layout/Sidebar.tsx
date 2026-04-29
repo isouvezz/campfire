@@ -289,13 +289,13 @@ export const Sidebar = memo(function Sidebar({
                       </button>
                       {/* 참여자 목록 */}
                       {pList.length > 0 && (
-                        <div className="ml-6 space-y-0.5 pb-1">
+                        <div className="ml-6 mt-0.5 space-y-1 pb-1.5">
                           {pList.map((p) => {
                             const audioState = voiceParticipantStates?.get(p.userId);
                             const isSpeaking = audioState?.isSpeaking ?? false;
                             const isMuted = audioState?.isMuted ?? false;
                             return (
-                              <div key={p.userId} className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                              <div key={p.userId} className="flex items-center gap-2 py-0.5 text-[11px] text-zinc-500">
                                 <div className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white shrink-0 ${
                                   isSpeaking ? 'bg-green-600 ring-2 ring-green-400/40' : 'bg-zinc-600'
                                 }`}>
