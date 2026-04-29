@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-04-29 (Session 16-7 — admin 표면 버그 fix)
+
+### Completed
+- **PR #52** admin 로그인 후 web으로 튕기는 버그 fix
+  - 원인: 로그인 폼이 `/api/login` 절대경로로 POST → nginx가 `/admin/*`만 admin 컨테이너로 라우팅하므로 web 컨테이너로 유실. NextAuth client-side `/api/auth/session`도 같은 문제
+  - 수정: `'/api/login'` → `'/admin/api/login'`, `<SessionProvider basePath="/admin/api/auth">`
+  - 시도해봤다가 되돌린 것: `NextAuth({ basePath: '/admin/api/auth' })` — server route handler가 받는 path는 next.js basePath stripped 형태라 mismatch 400 발생
+- **PR #53** `/admin/classes` 리스트의 강사·멤버·채널 0/- 표시 fix
+  - 원인: API 응답은 가공 형태(`memberCount`, `channelCount`, `instructors[]`)인데 페이지가 raw prisma 모양(`_count.enrollments`, `enrollments[]`)을 기대
+  - 수정: ClassItem 인터페이스 + 컬럼 render + instructorNames 함수
+- 운영 admin 컨테이너 rebuild --no-cache + up -d 완료
+- 운영 admin UI 시각 검증 통과 (`https://152.70.246.166/admin/classes`):
+  - 신규 4개 클래스 + Frontend 7기 모두 강사/멤버/채널 정확 표시
+  - 로그인 후 `/admin` 대시보드 정상 진입 (web으로 안 튕김)
+
+### Notes
+- PR #51 시드 적용 직후 사용자가 발견한 두 표면 버그 — 시드 자체는 정상이었고 admin 클라이언트 fetch 경로 + 페이지 컴포넌트가 미스매치였던 기존 버그. 신규 클래스가 들어오면서 노출됨
+
+---
+
 ## 2026-04-29 (Session 16-6 — 운영 bulk seed 데이터)
 
 ### Completed
