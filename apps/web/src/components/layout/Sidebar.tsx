@@ -27,6 +27,7 @@ interface SidebarProps {
   channels: ChannelDto[];
   selectedChannelId: string | null;
   unreadCounts: Map<string, number>;
+  threadReplyUnreadByChannel?: Map<string, number>;
   userRole?: string;
   onClassSelect: (classId: string) => void;
   onChannelSelect: (channel: ChannelDto) => void;
@@ -54,6 +55,7 @@ export const Sidebar = memo(function Sidebar({
   channels,
   selectedChannelId,
   unreadCounts,
+  threadReplyUnreadByChannel,
   userRole,
   onClassSelect,
   onChannelSelect,
@@ -223,6 +225,7 @@ export const Sidebar = memo(function Sidebar({
                         ch={ch}
                         isActive={selectedChannelId === ch.id}
                         unread={unreadCounts.get(ch.id) ?? 0}
+                        threadReplyUnread={threadReplyUnreadByChannel?.get(ch.id) ?? 0}
                         canManage={canCreateChannel}
                         isDraggable={canCreateChannel}
                         onSelect={() => onChannelSelect(ch)}
@@ -538,11 +541,12 @@ function UserPanel() {
 }
 
 const SortableChannelItem = memo(function SortableChannelItem({
-  ch, isActive, unread, canManage, isDraggable, onSelect, onSettings,
+  ch, isActive, unread, threadReplyUnread, canManage, isDraggable, onSelect, onSettings,
 }: {
   ch: ChannelDto;
   isActive: boolean;
   unread: number;
+  threadReplyUnread: number;
   canManage: boolean;
   isDraggable: boolean;
   onSelect: () => void;
@@ -582,6 +586,9 @@ const SortableChannelItem = memo(function SortableChannelItem({
       >
         <Icon size={15} className="flex-shrink-0 opacity-60" />
         <span className="flex-1 truncate text-left">{ch.name}</span>
+        {threadReplyUnread > 0 && !isActive && (
+          <span className="h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0" title={`스레드 답글 ${threadReplyUnread}개`} />
+        )}
         {hasUnread && (
           <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
             {unread > 99 ? '99+' : unread}

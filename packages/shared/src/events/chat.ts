@@ -49,10 +49,23 @@ export interface ChatClientEvents {
   ) => void;
 }
 
+export interface ThreadReplyNotificationPayload {
+  notificationId: string;
+  messageId: string;
+  parentMessageId: string;
+  channelId: string;
+  classId: string | null;
+  parentAuthorName: string;
+  replyAuthor: { id: string; name: string; avatarUrl: string | null };
+  replyPreview: string;
+  createdAt: string;
+}
+
 export interface ChatServerEvents {
   'chat:message:received': (payload: MessagePayload) => void;
   'chat:message:edited': (payload: MessageEditPayload) => void;
   'chat:message:deleted': (payload: MessageDeletePayload) => void;
   'chat:typing': (payload: TypingPayload) => void;
   'chat:reaction:updated': (payload: { messageId: string; channelId: string }) => void;
+  'chat:thread:reply': (payload: ThreadReplyNotificationPayload) => void;
 }

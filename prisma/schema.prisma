@@ -38,6 +38,10 @@ enum ChannelType {
   VOICE
 }
 
+enum NotificationType {
+  THREAD_REPLY
+}
+
 // ─── Models ──────────────────────────────────────────
 
 model User {
@@ -64,6 +68,7 @@ model User {
   attendance       Attendance[]
   auditLogs        AuditLog[]
   channelMembers   ChannelMember[]
+  notifications    Notification[]     @relation("UserNotifications")
 
   @@map("users")
 }
@@ -151,12 +156,13 @@ model Message {
   deletedAt DateTime? @map("deleted_at")
   pinnedAt  DateTime? @map("pinned_at")
 
-  channel     Channel      @relation(fields: [channelId], references: [id])
-  user        User         @relation(fields: [userId], references: [id])
-  parent      Message?     @relation("ThreadReplies", fields: [threadId], references: [id])
-  replies     Message[]    @relation("ThreadReplies")
-  attachments Attachment[]
-  reactions   Reaction[]
+  channel       Channel        @relation(fields: [channelId], references: [id])
+  user          User           @relation(fields: [userId], references: [id])
+  parent        Message?       @relation("ThreadReplies", fields: [threadId], references: [id])
+  replies       Message[]      @relation("ThreadReplies")
+  attachments   Attachment[]
+  reactions     Reaction[]
+  notifications Notification[] @relation("MessageNotifications")
 
   @@index([channelId, deletedAt, threadId, createdAt(sort: Desc)])
   @@index([channelId, createdAt(sort: Desc)])
@@ -251,4 +257,23 @@ model AuditLog {
   @@index([action])
   @@index([userId])
   @@map("audit_logs")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  messageId String           @map("message_id")
+  channelId String           @map("channel_id")
+  classId   String?          @map("class_id")
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user    User    @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  message Message @relation("MessageNotifications", fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@index([userId, channelId])
+  @@index([messageId])
+  @@map("notifications")
 }

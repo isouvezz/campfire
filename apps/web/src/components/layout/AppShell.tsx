@@ -12,6 +12,7 @@ import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
+import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadReplyNotifications';
 import { VoicePanel } from '@/features/voice/components/VoicePanel';
 import { VoicePreJoin } from '@/features/voice/components/VoicePreJoin';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
@@ -49,6 +50,13 @@ export function AppShell() {
   socketRef.current = socket;
   const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline, getUserStatus } = usePresence(socket, session?.user?.id);
+  const {
+    notifications: threadNotifications,
+    unreadByChannel: threadUnreadByChannel,
+    markRead: markThreadRead,
+    markChannelRead: markThreadChannelRead,
+    markAllRead: markAllThreadRead,
+  } = useThreadReplyNotifications(socket, session?.user?.id);
   const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -400,9 +408,10 @@ export function AppShell() {
         channels={channels}
         selectedChannelId={selectedChannel?.id ?? null}
         unreadCounts={unreadCounts}
+        threadReplyUnreadByChannel={threadUnreadByChannel}
         isLoading={isLoadingData}
         onClassSelect={handleClassSelect}
-        onChannelSelect={handleChannelSelect}
+        onChannelSelect={(ch) => { void markThreadChannelRead(ch.id); handleChannelSelect(ch); }}
         onDmSelect={handleDmSelect}
         onCreateChannel={handleCreateChannel}
         onUpdateChannel={handleUpdateChannel}
@@ -491,16 +500,20 @@ export function AppShell() {
               getUserStatus={getUserStatus}
               onMarkAsRead={markAsRead}
               onSearchOpen={() => setIsSearchOpen(true)}
-              onMentionNavigate={(chId, msgId) => {
+              onMentionNavigate={(chId, msgId, parentMsgId) => {
                 const ch = channels.find((c) => c.id === chId);
                 if (ch) {
                   router.push(`/channels/${ch.classId || selectedClassId}/${chId}`);
                 } else {
                   router.push(`/dm/${chId}`);
                 }
-                setTargetMessageId(msgId);
+                // 스레드 답글이면 부모 메시지로 이동, 아니면 해당 메시지로 이동
+                setTargetMessageId(parentMsgId ?? msgId);
               }}
               targetMessageId={targetMessageId}
+              threadNotifications={threadNotifications}
+              onMarkThreadRead={markThreadRead}
+              onMarkAllThreadRead={markAllThreadRead}
               onNavigateDm={async (targetUserId) => {
                 const res = await fetch('/api/v1/dm', {
                   method: 'POST',

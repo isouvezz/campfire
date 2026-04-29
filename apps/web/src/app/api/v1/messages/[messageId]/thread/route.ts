@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { computeThreadReplyRecipients } from '@/lib/notification-recipients';
+import { getEmitter } from '@/lib/socket-emitter';
 
 // 스레드 메시지 목록 조회
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ messageId: string }> }) => {
@@ -132,6 +134,57 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     },
     include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
+
+  // 스레드 답글 알림 처리 (비동기, 실패해도 응답에 영향 없음)
+  void (async () => {
+    try {
+      const recipients = await computeThreadReplyRecipients(parent.id, session.user.id, parent.channelId);
+      if (recipients.length === 0) return;
+
+      const parentMessage = await prisma.message.findUnique({
+        where: { id: parent.id },
+        select: { user: { select: { name: true } } },
+      });
+
+      const notifications = await prisma.$transaction(
+        recipients.map((userId) =>
+          prisma.notification.create({
+            data: {
+              userId,
+              type: 'THREAD_REPLY',
+              messageId: reply.id,
+              channelId: reply.channelId,
+              classId: channel.classId ?? null,
+            },
+          }),
+        ),
+      );
+
+      const emitter = await getEmitter();
+      const replyPreview = reply.content.slice(0, 80);
+
+      for (const notification of notifications) {
+        const payload = {
+          notificationId: notification.id,
+          messageId: reply.id,
+          parentMessageId: parent.id,
+          channelId: reply.channelId,
+          classId: channel.classId ?? null,
+          parentAuthorName: parentMessage?.user.name ?? '',
+          replyAuthor: {
+            id: session.user.id,
+            name: session.user.name ?? '',
+            avatarUrl: reply.user.avatarUrl ?? null,
+          },
+          replyPreview,
+          createdAt: reply.createdAt.toISOString(),
+        };
+        emitter.to(`user:${notification.userId}`).emit('chat:thread:reply', payload);
+      }
+    } catch (err) {
+      console.error('[thread-reply-notification]', err);
+    }
+  })();
 
   return NextResponse.json({
     data: {

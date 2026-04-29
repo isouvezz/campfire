@@ -5,5 +5,6 @@ export type {
   MessageEditPayload,
   MessageDeletePayload,
   TypingPayload,
+  ThreadReplyNotificationPayload,
 } from './chat';
 export type { PresenceServerEvents, PresencePayload, PresenceStatus } from './presence';

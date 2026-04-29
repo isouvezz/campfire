@@ -16,7 +16,8 @@ import { Bell, BellOff, Inbox, Search } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
-import { MentionInbox } from './MentionInbox';
+import { NotificationInbox } from './NotificationInbox';
+import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 
 interface ChatPanelProps {
   channelId: string | null;
@@ -31,11 +32,14 @@ interface ChatPanelProps {
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   onNavigateDm?: (targetUserId: string) => void;
   onSearchOpen?: () => void;
-  onMentionNavigate?: (channelId: string, messageId: string) => void;
+  onMentionNavigate?: (channelId: string, messageId: string, parentMessageId?: string) => void;
   targetMessageId?: string | null;
+  threadNotifications?: ThreadReplyNotification[];
+  onMarkThreadRead?: (notificationId: string) => Promise<void>;
+  onMarkAllThreadRead?: () => Promise<void>;
 }
 
-export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead }: ChatPanelProps) {
   const { data: session } = useSession();
   // 메시지에 표시할 역할은 클래스 단위(classRole) — 강사 태그/노란 이름은 enrollment.role 기준
   const currentUser = session?.user ? { id: session.user.id, name: session.user.name ?? '', role: classRole } : undefined;
@@ -274,11 +278,14 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         />
       )}
 
-      {/* 멘션 받은 편지함 */}
-      <MentionInbox
+      {/* 알림 받은 편지함 (멘션 + 스레드 답글) */}
+      <NotificationInbox
         isOpen={isMentionInboxOpen}
         onClose={() => setIsMentionInboxOpen(false)}
         onNavigate={onMentionNavigate}
+        threadNotifications={threadNotifications}
+        onMarkRead={onMarkThreadRead ?? (async () => {})}
+        onMarkAllRead={onMarkAllThreadRead ?? (async () => {})}
       />
 
       {/* 멤버 목록 패널 */}
