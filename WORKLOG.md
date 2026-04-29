@@ -29,13 +29,57 @@
 
 ---
 
-## 2026-04-29 (Session 16-5 — 사이드바 voice 참여자 간격)
+## 2026-04-29 (Session 16-5 — 사이드바 voice 참여자 간격) — 세션 종료 시점
 
-### Completed
+### Completed (이 세션)
 - **PR #50** (`Sidebar.tsx:292-298`, +2/-2 className): 사이드바 voice 채널 참여자 목록 간격 완화
   - wrapper `space-y-0.5`(2px) → `space-y-1`(4px) + `mt-0.5`, `pb-1` → `pb-1.5`
   - 각 행 `gap-1.5` → `gap-2`, `py-0.5` 추가
 - typecheck/lint 통과, 로컬 Playwright로 className 적용 + 시각 확인, 운영 배포 health 통과
+
+### 오늘(2026-04-29) 전체 PR 머지 요약
+| 세션 | PR | 제목 | 비고 |
+|---|---|---|---|
+| 16 | #36~#43 | 코드 리뷰 잔여 + 어드민 전수조사 + livekit webhook 회귀 fix | 8 PR |
+| 16-2 | #44 #45 #46 #47 | 화면공유 끄기 / DM 정렬 / voice PreJoin / 스레드 답글 알림 | subagent-driven flow 첫 적용 |
+| 16-3 | #48 | PR #46 voice PreJoin 통째 revert | 사용자 운영 검증에서 reject |
+| 16-4 | #49 | 채팅 초기 스크롤 jank fix (visibility-hidden + lazy placeholder) | 페이지네이션은 이미 정상 |
+| 16-5 | #50 | 사이드바 voice 참여자 간격 완화 | 스타일 4 className |
+
+총 14 PR (#36~#50, #46 revert 제외 시 13 PR), 운영 배포 4회.
+
+### Pending — 사용자 운영 검증 부탁 (다음 세션 시작 전 진행 권장)
+
+**Session 16 잔여 (1인 검증 가능 5건 + 출석 검증 1건)**
+1. 🔴 **PR #42 + #43 출석/audit**: 실제 클래스 화상 입장 1회 → admin /audit "화상 입장" 필터에 새 행 → 클래스 상세 출석 탭에 사용자 세션 표시 (Session 16 핵심, webhook 회귀 fix 후 첫 실증)
+2. **PR #40 H2 녹화 삭제**: 녹화 페이지 → 삭제 버튼 → 200 + 목록 갱신 + toast
+3. **PR #40 H5 유저 이메일 변경**: 유저 상세 → 이메일 변경 → 저장 → DB 반영 + 충돌 시 409
+4. **PR #40 M8 maxParticipants 캐스트**: 시스템 설정 → `livekit.maxParticipants` 변경 → 모니터링 페이지 반영
+5. **PR #41 M6 멤버 역할 변경**: 클래스 상세 → 멤버 역할 변경 → 성공 toast
+6. **PR #37 PiP 영속화**: 화상에서 PiP 드래그 → 새로고침 → 위치 복원
+
+**Session 16-2 잔여 (2인 필요 3건)**
+7. **PR #44 화면공유 끄기**: 강사+학생 → 학생 화면공유 → 강사 ⋯ 메뉴 "화면공유 끄기" → 학생 자동 중지 + audit 행
+8. **PR #45 DM 정렬**: DM 3개 보유, 가장 오래된 DM에 새 메시지 → DM 영역 최상단 이동 + 채널 영역 순서 불변
+9. **PR #47 스레드 답글 알림**: A 메시지 → B 답글 → A 토스트(우하단) + 사이드바 점 → A 채널 진입 후 점 사라짐 + 새로고침 후 알림 보존 + 본인 답글로 본인에게 알림 X
+
+**Session 16-4 신규 (1인)**
+10. **PR #49 채팅 초기 스크롤**: 메시지 많은 채널(또는 이미지/링크 섞인 채널) 진입 시 "중간 → 끌려감" 현상 사라졌는지
+
+### BACKLOG 신규 항목 (오늘 추가)
+- **B17** — 채팅 메시지 가상 스크롤 (도입 트리거 조건 명시: cap 1000+, 스크롤 lag 보고, 모바일 회귀)
+- **B17-1** — 첨부 이미지 업로드 시 width/height 저장 (CLS 완전 제거, 0.5일 추정)
+
+### Next (다음 세션 진입점)
+- 🔴 위 사용자 검증 10건 결과 보고 → 회귀 발견 시 hotfix
+- 🟢 회귀 없으면: BACKLOG B1 (학생 마이페이지) 또는 B2 (출석 강사 수동 보정 UI) 진입
+- 🟢 또는 B17-1 (이미지 width/height DB 저장) — 0.5일 quick win
+
+### Session-end State
+- main HEAD: `dfd60b9` (docs(worklog): session 16-5)
+- working tree clean (untracked: `.agents/`, `skills-lock.json` — 무관)
+- 운영 배포 최신 (#50 포함), health 8/8
+- 미해결 ESCALATION: 0건
 
 ---
 
