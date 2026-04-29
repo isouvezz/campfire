@@ -29,6 +29,32 @@
 
 ---
 
+## 2026-04-29 (Session 16-4 — 채팅 초기 스크롤 jank fix)
+
+### Completed
+- **PR #49 — fix(chat): 채널 진입 시 최하단 즉시 표시**: 사용자가 페이지네이션·초기 스크롤 동작 검토 요청
+  - 페이지네이션은 정상 (cursor 50개씩, MAX_MESSAGES 500 cap) — 변경 X
+  - 초기 스크롤 jank ("중간에서 렌더 → 아래로 끌려감")는 실재 → fix
+- **B 안 (visibility-hidden)**: 채널 진입 ~200ms 동안 컨테이너 hidden + 3프레임 강제 `scrollTop = scrollHeight` → 안정화 후 visible. lazy 보정 스크롤도 hidden 동안 instant
+- **C-image (aspectRatio placeholder)**: `FileAttachment` 이미지 컨테이너에 4:3 fallback + bg placeholder + 페이드인. onLoad 시 naturalWidth/Height로 비율 갱신
+- **C-link (skeleton)**: `LinkPreview` fetch 중 ~88px skeleton placeholder reserve
+- **D 안 (가상 스크롤)**: 부작용(permalink/Ctrl+F/aria-live/호버 메뉴) 대비 cap 500 환경에선 net negative로 판단 → 도입 보류
+- **BACKLOG**: B17 (가상 스크롤·트리거 조건 명시) + B17-1 (이미지 width/height DB 저장) 후속 항목 추가
+
+### Verified
+- typecheck 5/5 / lint 5/5 / test 28/28 통과
+- 로컬 dev (Playwright + 채널 전환 추적):
+  - 채널 클릭 시점 visibility=`hidden` + scrollTop이 즉시 scrollHeight 도달 (`distFromBottom: -0.5`)
+  - ~200ms 후 visibility=`visible` 전환할 때 이미 최하단
+  - 이후 lazy 컴포넌트 height 변화에도 distFromBottom ≈ 0 유지
+- 운영 배포: health 8/8 통과
+
+### Notes
+- 페이지네이션 검증 결과는 PR 본문에 file:line으로 남김 — 수만/수천 메시지 한꺼번에 안 가져오는 것 확인
+- B17-1 (이미지 width/height) 처리하면 4:3 fallback 자체가 사라져서 첫 paint 시점부터 정확한 비율로 reserve 가능 — 후속 작업 가치 큼
+
+---
+
 ## 2026-04-29 (Session 16-3 — PR #46 voice PreJoin revert)
 
 ### Completed
