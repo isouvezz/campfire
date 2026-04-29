@@ -12,6 +12,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const url = req.nextUrl;
   const action = url.searchParams.get('action');
   const userId = url.searchParams.get('userId');
+  // 사용자 이름·이메일 부분 검색. UUID로만 매칭하던 기존 userId와 별개.
+  const userQuery = url.searchParams.get('user');
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
   const cursor = url.searchParams.get('cursor');
@@ -26,6 +28,16 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   if (userId) {
     where['userId'] = userId;
+  }
+
+  if (userQuery && userQuery.trim().length > 0) {
+    const q = userQuery.trim();
+    where['user'] = {
+      OR: [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+      ],
+    };
   }
 
   if (from || to) {

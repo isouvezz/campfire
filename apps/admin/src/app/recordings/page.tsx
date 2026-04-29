@@ -6,6 +6,7 @@ import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Video, Download, Trash2, Play, X, FileVideo, FileText } from 'lucide-react';
+import { useToast } from '@/components/Toast';
 
 interface Recording {
   key: string;
@@ -81,6 +82,7 @@ export default function RecordingsPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const { toast } = useToast();
 
   const classMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -118,7 +120,15 @@ export default function RecordingsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(deleteTarget.key)}`, { method: 'DELETE' });
+    try {
+      const res = await fetch('/admin/api/v1/admin/recordings', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: deleteTarget.key }),
+      });
+      if (res.ok) toast('삭제되었습니다', 'success');
+      else toast('삭제 실패', 'error');
+    } catch { toast('삭제 실패', 'error'); }
     setDeleteTarget(null);
     await loadRecordings();
   };

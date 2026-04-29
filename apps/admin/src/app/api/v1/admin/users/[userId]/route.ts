@@ -60,6 +60,25 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx: RouteContext
     data['name'] = body['name'];
   }
 
+  if ('email' in body && typeof body['email'] === 'string') {
+    const email = body['email'].trim().toLowerCase();
+    if (email.length === 0 || !email.includes('@')) {
+      return NextResponse.json(
+        { error: { code: 'BAD_REQUEST', message: '유효한 이메일이 아닙니다' } },
+        { status: 400 },
+      );
+    }
+    // 이메일 unique constraint — 다른 유저가 이미 쓰면 충돌
+    const existingByEmail = await prisma.user.findUnique({ where: { email } });
+    if (existingByEmail && existingByEmail.id !== userId) {
+      return NextResponse.json(
+        { error: { code: 'CONFLICT', message: '이미 사용 중인 이메일입니다' } },
+        { status: 409 },
+      );
+    }
+    data['email'] = email;
+  }
+
   if ('globalRole' in body) {
     const validRoles = ['ADMIN', 'USER', 'BOT'];
     if (validRoles.includes(body['globalRole'] as string)) {

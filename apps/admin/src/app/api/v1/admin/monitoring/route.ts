@@ -132,12 +132,17 @@ export const GET = withErrorHandler(async () => {
   const totalRooms = livekitNodes.reduce((s, n) => s + n.roomCount, 0);
   const totalParticipants = livekitNodes.reduce((s, n) => s + n.participantCount, 0);
 
-  // Read max capacity from settings or default 300/node
+  // Read max capacity from settings or default 300/node.
+  // settings 페이지가 모든 값을 string JSON으로 저장하므로 number/string 둘 다 수용.
   let maxPerNode = 300;
   try {
     const capSetting = await prisma.systemSetting.findUnique({ where: { key: 'livekit.maxParticipants' } });
-    if (capSetting?.value && typeof capSetting.value === 'number') {
-      maxPerNode = capSetting.value as number;
+    const raw = capSetting?.value;
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+      maxPerNode = raw;
+    } else if (typeof raw === 'string') {
+      const parsed = parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed > 0) maxPerNode = parsed;
     }
   } catch { /* ignore */ }
 
