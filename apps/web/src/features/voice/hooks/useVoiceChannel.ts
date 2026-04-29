@@ -8,6 +8,8 @@ interface VoiceConnection {
   roomName: string;
   livekitUrl: string;
   channelName: string;
+  audioEnabled?: boolean;
+  videoEnabled?: boolean;
 }
 
 interface Participant {
@@ -165,8 +167,9 @@ export function useVoiceChannel(socket?: Socket | null) {
   }, [fetchParticipants]);
 
   const connectingRef = useRef(false);
+  const [pendingChannel, setPendingChannel] = useState<{ channelId: string; name: string } | null>(null);
 
-  const join = useCallback(async (channelId: string) => {
+  const join = useCallback(async (channelId: string, opts?: { audioEnabled?: boolean; videoEnabled?: boolean }) => {
     if (connectingRef.current) return;
 
     // 이미 같은 채널에 접속 중이면 무시 (re-join 방지)
@@ -196,7 +199,11 @@ export function useVoiceChannel(socket?: Socket | null) {
       const json = await res.json() as { data: VoiceConnection };
       if (!mountedRef.current) return;
 
-      setConnection(json.data);
+      setConnection({
+        ...json.data,
+        audioEnabled: opts?.audioEnabled ?? false,
+        videoEnabled: opts?.videoEnabled ?? false,
+      });
       setActiveChannelId(channelId);
 
       // 소켓으로 타 사용자에게 알림 + 즉시 갱신
@@ -209,6 +216,22 @@ export function useVoiceChannel(socket?: Socket | null) {
       connectingRef.current = false;
     }
   }, [fetchParticipants, setActiveChannelId, socket]);
+
+  const requestJoin = useCallback((channelId: string, channelName: string) => {
+    if (activeChannelIdRef.current === channelId) return;
+    setPendingChannel({ channelId, name: channelName });
+  }, []);
+
+  const cancelJoin = useCallback(() => {
+    setPendingChannel(null);
+  }, []);
+
+  const confirmJoin = useCallback(async (opts: { audioEnabled: boolean; videoEnabled: boolean }) => {
+    if (!pendingChannel) return;
+    const channelId = pendingChannel.channelId;
+    setPendingChannel(null);
+    await join(channelId, opts);
+  }, [join, pendingChannel]);
 
   const leave = useCallback(async () => {
     const chId = activeChannelIdRef.current;
@@ -238,5 +261,9 @@ export function useVoiceChannel(socket?: Socket | null) {
     join,
     leave,
     fetchParticipants: startPolling,
+    pendingChannel,
+    requestJoin,
+    cancelJoin,
+    confirmJoin,
   };
 }

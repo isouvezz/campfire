@@ -29,6 +29,8 @@ interface VoiceRoomProps {
   onLeave: () => void;
   showRecording?: boolean;
   classId?: string;
+  audioEnabled?: boolean;
+  videoEnabled?: boolean;
 }
 
 function VoiceParticipants() {
@@ -306,7 +308,7 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
   );
 }
 
-export function VoiceRoom({ token, serverUrl, onLeave, showRecording, classId }: VoiceRoomProps) {
+export function VoiceRoom({ token, serverUrl, onLeave, showRecording, classId, audioEnabled = false, videoEnabled = false }: VoiceRoomProps) {
   return (
     <LiveKitRoom
       token={token}
@@ -317,8 +319,8 @@ export function VoiceRoom({ token, serverUrl, onLeave, showRecording, classId }:
         audioCaptureDefaults: { autoGainControl: true, echoCancellation: true, noiseSuppression: true },
       }}
       data-lk-theme="default"
-      audio={true}
-      video={false}
+      audio={audioEnabled}
+      video={videoEnabled}
       className="flex h-full flex-col"
     >
       <VoiceParticipants />
