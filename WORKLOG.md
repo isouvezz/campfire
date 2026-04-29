@@ -72,19 +72,32 @@
 - M7 broadcast UI race / M9 presigned URL 15분 — 동작에 문제 없음
 - M5 비번 초기화 silent — 실제로 toast 호출 있음 (사용자 페이지)
 
+### 운영 검증 (Playwright)
+- **H3 audit 사용자 검색** ✅ "관리자" 입력 → 본인 audit 행만 노출 (이전엔 user 파라미터 무시됐음)
+- **H1 출석 탭** ❌→ **upstream 회귀 발견**: audit 페이지 "화상 입장" 필터 0건. LiveKit 컨테이너 로그엔 화상 세션 명확. webhook 자체가 발송 안 되고 있음 → 추가 PR 진행 (#43)
+
+### PR #43 — livekit webhook 회귀 fix (Session 15 PR #31 보정)
+LiveKit 공식 문서 확인: webhook은 `livekit.yml`의 `webhook` 섹션으로만 받음. `LIVEKIT_WEBHOOK_*` 환경변수 자동 매핑 없음. PR #31에서 yml→env로 옮긴 것이 회귀였고, 4/28 이후 운영에서 webhook 0건 발송되고 있었음.
+
+수정:
+- `livekit.yml` — `webhook:` 섹션 명시. api_key는 keys 키 이름과 일치해야 하므로 둘 다 `LIVEKIT_API_KEY` placeholder → deploy.sh sed 한 줄로 같이 치환
+- `deploy.sh` — placeholder 치환을 `.env` 생성 if 블록 밖으로 (매 배포 idempotent). rsync로 placeholder 버전이 덮어쓰여져도 매번 sed로 실제 키 주입
+- `docker-compose.prod.yml` — 작동 안 하던 `LIVEKIT_WEBHOOK_API_KEY/URLS` env 제거(혼란 차단). `LIVEKIT_KEYS`는 유지(yml.keys 섹션 자동 override)
+
+배포 후 `livekit.yml` placeholder 치환 ✅, livekit 컨테이너 재기동 ✅. 실제 webhook 발송은 화상 입장 이벤트 발생 시 검증 가능.
+
 ### Pending — 사용자 운영 검증 부탁
-배포 직후 운영 admin 계정으로 다음 항목 클릭 검증:
-1. **녹화 페이지 → 삭제 버튼** → 200 + 목록 갱신, toast 노출
-2. **감사로그 → 사용자 검색 입력란**에 이름/이메일 일부 입력 → 결과 필터링 (이전엔 무시됨)
-3. **유저 상세 → 이메일 변경 → 저장** → DB 반영 + 다른 사용자 이메일 충돌 시 409
-4. **클래스 상세 → 출석 탭** → 실제 화상 입장 이력이 사용자별 세션으로 표시
-5. **시스템 설정 → livekit.maxParticipants 변경 → 모니터링 → 변경값 반영 확인**
-6. **클래스 상세 → 멤버 역할 변경** → toast 노출
-7. PR #37 PiP 드래그 → 새로고침 → 위치 복원 (web)
+배포 직후 다음 항목 클릭 검증:
+1. **화상 → audit/출석 탭 검증 (PR #42 + #43 페어)**: 실제 클래스 화상 입장 1회 → admin /audit "화상 입장" 필터에 새 행 → 클래스 상세 출석 탭에 사용자 세션 표시
+2. **녹화 페이지 → 삭제 버튼** → 200 + 목록 갱신, toast 노출
+3. **유저 상세 → 이메일 변경 → 저장** → DB 반영 + 다른 사용자 이메일 충돌 시 409 메시지
+4. **시스템 설정 → livekit.maxParticipants 변경 → 모니터링 → 변경값 반영 확인**
+5. **클래스 상세 → 멤버 역할 변경** → 성공 toast 노출
+6. PR #37 PiP 드래그 → 새로고침 → 위치 복원 (web)
 
 ### Code Stats
-- 7 PR, +373/-163 LOC, 15 files changed (admin 11, web 2, shared 2)
-- typecheck/lint 통과율 100%
+- 8 PR (#36~#43), 18 files changed (admin 11, web 2, shared 2, infra 3)
+- typecheck/lint 통과율 100%, 운영 배포 2회 (어드민 fix + livekit webhook fix)
 
 ### Next (다음 세션 진입점)
 - 🟡 사용자 액션 — 위 7개 검증 항목 결과 보고
