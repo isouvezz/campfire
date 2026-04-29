@@ -1,6 +1,5 @@
 # LiveKit 프로덕션 설정
-# 주의: deploy.sh 또는 수동으로 keys를 실제 값으로 교체해야 합니다
-# rsync 시 이 파일이 프로덕션을 덮어쓰지 않도록 주의
+# placeholder들은 deploy.sh가 .env의 실제 값으로 sed 치환한다 (매 배포마다 idempotent).
 
 port: 7880
 rtc:
@@ -11,13 +10,16 @@ rtc:
   node_ip: 152.70.246.166
 
 keys:
-  # deploy.sh에서 sed로 치환되거나 수동 설정
   LIVEKIT_API_KEY: LIVEKIT_API_SECRET_PLACEHOLDER
+
+# Webhook은 yaml의 webhook 섹션으로만 받는다 (LIVEKIT_WEBHOOK_* 환경변수는 LiveKit이 자동 매핑하지 않음).
+# api_key는 keys 섹션의 키 이름과 일치해야 LiveKit 서명에 사용된다 — 둘 다 placeholder이므로
+# deploy.sh의 동일 sed 한 줄로 한꺼번에 치환된다.
+webhook:
+  api_key: LIVEKIT_API_KEY
+  urls:
+    - http://web:3000/api/v1/livekit/webhook
 
 logging:
   level: info
   json: true
-
-# Webhook은 docker-compose의 LIVEKIT_WEBHOOK_API_KEY / LIVEKIT_WEBHOOK_URLS 환경변수로 설정.
-# yml에 직접 박지 않는 이유: api_key가 실제 비밀값이라 git에 커밋 불가.
-# (LiveKit은 LIVEKIT_* prefix 환경변수를 yml 키와 자동 매핑)

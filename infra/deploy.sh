@@ -78,14 +78,18 @@ LIVEKIT_API_KEY=$LIVEKIT_API_KEY
 LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET
 EOF
 
-  # LiveKit 설정 파일에 키 반영
-  cd /opt/campfire/infra/docker
-  sed -i "s/LIVEKIT_API_KEY/$LIVEKIT_API_KEY/g" livekit.yml
-  sed -i "s/LIVEKIT_API_SECRET_PLACEHOLDER/$LIVEKIT_API_SECRET/g" livekit.yml
-
   echo "  ✓ 환경 변수 자동 생성 완료"
 else
   echo "  ✓ 기존 환경 변수 사용"
+fi
+
+# LiveKit 설정 파일 placeholder를 .env 값으로 매번 치환 (rsync로 덮어쓰여진 파일 idempotent 처리).
+# keys + webhook.api_key가 같은 placeholder("LIVEKIT_API_KEY")이라 한 번에 치환된다.
+if grep -q "LIVEKIT_API_SECRET_PLACEHOLDER" livekit.yml; then
+  set -a; . ./.env; set +a
+  sed -i "s/LIVEKIT_API_KEY/$LIVEKIT_API_KEY/g" livekit.yml
+  sed -i "s/LIVEKIT_API_SECRET_PLACEHOLDER/$LIVEKIT_API_SECRET/g" livekit.yml
+  echo "  ✓ livekit.yml placeholder 치환 완료"
 fi
 REMOTE_SCRIPT
 

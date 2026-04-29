@@ -60,13 +60,11 @@ services:
       - "7881:7881"
       - "7882:7882/udp"
     environment:
-      # base의 LIVEKIT_KEYS='devkey: secret' override — 실제 운영 키로 교체
-      # (livekit.yml의 keys보다 환경변수가 우선되므로 여기서 직접 정의)
+      # base의 LIVEKIT_KEYS='devkey: secret' override — 실제 운영 키로 교체.
+      # LIVEKIT_KEYS는 LiveKit이 yml의 keys 섹션을 자동 override한다.
+      # (LIVEKIT_WEBHOOK_*는 자동 매핑이 안 됨 — webhook 설정은 livekit.yml의 webhook 섹션으로만 받는다.
+      #  deploy.sh가 livekit.yml의 placeholder를 .env 값으로 sed 치환하는 패턴을 그대로 사용)
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
-      # Webhook — 운영 이벤트를 web /api/v1/livekit/webhook으로 전송
-      # api_key는 LIVEKIT_KEYS의 키 이름과 일치해야 함
-      LIVEKIT_WEBHOOK_API_KEY: ${LIVEKIT_API_KEY}
-      LIVEKIT_WEBHOOK_URLS: http://web:3000/api/v1/livekit/webhook
     volumes:
       - ./livekit.yml:/etc/livekit.yml
     command: --config /etc/livekit.yml
