@@ -29,6 +29,24 @@
 
 ---
 
+## 2026-04-29 (Session 16-3 — PR #46 voice PreJoin revert)
+
+### Completed
+- **PR #48 — Revert PR #46 (`a685c7a`) 통째**: 사용자 운영 검증 결과 PreJoin 모달이 작업 전 즉시 입장 동작보다 나쁜 UX → 6 files changed, 12 insertions/127 deletions, `VoicePreJoin.tsx` 삭제
+- 마이크 default OFF 변경도 함께 되돌아감 (PR 이전 상태로 완전 복귀)
+- 자동 머지로 충돌 없음 (PR #45/#47가 같이 건드린 Sidebar/AppShell도 깨끗하게 풀림)
+
+### Verified
+- typecheck 5/5 / lint 5/5 / test 28/28 통과
+- 로컬 dev (Playwright): voice 채널 클릭 → PreJoin 모달 안 뜸 + `POST /api/v1/voice/{id}/join` 즉시 호출 + voice room 직접 렌더 ✅
+- 운영 배포 (`infra/deploy.sh 152.70.246.166`): health 8/8, BUILD_ID `upo4mfYcLM64SpvMu2BcH` → `jDWAmgAffiYzBiLqnvEkB`, .next 번들에서 VoicePreJoin 사라짐 ✅
+
+### Notes
+- 향후 "voice 입장 시 모르게 마이크 ON" 페인이 다시 신경 쓰이면 별도 PR로 다른 방식(예: 입장 후 토스트 안내) 검토
+- 세션 16-2 PR-C 항목은 사용자 운영 검증에서 reject된 사례 — subagent-driven flow의 spec 단계 검증이 코드 품질은 잡았어도 UX 적합성은 못 잡았음. 향후 spec 단계에서 UX 가설 명시 + 운영 검증 후 결정 패턴이 더 안전
+
+---
+
 ## 2026-04-29 (Session 16-2 — 채팅·화상 quick wins 4 PR + brainstorm/plan/subagent-driven flow)
 
 ### Completed (PR #44~#47, 4개 머지·배포)
