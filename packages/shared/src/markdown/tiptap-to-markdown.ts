@@ -1,0 +1,59 @@
+/**
+ * TipTap JSON 문서 → 마크다운 직렬화.
+ *
+ * 채팅 입력(ChatInput, web) / 어드민 일괄공지 입력(RichTextEditor, admin)이
+ * 동일한 마크다운 규칙으로 메시지를 작성하기 위한 공유 구현.
+ *
+ * 채팅 메시지 렌더링은 마크다운 → HTML로 한 번 더 변환되므로,
+ * 두 입력 컴포넌트가 같은 직렬화 규칙을 써야 받는 사용자 화면에서 동일하게 보인다.
+ *
+ * 의도적으로 TipTap 의존성을 갖지 않는다. JSONContent 타입은 호환 인터페이스만 정의.
+ */
+
+export interface TiptapJsonNode {
+  type?: string;
+  attrs?: Record<string, unknown>;
+  content?: TiptapJsonNode[];
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  text?: string;
+}
+
+export function jsonToMarkdown(node: TiptapJsonNode): string {
+  const children = node.content ?? [];
+  switch (node.type) {
+    case 'doc':
+      return children.map(jsonToMarkdown).join('\n');
+    case 'paragraph':
+      return children.map(jsonToMarkdown).join('');
+    case 'text': {
+      let text = node.text ?? '';
+      for (const mark of node.marks ?? []) {
+        if (mark.type === 'bold') text = `**${text}**`;
+        if (mark.type === 'italic') text = `*${text}*`;
+        if (mark.type === 'code') text = `\`${text}\``;
+        if (mark.type === 'strike') text = `~~${text}~~`;
+      }
+      return text;
+    }
+    case 'mention': {
+      const label = (node.attrs?.['label'] as string | undefined) ?? '';
+      return `@${label}`;
+    }
+    case 'codeBlock':
+      return '```\n' + children.map(jsonToMarkdown).join('') + '\n```';
+    case 'bulletList':
+      return children.map((item) => `- ${jsonToMarkdown(item)}`).join('\n');
+    case 'orderedList':
+      return children.map((item, i) => `${i + 1}. ${jsonToMarkdown(item)}`).join('\n');
+    case 'listItem':
+      return children.map(jsonToMarkdown).join('');
+    case 'blockquote': {
+      const inner = children.map(jsonToMarkdown).join('\n');
+      return inner.split('\n').map((l) => `> ${l}`).join('\n');
+    }
+    case 'hardBreak':
+      return '\n';
+    default:
+      return children.map(jsonToMarkdown).join('');
+  }
+}

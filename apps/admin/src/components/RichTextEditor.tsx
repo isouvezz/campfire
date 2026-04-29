@@ -11,10 +11,11 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { useEditor, EditorContent, type Editor, type JSONContent } from '@tiptap/react';
+import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Bold, Italic, Strikethrough, Code, List, ListOrdered, Quote } from 'lucide-react';
+import { jsonToMarkdown } from '@campfire/shared';
 
 interface RichTextEditorProps {
   value: string;
@@ -178,43 +179,7 @@ function Toolbar({ editor, disabled }: { editor: Editor | null; disabled?: boole
   );
 }
 
-/** TipTap JSON → 마크다운 (채팅의 ChatInput.tsx와 동일 규칙으로 직렬화) */
+/** TipTap JSON → 마크다운 (채팅의 ChatInput.tsx와 동일 규칙) */
 function editorToMarkdown(editor: Editor): string {
   return jsonToMarkdown(editor.getJSON());
-}
-
-function jsonToMarkdown(node: JSONContent): string {
-  const children = node.content ?? [];
-  switch (node.type) {
-    case 'doc':
-      return children.map(jsonToMarkdown).join('\n');
-    case 'paragraph':
-      return children.map(jsonToMarkdown).join('');
-    case 'text': {
-      let text = node.text ?? '';
-      for (const mark of node.marks ?? []) {
-        if (mark.type === 'bold') text = `**${text}**`;
-        if (mark.type === 'italic') text = `*${text}*`;
-        if (mark.type === 'code') text = `\`${text}\``;
-        if (mark.type === 'strike') text = `~~${text}~~`;
-      }
-      return text;
-    }
-    case 'codeBlock':
-      return '```\n' + children.map(jsonToMarkdown).join('') + '\n```';
-    case 'bulletList':
-      return children.map((item) => `- ${jsonToMarkdown(item)}`).join('\n');
-    case 'orderedList':
-      return children.map((item, i) => `${i + 1}. ${jsonToMarkdown(item)}`).join('\n');
-    case 'listItem':
-      return children.map(jsonToMarkdown).join('');
-    case 'blockquote': {
-      const inner = children.map(jsonToMarkdown).join('\n');
-      return inner.split('\n').map((l) => `> ${l}`).join('\n');
-    }
-    case 'hardBreak':
-      return '\n';
-    default:
-      return children.map(jsonToMarkdown).join('');
-  }
 }

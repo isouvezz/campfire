@@ -2,12 +2,13 @@
 
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Paperclip, Send, Smile, X } from 'lucide-react';
-import { useEditor, EditorContent, type Editor, type JSONContent } from '@tiptap/react';
+import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Mention from '@tiptap/extension-mention';
 import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
+import { jsonToMarkdown } from '@campfire/shared';
 
 const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
 
@@ -28,47 +29,7 @@ function replaceEmojiShortcodes(text: string): string {
 
 /** TipTap 에디터 내용을 마크다운 문자열로 직렬화 */
 function editorToMarkdown(editor: Editor): string {
-  // TipTap JSON → 평문 마크다운 변환 (간이 구현)
-  const json = editor.getJSON();
-  return jsonToMarkdown(json);
-}
-
-function jsonToMarkdown(node: JSONContent): string {
-  const children = node.content ?? [];
-  switch (node.type) {
-    case 'doc':
-      return children.map(jsonToMarkdown).join('\n');
-    case 'paragraph':
-      return children.map(jsonToMarkdown).join('');
-    case 'text': {
-      let text = node.text ?? '';
-      for (const mark of node.marks ?? []) {
-        if (mark.type === 'bold') text = `**${text}**`;
-        if (mark.type === 'italic') text = `*${text}*`;
-        if (mark.type === 'code') text = `\`${text}\``;
-        if (mark.type === 'strike') text = `~~${text}~~`;
-      }
-      return text;
-    }
-    case 'mention':
-      return `@${(node.attrs as Record<string, string>)['label'] ?? ''}`;
-    case 'codeBlock':
-      return '```\n' + children.map(jsonToMarkdown).join('') + '\n```';
-    case 'bulletList':
-      return children.map((item) => `- ${jsonToMarkdown(item)}`).join('\n');
-    case 'orderedList':
-      return children.map((item, i) => `${i + 1}. ${jsonToMarkdown(item)}`).join('\n');
-    case 'listItem':
-      return children.map(jsonToMarkdown).join('');
-    case 'blockquote': {
-      const inner = children.map(jsonToMarkdown).join('\n');
-      return inner.split('\n').map((l) => `> ${l}`).join('\n');
-    }
-    case 'hardBreak':
-      return '\n';
-    default:
-      return children.map(jsonToMarkdown).join('');
-  }
+  return jsonToMarkdown(editor.getJSON());
 }
 
 interface ChatInputProps {
