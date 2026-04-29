@@ -16,8 +16,9 @@ interface ClassItem {
   description: string | null;
   isArchived: boolean;
   createdAt: string;
-  _count: { enrollments: number; channels: number };
-  enrollments: Array<{ user: { name: string }; role: string }>;
+  memberCount: number;
+  channelCount: number;
+  instructors: string[];
 }
 
 type StatusFilter = 'all' | 'active' | 'archived';
@@ -114,15 +115,14 @@ export default function ClassesPage() {
   };
 
   const instructorNames = (cls: ClassItem) => {
-    const instructors = cls.enrollments?.filter((e) => e.role === 'INSTRUCTOR') ?? [];
-    return instructors.map((e) => e.user.name).join(', ') || '-';
+    return cls.instructors?.join(', ') || '-';
   };
 
   const columns: Column<ClassItem>[] = [
     { key: 'name', label: '클래스명', render: (r) => <span className="font-medium text-white">{r.name}</span> },
     { key: 'instructors', label: '강사', render: (r) => instructorNames(r) },
-    { key: 'members', label: '멤버', render: (r) => r._count?.enrollments ?? 0 },
-    { key: 'channels', label: '채널', render: (r) => r._count?.channels ?? 0 },
+    { key: 'members', label: '멤버', render: (r) => r.memberCount ?? 0 },
+    { key: 'channels', label: '채널', render: (r) => r.channelCount ?? 0 },
     {
       key: 'status', label: '상태',
       render: (r) => (
