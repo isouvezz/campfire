@@ -156,7 +156,14 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       chatMessageLatency.observe(Date.now() - startTime);
 
       // ack 먼저 (클라이언트가 pendingMessages 매핑 저장)
-      ack?.({ ok: true, messageId: message.id });
+      // userName/userRole 포함 — 클라이언트의 낙관적 메시지 발신자 정보 race 보호
+      ack?.({
+        ok: true,
+        messageId: message.id,
+        userId: socket.user.id,
+        userName: socket.user.name,
+        userRole: enrollment?.role ?? null,
+      });
 
       // 본인 제외 브로드캐스트 (본인은 ack에서 낙관적 메시지를 확정)
       socket.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', broadcastPayload);

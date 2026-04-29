@@ -30,7 +30,7 @@ export interface TypingPayload {
 export interface ChatClientEvents {
   'chat:message:send': (
     payload: SendMessageInput,
-    ack: (result: { ok: true; messageId: string } | { ok: false; error: string }) => void,
+    ack: (result: { ok: true; messageId: string; userId: string; userName: string; userRole: string | null } | { ok: false; error: string }) => void,
   ) => void;
   'chat:message:edit': (
     payload: { messageId: string; content: string },

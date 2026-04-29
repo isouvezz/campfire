@@ -371,16 +371,23 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       s.emit(
         'chat:message:send',
         { channelId: ch, content },
-        (result: { ok: boolean; messageId?: string; error?: string }) => {
+        (result: { ok: boolean; messageId?: string; userId?: string; userName?: string; userRole?: string | null; error?: string }) => {
           if (result.ok && result.messageId) {
             // ack 성공: 낙관적 메시지를 확정된 메시지로 교체
-            // (서버가 sender에게는 broadcast하지 않으므로 ack에서 직접 확정)
+            // 서버 ack에 userName/userId/userRole 포함되므로 그것을 우선 사용
+            // (clientside currentUserRef가 race로 비어있어도 항상 정확한 발신자 표시)
             const confirmedId = result.messageId;
             const user = currentUserRef.current;
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === tempId
-                  ? { ...m, id: confirmedId, userId: user?.id ?? m.userId, userName: user?.name ?? m.userName }
+                  ? {
+                      ...m,
+                      id: confirmedId,
+                      userId: result.userId ?? user?.id ?? m.userId,
+                      userName: result.userName ?? user?.name ?? m.userName,
+                      userRole: result.userRole ?? m.userRole,
+                    }
                   : m,
               ),
             );
