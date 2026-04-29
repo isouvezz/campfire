@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko">
       <body className="bg-zinc-950 text-white antialiased">
-        <SessionProvider>
+        <SessionProvider basePath="/admin/api/auth">
           <ToastProvider>{children}</ToastProvider>
         </SessionProvider>
       </body>
