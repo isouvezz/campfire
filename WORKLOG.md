@@ -29,6 +29,20 @@
 
 ---
 
+## 2026-04-29 (Session 16-9 — 핫픽스: ChatInput 영구 disabled)
+
+### Critical
+- **PR #59** PR #57 부작용 핫픽스. 사용자가 운영에서 실제 사용 중 채팅 입력이 영구 disabled되어 사용 불가 상태였음.
+  - 원인: PR #57의 `isSessionReady = sessionStatus === 'authenticated' && !!session?.user?.name` 가드.
+    PR #55 적용 *전* 발급된 jwt 토큰에는 `name` 필드가 없어서 status는 authenticated인데 name은 영구 undefined → ready false → input stuck.
+  - 검증 시 매번 새 페이지로 navigate하면서 SessionProvider가 fresh 상태로 fetch했기 때문에 race를 못 잡았음. 사용자 실 사용 시나리오(기존 stale 토큰)를 못 검증한 잘못.
+  - 수정:
+    - `apps/web/src/lib/auth.ts` jwt callback에 백워드 호환 — token에 name이 없으면 DB에서 fetch해서 채움
+    - `ChatPanel.tsx` — `isSessionReady`에서 `user.name` 체크 제거. status==='authenticated' && session.user 존재 만으로 활성화
+- 운영 web 재빌드/재기동 후 시각 검증 통과 — 채팅 입력 + 메시지 즉시 본인 이름 표시
+
+---
+
 ## 2026-04-29 (Session 16-8 — 채팅 본인 이름 '나' 표시 fix)
 
 ### Completed
