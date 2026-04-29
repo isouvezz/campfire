@@ -109,6 +109,19 @@
 - **운영자 액션 필요**: OCI Object Storage 버킷 생성 + Customer Secret Key 발급 + `.env.production`에 `OCI_STORAGE_*` 5종 추가 → cron 등록 (RUNBOOK_BACKUP §1·§3)
 - **연관 파일**: `infra/scripts/backup-to-oci.sh`, `docs/RUNBOOK_BACKUP.md`
 
+### B12-1. CI 워크플로 재도입 (`.github/workflows/ci.yml`)
+- **현황**: 운영 안정화 우선을 위해 일시 제거됨 (`ccb61b8`, 2026-04-28). PR 머지 차단 게이트가 부재한 상태로, 회귀를 사람이 매번 잡아야 함
+- **재도입 요건** (모두 충족 시):
+  1. 운영 인프라가 1주 이상 무장애로 안정 (LiveKit·web·admin·postgres healthcheck green)
+  2. typecheck/lint/test가 main에서 안정적으로 green (직전 7일 무회귀)
+  3. PR 흐름이 다시 활성화 (현재 자율 진행 단발 머지가 많아 CI 가치 낮음)
+- **요구**:
+  - 기존 워크플로(`Typecheck / Lint / Test` + Postgres service) 그대로 복구
+  - 추가로 `pnpm prisma migrate diff` 검사로 schema drift 차단
+  - 컨테이너 빌드까지는 미포함 (시간 비용 큼) — B9(배포 자동화)에서 통합
+- **연관 파일**: `.github/workflows/ci.yml` (재생성)
+- **추정 공수**: 0.5일 (이전 워크플로 git history에서 복원 + drift 룰 추가)
+
 ---
 
 ## P3 — Nice-to-have (장기)
@@ -156,5 +169,6 @@
 
 ## 변경 이력
 
+- **2026-04-29**: B12-1 (CI 워크플로 재도입) 추가 — Session 13 코드 리뷰 후속, ADR-006 머지와 함께 정합성 회복.
 - **2026-04-28**: B9 롤백 자동화·B10 Grafana 프로비저닝 완료, B11 AlertManager 인프라 완료(채널 보류), B12 백업 스크립트 완료(자격증명 대기). 실교육 파일럿 진입 준비.
 - **2026-04-27**: 초안 작성. P0·P1 일부 진행 중, 나머지를 여기로 이연.
