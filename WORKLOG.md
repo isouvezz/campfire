@@ -29,6 +29,27 @@
 
 ---
 
+## 2026-04-29 (Session 16-8 — 채팅 본인 이름 '나' 표시 fix)
+
+### Completed
+- **PR #55** `apps/web/src/lib/auth.ts`: NextAuth jwt/session 콜백에 `user.name` 명시적 전파
+  - 원인: `session.user.name`이 undefined로 와서 ChatPanel의 `name ?? ''` → 빈 문자열 → fallback `'나'` trigger
+- **PR #56** 채팅 발신자 표시의 의미 없는 `?? '나'` / `|| '나'` fallback 제거
+  - `useMessages.ts` 낙관적 userName, `MessageList.tsx` 3곳
+  - MemberPanel/ParticipantsPanel/Reactions의 의도된 `(나)` 표시는 보존
+- **PR #57** session 로딩 race condition fix — ChatInput 비활성화
+  - `useSession()` status가 `authenticated` + `user.name` 정상일 때까지 입력란 disabled
+  - `currentUser` 객체도 같은 조건일 때만 생성 → 낙관적 메시지에 빈 이름 들어가는 케이스 차단
+  - PR #56 적용으로 빈 발신자가 노출되어 race가 가시화됨 → PR #57로 근본 차단
+- 운영 web 컨테이너 rebuild --no-cache + up -d (2회: PR #55+#56, 그 후 PR #57)
+- 운영 검증: 메시지 즉시 본인 이름("김강사 (BK5)") 표시 + race 후 빈 영역 사라짐
+
+### Notes
+- 기존 로그인 세션은 token에 name이 없어 재로그인 필요. 사용자가 다음 접속에서 자연스럽게 갱신됨
+- PR #57는 사용자 UX 제안("미준비면 입력란 비활성화") 반영. 정석적 패턴
+
+---
+
 ## 2026-04-29 (Session 16-7 — admin 표면 버그 fix)
 
 ### Completed
