@@ -355,7 +355,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       id: tempId,
       channelId: ch,
       userId: currentUserRef.current?.id ?? '',
-      userName: currentUserRef.current?.name ?? '',
+      userName: currentUserRef.current?.name ?? '나',
       userRole: currentUserRef.current?.role,
       content,
       attachments: optimisticAttachments,
