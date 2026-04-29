@@ -42,9 +42,10 @@ interface ChatPanelProps {
 export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead }: ChatPanelProps) {
   const { data: session, status: sessionStatus } = useSession();
   // 메시지에 표시할 역할은 클래스 단위(classRole) — 강사 태그/노란 이름은 enrollment.role 기준
-  // session이 완전히 로드되어 user.name이 채워질 때만 currentUser 객체 생성 — 그래야 낙관적 메시지에 본인 이름이 정상 들어감
-  const isSessionReady = sessionStatus === 'authenticated' && !!session?.user?.name;
-  const currentUser = isSessionReady && session?.user
+  // session 자체가 인증 완료된 상태에서만 ChatInput 활성화. user.name이 빈 경우는 jwt callback의
+  // 백워드 호환 처리에서 채워주므로 여기서 별도 가드는 두지 않음 (안 채워지면 disabled 영구 stuck 위험)
+  const isSessionReady = sessionStatus === 'authenticated' && !!session?.user;
+  const currentUser = session?.user
     ? { id: session.user.id, name: session.user.name ?? '', role: classRole }
     : undefined;
   const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage } = useMessages(channelId, socket, currentUser, targetMessageId);

@@ -57,11 +57,22 @@ const nextAuth = NextAuth({
       if (!isLoggedIn) return false; // NextAuth redirects to pages.signIn
       return true;
     },
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user) {
         token['id'] = user.id;
         token['role'] = user.role;
         token['name'] = user.name;
+      }
+      // 기존 token에 name이 없는 백워드 호환 — 한 번 DB에서 채워두면 이후 캐시
+      if (token['id'] && !token['name']) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token['id'] as string },
+          select: { name: true, globalRole: true },
+        });
+        if (dbUser) {
+          token['name'] = dbUser.name;
+          if (!token['role']) token['role'] = dbUser.globalRole;
+        }
       }
       return token;
     },
