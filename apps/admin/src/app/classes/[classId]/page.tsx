@@ -137,37 +137,57 @@ export default function ClassDetailPage() {
 
   const handleArchive = async () => {
     if (!cls) return;
-    await fetch(`/admin/api/v1/admin/classes/${classId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isArchived: !cls.isArchived }),
-    });
+    try {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isArchived: !cls.isArchived }),
+      });
+      if (res.ok) toast(cls.isArchived ? '클래스를 활성화했습니다' : '클래스를 보관했습니다', 'success');
+      else toast('상태 변경 실패', 'error');
+    } catch { toast('상태 변경 실패', 'error'); }
     await loadClass();
   };
 
   const handleDeleteClass = async () => {
-    await fetch(`/admin/api/v1/admin/classes/${classId}`, { method: 'DELETE' });
-    router.push('/classes');
+    try {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}`, { method: 'DELETE' });
+      if (res.ok) {
+        toast('클래스를 삭제했습니다', 'success');
+        router.push('/classes');
+      } else {
+        toast('삭제 실패', 'error');
+      }
+    } catch { toast('삭제 실패', 'error'); }
   };
 
   const handleCreateChannel = async () => {
     if (!newChannelName.trim()) return;
     setCreatingChannel(true);
     try {
-      await fetch(`/admin/api/v1/admin/classes/${classId}/channels`, {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}/channels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newChannelName.trim(), type: newChannelType }),
       });
-      setNewChannelName('');
-      await loadClass();
-    } catch { /* ignore */ }
+      if (res.ok) {
+        toast('채널을 생성했습니다', 'success');
+        setNewChannelName('');
+        await loadClass();
+      } else {
+        toast('채널 생성 실패', 'error');
+      }
+    } catch { toast('채널 생성 실패', 'error'); }
     setCreatingChannel(false);
   };
 
   const handleDeleteChannel = async () => {
     if (!deleteChannelId) return;
-    await fetch(`/admin/api/v1/admin/classes/${classId}/channels/${deleteChannelId}`, { method: 'DELETE' });
+    try {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}/channels/${deleteChannelId}`, { method: 'DELETE' });
+      if (res.ok) toast('채널을 삭제했습니다', 'success');
+      else toast('채널 삭제 실패', 'error');
+    } catch { toast('채널 삭제 실패', 'error'); }
     setDeleteChannelId(null);
     await loadClass();
   };
@@ -176,20 +196,31 @@ export default function ClassDetailPage() {
     if (!addEmail.trim()) return;
     setAddingMember(true);
     try {
-      await fetch(`/admin/api/v1/admin/classes/${classId}/members`, {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: addEmail.trim(), role: addRole }),
       });
-      setAddEmail('');
-      await loadClass();
-    } catch { /* ignore */ }
+      if (res.ok) {
+        toast('멤버를 추가했습니다', 'success');
+        setAddEmail('');
+        await loadClass();
+      } else {
+        const json = await res.json().catch(() => ({} as Record<string, unknown>));
+        const msg = (json as { error?: { message?: string } }).error?.message ?? '멤버 추가 실패';
+        toast(msg, 'error');
+      }
+    } catch { toast('멤버 추가 실패', 'error'); }
     setAddingMember(false);
   };
 
   const handleRemoveMember = async () => {
     if (!removeMemberId) return;
-    await fetch(`/admin/api/v1/admin/classes/${classId}/members/${removeMemberId}`, { method: 'DELETE' });
+    try {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members/${removeMemberId}`, { method: 'DELETE' });
+      if (res.ok) toast('멤버를 제거했습니다', 'success');
+      else toast('멤버 제거 실패', 'error');
+    } catch { toast('멤버 제거 실패', 'error'); }
     setRemoveMemberId(null);
     await loadClass();
   };
@@ -209,11 +240,15 @@ export default function ClassDetailPage() {
   };
 
   const handleRoleChange = async (enrollmentId: string, newRole: string) => {
-    await fetch(`/admin/api/v1/admin/classes/${classId}/members/${enrollmentId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: newRole }),
-    });
+    try {
+      const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members/${enrollmentId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: newRole }),
+      });
+      if (res.ok) toast('역할을 변경했습니다', 'success');
+      else toast('역할 변경 실패', 'error');
+    } catch { toast('역할 변경 실패', 'error'); }
     await loadClass();
   };
 

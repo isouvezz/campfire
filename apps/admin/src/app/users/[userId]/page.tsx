@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Save, KeyRound, Plus, X } from 'lucide-react';
 import { ROLE_BADGE } from '@/lib/constants';
+import { useToast } from '@/components/Toast';
 
 interface UserDetail {
   id: string;
@@ -48,6 +49,7 @@ export default function UserDetailPage() {
   const [addingClass, setAddingClass] = useState(false);
   const [removeEnrollmentId, setRemoveEnrollmentId] = useState<string | null>(null);
   const [allClasses, setAllClasses] = useState<{ id: string; name: string }[]>([]);
+  const { toast } = useToast();
 
   const loadUser = useCallback(async () => {
     setIsLoading(true);
@@ -94,22 +96,34 @@ export default function UserDetailPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await fetch(`/admin/api/v1/admin/users/${userId}`, {
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: editName.trim(), email: editEmail.trim(), globalRole: editRole }),
       });
-      await loadUser();
-    } catch { /* ignore */ }
+      if (res.ok) {
+        toast('저장되었습니다', 'success');
+        await loadUser();
+      } else {
+        const json = await res.json().catch(() => ({} as Record<string, unknown>));
+        const msg = (json as { error?: { message?: string } }).error?.message ?? '저장 실패';
+        toast(msg, 'error');
+      }
+    } catch { toast('저장 실패', 'error'); }
     setSaving(false);
   };
 
   const handleResetPassword = async () => {
-    const res = await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
-    if (res.ok) {
-      const json = await res.json();
-      setTempPassword(json.data?.temporaryPassword ?? null);
-    }
+    try {
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
+      if (res.ok) {
+        const json = await res.json();
+        setTempPassword(json.data?.temporaryPassword ?? null);
+        toast('임시 비밀번호가 생성되었습니다', 'success');
+      } else {
+        toast('초기화 실패', 'error');
+      }
+    } catch { toast('초기화 실패', 'error'); }
     setShowResetPw(false);
   };
 
@@ -117,25 +131,34 @@ export default function UserDetailPage() {
     if (!addClassId.trim()) return;
     setAddingClass(true);
     try {
-      await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ classId: addClassId.trim(), role: addClassRole }),
       });
-      setAddClassId('');
-      await loadUser();
-    } catch { /* ignore */ }
+      if (res.ok) {
+        toast('클래스에 등록했습니다', 'success');
+        setAddClassId('');
+        await loadUser();
+      } else {
+        toast('등록 실패', 'error');
+      }
+    } catch { toast('등록 실패', 'error'); }
     setAddingClass(false);
   };
 
   const handleRemoveEnrollment = async () => {
     if (!removeEnrollmentId) return;
     // removeEnrollmentId is the classId for API compatibility
-    await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ classId: removeEnrollmentId }),
-    });
+    try {
+      const res = await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId: removeEnrollmentId }),
+      });
+      if (res.ok) toast('클래스 등록을 해제했습니다', 'success');
+      else toast('해제 실패', 'error');
+    } catch { toast('해제 실패', 'error'); }
     setRemoveEnrollmentId(null);
     await loadUser();
   };
