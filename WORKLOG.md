@@ -29,6 +29,75 @@
 
 ---
 
+## 2026-04-29 (Session 16 — 코드 리뷰 잔여 정리 + 어드민 전수조사 + 7건 일괄 수정)
+
+### Completed (PR #36~#42, 7개 머지·배포)
+
+**Session 13/15 코드 리뷰 잔여 액션 (PR #36, #37, #38, #39)**
+- PR #16(refactor/post-review-cleanup) close 후 main 충돌 회피 위해 4개 작은 PR로 분할 재작성
+- ADR-006 작성: 화면공유 모든 참가자 허용 정책(`298b64e`/`de3bc7f`) 사후 정합성 회복 (Tier 1 ESCALATION 누락 보완)
+- BACKLOG B12-1 추가: `.github/workflows/ci.yml` 재도입 조건/시점 명시
+- VideoRoom: `localStorage` 직접 접근(Forbidden 위반) → `media-settings` 래퍼 통합 (`getPipPosition`/`savePipPosition`)
+- 4곳에 흩어진 화면공유 가시성 필터 → `isVisibleScreenShare` 헬퍼 단일화
+- `jsonToMarkdown` (ChatInput + RichTextEditor 중복) → `packages/shared/src/markdown/`로 추출, `TiptapJsonNode` 자체 정의로 shared가 tiptap 의존 안 함
+- `socket-emitter.ts`에 redis `error`/`end` → cache reset 추가, 초기 createEmitter 실패 시에도 rejected promise 캐싱 차단
+
+**어드민 전수조사 — 11페이지 + 23 API route 정독 (PR #40, #41, #42)**
+- HIGH 4건 / MEDIUM 3건 / LOW 1건 발견. 일부 서브에이전트 추측은 코드 검증으로 기각
+
+**PR #40 — H2/H3/H5/M8 contract·field·cast 미스매치**
+- **H2 녹화 삭제**: client는 `DELETE /recordings/${key}` 동적 경로, server는 정적 route + body `{key}` → 404 → client를 server contract에 맞춤 + toast 추가
+- **H3 audit 사용자 검색**: client `user` ≠ server `userId`(UUID 정확 매칭만) → server에 `user` 쿼리(name/email ILIKE OR) 추가
+- **H5 user PATCH email**: client는 보내는데 server가 필드 무시 → server에 email 처리(소문자 정규화 + unique 충돌 검증 + 형식 검증)
+- **M8 monitoring maxParticipants**: settings는 string으로 저장하는데 monitoring은 `typeof === 'number'` 검사 → 항상 default 300 → number/string 모두 수용 캐스트
+
+**PR #41 — silent fail 일괄 (M5/M6)**
+- classes/[classId]: handleArchive / handleDeleteClass / handleCreate·DeleteChannel / handleAdd·RemoveMember / handleRoleChange (M6) — `res.ok` 체크 + toast
+- users/[userId]: handleSave (M5) / handleResetPassword / handleAddToClass / handleRemoveEnrollment — 동일 패턴
+- handleAddMember는 서버 에러 메시지(예: "이미 등록된 이메일")를 toast로 노출
+
+**PR #42 — H1 출석 탭 AuditLog 집계**
+- 기존 attendance API는 빈 배열 하드코딩 ("Phase 2에서 추적 모델 추가 후 구현" 주석)
+- 별도 모델 신설 없이 Session 15에서 통합한 LiveKit webhook → AuditLog의 VIDEO_JOIN/VIDEO_LEAVE를 사용자별 시간순 페어 매칭으로 출석 세션 복원
+- 룸 이름 `class-${classId}` 키로 필터링, 이중 JOIN(LEAVE 누락) / 진행 중 세션 / 삭제된 유저 보호 케이스 처리
+
+### Verified
+- typecheck/lint 7개 PR 모두 통과
+- main 머지 후 deploy.sh 정상 (health 8/8 통과, 컨테이너 13개 running, prisma migrations 0건 추가, nginx 재시작)
+- 외부 health: Web 307 / Admin 308 / Admin login 200
+- 활성 사용자 0명 시점 배포라 회귀 영향 없음
+
+### 기각 (검증 후 사실 아님)
+- H4 시스템 설정 PATCH — client가 양쪽 schema(배열·맵) 모두 처리, 정상
+- M7 broadcast UI race / M9 presigned URL 15분 — 동작에 문제 없음
+- M5 비번 초기화 silent — 실제로 toast 호출 있음 (사용자 페이지)
+
+### Pending — 사용자 운영 검증 부탁
+배포 직후 운영 admin 계정으로 다음 항목 클릭 검증:
+1. **녹화 페이지 → 삭제 버튼** → 200 + 목록 갱신, toast 노출
+2. **감사로그 → 사용자 검색 입력란**에 이름/이메일 일부 입력 → 결과 필터링 (이전엔 무시됨)
+3. **유저 상세 → 이메일 변경 → 저장** → DB 반영 + 다른 사용자 이메일 충돌 시 409
+4. **클래스 상세 → 출석 탭** → 실제 화상 입장 이력이 사용자별 세션으로 표시
+5. **시스템 설정 → livekit.maxParticipants 변경 → 모니터링 → 변경값 반영 확인**
+6. **클래스 상세 → 멤버 역할 변경** → toast 노출
+7. PR #37 PiP 드래그 → 새로고침 → 위치 복원 (web)
+
+### Code Stats
+- 7 PR, +373/-163 LOC, 15 files changed (admin 11, web 2, shared 2)
+- typecheck/lint 통과율 100%
+
+### Next (다음 세션 진입점)
+- 🟡 사용자 액션 — 위 7개 검증 항목 결과 보고
+- 🟢 BACKLOG B1 학생 마이페이지 (3~5일) — 출석률·녹화·기록 노출
+- 🟢 BACKLOG B2 출석 강사 수동 보정 UI (2~3일) — 이번 PR #42로 출석 데이터 노출됐으니 보정 기능 가치 상승
+- 🟢 ADR-006로 정책은 명시했으나 ParticipantsPanel "카메라 끄기" → "화면공유 끄기" 확장 (`SOURCE_MAP`에 `screen_share` 추가) 검토
+
+### Notes
+- PR #16의 docs(ADR-006/BACKLOG B12-1)와 video 리팩토링은 main의 PR #27/#28(pin/focus 기능)과 충돌해 분할 재작성. main의 인라인 패턴까지 헬퍼로 정리하면서 추가 가치 확보.
+- `attendance/route.ts`는 데이터 모델 변경 없이 AuditLog만으로 작동. 향후 별도 `Attendance` 모델로 전환 필요해지면 동일 응답 schema 유지하며 백엔드만 교체 가능.
+
+---
+
 ## 2026-04-28 (Session 15 — 채팅·화상 UX 개선 + 관측성 인프라 + 일괄공지 정상화)
 
 ### Completed (18 PR 머지·배포)
