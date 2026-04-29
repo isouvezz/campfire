@@ -283,8 +283,8 @@ const MessageItem = memo(function MessageItem({
         <div className="flex gap-3">
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                <Avatar userId={msg.userId} name={msg.userName || '나'} avatarUrl={msg.userAvatarUrl} size="md" />
+              <ClickableUser userId={msg.userId} userName={msg.userName} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <Avatar userId={msg.userId} name={msg.userName} avatarUrl={msg.userAvatarUrl} size="md" />
               </ClickableUser>
             ) : (
               <div className="flex h-full items-center justify-center">
@@ -296,8 +296,8 @@ const MessageItem = memo(function MessageItem({
           <div className="min-w-0 flex-1">
             {isGroupStart && (
               <div className="flex items-center gap-1.5 min-w-0">
-                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className={`text-[15px] font-bold hover:underline ${ROLE_COLORS[msg.userRole ?? ''] ?? 'text-white'}`}>{msg.userName || '나'}</span>
+                <ClickableUser userId={msg.userId} userName={msg.userName} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                  <span className={`text-[15px] font-bold hover:underline ${ROLE_COLORS[msg.userRole ?? ''] ?? 'text-white'}`}>{msg.userName}</span>
                 </ClickableUser>
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
