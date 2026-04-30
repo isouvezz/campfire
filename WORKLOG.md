@@ -29,6 +29,27 @@
 
 ---
 
+## 2026-04-30 (Session 16-12 — session 로딩 마스크 정석 fix + 가드 완화)
+
+### Critical (사용자 제안 채택)
+- **PR #68** (`fix(chat): session 로딩 중 채팅 UI 자체 미렌더 — 로딩 마스크`)
+  - 사용자 지적: "session 불러오는 동안엔 로딩 마스크 띄우고, 확인되면 채팅창 렌더링하면 되는 거 아냐?" — 정답
+  - `(chat)/layout.tsx`을 client component로 변경. `useSession()` 추가. `status === 'loading' || !session?.user?.id` 동안 "불러오는 중..." 스피너 표시. 그 외에만 AppShell 렌더링
+  - 모든 chat hook (useMessages, usePresence 등)이 mount 시점부터 정상 currentUser 가짐 → race 자체가 일어날 수 없음
+- **PR #67** (`fix(chat): pr #65 가드 완화 — id만 체크 + name robust fallback`)
+  - PR #65의 `name` 체크가 너무 엄격해 송신 영구 차단되는 부작용 보고됨. 가드를 `id`만으로 완화. userName fallback에 "이전 본인 메시지에서 빌리기" 추가
+
+### 회고
+- PR #57/#61/#63/#65/#67은 모두 race를 *처리*하려는 우회. 사용자가 제안한 PR #68(세션 확인 후 렌더)이 정석. 이 한 줄 변경으로 race 자체 무력화.
+- AppShell 같은 무거운 hook 트리에서 race 처리는 항상 위태롭다. session 같은 critical 의존성은 mount 전에 보장하는 게 정답.
+
+### 검증 (운영)
+- 30 frame × 30ms (900ms) sampling — flicker 0
+- 새로고침 직후 즉시 송신 → 발신자 이름 정확, group 묶임 정확
+- 연속 송신 3건 모두 같은 group으로 묶임 (avatar 1번)
+
+---
+
 ## 2026-04-30 (Session 16-11 — 채팅 '나' 아바타 flicker 잔여 fix)
 
 ### Critical
