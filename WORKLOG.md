@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-04-30 (Session 16-14 — send 가드 제거 (송신 차단 부작용))
+
+### Critical
+- **PR #72** (`fix(chat): pr #65/#67 send 가드 제거 — 송신 차단 부작용`)
+  - 사용자 보고: student-bulk-001 등 일부 계정에서 메시지 송신 자체가 안 됨
+  - 원인: PR #65/#67가 추가한 `if (!sender?.id) return` 가드가 어떤 케이스(원인 미특정)에서 trigger되어 sendMessage 진입 직후 silent return
+  - PR #70(서버사이드 세션 초기화)로 currentUser race 자체가 사라졌으므로 가드 자체가 불필요. PR #67의 "이전 본인 메시지에서 이름 빌리는" 로직도 제거하여 단순화.
+
+### 검증 (운영, student-bulk-001@likelion.org)
+- signout → fresh 로그인 → /channels/cls-data-3/ch-da3-general 진입
+- 메시지 송신 → 마지막 메시지 "김민준 방금 PR-J 운영 검증 final" 정상 표시 (count 50→51)
+- 발신자 이름 정확, '나' 표시 없음
+
+---
+
 ## 2026-04-30 (Session 16-13 — 서버사이드 세션 초기화 정석 fix)
 
 ### 사용자 지적 채택
