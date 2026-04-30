@@ -340,11 +340,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     const ch = lastLoadedChannelRef.current;
     if (!ch) return;
 
-    // currentUser가 미준비 상태면 송신 자체를 막아 optimistic의 userId/userName 빈 값으로 인한
-    // group calc 오류 + '나' fallback 잠깐 표시되는 flicker를 차단.
-    // 정상 흐름이면 session loaded 후라 항상 통과.
+    // currentUser.id가 없으면 송신 보류 (group calc은 userId 기반이므로 id만 정확하면 flicker 안 일어남).
+    // name은 빈 값이어도 OK — server ack/broadcast에서 userName이 채워지고, 그동안에도 직전 본인
+    // 메시지와 같은 userId라 group continuation으로 묶여 아바타가 깜박이지 않음.
     const sender = currentUserRef.current;
-    if (!sender?.id || !sender.name) return;
+    if (!sender?.id) return;
 
     const tempId = `temp-${Date.now()}`;
     // 첨부파일도 optimistic 단계에 포함 — 안 그러면 서버 ack 후 메시지 높이가 자라면서
@@ -357,11 +357,18 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       url: a.url,
     }));
 
+    // userName fallback 우선순위: sender.name → 같은 채널 이전 본인 메시지의 userName → 빈 값
+    // (빈 값일 때 MessageList의 `|| '나'` fallback이 trigger되지만, 직전 본인 메시지와 같은
+    // userId라 group continuation으로 묶여 아바타·이름 표시 자체가 안 일어남)
+    const previousSelfName = sender.name
+      || messagesRef.current.find((m) => m.userId === sender.id && m.userName)?.userName
+      || '';
+
     const optimistic: MessageDto = {
       id: tempId,
       channelId: ch,
       userId: sender.id,
-      userName: sender.name,
+      userName: previousSelfName,
       userRole: sender.role,
       content,
       attachments: optimisticAttachments,
