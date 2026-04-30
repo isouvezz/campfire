@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-04-30 (Session 16-11 — 채팅 '나' 아바타 flicker 잔여 fix)
+
+### Critical
+- **PR #65** (`fix(chat): optimistic 메시지 송신 전에 currentuser 가드 추가`)
+  - 사용자 보고: 메시지 전송 직후 본인 아바타+'나' 잠깐 보였다 사라지는 flicker (PR #63 후에도 잔존)
+  - 원인: ack 도착 전 optimistic 단계에서 `currentUserRef.current?.id ?? ''`가 race로 빈 문자열일 때, 직전 본인 메시지와 user 다르게 인식 → group start로 잡혀 아바타+이름 표시 → ack에서 정확한 userId 갱신 후 group continuation 으로 전환되며 사라짐
+  - 수정: `sendMessage` 진입부에서 `currentUserRef.current?.id`/`name` 둘 다 truthy 아니면 silent return. session loaded 후엔 항상 통과, race 창에서만 send 차단
+
+### 검증 (운영)
+- 30 샘플 / 750ms 동안 `hasAvatar=false` 일관 — flicker 0
+- 새로고침 직후 즉시 송신 → 발신자 이름 정확
+- 같은 group 연속 송신 → avatar 1번만 표시
+
+---
+
 ## 2026-04-29 (Session 16-10 — 채팅 안정화 종합)
 
 ### Critical fixes
