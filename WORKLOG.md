@@ -29,6 +29,18 @@
 
 ---
 
+## 2026-04-30 (Session 16-15 — flicker 차단 view-layer fix)
+
+### Critical
+- **PR #74** (`fix(chat): optimistic 빈 userid를 group continuation 처리`)
+  - 사용자 보고: '나' 아바타 flicker 재발
+  - 정밀 측정: 43ms 시점 hasAvatar=true userName='나' → 108ms 시점 사라짐 (race)
+  - 원인: PR #70 후에도 일부 케이스에서 currentUserRef.current가 sendMessage 시점 빈 값 → optimistic.userId='' → 직전 본인 메시지와 다른 user로 인식 → group start true → 아바타+'나' 표시 → ack 후 userId 정확해지며 group continuation으로 전환 → flicker
+  - Fix: MessageList의 isSameGroup이 `id.startsWith('temp-') && !userId`를 same group 처리. ack 전엔 헤더 안 보이고, ack 후 정확한 userId로 재계산.
+- 검증 (운영, student-bulk-001@likelion.org): 35 frame x 25ms (875ms) 동안 hasAvatar=false 일관 — flicker 0
+
+---
+
 ## 2026-04-30 (Session 16-14 — send 가드 제거 (송신 차단 부작용))
 
 ### Critical
