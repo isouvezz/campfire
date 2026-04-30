@@ -29,6 +29,32 @@
 
 ---
 
+## 2026-04-30 (Session 16-13 — 서버사이드 세션 초기화 정석 fix)
+
+### 사용자 지적 채택
+"세션 가져오고 세팅하는 로직에 큰 문제가 있는 것 아닌가? 땜질하지 마라" — 정답.
+
+이전 PR #57/#61/#65/#67/#68은 모두 client-side race 처리/우회. 사용자 지적대로 *구조*가 문제였음.
+
+### PR #70 (구조적 fix)
+NextAuth v5 정석 패턴: server-side에서 `auth()` 호출해서 SessionProvider에 initial session 전달.
+
+- `apps/web/src/components/providers/SessionProvider.tsx`: `session` prop 추가
+- `apps/web/src/app/layout.tsx`: async server component, `await auth()` → `<SessionProvider session={session}>`
+- `apps/web/src/app/(chat)/layout.tsx`: async server component, `await auth()` 검증 후 없으면 `redirect('/login')`
+
+### 효과
+- client `useSession()`이 hydration 시점부터 'authenticated' 상태로 시작 → race 자체 발생 불가
+- PR #68의 client-side 로딩 마스크 stuck 부작용 해결
+- 모든 chat hook이 mount 시점부터 정상 currentUser 확보
+
+### 검증 (운영 + 로컬)
+- fresh 로그인 → /channels 진입 → stuck 없음 (마스크 안 보임)
+- 600ms frame sampling — editor 즉시 활성, sidebar 즉시 표시
+- 메시지 송신 → 발신자 이름 정확, flicker 0
+
+---
+
 ## 2026-04-30 (Session 16-12 — session 로딩 마스크 정석 fix + 가드 완화)
 
 ### Critical (사용자 제안 채택)
