@@ -354,6 +354,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     // PR #70로 mount 시점부터 session이 정상이라 currentUserRef.current는 항상 채워져 있음.
     // 만약 race로 빈 값이면 fallback에 의존 (server ack가 정확한 정보로 갱신).
     const sender = currentUserRef.current;
+    // createdAt/updatedAt은 반드시 동일 ISO string으로 채운다.
+    // 별개로 new Date().toISOString()을 두 번 호출하면 ms 경계를 가로지를 때 1ms 차이가 나고,
+    // ack 후에도 그 값이 남아 isEdited=true로 평가되어 "(수정됨)"이 잘못 표시되는 race가 있다.
+    const now = new Date().toISOString();
     const optimistic: MessageDto = {
       id: tempId,
       channelId: ch,
@@ -362,8 +366,8 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       userRole: sender?.role,
       content,
       attachments: optimisticAttachments,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     };
 
     setMessages((prev) => [optimistic, ...prev]);
