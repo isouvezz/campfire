@@ -11,7 +11,8 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 interface AvatarWithStatusProps {
-  userId: string;
+  /** DB User.id. falsy면 bg-zinc-600 회색으로 렌더된다. */
+  userId?: string | null;
   name: string;
   avatarUrl?: string | null;
   status?: string; // online, idle, dnd, invisible, offline

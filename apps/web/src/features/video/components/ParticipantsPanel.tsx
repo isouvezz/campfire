@@ -200,6 +200,7 @@ function ParticipantRow({
         onClick={onProfileClick}
         className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
       >
+        {/* LiveKit identity == DB userId (apps/web/src/app/api/livekit/token/route.ts token 발급 시 보장) */}
         <Avatar userId={participant.identity} name={participant.name ?? participant.identity} avatarUrl={avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">

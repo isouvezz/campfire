@@ -1,4 +1,6 @@
-// userId 기반 아바타 색상 생성 (일관성 있게)
+// 정책: 같은 userId = 어디서나 같은 색. userId 없음 = bg-zinc-600.
+// 자세한 내용: docs/superpowers/specs/2026-04-30-avatar-color-consistency-design.md
+const FALLBACK_COLOR = 'bg-zinc-600';
 const AVATAR_COLORS = [
   'bg-red-600',
   'bg-orange-600',
@@ -14,7 +16,8 @@ const AVATAR_COLORS = [
   'bg-indigo-600',
 ] as const;
 
-export function getAvatarColor(userId: string): string {
+export function getAvatarColor(userId: string | null | undefined): string {
+  if (!userId) return FALLBACK_COLOR;
   let hash = 0;
   for (let i = 0; i < userId.length; i++) {
     hash = ((hash << 5) - hash + userId.charCodeAt(i)) | 0;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X, Inbox, MessageSquare, CheckCheck } from 'lucide-react';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
+import { Avatar } from '@/components/ui/Avatar';
 
 interface MentionItem {
   id: string;
@@ -40,17 +41,6 @@ function formatRelative(iso: string): string {
   const day = Math.floor(hr / 24);
   if (day < 7) return `${day}일 전`;
   return new Date(iso).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
-}
-
-function Avatar({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
-  if (avatarUrl) {
-    return <img src={avatarUrl} alt={name} className="h-6 w-6 rounded-full object-cover" />;
-  }
-  return (
-    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700 text-[10px] font-bold text-white">
-      {name.charAt(0)}
-    </div>
-  );
 }
 
 export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotifications, onMarkRead, onMarkAllRead }: NotificationInboxProps) {
@@ -154,7 +144,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Avatar name={m.userName} avatarUrl={m.userAvatarUrl} />
+                    <Avatar userId={m.userId} name={m.userName} avatarUrl={m.userAvatarUrl} size="sm" />
                     <span className="text-sm font-medium text-zinc-200">{m.userName}</span>
                     <span className="rounded bg-blue-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-blue-400">멘션</span>
                   </div>
@@ -186,7 +176,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
               )}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Avatar name={n.replyAuthor.name} avatarUrl={n.replyAuthor.avatarUrl} />
+                  <Avatar userId={n.replyAuthor.id} name={n.replyAuthor.name} avatarUrl={n.replyAuthor.avatarUrl} size="sm" />
                   <span className={`text-sm font-medium ${isUnread ? 'text-white' : 'text-zinc-200'}`}>{n.replyAuthor.name}</span>
                   <div className="flex items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
                     <MessageSquare size={8} />

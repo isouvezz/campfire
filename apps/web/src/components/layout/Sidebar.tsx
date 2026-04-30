@@ -494,7 +494,7 @@ function UserPanel() {
         onClick={handleTogglePopup}
         className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-[#35373c]"
       >
-        <AvatarWithStatus userId={userId} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
+        <AvatarWithStatus userId={userId || undefined} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
         <div className="flex-1 min-w-0 text-left">
           <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
           <div className="truncate text-[10px] text-zinc-500">
