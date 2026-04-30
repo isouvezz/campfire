@@ -340,6 +340,12 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     const ch = lastLoadedChannelRef.current;
     if (!ch) return;
 
+    // currentUser가 미준비 상태면 송신 자체를 막아 optimistic의 userId/userName 빈 값으로 인한
+    // group calc 오류 + '나' fallback 잠깐 표시되는 flicker를 차단.
+    // 정상 흐름이면 session loaded 후라 항상 통과.
+    const sender = currentUserRef.current;
+    if (!sender?.id || !sender.name) return;
+
     const tempId = `temp-${Date.now()}`;
     // 첨부파일도 optimistic 단계에 포함 — 안 그러면 서버 ack 후 메시지 높이가 자라면서
     // 새 메시지 추가 useEffect의 scrollIntoView가 이미 지나간 시점이 되어 첨부 영역이 viewport 아래로 묻힘
@@ -354,9 +360,9 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     const optimistic: MessageDto = {
       id: tempId,
       channelId: ch,
-      userId: currentUserRef.current?.id ?? '',
-      userName: currentUserRef.current?.name ?? '나',
-      userRole: currentUserRef.current?.role,
+      userId: sender.id,
+      userName: sender.name,
+      userRole: sender.role,
       content,
       attachments: optimisticAttachments,
       createdAt: new Date().toISOString(),
