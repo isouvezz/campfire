@@ -75,6 +75,10 @@ const ROLE_BADGES: Record<string, { label: string; color: string }> = {
 
 function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
   if (!prev) return false;
+  // optimistic 메시지의 userId가 race로 비어있을 수 있음 — 그 경우 직전과 같은 group으로 가정해서
+  // ack 전에 잠깐 잘못된 발신자 헤더(아바타/이름)가 표시됐다 사라지는 flicker 차단.
+  // ack 후 userId가 정확해지면 다시 정확한 group으로 재계산됨.
+  if (curr.id.startsWith('temp-') && !curr.userId) return true;
   if (prev.userId !== curr.userId) return false;
   const diff = new Date(curr.createdAt).getTime() - new Date(prev.createdAt).getTime();
   return Math.abs(diff) < 5 * 60 * 1000;
