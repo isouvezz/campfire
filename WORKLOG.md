@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-04-30 (Session 16-16 — 아바타 색상 일관성 정책 PR #76)
+
+### Completed
+- **PR #76** (`feat(web): 아바타 색상 일관성 정책 — userId hash + zinc-600 fallback`)
+  - 사용자 보고: 프로필 이미지 미설정 사용자의 아바타 색이 사이드바 하단·채팅·사용자 목록에서 제각각
+  - 코드 조사: `getAvatarColor(userId)`는 이미 12색 해시로 중앙화되어 있었지만 두 가지 결함 존재
+    - **NotificationInbox**가 로컬 `Avatar` 함수에 `bg-orange-700` 하드코딩 — 모든 알림 동일 색
+    - **Sidebar UserPanel**이 `session?.user?.id ?? ''` 빈 문자열 fallback → hash 0 → `bg-red-600` 깜빡임 가능
+  - 정책 합의 (사용자와 brainstorming): A안(같은 userId = 같은 색), C안(전체 10개 호출 지점 점검), A안(falsy → `bg-zinc-600`)
+  - Fix: `getAvatarColor` falsy fallback 추가, `Avatar`/`AvatarWithStatus` userId optional, NotificationInbox 로컬 Avatar 삭제·공유 컴포넌트 교체, Sidebar UserPanel `|| undefined`, ParticipantsPanel 주석
+  - 정적 검증: typecheck/lint/test(8/8)/build PASS
+  - **런타임 검증** (Playwright + 시드 사용자): 김강사·이수강·관리자 3명의 미설정 사용자 아바타 15개를 사이드바 본인/채팅/MemberPanel/DM/알림함 5개 영역에서 수집 → 사용자별 단일 색 확인 (김강사=orange-600, 이수강=pink-600, 관리자=rose-600). 정책 100% 준수.
+
+### Notes
+- Tier 2 작업이지만 사용자 환경에서 직접 시각 확인할 수 있도록 PR로 두었음 (자체 머지 보류).
+- Spec/Plan: `docs/superpowers/specs/2026-04-30-avatar-color-consistency-design.md`, `docs/superpowers/plans/2026-04-30-avatar-color-consistency.md`.
+- ESLint 가드레일은 false positive 비용으로 미도입. 회귀 시 보강.
+
+---
+
 ## 2026-04-30 (Session 16-15 — flicker 차단 view-layer fix)
 
 ### Critical
