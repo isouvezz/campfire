@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-04-30 (Session 16-17 — optimistic 메시지 (수정됨) 오표시 race PR #77)
+
+### Completed
+- **PR #77** (`fix(chat): optimistic 메시지 createdAt/updatedAt race`)
+  - 사용자 보고: 채팅을 보냈을 뿐인데 간혹 메시지에 "(수정됨)" 표시. 새로고침/채널 이동하면 사라짐
+  - Root cause: `useMessages.sendMessage`의 optimistic 메시지 생성에서 `createdAt`/`updatedAt`에 각각 `new Date().toISOString()`을 별개 호출 → ms 경계 가로지를 때 1ms 차이. ack 시 갱신 안 해서 잘못된 값이 남고, `MessageList`의 `isEdited = updatedAt !== createdAt` 가드(`!isOptimistic`)가 ack로 id가 confirmed로 바뀌는 순간 풀려 "(수정됨)" 표시. 새로고침 시 서버에서 동일 시각 응답 → 사라짐.
+  - 빈도: Node 200만 회 시뮬에서 0.11%. "간혹"이라는 사용자 묘사와 일치.
+  - Fix: 단일 `now` 변수로 한 번 호출해 두 필드에 같은 값 할당 (한 줄짜리 결정적 차단).
+  - 검증: typecheck/lint PASS. dev 서버에서 메시지 10개 송신 → DOM에 "(수정됨)" 0건, 서버 저장된 12개 모두 `createdAt === updatedAt`.
+
+### Notes
+- ack 응답에 서버 createdAt 포함시켜 클라/서버 시각 동기화는 별도 이슈로 분리. 지금 fix는 race 차단에만 집중.
+
+---
+
 ## 2026-04-30 (Session 16-16 — 아바타 색상 일관성 정책 PR #76)
 
 ### Completed
