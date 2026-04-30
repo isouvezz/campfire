@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageSquare, AtSign, Settings } from 'lucide-react';
 import { AvatarWithStatus, getStatusLabel } from './AvatarWithStatus';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
@@ -63,15 +63,32 @@ export function UserProfilePopup({
   onMention,
 }: UserProfilePopupProps) {
   const isSelf = userId === currentUserId;
+  const isBot = userRole === 'BOT';
   const gradient = getBannerGradient(userId);
   const [showSettings, setShowSettings] = useState(false);
+  const [resolvedEmail, setResolvedEmail] = useState<string | null>(userEmail ?? null);
+
+  // prop에 email이 없고 봇이 아니면 lazy fetch.
+  useEffect(() => {
+    if (resolvedEmail || isBot) return;
+    let cancelled = false;
+    fetch(`/api/v1/users/${userId}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (cancelled) return;
+        const email = (json as { data?: { email?: string } } | null)?.data?.email;
+        if (email) setResolvedEmail(email);
+      })
+      .catch(() => { /* silent — 권한 없음/네트워크 오류 시 단순 미표시 */ });
+    return () => { cancelled = true; };
+  }, [userId, isBot, resolvedEmail]);
 
   if (showSettings && isSelf) {
     return (
       <ProfileSettingsModal
         userId={userId}
         userName={userName}
-        userEmail={userEmail ?? ''}
+        userEmail={resolvedEmail ?? userEmail ?? ''}
         userRole={userRole ?? ''}
         userAvatarUrl={userAvatarUrl}
         isOpen={true}
@@ -116,6 +133,12 @@ export function UserProfilePopup({
               </span>
             )}
           </div>
+
+          {!isBot && resolvedEmail && (
+            <p className="mt-0.5 truncate text-xs text-zinc-500 select-all" title={resolvedEmail}>
+              {resolvedEmail}
+            </p>
+          )}
 
           <p className="mt-1 text-xs text-zinc-500">
             {getStatusLabel(userStatus)}
