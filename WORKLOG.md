@@ -29,6 +29,24 @@
 
 ---
 
+## 2026-04-30 (Session 16-18 — 프로필 팝업 이메일 표시 PR #78)
+
+### Completed
+- **PR #78** (`feat(web): 프로필 팝업에 이메일 표시 — 닉네임 변경 시 식별성`)
+  - 사용자 보고: 닉네임 변경 시 누군지 식별 불가
+  - 정책 (Tier 1, 사용자 동의): 같은 클래스 멤버/DM 상대의 email 노출 OK. 봇 미표시.
+  - 변경:
+    - 신규 `GET /api/v1/users/{userId}` — 본인/공통 클래스/활성 DM 상대만 200, 그 외 404 (존재 노출 회피)
+    - `UserProfilePopup` — prop `userEmail`이 falsy면 mount 시 lazy fetch. 이름 줄 아래 `text-xs text-zinc-500 select-all`로 노출. 봇은 가드.
+    - 메시지 socket/REST payload 변경 없음 — 트래픽 영향 0
+  - 검증: typecheck/lint PASS. API 권한 분기(본인 200/동료 200/관계없음 404). UI: 이수강 클릭 시 `student@likelion.org` 노출 확인.
+
+### Notes
+- Spec/Plan: `docs/superpowers/specs/2026-04-30-profile-popup-email-display-design.md`, `docs/superpowers/plans/2026-04-30-profile-popup-email.md`
+- Tier 1이지만 사용자 명시 동의 받음 — 자체 머지 보류, 사용자 확인 후 머지/배포 결정.
+
+---
+
 ## 2026-04-30 (Session 16-17 — optimistic 메시지 (수정됨) 오표시 race PR #77)
 
 ### Completed
