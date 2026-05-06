@@ -1,12 +1,23 @@
 import type { SendMessageInput } from '../schemas/message';
 
+export interface MessageAttachmentPayload {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  url: string;
+}
+
 export interface MessagePayload {
   id: string;
   channelId: string;
   userId: string;
   userName: string;
+  userAvatarUrl?: string | null;
+  userRole?: string | null;
   content: string;
   createdAt: string;
+  attachments?: MessageAttachmentPayload[];
 }
 
 export interface MessageEditPayload {
@@ -30,7 +41,7 @@ export interface TypingPayload {
 export interface ChatClientEvents {
   'chat:message:send': (
     payload: SendMessageInput,
-    ack: (result: { ok: true; messageId: string; userId: string; userName: string; userRole: string | null } | { ok: false; error: string }) => void,
+    ack: (result: { ok: true; messageId: string; userId: string; userName: string; userAvatarUrl: string | null; userRole: string | null } | { ok: false; error: string }) => void,
   ) => void;
   'chat:message:edit': (
     payload: { messageId: string; content: string },

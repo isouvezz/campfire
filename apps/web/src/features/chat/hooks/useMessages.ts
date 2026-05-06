@@ -140,9 +140,12 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         channelId: payload.channelId,
         userId: payload.userId,
         userName: payload.userName,
+        userAvatarUrl: payload.userAvatarUrl ?? null,
+        userRole: payload.userRole ?? undefined,
         content: payload.content,
         createdAt: payload.createdAt,
         updatedAt: payload.createdAt,
+        attachments: payload.attachments,
       };
 
       setMessages((prev) => {
@@ -378,10 +381,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       s.emit(
         'chat:message:send',
         { channelId: ch, content },
-        (result: { ok: boolean; messageId?: string; userId?: string; userName?: string; userRole?: string | null; error?: string }) => {
+        (result: { ok: boolean; messageId?: string; userId?: string; userName?: string; userAvatarUrl?: string | null; userRole?: string | null; error?: string }) => {
           if (result.ok && result.messageId) {
             // ack 성공: 낙관적 메시지를 확정된 메시지로 교체
-            // 서버 ack에 userName/userId/userRole 포함되므로 그것을 우선 사용
+            // 서버 ack에 userName/userId/userAvatarUrl/userRole 포함되므로 그것을 우선 사용
             // (clientside currentUserRef가 race로 비어있어도 항상 정확한 발신자 표시)
             const confirmedId = result.messageId;
             const user = currentUserRef.current;
@@ -393,6 +396,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
                       id: confirmedId,
                       userId: result.userId ?? user?.id ?? m.userId,
                       userName: result.userName ?? user?.name ?? m.userName,
+                      userAvatarUrl: result.userAvatarUrl ?? m.userAvatarUrl,
                       userRole: result.userRole ?? m.userRole,
                     }
                   : m,

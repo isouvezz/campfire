@@ -41,6 +41,11 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   socket.on('chat:channels:join-batch', async (channelIds: string[]) => {
     if (!Array.isArray(channelIds) || channelIds.length === 0) return;
 
+    // 50개 초과는 잘림 — 운영에서 발견 시 페이지네이션 도입 검토
+    if (channelIds.length > 50) {
+      console.warn(`[chat:channels:join-batch] user=${socket.user.id} requested ${channelIds.length} channels, capped to 50`);
+    }
+
     // 한 번의 쿼리로 모든 채널 정보 조회
     const channels = await prisma.channel.findMany({
       where: { id: { in: channelIds.slice(0, 50) } },
@@ -150,18 +155,20 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         userRole: enrollment?.role ?? null,
         content: message.content,
         createdAt: message.createdAt.toISOString(),
+        attachments: [] as { id: string; fileName: string; fileSize: number; mimeType: string; url: string }[],
       };
 
       chatMessagesCounter.inc({ status: 'success' });
       chatMessageLatency.observe(Date.now() - startTime);
 
       // ack 먼저 (클라이언트가 pendingMessages 매핑 저장)
-      // userName/userRole 포함 — 클라이언트의 낙관적 메시지 발신자 정보 race 보호
+      // userName/userAvatarUrl/userRole 포함 — 클라이언트의 낙관적 메시지 발신자 정보 race 보호
       ack?.({
         ok: true,
         messageId: message.id,
         userId: socket.user.id,
         userName: socket.user.name,
+        userAvatarUrl: message.user.avatarUrl,
         userRole: enrollment?.role ?? null,
       });
 

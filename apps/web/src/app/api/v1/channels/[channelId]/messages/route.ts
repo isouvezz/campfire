@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { SendMessageSchema } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
+import { getEmitter } from '@/lib/socket-emitter';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -196,6 +197,28 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
     },
   });
+
+  // 다른 사용자에게 실시간 broadcast (REST 경로 = 첨부파일 메시지가 주 케이스)
+  // 본인은 REST 응답으로 직접 메시지를 받으므로 본인 제외 위해 socket-handler 본인 emit 제외 패턴과 일관되게
+  // user:{senderId} room을 제외하고 channel:{channelId} room에 발행 (수신자 측에서 자기 메시지면 무시).
+  // 단순화: 모든 channel 멤버에게 발행하고 클라가 자기 id면 dedupe (이미 messages.some(m => m.id === msg.id) 체크 있음).
+  try {
+    const emitter = await getEmitter();
+    emitter.to(`channel:${channelId}`).emit('chat:message:received', {
+      id: message.id,
+      channelId: message.channelId,
+      userId: message.user.id,
+      userName: message.user.name,
+      userAvatarUrl: message.user.avatarUrl,
+      userRole: enrollment?.role ?? null,
+      content: message.content,
+      createdAt: message.createdAt.toISOString(),
+      attachments: message.attachments,
+    });
+  } catch (err) {
+    console.error('[messages POST] socket broadcast failed:', err);
+    // broadcast 실패해도 REST 응답은 정상 — 다른 사용자는 새로고침 시 보임
+  }
 
   return NextResponse.json({
     data: {

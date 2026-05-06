@@ -97,10 +97,10 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Content must be 1-2000 characters' } }, { status: 400 });
   }
 
-  // 부모 메시지 확인
+  // 부모 메시지 확인 (알림 payload용 user.name까지 한 번에 fetch — 라인 144 재 fetch 제거)
   const parent = await prisma.message.findUnique({
     where: { id: messageId, deletedAt: null },
-    select: { channelId: true, id: true },
+    select: { channelId: true, id: true, user: { select: { name: true } } },
   });
 
   if (!parent) {
@@ -141,11 +141,6 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       const recipients = await computeThreadReplyRecipients(parent.id, session.user.id, parent.channelId);
       if (recipients.length === 0) return;
 
-      const parentMessage = await prisma.message.findUnique({
-        where: { id: parent.id },
-        select: { user: { select: { name: true } } },
-      });
-
       const notifications = await prisma.$transaction(
         recipients.map((userId) =>
           prisma.notification.create({
@@ -170,7 +165,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
           parentMessageId: parent.id,
           channelId: reply.channelId,
           classId: channel.classId ?? null,
-          parentAuthorName: parentMessage?.user.name ?? '',
+          parentAuthorName: parent.user.name,
           replyAuthor: {
             id: session.user.id,
             name: session.user.name ?? '',
