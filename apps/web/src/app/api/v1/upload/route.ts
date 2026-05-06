@@ -3,19 +3,7 @@ import { auth } from '@/lib/auth';
 import { randomUUID } from 'crypto';
 import { withErrorHandler } from '@/lib/api-error';
 import { env } from '@/lib/env';
-
-const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
-
-const ALLOWED_TYPES = new Set([
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-  'application/pdf',
-  'text/plain', 'text/csv',
-  'application/json',
-  'application/zip', 'application/gzip', 'application/x-zip-compressed',
-  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-]);
+import { getMaxUploadSizeBytes, getAllowedMimeTypes } from '@/lib/system-settings';
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp',
@@ -81,12 +69,22 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '파일이 없습니다' } }, { status: 400 });
   }
 
-  if (file.size > MAX_FILE_SIZE) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '파일 크기가 25MB를 초과합니다' } }, { status: 400 });
+  const maxSize = await getMaxUploadSizeBytes();
+  const allowedMime = await getAllowedMimeTypes();
+  const maxSizeMB = Math.round(maxSize / (1024 * 1024));
+
+  if (file.size > maxSize) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION_ERROR', message: `파일 크기가 ${maxSizeMB}MB를 초과합니다` } },
+      { status: 400 },
+    );
   }
 
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: `지원하지 않는 파일 형식입니다 (${file.type})` } }, { status: 400 });
+  if (!allowedMime.has(file.type)) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION_ERROR', message: `지원하지 않는 파일 형식입니다 (${file.type})` } },
+      { status: 400 },
+    );
   }
 
   const ext = MIME_TO_EXT[file.type];

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { SendMessageSchema } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
+import { getMaxUploadSizeBytes } from '@/lib/system-settings';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -164,13 +165,14 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   const bodyObj = body as Record<string, unknown>;
   const rawAttachments = bodyObj['attachments'] as { fileName: string; fileSize: number; mimeType: string; url: string }[] | undefined;
 
+  // 첨부 size cap — 실제 파일은 /api/v1/upload에서 이미 cap됨; 이건 metadata 보호 cap
+  const maxFileSize = await getMaxUploadSizeBytes();
   // 첨부파일 검증 — URL 형식, 파일명 길이, 파일 크기 제한
-  const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
   const attachmentData = rawAttachments?.map((a) => {
     try { new URL(a.url); } catch { return null; }
     return {
       fileName: String(a.fileName ?? '').slice(0, 255),
-      fileSize: Math.min(Number(a.fileSize) || 0, MAX_FILE_SIZE),
+      fileSize: Math.min(Number(a.fileSize) || 0, maxFileSize),
       mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
       url: a.url,
     };
