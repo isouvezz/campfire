@@ -13,13 +13,10 @@ interface ClassOption {
   name: string;
 }
 
-type ChannelTarget = 'announcement' | 'general' | 'all';
-
 export default function BroadcastPage() {
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [selectedClassIds, setSelectedClassIds] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
-  const [channelTarget, setChannelTarget] = useState<ChannelTarget>('announcement');
   const [showConfirm, setShowConfirm] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -63,7 +60,6 @@ export default function BroadcastPage() {
         body: JSON.stringify({
           message: message.trim(),
           classIds: Array.from(selectedClassIds),
-          channelTarget,
         }),
       });
       if (res.ok) {
@@ -81,12 +77,6 @@ export default function BroadcastPage() {
   };
 
   const canSend = message.trim().length > 0 && selectedClassIds.size > 0;
-
-  const channelTargetOptions: { key: ChannelTarget; label: string }[] = [
-    { key: 'announcement', label: '공지 채널' },
-    { key: 'general', label: '일반 채널' },
-    { key: 'all', label: '모든 채널' },
-  ];
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
@@ -139,26 +129,6 @@ export default function BroadcastPage() {
             </div>
           </div>
 
-          {/* Channel Target */}
-          <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
-            <label className="mb-3 block text-sm font-medium text-white">전송 채널</label>
-            <div className="flex gap-2">
-              {channelTargetOptions.map((opt) => (
-                <button
-                  key={opt.key}
-                  onClick={() => setChannelTarget(opt.key)}
-                  className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
-                    channelTarget === opt.key
-                      ? 'bg-orange-600 text-white'
-                      : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Send */}
           <div className="flex items-center gap-3">
             <button
@@ -176,7 +146,7 @@ export default function BroadcastPage() {
         <ConfirmDialog
           isOpen={showConfirm}
           title="공지 전송 확인"
-          message={`${selectedClassIds.size}개 클래스의 ${channelTarget === 'all' ? '모든' : channelTarget === 'announcement' ? '공지' : '일반'} 채널에 메시지를 전송합니다.`}
+          message={`${selectedClassIds.size}개 클래스의 공지 채널에 메시지를 전송합니다.`}
           confirmText={sending ? '전송 중...' : '전송'}
           onConfirm={handleSend}
           onCancel={() => setShowConfirm(false)}

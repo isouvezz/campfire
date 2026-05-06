@@ -6,34 +6,23 @@ import { logAudit } from '@/lib/audit';
 import { getEmitter } from '@/lib/socket-emitter';
 
 /**
- * 일괄 공지 — 선택된 클래스의 특정 타입 채널들에 메시지를 한 번에 게시.
+ * 일괄 공지 — 선택된 클래스의 ANNOUNCEMENT 채널에 메시지를 한 번에 게시.
  *
  * 계약 (admin/broadcast/page.tsx와 일치):
- *   { message: string, classIds: string[], channelTarget: 'announcement'|'general'|'all' }
+ *   { message: string, classIds: string[] }
  *
- * channelTarget 의미:
- *   announcement → ANNOUNCEMENT 타입 채널만 (#공지 등)
- *   general      → TEXT 타입 채널만 (DM/VOICE/ANNOUNCEMENT 제외)
- *   all          → TEXT + ANNOUNCEMENT (DM/VOICE 제외)
+ * 정책: ANNOUNCEMENT 타입 채널만 대상. 클래스마다 일반 토픽 채널 구성이
+ * 다르므로 TEXT 전체에 broadcast하면 노이즈 — 공지는 항상 ANNOUNCEMENT.
  */
-type ChannelTarget = 'announcement' | 'general' | 'all';
-
-const CHANNEL_TYPE_FILTER: Record<ChannelTarget, ('TEXT' | 'ANNOUNCEMENT')[]> = {
-  announcement: ['ANNOUNCEMENT'],
-  general: ['TEXT'],
-  all: ['TEXT', 'ANNOUNCEMENT'],
-};
-
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
   }
 
-  const body = await req.json() as { message?: string; classIds?: string[]; channelTarget?: ChannelTarget };
+  const body = await req.json() as { message?: string; classIds?: string[] };
   const message = body.message?.trim();
   const classIds = body.classIds ?? [];
-  const channelTarget = body.channelTarget ?? 'announcement';
 
   if (!message || message.length === 0) {
     return NextResponse.json(
@@ -56,26 +45,18 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     );
   }
 
-  const allowedTypes = CHANNEL_TYPE_FILTER[channelTarget];
-  if (!allowedTypes) {
-    return NextResponse.json(
-      { error: { code: 'BAD_REQUEST', message: 'channelTarget이 잘못되었습니다' } },
-      { status: 400 },
-    );
-  }
-
-  // 선택된 클래스의 대상 타입 채널들을 한 번에 조회
+  // 선택된 클래스의 ANNOUNCEMENT 채널을 한 번에 조회
   const channels = await prisma.channel.findMany({
     where: {
       classId: { in: classIds },
-      type: { in: allowedTypes },
+      type: 'ANNOUNCEMENT',
     },
     select: { id: true, classId: true, name: true },
   });
 
   if (channels.length === 0) {
     return NextResponse.json(
-      { error: { code: 'NOT_FOUND', message: '대상 채널을 찾을 수 없습니다 (선택한 클래스에 해당 타입 채널이 없음)' } },
+      { error: { code: 'NOT_FOUND', message: '대상 공지 채널을 찾을 수 없습니다 (선택한 클래스에 ANNOUNCEMENT 채널 없음)' } },
       { status: 404 },
     );
   }
@@ -128,7 +109,6 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     action: 'broadcast.send',
     details: {
       classIds,
-      channelTarget,
       channelCount: channels.length,
       messageCount: messages.length,
       contentPreview: message.slice(0, 100),
