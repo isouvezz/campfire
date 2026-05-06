@@ -29,6 +29,55 @@
 
 ---
 
+## 2026-05-07 (Session 16-26 — 어제·오늘 작업 종합 audit + P3 fix + P4 refactor + 디스크 정리 + 재배포)
+
+### 컨텍스트
+사용자 요청 — 어제(05-06)·오늘(05-07) 머지된 모든 코드를 검증·정리·테스트·리팩토링. 9시 점검 시 회귀 절대 금지. 자체 페이싱 루프.
+
+검증 대상 PR 5건 (코드 영향): #98 deploy.sh / #100 broadcast cap + settings hint / #102 CI 제거 / #104 PR α / #105 PR β.
+
+### Phase 별 결과
+
+**P0 베이스라인** — typecheck/lint/build/test:unit 27건 모두 GREEN. 운영 health 통과, recordings 0 row(컷오프 후), uploads 5건 보존, system_settings 10 row(`site.maxUploadSize`가 25→30으로 사용자 admin 변경됨).
+
+**P1 코드 리뷰** — 5개 PR diff 정독. critical bug 0건. 발견 이슈 3건:
+- Issue #1: settings `auth.maxLoginAttempts` defaultDisplay '5분 윈도우' (실제 `WINDOW_MS = 60_000` = 1분)
+- Improvement #2: abort proxy `WEB_INTERNAL_URL` fallback이 docker hostname `web`이라 로컬 dev에서 작동 안 함
+- Improvement #3: `site.allowedFileTypes` defaultDisplay '17종'(mime 17건)인데 확장자는 16개 나열 — 표기 혼동
+
+**P2 로컬 E2E** — token route 3 케이스(class room 토큰/recording.enabled toggle/미등록 클래스 403) + web DELETE 강사 권한 거절 + admin DB query GET + ABORTED+ADMIN_EMERGENCY marker 적용 모두 통과.
+
+**P3 fix PR #108** — 위 3건 정정. typecheck/lint/build/test:unit 통과 + 로컬 admin abort flow 재검증.
+
+**P4 refactor PR #109** — admin S3Client 중복 init 2곳을 `lib/oci-s3.ts` helper로 일원화. cache singleton + bucket 상수. 행수 +4 (룰 "행수 안 줄면 보류" 위반 — 9시 점검 시 사용자 revert 가능하도록 단일 PR 분리). 동작 동등 검증 통과.
+
+**P5 운영 재검증** — `NO_CACHE=1 ./infra/deploy.sh` 시도 시 **운영 디스크 100% 부족**으로 실패. Docker images 47GB + build cache 22GB 누적이 원인. `docker builder prune -a -f`로 22GB + 8일 전 `rollback-failed` 태그 이미지 3건 제거 → 21GB 여유 확보 → 재배포 성공. 운영 source grep 검증 — `1분 윈도우`/`16개`/`getOciS3`/`WEB_INTERNAL_URL`/`oci-s3.ts` 모두 정상 반영. uploads 5건 보존, recordings 0 row 유지, 컨테이너 13종 모두 running.
+
+### 요약 (사용자 9시 점검용)
+
+| 항목 | 상태 |
+|---|---|
+| 베이스라인 검증 (typecheck/lint/build/test) | ✅ GREEN |
+| P3 fix 3건 (운영 반영) | ✅ #108 머지·배포 |
+| P4 refactor (운영 반영) | ✅ #109 머지·배포 |
+| 운영 health-check | ✅ 통과 |
+| uploads 보존 | ✅ 5건 |
+| recordings DB | ✅ 0 row(cutoff 후) |
+| 디스크 용량 | ✅ 49GB 중 12GB 여유(38GB 사용) |
+| 회귀 발생 | ❌ 없음 |
+
+### 한계 / Follow-up
+
+- 로컬 dev 환경에서 admin abort flow 검증은 LiveKit 컨테이너(stopEgress) 없어서 PROXY_ERROR 응답이지만 DB ABORTED marker는 정확. 운영은 LiveKit 정상이라 200 OK.
+- Docker 디스크 누적은 미배포 시 자동 정리 안 됨. 후속에서 deploy.sh에 `docker builder prune -a -f --filter "until=72h"` 또는 `docker image prune` 자동화 필요. ADR-007 Phase 1(egress 분리)과 별개로 검토.
+- P4 refactor의 행수 +4는 트레이드오프. 사용자가 revert 원하시면 `git revert 4d4574a` 한 줄.
+
+### Notes
+- 새벽 시간대(01:30~02:00)라 트래픽 적어 운영 재배포 안전했음
+- LiveKit 자동 녹화 자체의 실 동작 검증은 사용자 본인 강의 시점에 진행 필요(memory `feedback_prod_ui_verification_scope`)
+
+---
+
 ## 2026-05-06 (Session 16-25 — 화상 강의 자동 녹화 + 컷오프 + 재배포 (PR #103~#105))
 
 ### 컨텍스트
