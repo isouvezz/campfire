@@ -67,6 +67,7 @@ model User {
   voiceParticipants VoiceParticipant[]
   attendance       Attendance[]
   auditLogs        AuditLog[]
+  clientLogs       ClientLog[]
   channelMembers   ChannelMember[]
   notifications    Notification[]     @relation("UserNotifications")
 
@@ -257,6 +258,24 @@ model AuditLog {
   @@index([action])
   @@index([userId])
   @@map("audit_logs")
+}
+
+/// 클라이언트 측 사고/품질 로그 — 트러블슈팅 전용. 90일 retention (PR δ).
+model ClientLog {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  level     String   // 'error' | 'warn' | 'info'
+  source    String   // 'video' | 'voice' | 'socket' | 'media'
+  message   String   @db.VarChar(500)
+  context   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([createdAt(sort: Desc)])
+  @@index([userId])
+  @@index([source])
+  @@map("client_logs")
 }
 
 model Notification {

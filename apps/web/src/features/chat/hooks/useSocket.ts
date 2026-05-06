@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { env } from '@/lib/env';
+import { clientLog } from '@/lib/client-logger';
 
 interface UseSocketResult {
   socket: Socket | null;
@@ -59,8 +60,12 @@ export function useSocket(): UseSocketResult {
           }
         });
 
-        s.on('disconnect', () => {
+        s.on('disconnect', (reason) => {
           if (!cancelled) setIsConnected(false);
+          // io client disconnect: 정상 종료 (페이지 unmount 등) — drop
+          if (reason !== 'io client disconnect') {
+            clientLog.warn('socket', 'socket disconnected', { reason: String(reason) });
+          }
         });
 
         socketRef.current = s;

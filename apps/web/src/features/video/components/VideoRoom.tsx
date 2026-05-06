@@ -23,6 +23,7 @@ import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, RoomEvent,
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
+import { clientLog } from '@/lib/client-logger';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { ReactionLayer, ReactionPicker } from './Reactions';
@@ -306,11 +307,36 @@ function RaisedHandsPanel() {
     room.on(RoomEvent.ParticipantConnected, attach);
     room.on(RoomEvent.ParticipantDisconnected, detach);
 
+    // 클라 사고 push (트러블슈팅용 — PR γ)
+    const onDisconnected = (reason?: unknown) => {
+      clientLog.error('video', 'room disconnected', { reason: String(reason ?? 'unknown'), roomName: room.name });
+    };
+    const onMediaError = (e: unknown) => {
+      const err = e as { name?: string; message?: string };
+      clientLog.error('media', 'media device error', { name: err?.name, message: err?.message });
+    };
+    // 본인의 connection quality 변화만 push (다른 참가자 quality는 노이즈).
+    // dedupe 5초가 client-logger에 있어 transient flap은 자동 drop.
+    const onQualityChanged = (quality: ConnectionQuality, participant: Participant) => {
+      if (participant !== room.localParticipant) return;
+      if (quality === ConnectionQuality.Poor) {
+        clientLog.warn('video', 'connection quality poor', { roomName: room.name });
+      } else if (quality === ConnectionQuality.Excellent || quality === ConnectionQuality.Good) {
+        clientLog.info('video', 'connection quality recovered', { roomName: room.name, quality: String(quality) });
+      }
+    };
+    room.on(RoomEvent.Disconnected, onDisconnected);
+    room.on(RoomEvent.MediaDevicesError, onMediaError);
+    room.on(RoomEvent.ConnectionQualityChanged, onQualityChanged);
+
     return () => {
       detach(room.localParticipant);
       room.remoteParticipants.forEach(detach);
       room.off(RoomEvent.ParticipantConnected, attach);
       room.off(RoomEvent.ParticipantDisconnected, detach);
+      room.off(RoomEvent.Disconnected, onDisconnected);
+      room.off(RoomEvent.MediaDevicesError, onMediaError);
+      room.off(RoomEvent.ConnectionQualityChanged, onQualityChanged);
     };
   }, [room]);
 
