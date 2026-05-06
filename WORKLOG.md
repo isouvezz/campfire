@@ -29,6 +29,48 @@
 
 ---
 
+## 2026-05-06 (Session 16-20 — 화상 로깅 보강 4 PR (#83~#86) + hotfix #87 + 운영 배포)
+
+### Completed (단일 사이클 4 PR + hotfix + 1회 운영 배포 + cron 등록)
+
+화상 운영 트러블슈팅 자료 부족(LiveKit metric 0건 수집, 클라 사고 console에만, AuditLog 무한 누적) 점검 후 4 PR 묶음으로 진행.
+
+- **PR #83** (`feat(infra): livekit prometheus 메트릭 수집 활성화`)
+  - livekit.yml: prometheus_port 6789
+  - compose: livekit expose 6789 (compose internal scrape 전용)
+  - prometheus.yml + rules: livekit job + LiveKitDown / LiveKitParticipantPacketLossHigh alert
+- **PR #84** (`feat(video): webhook egress_updated 핸들 + audit details 풍부화`)
+  - egress_updated → VIDEO_EGRESS_UPDATED. status 전이만 audit (Map dedupe).
+  - track: mimeType/width/height/simulcast / egress: startedAt/endedAt/error 풍부화
+  - admin /audit에 새 라벨 추가
+- **PR #85** (`feat(observability): clientlog 모델 + 클라 push helper + admin 검색 페이지`)
+  - 신규 ClientLog 모델 + migration. POST /api/v1/client-log (인증 + 30/분 rate limit).
+  - lib/client-logger.ts (5초 dedupe + email/phone redact + SSR 가드).
+  - VideoRoom: Disconnected / MediaDevicesError / ConnectionQualityChanged.
+  - useSocket: 'io client disconnect' 외 disconnect 사유.
+  - admin /client-log 페이지 + 사이드바 메뉴 (Bug 아이콘).
+- **PR #86** (`chore(infra): audit_logs / client_logs 90일 retention cron`)
+  - infra/scripts/cleanup-old-logs.sh — batch DELETE (BATCH_SIZE=10000, MAX_BATCHES=1000).
+  - RUNBOOK_RETENTION.md — crontab 30 3 * * *.
+- **PR #87 (hotfix)** (`fix(infra): livekit job을 실제 마운트되는 prometheus.yml에 추가`)
+  - PR #83이 `infra/prometheus/prometheus.yml` 수정했으나 운영 compose는 `infra/docker/prometheus.yml` 마운트 — scrape 미적용 발견. 동일 job을 올바른 파일에 추가.
+
+### 운영 배포·검증
+- NO_CACHE=1 ./infra/deploy.sh 152.70.246.166 — 8/8 단계 통과, health PASS, 이전 이미지 rollback 태그 + DB 스냅샷 196K 보존.
+- Prisma migrate: client_logs 테이블 생성 확인.
+- Hotfix 후 prom 컨테이너에 SIGHUP → `/prometheus/api/v1/targets`에서 `livekit up` 확인.
+- LiveKit metric endpoint 응답 확인 (`go_gc_*` etc).
+- cleanup-old-logs.sh dry run 정상 (90일 이전 row 0건이라 실제 삭제 없음).
+- crontab 등록: `30 3 * * * /opt/campfire/infra/scripts/cleanup-old-logs.sh >> /var/log/campfire-cleanup.log 2>&1`.
+
+### Notes
+- Spec/Plan: `docs/superpowers/specs/2026-05-06-video-logging-enhancement-design.md`, `docs/superpowers/plans/2026-05-06-client-log.md`.
+- `infra/prometheus/prometheus.yml`은 사용되지 않는 사본. 후속 PR에서 정리 또는 README 안내 추가 권장.
+- cleanup 스크립트의 RETURNING wc -l 카운트가 0건일 때 1로 표시되는 minor bug — 실제 삭제는 정확. 후속 정리.
+- in-memory rate limit / egress status Map은 단일 web 인스턴스 가정. 멀티 인스턴스 시 redis 권장.
+
+---
+
 ## 2026-05-06 (Session 16-19 — 전반 코드베이스 점검 + 후속 작업 4건 PR #79~#82)
 
 ### Completed (단일 사이클 4개 PR + 1회 운영 배포)
