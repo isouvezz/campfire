@@ -29,6 +29,47 @@
 
 ---
 
+## 2026-05-06 (Session 16-22 — 시스템 설정 1차 wire-up 5 PR + 미연결 라벨링)
+
+### Completed (단일 사이클 5개 PR)
+
+사용자 점검 트리거: 어드민 시스템 설정 페이지의 키들이 빈 값으로 표시됨. 점검 결과 — 11개 키 중 실제로 코드에서 읽혀쓰는 건 `livekit.maxParticipants`/`livekit.nodes` 2개뿐. 나머지는 UI 스캐폴드만 있고 default seed 없음.
+
+브레인스토밍 → spec → plan(`docs/superpowers/plans/2026-05-06-settings-wireup-tier1.md`) → subagent-driven 풀사이클. POC 단계 적합한 1차 5개만 wire-up + 나머지 5개는 "(미연결)" 배지 라벨링. 이메일 인프라(`notification.emailEnabled`)는 별도 spec 필요해 보류.
+
+- **PR #92** (foundation) — `apps/{web,admin}/src/lib/system-settings.ts` 30s TTL in-process cache helper. type-aware getter 5종 (`getMaxUploadSizeBytes`, `getAllowedMimeTypes`, `getMaxMessageLength`, `isRecordingEnabled`, `getMaxLoginAttempts`). admin PATCH에서 invalidate 호출. prisma seed에 default 6 row upsert (`update: {}`로 운영 DB 보존). 어드민 settings 페이지에 미연결 5개 키 amber 배지 + 헤더 안내문.
+- **PR #93** — `site.maxUploadSize` + `site.allowedFileTypes` 적용 (web upload + chat messages 첨부 cap). admin broadcast 첨부 cap는 PR #91 머지 후 follow-up 예정 (3줄 변경). 동적 에러 메시지 (`파일 크기가 NMB를 초과합니다`).
+- **PR #94** — `site.maxMessageLength` 적용 (chat send + broadcast). zod schema의 `max(2000)`은 absolute hard cap으로 유지, settings는 `Math.min(value, 2000)`으로 그 이하만 가능.
+- **PR #95** — `recording.enabled` 가드 (POST만). DELETE는 의도적 미가드 — 운영 중 비활성화 시에도 진행 중 녹화 종료는 가능해야 안전. 권한 체크가 enabled 체크보다 먼저 (정보 누출 방지).
+- **PR #96** — `auth.maxLoginAttempts` 동적화. `MAX_ATTEMPTS = 5` 하드코딩 제거, `checkRateLimit` async 전환. WINDOW_MS는 그대로.
+
+### Side-effect 검증 (per PR)
+
+각 PR 머지 전 로컬 dev (web 3000 / admin 3002) 띄워 시나리오 검증:
+- maxUploadSize 1MB 변경 후 2MB upload reject (TTL 30s 대기 후), allowedFileTypes "jpg,png" 후 txt reject
+- maxMessageLength 50 후 60자 chat/broadcast 모두 400 reject with 동적 메시지
+- recording.enabled false 후 POST 403 RECORDING_DISABLED, true 후 가드 통과
+- maxLoginAttempts 2 후 3회째 429 RATE_LIMITED
+- 모든 시나리오 후 settings default(25/""/2000/true/5/300) 복구 확인
+
+### 발견 / 한계
+
+- **Cross-process cache staleness ≤30s**: web과 admin이 별도 Next.js 프로세스. admin PATCH가 admin 캐시는 즉시 invalidate, web 캐시는 TTL 30s 자연 만료. 운영 web 인스턴스 1대 환경에서 허용 범위. 즉시 반영 필요 시 후속에서 redis pub/sub 도입 검토.
+- **Default fallback 보호**: helper에서 ≤0/빈 값 입력 시 default 반환 → 어드민 실수로 0 입력해도 운영 사고 방지.
+- **미연결 라벨링 5개** (`recording.autoDelete`, `site.name`, `auth.sessionTimeout`, `notification.emailEnabled`, `maintenance.mode`): 저장은 가능하지만 동작 영향 없음. amber 배지 + tooltip + 페이지 헤더 안내문으로 사용자 혼란 차단.
+
+### 운영 배포 — 보류 / 사용자 결정
+
+기능적으로 default 값이 기존 하드코딩과 동일하므로 본 5 PR은 **운영 배포 자체로는 동작 변화 없음**. seed 실행으로 system_settings에 default 6 row 추가. 다음 운영 배포 시점에 일괄 반영 권장 (단독 배포 불요).
+
+### Notes
+
+- Plan 작성 시 `apps/admin/src/app/api/v1/admin/broadcast/route.ts`에 PR #91의 첨부 코드가 이미 main에 있다고 가정한 게 오판이었음. 첨부 wire-up은 PR #91 머지 후 follow-up.
+- TDD: helper에 13 unit test (mocked prisma).
+- multi-PR + subagent-driven flow 효과 재확인 — 각 PR마다 spec/quality 2-stage review가 PR #91 의존성 같은 상황을 정확히 잡아냄.
+
+---
+
 ## 2026-05-06 (Session 16-21 — 100 CCU 부하 측정 + 클라 송신 rate limit PR #88)
 
 ### Completed
