@@ -29,6 +29,24 @@
 
 ---
 
+## 2026-05-06 (Session 16-21 — 100 CCU 부하 측정 + 클라 송신 rate limit PR #88)
+
+### Completed
+- **100 CCU k6 부하 테스트** (운영 직접): p95 send 33ms / history 45ms, error 0% — 임계 500ms 대비 1/15 마진. 100명 동시 송신은 시스템 마진 충분.
+  - 첫 실행은 cookie 처리 미스로 100% error → script에서 `res.cookies` 객체를 `Cookie:` 헤더로 명시 변환 후 재실행.
+- **PR #88** (`feat(chat): 클라 측 송신 rate limit (1초 3건 / 분당 30건)`)
+  - useMessages.sendMessage 진입부 sliding window 가드.
+  - retry/reconnect 큐는 `bypassRateLimit: true`로 우회.
+  - 정상 사용자 분당 30건 cap = 일반 빈도 3-6배 마진 → 차단 가능성 거의 없음.
+  - 한계: 클라 측만 — 다중 탭/DevTools 우회 가능. 진정한 abuse 차단은 서버 rate limit (후속 별도 작업).
+
+### Notes
+- 운영 배포는 본 PR 단독으로 진행 안 함. 다음 운영 배포 시점에 일괄 반영 권장.
+- k6 임시 시나리오는 `/tmp/chat-100ccu.js` (100 CCU ramp/sustain 2m20s) — 운영 host에서 docker grafana/k6 + --network host로 실행.
+- 측정 결과 후속 우선순위 재평가: Prisma connection_limit 명시 / API replicas는 minor로 deferral. 클라 list virtualization은 모바일 별도 측정 필요.
+
+---
+
 ## 2026-05-06 (Session 16-20 — 화상 로깅 보강 4 PR (#83~#86) + hotfix #87 + 운영 배포)
 
 ### Completed (단일 사이클 4 PR + hotfix + 1회 운영 배포 + cron 등록)
