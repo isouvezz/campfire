@@ -29,6 +29,55 @@
 
 ---
 
+## 2026-05-06 (Session 16-25 — 화상 강의 자동 녹화 + 컷오프 + 재배포 (PR #103~#105))
+
+### 컨텍스트
+사용자 요청 — LiveKit 화상 강의 자동 녹화 + S3 저장 도입. STT는 외부 시스템에서 별도 처리하므로 본 작업에서 제외. 직전까지 수동 버튼식 녹화만 있었고 강사 망각·우발 정지·메타데이터 정합 부재가 문제.
+
+사용자 결정:
+1. 화상 탭(class-{classId}) 룸만 자동 녹화 — VOICE 채널·DM 미녹화
+2. 강사 수동 시작/정지 UI 제거, admin 응급 정지만 허용
+3. 동시 10~20개 강의 — 인프라 분리 필요(ADR-007 별건)
+4. 응급정지 엔드포인트 admin 전용으로 보존
+5. 기존 S3 객체 컷오프 후 새 강의부터 DB 기록
+
+### Completed
+- **PR #103 docs(spec/plan/adr)** — spec/plan 2종 + ADR-007 egress scaling 신규. ADR은 Phase 0(현재 단일 호스트, 동시 1~2건) → Phase 1(egress 1대 분리) → Phase 2(N대 scaling) 단계적 계획.
+- **PR #104 PR α — Recording 모델 + webhook 정합 + admin DB 전환 + cutoff 스크립트**:
+  - prisma `Recording` 모델 + RecordingStatus(STARTING/ACTIVE/ENDING/COMPLETED/FAILED/ABORTED) + RecordingTrigger(AUTO/ADMIN_EMERGENCY) enum, Class 관계
+  - webhook handler 보강: egress_started → upsert(STARTING), egress_updated → updateMany(ABORTED 보호), egress_ended → upsert with fileKey/duration/finalStatus(이미 ABORTED면 보존)
+  - admin /recordings GET: S3 ListObjects → DB query (Class join, 상태 배지, cursor 페이징). DELETE: id 기반, S3 객체 + DB row 동시 제거. download: id 기반 fileKey 조회 후 presigned URL
+  - infra/scripts/cutoff-recordings.sh — DRY=1 미리보기 기본
+  - webhook unit test 6 케이스
+- **PR #105 PR β — 자동 트리거 + 강사 UI 제거 + admin 응급 정지**:
+  - token route: roomName 'class-{classId}'에 한해 RoomServiceClient.createRoom + RoomCompositeEgressRequest auto-egress 옵션. recording.enabled=false면 미설정. listRooms로 idempotent 처리.
+  - VideoRoom: 강사 녹화 버튼 + isRecording/egressId 상태 + toggleRecording 함수 + Circle/Square 아이콘 모두 제거
+  - /api/v1/recording POST 제거. DELETE는 admin 전용으로 격하 + ABORTED marker + audit RECORDING_EMERGENCY_STOP
+  - admin /[id]/abort 라우트(POST) — web DELETE를 cookie forward로 프록시
+  - admin /recordings 페이지: 진행 중 행 응급 정지 버튼(OctagonAlert) + ConfirmDialog
+- **운영 재배포** — `NO_CACHE=1 ./infra/deploy.sh 152.70.246.166` 성공. prisma migrate 1건 적용(20260506160000_add_recording), web/admin/api 재기동(Up 1m), health-check 전부 통과.
+- **운영 컷오프 1회 실행** — `DRY=0 bash /opt/campfire/infra/scripts/cutoff-recordings.sh` 운영 측에서 실행. recordings/ prefix 객체 2건(json 메타 1 + 기존 mp4 1) 삭제, 0 실패. recordings 테이블 0 row로 새 시작.
+
+### 검증
+- typecheck/lint/build 모두 통과 (단계별)
+- webhook unit test 6 케이스 (started/non-class skip/updated/ended COMPLETE/ended after abort/ended FAILED) 모두 통과
+- 운영 측 source grep — ensureRecordingRoom·RoomCompositeEgressRequest 5건 / RECORDING_EMERGENCY_STOP 1건 / OctagonAlert·abortTarget 7건 / POST 핸들러 0건(제거 확인)
+- 운영 deploy 자동 health-check 통과, uploads 5건 보존, system_settings 10 row 유지
+
+### 한계 / Follow-up
+- **ADR-007 Phase 1(egress 호스트 분리) 인프라 미적용** — 현 단일 호스트는 동시 1~2건만 안정. 사용자가 본격 운영 전 Phase 1을 별 작업으로 진행해야 함. 그 전까지는 동시 강의 1~2건 정책 안내 필요.
+- 응급정지 후 같은 강의 재시작은 새 룸 이름이 필요 — 현재 spec에서는 "끝"으로 간주. 재시작 정책은 후속 spec.
+- recording.autoDelete cron wire-up은 PR γ로 별도. 본 세션에는 미진행.
+- broadcast frontend의 ALLOWED_FILE_ACCEPT 하드코딩은 여전히 미해결(PR #100 후속).
+- 운영 인터랙티브 자동 녹화 검증은 사용자 본인 강의 진행 시점에 직접 확인 권장 (memory feedback_prod_ui_verification_scope).
+
+### Notes
+- 새 환경에 cutoff 시점에 OCI bucket의 recordings/ prefix가 이미 거의 비어있던 점(2건만)이 다행. 이전 운영 녹화 이력이 미미한 단계라 컷오프 영향 적음.
+- token route의 `ensureRecordingRoom`은 listRooms로 race-safe하지만, 룸이 empty_timeout으로 정리된 직후 동시 토큰 요청 시 createRoom 두 번 시도될 수 있음 — AlreadyExists catch로 처리.
+- PR β의 위험: 첫 publisher join 시점 trigger라 빈 룸에는 녹화 안 됨(의도). 단, 강의 시작 후 30초 이내 강사·학생 모두 leave하면 녹화는 짧은 분량으로 종료됨.
+
+---
+
 ## 2026-05-06 (Session 16-24 — 사용자 의문 2건 해결 + 재배포 (PR #90, #91, #100))
 
 ### 컨텍스트
