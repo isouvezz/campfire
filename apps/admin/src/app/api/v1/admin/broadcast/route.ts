@@ -10,20 +10,33 @@ import { getMaxMessageLength } from '@/lib/system-settings';
  * 일괄 공지 — 선택된 클래스의 ANNOUNCEMENT 채널에 메시지를 한 번에 게시.
  *
  * 계약 (admin/broadcast/page.tsx와 일치):
- *   { message: string, classIds: string[] }
+ *   { message: string, classIds: string[], attachments?: Attachment[] }
  *
  * 정책: ANNOUNCEMENT 타입 채널만 대상. 클래스마다 일반 토픽 채널 구성이
  * 다르므로 TEXT 전체에 broadcast하면 노이즈 — 공지는 항상 ANNOUNCEMENT.
+ *
+ * 첨부 정책: 동일 첨부 URL을 N개 채널의 message에 참조 (각 message에
+ * attachment row 별개 생성 — message 1:N attachment 모델 유지).
  */
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+
+interface AttachmentInput {
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  url: string;
+}
+
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
   }
 
-  const body = await req.json() as { message?: string; classIds?: string[] };
+  const body = await req.json() as { message?: string; classIds?: string[]; attachments?: AttachmentInput[] };
   const message = body.message?.trim();
   const classIds = body.classIds ?? [];
+  const rawAttachments = body.attachments;
 
   if (!message || message.length === 0) {
     return NextResponse.json(
@@ -47,6 +60,17 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     );
   }
 
+  // 첨부 검증 — URL 형식, 파일명 길이, 파일 크기 cap. 채팅 messages POST와 동일 패턴.
+  const attachmentData = (rawAttachments ?? []).map((a) => {
+    try { new URL(a.url); } catch { return null; }
+    return {
+      fileName: String(a.fileName ?? '').slice(0, 255),
+      fileSize: Math.min(Number(a.fileSize) || 0, MAX_FILE_SIZE),
+      mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
+      url: a.url,
+    };
+  }).filter((a): a is NonNullable<typeof a> => a !== null);
+
   // 선택된 클래스의 ANNOUNCEMENT 채널을 한 번에 조회
   const channels = await prisma.channel.findMany({
     where: {
@@ -69,7 +93,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     select: { id: true, name: true, avatarUrl: true },
   });
 
-  // 트랜잭션으로 일괄 메시지 생성
+  // 트랜잭션으로 일괄 메시지 생성 (첨부 nested create 포함)
   const messages = await prisma.$transaction(
     channels.map((c) =>
       prisma.message.create({
@@ -77,8 +101,23 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
           channelId: c.id,
           userId: session.user.id,
           content: message,
+          ...(attachmentData.length > 0 ? {
+            attachments: {
+              create: attachmentData.map((a) => ({
+                fileName: a.fileName,
+                fileSize: a.fileSize,
+                mimeType: a.mimeType,
+                url: a.url,
+              })),
+            },
+          } : {}),
         },
-        select: { id: true, channelId: true, createdAt: true },
+        select: {
+          id: true,
+          channelId: true,
+          createdAt: true,
+          attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+        },
       }),
     ),
   );
@@ -99,6 +138,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
         userRole: 'ADMIN',
         content: message,
         createdAt: m.createdAt.toISOString(),
+        attachments: m.attachments,
       });
     }
   } catch (err) {
@@ -113,6 +153,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       classIds,
       channelCount: channels.length,
       messageCount: messages.length,
+      attachmentCount: attachmentData.length,
       contentPreview: message.slice(0, 100),
     },
   });

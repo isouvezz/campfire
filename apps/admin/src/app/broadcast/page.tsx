@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { RichTextEditor } from '@/components/RichTextEditor';
-import { Send, CheckSquare, Square } from 'lucide-react';
+import { Send, CheckSquare, Square, Paperclip, X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
 interface ClassOption {
@@ -13,13 +13,31 @@ interface ClassOption {
   name: string;
 }
 
+interface PendingFile {
+  file: File;
+  uploading: boolean;
+  progress?: number;
+  error?: string;
+  result?: { fileName: string; fileSize: number; mimeType: string; url: string };
+}
+
+const ALLOWED_FILE_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
 export default function BroadcastPage() {
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [selectedClassIds, setSelectedClassIds] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
+  const [files, setFiles] = useState<PendingFile[]>([]);
   const [showConfirm, setShowConfirm] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadClasses = useCallback(async () => {
     try {
@@ -50,16 +68,84 @@ export default function BroadcastPage() {
 
   const { toast } = useToast();
 
+  // 파일 업로드 — web의 /api/v1/upload endpoint (nginx 같은 도메인이라 NextAuth cookie 호환)
+  function uploadFile(file: File, onProgress: (pct: number) => void): Promise<PendingFile['result']> {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/v1/upload');
+      let lastReported = -1;
+      xhr.upload.addEventListener('progress', (e) => {
+        if (!e.lengthComputable) return;
+        const pct = Math.round((e.loaded / e.total) * 100);
+        if (pct === lastReported) return;
+        lastReported = pct;
+        onProgress(pct);
+      });
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const json = JSON.parse(xhr.responseText) as { data: PendingFile['result'] };
+            resolve(json.data);
+          } catch {
+            reject(new Error('업로드 응답 파싱 실패'));
+          }
+        } else {
+          let msg = '업로드에 실패했습니다';
+          try {
+            const err = JSON.parse(xhr.responseText) as { error?: { message?: string } };
+            if (err.error?.message) msg = err.error.message;
+          } catch { /* keep default */ }
+          reject(new Error(msg));
+        }
+      };
+      xhr.onerror = () => reject(new Error('네트워크 오류'));
+      xhr.send(formData);
+    });
+  }
+
+  function processFiles(fileList: File[]) {
+    if (fileList.length === 0) return;
+    const newFiles: PendingFile[] = fileList.map((f) => ({ file: f, uploading: true, progress: 0 }));
+    setFiles((prev) => [...prev, ...newFiles]);
+    newFiles.forEach(async (pf) => {
+      try {
+        const result = await uploadFile(pf.file, (pct) => {
+          setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, progress: pct } : f));
+        });
+        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, progress: 100, result: result ?? undefined } : f));
+      } catch (e) {
+        setFiles((prev) => prev.map((f) => f.file === pf.file ? { ...f, uploading: false, error: (e instanceof Error ? e.message : '업로드 실패') } : f));
+      }
+    });
+  }
+
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = e.target.files;
+    if (!selected) return;
+    processFiles(Array.from(selected));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
+  function removeFile(file: File) {
+    setFiles((prev) => prev.filter((f) => f.file !== file));
+  }
+
   const handleSend = async () => {
     setSending(true);
     setSent(false);
     try {
+      const successfulAttachments = files
+        .filter((f) => !f.uploading && !f.error && f.result)
+        .map((f) => f.result!);
       const res = await fetch('/admin/api/v1/admin/broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: message.trim(),
           classIds: Array.from(selectedClassIds),
+          ...(successfulAttachments.length > 0 ? { attachments: successfulAttachments } : {}),
         }),
       });
       if (res.ok) {
@@ -67,6 +153,7 @@ export default function BroadcastPage() {
         toast('공지가 전송되었습니다', 'success');
         setMessage('');
         setSelectedClassIds(new Set());
+        setFiles([]);
       } else {
         toast('전송 실패', 'error');
       }
@@ -76,7 +163,9 @@ export default function BroadcastPage() {
     setTimeout(() => setSent(false), 5000);
   };
 
-  const canSend = message.trim().length > 0 && selectedClassIds.size > 0;
+  const isUploading = files.some((f) => f.uploading);
+  const hasFileError = files.some((f) => f.error);
+  const canSend = message.trim().length > 0 && selectedClassIds.size > 0 && !isUploading && !hasFileError;
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
@@ -99,6 +188,53 @@ export default function BroadcastPage() {
               disabled={sending}
             />
             <p className="mt-1 text-xs text-zinc-600">{message.length} / 2000 · 채팅창과 동일한 마크다운으로 렌더됩니다</p>
+          </div>
+
+          {/* Attachments */}
+          <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <label className="text-sm font-medium text-white">첨부 파일 ({files.length})</label>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={sending}
+                className="flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300 disabled:opacity-40"
+              >
+                <Paperclip size={12} /> 추가
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ALLOWED_FILE_ACCEPT}
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+            </div>
+            {files.length === 0 && <p className="text-xs text-zinc-600">이미지·PDF·문서 등 50MB 이하</p>}
+            <div className="space-y-1.5">
+              {files.map((f) => (
+                <div
+                  key={`${f.file.name}-${f.file.lastModified}`}
+                  className="flex items-center gap-2.5 rounded-lg border border-zinc-700 bg-zinc-900/40 px-3 py-2"
+                >
+                  <span className="flex-1 truncate text-xs text-zinc-300">{f.file.name}</span>
+                  <span className="text-[10px] text-zinc-500">{formatFileSize(f.file.size)}</span>
+                  {f.uploading && (
+                    <span className="text-[10px] text-orange-400">{f.progress ?? 0}%</span>
+                  )}
+                  {f.error && <span className="text-[10px] text-red-400">{f.error}</span>}
+                  {!f.uploading && !f.error && <span className="text-[10px] text-green-400">✓</span>}
+                  <button
+                    onClick={() => removeFile(f.file)}
+                    disabled={sending}
+                    className="rounded p-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 disabled:opacity-40"
+                    aria-label="제거"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Class Selection */}
