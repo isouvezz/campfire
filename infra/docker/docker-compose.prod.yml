@@ -59,6 +59,9 @@ services:
       - "7880:7880"
       - "7881:7881"
       - "7882:7882/udp"
+    expose:
+      # Prometheus internal scrape 전용 — 외부 노출 X (compose internal network)
+      - "6789"
     environment:
       # base의 LIVEKIT_KEYS='devkey: secret' override — 실제 운영 키로 교체.
       # LIVEKIT_KEYS는 LiveKit이 yml의 keys 섹션을 자동 override한다.

@@ -2,6 +2,7 @@
 # placeholder들은 deploy.sh가 .env의 실제 값으로 sed 치환한다 (매 배포마다 idempotent).
 
 port: 7880
+prometheus_port: 6789
 rtc:
   tcp_port: 7881
   port_range_start: 7882

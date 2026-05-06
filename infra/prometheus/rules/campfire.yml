@@ -70,3 +70,28 @@ groups:
         annotations:
           summary: "30분간 화상 참가자 0명"
           description: "라이브 수업 시간대인데도 0이면 LiveKit 연결 문제 가능."
+
+      # --- LiveKit 자체 down ---
+      - alert: LiveKitDown
+        expr: up{job="livekit"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: livekit
+        annotations:
+          summary: "LiveKit prometheus_port 응답 없음"
+          description: "1분 이상 LiveKit metric 수집 실패. 컨테이너 다운/포트 차단 추정."
+
+      # --- LiveKit 연결 품질 저하 ---
+      # livekit_room_participants_current 등 실제 metric 명은 LiveKit 버전 별 상이.
+      # 운영에서 metric 노출 후 정확한 명으로 임계 튜닝 (참고: livekit_node_*, livekit_room_*).
+      - alert: LiveKitParticipantPacketLossHigh
+        expr: |
+          rate(livekit_node_packet_loss_total[5m]) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+          component: livekit
+        annotations:
+          summary: "LiveKit 노드 packet loss > 5% (10m)"
+          description: "네트워크 품질 저하. 사용자 화상 끊김·품질 저하 징후."
