@@ -52,3 +52,7 @@ infra/docker/.env.production
 # SSL certs
 infra/nginx/ssl/selfsigned.*
 *.png
+
+# user uploads (runtime data, not source)
+apps/web/public/uploads/*
+!apps/web/public/uploads/.gitkeep

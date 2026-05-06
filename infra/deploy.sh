@@ -51,6 +51,7 @@ rsync -azP --delete \
   --exclude='.playwright-mcp' \
   --exclude='backups/' \
   --exclude='infra/nginx/ssl/' \
+  --exclude='apps/web/public/uploads/' \
   "$PROJECT_ROOT/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
 echo "  ✓ 전송 완료"
 
