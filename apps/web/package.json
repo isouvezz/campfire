@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",
     "test": "vitest run",
-    "test:unit": "vitest run src/lib"
+    "test:unit": "vitest run src/lib src/app/api"
   },
   "dependencies": {
     "@auth/core": "^0.34.3",

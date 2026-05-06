@@ -42,6 +42,20 @@ enum NotificationType {
   THREAD_REPLY
 }
 
+enum RecordingStatus {
+  STARTING
+  ACTIVE
+  ENDING
+  COMPLETED
+  FAILED
+  ABORTED
+}
+
+enum RecordingTrigger {
+  AUTO
+  ADMIN_EMERGENCY
+}
+
 // ─── Models ──────────────────────────────────────────
 
 model User {
@@ -85,8 +99,34 @@ model Class {
   enrollments Enrollment[]
   channels    Channel[]
   attendance  Attendance[]
+  recordings  Recording[]
 
   @@map("classes")
+}
+
+// 화상 강의 자동 녹화 — egressId 단위로 1 row, webhook이 status 전이 기록.
+// roomName은 'class-{classId}' 규칙. fileKey는 egress_ended 시점에 채워짐.
+model Recording {
+  id          String           @id @default(uuid())
+  egressId    String           @unique @map("egress_id")
+  classId     String           @map("class_id")
+  roomName    String           @map("room_name")
+  startedAt   DateTime         @map("started_at")
+  endedAt     DateTime?        @map("ended_at")
+  durationMs  Int?             @map("duration_ms")
+  fileKey     String?          @map("file_key")
+  fileSize    BigInt?          @map("file_size")
+  status      RecordingStatus  @default(STARTING)
+  errorReason String?          @map("error_reason")
+  triggeredBy RecordingTrigger @default(AUTO) @map("triggered_by")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  class       Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([classId, startedAt(sort: Desc)])
+  @@index([status])
+  @@map("recordings")
 }
 
 model SystemSetting {

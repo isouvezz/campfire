@@ -24,6 +24,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { WebhookReceiver, type WebhookEvent } from 'livekit-server-sdk';
 import { logAudit } from '@/lib/audit';
 import { env } from '@/lib/env';
+import { prisma } from '@/lib/prisma';
+import { RecordingStatus } from '@prisma/client';
 
 // 모듈 lazy init — 미설정 환경(테스트·도커 미배포)에서 import 시 throw 방지.
 let cachedReceiver: WebhookReceiver | null = null;
@@ -107,7 +109,114 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     console.error('[livekit-webhook] audit log failed', err);
   }
 
+  // Recording DB 정합 — egress 이벤트만 처리. AuditLog과 별개의 비동기 시도.
+  if (event.event === 'egress_started' || event.event === 'egress_updated' || event.event === 'egress_ended') {
+    try {
+      await syncRecording(event);
+    } catch (err) {
+      console.error('[livekit-webhook] recording sync failed', err);
+    }
+  }
+
   return NextResponse.json({ data: { ok: true } });
+}
+
+// egress webhook → Recording 테이블 정합. egressId 단위로 upsert.
+// roomName 형식 'class-{classId}'에서 classId 추출. 다른 형식이면 skip
+// (auto-egress는 token route에서 'class-{classId}' 룸에만 설정하므로 유효한 케이스).
+async function syncRecording(event: WebhookEvent): Promise<void> {
+  const info = event.egressInfo;
+  if (!info?.egressId) return;
+  const roomName = info.roomName ?? '';
+  const classMatch = roomName.match(/^class-(.+)$/);
+  if (!classMatch?.[1]) return; // 화상 강의 룸이 아님
+  const classId = classMatch[1];
+
+  const liveKitStatus = info.status?.toString();
+  const startedAtMs = info.startedAt ? Number(info.startedAt) / 1_000_000 : Date.now();
+  const startedAt = new Date(startedAtMs);
+
+  if (event.event === 'egress_started') {
+    await prisma.recording.upsert({
+      where: { egressId: info.egressId },
+      create: {
+        egressId: info.egressId,
+        classId,
+        roomName,
+        startedAt,
+        status: RecordingStatus.STARTING,
+      },
+      update: {}, // 중복 emit 무시
+    });
+    return;
+  }
+
+  if (event.event === 'egress_updated') {
+    const next = mapStatus(liveKitStatus);
+    if (!next) return;
+    // status가 후퇴(예: ACTIVE → STARTING)하지 않도록 SQL upsert에서 비교는 단순 update.
+    // ABORTED는 admin 응급정지 라우트에서 직접 marker 남기므로 update 시 덮어쓰지 않는다.
+    await prisma.recording.updateMany({
+      where: {
+        egressId: info.egressId,
+        NOT: { status: RecordingStatus.ABORTED },
+      },
+      data: { status: next },
+    });
+    return;
+  }
+
+  if (event.event === 'egress_ended') {
+    const fileResult = info.fileResults?.[0];
+    const endedAtMs = info.endedAt ? Number(info.endedAt) / 1_000_000 : Date.now();
+    const endedAt = new Date(endedAtMs);
+    const durationMs = endedAt.getTime() - startedAt.getTime();
+    // ABORTED marker가 이미 있으면 status는 보존, 메타데이터만 채움
+    const existing = await prisma.recording.findUnique({
+      where: { egressId: info.egressId },
+      select: { status: true },
+    });
+    const finalStatus = existing?.status === RecordingStatus.ABORTED
+      ? RecordingStatus.ABORTED
+      : (liveKitStatus === 'EGRESS_COMPLETE' ? RecordingStatus.COMPLETED : RecordingStatus.FAILED);
+
+    await prisma.recording.upsert({
+      where: { egressId: info.egressId },
+      create: {
+        egressId: info.egressId,
+        classId,
+        roomName,
+        startedAt,
+        endedAt,
+        durationMs: durationMs > 0 ? durationMs : null,
+        fileKey: fileResult?.filename ?? null,
+        fileSize: fileResult?.size ? BigInt(fileResult.size.toString()) : null,
+        status: finalStatus,
+        errorReason: info.error || null,
+      },
+      update: {
+        endedAt,
+        durationMs: durationMs > 0 ? durationMs : null,
+        fileKey: fileResult?.filename ?? null,
+        fileSize: fileResult?.size ? BigInt(fileResult.size.toString()) : null,
+        status: finalStatus,
+        errorReason: info.error || null,
+      },
+    });
+    return;
+  }
+}
+
+function mapStatus(liveKitStatus: string | undefined): RecordingStatus | null {
+  switch (liveKitStatus) {
+    case 'EGRESS_STARTING':  return RecordingStatus.STARTING;
+    case 'EGRESS_ACTIVE':    return RecordingStatus.ACTIVE;
+    case 'EGRESS_ENDING':    return RecordingStatus.ENDING;
+    case 'EGRESS_COMPLETE':  return RecordingStatus.COMPLETED;
+    case 'EGRESS_FAILED':    return RecordingStatus.FAILED;
+    case 'EGRESS_ABORTED':   return RecordingStatus.ABORTED;
+    default:                 return null;
+  }
 }
 
 function mapAction(event: string): string | null {

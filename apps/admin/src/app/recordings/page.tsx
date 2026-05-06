@@ -1,18 +1,29 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { Video, Download, Trash2, Play, X, FileVideo, FileText } from 'lucide-react';
+import { Video, Download, Trash2, Play, X, FileVideo } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
+type RecordingStatus = 'STARTING' | 'ACTIVE' | 'ENDING' | 'COMPLETED' | 'FAILED' | 'ABORTED';
+
 interface Recording {
-  key: string;
-  size: number;
-  lastModified: string;
-  duration?: number;
+  id: string;
+  egressId: string;
+  classId: string;
+  className: string;
+  roomName: string;
+  startedAt: string;
+  endedAt: string | null;
+  durationMs: number | null;
+  fileKey: string | null;
+  fileSize: string | null;
+  status: RecordingStatus;
+  errorReason: string | null;
+  triggeredBy: 'AUTO' | 'ADMIN_EMERGENCY';
 }
 
 interface ClassOption {
@@ -20,57 +31,44 @@ interface ClassOption {
   name: string;
 }
 
-function formatFileSize(bytes: number): string {
+const STATUS_LABEL: Record<RecordingStatus, { text: string; className: string }> = {
+  STARTING:  { text: '시작 중',   className: 'bg-zinc-700/40 text-zinc-300' },
+  ACTIVE:    { text: '녹화 중',   className: 'bg-red-900/40 text-red-300 animate-pulse' },
+  ENDING:    { text: '종료 중',   className: 'bg-zinc-700/40 text-zinc-300' },
+  COMPLETED: { text: '완료',      className: 'bg-emerald-900/40 text-emerald-300' },
+  FAILED:    { text: '실패',      className: 'bg-amber-900/40 text-amber-300' },
+  ABORTED:   { text: '응급 정지', className: 'bg-orange-900/40 text-orange-300' },
+};
+
+function formatFileSize(raw: string | null): string {
+  if (!raw) return '—';
+  const bytes = Number(raw);
+  if (!Number.isFinite(bytes)) return '—';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-function formatDuration(seconds: number): string {
+function formatDurationMs(ms: number | null): string {
+  if (!ms || ms <= 0) return '—';
+  const seconds = Math.floor(ms / 1000);
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
+  const s = seconds % 60;
   if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-function parseRecordingKey(key: string, classMap: Map<string, string>): { displayName: string; dateStr: string } {
-  const parts = key.split('/');
-  const filename = parts[parts.length - 1] ?? key;
-
-  // Try to extract classId from path
-  let className = '';
-  for (const part of parts) {
-    if (classMap.has(part)) {
-      className = classMap.get(part) ?? '';
-      break;
-    }
-  }
-
-  // Try to extract date from filename
-  let dateStr = '';
-  const dateMatch = filename.match(/(\d{4})-(\d{2})-(\d{2})T?(\d{2}):?(\d{2}):?(\d{2})?/);
-  if (dateMatch) {
-    const [, year, month, day, hour, min] = dateMatch;
-    dateStr = `${year}.${month}.${day} ${hour}:${min}`;
-  }
-
-  if (className && dateStr) {
-    return { displayName: className, dateStr };
-  }
-
-  return { displayName: filename, dateStr };
-}
-
-function getFileIcon(key: string) {
-  if (key.endsWith('.mp4') || key.endsWith('.webm') || key.endsWith('.mkv')) {
-    return <FileVideo size={16} className="text-orange-400" />;
-  }
-  if (key.endsWith('.json') || key.endsWith('.txt') || key.endsWith('.log')) {
-    return <FileText size={16} className="text-blue-400" />;
-  }
-  return <FileVideo size={16} className="text-zinc-500" />;
+function formatStartedAt(iso: string): string {
+  const d = new Date(iso);
+  const month = d.getMonth() + 1;
+  const day = d.getDate();
+  const hours = d.getHours();
+  const minutes = d.getMinutes().toString().padStart(2, '0');
+  const ampm = hours < 12 ? '오전' : '오후';
+  const displayHour = hours % 12 || 12;
+  return `${month}월 ${day}일 ${ampm} ${displayHour}:${minutes}`;
 }
 
 export default function RecordingsPage() {
@@ -84,14 +82,6 @@ export default function RecordingsPage() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const { toast } = useToast();
 
-  const classMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of classes) {
-      map.set(c.id, c.name);
-    }
-    return map;
-  }, [classes]);
-
   const loadRecordings = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -99,7 +89,7 @@ export default function RecordingsPage() {
       const res = await fetch(`/admin/api/v1/admin/recordings${params}`);
       if (res.ok) {
         const json = await res.json();
-        setRecordings(json.data?.recordings ?? json.data ?? []);
+        setRecordings(json.data?.recordings ?? []);
       }
     } catch { /* ignore */ }
     setIsLoading(false);
@@ -124,7 +114,7 @@ export default function RecordingsPage() {
       const res = await fetch('/admin/api/v1/admin/recordings', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: deleteTarget.key }),
+        body: JSON.stringify({ id: deleteTarget.id }),
       });
       if (res.ok) toast('삭제되었습니다', 'success');
       else toast('삭제 실패', 'error');
@@ -133,9 +123,9 @@ export default function RecordingsPage() {
     await loadRecordings();
   };
 
-  const getDownloadUrl = async (key: string): Promise<string | null> => {
+  const getDownloadUrl = async (id: string): Promise<string | null> => {
     try {
-      const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(key)}/download`);
+      const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(id)}/download`);
       if (res.ok) {
         const json = await res.json();
         return json.data?.url ?? null;
@@ -145,95 +135,80 @@ export default function RecordingsPage() {
   };
 
   const handleDownload = async (r: Recording) => {
-    const url = await getDownloadUrl(r.key);
+    const url = await getDownloadUrl(r.id);
     if (url) window.open(url, '_blank');
   };
 
   const handlePreview = async (r: Recording) => {
-    if (!r.key.endsWith('.mp4')) {
-      await handleDownload(r);
-      return;
-    }
+    if (r.status !== 'COMPLETED' && r.status !== 'ABORTED') return;
     setPreviewLoading(true);
-    const parsed = parseRecordingKey(r.key, classMap);
-    setPreviewName(parsed.displayName + (parsed.dateStr ? ` \xB7 ${parsed.dateStr}` : ''));
-    const url = await getDownloadUrl(r.key);
+    setPreviewName(`${r.className} · ${formatStartedAt(r.startedAt)}`);
+    const url = await getDownloadUrl(r.id);
     setPreviewUrl(url);
     setPreviewLoading(false);
   };
 
   const columns: Column<Recording>[] = [
     {
-      key: 'key', label: '파일명',
+      key: 'class', label: '강의',
       render: (r) => {
-        const parsed = parseRecordingKey(r.key, classMap);
-        const isVideo = r.key.endsWith('.mp4') || r.key.endsWith('.webm');
+        const playable = (r.status === 'COMPLETED' || r.status === 'ABORTED') && !!r.fileKey;
         return (
           <button
-            onClick={() => handlePreview(r)}
-            className="flex items-center gap-3 text-left transition-colors hover:text-orange-400"
+            onClick={() => playable && handlePreview(r)}
+            disabled={!playable}
+            className="flex items-center gap-3 text-left transition-colors disabled:cursor-default enabled:hover:text-orange-400"
           >
-            {isVideo ? (
-              <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-zinc-800 border border-zinc-700">
-                <Play size={14} className="text-orange-400" />
-              </div>
-            ) : (
-              <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-zinc-800 border border-zinc-700">
-                {getFileIcon(r.key)}
-              </div>
-            )}
+            <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-zinc-800 border border-zinc-700">
+              {playable ? <Play size={14} className="text-orange-400" /> : <FileVideo size={14} className="text-zinc-500" />}
+            </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                {getFileIcon(r.key)}
-                <span className="font-medium text-white truncate">{parsed.displayName}</span>
-              </div>
-              {parsed.dateStr && (
-                <span className="text-xs text-zinc-500">{parsed.dateStr}</span>
-              )}
+              <div className="font-medium text-white truncate">{r.className}</div>
+              <span className="text-xs text-zinc-500">{formatStartedAt(r.startedAt)}</span>
             </div>
           </button>
         );
       },
     },
     {
-      key: 'duration', label: '재생시간',
-      render: (r) => (
-        <span className="text-zinc-400 text-sm">
-          {r.duration != null ? formatDuration(r.duration) : '—'}
-        </span>
-      ),
-    },
-    { key: 'size', label: '크기', render: (r) => <span className="text-zinc-400">{formatFileSize(r.size)}</span> },
-    {
-      key: 'lastModified', label: '날짜',
+      key: 'status', label: '상태',
       render: (r) => {
-        const d = new Date(r.lastModified);
-        const month = d.getMonth() + 1;
-        const day = d.getDate();
-        const hours = d.getHours();
-        const minutes = d.getMinutes().toString().padStart(2, '0');
-        const ampm = hours < 12 ? '오전' : '오후';
-        const displayHour = hours % 12 || 12;
-        return <span className="whitespace-nowrap text-xs text-zinc-500">{month}월 {day}일 {ampm} {displayHour}:{minutes}</span>;
+        const meta = STATUS_LABEL[r.status];
+        return (
+          <span className={`rounded px-2 py-0.5 text-[11px] font-medium ${meta.className}`}>
+            {meta.text}
+            {r.triggeredBy === 'ADMIN_EMERGENCY' && r.status === 'ABORTED' && ' (관리자)'}
+          </span>
+        );
       },
     },
+    { key: 'duration', label: '재생시간', render: (r) => <span className="text-sm text-zinc-400">{formatDurationMs(r.durationMs)}</span> },
+    { key: 'size', label: '크기', render: (r) => <span className="text-zinc-400">{formatFileSize(r.fileSize)}</span> },
     {
       key: 'actions', label: '', sortable: false,
-      render: (r) => (
-        <div className="flex items-center gap-1">
-          {r.key.endsWith('.mp4') && (
-            <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="재생">
-              <Play size={14} />
+      render: (r) => {
+        const playable = (r.status === 'COMPLETED' || r.status === 'ABORTED') && !!r.fileKey;
+        return (
+          <div className="flex items-center gap-1">
+            {playable && (
+              <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="재생">
+                <Play size={14} />
+              </button>
+            )}
+            {playable && (
+              <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
+                <Download size={14} />
+              </button>
+            )}
+            {r.errorReason && (
+              <span className="text-[11px] text-amber-400" title={r.errorReason}>⚠</span>
+            )}
+            <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
+              <Trash2 size={14} />
             </button>
-          )}
-          <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
-            <Download size={14} />
-          </button>
-          <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
-            <Trash2 size={14} />
-          </button>
-        </div>
-      ),
+          </div>
+        );
+      },
     },
   ];
 
@@ -244,7 +219,7 @@ export default function RecordingsPage() {
         <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '녹화 관리' }]} />
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-white">녹화 관리</h1>
-          <p className="mt-1 text-sm text-zinc-500">녹화 파일 조회 및 관리</p>
+          <p className="mt-1 text-sm text-zinc-500">화상 강의 자동 녹화 — 응급정지는 PR β에서 추가 예정</p>
         </div>
 
         <div className="mb-4">
@@ -264,15 +239,15 @@ export default function RecordingsPage() {
           columns={columns}
           data={recordings}
           isLoading={isLoading}
-          emptyMessage="녹화 파일이 없습니다"
-          emptyDescription="선택한 클래스에 녹화 파일이 아직 없습니다"
+          emptyMessage="녹화 기록이 없습니다"
+          emptyDescription="강의가 시작되면 자동으로 기록됩니다"
           emptyIcon={Video}
         />
 
         <ConfirmDialog
           isOpen={!!deleteTarget}
           title="녹화 삭제"
-          message={`'${deleteTarget?.key.split('/').pop()}' 파일을 삭제하시겠습니까?`}
+          message={`${deleteTarget?.className} (${deleteTarget ? formatStartedAt(deleteTarget.startedAt) : ''}) 녹화를 삭제하시겠습니까? 파일과 기록 모두 제거됩니다.`}
           confirmText="삭제"
           danger
           onConfirm={handleDelete}
