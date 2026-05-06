@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { randomUUID } from 'crypto';
 import { withErrorHandler } from '@/lib/api-error';
+import { env } from '@/lib/env';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 
@@ -29,37 +30,32 @@ const MIME_TO_EXT: Record<string, string> = {
 };
 
 // OCI Object Storage 설정
-const OCI_NAMESPACE = process.env['OCI_STORAGE_NAMESPACE'] ?? '';
-const OCI_BUCKET = process.env['OCI_STORAGE_BUCKET'] ?? 'campfire-uploads';
-const OCI_REGION = process.env['OCI_STORAGE_REGION'] ?? process.env['OCI_REGION'] ?? 'ap-chuncheon-1';
-const OCI_ACCESS_KEY = process.env['OCI_STORAGE_ACCESS_KEY'] ?? '';
-const OCI_SECRET_KEY = process.env['OCI_STORAGE_SECRET_KEY'] ?? '';
-const USE_OCI_STORAGE = !!(OCI_NAMESPACE && OCI_ACCESS_KEY && OCI_SECRET_KEY);
+const USE_OCI_STORAGE = !!(env.oci.namespace && env.oci.accessKey && env.oci.secretKey);
 
 async function uploadToOci(buffer: Buffer, key: string, contentType: string): Promise<string> {
   const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
 
-  const endpoint = `https://${OCI_NAMESPACE}.compat.objectstorage.${OCI_REGION}.oraclecloud.com`;
+  const endpoint = `https://${env.oci.namespace}.compat.objectstorage.${env.oci.region}.oraclecloud.com`;
 
   const s3 = new S3Client({
     region: 'us-east-1', // OCI S3 호환은 리전 무관 — endpoint가 결정
     endpoint,
     forcePathStyle: true,
     credentials: {
-      accessKeyId: OCI_ACCESS_KEY,
-      secretAccessKey: OCI_SECRET_KEY,
+      accessKeyId: env.oci.accessKey,
+      secretAccessKey: env.oci.secretKey,
     },
   });
 
   await s3.send(new PutObjectCommand({
-    Bucket: OCI_BUCKET,
+    Bucket: env.oci.bucket,
     Key: key,
     Body: buffer,
     ContentType: contentType,
   }));
 
   // Public URL (bucket access_type = ObjectReadWithoutList)
-  return `https://objectstorage.${OCI_REGION}.oraclecloud.com/n/${OCI_NAMESPACE}/b/${OCI_BUCKET}/o/${encodeURIComponent(key)}`;
+  return `https://objectstorage.${env.oci.region}.oraclecloud.com/n/${env.oci.namespace}/b/${env.oci.bucket}/o/${encodeURIComponent(key)}`;
 }
 
 async function uploadToLocal(buffer: Buffer, storedName: string): Promise<string> {

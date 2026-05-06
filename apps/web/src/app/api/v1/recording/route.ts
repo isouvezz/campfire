@@ -3,25 +3,17 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { EgressClient, EncodedFileOutput, EncodedFileType, S3Upload } from 'livekit-server-sdk';
+import { env } from '@/lib/env';
 
-const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
-const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
-const livekitHost = process.env['LIVEKIT_HOST'] ?? 'http://livekit:7880';
-
-// OCI S3 호환 설정
-const ociNamespace = process.env['OCI_STORAGE_NAMESPACE'] ?? '';
-const ociBucket = process.env['OCI_STORAGE_BUCKET'] ?? 'campfire-uploads';
-const ociRegion = process.env['OCI_STORAGE_REGION'] ?? 'ap-seoul-1';
-const ociAccessKey = process.env['OCI_STORAGE_ACCESS_KEY'] ?? '';
-const ociSecretKey = process.env['OCI_STORAGE_SECRET_KEY'] ?? '';
-
+// recording은 OCI 기본 region 'ap-seoul-1'을 쓰지만 env.oci.region default는 'ap-chuncheon-1'.
+// 운영 .env에 OCI_STORAGE_REGION 명시되어 있으므로 default 의존 없음.
 function createS3Output(classId: string): EncodedFileOutput {
   const s3 = new S3Upload({
-    accessKey: ociAccessKey,
-    secret: ociSecretKey,
-    region: ociRegion,
-    endpoint: `https://${ociNamespace}.compat.objectstorage.${ociRegion}.oraclecloud.com`,
-    bucket: ociBucket,
+    accessKey: env.oci.accessKey,
+    secret: env.oci.secretKey,
+    region: env.oci.region,
+    endpoint: `https://${env.oci.namespace}.compat.objectstorage.${env.oci.region}.oraclecloud.com`,
+    bucket: env.oci.bucket,
     forcePathStyle: true,
   });
 
@@ -56,9 +48,15 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can record' } }, { status: 403 });
   }
 
-  if (!apiKey || !apiSecret) {
+  let apiKey: string;
+  let apiSecret: string;
+  try {
+    apiKey = env.livekit.apiKey();
+    apiSecret = env.livekit.apiSecret();
+  } catch {
     return NextResponse.json({ error: { code: 'SERVER_ERROR', message: 'LiveKit not configured' } }, { status: 500 });
   }
+  const livekitHost = env.livekit.host ?? 'http://livekit:7880';
 
   try {
     const egressClient = new EgressClient(livekitHost, apiKey, apiSecret);
@@ -111,6 +109,16 @@ export const DELETE = withErrorHandler(async (req: Request) => {
   if (!enrollment || (enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN')) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can stop recording' } }, { status: 403 });
   }
+
+  let apiKey: string;
+  let apiSecret: string;
+  try {
+    apiKey = env.livekit.apiKey();
+    apiSecret = env.livekit.apiSecret();
+  } catch {
+    return NextResponse.json({ error: { code: 'SERVER_ERROR', message: 'LiveKit not configured' } }, { status: 500 });
+  }
+  const livekitHost = env.livekit.host ?? 'http://livekit:7880';
 
   try {
     const egressClient = new EgressClient(livekitHost, apiKey, apiSecret);

@@ -1,0 +1,58 @@
+/**
+ * 중앙 환경 변수 모듈.
+ *
+ * 직접 process.env 참조를 금지하고 본 모듈을 경유한다 (CLAUDE.md 규칙).
+ * NEXT_PUBLIC_* 는 Next.js가 client 번들에 inline하므로 그대로 노출 OK.
+ * 그 외는 server-only — client 컴포넌트에서 import 시 빌드는 통과하지만 runtime에 undefined.
+ */
+function required(key: string): string {
+  const val = process.env[key];
+  if (!val) throw new Error(`Missing env: ${key}`);
+  return val;
+}
+
+function optional(key: string, fallback: string): string {
+  return process.env[key] ?? fallback;
+}
+
+function optionalNullable(key: string): string | undefined {
+  return process.env[key];
+}
+
+export const env = {
+  nodeEnv: optional('NODE_ENV', 'development'),
+  isProduction: process.env['NODE_ENV'] === 'production',
+
+  auth: {
+    /** AUTH_SECRET — JWT 서명·검증. 없으면 인증 동작 자체가 깨지므로 lazy required. */
+    secret: () => required('AUTH_SECRET'),
+    nextauthUrl: optional('NEXTAUTH_URL', ''),
+  },
+
+  livekit: {
+    apiKey: () => required('LIVEKIT_API_KEY'),
+    apiSecret: () => required('LIVEKIT_API_SECRET'),
+    /** LiveKit server-side host. 미지정 시 publicUrl transform 또는 docker-compose 기본값 사용. */
+    host: optionalNullable('LIVEKIT_HOST'),
+    /** client에 노출되는 wss URL (NEXT_PUBLIC_*) */
+    publicUrl: optionalNullable('NEXT_PUBLIC_LIVEKIT_URL'),
+  },
+
+  oci: {
+    namespace: optional('OCI_STORAGE_NAMESPACE', ''),
+    bucket: optional('OCI_STORAGE_BUCKET', 'campfire-uploads'),
+    region: optional('OCI_STORAGE_REGION', optional('OCI_REGION', 'ap-chuncheon-1')),
+    accessKey: optional('OCI_STORAGE_ACCESS_KEY', ''),
+    secretKey: optional('OCI_STORAGE_SECRET_KEY', ''),
+  },
+
+  redis: {
+    /** Docker compose 운영 + 로컬 모두 호환. compose 외부에선 .env.local로 override. */
+    url: optional('REDIS_URL', 'redis://localhost:6379'),
+  },
+
+  /** Socket.io API 서비스 endpoint (client에서 socket.io 연결용) */
+  api: {
+    publicUrl: optional('NEXT_PUBLIC_API_URL', 'http://localhost:3001'),
+  },
+} as const;

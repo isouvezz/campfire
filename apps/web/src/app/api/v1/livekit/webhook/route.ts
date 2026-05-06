@@ -22,17 +22,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { WebhookReceiver, type WebhookEvent } from 'livekit-server-sdk';
 import { logAudit } from '@/lib/audit';
+import { env } from '@/lib/env';
 
-const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
-const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
-const receiver = new WebhookReceiver(apiKey, apiSecret);
+// 모듈 lazy init — 미설정 환경(테스트·도커 미배포)에서 import 시 throw 방지.
+let cachedReceiver: WebhookReceiver | null = null;
+function getReceiver(): WebhookReceiver {
+  if (!cachedReceiver) {
+    cachedReceiver = new WebhookReceiver(env.livekit.apiKey(), env.livekit.apiSecret());
+  }
+  return cachedReceiver;
+}
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let event: WebhookEvent;
   try {
     const body = await req.text();
     const auth = req.headers.get('authorization') ?? '';
-    event = await receiver.receive(body, auth);
+    event = await getReceiver().receive(body, auth);
   } catch (err) {
     console.warn('[livekit-webhook] verify failed', err);
     return NextResponse.json(

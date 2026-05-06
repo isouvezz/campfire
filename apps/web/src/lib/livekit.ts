@@ -1,21 +1,23 @@
 import { EgressClient, RoomServiceClient } from 'livekit-server-sdk';
-
-const apiKey = process.env['LIVEKIT_API_KEY'] ?? '';
-const apiSecret = process.env['LIVEKIT_API_SECRET'] ?? '';
+import { env } from './env';
 
 /**
  * LiveKit 서버 HTTP 호스트 — RoomServiceClient/EgressClient용.
- * 우선순위: LIVEKIT_HOST → NEXT_PUBLIC_LIVEKIT_URL의 ws:/wss: → http:/https: 변환 → 'http://livekit:7880' (docker-compose 기본).
- * 이 fallback 덕분에 자체 호스팅 dev에서도 별도 환경 변수 없이 동작한다.
+ * 우선순위: LIVEKIT_HOST(env.livekit.host) → NEXT_PUBLIC_LIVEKIT_URL의 ws:/wss: → http:/https: 변환.
+ * env.livekit.host의 default 'http://livekit:7880'이 docker-compose 기본을 cover.
  */
-const livekitHost = process.env['LIVEKIT_HOST']
-  ?? process.env['NEXT_PUBLIC_LIVEKIT_URL']?.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:')
-  ?? 'http://livekit:7880';
+function resolveHost(): string {
+  if (env.livekit.host) return env.livekit.host;
+  if (env.livekit.publicUrl) {
+    return env.livekit.publicUrl.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
+  }
+  return 'http://livekit:7880';
+}
 
 export function getRoomServiceClient(): RoomServiceClient {
-  return new RoomServiceClient(livekitHost, apiKey, apiSecret);
+  return new RoomServiceClient(resolveHost(), env.livekit.apiKey(), env.livekit.apiSecret());
 }
 
 export function getEgressClient(): EgressClient {
-  return new EgressClient(livekitHost, apiKey, apiSecret);
+  return new EgressClient(resolveHost(), env.livekit.apiKey(), env.livekit.apiSecret());
 }

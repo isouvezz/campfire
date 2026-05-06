@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { auth } from '@/lib/auth';
+import { env } from '@/lib/env';
 
 export async function GET() {
   const session = await auth();
@@ -8,8 +9,10 @@ export async function GET() {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
   }
 
-  const secret = process.env['AUTH_SECRET'];
-  if (!secret) {
+  let secret: string;
+  try {
+    secret = env.auth.secret();
+  } catch {
     return NextResponse.json({ error: { code: 'SERVER_ERROR', message: 'Server misconfigured' } }, { status: 500 });
   }
 

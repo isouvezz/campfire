@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { env } from '@/lib/env';
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -25,10 +26,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
   }
 
-  const apiKey = process.env['LIVEKIT_API_KEY'];
-  const apiSecret = process.env['LIVEKIT_API_SECRET'];
-
-  if (!apiKey || !apiSecret) {
+  let apiKey: string;
+  let apiSecret: string;
+  try {
+    apiKey = env.livekit.apiKey();
+    apiSecret = env.livekit.apiSecret();
+  } catch {
     return NextResponse.json({ error: { code: 'SERVER_ERROR', message: 'LiveKit not configured' } }, { status: 500 });
   }
 
@@ -58,7 +61,7 @@ export async function POST(req: NextRequest) {
     data: {
       token,
       roomName,
-      livekitUrl: process.env['NEXT_PUBLIC_LIVEKIT_URL'] ?? (process.env['NODE_ENV'] === 'production' ? '' : 'ws://localhost:7880'),
+      livekitUrl: env.livekit.publicUrl ?? (env.isProduction ? '' : 'ws://localhost:7880'),
     },
   });
 }

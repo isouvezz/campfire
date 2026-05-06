@@ -8,12 +8,12 @@
 
 import { Emitter } from '@socket.io/redis-emitter';
 import { createClient } from 'redis';
+import { env } from './env';
 
 let cached: Promise<Emitter> | null = null;
 
 async function createEmitter(): Promise<Emitter> {
-  const url = process.env['REDIS_URL'] ?? 'redis://localhost:6379';
-  const client = createClient({ url });
+  const client = createClient({ url: env.redis.url });
 
   function resetCache(): void {
     if (cached) {

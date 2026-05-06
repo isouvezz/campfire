@@ -3,6 +3,7 @@ import { compare } from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { encode } from 'next-auth/jwt';
+import { env } from '@/lib/env';
 
 // 로그인 시도 제한 (IP 기반, 메모리)
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -53,9 +54,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
     }
 
-    const secret = process.env['AUTH_SECRET'] ?? '';
+    const secret = env.auth.secret();
 
-    const isSecure = (process.env['NEXTAUTH_URL'] ?? '').startsWith('https');
+    const isSecure = env.auth.nextauthUrl.startsWith('https');
     const cookieName = isSecure ? '__Secure-authjs.session-token' : 'authjs.session-token';
 
     const token = await encode({

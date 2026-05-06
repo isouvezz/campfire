@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { env } from '@/lib/env';
 
 interface UseSocketResult {
   socket: Socket | null;
@@ -13,7 +14,7 @@ interface UseSocketResult {
 const API_URL =
   typeof window !== 'undefined' && window.location.hostname !== 'localhost'
     ? window.location.origin
-    : (process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001');
+    : env.api.publicUrl;
 
 export function useSocket(): UseSocketResult {
   const [isConnected, setIsConnected] = useState(false);
