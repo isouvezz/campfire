@@ -18,3 +18,10 @@ scrape_configs:
       - targets: ['api:3001']
     metrics_path: '/metrics'
     scrape_interval: 15s
+
+  # LiveKit 서버 내장 prometheus exporter (livekit.yml prometheus_port: 6789)
+  - job_name: 'livekit'
+    static_configs:
+      - targets: ['livekit:6789']
+    metrics_path: '/'
+    scrape_interval: 15s
