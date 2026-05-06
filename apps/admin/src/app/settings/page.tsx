@@ -31,7 +31,7 @@ const SECTIONS: SettingSection[] = [
     title: '파일 설정',
     settings: [
       { key: 'site.maxUploadSize', label: '최대 업로드 크기 (MB)', description: '파일 업로드 시 허용되는 최대 용량을 MB 단위로 설정합니다. 비워두거나 0/음수면 기본값이 적용됩니다.', type: 'number', defaultDisplay: '25 MB' },
-      { key: 'site.allowedFileTypes', label: '허용 파일 타입', description: '업로드 가능한 파일 확장자 목록 (예: jpg,png,pdf). 비워두면 표준 파일 형식이 허용됩니다.', type: 'text', defaultDisplay: '표준 17종 (jpg, png, gif, webp, pdf, txt, csv, json, zip, gz, doc, docx, xls, xlsx, ppt, pptx)' },
+      { key: 'site.allowedFileTypes', label: '허용 파일 타입', description: '업로드 가능한 파일 확장자 목록 (예: jpg,png,pdf). 비워두면 표준 파일 형식이 허용됩니다.', type: 'text', defaultDisplay: '표준 16개 확장자 (jpg, png, gif, webp, pdf, txt, csv, json, zip, gz, doc, docx, xls, xlsx, ppt, pptx)' },
     ],
   },
   {
@@ -59,7 +59,7 @@ const SECTIONS: SettingSection[] = [
     settings: [
       { key: 'site.name', label: '사이트 이름', description: '플랫폼에 표시되는 이름입니다.', type: 'text', unwired: true },
       { key: 'auth.sessionTimeout', label: '세션 타임아웃 (분)', description: '비활동 시 자동 로그아웃되는 시간 (분 단위)입니다.', type: 'number', unwired: true },
-      { key: 'auth.maxLoginAttempts', label: '최대 로그인 시도', description: '계정 잠금 전 허용되는 로그인 시도 횟수입니다. 비워두거나 0/음수면 기본값이 적용됩니다.', type: 'number', defaultDisplay: '5회 / 5분 윈도우' },
+      { key: 'auth.maxLoginAttempts', label: '최대 로그인 시도', description: '계정 잠금 전 허용되는 로그인 시도 횟수입니다. 비워두거나 0/음수면 기본값이 적용됩니다 (1분 슬라이딩 윈도우).', type: 'number', defaultDisplay: '5회 / 1분 윈도우' },
       { key: 'notification.emailEnabled', label: '이메일 알림', description: '이메일 알림 발송 기능을 활성화합니다.', type: 'boolean', unwired: true },
       { key: 'maintenance.mode', label: '유지보수 모드', description: '활성화 시 관리자 외 접근이 차단됩니다.', type: 'boolean', unwired: true },
     ],

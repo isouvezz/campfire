@@ -25,7 +25,9 @@ export const POST = withErrorHandler(async (_req: NextRequest, ctx: RouteContext
   }
 
   // web 컨테이너의 응급 정지 라우트로 forward — admin/web 분리 환경에서도 같은 NextAuth 쿠키 사용.
-  const webHost = process.env['WEB_INTERNAL_URL'] ?? 'http://web:3000';
+  // production: docker-compose service name 'web', dev: localhost. WEB_INTERNAL_URL 명시 시 override.
+  const webHost = process.env['WEB_INTERNAL_URL']
+    ?? (process.env['NODE_ENV'] === 'production' ? 'http://web:3000' : 'http://localhost:3000');
   const cookie = _req.headers.get('cookie') ?? '';
   const res = await fetch(`${webHost}/api/v1/recording`, {
     method: 'DELETE',
