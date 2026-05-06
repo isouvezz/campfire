@@ -29,6 +29,41 @@
 
 ---
 
+## 2026-05-06 (Session 16-24 — 사용자 의문 2건 해결 + 재배포 (PR #90, #91, #100))
+
+### 컨텍스트
+직전 Session 16-23 배포 후 사용자 점검에서 두 가지 의문 제기:
+- (Q1) 일괄 공지 메뉴에 첨부 기능을 요청했는데 왜 빠져 있는지?
+- (Q2) 시스템 설정의 "최대 업로드 크기 / 허용 파일 타입"이 공란으로 노출되는 이유, 제한이 없다는 의미인지?
+
+조사 결과 — Q1은 PR #91이 OPEN 상태로 미머지(spec/구현/CI 모두 완료된 상태로 본인 머지 누락), Q2는 helper에 default fallback(25MB / 17 mime)은 있지만 admin UI가 이를 사용자에게 노출하지 않는 UX 결함. 두 건 모두 본인 누락임을 인정하고 단일 사이클로 재처리.
+
+### Completed
+- **PR #90 머지** (`fix(shared): tiptap markdown 단락/줄바꿈 직렬화 표준 준수`) — `\n` 1개 join을 `\n\n`로, hardBreak를 `'  \n'`로 교체. unit test 8 케이스 cover. 직전 세션부터 OPEN 상태였던 sibling PR.
+- **PR #91 머지** (`feat(admin): 일괄 공지에 파일 첨부 기능 추가`) — broadcast/route.ts에 attachments 처리, broadcast/page.tsx에 파일 선택 UI + XHR progress + canSend 게이트.
+- **PR #100** (`feat(admin): broadcast 첨부 cap 동적화 + settings UI 기본값 hint 노출`)
+  - **broadcast/route.ts**: 하드코딩 50MB cap 제거 → `getMaxUploadSizeBytes`/`getAllowedMimeTypes` helper 사용. silent cap 대신 400 BAD_REQUEST + 어떤 첨부가 왜 거절됐는지 명확한 메시지. /api/v1/upload와 동일 정책.
+  - **settings/page.tsx**: SettingDef에 `defaultDisplay` 필드 추가, 5개 wired 키에 기본값 명시. `isUsingDefault` helper로 system-settings.ts의 fallback 분기와 동일 조건에서만 emerald "※ 기본값 적용 중: ..." 안내 노출. NumberStepper 빈 값 시 '0' 대신 빈 표시 — hint와 일관.
+  - 로컬 dev에서 playwright + curl/fetch로 시나리오 3건 검증 (정상 첨부 201 / 26MB 400 "25MB 초과" / .exe 400 "형식 허용 안 됨") 후 머지.
+- **운영 재배포** — `NO_CACHE=1 ./infra/deploy.sh 152.70.246.166` 성공. web/admin/api 재빌드 + 재기동(Up 31s), nginx upstream DNS 갱신, prisma migrate 0 pending, health-check 전부 통과.
+
+### 검증
+- 로컬 dev (web 3000 + admin 3002): 시스템 설정 페이지 스크린샷에서 `site.allowedFileTypes` 빈 값에 emerald hint "기본값 적용 중: 표준 17종 (jpg, png, ...)" 정상 노출, 채워진 값들은 hint 미표시 확인.
+- 로컬 dev: broadcast API에 정상/26MB/.exe 시나리오 fetch 3건 모두 기대 동작.
+- 운영 배포 후 source diff 검증 — `isUsingDefault` helper 존재 / broadcast route에 새 helper 3회 참조 / 하드코딩 50MB 제거(0건). 이미지 NO_CACHE=1 재빌드라 새 소스 반영 보증.
+- 운영 uploads 5건 보존, system_settings 10 row 유지, 컨테이너 13종 모두 running, deploy 자동 health-check 통과.
+- 운영에서의 인터랙티브 UI 검증은 admin 패스워드가 로컬 시드와 다르고 PR #96 rate limit를 피하기 위해 본인이 curl 시도하지 않음 — 사용자 본인 계정으로 직접 확인 권장.
+
+### 한계 / Follow-up
+- broadcast 페이지 frontend의 `ALLOWED_FILE_ACCEPT` 상수 + "50MB 이하" 표기는 여전히 하드코딩. 서버는 동적 cap을 적용해 안전하지만 UI hint는 시각적으로 사이트 설정과 어긋날 수 있음 — 후속 PR에서 settings를 fetch해 동적 표기 검토.
+- deploy.sh seed 가드 이슈는 그대로(user count 기준). prisma db seed 항상 실행으로 변경하는 후속 별도.
+- boolean 토글이 DB 빈/잘못된 값일 때 helper default와 시각적으로 어긋날 수 있음 — 현재 prod는 `recording.enabled = "true"` 명시 시드라 미발생. 향후 toggle 컴포넌트가 isUsingDefault 시 helper default를 보여주도록 검토.
+
+### Notes
+- 본인 실수 정리: Session 16-22에서 PR #91이 main에 있다고 가정한 게 오판이었고, Session 16-23 deploy 사전 점검에서 OPEN PR 검토를 또 누락. 사용자 지적("점검 제대로해 실수 반복하지말고")에 대해 이번 세션에서는 (a) `gh pr list --state open` 사전 확인, (b) 두 OPEN PR 모두 diff 정독 후 머지, (c) 로컬 dev 3종(웹/관리자/API) 띄워 playwright + fetch 시나리오 3건 실증, (d) 배포 후 prod 소스 grep으로 새 코드 반영 확인을 모두 수행.
+
+---
+
 ## 2026-05-06 (Session 16-23 — 운영 배포 (PR #88, #89, #92~#96, #98) + deploy.sh 보강 + system_settings 핫시드)
 
 ### Completed
