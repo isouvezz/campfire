@@ -29,6 +29,33 @@
 
 ---
 
+## 2026-05-06 (Session 16-23 — 운영 배포 (PR #88, #89, #92~#96, #98) + deploy.sh 보강 + system_settings 핫시드)
+
+### Completed
+- **사전 fix PR #98** — `infra/deploy.sh`의 rsync `--delete`가 `apps/web/public/uploads/`를 제외하지 않아 운영 사용자 파일 손실 위험 발견. exclude 추가 + .gitignore에 동일 경로 ignore + `.gitkeep` 추가. dry-run으로 deletions 0건 확인 후 머지.
+- **운영 배포 — `NO_CACHE=1 ./infra/deploy.sh 152.70.246.166`**
+  - 미배포 누적분: PR #88(클라 rate limit) / #89(broadcast 공지전용) / #92~#96(시스템 설정 wire-up 5건) / #98(deploy.sh 보강).
+  - rsync 정상, image 3종(web/api/admin) 재빌드, prisma migrate deploy 0 pending.
+  - web/api/admin 컨테이너 재기동(33s), nginx upstream DNS 갱신, health-check critical/API/web/DB 모두 통과.
+  - 운영 측 uploads 5건 그대로 보존 확인.
+- **system_settings 핫시드** — deploy.sh 7단계 seed 가드(`USER_COUNT=0`)로 prisma seed가 skip됨. 누락 키 4건(`site.maxMessageLength`, `recording.enabled`, `auth.maxLoginAttempts`, `livekit.maxParticipants`)을 SQL `INSERT ... ON CONFLICT DO NOTHING`으로 직접 upsert. 기존 키 6건은 보존(`site.maxUploadSize`/`site.allowedFileTypes`는 빈 값이지만 helper의 default fallback으로 기존 cap=25MB/제한없음과 동일 동작).
+
+### 검증
+- 외부 HTTPS: web `/` 307(login redirect), `/admin` 200, deploy 내부 health-check `/health` 200·DB ready.
+- DB: system_settings 10 row(legacy 4 + 신규 6) 정상.
+- 컨테이너 상태: web/admin/api `Up <1m`, 인프라 13종 모두 running.
+
+### 한계 / Follow-up
+- deploy.sh 7단계 seed 가드는 user count 기준이라 system_settings·신규 시드는 영구히 skip됨. 후속에서 `prisma db seed` 항상 시도(혹은 `--force`)로 변경 검토.
+- `site.maxUploadSize`/`site.allowedFileTypes` 빈 값 유지 — 어드민이 명시 값을 원하면 UI에서 직접 저장. helper fallback으로 기능 동작은 정상.
+- PR #91 머지 후 admin broadcast 첨부 cap follow-up은 여전히 미적용.
+
+### Notes
+- 메모리 `reference_prod_deploy_pitfalls.md`의 함정 (Docker --no-cache 필수, rsync 누락) 두 가지 모두 본 세션에서 적중. NO_CACHE=1 사용·deploy.sh exclude 보강으로 둘 다 처리.
+- 본 배포 코드 변경분은 default 값이 기존 하드코딩과 동일해 사용자 경험상 변화 없음(시스템 설정 wire-up은 admin이 값을 변경할 때 비로소 동작 변화).
+
+---
+
 ## 2026-05-06 (Session 16-22 — 시스템 설정 1차 wire-up 5 PR + 미연결 라벨링)
 
 ### Completed (단일 사이클 5개 PR)
