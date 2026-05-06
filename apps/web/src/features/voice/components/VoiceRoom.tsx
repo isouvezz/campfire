@@ -8,11 +8,10 @@ import {
   useTracks,
   useParticipants,
   useLocalParticipant,
-  useRoomContext,
 } from '@livekit/components-react';
 import { Track, ParticipantEvent } from 'livekit-client';
 import type { LocalAudioTrack } from 'livekit-client';
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Circle, Square, ChevronDown, Settings } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, ChevronDown, Settings } from 'lucide-react';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { applyNoiseSuppression, getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
@@ -139,19 +138,15 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
   );
 }
 
-/** 커스텀 컨트롤바 */
-function CustomControlBar({ showRecording, classId }: { showRecording?: boolean; classId?: string }) {
+/** 커스텀 컨트롤바 — 강사 수동 녹화 UI는 정책상 제거(spec 2026-05-06-auto-recording).
+ *  자동 녹화는 화상 탭(class-{classId}) 룸에서만 적용되며, 음성 채널은 미녹화 정책. */
+function CustomControlBar() {
   const { localParticipant } = useLocalParticipant();
-  const room = useRoomContext();
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordLoading, setRecordLoading] = useState(false);
-  const [egressId, setEgressId] = useState<string | null>(null);
 
   const isMicOn = localParticipant.isMicrophoneEnabled;
   const isCamOn = localParticipant.isCameraEnabled;
   const isScreenOn = localParticipant.isScreenShareEnabled;
 
-  const [recordError, setRecordError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // 마이크 트랙 publish 시 노이즈 캔슬레이션 자동 적용 (실패 시 영속 OFF)
@@ -169,49 +164,6 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
     localParticipant.on(ParticipantEvent.LocalTrackPublished, apply);
     return () => { localParticipant.off(ParticipantEvent.LocalTrackPublished, apply); };
   }, [localParticipant]);
-
-  async function toggleRecording() {
-    if (!classId) return;
-    setRecordLoading(true);
-    setRecordError(null);
-    try {
-      if (isRecording && egressId) {
-        // 녹화 중지
-        const res = await fetch('/api/v1/recording', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ egressId, classId }),
-        });
-        if (res.ok) {
-          setIsRecording(false);
-          setEgressId(null);
-        } else {
-          setRecordError('녹화 중지 실패');
-          setTimeout(() => setRecordError(null), 3000);
-        }
-      } else {
-        // 녹화 시작
-        const res = await fetch('/api/v1/recording', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ classId, roomName: room.name }),
-        });
-        if (res.ok) {
-          const json = await res.json() as { data: { egressId: string } };
-          setEgressId(json.data.egressId);
-          setIsRecording(true);
-        } else {
-          const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-          setRecordError(err?.error?.message ?? '녹화 시작 실패');
-          setTimeout(() => setRecordError(null), 3000);
-        }
-      }
-    } catch {
-      setRecordError('네트워크 오류');
-      setTimeout(() => setRecordError(null), 3000);
-    }
-    setRecordLoading(false);
-  }
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2 sm:py-2.5">
@@ -267,46 +219,15 @@ function CustomControlBar({ showRecording, classId }: { showRecording?: boolean;
         <span className="hidden sm:inline">설정</span>
       </button>
 
-      {/* 녹화 — 강사만 */}
-      {showRecording && (
-        <>
-          <div className="mx-1 h-6 w-px bg-zinc-700" />
-          <button
-            onClick={toggleRecording}
-            disabled={recordLoading}
-            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
-              isRecording
-                ? 'bg-red-600 text-white hover:bg-red-500'
-                : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
-            }`}
-          >
-            {isRecording ? (
-              <>
-                <Square size={14} className="fill-current" />
-                <span className="hidden sm:flex items-center gap-1.5">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-red-400" />
-                  녹화 중
-                </span>
-              </>
-            ) : (
-              <>
-                <Circle size={14} className="text-red-400" />
-                <span className="hidden sm:inline">녹화</span>
-              </>
-            )}
-          </button>
-          {recordError && (
-            <span className="text-[11px] text-red-400">{recordError}</span>
-          )}
-        </>
-      )}
-
       <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} cameraOptional />
     </div>
   );
 }
 
-export function VoiceRoom({ token, serverUrl, onLeave, showRecording, classId }: VoiceRoomProps) {
+export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
+  // showRecording / classId는 자동 녹화 도입(spec 2026-05-06-auto-recording) 이후
+  // 음성 채널 미녹화 정책이라 내부에서 사용하지 않는다. 시그너처는 호출 site
+  // 호환성을 위해 VoiceRoomProps에 그대로 유지.
   return (
     <LiveKitRoom
       token={token}
@@ -322,7 +243,7 @@ export function VoiceRoom({ token, serverUrl, onLeave, showRecording, classId }:
       className="flex h-full flex-col"
     >
       <VoiceParticipants />
-      <CustomControlBar showRecording={showRecording} classId={classId} />
+      <CustomControlBar />
       <RoomAudioRenderer />
       <ParticipantStateMonitor />
     </LiveKitRoom>
