@@ -5,7 +5,7 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { Video, Download, Trash2, Play, X, FileVideo } from 'lucide-react';
+import { Video, Download, Trash2, Play, X, FileVideo, OctagonAlert } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
 type RecordingStatus = 'STARTING' | 'ACTIVE' | 'ENDING' | 'COMPLETED' | 'FAILED' | 'ABORTED';
@@ -77,6 +77,7 @@ export default function RecordingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [classFilter, setClassFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState<Recording | null>(null);
+  const [abortTarget, setAbortTarget] = useState<Recording | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -107,6 +108,22 @@ export default function RecordingsPage() {
 
   useEffect(() => { loadClasses(); }, [loadClasses]);
   useEffect(() => { loadRecordings(); }, [loadRecordings]);
+
+  const handleAbort = async () => {
+    if (!abortTarget) return;
+    try {
+      const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(abortTarget.id)}/abort`, {
+        method: 'POST',
+      });
+      if (res.ok) toast('녹화가 응급 정지되었습니다', 'success');
+      else {
+        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        toast(err?.error?.message ?? '정지 실패', 'error');
+      }
+    } catch { toast('정지 실패', 'error'); }
+    setAbortTarget(null);
+    await loadRecordings();
+  };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -188,8 +205,18 @@ export default function RecordingsPage() {
       key: 'actions', label: '', sortable: false,
       render: (r) => {
         const playable = (r.status === 'COMPLETED' || r.status === 'ABORTED') && !!r.fileKey;
+        const inFlight = r.status === 'STARTING' || r.status === 'ACTIVE' || r.status === 'ENDING';
         return (
           <div className="flex items-center gap-1">
+            {inFlight && (
+              <button
+                onClick={() => setAbortTarget(r)}
+                className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400"
+                title="응급 정지 (강의 중인 자동 녹화 강제 종료)"
+              >
+                <OctagonAlert size={14} />
+              </button>
+            )}
             {playable && (
               <button onClick={() => handlePreview(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400" title="재생">
                 <Play size={14} />
@@ -203,9 +230,11 @@ export default function RecordingsPage() {
             {r.errorReason && (
               <span className="text-[11px] text-amber-400" title={r.errorReason}>⚠</span>
             )}
-            <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
-              <Trash2 size={14} />
-            </button>
+            {!inFlight && (
+              <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
+                <Trash2 size={14} />
+              </button>
+            )}
           </div>
         );
       },
@@ -219,7 +248,7 @@ export default function RecordingsPage() {
         <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '녹화 관리' }]} />
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-white">녹화 관리</h1>
-          <p className="mt-1 text-sm text-zinc-500">화상 강의 자동 녹화 — 응급정지는 PR β에서 추가 예정</p>
+          <p className="mt-1 text-sm text-zinc-500">화상 강의 자동 녹화 — 진행 중 녹화는 응급 정지 가능</p>
         </div>
 
         <div className="mb-4">
@@ -252,6 +281,16 @@ export default function RecordingsPage() {
           danger
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
+        />
+
+        <ConfirmDialog
+          isOpen={!!abortTarget}
+          title="녹화 응급 정지"
+          message={`${abortTarget?.className} (${abortTarget ? formatStartedAt(abortTarget.startedAt) : ''}) 녹화를 강제로 종료합니다. 진행 중이던 강의는 영향 없으나 이 녹화는 ABORTED 상태로 남습니다. 계속할까요?`}
+          confirmText="응급 정지"
+          danger
+          onConfirm={handleAbort}
+          onCancel={() => setAbortTarget(null)}
         />
 
         {(previewUrl || previewLoading) && (

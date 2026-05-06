@@ -20,7 +20,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Circle, Square, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
@@ -731,11 +731,6 @@ function VideoControlBar({
   const isCamOn = localParticipant.isCameraEnabled;
   const isScreenOn = localParticipant.isScreenShareEnabled;
 
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordLoading, setRecordLoading] = useState(false);
-  const [egressId, setEgressId] = useState<string | null>(null);
-  const [recordError, setRecordError] = useState<string | null>(null);
-
   const [handRaised, setHandRaised] = useState(false);
   const [muteAllLoading, setMuteAllLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -789,48 +784,6 @@ function VideoControlBar({
     } finally {
       setMuteAllLoading(false);
     }
-  }
-
-  async function toggleRecording() {
-    if (!classId || !roomName) return;
-    setRecordLoading(true);
-    setRecordError(null);
-    try {
-      if (isRecording && egressId) {
-        const res = await fetch('/api/v1/recording', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ egressId, classId }),
-        });
-        if (res.ok) {
-          setIsRecording(false);
-          setEgressId(null);
-        } else {
-          setRecordError('녹화 중지 실패');
-          setTimeout(() => setRecordError(null), 3000);
-        }
-      } else {
-        const res = await fetch('/api/v1/recording', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          // 수강생 모니터링 목적 — 모든 참가자를 한 화면에 격자로 합성
-          body: JSON.stringify({ classId, roomName, layout: 'grid' }),
-        });
-        if (res.ok) {
-          const json = await res.json() as { data: { egressId: string } };
-          setEgressId(json.data.egressId);
-          setIsRecording(true);
-        } else {
-          const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-          setRecordError(err?.error?.message ?? '녹화 시작 실패');
-          setTimeout(() => setRecordError(null), 3000);
-        }
-      }
-    } catch {
-      setRecordError('네트워크 오류');
-      setTimeout(() => setRecordError(null), 3000);
-    }
-    setRecordLoading(false);
   }
 
   return (
@@ -902,41 +855,6 @@ function VideoControlBar({
         onMuteAll={muteAll}
         muteAllLoading={muteAllLoading}
       />
-
-      {/* 녹화 — 강사/어드민만 */}
-      {showRecording && (
-        <>
-          <div className="mx-1 h-6 w-px bg-zinc-700" />
-          <button
-            onClick={toggleRecording}
-            disabled={recordLoading}
-            aria-label={isRecording ? '녹화 중지' : '녹화 시작'}
-            className={`flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-colors disabled:opacity-50 ${
-              isRecording
-                ? 'bg-red-600 text-white hover:bg-red-500'
-                : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
-            }`}
-          >
-            {isRecording ? (
-              <>
-                <Square size={14} className="fill-current" />
-                <span className="hidden sm:flex items-center gap-1.5">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-red-400" />
-                  녹화 중
-                </span>
-              </>
-            ) : (
-              <>
-                <Circle size={14} className="text-red-400" />
-                <span className="hidden sm:inline">녹화</span>
-              </>
-            )}
-          </button>
-          {recordError && (
-            <span className="text-[11px] text-red-400">{recordError}</span>
-          )}
-        </>
-      )}
 
       {/* 퇴장 */}
       <div className="mx-1 h-6 w-px bg-zinc-700" />
