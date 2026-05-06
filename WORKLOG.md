@@ -29,6 +29,44 @@
 
 ---
 
+## 2026-05-06 (Session 16-19 — 전반 코드베이스 점검 + 후속 작업 4건 PR #79~#82)
+
+### Completed (단일 사이클 4개 PR + 1회 운영 배포)
+
+**점검**: 영역별 4개 Explore agent 병렬로 모노레포/채팅/화상/테스트·운영 점검. 결과를 critical/medium/minor로 분류 후 사용자 승인 받고 ROI 순으로 단계별 fix 진행.
+
+- **PR #79** (`chore(ci): github actions ci 파이프라인 추가`)
+  - typecheck/lint/build/test:unit 4 job 병렬 자동 게이트
+  - pnpm 10.33.0 + node 20 + pnpm cache + frozen-lockfile
+  - apps/web에 test:unit 신설 (`vitest run src/lib`만)
+  - 트리거: pull_request + main push, concurrency cancel-in-progress
+
+- **PR #80** (`fix(chat): socket payload 표준화 + thread reply 부모 재fetch 제거 + join cap 알림`)
+  - REST POST /channels/{id}/messages가 socket emitter로 broadcast 안 했던 결함 fix — 첨부파일 메시지가 다른 사용자에게 실시간 전달 안 되던 문제
+  - MessagePayload에 userAvatarUrl/userRole/attachments 필드 추가 + ack 응답에 userAvatarUrl
+  - thread reply API: 부모 메시지 재 fetch 제거 (deletedAt race + DB round trip 절약)
+  - chat:channels:join-batch 50개 cap 시 console.warn으로 운영 trace
+
+- **PR #81** (`fix(video): moderation api target role guard`)
+  - mute/remove/lower-hand의 target role 미검증 → 강사↔강사, 강사→ADMIN 수평 권한 침범 가능성 차단
+  - `_auth.ts` requireModerationOver(classId, targetUserId) helper 추가
+  - 호출자 ADMIN: 모든 target OK / INSTRUCTOR/TA: target이 ADMIN/INSTRUCTOR/TA면 403
+
+- **PR #82** (`chore(web): 환경 변수 config 모듈 통일 + eslint 가드레일`)
+  - 27건 process.env[...] 직접 참조를 중앙 env 모듈 경유로 일원화
+  - 신설 `apps/web/src/lib/env.ts`: auth/livekit/oci/redis/api 도메인별 그룹, lazy required
+  - 12개 파일 마이그레이션 (livekit/prisma/socket-emitter/login/recording/upload 등)
+  - ESLint no-restricted-syntax 추가 — 직접 참조 시 lint 에러로 회귀 차단
+
+**운영 배포**: NO_CACHE=1 ./infra/deploy.sh 152.70.246.166 — 8/8 단계 통과, health check 모두 PASS, 이전 이미지 rollback 태그 + DB 스냅샷 196K 보존됨.
+
+### Notes
+- 점검 결과의 medium 항목 #4 (공통 lib 추출 — socket-emitter/prisma to packages/shared)는 새 패키지 추가 비용(Dockerfile/turbo/pnpm-lock 영향) 대비 효과 minor 판단으로 후속 사이클로 deferral.
+- 점검 결과의 #5 (녹화 시작 시 룸 announcement)는 사용자가 별도 사전 동의로 cover 중이라 skip 결정.
+- 통합 테스트 job (postgres/redis service container + dev server)은 후속 PR로 분리 예정.
+
+---
+
 ## 2026-04-30 (Session 16-18 — 프로필 팝업 이메일 표시 PR #78)
 
 ### Completed
