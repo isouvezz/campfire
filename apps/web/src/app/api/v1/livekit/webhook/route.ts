@@ -16,6 +16,7 @@
  *   VIDEO_ROOM_STARTED  — room_started
  *   VIDEO_ROOM_FINISHED — room_finished
  *   VIDEO_EGRESS_STARTED / VIDEO_EGRESS_ENDED — 녹화 시작/종료
+ *   VIDEO_EGRESS_UPDATED — 녹화 status 전이 (status 변경 시점만)
  *
  * userId는 LiveKit identity = session.user.id (token 라우트에서 그렇게 설정).
  */
@@ -32,6 +33,11 @@ function getReceiver(): WebhookReceiver {
   }
   return cachedReceiver;
 }
+
+// egress_updated는 같은 status로 여러 번 emit 될 수 있음 — status 전이만 audit.
+// 메모리 Map (singleton — Next.js dev 핫리로드 시 reset 가능). 운영에선 redis 권장이나
+// egress 동시 진행 1~수개 수준이면 충분.
+const lastEgressStatus = new Map<string, string>();
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let event: WebhookEvent;
@@ -52,6 +58,24 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ data: { ignored: event.event } });
   }
 
+  // egress_updated: status 전이 시점만 audit (같은 status 반복 drop)
+  if (event.event === 'egress_updated') {
+    const egressId = event.egressInfo?.egressId;
+    const status = event.egressInfo?.status?.toString();
+    if (!egressId || !status) {
+      return NextResponse.json({ data: { ignored: 'egress_updated without id/status' } });
+    }
+    if (lastEgressStatus.get(egressId) === status) {
+      return NextResponse.json({ data: { ignored: 'egress_updated same status' } });
+    }
+    lastEgressStatus.set(egressId, status);
+    // egress 종료 시점에 cleanup
+    if (status === 'EGRESS_COMPLETE' || status === 'EGRESS_FAILED' || status === 'EGRESS_ABORTED') {
+      // 다음 audit 후 size 관리 — 즉시 삭제하지 않음 (재emit 가능)
+      setTimeout(() => lastEgressStatus.delete(egressId), 60_000);
+    }
+  }
+
   try {
     await logAudit({
       userId: event.participant?.identity,
@@ -62,11 +86,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         roomSid: event.room?.sid,
         participantName: event.participant?.name,
         participantSid: event.participant?.sid,
+        // 트랙 풍부화 — 코덱·해상도·simulcast로 품질 분석 가능
         trackSource: event.track?.source,
         trackType: event.track?.type,
         trackSid: event.track?.sid,
+        trackMimeType: event.track?.mimeType,
+        trackWidth: event.track?.width,
+        trackHeight: event.track?.height,
+        trackSimulcast: event.track?.simulcast,
+        // egress 풍부화 — 종료 후 파일·duration·error 분석
         egressId: event.egressInfo?.egressId,
         egressStatus: event.egressInfo?.status,
+        egressStartedAt: event.egressInfo?.startedAt?.toString(),
+        egressEndedAt: event.egressInfo?.endedAt?.toString(),
+        egressError: event.egressInfo?.error,
         numParticipants: event.room?.numParticipants,
       },
     });
@@ -87,6 +120,7 @@ function mapAction(event: string): string | null {
     case 'room_finished':         return 'VIDEO_ROOM_FINISHED';
     case 'egress_started':        return 'VIDEO_EGRESS_STARTED';
     case 'egress_ended':          return 'VIDEO_EGRESS_ENDED';
-    default:                      return null;  // egress_updated, ingress_*, etc.
+    case 'egress_updated':        return 'VIDEO_EGRESS_UPDATED';
+    default:                      return null;  // ingress_*, etc.
   }
 }
