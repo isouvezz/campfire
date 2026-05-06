@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { SendMessageSchema } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
-import { getMaxUploadSizeBytes } from '@/lib/system-settings';
+import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -125,6 +125,14 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
 
   if (!parsed.success) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid input', details: parsed.error.flatten() } }, { status: 400 });
+  }
+
+  const maxMessageLength = await getMaxMessageLength();
+  if (parsed.data.content.length > maxMessageLength) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION_ERROR', message: `메시지는 ${maxMessageLength}자 이내여야 합니다` } },
+      { status: 400 },
+    );
   }
 
   const channel = await prisma.channel.findUnique({

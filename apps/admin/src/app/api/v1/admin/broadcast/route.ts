@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { getEmitter } from '@/lib/socket-emitter';
+import { getMaxMessageLength } from '@/lib/system-settings';
 
 /**
  * 일괄 공지 — 선택된 클래스의 ANNOUNCEMENT 채널에 메시지를 한 번에 게시.
@@ -31,9 +32,10 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     );
   }
 
-  if (message.length > 2000) {
+  const maxMessageLength = await getMaxMessageLength();
+  if (message.length > maxMessageLength) {
     return NextResponse.json(
-      { error: { code: 'BAD_REQUEST', message: 'message는 2000자 이내여야 합니다' } },
+      { error: { code: 'BAD_REQUEST', message: `message는 ${maxMessageLength}자 이내여야 합니다` } },
       { status: 400 },
     );
   }
