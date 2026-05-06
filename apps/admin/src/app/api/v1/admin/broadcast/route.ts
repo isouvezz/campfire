@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { getEmitter } from '@/lib/socket-emitter';
-import { getMaxMessageLength } from '@/lib/system-settings';
+import { getMaxMessageLength, getMaxUploadSizeBytes, getAllowedMimeTypes } from '@/lib/system-settings';
 
 /**
  * 일괄 공지 — 선택된 클래스의 ANNOUNCEMENT 채널에 메시지를 한 번에 게시.
@@ -15,11 +15,9 @@ import { getMaxMessageLength } from '@/lib/system-settings';
  * 정책: ANNOUNCEMENT 타입 채널만 대상. 클래스마다 일반 토픽 채널 구성이
  * 다르므로 TEXT 전체에 broadcast하면 노이즈 — 공지는 항상 ANNOUNCEMENT.
  *
- * 첨부 정책: 동일 첨부 URL을 N개 채널의 message에 참조 (각 message에
- * attachment row 별개 생성 — message 1:N attachment 모델 유지).
+ * 첨부 정책: site.maxUploadSize / site.allowedFileTypes 동적 적용 (/api/v1/upload와 동일).
+ * 동일 첨부 URL을 N개 채널의 message에 참조 (각 message에 attachment row 별개 생성).
  */
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
-
 interface AttachmentInput {
   fileName: string;
   fileSize: number;
@@ -60,16 +58,41 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     );
   }
 
-  // 첨부 검증 — URL 형식, 파일명 길이, 파일 크기 cap. 채팅 messages POST와 동일 패턴.
-  const attachmentData = (rawAttachments ?? []).map((a) => {
-    try { new URL(a.url); } catch { return null; }
-    return {
-      fileName: String(a.fileName ?? '').slice(0, 255),
-      fileSize: Math.min(Number(a.fileSize) || 0, MAX_FILE_SIZE),
-      mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
-      url: a.url,
-    };
-  }).filter((a): a is NonNullable<typeof a> => a !== null);
+  // 첨부 검증 — site.maxUploadSize / site.allowedFileTypes 동적 적용 (/api/v1/upload와 동일).
+  // 정상 흐름에서는 /api/v1/upload가 이미 1차 게이트하므로 여기는 forged request 방어.
+  const incoming = rawAttachments ?? [];
+  if (incoming.length > 0) {
+    const maxSizeBytes = await getMaxUploadSizeBytes();
+    const allowedMime = await getAllowedMimeTypes();
+    const maxSizeMB = Math.round(maxSizeBytes / (1024 * 1024));
+    for (const a of incoming) {
+      try { new URL(a.url); } catch {
+        return NextResponse.json(
+          { error: { code: 'BAD_REQUEST', message: `첨부 URL이 유효하지 않습니다: ${a.fileName ?? '(이름 없음)'}` } },
+          { status: 400 },
+        );
+      }
+      const size = Number(a.fileSize) || 0;
+      if (size > maxSizeBytes) {
+        return NextResponse.json(
+          { error: { code: 'BAD_REQUEST', message: `첨부 ${a.fileName ?? ''} 크기가 ${maxSizeMB}MB를 초과합니다` } },
+          { status: 400 },
+        );
+      }
+      if (!allowedMime.has(String(a.mimeType ?? ''))) {
+        return NextResponse.json(
+          { error: { code: 'BAD_REQUEST', message: `첨부 ${a.fileName ?? ''} 형식이 허용되지 않습니다 (${a.mimeType ?? '미지정'})` } },
+          { status: 400 },
+        );
+      }
+    }
+  }
+  const attachmentData = incoming.map((a) => ({
+    fileName: String(a.fileName ?? '').slice(0, 255),
+    fileSize: Number(a.fileSize) || 0,
+    mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
+    url: a.url,
+  }));
 
   // 선택된 클래스의 ANNOUNCEMENT 채널을 한 번에 조회
   const channels = await prisma.channel.findMany({
