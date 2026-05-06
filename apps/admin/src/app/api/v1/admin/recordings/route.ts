@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { auth } from '@/lib/auth';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
+import { getOciS3, OCI_BUCKET } from '@/lib/oci-s3';
 
 /**
  * 녹화 목록 — DB 기반. spec 2026-05-06-auto-recording 참조.
@@ -80,24 +82,12 @@ export const DELETE = withErrorHandler(async (req: NextRequest) => {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Recording not found' } }, { status: 404 });
   }
 
-  // S3 객체 삭제 (있으면)
+  // S3 객체 삭제 (있으면). 실패해도 DB row는 정리 — stale 안 남김. audit으로 흔적 보존.
   if (recording.fileKey) {
-    const { S3Client, DeleteObjectCommand } = await import('@aws-sdk/client-s3');
-    const s3 = new S3Client({
-      region: process.env['OCI_STORAGE_REGION'] ?? 'ap-seoul-1',
-      endpoint: `https://${process.env['OCI_STORAGE_NAMESPACE']}.compat.objectstorage.${process.env['OCI_STORAGE_REGION']}.oraclecloud.com`,
-      credentials: {
-        accessKeyId: process.env['OCI_STORAGE_ACCESS_KEY'] ?? '',
-        secretAccessKey: process.env['OCI_STORAGE_SECRET_KEY'] ?? '',
-      },
-      forcePathStyle: true,
-    });
-    const bucket = process.env['OCI_STORAGE_BUCKET'] ?? 'campfire-uploads';
     try {
-      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: recording.fileKey }));
+      await getOciS3().send(new DeleteObjectCommand({ Bucket: OCI_BUCKET, Key: recording.fileKey }));
     } catch (err) {
       console.error('[admin/recordings DELETE] S3 delete failed', err);
-      // S3 실패해도 DB row는 정리해서 stale 안 남김. audit으로 흔적 보존.
     }
   }
 

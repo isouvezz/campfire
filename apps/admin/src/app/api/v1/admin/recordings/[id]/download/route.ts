@@ -1,21 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
+import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { auth } from '@/lib/auth';
 import { withErrorHandler } from '@/lib/api-error';
 import { prisma } from '@/lib/prisma';
-
-const s3 = new S3Client({
-  region: process.env['OCI_STORAGE_REGION'] ?? 'ap-seoul-1',
-  endpoint: `https://${process.env['OCI_STORAGE_NAMESPACE']}.compat.objectstorage.${process.env['OCI_STORAGE_REGION']}.oraclecloud.com`,
-  credentials: {
-    accessKeyId: process.env['OCI_STORAGE_ACCESS_KEY'] ?? '',
-    secretAccessKey: process.env['OCI_STORAGE_SECRET_KEY'] ?? '',
-  },
-  forcePathStyle: true,
-});
-
-const bucket = process.env['OCI_STORAGE_BUCKET'] ?? 'campfire-uploads';
+import { getOciS3, OCI_BUCKET } from '@/lib/oci-s3';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -41,8 +30,8 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx: RouteContext)
   }
 
   const url = await getSignedUrl(
-    s3,
-    new GetObjectCommand({ Bucket: bucket, Key: recording.fileKey }),
+    getOciS3(),
+    new GetObjectCommand({ Bucket: OCI_BUCKET, Key: recording.fileKey }),
     { expiresIn: 900 },
   );
 
