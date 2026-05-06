@@ -22,7 +22,9 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
   const children = node.content ?? [];
   switch (node.type) {
     case 'doc':
-      return children.map(jsonToMarkdown).join('\n');
+      // 단락 사이 빈 줄(\n\n)이 markdown 표준 paragraph 분리 시그널.
+      // \n 1개로 join하면 react-markdown이 단일 paragraph로 합쳐 단락 구분이 깨진다.
+      return children.map(jsonToMarkdown).join('\n\n');
     case 'paragraph':
       return children.map(jsonToMarkdown).join('');
     case 'text': {
@@ -52,7 +54,8 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       return inner.split('\n').map((l) => `> ${l}`).join('\n');
     }
     case 'hardBreak':
-      return '\n';
+      // markdown 표준 줄바꿈: trailing 2 spaces + newline. \n 1개는 단순 공백으로 처리됨.
+      return '  \n';
     default:
       return children.map(jsonToMarkdown).join('');
   }

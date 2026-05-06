@@ -1,0 +1,121 @@
+import { describe, it, expect } from 'vitest';
+import { jsonToMarkdown } from '../markdown/tiptap-to-markdown';
+
+describe('jsonToMarkdown', () => {
+  it('single paragraph → 텍스트만', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'hello' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('hello');
+  });
+
+  it('paragraph 2개 → \\n\\n로 단락 분리', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'first' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'second' }] },
+      ],
+    };
+    // markdown 표준: 단락 분리는 빈 줄 (\n\n)
+    expect(jsonToMarkdown(json)).toBe('first\n\nsecond');
+  });
+
+  it('hardBreak → "  \\n" (markdown 줄바꿈 표준)', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'line1' },
+            { type: 'hardBreak' },
+            { type: 'text', text: 'line2' },
+          ],
+        },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('line1  \nline2');
+  });
+
+  it('bullet list', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: [
+            { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }] },
+            { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'b' }] }] },
+          ],
+        },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('- a\n- b');
+  });
+
+  it('blockquote', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        {
+          type: 'blockquote',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'quote' }] }],
+        },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('> quote');
+  });
+
+  it('bold + italic', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'bold', marks: [{ type: 'bold' }] },
+            { type: 'text', text: ' and ' },
+            { type: 'text', text: 'italic', marks: [{ type: 'italic' }] },
+          ],
+        },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('**bold** and *italic*');
+  });
+
+  it('paragraph + bullet list 혼합 — 단락 분리', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'intro' }] },
+        {
+          type: 'bulletList',
+          content: [
+            { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }] },
+          ],
+        },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('intro\n\n- a');
+  });
+
+  it('mention', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'mention', attrs: { label: 'alice' } },
+            { type: 'text', text: ' hi' },
+          ],
+        },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('@alice hi');
+  });
+});
