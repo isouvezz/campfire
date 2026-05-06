@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { EgressClient, EncodedFileOutput, EncodedFileType, S3Upload } from 'livekit-server-sdk';
 import { env } from '@/lib/env';
+import { isRecordingEnabled } from '@/lib/system-settings';
 
 // recording은 OCI 기본 region 'ap-seoul-1'을 쓰지만 env.oci.region default는 'ap-chuncheon-1'.
 // 운영 .env에 OCI_STORAGE_REGION 명시되어 있으므로 default 의존 없음.
@@ -46,6 +47,14 @@ export const POST = withErrorHandler(async (req: Request) => {
 
   if (!enrollment || (enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN')) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can record' } }, { status: 403 });
+  }
+
+  const recordingEnabled = await isRecordingEnabled();
+  if (!recordingEnabled) {
+    return NextResponse.json(
+      { error: { code: 'RECORDING_DISABLED', message: '녹화 기능이 비활성화되었습니다' } },
+      { status: 403 },
+    );
   }
 
   let apiKey: string;
