@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withErrorHandler } from '@/lib/api-error';
 import { getRoomServiceClient } from '@/lib/livekit';
-import { requireInstructor } from '../_auth';
+import { requireModerationOver } from '../_auth';
 
 export const POST = withErrorHandler(async (req: Request) => {
   const body = (await req.json()) as { classId?: string; roomName?: string; identity?: string };
@@ -9,7 +9,7 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId, roomName, identity required' } }, { status: 400 });
   }
 
-  const guard = await requireInstructor(body.classId);
+  const guard = await requireModerationOver(body.classId, body.identity);
   if (guard.error) return guard.error;
 
   const client = getRoomServiceClient();

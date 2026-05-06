@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { withErrorHandler } from '@/lib/api-error';
 import { getRoomServiceClient } from '@/lib/livekit';
 import { TrackSource } from 'livekit-server-sdk';
-import { requireInstructor } from '../_auth';
+import { requireModerationOver } from '../_auth';
 
 const SOURCE_MAP = {
   microphone: TrackSource.MICROPHONE,
@@ -28,7 +28,7 @@ export const POST = withErrorHandler(async (req: Request) => {
   const targetSource = SOURCE_MAP[sourceKey];
   const label = SOURCE_LABEL[sourceKey];
 
-  const guard = await requireInstructor(body.classId);
+  const guard = await requireModerationOver(body.classId, body.identity);
   if (guard.error) return guard.error;
 
   const client = getRoomServiceClient();

@@ -17,3 +17,47 @@ export async function requireInstructor(classId: string) {
   }
   return { session };
 }
+
+/**
+ * 모더레이션 액션(mute/remove/lower-hand) 권한 가드.
+ * requireInstructor 통과 + target이 보호 대상(ADMIN/INSTRUCTOR/TA)이면 거부.
+ *
+ * - 호출자 ADMIN: 모든 target OK (전체 통제 권한)
+ * - 호출자 INSTRUCTOR/TA: target이 같은 클래스 INSTRUCTOR/TA거나 globalRole=ADMIN이면 거부
+ * - 자기 자신을 target으로 하는 건 의미 없지만 차단도 불필요
+ *
+ * 학생 호출자는 requireInstructor에서 이미 차단됨.
+ */
+export async function requireModerationOver(classId: string, targetUserId: string) {
+  const guard = await requireInstructor(classId);
+  if (guard.error) return guard;
+
+  // ADMIN은 모든 target 가능
+  if (guard.session.user.role === 'ADMIN') return guard;
+
+  // 자기 자신은 제한 없음
+  if (targetUserId === guard.session.user.id) return guard;
+
+  const target = await prisma.user.findUnique({
+    where: { id: targetUserId },
+    select: {
+      globalRole: true,
+      enrollments: { where: { classId }, select: { role: true } },
+    },
+  });
+
+  if (!target) {
+    // target이 없으면 다음 단계(LiveKit listParticipants 등)에서 자연 fail.
+    return guard;
+  }
+
+  if (target.globalRole === 'ADMIN') {
+    return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: '관리자는 모더레이션 대상이 될 수 없습니다' } }, { status: 403 }) };
+  }
+  const targetRole = target.enrollments[0]?.role;
+  if (targetRole === 'INSTRUCTOR' || targetRole === 'TA') {
+    return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: '강사/조교는 모더레이션 대상이 될 수 없습니다' } }, { status: 403 }) };
+  }
+
+  return guard;
+}
