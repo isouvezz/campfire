@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
+import { invalidateSystemSettings } from '@/lib/system-settings';
 
 export const GET = withErrorHandler(async () => {
   const session = await auth();
@@ -54,6 +55,8 @@ export const PATCH = withErrorHandler(async (req: NextRequest) => {
       }),
     ),
   );
+
+  invalidateSystemSettings();
 
   await logAudit({
     userId: session.user.id,

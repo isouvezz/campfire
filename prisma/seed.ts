@@ -105,6 +105,23 @@ async function main() {
     });
   }
 
+  // 기본 시스템 설정 (1차 wire-up 5개 키 + 기존 livekit.maxParticipants)
+  const defaultSettings: Array<{ key: string; value: unknown }> = [
+    { key: 'site.maxUploadSize', value: '25' },
+    { key: 'site.allowedFileTypes', value: '' },
+    { key: 'site.maxMessageLength', value: '2000' },
+    { key: 'recording.enabled', value: 'true' },
+    { key: 'auth.maxLoginAttempts', value: '5' },
+    { key: 'livekit.maxParticipants', value: '300' },
+  ];
+  for (const s of defaultSettings) {
+    await prisma.systemSetting.upsert({
+      where: { key: s.key },
+      update: {},
+      create: { key: s.key, value: s.value as never },
+    });
+  }
+
   // eslint-disable-next-line no-console
   console.log('Seed completed:', { admin: admin.email, instructor: instructor.email, student: student.email });
 }

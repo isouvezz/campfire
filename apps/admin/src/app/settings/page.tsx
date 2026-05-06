@@ -11,6 +11,7 @@ interface SettingDef {
   label: string;
   description: string;
   type: 'text' | 'number' | 'boolean';
+  unwired?: boolean;
 }
 
 interface SettingSection {
@@ -45,7 +46,7 @@ const SECTIONS: SettingSection[] = [
     title: '녹화 설정',
     settings: [
       { key: 'recording.enabled', label: '녹화 기능', description: '화상 채널 녹화 기능을 활성화합니다.', type: 'boolean' },
-      { key: 'recording.autoDelete', label: '녹화 자동 삭제 (일)', description: '녹화 파일을 자동으로 삭제하는 기간 (일 단위). 0이면 자동 삭제하지 않습니다.', type: 'number' },
+      { key: 'recording.autoDelete', label: '녹화 자동 삭제 (일)', description: '녹화 파일을 자동으로 삭제하는 기간 (일 단위). 0이면 자동 삭제하지 않습니다.', type: 'number', unwired: true },
     ],
   },
   {
@@ -53,11 +54,11 @@ const SECTIONS: SettingSection[] = [
     icon: '⚙️',
     title: '시스템',
     settings: [
-      { key: 'site.name', label: '사이트 이름', description: '플랫폼에 표시되는 이름입니다.', type: 'text' },
-      { key: 'auth.sessionTimeout', label: '세션 타임아웃 (분)', description: '비활동 시 자동 로그아웃되는 시간 (분 단위)입니다.', type: 'number' },
+      { key: 'site.name', label: '사이트 이름', description: '플랫폼에 표시되는 이름입니다.', type: 'text', unwired: true },
+      { key: 'auth.sessionTimeout', label: '세션 타임아웃 (분)', description: '비활동 시 자동 로그아웃되는 시간 (분 단위)입니다.', type: 'number', unwired: true },
       { key: 'auth.maxLoginAttempts', label: '최대 로그인 시도', description: '계정 잠금 전 허용되는 로그인 시도 횟수입니다.', type: 'number' },
-      { key: 'notification.emailEnabled', label: '이메일 알림', description: '이메일 알림 발송 기능을 활성화합니다.', type: 'boolean' },
-      { key: 'maintenance.mode', label: '유지보수 모드', description: '활성화 시 관리자 외 접근이 차단됩니다.', type: 'boolean' },
+      { key: 'notification.emailEnabled', label: '이메일 알림', description: '이메일 알림 발송 기능을 활성화합니다.', type: 'boolean', unwired: true },
+      { key: 'maintenance.mode', label: '유지보수 모드', description: '활성화 시 관리자 외 접근이 차단됩니다.', type: 'boolean', unwired: true },
     ],
   },
 ];
@@ -256,6 +257,7 @@ export default function SettingsPage() {
           <div>
             <h1 className="text-2xl font-bold text-white">시스템 설정</h1>
             <p className="mt-1 text-sm text-zinc-500">플랫폼 전역 설정 관리</p>
+            <p className="mt-1 text-xs text-amber-400/80">⚠ &quot;미연결&quot; 라벨이 붙은 설정은 UI만 존재하며 실제 동작에 반영되지 않습니다.</p>
           </div>
           <button onClick={loadSettings} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white">
             <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
@@ -292,6 +294,14 @@ export default function SettingsPage() {
                         <div className="flex items-center gap-2">
                           <label className="text-sm font-medium text-white">{def.label}</label>
                           <span className="rounded bg-zinc-700/60 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">{def.key}</span>
+                          {def.unwired && (
+                            <span
+                              className="rounded bg-amber-900/40 px-1.5 py-0.5 text-[10px] font-medium text-amber-400"
+                              title="이 설정은 아직 코드에 연결되지 않았습니다. 저장은 가능하지만 동작에 영향이 없습니다."
+                            >
+                              미연결
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1 text-xs text-zinc-500">{def.description}</p>
                       </div>
