@@ -174,6 +174,17 @@ else
   exit 1
 fi
 
+# --- 8.5 디스크 정리 (3일 이전 build cache + dangling images 회수) ---
+# 배경: NO_CACHE=1 빌드 누적으로 디스크 100% 도달한 사례 (session 16-26 / 2026-05-07).
+# 매 배포 끝에 자동 정리해 운영 안정성 확보.
+# - health 통과 후에만 실행 — 롤백 시점에는 이전 이미지 보존 필요(rollback 태그 등)
+# - --filter 'until=72h'로 최근 3일 빌드 캐시는 보존(롤백 가능 범위)
+# - dangling images만 prune (사용 중인 이미지는 미영향)
+# - || true: prune 실패해도 deploy 결과에 영향 없음
+echo "[+] 디스크 정리 (build cache 3일+ / dangling images)..."
+ssh "$SSH_USER@$SERVER_IP" "docker builder prune -a -f --filter 'until=72h' 2>&1 | tail -2 && docker image prune -f 2>&1 | tail -2" || true
+echo "  ✓ 정리 시도 완료"
+
 # --- 완료 ---
 echo ""
 echo "=========================================="
