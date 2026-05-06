@@ -4,22 +4,23 @@ import { prisma } from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import { encode } from 'next-auth/jwt';
 import { env } from '@/lib/env';
+import { getMaxLoginAttempts } from '@/lib/system-settings';
 
 // 로그인 시도 제한 (IP 기반, 메모리)
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 60 * 1000; // 1분
 
-function checkRateLimit(ip: string): boolean {
+async function checkRateLimit(ip: string): Promise<boolean> {
   const now = Date.now();
   const entry = loginAttempts.get(ip);
+  const maxAttempts = await getMaxLoginAttempts();
 
   if (!entry || now > entry.resetAt) {
     loginAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
     return true;
   }
 
-  if (entry.count >= MAX_ATTEMPTS) {
+  if (entry.count >= maxAttempts) {
     return false;
   }
 
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
   try {
     // IP 기반 rate limit
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-    if (!checkRateLimit(ip)) {
+    if (!(await checkRateLimit(ip))) {
       return NextResponse.json(
         { error: { code: 'RATE_LIMITED', message: '로그인 시도가 너무 많습니다. 1분 후 다시 시도하세요.' } },
         { status: 429 },
