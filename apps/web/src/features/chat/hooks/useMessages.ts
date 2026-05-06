@@ -6,13 +6,19 @@ import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@
 import type { Socket } from 'socket.io-client';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { isChannelMuted, isSoundEnabled } from '@/lib/notification-settings';
+import { useToast } from '@/components/ui/Toast';
+
+// 클라 측 송신 rate limit — 정상 사용자 실수 폭주 방지 (악의적 abuse 차단은 서버 측 별도 layer 필요).
+// 정책: 1초 3건 또는 분당 30건. 일반 채널 빈도(분당 5-10건)의 3-6배 마진.
+const RATE_LIMIT_PER_SECOND = 3;
+const RATE_LIMIT_PER_MINUTE = 30;
 
 interface UseMessagesResult {
   messages: MessageDto[];
   isLoading: boolean;
   hasMore: boolean;
   loadMore: () => void;
-  sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
+  sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean }) => Promise<void>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
   retryMessage: (failedId: string) => void;
@@ -38,6 +44,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   socketRef.current = socket;
   const currentUserRef = useRef(currentUser);
   currentUserRef.current = currentUser;
+  const { toast } = useToast();
+  // sliding window timestamp ms array — 사용자 송신 시도 시각.
+  // 1초·1분 양쪽 슬라이딩 창에서 cap 초과면 차단.
+  const sendTimestampsRef = useRef<number[]>([]);
 
   // 채널 변경 시에만 히스토리 로드
   useEffect(() => {
@@ -339,9 +349,23 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       .catch(() => setIsLoading(false));
   }, [isLoading, hasMore]);
 
-  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => {
+  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean }) => {
     const ch = lastLoadedChannelRef.current;
     if (!ch) return;
+
+    // 송신 rate limit (재전송/reconnect 큐는 우회).
+    if (!options?.bypassRateLimit) {
+      const now = Date.now();
+      // 1분 이전 timestamp pruning
+      sendTimestampsRef.current = sendTimestampsRef.current.filter((t) => now - t < 60_000);
+      const lastSec = sendTimestampsRef.current.filter((t) => now - t < 1_000).length;
+      const lastMin = sendTimestampsRef.current.length;
+      if (lastSec >= RATE_LIMIT_PER_SECOND || lastMin >= RATE_LIMIT_PER_MINUTE) {
+        toast('메시지를 너무 빨리 보내고 있습니다 (1초 3건 / 분당 30건 한도)', 'error');
+        return;
+      }
+      sendTimestampsRef.current.push(now);
+    }
 
     const tempId = `temp-${Date.now()}`;
     // 첨부파일도 optimistic 단계에 포함 — 안 그러면 서버 ack 후 메시지 높이가 자라면서
@@ -480,13 +504,13 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     }
   }, []);
 
-  // 실패한 메시지 재전송
+  // 실패한 메시지 재전송 — 사용자가 직접 retry 버튼 클릭. rate limit 우회 (이미 1회 차단된 송신).
   const retryMessage = useCallback((failedId: string) => {
     const msg = messagesRef.current.find((m) => m.id === failedId);
     if (!msg) return;
     // 실패 메시지 제거 후 재전송
     setMessages((prev) => prev.filter((m) => m.id !== failedId));
-    sendMessage(msg.content, msg.attachments);
+    sendMessage(msg.content, msg.attachments, { bypassRateLimit: true });
   }, [sendMessage]);
 
   // 실패한 메시지 삭제
@@ -502,10 +526,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     function handleReconnect() {
       const failed = messagesRef.current.filter((m) => m.id.startsWith('failed-'));
       if (failed.length === 0) return;
-      // 오래된 순으로 재전송 (배열은 최신순이라 reverse)
+      // 오래된 순으로 재전송 (배열은 최신순이라 reverse). rate limit 우회 — 큐 burst가 트리거하지 않게.
       [...failed].reverse().forEach((m) => {
         setMessages((prev) => prev.filter((x) => x.id !== m.id));
-        sendMessage(m.content, m.attachments);
+        sendMessage(m.content, m.attachments, { bypassRateLimit: true });
       });
     }
 
