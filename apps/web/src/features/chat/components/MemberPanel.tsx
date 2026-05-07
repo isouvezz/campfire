@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { X, Shield, Crown, GraduationCap, MoreVertical } from 'lucide-react';
+import { Shield, Crown, GraduationCap, MoreVertical, Users as UsersIcon } from 'lucide-react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { useToast } from '@/components/ui/Toast';
+import { RightSidebarShell } from './RightSidebarShell';
 
 interface Member {
   userId: string;
@@ -113,17 +114,15 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const sortedRoles = Object.keys(grouped).sort((a, b) => (ROLE_ORDER[a] ?? 9) - (ROLE_ORDER[b] ?? 9));
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-60">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-3 py-2.5">
-        <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">멤버 — {members.length}</span>
-        <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-white md:hidden" aria-label="멤버 패널 닫기">
-          <X size={14} />
-        </button>
-      </div>
-
-      {/* 멤버 목록 */}
-      <div className="flex-1 overflow-y-auto px-2 py-2">
+    <RightSidebarShell
+      icon={<UsersIcon size={14} />}
+      title="멤버"
+      count={members.length}
+      onClose={onClose}
+      closeLabel="멤버 패널 닫기"
+      widthClassName="md:w-64"
+    >
+      <div className="px-2 py-2">
         {isLoading && (
           <div className="space-y-3 px-1">
             {[1, 2, 3, 4, 5].map((i) => (
@@ -223,7 +222,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
           </div>
         </>
       )}
-    </div>
+    </RightSidebarShell>
   );
 }
 

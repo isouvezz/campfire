@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X, Send, Pencil, Trash2 } from 'lucide-react';
+import { Send, Pencil, Trash2, MessageSquare } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
 import type { MessageDto } from '@campfire/shared';
+import { RightSidebarShell } from './RightSidebarShell';
 
 interface ThreadPanelProps {
   parentMessage: MessageDto;
@@ -146,15 +147,35 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose, onUserMenti
   }
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-[400px]">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2.5">
-        <span className="text-sm font-semibold text-white">스레드</span>
-        <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="스레드 닫기">
-          <X size={16} />
-        </button>
-      </div>
-
+    <RightSidebarShell
+      icon={<MessageSquare size={14} />}
+      title="스레드"
+      count={replies.length}
+      onClose={onClose}
+      closeLabel="스레드 닫기"
+      widthClassName="md:w-[380px]"
+      footer={
+        <form onSubmit={handleSend} className="border-t border-[#202225] p-3">
+          <div className="flex items-center gap-2 rounded-lg bg-zinc-800 px-3 py-2">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="답글 작성..."
+              disabled={isSending}
+              className="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || isSending}
+              className="rounded p-1 text-zinc-500 hover:text-orange-400 disabled:opacity-30"
+            >
+              <Send size={16} />
+            </button>
+          </div>
+        </form>
+      }
+    >
       {/* 부모 메시지 */}
       <div className="border-b border-[#202225] px-4 py-3">
         <div className="flex items-baseline gap-2">
@@ -169,7 +190,7 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose, onUserMenti
       </div>
 
       {/* 답글 목록 */}
-      <div className="flex-1 overflow-y-auto px-4 py-2">
+      <div className="px-4 py-2">
         {isLoading && replies.length === 0 && (
           <div className="space-y-3 py-4">
             {[1, 2, 3].map((i) => (
@@ -251,27 +272,6 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose, onUserMenti
         })}
         <div ref={bottomRef} />
       </div>
-
-      {/* 답글 입력 */}
-      <form onSubmit={handleSend} className="border-t border-[#202225] p-3">
-        <div className="flex items-center gap-2 rounded-lg bg-zinc-800 px-3 py-2">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="답글 작성..."
-            disabled={isSending}
-            className="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || isSending}
-            className="rounded p-1 text-zinc-500 hover:text-orange-400 disabled:opacity-30"
-          >
-            <Send size={16} />
-          </button>
-        </div>
-      </form>
-    </div>
+    </RightSidebarShell>
   );
 }

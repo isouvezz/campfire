@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { X, Inbox, MessageSquare, CheckCheck, Users } from 'lucide-react';
+import { Inbox, MessageSquare, CheckCheck, Users } from 'lucide-react';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 import { Avatar } from '@/components/ui/Avatar';
+import { RightSidebarShell } from './RightSidebarShell';
 
 interface MentionItem {
   id: string;
@@ -87,31 +88,23 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
   const hasUnread = threadNotifications.some((n) => !n.isRead);
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] md:w-80">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Inbox size={16} className="text-zinc-400" />
-          <h3 className="text-sm font-semibold text-white">내 알림</h3>
-        </div>
-        <div className="flex items-center gap-1">
-          {hasUnread && (
-            <button
-              onClick={() => void onMarkAllRead()}
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-white"
-              title="모두 읽음 처리"
-            >
-              <CheckCheck size={15} />
-            </button>
-          )}
-          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-white" aria-label="알림 닫기">
-            <X size={16} />
+    <RightSidebarShell
+      icon={<Inbox size={14} />}
+      title="내 알림"
+      onClose={onClose}
+      closeLabel="알림 닫기"
+      headerActions={
+        hasUnread ? (
+          <button
+            onClick={() => void onMarkAllRead()}
+            className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            title="모두 읽음 처리"
+          >
+            <CheckCheck size={14} />
           </button>
-        </div>
-      </div>
-
-      {/* 내용 */}
-      <div className="flex-1 overflow-y-auto">
+        ) : undefined
+      }
+    >
         {isLoading && (
           <div className="space-y-0">
             {[1, 2, 3].map((i) => (
@@ -211,7 +204,6 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
             </button>
           );
         })}
-      </div>
-    </div>
+    </RightSidebarShell>
   );
 }

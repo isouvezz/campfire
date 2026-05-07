@@ -1,0 +1,76 @@
+'use client';
+
+import { X } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+interface RightSidebarShellProps {
+  /** 헤더 좌측 아이콘 (lucide-react size 14 권장) */
+  icon?: ReactNode;
+  /** 헤더 제목 */
+  title: string;
+  /** 제목 옆 숫자 배지 (멤버 수, 알림 수 등). undefined면 미표시 */
+  count?: number | string;
+  /** 헤더 우측 추가 액션 (X 닫기 버튼 좌측에 노출) */
+  headerActions?: ReactNode;
+  onClose: () => void;
+  /** 본문 — overflow-y-auto된 영역 안에 들어감 */
+  children: ReactNode;
+  /** 패널 너비 — Tailwind 클래스 (기본 md:w-80). thread는 md:w-[380px], member는 md:w-60 */
+  widthClassName?: string;
+  /** 푸터 (입력창 등) — 본문 스크롤 영역 밖에 sticky로 위치 */
+  footer?: ReactNode;
+  /** aria-label for close button */
+  closeLabel?: string;
+}
+
+/**
+ * 우측 사이드바 4종(NotificationInbox / MemberPanel / PinPanel / ThreadPanel)이
+ * 동일한 헤더·여백·배경을 갖도록 묶어주는 wrapper.
+ *
+ * 이전: 각 패널마다 헤더 padding(px-3 py-2.5 vs px-4 py-3), 너비(60/80/400),
+ * 닫기 버튼 색상이 제각각이라 사용자가 패널 간 전환 시 시각적 jitter를 느꼈음.
+ *
+ * 통일 규칙:
+ * - container: `bg-[#2c2e35]` body, `border-l border-[#202225]`, full height flex column
+ * - header: `border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3`, icon(14) + title + count + close
+ * - close 버튼: `rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white`
+ */
+export function RightSidebarShell({
+  icon,
+  title,
+  count,
+  headerActions,
+  onClose,
+  children,
+  widthClassName = 'md:w-80',
+  footer,
+  closeLabel,
+}: RightSidebarShellProps) {
+  return (
+    <div className={`flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] ${widthClassName}`}>
+      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {icon && <span className="text-zinc-400">{icon}</span>}
+          <h3 className="truncate text-sm font-semibold text-white">{title}</h3>
+          {count !== undefined && (
+            <span className="rounded-full bg-zinc-700/50 px-1.5 text-[10px] font-bold text-zinc-400">{count}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          {headerActions}
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            aria-label={closeLabel ?? '패널 닫기'}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto">{children}</div>
+        {footer}
+      </div>
+    </div>
+  );
+}
