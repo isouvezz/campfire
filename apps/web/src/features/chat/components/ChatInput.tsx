@@ -67,9 +67,15 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   filesRef.current = files;
 
   const [charCount, setCharCount] = useState(0);
-  // 멘션 팝업 state — 사용자(@) / 그룹(@@) 별도
-  const [mentionPopup, setMentionPopup] = useState<{ query: string; onSelect: (user: { id: string; name: string }) => void; onDeny: () => void } | null>(null);
-  const [groupMentionPopup, setGroupMentionPopup] = useState<{ query: string; onSelect: (group: { id: string; slug: string }) => void; onDeny: () => void } | null>(null);
+  // 멘션 팝업 state — 사용자(@) / 그룹(@@) 별도. query만 보관, 선택은 imperative ref로.
+  // command는 항상 LATEST 것을 ref로 호출해야 한다 — onUpdate가 다시 fire될 때마다 갱신되며,
+  // React state로 capture하면 stale closure로 인해 부분 교체 버그 발생 ("@김강"+Tab → "@김강사 강").
+  const [mentionPopup, setMentionPopup] = useState<{ query: string } | null>(null);
+  const [groupMentionPopup, setGroupMentionPopup] = useState<{ query: string } | null>(null);
+  const mentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
+  const groupMentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
+  const mentionPopupRef = useRef<MentionPopupHandle | null>(null);
+  const groupMentionPopupRef = useRef<GroupMentionPopupHandle | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -126,36 +132,42 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           render: () => {
             return {
               onStart: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
-                setMentionPopup({
-                  query: props.query,
-                  onSelect: (user) => {
-                    props.command({ id: user.id, label: user.name });
-                    setMentionPopup(null);
-                  },
-                  onDeny: () => setMentionPopup(null),
-                });
+                mentionCommandRef.current = props.command;
+                setMentionPopup({ query: props.query });
               },
               onUpdate: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
-                setMentionPopup((prev) => prev ? {
-                  ...prev,
-                  query: props.query,
-                  onSelect: (user) => {
-                    props.command({ id: user.id, label: user.name });
-                    setMentionPopup(null);
-                  },
-                } : null);
+                // command를 매 키스트로크마다 ref 갱신 — TipTap suggestion이 fresh range로 새 command 발급.
+                // ref로 항상 LATEST를 호출해야 부분 교체 버그(stale range) 방지.
+                mentionCommandRef.current = props.command;
+                setMentionPopup({ query: props.query });
               },
               onKeyDown: (props: { event: KeyboardEvent }) => {
-                if (props.event.key === 'Escape') {
+                const handle = mentionPopupRef.current;
+                const key = props.event.key;
+                if (key === 'Escape') {
                   setMentionPopup(null);
                   return true;
                 }
-                if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(props.event.key)) {
+                if (key === 'ArrowDown') {
+                  handle?.selectNext();
+                  return true;
+                }
+                if (key === 'ArrowUp') {
+                  handle?.selectPrev();
+                  return true;
+                }
+                if (key === 'Enter' || key === 'Tab') {
+                  const selected = handle?.getSelected();
+                  if (selected && mentionCommandRef.current) {
+                    mentionCommandRef.current({ id: selected.id, label: selected.name });
+                  }
+                  setMentionPopup(null);
                   return true;
                 }
                 return false;
               },
               onExit: () => {
+                mentionCommandRef.current = null;
                 setMentionPopup(null);
               },
             };
@@ -176,36 +188,40 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           render: () => {
             return {
               onStart: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
-                setGroupMentionPopup({
-                  query: props.query,
-                  onSelect: (group) => {
-                    props.command({ id: group.id, label: group.slug });
-                    setGroupMentionPopup(null);
-                  },
-                  onDeny: () => setGroupMentionPopup(null),
-                });
+                groupMentionCommandRef.current = props.command;
+                setGroupMentionPopup({ query: props.query });
               },
               onUpdate: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
-                setGroupMentionPopup((prev) => prev ? {
-                  ...prev,
-                  query: props.query,
-                  onSelect: (group) => {
-                    props.command({ id: group.id, label: group.slug });
-                    setGroupMentionPopup(null);
-                  },
-                } : null);
+                groupMentionCommandRef.current = props.command;
+                setGroupMentionPopup({ query: props.query });
               },
               onKeyDown: (props: { event: KeyboardEvent }) => {
-                if (props.event.key === 'Escape') {
+                const handle = groupMentionPopupRef.current;
+                const key = props.event.key;
+                if (key === 'Escape') {
                   setGroupMentionPopup(null);
                   return true;
                 }
-                if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(props.event.key)) {
+                if (key === 'ArrowDown') {
+                  handle?.selectNext();
+                  return true;
+                }
+                if (key === 'ArrowUp') {
+                  handle?.selectPrev();
+                  return true;
+                }
+                if (key === 'Enter' || key === 'Tab') {
+                  const selected = handle?.getSelected();
+                  if (selected && groupMentionCommandRef.current) {
+                    groupMentionCommandRef.current({ id: selected.id, label: selected.slug });
+                  }
+                  setGroupMentionPopup(null);
                   return true;
                 }
                 return false;
               },
               onExit: () => {
+                groupMentionCommandRef.current = null;
                 setGroupMentionPopup(null);
               },
             };
@@ -441,20 +457,28 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       {/* 멘션 팝업 — 사용자 */}
       {mentionPopup && classId && (
         <MentionPopupWrapper
+          ref={mentionPopupRef}
           query={mentionPopup.query}
           classId={classId}
-          onSelect={mentionPopup.onSelect}
-          onClose={mentionPopup.onDeny}
+          onSelect={(user) => {
+            mentionCommandRef.current?.({ id: user.id, label: user.name });
+            setMentionPopup(null);
+          }}
+          onClose={() => setMentionPopup(null)}
         />
       )}
 
       {/* 멘션 팝업 — 그룹 (@@) */}
       {groupMentionPopup && classId && (
         <GroupMentionPopupWrapper
+          ref={groupMentionPopupRef}
           query={groupMentionPopup.query}
           classId={classId}
-          onSelect={groupMentionPopup.onSelect}
-          onClose={groupMentionPopup.onDeny}
+          onSelect={(group) => {
+            groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
+            setGroupMentionPopup(null);
+          }}
+          onClose={() => setGroupMentionPopup(null)}
         />
       )}
 
@@ -555,13 +579,29 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   );
 });
 
-/** 멘션 팝업 래퍼 — TipTap suggestion에서 사용 */
-function GroupMentionPopupWrapper({ query, classId, onSelect, onClose }: {
+/**
+ * 멘션 팝업 핸들 — TipTap suggestion onKeyDown에서 imperative하게 호출.
+ * 키보드 핸들링을 single source of truth(TipTap suggestion plugin)로 두기 위함.
+ * popup 내부 document.addEventListener는 제거 — 이중 처리 충돌과 stale closure 방지.
+ */
+type MentionPopupHandle = {
+  selectNext(): void;
+  selectPrev(): void;
+  getSelected(): { id: string; name: string } | null;
+};
+
+type GroupMentionPopupHandle = {
+  selectNext(): void;
+  selectPrev(): void;
+  getSelected(): { id: string; slug: string } | null;
+};
+
+const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
   query: string;
   classId: string;
   onSelect: (group: { id: string; slug: string }) => void;
   onClose: () => void;
-}) {
+}>(function GroupMentionPopupWrapper({ query, classId, onSelect }, ref) {
   const [groups, setGroups] = useState<{ id: string; name: string; slug: string; memberCount: number }[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
@@ -581,25 +621,11 @@ function GroupMentionPopupWrapper({ query, classId, onSelect, onClose }: {
     return () => controller.abort();
   }, [query, classId]);
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex((i) => Math.min(i + 1, groups.length - 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (groups[selectedIndex]) onSelect(groups[selectedIndex]);
-      } else if (e.key === 'Escape') {
-        onClose();
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [groups, selectedIndex, onSelect, onClose]);
+  useImperativeHandle(ref, () => ({
+    selectNext: () => setSelectedIndex((i) => (groups.length === 0 ? 0 : Math.min(i + 1, groups.length - 1))),
+    selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
+    getSelected: () => groups[selectedIndex] ?? null,
+  }), [groups, selectedIndex]);
 
   if (groups.length === 0) return null;
 
@@ -609,6 +635,8 @@ function GroupMentionPopupWrapper({ query, classId, onSelect, onClose }: {
       {groups.map((group, i) => (
         <button
           key={group.id}
+          type="button"
+          onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(group)}
           className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${
             i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
@@ -623,14 +651,14 @@ function GroupMentionPopupWrapper({ query, classId, onSelect, onClose }: {
       ))}
     </div>
   );
-}
+});
 
-function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
+const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   query: string;
   classId: string;
   onSelect: (user: { id: string; name: string }) => void;
   onClose: () => void;
-}) {
+}>(function MentionPopupWrapper({ query, classId, onSelect }, ref) {
   const [users, setUsers] = useState<{ id: string; name: string; role: string }[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
@@ -650,25 +678,11 @@ function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
     return () => controller.abort();
   }, [query, classId]);
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex((i) => Math.min(i + 1, users.length - 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (users[selectedIndex]) onSelect(users[selectedIndex]);
-      } else if (e.key === 'Escape') {
-        onClose();
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [users, selectedIndex, onSelect, onClose]);
+  useImperativeHandle(ref, () => ({
+    selectNext: () => setSelectedIndex((i) => (users.length === 0 ? 0 : Math.min(i + 1, users.length - 1))),
+    selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
+    getSelected: () => users[selectedIndex] ?? null,
+  }), [users, selectedIndex]);
 
   if (users.length === 0) return null;
 
@@ -677,6 +691,8 @@ function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
       {users.map((user, i) => (
         <button
           key={user.id}
+          type="button"
+          onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(user)}
           className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${
             i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
@@ -693,4 +709,4 @@ function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
       ))}
     </div>
   );
-}
+});
