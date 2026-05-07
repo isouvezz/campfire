@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { RefreshCw, Server, Database, Wifi, Video, Activity, Users } from 'lucide-react';
+import { RefreshCw, Server, Database, Wifi, Video, Activity, Users, Cpu, MemoryStick, HardDrive, AlertTriangle } from 'lucide-react';
 
 interface CheckResult {
   status: 'ok' | 'error' | 'degraded';
@@ -130,20 +130,161 @@ function NodeCard({ node }: { node: NodeResult }) {
   );
 }
 
+interface HostMetrics {
+  load1: number | null;
+  load5: number | null;
+  load15: number | null;
+  cpuPercent: number | null;
+  memUsedBytes: number | null;
+  memTotalBytes: number | null;
+  memPercent: number | null;
+  diskUsedBytes: number | null;
+  diskTotalBytes: number | null;
+  diskPercent: number | null;
+}
+interface ContainerMetric { name: string; cpuPercent: number; memBytes: number; }
+interface RecordingCapacity { active: number; capacity: number; utilizationPct: number; }
+interface HostMetricsData { host: HostMetrics; containers: ContainerMetric[]; recording: RecordingCapacity; timestamp: string; }
+
+function formatBytes(bytes: number | null): string {
+  if (bytes === null || !Number.isFinite(bytes)) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
+function loadColor(load: number | null, cpus: number = 2): string {
+  if (load === null) return 'text-zinc-400';
+  if (load > cpus * 1.5) return 'text-red-400';
+  if (load > cpus * 0.8) return 'text-yellow-400';
+  return 'text-green-400';
+}
+
+function pctColor(pct: number | null): string {
+  if (pct === null) return 'text-zinc-400';
+  if (pct >= 85) return 'text-red-400';
+  if (pct >= 70) return 'text-yellow-400';
+  return 'text-green-400';
+}
+
+function HostMetricsCard({ data }: { data: HostMetricsData }) {
+  const h = data.host;
+  const r = data.recording;
+  const recColor = r.utilizationPct >= 100 ? 'bg-red-500' : r.utilizationPct >= 70 ? 'bg-yellow-500' : 'bg-green-500';
+  const loadCritical = h.load15 !== null && h.load15 > 4; // 2 vCPU 가정
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5 space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Cpu size={16} className="text-zinc-400" />
+          <h2 className="text-sm font-semibold text-white">호스트 리소스</h2>
+        </div>
+        {loadCritical && (
+          <span className="flex items-center gap-1 rounded bg-red-900/30 px-2 py-0.5 text-[11px] font-semibold text-red-300">
+            <AlertTriangle size={11} /> 과부하
+          </span>
+        )}
+      </div>
+
+      {/* load avg */}
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: '1분', val: h.load1 },
+          { label: '5분', val: h.load5 },
+          { label: '15분', val: h.load15 },
+        ].map((x) => (
+          <div key={x.label} className="rounded-lg bg-zinc-900/40 p-3 text-center">
+            <div className="text-[10px] text-zinc-500">load {x.label}</div>
+            <div className={`mt-1 text-lg font-bold ${loadColor(x.val)}`}>
+              {x.val !== null ? x.val.toFixed(2) : '—'}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* CPU / Mem / Disk */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-lg bg-zinc-900/40 p-3">
+          <div className="text-[10px] text-zinc-500">CPU 사용률</div>
+          <div className={`mt-1 text-lg font-bold ${pctColor(h.cpuPercent)}`}>
+            {h.cpuPercent !== null ? `${h.cpuPercent.toFixed(0)}%` : '—'}
+          </div>
+        </div>
+        <div className="rounded-lg bg-zinc-900/40 p-3">
+          <div className="text-[10px] text-zinc-500 flex items-center gap-1"><MemoryStick size={10} /> 메모리</div>
+          <div className={`mt-1 text-lg font-bold ${pctColor(h.memPercent)}`}>
+            {h.memPercent !== null ? `${h.memPercent}%` : '—'}
+          </div>
+          <div className="text-[10px] text-zinc-600">{formatBytes(h.memUsedBytes)} / {formatBytes(h.memTotalBytes)}</div>
+        </div>
+        <div className="rounded-lg bg-zinc-900/40 p-3">
+          <div className="text-[10px] text-zinc-500 flex items-center gap-1"><HardDrive size={10} /> 디스크</div>
+          <div className={`mt-1 text-lg font-bold ${pctColor(h.diskPercent)}`}>
+            {h.diskPercent !== null ? `${h.diskPercent}%` : '—'}
+          </div>
+          <div className="text-[10px] text-zinc-600">{formatBytes(h.diskUsedBytes)} / {formatBytes(h.diskTotalBytes)}</div>
+        </div>
+      </div>
+
+      {/* 진행 중 녹화 capacity */}
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Video size={13} className="text-zinc-400" />
+            <span className="text-xs font-medium text-white">진행 중 자동 녹화</span>
+          </div>
+          <span className={`text-xs font-bold ${r.utilizationPct >= 100 ? 'text-red-400' : r.utilizationPct >= 70 ? 'text-yellow-400' : 'text-green-400'}`}>
+            {r.active} / {r.capacity}
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
+          <div className={`h-full rounded-full transition-all duration-500 ${recColor}`} style={{ width: `${Math.min(r.utilizationPct, 100)}%` }} />
+        </div>
+        <p className="mt-1 text-[10px] text-zinc-600">
+          호스트 capacity {r.capacity}건 (ADR-007 Phase 0). 초과 시 강의 안정성 저하 — Phase 1 egress 호스트 분리 검토.
+        </p>
+      </div>
+
+      {/* container top */}
+      {data.containers.length > 0 && (
+        <div>
+          <div className="mb-2 text-xs font-medium text-white">컨테이너 CPU Top {data.containers.length}</div>
+          <div className="space-y-1">
+            {data.containers.map((c) => (
+              <div key={c.name} className="flex items-center justify-between rounded bg-zinc-900/40 px-2.5 py-1.5">
+                <span className="font-mono text-[11px] text-zinc-300 truncate flex-1">{c.name}</span>
+                <span className="text-[11px] text-zinc-500 mr-3">{formatBytes(c.memBytes)}</span>
+                <span className={`w-12 text-right text-xs font-bold ${pctColor(c.cpuPercent)}`}>
+                  {c.cpuPercent.toFixed(1)}%
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function MonitoringPage() {
   const [health, setHealth] = useState<HealthData | null>(null);
+  const [hostMetrics, setHostMetrics] = useState<HostMetricsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
   const loadHealth = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/monitoring');
-      const json = await res.json();
-      if (json.data) {
-        setHealth(json.data);
-        setLastChecked(new Date());
-      }
+      const [healthRes, metricsRes] = await Promise.all([
+        fetch('/admin/api/v1/admin/monitoring'),
+        fetch('/admin/api/v1/admin/monitoring/host-metrics'),
+      ]);
+      const healthJson = await healthRes.json();
+      if (healthJson.data) setHealth(healthJson.data);
+      const metricsJson = await metricsRes.json().catch(() => null);
+      if (metricsJson?.data) setHostMetrics(metricsJson.data);
+      setLastChecked(new Date());
     } catch { /* ignore */ }
     setIsLoading(false);
   }, []);
@@ -207,6 +348,9 @@ export default function MonitoringPage() {
                 detail={health.checks.redis?.latencyMs ? `${health.checks.redis.latencyMs}ms` : undefined} />
               <HealthCard label="LiveKit 클러스터" status={checkStatus(health.checks.livekit)} icon={Video} detail={livekitDetail} />
             </div>
+
+            {/* Row 1.5: Host resource panel (PR B) — 본 incident root cause인 호스트 CPU 부하 가시화 */}
+            {hostMetrics && <HostMetricsCard data={hostMetrics} />}
 
             {/* Row 2: Cluster capacity bar */}
             {cluster && (
