@@ -8,6 +8,45 @@ import { logAudit } from '@/lib/audit';
 type Ctx = { params: Promise<{ classId: string; groupId: string }> };
 
 /**
+ * 그룹 멤버 list — 클래스 enrolled 또는 ADMIN.
+ */
+export const GET = withErrorHandler(async (_req: NextRequest, ctx: Ctx) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+  const { classId, groupId } = await ctx.params;
+  // canViewClass 재사용
+  const { canViewClass } = await import('@/lib/group-permissions');
+  if (!(await canViewClass(session.user.id, session.user.role, classId))) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not authorized' } }, { status: 403 });
+  }
+
+  const group = await prisma.group.findUnique({ where: { id: groupId }, select: { classId: true } });
+  if (!group || group.classId !== classId) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Group not found' } }, { status: 404 });
+  }
+
+  const members = await prisma.groupMember.findMany({
+    where: { groupId },
+    select: {
+      addedAt: true,
+      user: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: { user: { name: 'asc' } },
+  });
+
+  return NextResponse.json({
+    data: members.map((m) => ({
+      userId: m.user.id,
+      name: m.user.name,
+      email: m.user.email,
+      addedAt: m.addedAt.toISOString(),
+    })),
+  });
+});
+
+/**
  * 그룹 멤버 추가 — INSTRUCTOR/TA + ADMIN.
  * 후보 사용자는 해당 클래스에 enrolled된 사람만. body: { userIds: string[] }
  * 멱등 — 이미 있는 멤버는 무시 (createMany skipDuplicates).

@@ -14,7 +14,7 @@ import { CSVImportModal } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
 import { ROLE_BADGE } from '@/lib/constants';
 
-type Tab = 'info' | 'channels' | 'members' | 'attendance' | 'activity';
+type Tab = 'info' | 'channels' | 'members' | 'groups' | 'attendance' | 'activity';
 
 interface ClassDetail {
   id: string;
@@ -252,10 +252,11 @@ export default function ClassDetailPage() {
     await loadClass();
   };
 
-  const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
+  const tabs: { key: Tab; label: string; icon: React.ElementType; href?: string }[] = [
     { key: 'info', label: '기본 정보', icon: ClipboardList },
     { key: 'channels', label: '채널', icon: Hash },
     { key: 'members', label: '멤버', icon: Users },
+    { key: 'groups', label: '그룹', icon: Users, href: `/classes/${classId}/groups` },
     { key: 'attendance', label: '출석', icon: ClipboardList },
     { key: 'activity', label: '활동', icon: BarChart3 },
   ];
@@ -303,7 +304,7 @@ export default function ClassDetailPage() {
             return (
               <button
                 key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => tab.href ? router.push(tab.href) : setActiveTab(tab.key)}
                 className={`flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium transition-colors ${
                   activeTab === tab.key ? 'bg-zinc-700 text-white' : 'text-zinc-500 hover:text-zinc-300'
                 }`}
