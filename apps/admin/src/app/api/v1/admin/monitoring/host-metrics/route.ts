@@ -6,6 +6,10 @@ import { withErrorHandler } from '@/lib/api-error';
 /**
  * 호스트 + 컨테이너 metric — Prometheus query 후 가공.
  *
+ * ⚠ 단일 호스트 전용 (ADR-007 Phase 0). query에 instance 라벨 필터 없이
+ * firstValue()로 첫 결과만 사용하므로, Phase 1(egress 호스트 분리) 진입 시점에
+ * 멀티 호스트 확장 필요 — RUNBOOK_EGRESS_SCALING §2-7 / ADR-007 Action Items 참조.
+ *
  * 데이터 소스:
  * - node-exporter (PR A): node_load1, node_memory_*, node_filesystem_*, node_cpu_seconds_total
  * - cadvisor (PR A): container_cpu_usage_seconds_total, container_memory_working_set_bytes

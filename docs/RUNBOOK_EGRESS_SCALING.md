@@ -141,6 +141,38 @@ ssh ubuntu@152.70.246.166 'docker logs campfire-livekit --tail 50 | grep -i egre
     summary: "Egress capacity 한계 임박 — Phase 2 추가 워커 prov 검토"
 ```
 
+### 2-7. admin /monitoring 멀티 호스트 확장
+
+현재 `apps/admin/src/app/api/v1/admin/monitoring/host-metrics/route.ts`는 단일 호스트 가정 — query에 `instance` 라벨 필터 없이 `firstValue()`로 첫 결과만 사용. Phase 1 진입으로 호스트 2대(메인 + egress-1) 시점부터 잘못된 정보 표시.
+
+작업:
+- **각 호스트에 node-exporter + cadvisor 컨테이너 추가** — `cloud-init-egress.yml`에 포함 (2-2 단계와 묶음)
+- **prometheus.yml**: `node-exporter`/`cadvisor` job의 targets를 호스트 수만큼 확장. terraform output으로 자동 생성하거나 file_sd_configs로.
+  ```yaml
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets:
+          - 'node-exporter:9100'                 # 메인 (compose internal)
+          - '<egress-1-private-ip>:9100'         # egress-1
+          - '<egress-2-private-ip>:9100'         # egress-2 (Phase 2)
+        labels:
+          role: 'egress'  # 또는 main / livekit-N
+  ```
+- **host-metrics route**: `firstValue()` → `groupByInstance()`로 변경. instance label로 호스트별 그룹핑 → `HostInfo[]` 배열 반환. role 라벨 노출.
+- **monitoring page**: 단일 카드 → 호스트별 카드 그리드. 합산 요약(전체 load 평균 / 진행 중 녹화 N / 전체 capacity) + 카드 드릴다운.
+- **녹화 capacity 상수**: `RECORDING_CAPACITY_PER_HOST = 2` 그대로 두되 전체 capacity = 호스트 수 × 상수로 계산.
+
+권장 UX (Phase 1 진입 시):
+```
+[호스트 요약]
+load 평균(전체)     진행 중 녹화 N / 6 (egress 3대)
+
+[호스트 카드 — role별]
+campfire-main (SFU)        load 0.8 / CPU 30% / mem 40%
+campfire-egress-1 (egress) load 1.5 / CPU 75% / mem 60% (녹화 1건)
+campfire-egress-2 (egress) load 0.2 / CPU 10% / mem 20% (idle)
+```
+
 ## 3. Phase 2 — Egress N대 scaling
 
 동시 강의 5+ 정규 운영 시점. Phase 1의 terraform module을 그대로 사용해 count만 증가.
@@ -197,13 +229,18 @@ terraform apply -var="egress_worker_count=0"
 ### Phase 1 진입 시
 - [ ] OCI 콘솔에서 Always Free 잔여 한도 확인
 - [ ] terraform module(`egress_workers.tf` + `cloud-init-egress.yml`) 작성
+- [ ] cloud-init-egress.yml에 node-exporter + cadvisor 컨테이너 포함 (호스트별 metric 수집)
 - [ ] variables.tf에 `egress_worker_count` 추가
 - [ ] VCN security list에 메인 Redis 6379 inbound 허용 (egress subnet에서만)
+- [ ] VCN security list에 메인 Prometheus → egress-N의 9100/8080 outbound 허용 (host metric scrape)
 - [ ] `docker-compose.prod.yml`에서 egress 블록 제거 commit
 - [ ] `terraform apply -var="egress_worker_count=1"` 실행
 - [ ] 메인 서버 egress 컨테이너 stop/rm
 - [ ] 강의 1건 정상 동작 검증 (DB Recording row + S3 객체 생성)
 - [ ] Grafana에서 메인 서버 CPU 부하 감소 확인
+- [ ] **prometheus.yml node-exporter/cadvisor job targets에 egress 호스트 추가**
+- [ ] **admin /monitoring host-metrics route + page를 멀티 호스트(`HostInfo[]`)로 확장** (§2-7)
+- [ ] **녹화 capacity 표시: 호스트 수 × 2건으로 변경**
 - [ ] alertmanager에 EgressCapacityHigh rule 추가
 - [ ] WORKLOG 갱신 + ADR-007 status를 'Accepted Phase 1'로 update
 

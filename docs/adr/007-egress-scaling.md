@@ -159,6 +159,7 @@ OCI A1.Flex (Always Free 한도 내 약 4 OCPU / 24 GB 무료, 초과는 시간�
 - [ ] Prometheus alert rule 추가: egress capacity ratio
 - [ ] reconciliation cron — `listEgress` API와 DB 비교, in-flight 시간 초과 row를 FAILED 처리
 - [ ] Phase 2 트리거 조건 명문화 (동시 5+ or 거부율 > 5%)
+- [ ] **admin /monitoring 멀티 호스트 확장** — 현재 host-metrics route는 단일 호스트 가정(firstValue로 첫 결과만). Phase 1 진입 시 호스트별 카드 + role 라벨링 + 녹화 capacity 호스트 수 비례 계산. RUNBOOK §2-7 참조.
 
 ## Open Questions
 
