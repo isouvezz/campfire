@@ -237,7 +237,7 @@ services:
   # egress 컨테이너가 100% 점유 중인지 같은 컨테이너 단위 진단 가능.
   # docker socket 명시 마운트로 컨테이너 이름 라벨 활성화 (cgroups v2 호환).
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    image: gcr.io/cadvisor/cadvisor:v0.56.2
     container_name: campfire-cadvisor
     restart: unless-stopped
     logging: *default-logging
@@ -256,7 +256,9 @@ services:
     command:
       - '--docker_only=true'
       - '--store_container_labels=false'
-      - '--whitelisted_container_labels=io.kubernetes.container.name'
+      # disk metric은 호스트 docker overlay layer 메타파일 의존인데 일부 환경에서 못 읽음 (warn 로그 다발).
+      # 컨테이너 단위 disk 사용량은 사용자 진단에 핵심 아니라 비활성화 — name 라벨 회복 + 로그 정리.
+      - '--disable_metrics=disk,referenced_memory,resctrl,udp,tcp,advtcp,sched,hugetlb,cpu_topology,memory_numa,oom_event,perf_event,process,cpuset'
 
   # --- Loki — 로그 집계/검색 (운영자가 grafana explore에서 사용) ---
   loki:
