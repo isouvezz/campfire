@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Users, Hash, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 
@@ -33,6 +33,22 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
+  // viewport 클램프 — popup 실제 height 측정 후 안 넘치게 조정.
+  const [coords, setCoords] = useState<{ left: number | string; top: number | string }>({
+    left: position ? Math.max(8, Math.min(position.x, (typeof window !== 'undefined' ? window.innerWidth : 1280) - 296)) : '50%',
+    top: position ? Math.max(8, position.y) : '50%',
+  });
+
+  useLayoutEffect(() => {
+    if (!position || !popupRef.current || typeof window === 'undefined') return;
+    const rect = popupRef.current.getBoundingClientRect();
+    const margin = 8;
+    const maxLeft = window.innerWidth - rect.width - margin;
+    const maxTop = window.innerHeight - rect.height - margin;
+    const left = Math.max(margin, Math.min(position.x, maxLeft));
+    const top = Math.max(margin, Math.min(position.y, maxTop));
+    setCoords({ left, top });
+  }, [position, detail?.members.length, isLoading]);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,21 +103,17 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
     };
   }, [onClose]);
 
-  // 위치 계산 — 화면 밖으로 나가지 않게
-  const style: React.CSSProperties = position
-    ? {
-        position: 'fixed',
-        left: Math.min(position.x, window.innerWidth - 320),
-        top: Math.min(position.y, window.innerHeight - 360),
-        zIndex: 60,
-      }
-    : { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 60 };
-
   return (
     <div
       ref={popupRef}
-      style={style}
-      className="w-72 overflow-hidden rounded-lg border border-zinc-700 bg-[#2c2e35] shadow-2xl"
+      style={{
+        position: 'fixed',
+        left: coords.left,
+        top: coords.top,
+        zIndex: 60,
+        ...(position ? {} : { transform: 'translate(-50%, -50%)' }),
+      }}
+      className="w-72 max-h-[80vh] overflow-y-auto rounded-lg border border-zinc-700 bg-[#2c2e35] shadow-2xl"
     >
       {/* 헤더 */}
       <div className="flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3">

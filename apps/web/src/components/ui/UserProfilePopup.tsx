@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MessageSquare, AtSign, Settings } from 'lucide-react';
 import { AvatarWithStatus, getStatusLabel } from './AvatarWithStatus';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
@@ -68,6 +68,24 @@ export function UserProfilePopup({
   const [showSettings, setShowSettings] = useState(false);
   const [resolvedEmail, setResolvedEmail] = useState<string | null>(userEmail ?? null);
   const [groups, setGroups] = useState<Array<{ id: string; classId: string; className: string; name: string; slug: string }>>([]);
+  // viewport 클램프 — popup 실제 height 측정 후 안 넘치게 조정.
+  // 초기 렌더 시엔 position.x/y 사용 (CSS-only fallback), useLayoutEffect로 실측 후 보정.
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ left: number | string; top: number | string }>({
+    left: position ? Math.max(8, Math.min(position.x, (typeof window !== 'undefined' ? window.innerWidth : 1280) - 296)) : '50%',
+    top: position ? Math.max(8, position.y) : '50%',
+  });
+
+  useLayoutEffect(() => {
+    if (!position || !popupRef.current || typeof window === 'undefined') return;
+    const rect = popupRef.current.getBoundingClientRect();
+    const margin = 8;
+    const maxLeft = window.innerWidth - rect.width - margin;
+    const maxTop = window.innerHeight - rect.height - margin;
+    const left = Math.max(margin, Math.min(position.x, maxLeft));
+    const top = Math.max(margin, Math.min(position.y, maxTop));
+    setCoords({ left, top });
+  }, [position, groups.length, resolvedEmail]);
 
   // 사용자 정보 lazy fetch — email + groups 한 번에. 봇은 skip.
   useEffect(() => {
@@ -106,10 +124,11 @@ export function UserProfilePopup({
     <>
       <div className="fixed inset-0 z-50" onClick={onClose} />
       <div
+        ref={popupRef}
         className="fixed z-50 w-72 max-w-[90vw] max-h-[85vh] overflow-y-auto rounded-xl border border-[#202225] bg-[#232428] shadow-2xl"
         style={{
-          left: position ? Math.min(position.x, window.innerWidth - Math.min(288, window.innerWidth * 0.9) - 8) : '50%',
-          top: position ? Math.min(position.y, window.innerHeight - 280) : '50%',
+          left: coords.left,
+          top: coords.top,
           ...(position ? {} : { transform: 'translate(-50%, -50%)' }),
         }}
       >

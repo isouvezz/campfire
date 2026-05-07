@@ -239,6 +239,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         // 한글 IME 조합 중 무시
         if (event.isComposing) return false;
 
+        // mention/group mention popup이 열려있으면 Enter/Tab/Arrow를 popup에 양보.
+        // editorProps.handleKeyDown이 suggestion plugin onKeyDown보다 먼저 실행돼
+        // popup 선택 전에 form submit이 트리거되던 문제 fix.
+        if (mentionPopupRef.current || groupMentionPopupRef.current) {
+          return false;
+        }
+
         // Enter → 전송 (Shift+Enter는 커스텀 Extension에서 처리)
         if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
