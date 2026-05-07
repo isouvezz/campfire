@@ -101,8 +101,10 @@ export default function ClassDetailPage() {
       if (res.ok) {
         const json = await res.json();
         setAttendance(json.data ?? []);
+      } else {
+        console.warn('[admin/class] attendance load 실패', res.status);
       }
-    } catch { /* ignore */ }
+    } catch (err) { console.warn('[admin/class] attendance fetch 에러', err); }
     setLoadingAttendance(false);
   }, [classId]);
 

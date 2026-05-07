@@ -156,16 +156,21 @@ export default function SettingsPage() {
           });
         }
         setSettings(map);
-        // Parse livekit.nodes if exists
+        // livekit.nodes는 JSON 배열 문자열 — 파싱 실패 시 기본값 유지하고 사용자에게 경고.
         try {
           const nodesRaw = map['livekit.nodes'];
           if (nodesRaw) {
             const parsed = JSON.parse(nodesRaw);
             if (Array.isArray(parsed)) setLkNodes(parsed);
           }
-        } catch { /* ignore */ }
+        } catch (err) {
+          console.warn('[settings] livekit.nodes JSON parse 실패', err);
+          toast('LiveKit 노드 설정 데이터가 손상됐습니다 — 기본값 사용 중', 'error');
+        }
       }
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[settings] load 실패', err);
+    }
     setIsLoading(false);
   }, []);
 

@@ -115,18 +115,26 @@ export default function UsersPage() {
       if (res.ok) {
         setCreateForm({ name: '', email: '', password: '', globalRole: 'USER' });
         setShowCreateModal(false);
+        toast('사용자가 생성되었습니다', 'success');
         await loadUsers();
+      } else {
+        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        toast(err?.error?.message ?? '생성 실패', 'error');
       }
-    } catch { /* ignore */ }
+    } catch (err) { console.warn('[users] create 실패', err); toast('네트워크 오류', 'error'); }
     setCreating(false);
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await fetch(`/admin/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
-      toast('유저가 삭제되었습니다', 'success');
-    } catch { toast('삭제 실패', 'error'); }
+      const res = await fetch(`/admin/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
+      if (res.ok) toast('사용자가 삭제되었습니다', 'success');
+      else {
+        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        toast(err?.error?.message ?? '삭제 실패', 'error');
+      }
+    } catch { toast('네트워크 오류', 'error'); }
     setDeleteTarget(null);
     await loadUsers();
   };
@@ -134,13 +142,17 @@ export default function UsersPage() {
   const handleDeactivate = async () => {
     if (!deactivateTarget) return;
     try {
-      await fetch(`/admin/api/v1/admin/users/${deactivateTarget.id}`, {
+      const res = await fetch(`/admin/api/v1/admin/users/${deactivateTarget.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !deactivateTarget.isActive }),
       });
-      toast(deactivateTarget.isActive ? '비활성화되었습니다' : '활성화되었습니다', 'success');
-    } catch { toast('처리 실패', 'error'); }
+      if (res.ok) toast(deactivateTarget.isActive ? '비활성화되었습니다' : '활성화되었습니다', 'success');
+      else {
+        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        toast(err?.error?.message ?? '처리 실패', 'error');
+      }
+    } catch { toast('네트워크 오류', 'error'); }
     setDeactivateTarget(null);
     await loadUsers();
   };

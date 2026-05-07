@@ -155,9 +155,11 @@ export default function BroadcastPage() {
         setSelectedClassIds(new Set());
         setFiles([]);
       } else {
-        toast('전송 실패', 'error');
+        // 서버가 보낸 에러 메시지 그대로 노출 — 사용자에게 원인 명시 (e.g. "선택한 클래스 없음").
+        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        toast(err?.error?.message ?? '전송 실패', 'error');
       }
-    } catch { toast('전송 실패', 'error'); }
+    } catch { toast('네트워크 오류로 전송 실패', 'error'); }
     setSending(false);
     setShowConfirm(false);
     setTimeout(() => setSent(false), 5000);
