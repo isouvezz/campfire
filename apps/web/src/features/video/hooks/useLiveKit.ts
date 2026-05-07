@@ -6,6 +6,8 @@ interface LiveKitConnection {
   token: string;
   livekitUrl: string;
   roomName: string;
+  /** 운영의 `recording.enabled` 시스템 설정. 비활성 시 강사가 봐도 녹화 UI 노출 안 함. */
+  recordingEnabled: boolean;
 }
 
 interface UseLiveKitResult {

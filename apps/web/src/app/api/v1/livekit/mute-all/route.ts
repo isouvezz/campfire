@@ -45,14 +45,18 @@ export const POST = withErrorHandler(async (req: Request) => {
   }
   const results = await Promise.all(muteOps);
   const muted = results.filter(Boolean).length;
+  const attempted = results.length;
+  // 부분 실패 시 ok=false로 클라이언트에 명시 — 이전엔 일부만 성공해도 ok:true로 반환해
+  // 강사가 "전체 음소거 완료"로 오인.
+  const ok = attempted === 0 || muted === attempted;
 
   const { logAudit } = await import('@/lib/audit');
   await logAudit({
     userId: session.user.id,
     action: 'VIDEO_MUTE_ALL',
     target: body.roomName,
-    details: { mutedCount: muted },
+    details: { mutedCount: muted, attempted, partialFailure: !ok },
   });
 
-  return NextResponse.json({ data: { ok: true, mutedCount: muted } });
+  return NextResponse.json({ data: { ok, mutedCount: muted, attemptedCount: attempted } });
 });

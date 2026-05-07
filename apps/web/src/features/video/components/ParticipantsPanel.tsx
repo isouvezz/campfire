@@ -49,12 +49,18 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
     if (!classId) return;
     let cancelled = false;
     fetch(`/api/v1/classes/${classId}/members`).then(async (r) => {
-      if (!r.ok || cancelled) return;
+      if (!r.ok) {
+        if (!cancelled) console.warn('[participants] members fetch 응답 비정상', r.status);
+        return;
+      }
+      if (cancelled) return;
       const json = await r.json() as { data: MemberInfo[] };
       const map: Record<string, MemberInfo> = {};
       for (const m of json.data) map[m.userId] = m;
       if (!cancelled) setMembers(map);
-    }).catch(() => { /* silent */ });
+    }).catch((err) => {
+      if (!cancelled) console.warn('[participants] members fetch 에러', err);
+    });
     return () => { cancelled = true; };
   }, [classId]);
 

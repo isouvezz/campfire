@@ -139,7 +139,11 @@ export function useBreakoutRooms(socket: Socket | null, classId: string | null, 
         if (cancelled || !json) return;
         setState((prev) => ({ ...prev, connection: json.data }));
       })
-      .catch(() => {});
+      .catch((err) => {
+        // 토큰 발급 실패 시 connection이 null로 남아 학생은 빈 화면을 봄.
+        // 최소 로깅으로 디버깅 가능하게 (사용자 피드백은 BreakoutRoomView 진입 후 lk error로 처리).
+        console.warn('[breakout] token fetch 실패', err);
+      });
 
     return () => { cancelled = true; };
   }, [state.myRoomId, classId]);

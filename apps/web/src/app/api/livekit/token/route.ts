@@ -75,12 +75,16 @@ export async function POST(req: NextRequest) {
   });
 
   const token = await at.toJwt();
+  // recording.enabled 시스템 설정을 같이 노출 — 클라이언트에서 강사 UI 노출 분기.
+  // 추가 fetch 없이 token 발급과 동시에 결정 가능.
+  const recordingEnabled = await isRecordingEnabled();
 
   return NextResponse.json({
     data: {
       token,
       roomName,
       livekitUrl: env.livekit.publicUrl ?? (env.isProduction ? '' : 'ws://localhost:7880'),
+      recordingEnabled,
     },
   });
 }

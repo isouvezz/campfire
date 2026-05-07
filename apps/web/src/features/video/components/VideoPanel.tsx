@@ -8,7 +8,7 @@ import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
   classId: string | null;
-  connection: { token: string; livekitUrl: string; roomName: string } | null;
+  connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean } | null;
   isConnecting: boolean;
   error: string | null;
   isActiveTab: boolean;
@@ -91,7 +91,9 @@ export function VideoPanel({
             mode={isActiveTab ? 'full' : 'pip'}
             onDisconnect={onDisconnect}
             onToggleMode={onSwitchToVideoTab}
-            showRecording={isInstructor}
+            // 강사이면서 운영 recording.enabled = true일 때만 녹화 UI 노출.
+            // 이전: showRecording={isInstructor}로 녹화 비활성 환경에서도 강사가 손들기 패널 등 모더레이션 UI를 봐서 혼동.
+            showRecording={isInstructor && connection.recordingEnabled}
             classId={classId}
             roomName={connection.roomName}
           />

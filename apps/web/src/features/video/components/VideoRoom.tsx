@@ -24,6 +24,7 @@ import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, Mon
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
+import { useToast } from '@/components/ui/Toast';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { ReactionLayer, ReactionPicker } from './Reactions';
@@ -767,6 +768,7 @@ function VideoControlBar({
   onToggleBirdsEye?: () => void;
 }) {
   const { localParticipant } = useLocalParticipant();
+  const { toast } = useToast();
   const isMicOn = localParticipant.isMicrophoneEnabled;
   const isCamOn = localParticipant.isCameraEnabled;
   const isScreenOn = localParticipant.isScreenShareEnabled;
@@ -805,6 +807,8 @@ function VideoControlBar({
       await localParticipant.setAttributes({ handRaised: handRaised ? 'false' : String(Date.now()) });
     } catch (err) {
       console.error('toggle hand failed:', err);
+      // 사용자 피드백 — UI 상태는 AttributesChanged 이벤트로 자동 동기화되므로 별도 rollback 불필요.
+      toast('손들기 처리에 실패했습니다. 다시 시도해주세요.', 'error');
     }
   }
 
@@ -818,9 +822,19 @@ function VideoControlBar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ classId, roomName }),
       });
-      if (!res.ok) alert('전체 음소거 실패');
+      if (!res.ok) {
+        toast('전체 음소거 실패', 'error');
+      } else {
+        // 일부만 mute된 경우 강사에게 명시 — server에서 ok=false로 반환.
+        const json = await res.json().catch(() => null) as { data?: { ok: boolean; mutedCount: number; attemptedCount: number } } | null;
+        if (json?.data && !json.data.ok) {
+          toast(`일부 참가자만 음소거됨 (${json.data.mutedCount}/${json.data.attemptedCount})`, 'error');
+        } else if (json?.data) {
+          toast(`전체 음소거 완료 (${json.data.mutedCount}명)`, 'success');
+        }
+      }
     } catch {
-      alert('네트워크 오류');
+      toast('네트워크 오류로 음소거 실패', 'error');
     } finally {
       setMuteAllLoading(false);
     }
@@ -1167,15 +1181,20 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
 
 function ConnectionBanner() {
   const state = useConnectionState();
-  if (state === ConnectionState.Connected || state === ConnectionState.Disconnected) return null;
+  if (state === ConnectionState.Connected) return null;
 
+  // Disconnected는 자동 재연결 시도가 끝난 상태 — 사용자가 새로고침하지 않으면 회복 불가.
+  // 이전: Disconnected에서도 null 반환해 사용자가 끊김 인지 못하던 버그.
+  const isDisconnected = state === ConnectionState.Disconnected;
   const message =
     state === ConnectionState.Connecting ? '연결 중…' :
     state === ConnectionState.Reconnecting ? '연결이 끊겼습니다. 자동 재연결 중…' :
+    isDisconnected ? '연결이 끊겼습니다. 페이지를 새로고침해주세요.' :
     '연결 상태 확인 중…';
 
+  const colorClass = isDisconnected ? 'bg-red-500/90 text-white' : 'bg-amber-500/90 text-zinc-900';
   return (
-    <div className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-amber-500/90 px-4 py-1.5 text-xs font-medium text-zinc-900 shadow-lg">
+    <div className={`absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
       {message}
     </div>
   );
