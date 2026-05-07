@@ -61,6 +61,54 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #4 [2026-05-07] deploy.sh 부분 실패 시 prisma migrate 침묵 누락
+**Status**: 🔴 Open
+**Tags**: [URGENT]
+**Raised by**: AI (session 16-28 follow-up — PR #131~#135 배포 검증)
+**Related**: `infra/deploy.sh` (step 5/6), `infra/scripts/health-check.sh`, PR #131(#trigger), PR #132(#cadvisor v0.56.2)
+
+### Context
+PR #131 (enrollment 삭제 시 그룹 멤버십 cascade DB trigger) + PR #132 (cadvisor v0.56.2) 머지 후 배포에서 다음 시퀀스가 발생함:
+
+1. `[5/8] 서비스 시작` 단계의 `docker compose up -d`가 cadvisor v0.56.2 이미지 unpullable로 실패 → outer `set -euo pipefail`이 비제로 종료 catch
+2. **이 시점에 `[6/8] Prisma 마이그레이션`은 실행되지 않음** — 단계 순서상 step 6이 step 5 뒤에 있기 때문
+3. Agent가 수동 복구로 cadvisor v0.50.0 rsync + `docker compose up -d`만 실행 → migration step 누락
+4. PR #131의 `20260507200000_enrollment_delete_trigger_groups` 마이그레이션이 운영 DB에 미적용 상태로 약 30분 방치 (코드는 trigger 존재 가정으로 머지됨)
+5. 검증 단계에서 발견 → `prisma migrate deploy` 수동 실행으로 trigger `enabled` 확인
+
+운영상 우려: 이 30분 사이 enrollment가 삭제되었다면 그룹 멤버십이 stale로 남았을 수 있음. (실제로는 운영 트래픽 없는 시간이라 다행히 영향 없음)
+
+### The Question
+deploy.sh의 마이그레이션 누락 가드를 어떻게 강화할 것인가?
+
+### Options
+- **Option A**: `[6/8] migration`을 `[5/8] 서비스 시작` **앞으로** 이동 (postgres만 먼저 띄우고 migration → 나머지 서비스)
+  - 장점: app 컨테이너가 항상 최신 schema에서 시작 (런타임 schema mismatch 위험 0)
+  - 단점: deploy 단계 재구성, migration 실패 시 롤백 시점이 달라짐 (이전 이미지로만 롤백, schema는 forward-only)
+- **Option B**: `health-check.sh`에 migration drift 검사 추가 (`SELECT count(*) FROM _prisma_migrations` vs `ls prisma/migrations | wc -l`)
+  - 장점: 변경 최소, 기존 자동 롤백 메커니즘이 자동으로 작동 (drift 발견 시 health 실패 → 롤백)
+  - 단점: 이미 step 5에서 죽으면 health-check 자체에 안 도달 — drift 가드가 작동 안하는 케이스 존재
+- **Option C**: deploy.sh의 모든 step을 idempotent하게 바꾸고, 실패 시 "재실행하면 이어진다" 보장 + 매뉴얼 복구 시 deploy.sh 재실행을 표준 절차로 명문화
+  - 장점: 코드 변경 최소, 운영 절차로 해결
+  - 단점: 휴먼 에러 의존도 여전 (이번에 그 휴먼 에러로 발생한 사건임)
+- **Option D**: A + B 조합 — migration을 postgres만 띄운 직후 실행하고, health-check도 migration drift를 별도로 체크 (이중 가드)
+  - 장점: 어느 한쪽이 깨져도 다른 쪽이 잡음
+  - 단점: 작업량 가장 많음 (그래도 ~50줄)
+
+### Recommendation
+**Option D** 권장. 이번 사건은 "deploy 도중 임의 단계에서 죽으면 후속 step이 누락"이라는 일반화된 위험을 드러냄. migration은 schema-app drift 발생 시 운영 데이터 손상으로 직결되므로 다른 step보다 가드를 두텁게 두는 게 합리적. 작업량도 부담스럽지 않음.
+
+부수적으로 step 5 직전에 `docker compose --env-file .env config --quiet` + 모든 image pull 사전 검증을 한 줄 추가하면 cadvisor v0.56.2 같은 이미지 누락이 빌드 시점에 탐지됨.
+
+### Impact if Delayed
+즉시 위험은 없으나 다음 schema-changing PR이 동일한 시나리오(중간 단계 실패 + 수동 복구)에 걸리면 운영 데이터 정합성 손상 가능. 다음 schema migration PR 진입 전 처리 권장.
+
+### Workaround
+- 매뉴얼 복구 시 `prisma migrate deploy` 수동 실행 체크리스트화 (`memory/feedback_predeploy_pr_check.md`에 인접해 동일 패턴으로 메모리 적재 가능)
+- 또는 부분 실패 시 deploy.sh 재실행 (현 step 6은 idempotent하게 작성되어 있음)
+
+---
+
 ## #3 [2026-04-22] LiveKit 화상 통합 승인 요청
 **Status**: 🟢 Resolved
 **Tags**: [REVIEW-GATE]
