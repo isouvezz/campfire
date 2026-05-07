@@ -193,6 +193,17 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               </button>
+              {/* 그룹 관리 — 강사·TA·ADMIN만 (학생은 url 직접 입력 시도해도 페이지 자체가 403 분기로 안내) */}
+              {classId && (session?.user?.role === 'ADMIN' || classRole === 'INSTRUCTOR' || classRole === 'TA') && (
+                <a
+                  href={`/classes/${classId}/groups`}
+                  className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:text-orange-300"
+                  title="그룹 관리"
+                >
+                  {/* @@ 아이콘 (mention 분위기) */}
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 6a5 5 0 0 0-5-5"/><path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 12v3a3 3 0 0 1-6 0v-3"/></svg>
+                </a>
+              )}
             </div>
           )}
         </div>
