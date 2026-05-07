@@ -29,6 +29,68 @@
 
 ---
 
+## 2026-05-07 (Session 16-27 — 자동 녹화 디버깅 + observability 보강 + users/UX 개선 + 클래스 내부 그룹 도입)
+
+### 컨텍스트
+사용자 운영 검증 + 신규 기능 요청 다중 트랙 처리. 5개 영역 동시 진행:
+1. 화상 강의 자동 녹화 동작 안 됨 → 단계별 디버깅
+2. 운영 서버에서 사용자 튕김 사고 발생 (cls-backend-5) → root cause 분석 → observability 보강
+3. 화면공유 더블클릭 fullscreen UX 요청
+4. 유저 관리 페이지 클래스 필터 + 클래스명 컬럼 + CSV 통합
+5. 슬랙식 그룹 + 멘션 + 프로필 표시 신규 기능
+
+### Completed (19 PR)
+
+**자동 녹화 디버깅 chain (PR #113~#117)**
+- **#113** `chore(livekit)`: empty_timeout 300→30s — 마지막 leave 후 룸 자동 종료 단축
+- **#114** `fix(infra)`: livekit-server/egress 버전 v1.11.0 pin — `latest` 태그가 server 1.11.0 + egress v1.12.0(5개월 전)으로 mismatch → psrpc protocol 호환성 깨짐 발견
+- **#115** `fix(livekit)`: token route createRoom 항상 호출 — listRooms skip 회귀(LiveKit auto-create가 클라이언트 connect 직전에 룸 생성하면 createRoom skip → egress 옵션 등록 안 됨) 제거
+- **#116** `fix(livekit)`: redis 명시 — standalone livekit이 redis 미사용이라 egress 워커 RPC 못 받음 (StartEgress 10초 timeout). livekit.yml에 `redis: address: redis:6379` 추가
+- **#117** `fix(webhook)`: protobuf enum 매핑 — `info.status?.toString()`이 `"3"` 반환하는데 `'EGRESS_COMPLETE'` 문자열 비교라 항상 false → 정상 녹화도 status=FAILED로 분류된 버그. mapStatus를 number/string 양쪽 매핑.
+- **결과**: cls-backend-5에서 56분 녹화가 OCI bucket에 정상 업로드됨(13.4MB mp4). DB는 status=COMPLETED + fileKey 정상 기록.
+
+**튕김 사고 진단 + observability 보강 (PR #118~#123)**
+- **사고 root cause**: 단일 호스트(2 vCPU)에서 자동 녹화(Chrome 합성) + SFU 동시 진행으로 load avg 6.92(15min) 도달 → DTLS timeout 다발 → 사용자 disconnect. ADR-007 Phase 0 한계 그대로 적중.
+- **#118** `feat(video)`: 화면공유 더블클릭 시 전체화면 (옵션 C). 카메라 타일 더블클릭은 기존 pin 토글 유지. trackRef.source 분기.
+- **#119** `feat(observability)`: node-exporter + cadvisor 컨테이너 + prometheus job 2종 — 운영 prometheus는 호스트/컨테이너 metric 미수집 상태였음. PR A.
+- **#120** `feat(admin)`: /monitoring 호스트 리소스 패널 + 녹화 capacity 게이지. load 1m/5m/15m, CPU%, 메모리%, 디스크%, 컨테이너 CPU Top 5. PR B.
+- **#121** `fix(observability)`: prometheus `--web.external-url=/prometheus/` path prefix 강제로 host-metrics route 404 → PROMETHEUS_URL fallback 정정. cadvisor docker.sock 명시 마운트.
+- **#122** `fix(monitoring)`: 디스크 mountpoint `/rootfs` → `/` ext4 (실제 노출 라벨). 각 패널에 짧은 설명 + 임계 색상 가이드 추가.
+- **#123** `docs`: ADR-007 Phase 1과 monitoring 멀티 호스트 확장 묶음 — 현재 host-metrics는 단일 호스트 가정(firstValue 첫 결과만), Phase 1 진입 시 호스트별 카드 + role 라벨링 필요. RUNBOOK §2-7 + 체크리스트 갱신.
+
+**Users UX 개선 (PR #124)**
+- **#124** `feat(admin)`: users 페이지에 클래스 필터(전체/각 클래스 선택), '소속 클래스' 컬럼(role 표기 + 클래스명 클릭 시 /classes/[id] 이동, 280px truncate + 호버 툴팁), CSV 내보내기에 '소속 클래스' 컬럼 + 파일명 클래스 슬러그 포함. API에 classId 파라미터 + enrollments include.
+
+**클래스 내부 그룹 신규 기능 (PR #125~#129)**
+- **#125** `docs(spec/plan)`: 클래스 내부 그룹 spec — INSTRUCTOR/TA(자기 클래스) + ADMIN 권한, 멘션 prefix `@@`, 알림은 그룹 멤버 ∩ 채널 가시 사용자 교집합, 클래스 가로지르는 그룹은 후속.
+- **#126** PR α — Group/GroupMember prisma 모델 + migration + 6 API endpoint(GET/POST/PATCH/DELETE/멤버 추가/제거/멤버 list/suggestions) + 권한 helper + slug 유효성 unit test 6건.
+- **#127** PR β — admin /classes/[classId]/groups 페이지(목록 카드, 생성/편집/삭제 모달, 멤버 multi-select 양쪽 패널). admin은 web의 endpoint를 cookie forward(`web-proxy.ts`).
+- **#128** PR γ — 메시지 send 시 content의 `@@슬러그` 정규식 자동 추출 → 같은 클래스 그룹만 valid → mentions JSON 저장 + 채널 가시 사용자 교집합 fanout(GROUP_MENTION 알림). MarkdownContent 렌더에서 그룹(orange 칩) + 사용자(blue 칩) 구분 표시. tiptap 자동완성 UI는 PR γ-2로 후속.
+- **#129** PR δ — /api/v1/users/[userId] 응답에 groups[] 추가(요청자와 공유 클래스 그룹만 노출, ADMIN은 전체). UserProfilePopup에 그룹 칩 섹션.
+
+**기타 (PR #111, #112)**
+- 본 세션 시작 직전에 머지 — #111 deploy.sh 자동 disk prune, #112 VoiceRoom 녹화 버튼 누락 회귀 fix. 본 세션 외 자료(session 16-26 audit 결과).
+
+### 검증
+- 모든 19 PR 매 머지 전 typecheck/lint/build/test:unit 통과 (테스트 34건 → 그룹 PR α에서 +6건 = 34건 유지)
+- 운영 일괄 배포: prisma migration 4건 적용(`add_groups`, `add_group_mention_notification_type`, 그 전 자동 녹화 fix들). web/admin/api 재기동 정상. groups·group_members 테이블 운영 DB 생성 확인.
+- 자동 녹화: cls-backend-5에서 56분 mp4 정상 OCI 업로드 + admin /recordings에 COMPLETED row.
+- monitoring 패널: node_load1=0.08 정상 노출, 호스트/컨테이너 metric 정상 수집 4 jobs `up`. cadvisor docker layer 메타파일 호환 이슈로 컨테이너 이름 라벨 일부 누락(별 후속).
+
+### 한계 / Follow-up
+- **자동 녹화의 호스트 부하**: 본 세션에 부분 녹화는 정상이지만, ADR-007 Phase 0(단일 호스트) 한계는 그대로. 동시 강의 1~2건 정책 안내 필요 또는 Phase 1 진행.
+- **그룹 mention 자동완성 UI**: 현재 사용자 수동 `@@슬러그` 타이핑. tiptap mention extension에 그룹 source 추가하는 PR γ-2 별 작업.
+- **강사 web UI 그룹 관리**: 현재 admin 전용. 강사가 자기 클래스에서 직접 관리하려면 web UI 별 spec.
+- **cadvisor name 라벨 누락**: Docker overlay layer 메타파일 호환 이슈. 컨테이너 CPU Top 패널 일부 빈 결과. 후속 fix 필요(version 변경 또는 인수 추가).
+- **NO_CACHE 매번 강제 패턴**: memory `MEMORY.md` 인덱스가 "Docker --no-cache 필수"로 잘못 표기돼 매 배포마다 5~10분 NO_CACHE=1 빌드 강제됐음. 본 세션에서 정정 — 일반 코드 변경엔 cache 사용(2~3분).
+
+### Notes
+- 자동 녹화 디버깅이 5단계(empty_timeout → version pin → token route → redis → enum 매핑)로 이어지면서 각 단계마다 stage별 RPC trace로 정확한 다음 가설 도출. memory `feedback_root_cause_first` 패턴 — 우회 누적 금지, 구조부터 의심.
+- 운영 사용자 튕김 사고 진단에서 admin /monitoring에 "어떤 컨테이너가 점유 중인가" 정보 부재로 Grafana/SSH 의존했음 → 직후 본 세션에 PR A/B로 보강. 사고 → 보강 사이클 작동.
+- 그룹 PR γ에서 클라이언트 자동완성 분리(γ-2 후속)로 PR 분량 줄여 회귀 위험 ↓. 사용자가 수동으로 `@@슬러그` 입력해도 동작 + 향후 자동완성 추가 시 backward-compatible.
+
+---
+
 ## 2026-05-07 (Session 16-26 — 어제·오늘 작업 종합 audit + P3 fix + P4 refactor + 디스크 정리 + 재배포)
 
 ### 컨텍스트
