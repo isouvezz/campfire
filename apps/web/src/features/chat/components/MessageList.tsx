@@ -44,10 +44,10 @@ function formatFullDateTime(iso: string): string {
   return new Date(iso).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-/** 호버용 짧은 시간 — "1:52" 형태 (아바타 너비 안에 맞도록) */
+/** 호버용 짧은 시간 — "01:52" 형태 (아바타 너비 안에 정렬되도록 시·분 모두 2자리). */
 function formatTimeShort(iso: string): string {
   const d = new Date(iso);
-  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function formatDate(iso: string): string {
@@ -522,7 +522,9 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightId(targetMessageId);
-        setTimeout(() => setHighlightId(null), 2000);
+        // 2초는 사용자가 어느 메시지가 대상인지 인지하기 전에 사라지는 케이스 다수.
+        // 4초로 연장 — 알림 클릭 후 컨텍스트 파악 시간 확보.
+        setTimeout(() => setHighlightId(null), 4000);
       }
     });
   }, [targetMessageId, isLoading, sorted]);

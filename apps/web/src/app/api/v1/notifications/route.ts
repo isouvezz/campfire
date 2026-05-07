@@ -40,9 +40,13 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const hasMore = notifications.length > limit;
   const items = hasMore ? notifications.slice(0, limit) : notifications;
 
-  const unreadCount = await prisma.notification.count({
-    where: { userId: session.user.id, isRead: false },
-  });
+  // unread 전체 카운트 — unreadOnly 모드에선 결과 그대로 사용 가능 (별도 query 불필요).
+  // 일반 모드에선 페이지 안의 unread만 알 수 있어 정확한 수치를 위해 count() 필요.
+  const unreadCount = unreadOnly
+    ? items.filter((n) => !n.isRead).length
+    : await prisma.notification.count({
+        where: { userId: session.user.id, isRead: false },
+      });
 
   return NextResponse.json({
     data: items.map((n) => ({

@@ -86,7 +86,10 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   }, [channelId, messages, onMarkAsRead]);
 
   useEffect(() => {
+    // 채널 전환 시 thread + reply 모두 리셋. 이전엔 replyTo가 남아 다른 채널의 메시지로
+    // 답장하는 사용자 실수 가능했음.
     setThreadMessage(null);
+    setReplyTo(null);
   }, [channelId]);
 
   const handleOpenThread = useCallback((msg: MessageDto) => {

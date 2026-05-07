@@ -51,8 +51,10 @@ export function useSocket(): UseSocketResult {
         s.on('connect', () => {
           if (cancelled) return;
           setIsConnected(true);
-          // reconnect 시 이전에 join했던 채널 재가입
-          const allIds = [...joinedChannelsRef.current, ...pendingJoinRef.current];
+          // reconnect 시 이전에 join했던 채널 재가입.
+          // pendingJoinRef와 joinedChannelsRef가 겹칠 수 있어 Set으로 중복 제거 — server는
+          // 멱등 처리하나 불필요한 enrollment 조회 회피.
+          const allIds = [...new Set([...joinedChannelsRef.current, ...pendingJoinRef.current])];
           if (allIds.length > 0) {
             s.emit('chat:channels:join-batch', allIds);
             for (const id of pendingJoinRef.current) joinedChannelsRef.current.add(id);

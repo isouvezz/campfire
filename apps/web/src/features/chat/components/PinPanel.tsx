@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pin } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
 import { RightSidebarShell } from './RightSidebarShell';
+import { useToast } from '@/components/ui/Toast';
 
 interface PinnedMessage {
   id: string;
@@ -24,16 +25,23 @@ interface PinPanelProps {
 export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGroupMentionClick }: PinPanelProps) {
   const [pins, setPins] = useState<PinnedMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
 
   const fetchPins = useCallback(async () => {
     setIsLoading(true);
-    const res = await fetch(`/api/v1/channels/${channelId}/pins`);
-    if (res.ok) {
-      const json = await res.json() as { data: PinnedMessage[] };
-      setPins(json.data);
+    try {
+      const res = await fetch(`/api/v1/channels/${channelId}/pins`);
+      if (res.ok) {
+        const json = await res.json() as { data: PinnedMessage[] };
+        setPins(json.data);
+      } else {
+        toast('고정 메시지를 불러오지 못했습니다', 'error');
+      }
+    } catch {
+      toast('네트워크 오류로 고정 메시지를 불러오지 못했습니다', 'error');
     }
     setIsLoading(false);
-  }, [channelId]);
+  }, [channelId, toast]);
 
   useEffect(() => {
     if (isOpen) fetchPins();
