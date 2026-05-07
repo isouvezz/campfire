@@ -91,7 +91,7 @@ describe('webhook recording sync', () => {
     });
   });
 
-  it('egress_ended EGRESS_COMPLETE → upsert with COMPLETED + fileKey', async () => {
+  it('egress_ended EGRESS_COMPLETE(string) → COMPLETED', async () => {
     const req = makeReq({
       event: 'egress_ended',
       egressInfo: {
@@ -99,14 +99,37 @@ describe('webhook recording sync', () => {
         roomName: 'class-abc',
         status: 'EGRESS_COMPLETE',
         startedAt: '1714900000000000000',
-        endedAt: '1714903600000000000', // +3600s
+        endedAt: '1714903600000000000',
         fileResults: [{ filename: 'recordings/abc/foo.mp4', size: 12345 }],
       },
     });
     await POST(req as unknown as Parameters<typeof POST>[0]);
     expect(mockPrisma.recording.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { egressId: 'eg-1' },
+        update: expect.objectContaining({
+          status: RecordingStatus.COMPLETED,
+          fileKey: 'recordings/abc/foo.mp4',
+        }),
+      }),
+    );
+  });
+
+  it('egress_ended status=3 (protobuf number) → COMPLETED', async () => {
+    // protobuf-es는 enum을 number로 직렬화. EGRESS_COMPLETE = 3.
+    const req = makeReq({
+      event: 'egress_ended',
+      egressInfo: {
+        egressId: 'eg-2',
+        roomName: 'class-abc',
+        status: 3,
+        startedAt: '1714900000000000000',
+        endedAt: '1714903600000000000',
+        fileResults: [{ filename: 'recordings/abc/foo.mp4', size: 12345 }],
+      },
+    });
+    await POST(req as unknown as Parameters<typeof POST>[0]);
+    expect(mockPrisma.recording.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
         update: expect.objectContaining({
           status: RecordingStatus.COMPLETED,
           fileKey: 'recordings/abc/foo.mp4',

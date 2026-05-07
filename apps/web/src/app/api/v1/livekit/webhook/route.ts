@@ -176,9 +176,13 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
       where: { egressId: info.egressId },
       select: { status: true },
     });
+    const mapped = mapStatus(info.status);
     const finalStatus = existing?.status === RecordingStatus.ABORTED
       ? RecordingStatus.ABORTED
-      : (liveKitStatus === 'EGRESS_COMPLETE' ? RecordingStatus.COMPLETED : RecordingStatus.FAILED);
+      : (mapped === RecordingStatus.COMPLETED ? RecordingStatus.COMPLETED : RecordingStatus.FAILED);
+
+    const fileKey = fileResult?.filename ?? null;
+    const fileSizeStr = fileResult?.size != null ? fileResult.size.toString() : null;
 
     await prisma.recording.upsert({
       where: { egressId: info.egressId },
@@ -189,16 +193,16 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
         startedAt,
         endedAt,
         durationMs: durationMs > 0 ? durationMs : null,
-        fileKey: fileResult?.filename ?? null,
-        fileSize: fileResult?.size ? BigInt(fileResult.size.toString()) : null,
+        fileKey,
+        fileSize: fileSizeStr ? BigInt(fileSizeStr) : null,
         status: finalStatus,
         errorReason: info.error || null,
       },
       update: {
         endedAt,
         durationMs: durationMs > 0 ? durationMs : null,
-        fileKey: fileResult?.filename ?? null,
-        fileSize: fileResult?.size ? BigInt(fileResult.size.toString()) : null,
+        fileKey,
+        fileSize: fileSizeStr ? BigInt(fileSizeStr) : null,
         status: finalStatus,
         errorReason: info.error || null,
       },
@@ -207,15 +211,25 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
   }
 }
 
-function mapStatus(liveKitStatus: string | undefined): RecordingStatus | null {
-  switch (liveKitStatus) {
-    case 'EGRESS_STARTING':  return RecordingStatus.STARTING;
-    case 'EGRESS_ACTIVE':    return RecordingStatus.ACTIVE;
-    case 'EGRESS_ENDING':    return RecordingStatus.ENDING;
-    case 'EGRESS_COMPLETE':  return RecordingStatus.COMPLETED;
-    case 'EGRESS_FAILED':    return RecordingStatus.FAILED;
-    case 'EGRESS_ABORTED':   return RecordingStatus.ABORTED;
-    default:                 return null;
+// protobuf-es는 enum을 number로 저장 (예: EGRESS_COMPLETE = 3). JSON 직렬화 시 string으로
+// 노출되는 경로도 있어 number/string 양쪽 모두 매핑한다. webhookReceiver.receive()가
+// fromJson로 parse하면 number로 들어오는 것이 검증됨 (session 16-26 04:50 진단).
+function mapStatus(liveKitStatus: unknown): RecordingStatus | null {
+  const s = String(liveKitStatus ?? '');
+  switch (s) {
+    case 'EGRESS_STARTING':
+    case '0':  return RecordingStatus.STARTING;
+    case 'EGRESS_ACTIVE':
+    case '1':  return RecordingStatus.ACTIVE;
+    case 'EGRESS_ENDING':
+    case '2':  return RecordingStatus.ENDING;
+    case 'EGRESS_COMPLETE':
+    case '3':  return RecordingStatus.COMPLETED;
+    case 'EGRESS_FAILED':
+    case '4':  return RecordingStatus.FAILED;
+    case 'EGRESS_ABORTED':
+    case '5':  return RecordingStatus.ABORTED;
+    default:   return null;
   }
 }
 
