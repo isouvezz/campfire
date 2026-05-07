@@ -235,7 +235,7 @@ services:
 
   # --- cadvisor — 컨테이너별 CPU/메모리/네트워크 metric ---
   # egress 컨테이너가 100% 점유 중인지 같은 컨테이너 단위 진단 가능.
-  # docker socket 마운트 + privileged 필요(주의: 다른 컨테이너 메타데이터 read-only).
+  # docker socket 명시 마운트로 컨테이너 이름 라벨 활성화 (cgroups v2 호환).
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     container_name: campfire-cadvisor
@@ -248,10 +248,15 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     expose:
       - "8080"
     devices:
       - /dev/kmsg
+    command:
+      - '--docker_only=true'
+      - '--store_container_labels=false'
+      - '--whitelisted_container_labels=io.kubernetes.container.name'
 
   # --- Loki — 로그 집계/검색 (운영자가 grafana explore에서 사용) ---
   loki:

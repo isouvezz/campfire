@@ -15,7 +15,9 @@ import { withErrorHandler } from '@/lib/api-error';
  * 조기 발견할 수 있도록 load avg를 핵심 지표로 노출.
  */
 
-const PROMETHEUS_URL = process.env['PROMETHEUS_URL'] ?? 'http://prometheus:9090';
+// 운영 prometheus는 --web.external-url=/prometheus/로 path prefix 강제. 직접 /api/v1/query는 404.
+// 환경변수로 override 가능 (dev에서는 별 prometheus 띄우면 PROMETHEUS_URL=http://localhost:9090).
+const PROMETHEUS_URL = process.env['PROMETHEUS_URL'] ?? 'http://prometheus:9090/prometheus';
 // 단일 호스트 capacity — ADR-007 Phase 0 기준. Phase 1 진입 시 업데이트.
 const RECORDING_CAPACITY_PER_HOST = 2;
 
