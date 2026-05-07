@@ -25,3 +25,17 @@ scrape_configs:
       - targets: ['livekit:6789']
     metrics_path: '/'
     scrape_interval: 15s
+
+  # node-exporter — 호스트 CPU/load/메모리/디스크 metric.
+  # admin /monitoring 페이지에서 PrometheusQL로 조회해 호스트 리소스 패널에 표시.
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 15s
+
+  # cadvisor — 컨테이너별 CPU/메모리/네트워크 metric.
+  # 본 incident처럼 'egress 컨테이너 단독으로 CPU 100% 점유' 같은 진단에 필수.
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+    scrape_interval: 15s
