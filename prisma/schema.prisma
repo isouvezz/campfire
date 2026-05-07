@@ -84,6 +84,7 @@ model User {
   clientLogs       ClientLog[]
   channelMembers   ChannelMember[]
   notifications    Notification[]     @relation("UserNotifications")
+  groupMemberships GroupMember[]
 
   @@map("users")
 }
@@ -100,8 +101,45 @@ model Class {
   channels    Channel[]
   attendance  Attendance[]
   recordings  Recording[]
+  groups      Group[]
 
   @@map("classes")
+}
+
+// 클래스 내부 그룹 — 슬랙 user group 패턴. INSTRUCTOR/TA/ADMIN이 생성·관리.
+// 멘션은 @@슬러그 형식으로 메시지 송신 시 멤버 fanout (private channel 가시성과 교집합).
+// spec: docs/superpowers/specs/2026-05-07-groups.md
+model Group {
+  id          String   @id @default(uuid())
+  classId     String   @map("class_id")
+  name        String   @db.VarChar(40)
+  slug        String   @db.VarChar(40)
+  description String?  @db.VarChar(200)
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  class    Class         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  members  GroupMember[]
+
+  @@unique([classId, slug])
+  @@index([classId])
+  @@map("groups")
+}
+
+model GroupMember {
+  id        String   @id @default(uuid())
+  groupId   String   @map("group_id")
+  userId    String   @map("user_id")
+  addedAt   DateTime @default(now()) @map("added_at")
+  addedById String   @map("added_by_id")
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
 }
 
 // 화상 강의 자동 녹화 — egressId 단위로 1 row, webhook이 status 전이 기록.

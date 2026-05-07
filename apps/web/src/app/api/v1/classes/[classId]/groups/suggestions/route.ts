@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+import { canViewClass } from '@/lib/group-permissions';
+
+type Ctx = { params: Promise<{ classId: string }> };
+
+/**
+ * 그룹 멘션 자동완성 — 해당 클래스에 enrolled된 사용자에게만 노출.
+ * ?q= 시작 부분 매칭 (slug, name 둘 다). 최대 10건.
+ */
+export const GET = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+  const { classId } = await ctx.params;
+  if (!(await canViewClass(session.user.id, session.user.role, classId))) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not authorized' } }, { status: 403 });
+  }
+
+  const q = (req.nextUrl.searchParams.get('q') ?? '').trim().toLowerCase();
+
+  const groups = await prisma.group.findMany({
+    where: {
+      classId,
+      ...(q ? { OR: [
+        { slug: { startsWith: q } },
+        { name: { contains: q, mode: 'insensitive' } },
+      ] } : {}),
+    },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      _count: { select: { members: true } },
+    },
+    orderBy: { name: 'asc' },
+    take: 10,
+  });
+
+  return NextResponse.json({
+    data: groups.map((g) => ({ id: g.id, name: g.name, slug: g.slug, memberCount: g._count.members })),
+  });
+});
