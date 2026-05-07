@@ -8,9 +8,11 @@ import rehypeHighlight from 'rehype-highlight';
 
 interface MarkdownContentProps {
   content: string;
+  onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
 }
 
-export const MarkdownContent = memo(function MarkdownContent({ content }: MarkdownContentProps) {
+export const MarkdownContent = memo(function MarkdownContent({ content, onUserMentionClick, onGroupMentionClick }: MarkdownContentProps) {
   const rendered = useMemo(
     () => (
       <ReactMarkdown
@@ -70,8 +72,8 @@ export const MarkdownContent = memo(function MarkdownContent({ content }: Markdo
             );
           },
           p({ children }) {
-            // @멘션 하이라이트
-            const highlighted = highlightMentions(children);
+            // @멘션 하이라이트 + 클릭 핸들러
+            const highlighted = highlightMentions(children, onUserMentionClick, onGroupMentionClick);
             return <p className="leading-relaxed">{highlighted}</p>;
           },
           ul({ children }) {
@@ -92,13 +94,17 @@ export const MarkdownContent = memo(function MarkdownContent({ content }: Markdo
         {content}
       </ReactMarkdown>
     ),
-    [content],
+    [content, onUserMentionClick, onGroupMentionClick],
   );
 
   return <div className="prose-sm max-w-none text-sm text-zinc-300">{rendered}</div>;
 });
 
-function highlightMentions(children: React.ReactNode): React.ReactNode {
+function highlightMentions(
+  children: React.ReactNode,
+  onUserClick?: (name: string, e: React.MouseEvent) => void,
+  onGroupClick?: (slug: string, e: React.MouseEvent) => void,
+): React.ReactNode {
   if (typeof children === 'string') {
     // @@슬러그(그룹) 또는 @사용자(유저) 모두 캡처. 그룹은 더 긴 prefix(@@)부터 match되도록
     // regex 우선순위: @@슬러그 → @사용자.
@@ -106,19 +112,37 @@ function highlightMentions(children: React.ReactNode): React.ReactNode {
     if (parts.length === 1) return children;
     return parts.map((part, i) => {
       if (part.startsWith('@@')) {
-        // 그룹 mention — 주황 칩 (broadcast 의미 강조)
-        return (
-          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">
+        // 그룹 mention — 클릭 시 그룹 멤버 popup. slug는 @@ 제거 후.
+        const slug = part.slice(2);
+        const handler = onGroupClick;
+        return handler ? (
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => { e.stopPropagation(); handler(slug, e); }}
+            className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-200"
+          >
             {part}
-          </span>
+          </button>
+        ) : (
+          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{part}</span>
         );
       }
       if (part.startsWith('@')) {
-        // 사용자 mention — 파란 칩 (기존)
-        return (
-          <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">
+        // 사용자 mention — 클릭 시 프로필 popup. name은 @ 제거 후.
+        const name = part.slice(1);
+        const handler = onUserClick;
+        return handler ? (
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => { e.stopPropagation(); handler(name, e); }}
+            className="cursor-pointer rounded bg-blue-500/20 px-0.5 text-blue-400 transition-colors hover:bg-blue-500/30 hover:text-blue-300"
+          >
             {part}
-          </span>
+          </button>
+        ) : (
+          <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">{part}</span>
         );
       }
       return part;
@@ -126,7 +150,7 @@ function highlightMentions(children: React.ReactNode): React.ReactNode {
   }
   if (Array.isArray(children)) {
     return children.map((child, i) =>
-      typeof child === 'string' ? <span key={i}>{highlightMentions(child)}</span> : child,
+      typeof child === 'string' ? <span key={i}>{highlightMentions(child, onUserClick, onGroupClick)}</span> : child,
     );
   }
   return children;

@@ -9,9 +9,11 @@ interface ThreadPanelProps {
   parentMessage: MessageDto;
   currentUserId?: string;
   onClose: () => void;
+  onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
 }
 
-export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPanelProps) {
+export function ThreadPanel({ parentMessage, currentUserId, onClose, onUserMentionClick, onGroupMentionClick }: ThreadPanelProps) {
   const [replies, setReplies] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [input, setInput] = useState('');
@@ -159,7 +161,11 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
           <span className="text-sm font-medium text-orange-400">{parentMessage.userName}</span>
           <span className="text-[10px] text-zinc-600">{formatRelative(parentMessage.createdAt)}</span>
         </div>
-        <MarkdownContent content={parentMessage.content} />
+        <MarkdownContent
+          content={parentMessage.content}
+          onUserMentionClick={onUserMentionClick}
+          onGroupMentionClick={onGroupMentionClick}
+        />
       </div>
 
       {/* 답글 목록 */}
@@ -234,7 +240,11 @@ export function ThreadPanel({ parentMessage, currentUserId, onClose }: ThreadPan
                   <div className="mt-1 text-[10px] text-zinc-600">Enter 저장 · Esc 취소</div>
                 </div>
               ) : (
-                <MarkdownContent content={reply.content} />
+                <MarkdownContent
+                  content={reply.content}
+                  onUserMentionClick={onUserMentionClick}
+                  onGroupMentionClick={onGroupMentionClick}
+                />
               )}
             </div>
           );

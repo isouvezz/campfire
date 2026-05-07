@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
+import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Bell, BellOff, Inbox, Search } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
@@ -61,6 +62,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   }, [channelId]);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [profilePopup, setProfilePopup] = useState<{ userId: string; userName: string; userAvatarUrl?: string | null; userRole: string; position: { x: number; y: number } } | null>(null);
+  const [groupPopup, setGroupPopup] = useState<{ slug: string; position: { x: number; y: number } } | null>(null);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
   const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(null);
@@ -113,6 +115,34 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   const handleMention = useCallback((userName: string) => {
     chatInputRef.current?.insertText(`@${userName} `);
   }, []);
+
+  // 채팅 메시지의 @사용자 클릭 — 같은 클래스에서 이름으로 사용자 검색해서 프로필 팝업.
+  // class 컨텍스트가 있어야만 동작 (DM이나 클래스 미지정 채널에서는 검색 불가).
+  const handleUserMentionClick = useCallback(async (name: string, e: React.MouseEvent) => {
+    if (!classId) return;
+    // 같은 이름의 동명이인이 있을 수 있으니 첫 매치를 사용. 동명이인 disambiguation은 Phase 2.
+    const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(name)}&classId=${classId}`);
+    if (!res.ok) return;
+    const json = await res.json() as { data: Array<{ id: string; name: string; role: string; avatarUrl?: string | null }> };
+    const exact = json.data.find((u) => u.name === name) ?? json.data[0];
+    if (exact) {
+      setProfilePopup({
+        userId: exact.id,
+        userName: exact.name,
+        userAvatarUrl: exact.avatarUrl ?? null,
+        userRole: exact.role,
+        position: { x: e.clientX, y: e.clientY },
+      });
+      setGroupPopup(null);
+    }
+  }, [classId]);
+
+  // 채팅 메시지의 @@그룹 클릭 — 그룹 팝업 (멤버 목록 + 그룹 관리 페이지 링크)
+  const handleGroupMentionClick = useCallback((slug: string, e: React.MouseEvent) => {
+    if (!classId) return;
+    setGroupPopup({ slug, position: { x: e.clientX, y: e.clientY } });
+    setProfilePopup(null);
+  }, [classId]);
 
   return (
     <div className="flex h-full">
@@ -219,6 +249,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           onOpenThread={handleOpenThread}
           onSendDM={handleSendDm}
           onMention={handleMention}
+          onUserMentionClick={handleUserMentionClick}
+          onGroupMentionClick={handleGroupMentionClick}
           getUserStatus={getUserStatus}
           onLoadMore={loadMore}
           hasMore={hasMore}
@@ -282,6 +314,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           parentMessage={threadMessage}
           currentUserId={userId}
           onClose={() => setThreadMessage(null)}
+          onUserMentionClick={handleUserMentionClick}
+          onGroupMentionClick={handleGroupMentionClick}
         />
       )}
 
@@ -290,6 +324,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           channelId={channelId}
           isOpen={isPinPanelOpen}
           onClose={() => setIsPinPanelOpen(false)}
+          onUserMentionClick={handleUserMentionClick}
+          onGroupMentionClick={handleGroupMentionClick}
         />
       )}
 
@@ -318,7 +354,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         />
       )}
 
-      {/* 프로필 팝업 (멤버 클릭 시) */}
+      {/* 프로필 팝업 (멤버 클릭 또는 @사용자 멘션 클릭 시) */}
       {profilePopup && (
         <UserProfilePopup
           userId={profilePopup.userId}
@@ -331,6 +367,16 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           onClose={() => setProfilePopup(null)}
           onSendDM={handleSendDm}
           onMention={handleMention}
+        />
+      )}
+
+      {/* 그룹 멘션 팝업 (@@슬러그 클릭 시) */}
+      {groupPopup && classId && (
+        <GroupMentionPopup
+          classId={classId}
+          slug={groupPopup.slug}
+          position={groupPopup.position}
+          onClose={() => setGroupPopup(null)}
         />
       )}
 
