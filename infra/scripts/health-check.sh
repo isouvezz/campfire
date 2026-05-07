@@ -48,13 +48,26 @@ for svc in "${optional[@]}"; do
   fi
 done
 
-# 2. API /health 엔드포인트
+# 2. API /health 엔드포인트 — 컨테이너 시작 직후엔 Next.js 컴파일 + redis 연결 등으로
+#    응답까지 시간이 걸리므로 컨테이너 status와 동일한 타임아웃 내 재시도.
 echo "[health] API /health"
-if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T api \
-    sh -c 'wget -qO- -T 5 http://localhost:3001/health' >/dev/null 2>&1; then
+api_deadline=$(( $(date +%s) + TIMEOUT_SECS ))
+api_ok=0
+while :; do
+  if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T api \
+      sh -c 'wget -qO- -T 5 http://localhost:3001/health' >/dev/null 2>&1; then
+    api_ok=1
+    break
+  fi
+  if [ "$(date +%s)" -ge "$api_deadline" ]; then
+    break
+  fi
+  sleep "$INTERVAL_SECS"
+done
+if [ "$api_ok" = "1" ]; then
   echo "  ✓ API 200"
 else
-  echo "  ✗ API /health 실패"
+  echo "  ✗ API /health 타임아웃 (${TIMEOUT_SECS}s)"
   exit 1
 fi
 
