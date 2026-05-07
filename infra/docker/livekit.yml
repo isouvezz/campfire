@@ -10,6 +10,13 @@ rtc:
   use_external_ip: false
   node_ip: 152.70.246.166
 
+# Redis — egress 워커와의 RPC 통신 채널.
+# LiveKit standalone(redis 미설정)에서는 egress 워커가 redis pub/sub로 RPC 대기하지만
+# LiveKit-server가 redis로 RPC 발송 안 해 timeout 발생 (검증: 1.11.0에서 확인).
+# 단일 노드 운영에서도 redis 명시 권장.
+redis:
+  address: redis:6379
+
 # 룸 정리 타이밍 — 마지막 publisher leave 후 자동 종료까지의 대기 시간.
 # default 300초(5분)는 강의 다시보기용 자동 녹화 종료까지 너무 길어
 # 30초로 단축. 자동 녹화 mp4 업로드 시작 시점이 그만큼 빨라져 admin
