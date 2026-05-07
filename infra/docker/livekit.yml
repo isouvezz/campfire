@@ -10,6 +10,13 @@ rtc:
   use_external_ip: false
   node_ip: 152.70.246.166
 
+# 룸 정리 타이밍 — 마지막 publisher leave 후 자동 종료까지의 대기 시간.
+# default 300초(5분)는 강의 다시보기용 자동 녹화 종료까지 너무 길어
+# 30초로 단축. 자동 녹화 mp4 업로드 시작 시점이 그만큼 빨라져 admin
+# /recordings에 결과가 빨리 표시된다.
+room:
+  empty_timeout: 30
+
 keys:
   LIVEKIT_API_KEY: LIVEKIT_API_SECRET_PLACEHOLDER
 
