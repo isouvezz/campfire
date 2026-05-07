@@ -75,8 +75,9 @@ async function fetchHostMetrics(): Promise<HostMetrics> {
     promQuery('100 - (avg by (instance)(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)'),
     promQuery('node_memory_MemAvailable_bytes'),
     promQuery('node_memory_MemTotal_bytes'),
-    promQuery('node_filesystem_avail_bytes{mountpoint="/rootfs"}'),
-    promQuery('node_filesystem_size_bytes{mountpoint="/rootfs"}'),
+    // 호스트 루트 ext4 (node-exporter는 컨테이너 안에서 /rootfs로 보지만 metric에는 호스트 mountpoint '/'로 노출)
+    promQuery('node_filesystem_avail_bytes{mountpoint="/",fstype="ext4"}'),
+    promQuery('node_filesystem_size_bytes{mountpoint="/",fstype="ext4"}'),
   ]);
 
   const memAvailBytes = firstValue(memAvail);

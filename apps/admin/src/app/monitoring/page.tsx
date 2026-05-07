@@ -187,43 +187,55 @@ function HostMetricsCard({ data }: { data: HostMetricsData }) {
         )}
       </div>
 
-      {/* load avg */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: '1분', val: h.load1 },
-          { label: '5분', val: h.load5 },
-          { label: '15분', val: h.load15 },
-        ].map((x) => (
-          <div key={x.label} className="rounded-lg bg-zinc-900/40 p-3 text-center">
-            <div className="text-[10px] text-zinc-500">load {x.label}</div>
-            <div className={`mt-1 text-lg font-bold ${loadColor(x.val)}`}>
-              {x.val !== null ? x.val.toFixed(2) : '—'}
+      {/* load avg — Linux 시스템 평균 부하 (실행 큐 + uninterruptible 작업 수). 2 vCPU 기준 < 2 정상, > 4 위험 */}
+      <div>
+        <p className="mb-2 text-[11px] text-zinc-500">
+          <span className="font-semibold text-zinc-400">평균 부하 (load average)</span> — 최근 시간 동안 CPU/IO를 기다린 평균 작업 수. 2 vCPU 기준 <span className="text-green-400">2 미만 정상</span>, <span className="text-yellow-400">2~4 주의</span>, <span className="text-red-400">4 초과 과부하</span>.
+        </p>
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { label: '1분 평균', val: h.load1, hint: '직전 1분 부하 (가장 민감)' },
+            { label: '5분 평균', val: h.load5, hint: '추세 파악' },
+            { label: '15분 평균', val: h.load15, hint: '지속적 부하 (사고 핵심 지표)' },
+          ].map((x) => (
+            <div key={x.label} className="rounded-lg bg-zinc-900/40 p-3 text-center" title={x.hint}>
+              <div className="text-[10px] text-zinc-500">{x.label}</div>
+              <div className={`mt-1 text-lg font-bold ${loadColor(x.val)}`}>
+                {x.val !== null ? x.val.toFixed(2) : '—'}
+              </div>
+              <div className="text-[9px] text-zinc-600 mt-0.5">{x.hint}</div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* CPU / Mem / Disk */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-lg bg-zinc-900/40 p-3">
-          <div className="text-[10px] text-zinc-500">CPU 사용률</div>
-          <div className={`mt-1 text-lg font-bold ${pctColor(h.cpuPercent)}`}>
-            {h.cpuPercent !== null ? `${h.cpuPercent.toFixed(0)}%` : '—'}
+      <div>
+        <p className="mb-2 text-[11px] text-zinc-500">
+          <span className="font-semibold text-zinc-400">리소스 사용률</span> — <span className="text-green-400">70% 미만 정상</span>, <span className="text-yellow-400">70~85% 주의</span>, <span className="text-red-400">85% 초과 위험</span>.
+        </p>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-lg bg-zinc-900/40 p-3" title="최근 5분 평균 CPU 사용률 (idle 제외)">
+            <div className="text-[10px] text-zinc-500 flex items-center gap-1"><Cpu size={10} /> CPU</div>
+            <div className={`mt-1 text-lg font-bold ${pctColor(h.cpuPercent)}`}>
+              {h.cpuPercent !== null ? `${h.cpuPercent.toFixed(0)}%` : '—'}
+            </div>
+            <div className="text-[9px] text-zinc-600 mt-0.5">5분 평균 사용률</div>
           </div>
-        </div>
-        <div className="rounded-lg bg-zinc-900/40 p-3">
-          <div className="text-[10px] text-zinc-500 flex items-center gap-1"><MemoryStick size={10} /> 메모리</div>
-          <div className={`mt-1 text-lg font-bold ${pctColor(h.memPercent)}`}>
-            {h.memPercent !== null ? `${h.memPercent}%` : '—'}
+          <div className="rounded-lg bg-zinc-900/40 p-3" title="시스템에서 실제 사용 중인 메모리">
+            <div className="text-[10px] text-zinc-500 flex items-center gap-1"><MemoryStick size={10} /> 메모리</div>
+            <div className={`mt-1 text-lg font-bold ${pctColor(h.memPercent)}`}>
+              {h.memPercent !== null ? `${h.memPercent}%` : '—'}
+            </div>
+            <div className="text-[10px] text-zinc-600 mt-0.5">{formatBytes(h.memUsedBytes)} / {formatBytes(h.memTotalBytes)}</div>
           </div>
-          <div className="text-[10px] text-zinc-600">{formatBytes(h.memUsedBytes)} / {formatBytes(h.memTotalBytes)}</div>
-        </div>
-        <div className="rounded-lg bg-zinc-900/40 p-3">
-          <div className="text-[10px] text-zinc-500 flex items-center gap-1"><HardDrive size={10} /> 디스크</div>
-          <div className={`mt-1 text-lg font-bold ${pctColor(h.diskPercent)}`}>
-            {h.diskPercent !== null ? `${h.diskPercent}%` : '—'}
+          <div className="rounded-lg bg-zinc-900/40 p-3" title="호스트 루트 파일시스템 (/) 사용률">
+            <div className="text-[10px] text-zinc-500 flex items-center gap-1"><HardDrive size={10} /> 디스크</div>
+            <div className={`mt-1 text-lg font-bold ${pctColor(h.diskPercent)}`}>
+              {h.diskPercent !== null ? `${h.diskPercent}%` : '—'}
+            </div>
+            <div className="text-[10px] text-zinc-600 mt-0.5">{formatBytes(h.diskUsedBytes)} / {formatBytes(h.diskTotalBytes)}</div>
           </div>
-          <div className="text-[10px] text-zinc-600">{formatBytes(h.diskUsedBytes)} / {formatBytes(h.diskTotalBytes)}</div>
         </div>
       </div>
 
@@ -241,15 +253,16 @@ function HostMetricsCard({ data }: { data: HostMetricsData }) {
         <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
           <div className={`h-full rounded-full transition-all duration-500 ${recColor}`} style={{ width: `${Math.min(r.utilizationPct, 100)}%` }} />
         </div>
-        <p className="mt-1 text-[10px] text-zinc-600">
-          호스트 capacity {r.capacity}건 (ADR-007 Phase 0). 초과 시 강의 안정성 저하 — Phase 1 egress 호스트 분리 검토.
+        <p className="mt-1 text-[11px] text-zinc-500">
+          현재 STARTING/ACTIVE/ENDING 상태인 녹화 수 — 호스트 capacity {r.capacity}건(ADR-007 Phase 0). 초과 시 강의 끊김 위험 → Phase 1(egress 호스트 분리)로 해결.
         </p>
       </div>
 
       {/* container top */}
       {data.containers.length > 0 && (
         <div>
-          <div className="mb-2 text-xs font-medium text-white">컨테이너 CPU Top {data.containers.length}</div>
+          <div className="mb-1 text-xs font-medium text-white">컨테이너 CPU Top {data.containers.length}</div>
+          <p className="mb-2 text-[11px] text-zinc-500">최근 5분 평균 CPU 사용률 기준. 단일 컨테이너가 과점 시 다른 서비스에 영향 (예: egress 100% 점유 → SFU/web starvation).</p>
           <div className="space-y-1">
             {data.containers.map((c) => (
               <div key={c.name} className="flex items-center justify-between rounded bg-zinc-900/40 px-2.5 py-1.5">
