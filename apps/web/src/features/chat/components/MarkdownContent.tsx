@@ -100,17 +100,29 @@ export const MarkdownContent = memo(function MarkdownContent({ content }: Markdo
 
 function highlightMentions(children: React.ReactNode): React.ReactNode {
   if (typeof children === 'string') {
-    const parts = children.split(/(@\S+)/g);
+    // @@슬러그(그룹) 또는 @사용자(유저) 모두 캡처. 그룹은 더 긴 prefix(@@)부터 match되도록
+    // regex 우선순위: @@슬러그 → @사용자.
+    const parts = children.split(/(@@[a-z0-9][a-z0-9-]*[a-z0-9]|@@[a-z0-9]|@[\S]+)/g);
     if (parts.length === 1) return children;
-    return parts.map((part, i) =>
-      part.startsWith('@') ? (
-        <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">
-          {part}
-        </span>
-      ) : (
-        part
-      ),
-    );
+    return parts.map((part, i) => {
+      if (part.startsWith('@@')) {
+        // 그룹 mention — 주황 칩 (broadcast 의미 강조)
+        return (
+          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">
+            {part}
+          </span>
+        );
+      }
+      if (part.startsWith('@')) {
+        // 사용자 mention — 파란 칩 (기존)
+        return (
+          <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">
+            {part}
+          </span>
+        );
+      }
+      return part;
+    });
   }
   if (Array.isArray(children)) {
     return children.map((child, i) =>

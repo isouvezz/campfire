@@ -3,6 +3,7 @@ import { SendMessageSchema, EditMessageSchema } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
+import { fanoutGroupMentionNotifications } from './group-mention-fanout.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -137,14 +138,56 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         }
       }
 
+      // 그룹 mention 검증 — content의 @@슬러그 패턴 자동 추출 (자동완성 ui는 후속 pr).
+      // 클라이언트가 명시적 mentionedGroupIds 보내면 합집합. 같은 클래스 그룹만 허용.
+      const slugMatches = parsed.data.content.match(/@@([a-z0-9][a-z0-9-]{0,38}[a-z0-9]|[a-z0-9])/g);
+      const slugsFromContent = slugMatches ? Array.from(new Set(slugMatches.map((m) => m.slice(2).toLowerCase()))) : [];
+      const explicitGroupIds = parsed.data.mentionedGroupIds ?? [];
+      const validGroupIds: string[] = [];
+      if (slugsFromContent.length > 0 || explicitGroupIds.length > 0) {
+        const groups = await prisma.group.findMany({
+          where: {
+            classId: channel.classId,
+            OR: [
+              ...(slugsFromContent.length > 0 ? [{ slug: { in: slugsFromContent } }] : []),
+              ...(explicitGroupIds.length > 0 ? [{ id: { in: explicitGroupIds } }] : []),
+            ],
+          },
+          select: { id: true },
+        });
+        validGroupIds.push(...groups.map((g) => g.id));
+      }
+
       const message = await prisma.message.create({
         data: {
           channelId: parsed.data.channelId,
           userId: socket.user.id,
           content: parsed.data.content,
+          mentions: validGroupIds.length > 0
+            ? validGroupIds.map((groupId) => ({ type: 'group' as const, groupId }))
+            : undefined,
         },
         include: { user: { select: { avatarUrl: true } } },
       });
+
+      // 그룹 mention 알림 fanout — 그룹 멤버 ∩ 채널 가시 사용자.
+      // private 채널은 ChannelMember 또는 INSTRUCTOR/ADMIN만 가시. public 채널은 enrollment.
+      // 그룹 멤버 list에서 본인(보낸이) 제외 + 가시 권한 있는 멤버에만 notification 생성.
+      if (validGroupIds.length > 0) {
+        try {
+          await fanoutGroupMentionNotifications({
+            messageId: message.id,
+            channelId: parsed.data.channelId,
+            classId: channel.classId,
+            isPrivateChannel: channel.isPrivate,
+            senderId: socket.user.id,
+            groupIds: validGroupIds,
+          });
+        } catch (err) {
+          console.error('[chat-handler] group mention fanout failed', err);
+          // 알림 실패해도 메시지는 성공 — 사용자 영향 0
+        }
+      }
 
       const broadcastPayload = {
         id: message.id,

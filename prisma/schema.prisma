@@ -40,6 +40,7 @@ enum ChannelType {
 
 enum NotificationType {
   THREAD_REPLY
+  GROUP_MENTION
 }
 
 enum RecordingStatus {
