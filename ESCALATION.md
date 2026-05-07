@@ -62,7 +62,7 @@ AI의 권장안과 이유.
 ## Active Issues
 
 ## #4 [2026-05-07] deploy.sh 부분 실패 시 prisma migrate 침묵 누락
-**Status**: 🔴 Open
+**Status**: 🟢 Resolved
 **Tags**: [URGENT]
 **Raised by**: AI (session 16-28 follow-up — PR #131~#135 배포 검증)
 **Related**: `infra/deploy.sh` (step 5/6), `infra/scripts/health-check.sh`, PR #131(#trigger), PR #132(#cadvisor v0.56.2)
@@ -106,6 +106,17 @@ deploy.sh의 마이그레이션 누락 가드를 어떻게 강화할 것인가?
 ### Workaround
 - 매뉴얼 복구 시 `prisma migrate deploy` 수동 실행 체크리스트화 (`memory/feedback_predeploy_pr_check.md`에 인접해 동일 패턴으로 메모리 적재 가능)
 - 또는 부분 실패 시 deploy.sh 재실행 (현 step 6은 idempotent하게 작성되어 있음)
+
+---
+
+### Response
+**Date**: 2026-05-07
+**Decision**: Option D 채택 (migration 위치 이동 + health-check drift 검사 이중 가드 + 외부 이미지 사전 풀)
+**Rationale**: schema-app drift는 운영 데이터 손상으로 직결되므로 다른 step보다 가드를 두텁게 둘 가치가 있음. 작업량 부담 적음.
+**Follow-up**:
+- `infra/deploy.sh` 재구성: [5/9] postgres+redis만 먼저 `--wait`로 healthy 대기 → [6/9] migration → [7/9] 전체 서비스 시작
+- `infra/deploy.sh` step 3.6 신설: `docker compose config --quiet` + `pull --ignore-buildable` (cadvisor v0.56.2 같은 image-not-found 사고 조기 감지)
+- `infra/scripts/health-check.sh`에 migration drift 검사 추가: 파일시스템 마이그레이션 수 ↔ `_prisma_migrations` 적용 수 비교, 불일치 시 health 실패 → 자동 롤백
 
 ---
 

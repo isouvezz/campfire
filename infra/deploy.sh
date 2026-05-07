@@ -27,7 +27,7 @@ echo " Campfire Deploy → $SERVER_IP"
 echo "=========================================="
 
 # --- 1. cloud-init 완료 확인 (최대 60s, 기존 서버는 마커 없을 수 있음) ---
-echo "[1/8] cloud-init 완료 확인..."
+echo "[1/9] cloud-init 완료 확인..."
 if ssh -o StrictHostKeyChecking=no "$SSH_USER@$SERVER_IP" \
     "timeout 60 bash -c 'until [ -f /opt/campfire/.cloud-init-done ]; do sleep 5; done'" 2>/dev/null; then
   echo "  ✓ cloud-init 완료"
@@ -36,7 +36,7 @@ else
 fi
 
 # --- 2. 프로젝트 전송 ---
-echo "[2/8] 소스코드 전송..."
+echo "[2/9] 소스코드 전송..."
 rsync -azP --delete \
   --exclude='node_modules' \
   --exclude='.next' \
@@ -56,7 +56,7 @@ rsync -azP --delete \
 echo "  ✓ 전송 완료"
 
 # --- 3. 환경 변수 생성 ---
-echo "[3/8] 환경 변수 생성..."
+echo "[3/9] 환경 변수 생성..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 
@@ -95,38 +95,40 @@ fi
 REMOTE_SCRIPT
 
 # --- 3.5 사전 보존 (이미지 태그 + DB 스냅샷) ---
-echo "[3.5/8] 롤백 대비 — 이전 이미지 태그 보존 + DB 스냅샷..."
+echo "[3.5/9] 롤백 대비 — 이전 이미지 태그 보존 + DB 스냅샷..."
 ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/pre-deploy.sh
 
+# --- 3.6 compose 파일 + 외부 이미지 사전 검증 ---
+# YAML/env 누락은 config --quiet으로, 외부 이미지 태그 누락은 pull --ignore-buildable로
+# step 6(데이터 서비스 시작) 이전에 조기 감지. cadvisor v0.56.2 unpullable 같은 사고 재발 방지.
+echo "[3.6/9] compose 검증 + 외부 이미지 사전 풀..."
+ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env config --quiet"
+# pipefail 명시 — | tail로 출력 줄이되 pull 실패가 swallow되지 않게.
+ssh "$SSH_USER@$SERVER_IP" "set -eo pipefail; cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env pull --ignore-buildable 2>&1 | tail -5"
+echo "  ✓ compose 검증 + 외부 이미지 풀 완료"
+
 # --- 4. Docker 이미지 빌드 ---
-echo "[4/8] Docker 이미지 빌드..."
+echo "[4/9] Docker 이미지 빌드..."
 ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env build $BUILD_FLAGS web api admin"
 echo "  ✓ 빌드 완료"
 
-# --- 5. 서비스 시작 ---
-echo "[5/8] 서비스 시작..."
-ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
-cd /opt/campfire/infra/docker
-docker compose -f docker-compose.prod.yml --env-file .env up -d
-REMOTE_SCRIPT
-echo "  ✓ 서비스 시작"
-
-# --- 5.5 nginx upstream DNS 갱신 ---
-# web/api/admin이 force-recreate되면 컨테이너 IP가 바뀌는데 nginx는 시작 시 DNS resolve를 캐시함.
-# 명시적으로 nginx restart해야 새 upstream IP로 라우팅됨 (안 하면 502 발생).
-echo "[5.5/8] nginx 재시작 (upstream DNS 갱신)..."
-ssh "$SSH_USER@$SERVER_IP" "docker restart campfire-nginx" >/dev/null
-echo "  ✓ nginx 재시작 완료"
+# --- 5. 데이터 서비스 시작 (postgres, redis) ---
+# Migration이 schema-app drift 위험을 차단해야 하므로 데이터 서비스만 먼저 띄우고,
+# 그 위에서 migration → 나머지 서비스 시작 순으로 진행. 이렇게 하면 비핵심 서비스
+# (cadvisor 등) 시작 실패가 schema 적용을 막지 않는다. ESCALATION #4 (2026-05-07) 대응.
+echo "[5/9] 데이터 서비스 시작 (postgres, redis)..."
+ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env up -d --wait postgres redis"
+echo "  ✓ 데이터 서비스 healthy"
 
 # --- 6. DB 마이그레이션 ---
 # 주의: web/api 런타임 이미지엔 prisma CLI가 없음 (Next.js standalone가 .bin/prisma 제외).
 # 따라서 별도 node:20-alpine 컨테이너에서 프로젝트 핀(6.x)을 사용.
 # prisma 7.x는 schema의 url 필드를 reject하므로 명시적 6 핀 필수.
-echo "[6/8] Prisma 마이그레이션..."
+echo "[6/9] Prisma 마이그레이션..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
+set -euo pipefail
 cd /opt/campfire/infra/docker
 source .env
-sleep 5
 
 # postgres 서비스의 docker network 자동 탐지 (compose project name 의존 회피)
 NETWORK=$(docker inspect campfire-postgres --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | head -1)
@@ -141,11 +143,23 @@ docker run --rm --network="$NETWORK" \
 echo "  ✓ 마이그레이션 완료"
 REMOTE_SCRIPT
 
-# --- 7. Seed 데이터 ---
+# --- 7. 전체 서비스 시작 ---
+echo "[7/9] 전체 서비스 시작..."
+ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env up -d"
+echo "  ✓ 서비스 시작"
+
+# --- 7.5 nginx upstream DNS 갱신 ---
+# web/api/admin이 force-recreate되면 컨테이너 IP가 바뀌는데 nginx는 시작 시 DNS resolve를 캐시함.
+# 명시적으로 nginx restart해야 새 upstream IP로 라우팅됨 (안 하면 502 발생).
+echo "[7.5/9] nginx 재시작 (upstream DNS 갱신)..."
+ssh "$SSH_USER@$SERVER_IP" "docker restart campfire-nginx" >/dev/null
+echo "  ✓ nginx 재시작 완료"
+
+# --- 8. Seed 데이터 ---
 # 주의: db seed는 프로젝트의 tsx + prisma/seed.ts가 필요하므로 외부 컨테이너로 우회 어려움.
 # web 컨테이너에서 npx prisma@6 db seed를 시도하지만 prisma CLI가 standalone에 없어 실패할 수 있음.
 # 운영은 이미 데이터가 있어 무시되며, 신규 인스턴스에서만 수동 실행 필요.
-echo "[7/8] 시드 데이터 확인..."
+echo "[8/9] 시드 데이터 확인..."
 ssh "$SSH_USER@$SERVER_IP" bash <<'REMOTE_SCRIPT'
 cd /opt/campfire/infra/docker
 source .env
@@ -159,8 +173,8 @@ else
 fi
 REMOTE_SCRIPT
 
-# --- 7.5 health 검사 + 실패 시 자동 롤백 ---
-echo "[8/8] health 검사..."
+# --- 9. health 검사 + 실패 시 자동 롤백 ---
+echo "[9/9] health 검사..."
 if ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/health-check.sh; then
   echo "  ✓ health 통과"
 else
