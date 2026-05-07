@@ -158,10 +158,29 @@ function HandRaisedBadge({ compact }: { compact?: boolean }) {
   );
 }
 
+/** 화면공유 더블클릭 시 video 엘리먼트(없으면 div)를 브라우저 fullscreen으로 전환.
+ *  이미 fullscreen이면 exit. 비동기 fail은 silently ignore (browser 제약 시 사용자 다음 액션 가능). */
+async function toggleScreenShareFullscreen(container: HTMLElement | null): Promise<void> {
+  if (!container) return;
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    const target = container.querySelector('video') ?? container;
+    if (target.requestFullscreen) {
+      await target.requestFullscreen();
+    }
+  } catch (err) {
+    console.warn('[fullscreen] toggle failed', err);
+  }
+}
+
 /** ParticipantTile + 손 들기 오버레이 + 상태 칩.
  *  한 참가자가 카메라+화면공유를 동시에 publish하면 두 타일이 그려지므로,
  *  배지는 카메라 트랙에만 표시해 중복을 피한다.
- *  compact 모드(조감 7×7 등 작은 타일)는 오버레이 사이즈 축소. */
+ *  compact 모드(조감 7×7 등 작은 타일)는 오버레이 사이즈 축소.
+ *  더블클릭 동작: 화면공유 트랙은 브라우저 fullscreen, 그 외(카메라 등)는 pin 토글. */
 function ParticipantTileWithBadge(props: {
   trackRef?: TrackReferenceOrPlaceholder;
   compact?: boolean;
@@ -172,18 +191,39 @@ function ParticipantTileWithBadge(props: {
   const trackRef = props.trackRef ?? ctxRef;
   const { compact, isPinned, onTogglePin, ...tileProps } = props;
   const isCameraTile = trackRef?.source === Track.Source.Camera;
+  const isScreenShareTile = trackRef?.source === Track.Source.ScreenShare;
   const canPin = !compact && !!trackRef && !!onTogglePin;
+  const tileRef = useRef<HTMLDivElement>(null);
+
+  // 더블클릭 분기 — 화면공유: fullscreen, 카메라(혹은 그 외): pin 토글.
+  // compact 모드는 (작은 그리드/조감 모드) 두 동작 모두 비활성.
+  const dblClickEnabled = !compact && (isScreenShareTile || canPin);
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isScreenShareTile) {
+      void toggleScreenShareFullscreen(tileRef.current);
+    } else if (canPin && onTogglePin) {
+      onTogglePin();
+    }
+  };
+  const tooltip = compact
+    ? undefined
+    : isScreenShareTile
+      ? '더블클릭하여 전체화면 (ESC로 해제)'
+      : canPin
+        ? (isPinned ? '더블클릭하여 큰 화면 해제 (ESC)' : '더블클릭하여 큰 화면으로 보기')
+        : undefined;
+
   // ParticipantTile이 자체적으로 16:9 비율을 강제하므로 grid cell을 가득 채우려면 !h-full 필수
-  // compact일 땐 LiveKit이 그리는 이름 라벨도 globals.css의 .lk-tile-compact 룰로 축소
-  // 더블클릭으로 핀 토글 (Zoom·Teams 식). 핀 상태는 orange ring으로 표시.
   return (
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
       <div
+        ref={tileRef}
         className={`group/tile relative h-full w-full overflow-hidden rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
           isPinned ? 'ring-2 ring-orange-500/70' : ''
-        } ${canPin ? 'cursor-pointer' : ''}`}
-        onDoubleClick={canPin ? (e) => { e.stopPropagation(); onTogglePin!(); } : undefined}
-        title={canPin ? (isPinned ? '더블클릭하여 큰 화면 해제 (ESC)' : '더블클릭하여 큰 화면으로 보기') : undefined}
+        } ${dblClickEnabled ? 'cursor-pointer' : ''}`}
+        onDoubleClick={dblClickEnabled ? handleDoubleClick : undefined}
+        title={tooltip}
       >
         <ParticipantTile {...tileProps} className="!h-full !w-full" />
         {isCameraTile && trackRef?.participant && (
