@@ -13,6 +13,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const url = req.nextUrl;
   const role = url.searchParams.get('role');
+  const classId = url.searchParams.get('classId');
   const q = url.searchParams.get('q');
   const cursor = url.searchParams.get('cursor');
   const limitParam = url.searchParams.get('limit');
@@ -20,14 +21,21 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const where: Record<string, unknown> = {};
 
+  // role + classId가 함께 오면 동일 enrollment row에서 둘 다 만족하는 사용자만 (예: 'cls-x의 TA').
+  // 한쪽만 오면 그 조건만. role이 globalRole인 경우는 enrollment와 무관 — classId와 AND 조합.
+  const enrollmentSomeFilter: Record<string, unknown> = {};
+  if (classId && classId !== 'all') enrollmentSomeFilter['classId'] = classId;
   if (role) {
     const globalRoles = ['ADMIN', 'USER', 'BOT'];
     const classRoles = ['INSTRUCTOR', 'TA', 'STUDENT'];
     if (globalRoles.includes(role)) {
       where['globalRole'] = role;
     } else if (classRoles.includes(role)) {
-      where['enrollments'] = { some: { role } };
+      enrollmentSomeFilter['role'] = role;
     }
+  }
+  if (Object.keys(enrollmentSomeFilter).length > 0) {
+    where['enrollments'] = { some: enrollmentSomeFilter };
   }
 
   if (q) {
@@ -46,7 +54,14 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       globalRole: true,
       isActive: true,
       createdAt: true,
-      _count: { select: { enrollments: true } },
+      enrollments: {
+        select: {
+          role: true,
+          class: { select: { id: true, name: true } },
+        },
+        // 표시 일관성 — 클래스명 사전순 정렬
+        orderBy: { class: { name: 'asc' } },
+      },
     },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
@@ -64,7 +79,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     globalRole: u.globalRole,
     isActive: u.isActive,
     createdAt: u.createdAt,
-    enrollmentCount: u._count.enrollments,
+    enrollmentCount: u.enrollments.length,
+    classes: u.enrollments.map((e) => ({
+      id: e.class.id,
+      name: e.class.name,
+      role: e.role,
+    })),
   }));
 
   return NextResponse.json({ data, pagination: { nextCursor, hasMore } });

@@ -12,6 +12,11 @@ import { CSVImportModal, downloadCSV } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
 import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
 
+interface UserClassEntry {
+  id: string;
+  name: string;
+  role: 'INSTRUCTOR' | 'TA' | 'STUDENT';
+}
 interface UserItem {
   id: string;
   name: string;
@@ -20,6 +25,24 @@ interface UserItem {
   isActive: boolean;
   createdAt: string;
   enrollmentCount: number;
+  classes: UserClassEntry[];
+}
+interface ClassOption { id: string; name: string }
+
+const CLASS_ROLE_LABEL: Record<string, string> = {
+  INSTRUCTOR: '강사',
+  TA: 'TA',
+  STUDENT: '학생',
+};
+
+function formatClassesText(classes: UserClassEntry[]): string {
+  if (classes.length === 0) return '';
+  return classes.map((c) => `${c.name} (${CLASS_ROLE_LABEL[c.role] ?? c.role})`).join(', ');
+}
+
+function formatClassesCSV(classes: UserClassEntry[]): string {
+  if (classes.length === 0) return '';
+  return classes.map((c) => `${c.name} (${CLASS_ROLE_LABEL[c.role] ?? c.role})`).join('; ');
 }
 
 type RoleFilter = 'all' | 'ADMIN' | 'INSTRUCTOR' | 'TA' | 'STUDENT' | 'BOT' | 'USER';
@@ -27,9 +50,11 @@ type RoleFilter = 'all' | 'ADMIN' | 'INSTRUCTOR' | 'TA' | 'STUDENT' | 'BOT' | 'U
 export default function UsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<UserItem[]>([]);
+  const [classes, setClasses] = useState<ClassOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [classFilter, setClassFilter] = useState<string>('all');
 
   // CSV import modal
   const [showCSVModal, setShowCSVModal] = useState(false);
@@ -50,6 +75,7 @@ export default function UsersPage() {
     try {
       const params = new URLSearchParams();
       if (roleFilter !== 'all') params.set('role', roleFilter);
+      if (classFilter !== 'all') params.set('classId', classFilter);
       if (search) params.set('q', search);
       const qs = params.toString();
       const res = await fetch(`/admin/api/v1/admin/users${qs ? `?${qs}` : ''}`);
@@ -59,8 +85,19 @@ export default function UsersPage() {
       }
     } catch { /* ignore */ }
     setIsLoading(false);
-  }, [roleFilter, search]);
+  }, [roleFilter, classFilter, search]);
 
+  const loadClasses = useCallback(async () => {
+    try {
+      const res = await fetch('/admin/api/v1/admin/classes');
+      if (res.ok) {
+        const json = await res.json();
+        setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => { loadClasses(); }, [loadClasses]);
   useEffect(() => { loadUsers(); }, [loadUsers]);
 
   // Server-side filtering — users already filtered by role and search
@@ -136,7 +173,20 @@ export default function UsersPage() {
 
   const handleExportCSV = () => {
     if (filtered.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
-    downloadCSV(filtered.map(u => ({ 이름: u.name, 이메일: u.email, 역할: ROLE_LABELS[u.globalRole] ?? u.globalRole, 상태: u.isActive ? '활성' : '비활성', 클래스수: String(u.enrollmentCount ?? 0), 생성일: new Date(u.createdAt).toLocaleDateString('ko-KR') })), `users_${new Date().toISOString().slice(0,10)}`);
+    // 파일명 — 클래스 필터 적용 시 슬러그(클래스 id 8자) 포함해 어떤 컨텍스트의 export인지 명시
+    const classSlug = classFilter !== 'all' ? `_${classFilter.slice(0, 8)}` : '';
+    downloadCSV(
+      filtered.map(u => ({
+        이름: u.name,
+        이메일: u.email,
+        역할: ROLE_LABELS[u.globalRole] ?? u.globalRole,
+        상태: u.isActive ? '활성' : '비활성',
+        '소속 클래스': formatClassesCSV(u.classes),
+        '클래스 수': String(u.enrollmentCount ?? 0),
+        생성일: new Date(u.createdAt).toLocaleDateString('ko-KR'),
+      })),
+      `users${classSlug}_${new Date().toISOString().slice(0,10)}`,
+    );
     toast('CSV 내보내기 완료', 'success');
   };
 
@@ -159,7 +209,29 @@ export default function UsersPage() {
         </span>
       ),
     },
-    { key: 'classes', label: '클래스', render: (r) => r.enrollmentCount ?? 0 },
+    {
+      key: 'classes', label: '소속 클래스', sortable: false,
+      render: (r) => {
+        if (r.classes.length === 0) return <span className="text-zinc-600">—</span>;
+        const fullText = formatClassesText(r.classes);
+        return (
+          <div className="max-w-[280px] truncate text-xs text-zinc-300" title={fullText}>
+            {r.classes.map((c, i) => (
+              <span key={c.id}>
+                <button
+                  onClick={(e) => { e.stopPropagation(); router.push(`/classes/${c.id}`); }}
+                  className="hover:text-orange-400 hover:underline"
+                >
+                  {c.name}
+                </button>
+                <span className="text-[10px] text-zinc-500"> ({CLASS_ROLE_LABEL[c.role] ?? c.role})</span>
+                {i < r.classes.length - 1 && <span className="text-zinc-600">, </span>}
+              </span>
+            ))}
+          </div>
+        );
+      },
+    },
     { key: 'createdAt', label: '생성일', render: (r) => new Date(r.createdAt).toLocaleDateString('ko-KR') },
     {
       key: 'actions', label: '',
@@ -231,6 +303,16 @@ export default function UsersPage() {
               </button>
             ))}
           </div>
+          <select
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
+          >
+            <option value="all">전체 클래스</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
           <div className="w-72">
             <SearchInput value={search} onChange={setSearch} placeholder="이름 또는 이메일 검색..." />
           </div>
