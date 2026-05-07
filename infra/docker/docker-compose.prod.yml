@@ -237,7 +237,7 @@ services:
   # egress 컨테이너가 100% 점유 중인지 같은 컨테이너 단위 진단 가능.
   # docker socket 명시 마운트로 컨테이너 이름 라벨 활성화 (cgroups v2 호환).
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.56.2
+    image: gcr.io/cadvisor/cadvisor:v0.50.0
     container_name: campfire-cadvisor
     restart: unless-stopped
     logging: *default-logging
