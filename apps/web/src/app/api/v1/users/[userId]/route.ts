@@ -69,5 +69,39 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'User not found' } }, { status: 404 });
   }
 
-  return NextResponse.json({ data: user });
+  // 사용자가 속한 그룹 — 요청자와 공유하는 클래스의 그룹만 노출 (다른 클래스 그룹은 가시성 차단).
+  // ADMIN은 모든 그룹 가시.
+  const isAdmin = session.user.role === 'ADMIN';
+  const sharedClassIds = isAdmin
+    ? null  // 전체
+    : (await prisma.enrollment.findMany({
+        where: { userId: requesterId },
+        select: { classId: true },
+      })).map((e) => e.classId);
+
+  const groups = await prisma.groupMember.findMany({
+    where: {
+      userId,
+      ...(sharedClassIds ? { group: { classId: { in: sharedClassIds } } } : {}),
+    },
+    select: {
+      group: {
+        select: { id: true, classId: true, name: true, slug: true, class: { select: { name: true } } },
+      },
+    },
+    orderBy: { group: { name: 'asc' } },
+  });
+
+  return NextResponse.json({
+    data: {
+      ...user,
+      groups: groups.map((m) => ({
+        id: m.group.id,
+        classId: m.group.classId,
+        className: m.group.class.name,
+        name: m.group.name,
+        slug: m.group.slug,
+      })),
+    },
+  });
 });

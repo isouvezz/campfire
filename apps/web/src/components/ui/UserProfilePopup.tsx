@@ -67,17 +67,19 @@ export function UserProfilePopup({
   const gradient = getBannerGradient(userId);
   const [showSettings, setShowSettings] = useState(false);
   const [resolvedEmail, setResolvedEmail] = useState<string | null>(userEmail ?? null);
+  const [groups, setGroups] = useState<Array<{ id: string; classId: string; className: string; name: string; slug: string }>>([]);
 
-  // prop에 email이 없고 봇이 아니면 lazy fetch.
+  // 사용자 정보 lazy fetch — email + groups 한 번에. 봇은 skip.
   useEffect(() => {
-    if (resolvedEmail || isBot) return;
+    if (isBot) return;
     let cancelled = false;
     fetch(`/api/v1/users/${userId}`)
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
         if (cancelled) return;
-        const email = (json as { data?: { email?: string } } | null)?.data?.email;
-        if (email) setResolvedEmail(email);
+        const data = (json as { data?: { email?: string; groups?: Array<{ id: string; classId: string; className: string; name: string; slug: string }> } } | null)?.data;
+        if (data?.email && !resolvedEmail) setResolvedEmail(data.email);
+        if (data?.groups) setGroups(data.groups);
       })
       .catch(() => { /* silent — 권한 없음/네트워크 오류 시 단순 미표시 */ });
     return () => { cancelled = true; };
@@ -144,6 +146,24 @@ export function UserProfilePopup({
             {getStatusLabel(userStatus)}
             {isSelf && ' · 내 프로필'}
           </p>
+
+          {/* 소속 그룹 — 요청자와 공유하는 클래스의 그룹만 노출 (api에서 필터링) */}
+          {groups.length > 0 && (
+            <div className="mt-3 border-t border-[#202225] pt-3">
+              <p className="mb-1.5 text-[10px] uppercase tracking-wide text-zinc-500">소속 그룹</p>
+              <div className="flex flex-wrap gap-1">
+                {groups.map((g) => (
+                  <span
+                    key={g.id}
+                    className="rounded bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300"
+                    title={`@@${g.slug} · ${g.className}`}
+                  >
+                    {g.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="mt-3 border-t border-[#202225] pt-3">
             {userRole === 'BOT' ? (
