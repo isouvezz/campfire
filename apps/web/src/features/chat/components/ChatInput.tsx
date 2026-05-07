@@ -67,8 +67,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   filesRef.current = files;
 
   const [charCount, setCharCount] = useState(0);
-  // 멘션 팝업 state
+  // 멘션 팝업 state — 사용자(@) / 그룹(@@) 별도
   const [mentionPopup, setMentionPopup] = useState<{ query: string; onSelect: (user: { id: string; name: string }) => void; onDeny: () => void } | null>(null);
+  const [groupMentionPopup, setGroupMentionPopup] = useState<{ query: string; onSelect: (group: { id: string; slug: string }) => void; onDeny: () => void } | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -107,7 +108,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           : '메시지를 입력하세요...',
         emptyEditorClass: 'is-editor-empty',
       }),
-      Mention.configure({
+      // 사용자 멘션 — `@` trigger
+      Mention.extend({ name: 'mention' }).configure({
         HTMLAttributes: { class: 'rounded bg-blue-500/20 px-0.5 text-blue-400 font-medium' },
         renderHTML({ options, node }) {
           return ['span', options.HTMLAttributes, `@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
@@ -115,10 +117,12 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         suggestion: {
           char: '@',
           pluginKey: new PluginKey('mention'),
-          items: ({ query }: { query: string }) => {
-            // 비동기 fetch를 위한 빈 배열 반환 — 실제 데이터는 render에서 처리
-            return [query];
+          // @@ 시작이면 그룹 멘션이라 사용자 멘션은 비활성 (allow=false)
+          allow: ({ state, range }: { state: { doc: { textBetween: (from: number, to: number) => string } }; range: { from: number } }) => {
+            const before = state.doc.textBetween(Math.max(0, range.from - 2), range.from);
+            return !before.endsWith('@');
           },
+          items: ({ query }: { query: string }) => [query],
           render: () => {
             return {
               onStart: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
@@ -146,14 +150,63 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                   setMentionPopup(null);
                   return true;
                 }
-                // ArrowDown/Up/Enter/Tab은 MentionPopup에서 처리
                 if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(props.event.key)) {
-                  return true; // TipTap이 기본 동작 안 하도록
+                  return true;
                 }
                 return false;
               },
               onExit: () => {
                 setMentionPopup(null);
+              },
+            };
+          },
+        },
+      }),
+      // 그룹 멘션 — `@@` trigger. 별 instance + 별 pluginKey + 별 node name으로 충돌 회피.
+      // tiptap-extension-mention의 char는 단일 문자 가정이지만 prefix 매칭으로 동작.
+      Mention.extend({ name: 'groupMention' }).configure({
+        HTMLAttributes: { class: 'rounded bg-orange-500/20 px-1 text-orange-300 font-medium' },
+        renderHTML({ options, node }) {
+          return ['span', options.HTMLAttributes, `@@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
+        },
+        suggestion: {
+          char: '@@',
+          pluginKey: new PluginKey('groupMention'),
+          items: ({ query }: { query: string }) => [query],
+          render: () => {
+            return {
+              onStart: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
+                setGroupMentionPopup({
+                  query: props.query,
+                  onSelect: (group) => {
+                    props.command({ id: group.id, label: group.slug });
+                    setGroupMentionPopup(null);
+                  },
+                  onDeny: () => setGroupMentionPopup(null),
+                });
+              },
+              onUpdate: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
+                setGroupMentionPopup((prev) => prev ? {
+                  ...prev,
+                  query: props.query,
+                  onSelect: (group) => {
+                    props.command({ id: group.id, label: group.slug });
+                    setGroupMentionPopup(null);
+                  },
+                } : null);
+              },
+              onKeyDown: (props: { event: KeyboardEvent }) => {
+                if (props.event.key === 'Escape') {
+                  setGroupMentionPopup(null);
+                  return true;
+                }
+                if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(props.event.key)) {
+                  return true;
+                }
+                return false;
+              },
+              onExit: () => {
+                setGroupMentionPopup(null);
               },
             };
           },
@@ -385,13 +438,23 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       )}
 
-      {/* 멘션 팝업 */}
+      {/* 멘션 팝업 — 사용자 */}
       {mentionPopup && classId && (
         <MentionPopupWrapper
           query={mentionPopup.query}
           classId={classId}
           onSelect={mentionPopup.onSelect}
           onClose={mentionPopup.onDeny}
+        />
+      )}
+
+      {/* 멘션 팝업 — 그룹 (@@) */}
+      {groupMentionPopup && classId && (
+        <GroupMentionPopupWrapper
+          query={groupMentionPopup.query}
+          classId={classId}
+          onSelect={groupMentionPopup.onSelect}
+          onClose={groupMentionPopup.onDeny}
         />
       )}
 
@@ -493,6 +556,75 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 });
 
 /** 멘션 팝업 래퍼 — TipTap suggestion에서 사용 */
+function GroupMentionPopupWrapper({ query, classId, onSelect, onClose }: {
+  query: string;
+  classId: string;
+  onSelect: (group: { id: string; slug: string }) => void;
+  onClose: () => void;
+}) {
+  const [groups, setGroups] = useState<{ id: string; name: string; slug: string; memberCount: number }[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function fetch_() {
+      try {
+        const res = await fetch(`/api/v1/classes/${classId}/groups/suggestions?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        if (res.ok) {
+          const json = await res.json() as { data: { id: string; name: string; slug: string; memberCount: number }[] };
+          setGroups(json.data);
+          setSelectedIndex(0);
+        }
+      } catch { /* aborted */ }
+    }
+    fetch_();
+    return () => controller.abort();
+  }, [query, classId]);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((i) => Math.min(i + 1, groups.length - 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((i) => Math.max(i - 1, 0));
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (groups[selectedIndex]) onSelect(groups[selectedIndex]);
+      } else if (e.key === 'Escape') {
+        onClose();
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [groups, selectedIndex, onSelect, onClose]);
+
+  if (groups.length === 0) return null;
+
+  return (
+    <div className="absolute bottom-full left-0 mb-1 w-56 sm:w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">그룹 멘션</div>
+      {groups.map((group, i) => (
+        <button
+          key={group.id}
+          onClick={() => onSelect(group)}
+          className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${
+            i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
+          }`}
+        >
+          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700/40 text-[10px] font-bold text-orange-300">@@</div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm">{group.name}</div>
+            <div className="truncate font-mono text-[10px] text-orange-400">@@{group.slug} · 멤버 {group.memberCount}명</div>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function MentionPopupWrapper({ query, classId, onSelect, onClose }: {
   query: string;
   classId: string;
