@@ -4,7 +4,13 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 
 /**
- * GET /api/v1/mentions — 현재 사용자가 @멘션된 메시지 목록
+ * GET /api/v1/mentions — 현재 사용자가 멘션된 메시지 목록
+ *
+ * 두 가지 소스 통합:
+ * - 사용자 멘션 (`@사용자이름`): Message.content full-text 검색
+ * - 그룹 멘션 (`@@그룹슬러그`): Notification 테이블의 type=GROUP_MENTION row
+ *
+ * NotificationInbox가 단일 endpoint로 두 종류 모두 받아 시간순 정렬해 표시.
  */
 export const GET = withErrorHandler(async (req: NextRequest) => {
   const session = await auth();
@@ -13,32 +19,80 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   }
 
   const limit = Math.min(parseInt(req.nextUrl.searchParams.get('limit') ?? '30', 10) || 30, 50);
-  const cursor = req.nextUrl.searchParams.get('cursor') ?? undefined;
-
   const userName = session.user.name ?? '';
 
-  // mentions JSON 배열에 사용자 이름이 포함된 메시지 검색
-  // 또는 content에 @사용자이름 이 포함된 메시지
-  const messages = await prisma.message.findMany({
+  // 사용자 멘션 — content에 `@사용자이름` 포함
+  const userMentions = await prisma.message.findMany({
     where: {
       deletedAt: null,
-      userId: { not: session.user.id }, // 본인이 쓴 메시지 제외
+      userId: { not: session.user.id },
       content: { contains: `@${userName}`, mode: 'insensitive' },
     },
     orderBy: { createdAt: 'desc' },
-    take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    take: limit,
     include: {
       user: { select: { id: true, name: true, avatarUrl: true } },
       channel: { select: { id: true, name: true, classId: true } },
     },
   });
 
-  const hasMore = messages.length > limit;
-  const items = hasMore ? messages.slice(0, limit) : messages;
+  // 그룹 멘션 — Notification 테이블의 GROUP_MENTION
+  const groupMentionNotifs = await prisma.notification.findMany({
+    where: {
+      userId: session.user.id,
+      type: 'GROUP_MENTION',
+    },
+    orderBy: { createdAt: 'desc' },
+    take: limit,
+    include: {
+      message: {
+        select: {
+          id: true,
+          content: true,
+          mentions: true,
+          user: { select: { id: true, name: true, avatarUrl: true } },
+          channel: { select: { id: true, name: true, classId: true } },
+        },
+      },
+    },
+  });
 
-  const data = items.map((m) => ({
+  // 그룹 mentions JSON에서 그룹 ID 추출 후 그룹명 조회 (UI에 어떤 그룹으로 멘션됐는지 표시)
+  const groupIds = new Set<string>();
+  for (const n of groupMentionNotifs) {
+    const ms = (n.message.mentions as { type?: string; groupId?: string }[] | null) ?? [];
+    for (const m of ms) {
+      if (m.type === 'group' && m.groupId) groupIds.add(m.groupId);
+    }
+  }
+  const groups = groupIds.size > 0
+    ? await prisma.group.findMany({
+        where: { id: { in: [...groupIds] } },
+        select: { id: true, name: true, slug: true },
+      })
+    : [];
+  const groupMap = new Map(groups.map((g) => [g.id, g]));
+
+  type MentionItem = {
+    id: string;
+    kind: 'user' | 'group';
+    notificationId?: string;
+    isRead?: boolean;
+    channelId: string;
+    channelName: string;
+    classId: string;
+    userId: string;
+    userName: string;
+    userAvatarUrl?: string | null;
+    content: string;
+    groupNames?: string[];
+    groupSlugs?: string[];
+    createdAt: string;
+  };
+
+  const userItems: MentionItem[] = userMentions.map((m) => ({
     id: m.id,
+    kind: 'user',
     channelId: m.channel.id,
     channelName: m.channel.name,
     classId: m.channel.classId,
@@ -49,13 +103,37 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     createdAt: m.createdAt.toISOString(),
   }));
 
-  return NextResponse.json({
-    data,
-    meta: {
-      pagination: {
-        nextCursor: hasMore && items.length > 0 ? items[items.length - 1]!.id : null,
-        hasMore,
-      },
-    },
+  const groupItems: MentionItem[] = groupMentionNotifs.map((n) => {
+    const ms = (n.message.mentions as { type?: string; groupId?: string }[] | null) ?? [];
+    const gIds = ms.filter((x) => x.type === 'group' && x.groupId).map((x) => x.groupId!);
+    const gNames: string[] = [];
+    const gSlugs: string[] = [];
+    for (const gid of gIds) {
+      const g = groupMap.get(gid);
+      if (g) { gNames.push(g.name); gSlugs.push(g.slug); }
+    }
+    return {
+      id: n.message.id,
+      kind: 'group',
+      notificationId: n.id,
+      isRead: n.isRead,
+      channelId: n.message.channel.id,
+      channelName: n.message.channel.name,
+      classId: n.message.channel.classId,
+      userId: n.message.user.id,
+      userName: n.message.user.name,
+      userAvatarUrl: n.message.user.avatarUrl,
+      content: n.message.content,
+      groupNames: gNames,
+      groupSlugs: gSlugs,
+      createdAt: n.createdAt.toISOString(),
+    };
   });
+
+  // 시간순 병합 + limit
+  const merged = [...userItems, ...groupItems]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, limit);
+
+  return NextResponse.json({ data: merged });
 });

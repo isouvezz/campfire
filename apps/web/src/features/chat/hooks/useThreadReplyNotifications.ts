@@ -60,19 +60,23 @@ export function useThreadReplyNotifications(
         };
       }>;
     };
+    // GROUP_MENTION 알림은 NotificationInbox에서 mention kind로 별도 표시되므로
+    // thread reply notification에서는 type=THREAD_REPLY만 필터링.
     setNotifications(
-      json.data.map((n) => ({
-        notificationId: n.id,
-        messageId: n.message.id,
-        parentMessageId: n.message.parentMessageId ?? '',
-        channelId: n.channelId,
-        classId: n.classId,
-        parentAuthorName: '',
-        replyAuthor: n.message.author,
-        replyPreview: n.message.content.slice(0, 80),
-        createdAt: n.createdAt,
-        isRead: n.isRead,
-      })),
+      json.data
+        .filter((n) => n.type === 'THREAD_REPLY')
+        .map((n) => ({
+          notificationId: n.id,
+          messageId: n.message.id,
+          parentMessageId: n.message.parentMessageId ?? '',
+          channelId: n.channelId,
+          classId: n.classId,
+          parentAuthorName: '',
+          replyAuthor: n.message.author,
+          replyPreview: n.message.content.slice(0, 80),
+          createdAt: n.createdAt,
+          isRead: n.isRead,
+        })),
     );
   }, []);
 

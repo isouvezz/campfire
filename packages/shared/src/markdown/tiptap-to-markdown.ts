@@ -41,6 +41,12 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       const label = (node.attrs?.['label'] as string | undefined) ?? '';
       return `@${label}`;
     }
+    case 'groupMention': {
+      // ChatInput에서 별도 노드 타입(`groupMention`)으로 등록한 그룹 멘션.
+      // attrs.label에는 group.slug가 들어옴 (`@@team-leads` 형태로 직렬화).
+      const label = (node.attrs?.['label'] as string | undefined) ?? '';
+      return `@@${label}`;
+    }
     case 'codeBlock':
       return '```\n' + children.map(jsonToMarkdown).join('') + '\n```';
     case 'bulletList':

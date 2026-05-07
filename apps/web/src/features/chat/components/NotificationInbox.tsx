@@ -1,12 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { X, Inbox, MessageSquare, CheckCheck } from 'lucide-react';
+import { X, Inbox, MessageSquare, CheckCheck, Users } from 'lucide-react';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 import { Avatar } from '@/components/ui/Avatar';
 
 interface MentionItem {
   id: string;
+  kind: 'user' | 'group';
+  notificationId?: string;
+  isRead?: boolean;
   channelId: string;
   channelName: string;
   classId: string;
@@ -14,6 +17,8 @@ interface MentionItem {
   userName: string;
   userAvatarUrl?: string | null;
   content: string;
+  groupNames?: string[];
+  groupSlugs?: string[];
   createdAt: string;
 }
 
@@ -133,26 +138,43 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
         {!isLoading && allItems.map((item) => {
           if (item.kind === 'mention') {
             const m = item.data;
+            const isGroup = m.kind === 'group';
+            const isUnread = isGroup && m.isRead === false;
             return (
               <button
-                key={`mention-${m.id}`}
+                key={`mention-${isGroup ? m.notificationId ?? m.id : m.id}`}
                 onClick={() => {
                   onNavigate?.(m.channelId, m.id);
                   onClose();
                 }}
-                className="w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-all duration-150 hover:bg-[#35373c]"
+                className={`relative w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
               >
+                {isUnread && (
+                  <span className="absolute left-1.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-orange-500" />
+                )}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Avatar userId={m.userId} name={m.userName} avatarUrl={m.userAvatarUrl} size="sm" />
-                    <span className="text-sm font-medium text-zinc-200">{m.userName}</span>
-                    <span className="rounded bg-blue-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-blue-400">멘션</span>
+                    <span className={`text-sm font-medium ${isUnread ? 'text-white' : 'text-zinc-200'}`}>{m.userName}</span>
+                    {isGroup ? (
+                      <div className="flex items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
+                        <Users size={8} />
+                        <span>그룹</span>
+                      </div>
+                    ) : (
+                      <span className="rounded bg-blue-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-blue-400">멘션</span>
+                    )}
                   </div>
                   <span className="text-[10px] text-zinc-600">{formatRelative(m.createdAt)}</span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
                   <span>#</span>
                   <span>{m.channelName}</span>
+                  {isGroup && m.groupSlugs && m.groupSlugs.length > 0 && (
+                    <span className="ml-1 truncate font-mono text-orange-400/80">
+                      {m.groupSlugs.map((s) => `@@${s}`).join(' ')}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{m.content}</p>
               </button>

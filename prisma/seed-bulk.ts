@@ -269,24 +269,28 @@ async function ensureUsers(dryRun: boolean): Promise<{
   const instructors = new Map<string, UserRecord>();
   const tas = new Map<string, UserRecord[]>();
 
+  // 사용자 표시명에는 클래스 코드 suffix를 붙이지 않는다.
+  // 클래스 컨텍스트는 Enrollment + admin UI의 별도 className 컬럼으로 충분히 노출되며,
+  // 멘션/멤버 패널 등 채팅 UI에서 "(BK5)" 같은 잡음이 사용자명에 나오지 않게 한다.
+  // 이메일/ID로는 여전히 클래스별 disambiguation 가능.
   for (const spec of CLASS_SPECS) {
     instructors.set(spec.classCode, {
       id: `usr-bulk-ins-${spec.classCode}`,
       email: `instructor-${spec.classCode}@likelion.org`,
-      name: INSTRUCTOR_NAMES[CLASS_SPECS.indexOf(spec) % INSTRUCTOR_NAMES.length] + ` (${spec.classCode.toUpperCase()})`,
+      name: INSTRUCTOR_NAMES[CLASS_SPECS.indexOf(spec) % INSTRUCTOR_NAMES.length],
       role: 'INSTRUCTOR',
     });
     tas.set(spec.classCode, [
       {
         id: `usr-bulk-ta1-${spec.classCode}`,
         email: `ta1-${spec.classCode}@likelion.org`,
-        name: TA_NAMES[0] + ` (${spec.classCode.toUpperCase()})`,
+        name: TA_NAMES[0],
         role: 'TA',
       },
       {
         id: `usr-bulk-ta2-${spec.classCode}`,
         email: `ta2-${spec.classCode}@likelion.org`,
-        name: TA_NAMES[1] + ` (${spec.classCode.toUpperCase()})`,
+        name: TA_NAMES[1],
         role: 'TA',
       },
     ]);
