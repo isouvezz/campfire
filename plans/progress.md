@@ -1,7 +1,11 @@
 # Ralph Progress Log
 
-Started: YYYY-MM-DD
-Task: [Brief description]
+Started: 2026-05-09
+Task: Overnight audit-loop iterations (per-domain score improvements)
+
+## Iterations
+
+2026-05-09T00:00 [admin-monitoring] 71.2 -> 71.6 | extract formatBytes/loadColor/pctColor to _lib.ts; recCapacityClasses helper replaces inline duplicate; subjective 72→76
 
 ## Codebase Patterns
 
