@@ -29,6 +29,29 @@
 
 ---
 
+## 2026-05-08 (Session 16-33 — 운영 안정화 + web 인스턴스 네이밍 정정)
+
+### 컨텍스트
+사용자 지적 — 웹 서버 이름 `campfire-server`가 네이밍 정책(`instance-prod-campfire-{role}-{N}`)에 안 맞음. 동시에 운영 안정화 작업 (B 옵션) 진행.
+
+### Completed (PR #165)
+- **web 인스턴스 이름 정정** — `instance_name` default `campfire-server` → `instance-prod-campfire-web-1`. terraform apply (display_name in-place update). `prometheus.yml` host label도 정정. spec 2건 동기 정정.
+- **egress capacity 명시화** — `cpu_cost.max_cpu_utilization: 0.5` 추가. 24 OCPU × 0.5 / 1.5 = 8 동시 녹화 (spec 일치). cloud-init template + 운영 egress 즉시 적용. 이전엔 default utilization으로 의도와 다른 capacity 가능.
+- **health-check.sh 분리 호스트 check** — role=egress/livekit prometheus targets up 검사. deploy 끝에 다운이면 warning (deploy 계속, alert로 대응). web-1 컨테이너만 보던 한계 보강.
+
+### 검증
+- terraform apply: `Plan: 0 to add, 1 to change, 0 to destroy` (display_name in-place)
+- 새 health-check.sh: 분리 호스트 모두 up 통과
+- prometheus targets host label 모두 정정 (main: `instance-prod-campfire-web-1`, livekit: `campfire-livekit-1`, egress: `campfire-egress-1`)
+- 운영 egress config 갱신 + restart 완료 (`max_cpu_utilization: 0.5` + RoomComposite 1.5)
+
+### 한계 / Notes
+- **운영 .env 중복 정리 불필요** — 확인 결과 중복 없음 (이전 출력은 다른 컨텍스트로 잘못 본 것)
+- **OCI Vault / Instance Principal 전환** — 별 spec, follow-up
+- **Sprint 3 부하 테스트** — 8건 동시 녹화 + 200명 강의 1건 + 24h soak (별 spec)
+
+---
+
 ## 2026-05-08 (Session 16-32 — Sprint 2 후속: 잘못된 도메인 가정 정정 + web webhook binding)
 
 ### 컨텍스트
