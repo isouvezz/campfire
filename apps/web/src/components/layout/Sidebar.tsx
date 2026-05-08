@@ -253,42 +253,48 @@ export const Sidebar = memo(function Sidebar({
                   const pList = voiceParticipants?.get(ch.id) ?? [];
                   return (
                     <li key={ch.id} className="group/voice">
-                      <button
-                        onClick={() => {
-                          if (!isActive) onVoiceJoin?.(ch.id);
-                          else onChannelSelect(ch);
-                        }}
-                        disabled={voiceIsConnecting}
-                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
-                          isActive
-                            ? 'bg-green-900/30 text-green-400'
-                            : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
-                        }`}
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                        <span className="flex-1 text-left">{ch.name}</span>
-                        {pList.length > 0 && (
-                          <span className="text-[10px] text-zinc-600">{pList.length}</span>
-                        )}
+                      <div className="relative flex items-center">
+                        <button
+                          onClick={() => {
+                            if (!isActive) onVoiceJoin?.(ch.id);
+                            else onChannelSelect(ch);
+                          }}
+                          disabled={voiceIsConnecting}
+                          className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
+                            isActive
+                              ? 'bg-green-900/30 text-green-400'
+                              : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                          } ${(canCreateChannel && !isActive) || isActive ? 'pr-7' : ''}`}
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                          <span className="flex-1 text-left">{ch.name}</span>
+                          {pList.length > 0 && (
+                            <span className="text-[10px] text-zinc-600">{pList.length}</span>
+                          )}
+                        </button>
                         {canCreateChannel && !isActive && (
-                          <span
+                          <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); setSettingsChannel(ch); }}
-                            className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover/voice:inline-block"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-600 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-300 group-hover/voice:opacity-100"
                             title="채널 설정"
+                            aria-label="채널 설정"
                           >
                             <Settings size={12} />
-                          </span>
+                          </button>
                         )}
                         {isActive && (
-                          <span
+                          <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); onVoiceLeave?.(); }}
-                            className="rounded p-0.5 text-zinc-500 hover:bg-red-600/20 hover:text-red-400"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 transition-colors hover:bg-red-600/20 hover:text-red-400"
                             title="연결 끊기"
+                            aria-label="연결 끊기"
                           >
                             <PhoneOff size={12} />
-                          </span>
+                          </button>
                         )}
-                      </button>
+                      </div>
                       {/* 참여자 목록 */}
                       {pList.length > 0 && (
                         <div className="ml-6 mt-0.5 space-y-1 pb-1.5">
@@ -576,36 +582,40 @@ const SortableChannelItem = memo(function SortableChannelItem({
       {hasUnread && !isActive && (
         <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
       )}
-      <button
-        onClick={onSelect}
-        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-all duration-150 ${
-          isActive
-            ? 'bg-[#3a3c42] text-white'
-            : hasUnread
-              ? 'font-semibold text-white hover:bg-[#35373c]'
-              : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
-        } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
-      >
-        <Icon size={15} className="flex-shrink-0 opacity-60" />
-        <span className="flex-1 truncate text-left">{ch.name}</span>
-        {threadReplyUnread > 0 && !isActive && (
-          <span className="h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0" title={`스레드 답글 ${threadReplyUnread}개`} />
-        )}
-        {hasUnread && (
-          <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
-            {unread > 99 ? '99+' : unread}
-          </span>
-        )}
+      <div className="relative flex items-center">
+        <button
+          onClick={onSelect}
+          className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-all duration-150 ${
+            isActive
+              ? 'bg-[#3a3c42] text-white'
+              : hasUnread
+                ? 'font-semibold text-white hover:bg-[#35373c]'
+                : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+          } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''} ${canManage ? 'pr-7' : ''}`}
+        >
+          <Icon size={15} className="flex-shrink-0 opacity-60" />
+          <span className="flex-1 truncate text-left">{ch.name}</span>
+          {threadReplyUnread > 0 && !isActive && (
+            <span className="h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0" title={`스레드 답글 ${threadReplyUnread}개`} />
+          )}
+          {hasUnread && (
+            <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
+              {unread > 99 ? '99+' : unread}
+            </span>
+          )}
+        </button>
         {canManage && (
-          <span
+          <button
+            type="button"
             onClick={(e) => { e.stopPropagation(); onSettings(); }}
-            className="hidden rounded p-1.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover/ch:inline-block"
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-600 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-300 group-hover/ch:opacity-100"
             title="채널 설정"
+            aria-label="채널 설정"
           >
             <Settings size={12} />
-          </span>
+          </button>
         )}
-      </button>
+      </div>
     </li>
   );
 });
