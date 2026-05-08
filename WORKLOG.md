@@ -29,6 +29,36 @@
 
 ---
 
+## 2026-05-08 (Session 16-34 — Sprint 3: 부하 테스트 + 운영 capacity 정책)
+
+### 컨텍스트
+Sprint 1·2로 web/livekit/egress 3대 분리 완료. 실 강의 0건 시점이라 운영 직접 부하로 capacity 검증 (별 staging 없음).
+
+### Completed (PR #167)
+- spec/plan: 2026-05-08-loadtest-sprint3 — 시나리오 A~F 정의
+- 부하 generator: `infra/loadtest/` 6개 시나리오 (livekit-cli + k6)
+- 시나리오 A·B·C 실행 + 결과 분석
+- 결과 보고서: `docs/loadtest-results-2026-05-08.md`
+- prometheus rules: LiveKitLoadHigh (load5 > 8) + LiveKitLoadCritical (load5 > 11.2)
+
+### 결과 요약
+- **A 50명 1강의**: livekit CPU 0.19%, packet loss 0% — baseline 안전
+- **B 200명 1강의**: livekit CPU 66%, packet loss 0%, mem 543MB — 단일 강의 한도 안전
+- **C 5강의 × 100명 (500 동접)**: livekit load 1.45/16, packet loss 0.11~0.19% — headroom 충분 (~800-1000 동접 여유)
+
+### 운영 정책 확정
+- 단일 강의 200명 1건 단독 가능, 동시 다른 강의 권장 안 함
+- 일반 100명 강의 5건 동시 안전
+- 녹화 8건 capacity (config max_cpu_utilization=0.5) — 실 운영 검증 follow-up
+
+### Follow-up
+- **D 8건 동시 녹화**: 자동 트리거가 token route 통해야 가능 — `lk perf`는 우회. 실 운영 사용자가 강의 시작 또는 별 spec으로 LiveKit Egress API wrapper 작성
+- **E 24h soak**: background 실행 + 다음 세션에서 메모리 leak 분석
+- **F 1000 web ccu**: k6 시나리오 작성 완료, 실 트래픽 또는 별 실행
+- **부하 generator를 외부 host로**: lk가 livekit-1/web-1과 동거하면 client 부하가 측정 포함. 정확한 capacity는 외부 client에서 별도 검증
+
+---
+
 ## 2026-05-08 (Session 16-33 — 운영 안정화 + web 인스턴스 네이밍 정정)
 
 ### 컨텍스트
