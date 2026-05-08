@@ -96,6 +96,11 @@ services:
       OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-chuncheon-1}
       OCI_STORAGE_ACCESS_KEY: ${OCI_STORAGE_ACCESS_KEY:-}
       OCI_STORAGE_SECRET_KEY: ${OCI_STORAGE_SECRET_KEY:-}
+    # Sprint 2: livekit-1에서 webhook을 web의 /api/v1/livekit/webhook으로 호출.
+    # 별 호스트라 docker network 내부 통신 불가 — private IP binding.
+    # WEB_PRIVATE_BIND 미설정 시 127.0.0.1 fallback (로컬 dev/테스트 안전).
+    ports:
+      - "${WEB_PRIVATE_BIND:-127.0.0.1}:3000:3000"
     volumes:
       - uploads-data:/app/apps/web/public/uploads
     depends_on:

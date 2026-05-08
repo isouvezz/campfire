@@ -146,6 +146,18 @@ resource "oci_core_security_list" "campfire" {
     }
   }
 
+  # --- Ingress: web 컨테이너 3000 (subnet 내부, Sprint 2 livekit webhook용) ---
+  # livekit-1이 web-1의 web 컨테이너(/api/v1/livekit/webhook)에 직접 호출.
+  # 이전엔 docker network 내부 webhook이라 외부 노출 불필요했음.
+  ingress_security_rules {
+    protocol = "6"
+    source   = var.subnet_cidr
+    tcp_options {
+      min = 3000
+      max = 3000
+    }
+  }
+
   # --- Ingress: node-exporter (subnet 내부, prometheus scrape용) ---
   # web-1의 prometheus가 egress/livekit 호스트의 node-exporter에서 host metric 수집.
   ingress_security_rules {
