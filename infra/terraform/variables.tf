@@ -87,3 +87,76 @@ variable "subnet_cidr" {
   type        = string
   default     = "10.0.1.0/24"
 }
+
+# ============================================
+# Egress 워커 호스트 (ADR-007 Phase 1)
+# ============================================
+variable "egress_worker_count" {
+  description = "Egress 전용 호스트 수. Phase 1: 1, Phase 2(N대): 2+. default 0이면 prov 안 함"
+  type        = number
+  default     = 0
+}
+
+variable "egress_instance_shape" {
+  description = "Egress 호스트 shape"
+  type        = string
+  default     = "VM.Standard.A1.Flex"
+}
+
+variable "egress_instance_ocpus" {
+  description = "Egress 호스트 OCPU. spec 24 OCPU + 8 동시 녹화 capacity"
+  type        = number
+  default     = 24
+}
+
+variable "egress_instance_memory_gb" {
+  description = "Egress 호스트 메모리 (GB). Chrome 8 instances ~20GB + headroom"
+  type        = number
+  default     = 32
+}
+
+variable "egress_boot_volume_gb" {
+  description = "Egress 호스트 부트 볼륨 (GB). 녹화는 OCI bucket 직통 streaming이라 작아도 OK"
+  type        = number
+  default     = 50
+}
+
+# ============================================
+# LiveKit / OCI Storage (egress 컨테이너 환경변수로 주입)
+# 메인 서버의 .env와 동일 값 사용. 별도 secrets 관리는 follow-up.
+# ============================================
+variable "livekit_api_key" {
+  description = "LiveKit API Key (메인 서버 .env와 동일)"
+  type        = string
+  sensitive   = true
+}
+
+variable "livekit_api_secret" {
+  description = "LiveKit API Secret (메인 서버 .env와 동일)"
+  type        = string
+  sensitive   = true
+}
+
+variable "oci_namespace" {
+  description = "OCI Object Storage namespace"
+  type        = string
+  sensitive   = true
+}
+
+variable "oci_bucket" {
+  description = "OCI Object Storage bucket (녹화 저장)"
+  type        = string
+  default     = "campfire-uploads"
+}
+
+variable "oci_access_key" {
+  description = "OCI Object Storage S3-compatible access key"
+  type        = string
+  sensitive   = true
+}
+
+variable "oci_secret_key" {
+  description = "OCI Object Storage S3-compatible secret key"
+  type        = string
+  sensitive   = true
+}

@@ -1,0 +1,131 @@
+#cloud-config
+# Egress 호스트 부팅 시 자동 실행 — Docker 설치 + livekit/egress 컨테이너 + node-exporter + cadvisor.
+# 메인 서버의 redis(${web_private_ip}:6379) 분산 큐로 LiveKit egress 작업을 받음.
+#
+# 환경변수는 cloud-init에 평문 주입됨 — base64 인코딩되어 OCI metadata에 저장.
+# OCI Vault / Instance Principal 전환은 follow-up.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - lsb-release
+  - jq
+  - htop
+
+write_files:
+  - path: /opt/egress/.env
+    permissions: '0600'
+    owner: root:root
+    content: |
+      LIVEKIT_API_KEY=${livekit_api_key}
+      LIVEKIT_API_SECRET=${livekit_api_secret}
+      WEB_PRIVATE_IP=${web_private_ip}
+      OCI_NAMESPACE=${oci_namespace}
+      OCI_REGION=${oci_region}
+      OCI_BUCKET=${oci_bucket}
+      OCI_ACCESS_KEY=${oci_access_key}
+      OCI_SECRET_KEY=${oci_secret_key}
+
+  - path: /opt/egress/egress-config.yaml
+    permissions: '0644'
+    owner: root:root
+    content: |
+      log_level: info
+      api_key: ${livekit_api_key}
+      api_secret: ${livekit_api_secret}
+      ws_url: ws://${web_private_ip}:7880
+      redis:
+        address: ${web_private_ip}:6379
+      cpu_cost:
+        room_composite_cpu_cost: 1.5
+      max_concurrent: 8
+
+  - path: /opt/egress/docker-compose.yml
+    permissions: '0644'
+    owner: ubuntu:ubuntu
+    content: |
+      services:
+        egress:
+          image: livekit/egress:v1.11.0
+          container_name: campfire-egress
+          restart: always
+          network_mode: host
+          cap_add:
+            - SYS_ADMIN
+          environment:
+            EGRESS_CONFIG_FILE: /etc/egress/config.yaml
+          volumes:
+            - /opt/egress/egress-config.yaml:/etc/egress/config.yaml:ro
+            - /tmp/egress:/tmp:rw
+          logging:
+            driver: json-file
+            options:
+              max-size: "10m"
+              max-file: "3"
+
+        node-exporter:
+          image: prom/node-exporter:latest
+          container_name: campfire-node-exporter
+          restart: always
+          network_mode: host
+          pid: host
+          volumes:
+            - /:/host:ro,rslave
+          command:
+            - --path.rootfs=/host
+            - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|rootfs/var/lib/docker)($|/)
+          logging:
+            driver: json-file
+            options:
+              max-size: "5m"
+              max-file: "2"
+
+        cadvisor:
+          image: gcr.io/cadvisor/cadvisor:v0.50.0
+          container_name: campfire-cadvisor
+          restart: always
+          ports:
+            - "8080:8080"
+          volumes:
+            - /:/rootfs:ro
+            - /var/run:/var/run:ro
+            - /sys:/sys:ro
+            - /var/lib/docker/:/var/lib/docker:ro
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+          command:
+            - --docker_only=true
+            - --store_container_labels=false
+            - --disable_metrics=disk,referenced_memory,resctrl,udp,tcp,advtcp,sched,hugetlb,cpu_topology,memory_numa,oom_event,perf_event,process,cpuset
+          logging:
+            driver: json-file
+            options:
+              max-size: "5m"
+              max-file: "2"
+
+runcmd:
+  # Docker 공식 GPG 키 + 저장소
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - chmod a+r /etc/apt/keyrings/docker.asc
+  - |
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+  - usermod -aG docker ubuntu
+
+  # 방화벽 — node-exporter 9100, cadvisor 8080은 OCI security list에서 제어. iptables는 SSH만 보장.
+  - mkdir -p /tmp/egress
+  - chown ubuntu:ubuntu /tmp/egress
+
+  # docker compose up — egress + node-exporter + cadvisor
+  - cd /opt/egress && docker compose up -d
+
+  - touch /opt/egress/.cloud-init-done
+
+final_message: "Campfire egress host ready — cloud-init completed in $UPTIME seconds"

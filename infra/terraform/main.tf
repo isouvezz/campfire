@@ -122,6 +122,38 @@ resource "oci_core_security_list" "campfire" {
       max = 3001
     }
   }
+
+  # --- Ingress: Redis (subnet 내부에서만, ADR-007 Phase 1 egress 워커용) ---
+  # egress 호스트가 web-1의 redis(6379)에 분산 큐로 작업 받음. public 노출 절대 금지.
+  ingress_security_rules {
+    protocol = "6"
+    source   = var.subnet_cidr
+    tcp_options {
+      min = 6379
+      max = 6379
+    }
+  }
+
+  # --- Ingress: node-exporter (subnet 내부, prometheus scrape용) ---
+  # web-1의 prometheus가 egress/livekit 호스트의 node-exporter에서 host metric 수집.
+  ingress_security_rules {
+    protocol = "6"
+    source   = var.subnet_cidr
+    tcp_options {
+      min = 9100
+      max = 9100
+    }
+  }
+
+  # --- Ingress: cadvisor (subnet 내부, prometheus scrape용) ---
+  ingress_security_rules {
+    protocol = "6"
+    source   = var.subnet_cidr
+    tcp_options {
+      min = 8080
+      max = 8080
+    }
+  }
 }
 
 resource "oci_core_subnet" "campfire" {

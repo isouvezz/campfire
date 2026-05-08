@@ -37,3 +37,21 @@ output "oci_storage_url" {
   description = "OCI Object Storage Public URL"
   value       = "https://objectstorage.${var.region}.oraclecloud.com/n/${data.oci_objectstorage_namespace.ns.namespace}/b/campfire-uploads/o/"
 }
+
+# ============================================
+# Egress 호스트 (Phase 1+)
+# ============================================
+output "egress_public_ips" {
+  description = "Egress 호스트 public IP 목록 (count 순)"
+  value       = oci_core_instance.egress[*].public_ip
+}
+
+output "egress_private_ips" {
+  description = "Egress 호스트 private IP 목록 (prometheus targets / 운영 디버깅용)"
+  value       = oci_core_instance.egress[*].private_ip
+}
+
+output "egress_ssh_commands" {
+  description = "Egress 호스트별 SSH 접속 명령"
+  value       = [for ip in oci_core_instance.egress[*].public_ip : "ssh ubuntu@${ip}"]
+}

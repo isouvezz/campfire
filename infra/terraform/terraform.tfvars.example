@@ -37,3 +37,23 @@ ssh_public_key_path = "~/.ssh/id_rsa.pub"
 # instance_memory_gb = 12
 # instance_name      = "campfire-server"
 # boot_volume_gb     = 50
+
+# ============================================
+# Egress 워커 호스트 (ADR-007 Phase 1)
+# Phase 1 진입 시 egress_worker_count = 1 로 변경 후 terraform apply.
+# ============================================
+egress_worker_count       = 0
+# egress_instance_ocpus     = 24
+# egress_instance_memory_gb = 32
+# egress_boot_volume_gb     = 50
+
+# ============================================
+# Egress 컨테이너 환경변수 — 메인 서버 .env와 동일 값
+# (terraform.tfvars 파일은 git ignore. .pem 외 secrets 절대 commit 금지)
+# ============================================
+livekit_api_key    = "campfire_xxxxxxxx"
+livekit_api_secret = "xxxxxxxxxxxxxxxxxxxxxxxx"
+oci_namespace      = "axxxxxxxxxxx"
+oci_bucket         = "campfire-uploads"
+oci_access_key     = "xxxxxxxxxxxxxxxxxxxxxx"
+oci_secret_key     = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
