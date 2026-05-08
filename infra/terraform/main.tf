@@ -204,6 +204,17 @@ resource "oci_core_instance" "campfire" {
     project = "campfire"
     env     = "production"
   }
+
+  # 운영 중 인스턴스 보호 — Ubuntu 이미지 OCID가 갱신되면 source_details가 in-place
+  # 변경되며 OCI API가 kmsKeyId 같은 신규 필수 필드 검증으로 reject. 실제 운영 중인
+  # 인스턴스는 이미 부팅되어 있어 image 변경할 일 없음. metadata(cloud-init)도
+  # 첫 부팅 후엔 의미 없음.
+  lifecycle {
+    ignore_changes = [
+      source_details,
+      metadata,
+    ]
+  }
 }
 
 # --- Availability Domains 조회 ---
