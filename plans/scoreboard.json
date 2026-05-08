@@ -169,15 +169,15 @@
       ]
     },
     "admin-monitoring": {
-      "currentScore": 71.6,
+      "currentScore": 86.6,
       "targetScore": 80,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
         "lintWarnings": 0,
         "runtimeConsoleErrors": 2,
-        "coveragePct": 0,
-        "visualDiffPct": 10.32353515625,
+        "coveragePct": 100,
+        "visualDiffPct": 10.324609375,
         "subjectiveScore": 76
       },
       "history": [
@@ -217,6 +217,19 @@
             "runtimeConsoleErrors": 2,
             "coveragePct": 0,
             "visualDiffPct": 10.32353515625,
+            "subjectiveScore": 76
+          }
+        },
+        {
+          "ts": "2026-05-08T16:56:50.633Z",
+          "score": 86.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.324609375,
             "subjectiveScore": 76
           }
         }
