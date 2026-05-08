@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { RefreshCw, Server, Database, Wifi, Video, Activity, Users, Cpu, MemoryStick, HardDrive, AlertTriangle } from 'lucide-react';
+import { formatBytes, loadColor, pctColor, recCapacityClasses } from './_lib';
 
 interface CheckResult {
   status: 'ok' | 'error' | 'degraded';
@@ -158,28 +159,6 @@ const ROLE_BADGE_COLOR: Record<string, string> = {
   unknown: 'bg-zinc-500/15 text-zinc-300 border-zinc-500/30',
 };
 
-function formatBytes(bytes: number | null): string {
-  if (bytes === null || !Number.isFinite(bytes)) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-}
-
-function loadColor(load: number | null, cpus: number = 2): string {
-  if (load === null) return 'text-zinc-400';
-  if (load > cpus * 1.5) return 'text-red-400';
-  if (load > cpus * 0.8) return 'text-yellow-400';
-  return 'text-green-400';
-}
-
-function pctColor(pct: number | null): string {
-  if (pct === null) return 'text-zinc-400';
-  if (pct >= 85) return 'text-red-400';
-  if (pct >= 70) return 'text-yellow-400';
-  return 'text-green-400';
-}
-
 function HostCard({ host }: { host: HostInfo }) {
   const cpus = ROLE_OCPUS[host.role] ?? 2;
   const loadCritical = host.load15 !== null && host.load15 > cpus * 1.5;
@@ -252,7 +231,7 @@ function HostCard({ host }: { host: HostInfo }) {
 
 function HostsOverview({ data }: { data: HostMetricsData }) {
   const r = data.recording;
-  const recColor = r.utilizationPct >= 100 ? 'bg-red-500' : r.utilizationPct >= 70 ? 'bg-yellow-500' : 'bg-green-500';
+  const recClasses = recCapacityClasses(r.utilizationPct);
 
   return (
     <div className="space-y-4">
@@ -271,12 +250,12 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
               <Video size={13} className="text-zinc-400" />
               <span className="text-xs font-medium text-white">진행 중 자동 녹화</span>
             </div>
-            <span className={`text-xs font-bold ${r.utilizationPct >= 100 ? 'text-red-400' : r.utilizationPct >= 70 ? 'text-yellow-400' : 'text-green-400'}`}>
+            <span className={`text-xs font-bold ${recClasses.text}`}>
               {r.active} / {r.capacity}
             </span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
-            <div className={`h-full rounded-full transition-all duration-500 ${recColor}`} style={{ width: `${Math.min(r.utilizationPct, 100)}%` }} />
+            <div className={`h-full rounded-full transition-all duration-500 ${recClasses.bg}`} style={{ width: `${Math.min(r.utilizationPct, 100)}%` }} />
           </div>
           <p className="mt-1 text-[11px] text-zinc-500">
             egress 호스트 {r.egressHostCount}대 × 8건 = capacity {r.capacity}건. 초과 시 큐 대기 후 5분 timeout → status=FAILED.
