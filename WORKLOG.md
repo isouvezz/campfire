@@ -29,6 +29,93 @@
 
 ---
 
+## 2026-05-08 (Session 16-29 — 멘션 풀폭 fix + 사이드바 통일 + 자잘한 개선 묶음 + 채팅 보완)
+
+### 컨텍스트
+사용자 보고 — 그룹멘션이 채팅창에 안 보이고 알림에도 안 나옴, 사용자명에 "(BK5)" suffix가 붙음, 멘션 클릭 안 됨, 키보드 탭/엔터 동작 이상, "@김강"+Tab → "@김강사 강" 부분 교체, 사이드바 디자인 제각각. 9시까지 루프 돌며 처리. 이어서 자율로 admin/video/모바일/채팅 개선 영역 확장.
+
+### Completed (14 PR)
+
+**멘션 데이터 흐름·UX 풀사이클 (PR #138~#140, #144)**
+- **#138** `fix(mentions)`: 그룹멘션 직렬화(`tiptap-to-markdown`에 `case 'groupMention'` 누락) + `/api/v1/mentions`에 GROUP_MENTION 통합 + 시드/운영 DB의 "(BK5)" suffix 12건 strip + `useThreadReplyNotifications`가 type=THREAD_REPLY만 필터.
+- **#139** `fix(mention)`: 키보드 single source of truth — popup forwardRef + useImperativeHandle, command를 ref로 LATEST 호출해 React state staleness로 인한 부분 교체("@김강"+Tab → "@김강사 강") fix. document.addEventListener 이중 처리 제거.
+- **#140** `feat(mention)`: 멘션 클릭 핸들러 — MarkdownContent를 `<button>` 변환, 사용자 멘션 → UserProfilePopup, 그룹 멘션 → 신규 GroupMentionPopup(2단계 fetch + viewport 클램프 + 그룹 관리 페이지 링크). MessageList/ThreadPanel/PinPanel에 props 통과.
+- **#144** `fix(mention)`: enter 키 mention 선택 — `editorProps.handleKeyDown`이 form submit으로 가로채는 게 suggestion onKeyDown보다 먼저 실행돼 양보 안 됨. popup ref가 set되어 있으면 false 반환해 suggestion에 양보. UserProfilePopup + GroupMentionPopup 둘 다 useLayoutEffect 실측 클램프로 viewport 안전 위치(static 280px buffer가 max-h 85vh 자라는 popup 못 막던 문제 fix).
+
+**사이드바 4종 통일 + layout fix (PR #141, #143)**
+- **#141** `refactor(sidebar)`: 신규 RightSidebarShell — NotificationInbox/MemberPanel/PinPanel/ThreadPanel 4종이 공유. 헤더 `border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3` 통일, icon+title+count 배지+close 버튼 표준화, footer slot(스레드 답글 입력). 너비 정책: w-80 / w-64(member) / w-[380px](thread).
+- **#143** `fix(groups)`: 그룹 관리 페이지를 `(chat)` route group 밖으로 이동 — `(chat)/layout.tsx`가 children을 hidden div에 넣고 AppShell만 렌더하는 구조라 GroupsPage가 화면에 안 보이던 라우팅 충돌 해결.
+
+**배포 가드 hotfix (PR #142)**
+- **#142** `fix(health-check)`: API /health 단발 wget 실패 시 자동 롤백 트리거되는 사고 방지 — TIMEOUT_SECS 내 retry 루프 추가. 컨테이너 시작 직후(Next.js 컴파일 + redis 연결 시간) 못 응답하던 케이스 흡수.
+
+**자잘한 개선 묶음 (PR #145~#148)**
+- **#145** `chore`: 7건 — replyTo 채널 전환 시 reset, formatTimeShort 시간 패딩, target highlight 2s→4s, useSocket reconnect Set dedup, MentionPopup.tsx(dead code) 삭제, Notification API count 조건부, PinPanel 실패 toast.
+- **#146** `chore(admin)`: 5건 — broadcast 서버 에러 메시지, settings JSON parse 알림, monitoring host metrics 명시 null, users 액션 res.ok 검사 + toast 일관성, attendance 로깅.
+- **#147** `chore(video)`: 6건 — token route에 `recordingEnabled` 응답 + VideoPanel showRecording=isInstructor && enabled로 시스템 설정 동기화, ConnectionBanner Disconnected 빨간 배너, breakout/Participants/toggleHand 에러 로깅 + toast, mute-all 부분 실패 응답(ok=false + attemptedCount).
+- **#148** `chore(mobile)`: 4건 — TabBar bottom-bar variant(모바일 풀폭 분할), 모바일 헤더 p-2→p-2.5(tap 타겟 40pt), 채널 만들기 + 버튼 padding 추가(14×14 → 28×28), 사이드바 닫기 버튼 확장, 멘션 popup 모바일 풀폭(input 너비).
+
+**채팅 보완 (PR #149~#151)**
+- **#149** `feat(chat)`: 채널별 입력 임시 저장 — useChannelDraft 훅, localStorage + TipTap JSON 직렬화 + 500ms debounce. 채널 진입 시 복원, 전송 성공 시 clear. 채널 A→B→A 이동 후 텍스트 자동 복원 검증.
+- **#150** `feat(mention)`: 동명이인 disambiguation — `/api/v1/users/search`가 같은 이름이 2명 이상이면 emailPrefix 추가, 멘션 popup에 보조 텍스트 노출. privacy 위해 prefix만(@ 뒤는 생략).
+- **#151** `feat(search)`: 검색 필터 — API에 from/to/hasAttachments 추가(FTS + ILIKE 폴백 둘 다 적용), SearchModal에 "상세" 토글 + date input + 첨부 체크박스. "테스트" 검색 16건 → 첨부만 1건으로 좁힘 검증.
+
+### 검증
+- 모든 14 PR 매 머지 전 typecheck 통과. eslint warnings는 기존 livekit/token route(console)만, 회귀 없음.
+- 운영 일괄 배포 5회 (#138 묶음, #143, #144, #146+#147, #148, #149+#150+#151). 매번 health 검사 + migration drift 체크 통과(13/13 적용 유지).
+- 로컬 dev (chrome 1280x800 + iPhone SE 375x812):
+  - "@김강" + Tab → "@김강사 " (leftover "강" 사라짐) ✓
+  - 채널 A→B→A 이동 후 draft 복원 ✓
+  - viewport 우하단(1374, 845) 클릭 → popup top=614 자동 클램프 ✓
+  - 검색 첨부 필터 16건→1건 ✓
+  - 모바일 탭바 풀폭 분할 ✓
+- 운영 DB UPDATE 12건: User.name에서 (BK5)/(AI2)/(UX1) 등 suffix strip — `김강사 (BK5)` → `김강사`.
+
+### 한계 / Follow-up
+- **멘션 disambiguation 동명이인 시각 검증 미수행**: 로컬 DB에 같은 클래스 동명이인 없어 ambiguous 분기 자체 테스트 못함. 운영에서 시드 데이터 김티에이가 BK5/AI2/UX1 등 여러 클래스에 존재하지만 search API는 같은 classId 내만 조회하므로 별도 시나리오 필요.
+- **그룹 관리 (chat) layout 이동의 부수 효과**: 페이지가 AppShell 밖에서 렌더되므로 사이드바 없이 단독 페이지로 존재. 디자인은 자체 full-screen이라 OK이지만, 헤더의 "뒤로" 버튼이 router.back()이라 직접 URL 진입 시 뒤로 갈 곳 없음. 향후 layout integration 재검토 가능.
+- **이모지 피커 키보드 간섭 (모바일)**: visualViewport API 통합 필요. 별 spec.
+- **메시지 우클릭 메뉴 모바일 position clamp**: useLayoutEffect 도입 필요. 다음 후보.
+- **모달 vs 모바일 keyboard overlap**: visualViewport API 필요.
+- **검색 작성자 필터 UI**: API는 userId 받지만 SearchModal에 작성자 dropdown 미노출. 필요 시 채널 멤버 dropdown 추가.
+
+### Notes
+- **stale closure 패턴**: 멘션 부분 교체 버그(`@김강` + Tab → `@김강사 강`)는 React 비동기 렌더 + 빠른 키 입력이 만든 stale closure가 원인. 해결: state 의존 → ref 사용. 이 패턴은 TipTap suggestion plugin 외에도 빠른 사용자 액션이 있는 곳에 일반적으로 적용 가능.
+- **single source of truth (키보드)**: TipTap suggestion onKeyDown + popup document.addEventListener 이중 처리는 충돌 위험. suggestion plugin 하나만 키보드 처리하고 popup은 imperative handle로만 노출하는 게 정석.
+- **(chat) layout 함정**: `(chat)/layout.tsx`가 children을 hidden div에 넣고 AppShell만 렌더하는 구조라 같은 그룹 안의 페이지가 보이지 않음. 향후 (chat) 그룹에 새 페이지 추가 시 주의.
+- **자율 사이클의 검증 자정**: 사용자가 "그룹관리 누르면 제대로 동작하지 않는 것 같은데, 확인했어?" 하고 지적했을 때 솔직히 채팅 본문 + 사이드바만 봤고 진입 버튼은 클릭 안 했다고 인정 → 즉시 fix(#143). memory `feedback_must_test` 한계 — 새 entry point는 모두 click test 체크리스트화 필요.
+- **PR consolidation 작동**: 자잘한 7+5+6+4건씩 영역별로 묶어 PR 4개로 처리. CI 사이클 누적 회피.
+
+---
+
+## 2026-05-07 (Session 16-28 — 그룹 cleanup trigger + 시스템 설정 wire-up + ESCALATION #4 → deploy.sh 가드 강화)
+
+### 컨텍스트
+세션 16-27의 후속 정리. 사용자 요청 — "후속 작업 중 클래스 외 그룹은 제외, 클래스 내부끼리만 원칙. 그룹 있을 때 해당 클래스에서 제외되면 그룹도 제거되도록." 이어서 검증·배포 + 자율 사이클로 admin/video/모바일/채팅 개선 영역 확장은 다음 세션(16-29)으로.
+
+### Completed (7 PR)
+- **#131** `fix(groups)`: enrollment 삭제 시 group_members DB trigger로 자동 cleanup. application 레벨 어디서 삭제하든 정합성 보장.
+- **#132** `fix(observability)`: cadvisor v0.49.1 → v0.56.2 (실패 — registry에 v0.56.2 미발행).
+- **#133** `feat(groups)`: tiptap @@ 그룹 멘션 자동완성 — 두번째 Mention 노드(name='groupMention') + 별 PluginKey + suggestion char='@@' + GroupMentionPopupWrapper(`/api/v1/classes/[id]/groups/suggestions` fetch).
+- **#134** `feat(groups)`: 강사 web UI 그룹 관리 페이지 + ChatPanel 채널 헤더에 그룹 관리 진입 버튼(INSTRUCTOR/TA/ADMIN 분기). admin 페이지 미러.
+- **#135** `fix(observability)`: cadvisor v0.56.2 → v0.50.0 (PR #132 hotfix). gcr.io에 v0.56.2 manifest unknown 에러로 자동 배포 실패 → 운영 직접 rsync로 v0.50.0 적용 + main 동기화.
+  - 후속 발견: cadvisor name 라벨은 v0.50.0에서도 작동 안 함. **Docker 29.4.1 `overlayfs` storage driver**가 cadvisor가 찾는 `/var/lib/docker/image/overlayfs/layerdb/mounts/` 경로를 사용하지 않아 모든 컨테이너 layer ID 식별 실패. 별도 spec 필요.
+- **#136** `docs(escalation)`: ESCALATION.md #4 등록 — deploy.sh 부분 실패 시 prisma migrate 침묵 누락. PR #131 trigger 마이그레이션이 운영 DB 미적용 30분 방치된 사고. Option A/B/C/D 제시.
+- **#137** `fix(deploy)`: ESCALATION #4 Option D 적용. deploy.sh 재구성 — [5/9] postgres+redis만 `up -d --wait` → [6/9] migration → [7/9] 전체 서비스 시작. [3.6/9] 신설 — `compose config --quiet` + `pull --ignore-buildable` + `set -eo pipefail` 명시(cadvisor v0.56.2 같은 image-not-found 사고 조기 감지). health-check.sh에 migration drift 검사 추가(파일시스템 ↔ `_prisma_migrations` 카운트 비교).
+
+### 검증
+- 운영 직접 health-check.sh 실행: `migration drift 없음 (적용=13)` 통과.
+- compose config --quiet / pull --ignore-buildable 정상.
+- pipefail 시뮬: `pull cadvisor:v0.56.2`(없는 태그) → exit=1 propagate 확인.
+- 운영 일괄 배포 (개별 PR 머지 + 통합 배포). 사용자 직접 검증 시 그룹멘션 채팅창 미노출, 알림 누락, 사용자명 (BK5) suffix 등 발견 → 다음 세션에서 후속 처리.
+
+### Notes
+- **deploy.sh step 5/6 순서 사고**: 비핵심 서비스(cadvisor 등) 시작 실패가 schema 마이그레이션 적용을 막던 구조. migration을 데이터 서비스 시작 직후로 옮겨 비핵심 실패가 schema 무결성에 영향 없도록.
+- **registry vs github releases 차이**: GitHub Releases에 v0.56.2가 있어도 gcr.io에 image는 미발행 가능. PR #132에서 image registry 검증 누락의 교훈.
+- **cadvisor name label**: Docker 29 신규 storage driver는 cadvisor 호환성 문제. v0.49.1, v0.50.0 모두 동일 증상.
+
+---
+
 ## 2026-05-07 (Session 16-27 — 자동 녹화 디버깅 + observability 보강 + users/UX 개선 + 클래스 내부 그룹 도입)
 
 ### 컨텍스트
