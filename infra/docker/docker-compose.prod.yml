@@ -23,10 +23,12 @@ services:
       POSTGRES_USER: ${DB_USER:-campfire}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 필수}
       POSTGRES_DB: ${DB_NAME:-campfire}
-    # base의 '5432:5432'(0.0.0.0)를 호스트 loopback에만 바인딩 — 외부 0.0.0.0 노출 금지.
+    # base의 '5432:5432'(0.0.0.0)를 호스트 loopback으로 교체 — 외부 0.0.0.0 노출 금지.
     # docker network 내부 통신은 그대로 동작하고, 호스트에서는 SSH 터널(`-L 5433:127.0.0.1:5432`)로
     # TablePlus 등 GUI를 붙일 수 있다.
-    ports:
+    # !override 없이 단순 ports 정의는 base list와 concat되어 충돌(address already in use)하므로
+    # 반드시 !override 태그로 base list를 교체해야 한다.
+    ports: !override
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
