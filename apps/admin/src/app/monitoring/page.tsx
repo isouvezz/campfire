@@ -22,6 +22,7 @@ import {
   formatLivekitClusterDetail,
   formatLastCheckedKR,
   formatRecCapacityRatio,
+  formatHostPercent,
 } from './_lib';
 
 interface CheckResult {
@@ -203,20 +204,20 @@ function HostCard({ host }: { host: HostInfo }) {
         <div className="rounded-lg bg-zinc-900/40 p-3" title="5분 평균 CPU 사용률 (idle 제외)">
           <div className="text-[10px] text-zinc-500 flex items-center gap-1"><Cpu size={10} /> CPU</div>
           <div className={`mt-1 text-lg font-bold ${pctColor(host.cpuPercent)}`}>
-            {host.cpuPercent !== null ? `${host.cpuPercent.toFixed(0)}%` : '—'}
+            {formatHostPercent(host.cpuPercent, 0)}
           </div>
         </div>
         <div className="rounded-lg bg-zinc-900/40 p-3" title="실제 사용 중인 메모리">
           <div className="text-[10px] text-zinc-500 flex items-center gap-1"><MemoryStick size={10} /> 메모리</div>
           <div className={`mt-1 text-lg font-bold ${pctColor(host.memPercent)}`}>
-            {host.memPercent !== null ? `${host.memPercent}%` : '—'}
+            {formatHostPercent(host.memPercent)}
           </div>
           <div className="text-[10px] text-zinc-600 mt-0.5">{formatBytes(host.memUsedBytes)} / {formatBytes(host.memTotalBytes)}</div>
         </div>
         <div className="rounded-lg bg-zinc-900/40 p-3" title="루트 파일시스템 (/) 사용률">
           <div className="text-[10px] text-zinc-500 flex items-center gap-1"><HardDrive size={10} /> 디스크</div>
           <div className={`mt-1 text-lg font-bold ${pctColor(host.diskPercent)}`}>
-            {host.diskPercent !== null ? `${host.diskPercent}%` : '—'}
+            {formatHostPercent(host.diskPercent)}
           </div>
           <div className="text-[10px] text-zinc-600 mt-0.5">{formatBytes(host.diskUsedBytes)} / {formatBytes(host.diskTotalBytes)}</div>
         </div>

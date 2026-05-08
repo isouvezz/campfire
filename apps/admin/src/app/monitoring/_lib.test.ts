@@ -21,6 +21,7 @@ import {
   formatLivekitClusterDetail,
   formatLastCheckedKR,
   formatRecCapacityRatio,
+  formatHostPercent,
 } from './_lib';
 
 describe('formatBytes', () => {
@@ -339,5 +340,35 @@ describe('formatRecCapacityRatio', () => {
 
   it('handles zero capacity (egress 호스트 없음)', () => {
     expect(formatRecCapacityRatio(0, 0)).toBe('0 / 0');
+  });
+});
+
+describe('formatHostPercent', () => {
+  it('returns em-dash for null/non-finite (메트릭 누락)', () => {
+    expect(formatHostPercent(null)).toBe('—');
+    expect(formatHostPercent(NaN)).toBe('—');
+    expect(formatHostPercent(Infinity)).toBe('—');
+    expect(formatHostPercent(null, 0)).toBe('—');
+  });
+
+  it('uses raw value when decimals omitted (서버가 이미 정수 반올림한 mem/disk)', () => {
+    expect(formatHostPercent(0)).toBe('0%');
+    expect(formatHostPercent(42)).toBe('42%');
+    expect(formatHostPercent(100)).toBe('100%');
+  });
+
+  it('rounds with toFixed when decimals provided (cpu float → int)', () => {
+    expect(formatHostPercent(42.7, 0)).toBe('43%');
+    expect(formatHostPercent(42.4, 0)).toBe('42%');
+    expect(formatHostPercent(99.9, 1)).toBe('99.9%');
+  });
+
+  it('preserves zero with decimals=0', () => {
+    expect(formatHostPercent(0, 0)).toBe('0%');
+  });
+
+  it('rounds 0.5 case (banker rounding via toFixed)', () => {
+    // toFixed의 round-half behavior는 구현 의존이지만 정수 결과는 정수+%여야 함.
+    expect(formatHostPercent(50.5, 0)).toMatch(/^5[01]%$/);
   });
 });

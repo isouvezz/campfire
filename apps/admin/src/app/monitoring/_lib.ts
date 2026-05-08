@@ -168,3 +168,12 @@ export function formatLastCheckedKR(date: Date): string {
 export function formatRecCapacityRatio(active: number, capacity: number): string {
   return `${active} / ${capacity}`;
 }
+
+// HostCard CPU/Mem/Disk 퍼센트 표기 — null이면 em-dash, 아니면 "N%".
+// decimals 인자가 명시되면 toFixed로 자릿수 고정 (cpu는 float이라 toFixed(0)으로 round).
+// 생략 시 raw 값 그대로 (mem/disk는 서버에서 이미 정수 반올림되어 옴).
+export function formatHostPercent(pct: number | null, decimals?: number): string {
+  if (pct === null || !Number.isFinite(pct)) return '—';
+  if (decimals !== undefined) return `${pct.toFixed(decimals)}%`;
+  return `${pct}%`;
+}

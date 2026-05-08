@@ -338,7 +338,7 @@
       ]
     },
     "admin-monitoring": {
-      "currentScore": 88.5,
+      "currentScore": 88.6,
       "targetScore": 90,
       "metrics": {
         "typecheckErrors": 0,
@@ -346,36 +346,10 @@
         "lintWarnings": 0,
         "runtimeConsoleErrors": 2,
         "coveragePct": 100,
-        "visualDiffPct": 10.32431640625,
-        "subjectiveScore": 95
+        "visualDiffPct": 10.32421875,
+        "subjectiveScore": 96
       },
       "history": [
-        {
-          "ts": "2026-05-08T15:15:26.880Z",
-          "score": 77,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 1,
-            "coveragePct": 0,
-            "visualDiffPct": 0,
-            "subjectiveScore": 70
-          }
-        },
-        {
-          "ts": "2026-05-08T16:44:47.814Z",
-          "score": 71.2,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 2,
-            "coveragePct": 0,
-            "visualDiffPct": 10.32373046875,
-            "subjectiveScore": 72
-          }
-        },
         {
           "ts": "2026-05-08T16:49:25.573Z",
           "score": 71.6,
@@ -595,6 +569,45 @@
             "coveragePct": 100,
             "visualDiffPct": 10.32431640625,
             "subjectiveScore": 95
+          }
+        },
+        {
+          "ts": "2026-05-08T18:10:58.211Z",
+          "score": 88.5,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.32451171875,
+            "subjectiveScore": 95
+          }
+        },
+        {
+          "ts": "2026-05-08T18:12:48.120Z",
+          "score": 88.5,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.324609375,
+            "subjectiveScore": 95
+          }
+        },
+        {
+          "ts": "2026-05-08T18:13:52.768Z",
+          "score": 88.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.32421875,
+            "subjectiveScore": 96
           }
         }
       ]
