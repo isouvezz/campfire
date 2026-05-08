@@ -9,6 +9,7 @@ import Mention from '@tiptap/extension-mention';
 import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import { jsonToMarkdown } from '@campfire/shared';
+import { useChannelDraft } from '../hooks/useChannelDraft';
 
 const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
 
@@ -37,6 +38,7 @@ interface ChatInputProps {
   onTyping?: () => void;
   disabled?: boolean;
   classId?: string | null;
+  channelId?: string | null;
   channelName?: string | null;
   channelType?: string;
 }
@@ -54,7 +56,7 @@ export interface ChatInputHandle {
   focus: () => void;
 }
 
-export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId, channelName, channelType }, ref) {
+export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId, channelId, channelName, channelType }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
@@ -271,6 +273,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     immediatelyRender: false,
   });
 
+  // 채널별 입력 중 임시 저장 — 채널 이동/새로고침 시 텍스트 보존.
+  // 전송 성공 시 clearDraft()로 정리.
+  const { clearDraft } = useChannelDraft(channelId ?? null, editor);
+
   // disabled 변경 시 editable 업데이트
   useEffect(() => {
     if (editor) editor.setEditable(!disabled);
@@ -427,14 +433,15 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     if ((!content && uploadedFiles.length === 0) || isSending || hasUploading) return;
 
     setIsSending(true);
-    editor.commands.clearContent();
+    // editor 비우고 + draft 제거 (이 채널의 localStorage entry 삭제).
+    clearDraft();
     setFiles([]);
     editor.commands.focus();
 
     await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
     setIsSending(false);
     requestAnimationFrame(() => editor.commands.focus());
-  }, [editor, isSending]);
+  }, [editor, isSending, clearDraft]);
 
   const hasUploading = files.some((f) => f.uploading);
   const isEmpty = !editor?.getText().trim();

@@ -306,6 +306,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
             onTyping={emitTyping}
             disabled={!channelId}
             classId={classId}
+            channelId={channelId}
             channelName={channelName}
             channelType={channelType}
           />
