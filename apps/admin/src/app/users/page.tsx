@@ -11,13 +11,16 @@ import { Users, Plus, Upload, Download, Eye, UserX, KeyRound, Trash2, X } from '
 import { CSVImportModal, downloadCSV } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
 import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
-import type { ClassRole } from '@campfire/shared';
+import {
+  ROLE_TABS,
+  buildExportFilename,
+  buildUsersQuery,
+  formatClassesCSV,
+  formatClassesText,
+  type RoleFilter,
+  type UserClassEntry,
+} from './_lib';
 
-interface UserClassEntry {
-  id: string;
-  name: string;
-  role: ClassRole;
-}
 interface UserItem {
   id: string;
   name: string;
@@ -29,27 +32,6 @@ interface UserItem {
   classes: UserClassEntry[];
 }
 interface ClassOption { id: string; name: string }
-
-function formatClassesText(classes: UserClassEntry[]): string {
-  if (classes.length === 0) return '';
-  return classes.map((c) => `${c.name} (${ROLE_LABELS[c.role] ?? c.role})`).join(', ');
-}
-
-function formatClassesCSV(classes: UserClassEntry[]): string {
-  if (classes.length === 0) return '';
-  return classes.map((c) => `${c.name} (${ROLE_LABELS[c.role] ?? c.role})`).join('; ');
-}
-
-type RoleFilter =
-  | 'all'
-  | 'ADMIN'
-  | 'INSTRUCTOR'
-  | 'ASSISTANT'
-  | 'MANAGER'
-  | 'MENTOR'
-  | 'STUDENT'
-  | 'BOT'
-  | 'USER';
 
 export default function UsersPage() {
   const router = useRouter();
@@ -77,11 +59,7 @@ export default function UsersPage() {
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (roleFilter !== 'all') params.set('role', roleFilter);
-      if (classFilter !== 'all') params.set('classId', classFilter);
-      if (search) params.set('q', search);
-      const qs = params.toString();
+      const qs = buildUsersQuery({ roleFilter, classFilter, search });
       const res = await fetch(`/admin/api/v1/admin/users${qs ? `?${qs}` : ''}`);
       if (res.ok) {
         const json = await res.json();
@@ -189,8 +167,6 @@ export default function UsersPage() {
 
   const handleExportCSV = () => {
     if (filtered.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
-    // 파일명 — 클래스 필터 적용 시 슬러그(클래스 id 8자) 포함해 어떤 컨텍스트의 export인지 명시
-    const classSlug = classFilter !== 'all' ? `_${classFilter.slice(0, 8)}` : '';
     downloadCSV(
       filtered.map(u => ({
         이름: u.name,
@@ -201,7 +177,7 @@ export default function UsersPage() {
         '클래스 수': String(u.enrollmentCount ?? 0),
         생성일: new Date(u.createdAt).toLocaleDateString('ko-KR'),
       })),
-      `users${classSlug}_${new Date().toISOString().slice(0,10)}`,
+      buildExportFilename(classFilter),
     );
     toast('CSV 내보내기 완료', 'success');
   };
@@ -270,17 +246,6 @@ export default function UsersPage() {
     },
   ];
 
-  const roleTabs: { key: RoleFilter; label: string }[] = [
-    { key: 'all', label: '전체' },
-    { key: 'INSTRUCTOR', label: '강사' },
-    { key: 'ASSISTANT', label: '보조강사' },
-    { key: 'MANAGER', label: '매니저' },
-    { key: 'MENTOR', label: '멘토' },
-    { key: 'STUDENT', label: '수강생' },
-    { key: 'ADMIN', label: '관리자' },
-    { key: 'BOT', label: '봇' },
-  ];
-
   return (
     <div className="flex min-h-screen bg-zinc-950">
       <AdminSidebar active="users" />
@@ -309,7 +274,7 @@ export default function UsersPage() {
 
         <div className="mb-4 flex items-center gap-4">
           <div className="flex rounded-lg border border-zinc-800 bg-[#1e1f22]">
-            {roleTabs.map((tab) => (
+            {ROLE_TABS.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setRoleFilter(tab.key)}

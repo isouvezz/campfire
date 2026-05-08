@@ -8,7 +8,7 @@ export default defineConfig({
     testTimeout: 30000,
     coverage: {
       provider: 'v8',
-      include: ['src/app/monitoring/_lib.ts'],
+      include: ['src/app/monitoring/_lib.ts', 'src/app/users/_lib.ts'],
       reporter: ['json-summary'],
       reportsDirectory: '.coverage',
     },
