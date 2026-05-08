@@ -12,6 +12,12 @@ import {
   mapHealthStatus,
   getStatusPalette,
   getStatusLabel,
+  clusterCapacityClasses,
+  getRoleOcpus,
+  getRoleLabel,
+  getRoleBadgeClass,
+  isLoadCritical,
+  nodeCardClasses,
 } from './_lib';
 
 interface CheckResult {
@@ -75,8 +81,7 @@ function HealthCard({ label, status, icon: Icon, detail }: { label: string; stat
 }
 
 function CapacityBar({ current, max, pct }: { current: number; max: number; pct: number }) {
-  const color = pct < 60 ? 'bg-green-500' : pct < 80 ? 'bg-yellow-500' : 'bg-red-500';
-  const textColor = pct < 60 ? 'text-green-400' : pct < 80 ? 'text-yellow-400' : 'text-red-400';
+  const { bg: color, text: textColor } = clusterCapacityClasses(pct);
   return (
     <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
       <div className="mb-3 flex items-center justify-between">
@@ -99,11 +104,12 @@ function CapacityBar({ current, max, pct }: { current: number; max: number; pct:
 
 function NodeCard({ node }: { node: NodeResult }) {
   const isOk = node.status === 'ok';
+  const cls = nodeCardClasses(isOk);
   return (
-    <div className={`rounded-xl border p-4 ${isOk ? 'border-zinc-800 bg-[#2c2e35]' : 'border-red-800/50 bg-red-950/20'}`}>
+    <div className={`rounded-xl border p-4 ${cls.border} ${cls.bg}`}>
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className={`inline-block h-2 w-2 rounded-full ${isOk ? 'bg-green-400' : 'bg-red-400'}`} />
+          <span className={`inline-block h-2 w-2 rounded-full ${cls.dot}`} />
           <span className="text-sm font-medium text-white">{node.label}</span>
         </div>
         {isOk && <span className="text-[10px] text-zinc-600">{node.latencyMs}ms</span>}
@@ -145,19 +151,9 @@ interface ContainerMetric { name: string; cpuPercent: number; memBytes: number; 
 interface RecordingCapacity { active: number; capacity: number; utilizationPct: number; egressHostCount: number; }
 interface HostMetricsData { hosts: HostInfo[]; containers: ContainerMetric[]; recording: RecordingCapacity; timestamp: string; }
 
-// role별 OCPU 추정 — load 임계 색상 결정 시 사용. 정확치는 spec 기준.
-const ROLE_OCPUS: Record<string, number> = { main: 2, egress: 24, livekit: 16 };
-const ROLE_LABEL: Record<string, string> = { main: '메인 (web/postgres/redis)', egress: '녹화 (egress)', livekit: '화상 (SFU)', unknown: '미분류' };
-const ROLE_BADGE_COLOR: Record<string, string> = {
-  main: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-  egress: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
-  livekit: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-  unknown: 'bg-zinc-500/15 text-zinc-300 border-zinc-500/30',
-};
-
 function HostCard({ host }: { host: HostInfo }) {
-  const cpus = ROLE_OCPUS[host.role] ?? 2;
-  const loadCritical = host.load15 !== null && host.load15 > cpus * 1.5;
+  const cpus = getRoleOcpus(host.role);
+  const loadCritical = isLoadCritical(host.load15, cpus);
   return (
     <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5 space-y-4">
       <div className="flex items-center justify-between">
@@ -166,8 +162,8 @@ function HostCard({ host }: { host: HostInfo }) {
           <h3 className="text-sm font-semibold text-white truncate" title={host.instance}>{host.instance}</h3>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`rounded border px-2 py-0.5 text-[10px] font-medium ${ROLE_BADGE_COLOR[host.role] ?? ROLE_BADGE_COLOR['unknown']}`}>
-            {ROLE_LABEL[host.role] ?? host.role}
+          <span className={`rounded border px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeClass(host.role)}`}>
+            {getRoleLabel(host.role)}
           </span>
           {loadCritical && (
             <span className="flex items-center gap-1 rounded bg-red-900/30 px-2 py-0.5 text-[11px] font-semibold text-red-300">

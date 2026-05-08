@@ -8,6 +8,15 @@ import {
   getStatusPalette,
   getStatusLabel,
   STATUS_PALETTES,
+  clusterCapacityClasses,
+  getRoleOcpus,
+  getRoleLabel,
+  getRoleBadgeClass,
+  isLoadCritical,
+  nodeCardClasses,
+  ROLE_OCPUS,
+  ROLE_LABEL,
+  ROLE_BADGE_COLOR,
 } from './_lib';
 
 describe('formatBytes', () => {
@@ -130,5 +139,132 @@ describe('getStatusLabel', () => {
   it('falls back to raw status string when unknown (디버깅용 가시성)', () => {
     expect(getStatusLabel('starting')).toBe('starting');
     expect(getStatusLabel('')).toBe('');
+  });
+});
+
+describe('clusterCapacityClasses', () => {
+  it('returns green pair under 60% (여유 충분)', () => {
+    expect(clusterCapacityClasses(0)).toEqual({ bg: 'bg-green-500', text: 'text-green-400' });
+    expect(clusterCapacityClasses(59.9)).toEqual({ bg: 'bg-green-500', text: 'text-green-400' });
+  });
+
+  it('returns yellow pair at 60~79.9% (주의)', () => {
+    expect(clusterCapacityClasses(60)).toEqual({ bg: 'bg-yellow-500', text: 'text-yellow-400' });
+    expect(clusterCapacityClasses(79.9)).toEqual({ bg: 'bg-yellow-500', text: 'text-yellow-400' });
+  });
+
+  it('returns red pair at 80%+ (포화 임박)', () => {
+    expect(clusterCapacityClasses(80)).toEqual({ bg: 'bg-red-500', text: 'text-red-400' });
+    expect(clusterCapacityClasses(100)).toEqual({ bg: 'bg-red-500', text: 'text-red-400' });
+    expect(clusterCapacityClasses(150)).toEqual({ bg: 'bg-red-500', text: 'text-red-400' });
+  });
+
+  it('uses lower threshold than recCapacityClasses (cluster 60/80 vs rec 70/100)', () => {
+    // 65%에서 cluster는 yellow, rec는 green
+    expect(clusterCapacityClasses(65).bg).toBe('bg-yellow-500');
+    expect(recCapacityClasses(65).bg).toBe('bg-green-500');
+  });
+});
+
+describe('getRoleOcpus', () => {
+  it('returns canonical vCPU count for known roles', () => {
+    expect(getRoleOcpus('main')).toBe(2);
+    expect(getRoleOcpus('egress')).toBe(24);
+    expect(getRoleOcpus('livekit')).toBe(16);
+  });
+
+  it('falls back to 2 (보수적 기본값) for unknown role', () => {
+    expect(getRoleOcpus('unknown')).toBe(2);
+    expect(getRoleOcpus('')).toBe(2);
+    expect(getRoleOcpus('worker')).toBe(2);
+  });
+
+  it('exposes ROLE_OCPUS dictionary with stable keys', () => {
+    expect(Object.keys(ROLE_OCPUS).sort()).toEqual(['egress', 'livekit', 'main']);
+  });
+});
+
+describe('getRoleLabel', () => {
+  it('returns Korean label for known roles', () => {
+    expect(getRoleLabel('main')).toBe('메인 (web/postgres/redis)');
+    expect(getRoleLabel('egress')).toBe('녹화 (egress)');
+    expect(getRoleLabel('livekit')).toBe('화상 (SFU)');
+    expect(getRoleLabel('unknown')).toBe('미분류');
+  });
+
+  it('falls back to raw role string when unmapped (디버깅용 가시성)', () => {
+    expect(getRoleLabel('worker')).toBe('worker');
+    expect(getRoleLabel('')).toBe('');
+  });
+
+  it('ROLE_LABEL dictionary covers main/egress/livekit/unknown', () => {
+    expect(Object.keys(ROLE_LABEL).sort()).toEqual(['egress', 'livekit', 'main', 'unknown']);
+  });
+});
+
+describe('getRoleBadgeClass', () => {
+  it('returns role-specific badge class', () => {
+    expect(getRoleBadgeClass('main')).toContain('blue-500');
+    expect(getRoleBadgeClass('egress')).toContain('orange-500');
+    expect(getRoleBadgeClass('livekit')).toContain('purple-500');
+    expect(getRoleBadgeClass('unknown')).toContain('zinc-500');
+  });
+
+  it("falls back to 'unknown' badge (zinc) for unmapped role", () => {
+    expect(getRoleBadgeClass('worker')).toBe(ROLE_BADGE_COLOR['unknown']);
+    expect(getRoleBadgeClass('')).toBe(ROLE_BADGE_COLOR['unknown']);
+  });
+
+  it('ROLE_BADGE_COLOR keys mirror ROLE_LABEL keys', () => {
+    expect(Object.keys(ROLE_BADGE_COLOR).sort()).toEqual(Object.keys(ROLE_LABEL).sort());
+  });
+});
+
+describe('isLoadCritical', () => {
+  it('returns false when load15 is null (데이터 없음 → 경고 비표시)', () => {
+    expect(isLoadCritical(null, 2)).toBe(false);
+    expect(isLoadCritical(null, 16)).toBe(false);
+  });
+
+  it('returns false at or below cpus*1.5 threshold', () => {
+    // 2 vCPU: threshold = 3.0
+    expect(isLoadCritical(0, 2)).toBe(false);
+    expect(isLoadCritical(2.9, 2)).toBe(false);
+    expect(isLoadCritical(3.0, 2)).toBe(false); // exactly at threshold (not >)
+  });
+
+  it('returns true when load15 strictly exceeds cpus*1.5', () => {
+    expect(isLoadCritical(3.01, 2)).toBe(true);
+    expect(isLoadCritical(25, 16)).toBe(true); // 16 vCPU threshold = 24
+    expect(isLoadCritical(36.1, 24)).toBe(true); // 24 vCPU threshold = 36
+  });
+
+  it('threshold scales linearly with cpus', () => {
+    expect(isLoadCritical(15, 16)).toBe(false);
+    expect(isLoadCritical(15, 8)).toBe(true); // 8 vCPU threshold = 12
+  });
+});
+
+describe('nodeCardClasses', () => {
+  it('returns zinc/dark theme + green dot when isOk=true', () => {
+    const cls = nodeCardClasses(true);
+    expect(cls.border).toBe('border-zinc-800');
+    expect(cls.bg).toBe('bg-[#2c2e35]');
+    expect(cls.dot).toBe('bg-green-400');
+  });
+
+  it('returns red theme + red dot when isOk=false (장애 가시화)', () => {
+    const cls = nodeCardClasses(false);
+    expect(cls.border).toBe('border-red-800/50');
+    expect(cls.bg).toBe('bg-red-950/20');
+    expect(cls.dot).toBe('bg-red-400');
+  });
+
+  it('returns disjoint class sets for ok vs not-ok (잘못된 머지 방지)', () => {
+    const ok = nodeCardClasses(true);
+    const fail = nodeCardClasses(false);
+    expect(ok.border).not.toBe(fail.border);
+    expect(ok.bg).not.toBe(fail.bg);
+    expect(ok.dot).not.toBe(fail.dot);
   });
 });

@@ -69,3 +69,76 @@ export function getStatusPalette(status: string): HealthStatusPalette {
 export function getStatusLabel(status: string): string {
   return STATUS_LABELS_KO[status as HealthStatusKind] ?? status;
 }
+
+// CapacityBar (전체 클러스터 동접/최대) 색상: 60/80 임계 — recCapacity와 다름.
+// recCapacity는 녹화 슬롯(70/100), cluster capacity는 사람 동접(여유 더 많이 둠).
+export interface ClusterCapacityClasses {
+  bg: string;
+  text: string;
+}
+
+export function clusterCapacityClasses(pct: number): ClusterCapacityClasses {
+  if (pct < 60) return { bg: 'bg-green-500', text: 'text-green-400' };
+  if (pct < 80) return { bg: 'bg-yellow-500', text: 'text-yellow-400' };
+  return { bg: 'bg-red-500', text: 'text-red-400' };
+}
+
+// host role별 vCPU 수 — load avg 임계 산출에 사용.
+// main: web/postgres/redis 합쳐 2 vCPU. egress: 24코어 머신. livekit: SFU 16코어.
+// 알 수 없는 role은 default 2 vCPU로 보수적으로 추정.
+export const ROLE_OCPUS: Record<string, number> = { main: 2, egress: 24, livekit: 16 };
+
+export const ROLE_LABEL: Record<string, string> = {
+  main: '메인 (web/postgres/redis)',
+  egress: '녹화 (egress)',
+  livekit: '화상 (SFU)',
+  unknown: '미분류',
+};
+
+const ROLE_BADGE_UNKNOWN = 'bg-zinc-500/15 text-zinc-300 border-zinc-500/30';
+
+export const ROLE_BADGE_COLOR: Record<string, string> = {
+  main: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+  egress: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+  livekit: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+  unknown: ROLE_BADGE_UNKNOWN,
+};
+
+export function getRoleOcpus(role: string): number {
+  return ROLE_OCPUS[role] ?? 2;
+}
+
+export function getRoleLabel(role: string): string {
+  return ROLE_LABEL[role] ?? role;
+}
+
+export function getRoleBadgeClass(role: string): string {
+  return ROLE_BADGE_COLOR[role] ?? ROLE_BADGE_UNKNOWN;
+}
+
+// host load15가 cpus*1.5를 넘으면 과부하. null이면 false (데이터 없음 → 경고 표시 X).
+export function isLoadCritical(load15: number | null, cpus: number): boolean {
+  return load15 !== null && load15 > cpus * 1.5;
+}
+
+// LiveKit NodeCard 컨테이너 색상 — status=ok이면 기본 zinc, 아니면 red 톤.
+export interface NodeCardClasses {
+  border: string;
+  bg: string;
+  dot: string;
+}
+
+export function nodeCardClasses(isOk: boolean): NodeCardClasses {
+  if (isOk) {
+    return {
+      border: 'border-zinc-800',
+      bg: 'bg-[#2c2e35]',
+      dot: 'bg-green-400',
+    };
+  }
+  return {
+    border: 'border-red-800/50',
+    bg: 'bg-red-950/20',
+    dot: 'bg-red-400',
+  };
+}
