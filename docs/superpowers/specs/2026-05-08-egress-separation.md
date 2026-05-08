@@ -71,7 +71,7 @@
 ### 4-3. Egress → web-1 통신 경로
 - egress 컨테이너 env: `REDIS_HOST=10.0.1.187` (web-1 private IP)
 - LiveKit RPC: 메인 livekit이 redis pub/sub로 egress 시작/정지 명령 발행 → egress가 받아 처리
-- Audit log: egress webhook이 `https://campfire.lionverse.io/api/v1/livekit/webhook` 호출 (외부 도메인 경유, 변경 없음)
+- Audit log: egress webhook이 `https://152.70.246.166/api/v1/livekit/webhook` 호출 (외부 도메인 경유, 변경 없음)
 
 ## 5. Egress 컨테이너 설정
 

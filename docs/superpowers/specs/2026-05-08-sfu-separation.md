@@ -21,7 +21,7 @@ Sprint 1 완료로 egress는 별 호스트로 격리됨. 그러나 LiveKit SFU�
 | **호스트 사양** | OCI A1.Flex 16 OCPU / 64 GB / 50 GB |
 | **컨테이너 구성** | livekit-server 단일 컨테이너 + node-exporter + cadvisor |
 | **호스트 이름** | `instance-prod-campfire-livekit-1` |
-| **TLS/signaling 라우팅** | nginx(web-1) reverse proxy 유지 — `wss://campfire.lionverse.io/livekit/` → `ws://<livekit-1-private>:7880`. 클라이언트 코드/도메인 변경 0 |
+| **TLS/signaling 라우팅** | nginx(web-1) reverse proxy 유지 — `wss://152.70.246.166/livekit/` → `ws://<livekit-1-private>:7880`. 클라이언트 코드/도메인 변경 0 |
 | **redis 위치** | web-1에 그대로 (Sprint 1과 동일). livekit-1이 web-1 private IP의 6379 접근 |
 | **강의 시간 인원** | 단일 강의 최대 200명, 평균 50~100명, 일 5~8시간 강의 (주중) |
 | **port range** | UDP 50000-60000 (단일 7882 → 표준 범위로 확장 — 1000 동접 대비) |
@@ -81,7 +81,7 @@ campfire-egress-1 (24/32) — 그대로
 
 ```
 Client (browser)
-  ├─ wss://campfire.lionverse.io/livekit/          (signaling, TLS by nginx)
+  ├─ wss://152.70.246.166/livekit/          (signaling, TLS by nginx)
   │     ↓
   │   nginx (web-1) → ws://10.0.1.X:7880 (livekit-1 private)
   │
@@ -89,7 +89,7 @@ Client (browser)
   └─ tcp://<livekit-1-public-ip>:7881              (TCP fallback)
 
 LiveKit-1 → web-1 redis 6379 (signaling distributed mode)
-LiveKit-1 → web-1 https://campfire.lionverse.io/api/v1/livekit/webhook (webhook, 외부 도메인 경유)
+LiveKit-1 → web-1 https://152.70.246.166/api/v1/livekit/webhook (webhook, 외부 도메인 경유)
 ```
 
 ## 5. nginx upstream 변경
@@ -157,7 +157,7 @@ keys:
 webhook:
   api_key: <LIVEKIT_API_KEY>
   urls:
-    - https://campfire.lionverse.io/api/v1/livekit/webhook
+    - https://152.70.246.166/api/v1/livekit/webhook
 ```
 
 ## 7. web-1 변경 사항
@@ -172,7 +172,7 @@ LIVEKIT_PRIVATE_IP=10.0.1.X        # terraform output에서 가져와 추가
 LIVEKIT_HOST=http://10.0.1.X:7880  # 기존 http://livekit:7880 대체
 ```
 
-기존 `LIVEKIT_URL=wss://152.70.246.166/livekit/` 또는 `wss://campfire.lionverse.io/livekit/`은 변경 없음 (nginx가 같은 endpoint 유지).
+기존 `LIVEKIT_URL=wss://152.70.246.166/livekit/` 또는 `wss://152.70.246.166/livekit/`은 변경 없음 (nginx가 같은 endpoint 유지).
 
 ### 7-3. nginx config + deploy.sh
 - nginx.conf의 `campfire-livekit:7880` → `__LIVEKIT_PRIVATE_IP__:7880` placeholder
@@ -285,7 +285,7 @@ OCI A1.Flex paid 시간당:
 - [ ] LiveKit cluster id 확인 (livekit-1과 web-1이 같은 cluster로)
 
 ### 13-3. nginx 라우팅 검증
-- [ ] curl `wss://campfire.lionverse.io/livekit/` → 7880 정상 응답
+- [ ] curl `wss://152.70.246.166/livekit/` → 7880 정상 응답
 - [ ] 테스트 강의 1건 시작 → 음성/영상 정상
 
 ### 13-4. 자동 녹화 검증

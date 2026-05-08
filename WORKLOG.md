@@ -29,6 +29,31 @@
 
 ---
 
+## 2026-05-08 (Session 16-32 — Sprint 2 후속: 잘못된 도메인 가정 정정 + web webhook binding)
+
+### 컨텍스트
+사용자가 "campfire.lionverse.io 도메인을 내가 연동하거나 구매한적이 없는데 이걸로 들어가보라는거는 무슨 의미야?" 지적. 확인 결과 도메인 미존재 (NXDOMAIN). 실 운영은 `https://152.70.246.166` IP 직접 + self-signed cert.
+
+이 잘못된 가정으로 livekit-1 cloud-init webhook URL을 lionverse 도메인으로 작성, spec 2건과 worklog에도 다수 참조. 또한 livekit-1이 web webhook을 호출할 경로 자체가 없었음 (web 컨테이너 3000은 docker network 내부만).
+
+### Completed (PR #163 + 정정)
+- **PR #163** `fix(infra)` — web 컨테이너 3000 port를 web-1 private IP에 binding (redis와 같은 패턴). main.tf security list에 TCP 3000 inbound from subnet. 운영 .env에 `WEB_PRIVATE_BIND=10.0.1.187` 추가
+- **운영 livekit-1 webhook URL 즉시 정정** — `http://10.0.1.187:3000/api/v1/livekit/webhook` (curl HTTP 401 응답 확인 = endpoint 도달 정상)
+- **lionverse 도메인 일괄 정정 PR (본 PR)** — terraform variables.tf default, terraform.tfvars.example, spec 2건(egress + sfu), WORKLOG에서 lionverse → 152.70.246.166 일괄 sed 치환. cloud-init-livekit.yml은 PR #159에서 이미 정정됨
+
+### 사용자 환경 정정
+- 운영 접속: `https://152.70.246.166` (IP 직접) + self-signed cert (브라우저 경고 우회)
+- nginx server_name = `_` (catch-all)
+- LiveKit URL: `wss://152.70.246.166/livekit/`
+- 도메인 도입은 별 spec (Let's Encrypt + DNS 등록)
+
+### 한계 / Notes
+- **잘못된 가정 패턴**: 운영 설정에 적힌 값이 실제 동작하는지 검증 없이 사용자 안내. memory `feedback_must_test.md`의 더 strict한 적용 필요 — "코드/설정에 적혀있다 ≠ 실제 동작 중"
+- **운영 .env에 중복된 LIVEKIT_PRIVATE_IP / LIVEKIT_HOST / WEB_PRIVATE_BIND** — 여러 번 append됐음. 정리 필요 (운영자 수동 또는 별 cleanup)
+- **cloud-init-livekit.yml의 webhook URL** — 다음 livekit 호스트 prov 시 자동으로 정확한 IP가 들어가야 함. 현재 template은 `${app_url}` 사용. terraform 변수 default가 152.70.246.166으로 정정되어 다음 prov부터는 정상
+
+---
+
 ## 2026-05-08 (Session 16-31 — ADR-005 Phase 2.0: SFU(LiveKit) 호스트 분리)
 
 ### 컨텍스트
@@ -170,7 +195,7 @@ Sprint 1 (egress 분리) 완료 후 사용자 결정으로 Sprint 2 즉시 진�
 
 ### 한계 / Follow-up
 - **새 강의 녹화 end-to-end 검증 미수행** — 사용자가 테스트 클래스 강의 1건 진행해 egress-1에서 녹화되는지 + S3 객체 생성되는지 확인 필요. 운영 트래픽 발생할 때 자동 검증 가능
-- **admin /monitoring 화면 검증 사용자 환경에서** — 본 세션 dev 환경에선 `152.70.246.166` 직접 접속이 cert/auth 충돌. 사용자 브라우저(`campfire.lionverse.io/admin/monitoring`)에서 호스트별 카드 노출 + 녹화 capacity = 8건 표시 확인 필요
+- **admin /monitoring 화면 검증 사용자 환경에서** — `https://152.70.246.166/admin/monitoring` (self-signed cert 경고 우회) 호스트별 카드 노출 + 녹화 capacity = 8건 표시 확인 필요
 - **egress max cost = 4** (default) — config의 cpu_cost 적용 안 된 듯. 8건 동시 capacity 위해 `room_composite_cpu_cost: 0.5` 또는 `max_concurrent_room_composites: 8` 명시 필요. Sprint 3 부하 테스트 진입 전에 튜닝 (별 PR)
 - **secrets 평문 (cloud-init user_data)** — OCI metadata API 통해 노출 가능. OCI Vault / Instance Principal 전환은 follow-up
 - **Sprint 2 (SFU 분리)** — livekit-1 호스트 (16 OCPU / 64 GB) 추가 + nginx reverse proxy 또는 별 도메인. downtime 1~3분 발생, 별 spec 작성 후 진행

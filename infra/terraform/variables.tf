@@ -195,7 +195,7 @@ variable "livekit_boot_volume_gb" {
 }
 
 variable "app_url" {
-  description = "Campfire 외부 도메인 (LiveKit webhook url 등). 예: https://campfire.lionverse.io"
+  description = "Campfire 외부 도메인 (LiveKit webhook url 등). 예: https://152.70.246.166"
   type        = string
-  default     = "https://campfire.lionverse.io"
+  default     = "https://152.70.246.166"
 }

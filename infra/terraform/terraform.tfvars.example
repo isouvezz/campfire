@@ -66,4 +66,4 @@ livekit_host_count        = 0
 # livekit_instance_ocpus     = 16
 # livekit_instance_memory_gb = 64
 # livekit_boot_volume_gb     = 50
-# app_url                    = "https://campfire.lionverse.io"
+# app_url                    = "https://152.70.246.166"
