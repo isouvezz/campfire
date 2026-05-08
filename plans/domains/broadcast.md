@@ -4,7 +4,7 @@ package: "@campfire/admin"
 paths:
   - apps/admin/src/app/broadcast
 pages:
-  - /broadcast
+  - /admin/broadcast
 forbidden:
   - apps/admin/src/lib/auth.ts
   - apps/admin/src/lib/system-settings.ts

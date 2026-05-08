@@ -7,7 +7,7 @@ paths:
   - apps/admin/src/app/client-log
   - apps/admin/src/app/recordings
 pages:
-  - /monitoring
+  - /admin/monitoring
 forbidden:
   - apps/admin/src/lib/auth.ts
   - apps/admin/src/lib/audit.ts

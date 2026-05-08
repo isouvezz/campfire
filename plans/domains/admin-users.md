@@ -4,7 +4,7 @@ package: "@campfire/admin"
 paths:
   - apps/admin/src/app/users
 pages:
-  - /users
+  - /admin/users
 forbidden:
   - apps/admin/src/lib/auth.ts
   - apps/admin/src/app/api/auth
