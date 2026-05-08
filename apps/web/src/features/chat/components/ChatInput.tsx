@@ -673,7 +673,8 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   onSelect: (user: { id: string; name: string }) => void;
   onClose: () => void;
 }>(function MentionPopupWrapper({ query, classId, onSelect }, ref) {
-  const [users, setUsers] = useState<{ id: string; name: string; role: string }[]>([]);
+  // emailPrefix는 동명이인일 때만 server가 제공 — UI에서 보조 텍스트로 노출해 사용자 구분 도움.
+  const [users, setUsers] = useState<{ id: string; name: string; role: string; emailPrefix?: string }[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
@@ -682,7 +683,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
       try {
         const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(query)}&classId=${classId}`, { signal: controller.signal });
         if (res.ok) {
-          const json = await res.json() as { data: { id: string; name: string; role: string }[] };
+          const json = await res.json() as { data: { id: string; name: string; role: string; emailPrefix?: string }[] };
           setUsers(json.data);
           setSelectedIndex(0);
         }
@@ -716,7 +717,14 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
             {user.name.charAt(0)}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm">{user.name}</div>
+            <div className="flex items-center gap-1 truncate text-sm">
+              <span className="truncate">{user.name}</span>
+              {user.emailPrefix && (
+                <span className="truncate font-mono text-[10px] text-zinc-500" title={`${user.emailPrefix}@…`}>
+                  {user.emailPrefix}
+                </span>
+              )}
+            </div>
             <div className="text-[10px] text-zinc-500">{user.role}</div>
           </div>
         </button>

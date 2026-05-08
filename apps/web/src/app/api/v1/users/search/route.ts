@@ -32,16 +32,29 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       classId,
       user: q ? { name: { contains: q, mode: 'insensitive' } } : undefined,
     },
-    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+    include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
     take: 10,
   });
 
-  const data = enrollments.map((e) => ({
-    id: e.user.id,
-    name: e.user.name,
-    avatarUrl: e.user.avatarUrl,
-    role: e.role,
-  }));
+  // 동명이인 disambiguation — 같은 이름이 2명 이상이면 멘션 popup에서 email 일부 노출.
+  // 이름만 같으면 mention 클릭 시 첫 매치를 사용하므로 (의도와 다른 사용자에게 알림 가능).
+  // email은 "user@likelion.org" → "user@..." 형태로 prefix만 노출 (privacy).
+  const nameCount = new Map<string, number>();
+  for (const e of enrollments) {
+    nameCount.set(e.user.name, (nameCount.get(e.user.name) ?? 0) + 1);
+  }
+
+  const data = enrollments.map((e) => {
+    const isAmbiguous = (nameCount.get(e.user.name) ?? 0) > 1;
+    return {
+      id: e.user.id,
+      name: e.user.name,
+      avatarUrl: e.user.avatarUrl,
+      role: e.role,
+      // ambiguous한 경우만 emailPrefix 제공 — UI는 이를 받으면 보조 텍스트로 노출.
+      ...(isAmbiguous ? { emailPrefix: e.user.email.split('@')[0] } : {}),
+    };
+  });
 
   return NextResponse.json({ data });
 });
