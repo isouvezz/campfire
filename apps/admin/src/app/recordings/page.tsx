@@ -7,8 +7,18 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Video, Download, Trash2, Play, X, FileVideo, OctagonAlert } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-
-type RecordingStatus = 'STARTING' | 'ACTIVE' | 'ENDING' | 'COMPLETED' | 'FAILED' | 'ABORTED';
+import {
+  type RecordingStatus,
+  type RecordingTrigger,
+  STATUS_LABEL,
+  getStatusSuffix,
+  formatFileSize,
+  formatDurationMs,
+  formatStartedAt,
+  isPlayable,
+  isInFlight,
+  buildRecordingsListUrl,
+} from './_lib';
 
 interface Recording {
   id: string;
@@ -23,52 +33,12 @@ interface Recording {
   fileSize: string | null;
   status: RecordingStatus;
   errorReason: string | null;
-  triggeredBy: 'AUTO' | 'ADMIN_EMERGENCY';
+  triggeredBy: RecordingTrigger;
 }
 
 interface ClassOption {
   id: string;
   name: string;
-}
-
-const STATUS_LABEL: Record<RecordingStatus, { text: string; className: string }> = {
-  STARTING:  { text: '시작 중',   className: 'bg-zinc-700/40 text-zinc-300' },
-  ACTIVE:    { text: '녹화 중',   className: 'bg-red-900/40 text-red-300 animate-pulse' },
-  ENDING:    { text: '종료 중',   className: 'bg-zinc-700/40 text-zinc-300' },
-  COMPLETED: { text: '완료',      className: 'bg-emerald-900/40 text-emerald-300' },
-  FAILED:    { text: '실패',      className: 'bg-amber-900/40 text-amber-300' },
-  ABORTED:   { text: '응급 정지', className: 'bg-orange-900/40 text-orange-300' },
-};
-
-function formatFileSize(raw: string | null): string {
-  if (!raw) return '—';
-  const bytes = Number(raw);
-  if (!Number.isFinite(bytes)) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-}
-
-function formatDurationMs(ms: number | null): string {
-  if (!ms || ms <= 0) return '—';
-  const seconds = Math.floor(ms / 1000);
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
-function formatStartedAt(iso: string): string {
-  const d = new Date(iso);
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  const hours = d.getHours();
-  const minutes = d.getMinutes().toString().padStart(2, '0');
-  const ampm = hours < 12 ? '오전' : '오후';
-  const displayHour = hours % 12 || 12;
-  return `${month}월 ${day}일 ${ampm} ${displayHour}:${minutes}`;
 }
 
 export default function RecordingsPage() {
@@ -86,8 +56,7 @@ export default function RecordingsPage() {
   const loadRecordings = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params = classFilter !== 'all' ? `?classId=${classFilter}` : '';
-      const res = await fetch(`/admin/api/v1/admin/recordings${params}`);
+      const res = await fetch(buildRecordingsListUrl(classFilter));
       if (res.ok) {
         const json = await res.json();
         setRecordings(json.data?.recordings ?? []);
@@ -169,7 +138,7 @@ export default function RecordingsPage() {
     {
       key: 'class', label: '강의',
       render: (r) => {
-        const playable = (r.status === 'COMPLETED' || r.status === 'ABORTED') && !!r.fileKey;
+        const playable = isPlayable(r.status, r.fileKey);
         return (
           <button
             onClick={() => playable && handlePreview(r)}
@@ -194,7 +163,7 @@ export default function RecordingsPage() {
         return (
           <span className={`rounded px-2 py-0.5 text-[11px] font-medium ${meta.className}`}>
             {meta.text}
-            {r.triggeredBy === 'ADMIN_EMERGENCY' && r.status === 'ABORTED' && ' (관리자)'}
+            {getStatusSuffix(r.status, r.triggeredBy)}
           </span>
         );
       },
@@ -204,8 +173,8 @@ export default function RecordingsPage() {
     {
       key: 'actions', label: '', sortable: false,
       render: (r) => {
-        const playable = (r.status === 'COMPLETED' || r.status === 'ABORTED') && !!r.fileKey;
-        const inFlight = r.status === 'STARTING' || r.status === 'ACTIVE' || r.status === 'ENDING';
+        const playable = isPlayable(r.status, r.fileKey);
+        const inFlight = isInFlight(r.status);
         return (
           <div className="flex items-center gap-1">
             {inFlight && (

@@ -299,7 +299,7 @@
       ]
     },
     "admin-monitoring": {
-      "currentScore": 87.6,
+      "currentScore": 88,
       "targetScore": 90,
       "metrics": {
         "typecheckErrors": 0,
@@ -307,8 +307,8 @@
         "lintWarnings": 0,
         "runtimeConsoleErrors": 2,
         "coveragePct": 100,
-        "visualDiffPct": 10.32353515625,
-        "subjectiveScore": 86
+        "visualDiffPct": 10.3234375,
+        "subjectiveScore": 90
       },
       "history": [
         {
@@ -413,6 +413,45 @@
             "coveragePct": 100,
             "visualDiffPct": 10.32353515625,
             "subjectiveScore": 86
+          }
+        },
+        {
+          "ts": "2026-05-08T17:41:01.309Z",
+          "score": 87.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.32373046875,
+            "subjectiveScore": 86
+          }
+        },
+        {
+          "ts": "2026-05-08T17:44:10.131Z",
+          "score": 87.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.3234375,
+            "subjectiveScore": 86
+          }
+        },
+        {
+          "ts": "2026-05-08T17:45:15.331Z",
+          "score": 88,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.3234375,
+            "subjectiveScore": 90
           }
         }
       ]

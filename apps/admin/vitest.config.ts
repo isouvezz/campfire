@@ -14,6 +14,7 @@ export default defineConfig({
         // brackets in [userId] are glob char-classes — escape via [[]/[]] so v8 picks up the file.
         'src/app/users/[[]userId[]]/_lib.ts',
         'src/app/audit/_lib.ts',
+        'src/app/recordings/_lib.ts',
       ],
       reporter: ['json-summary'],
       reportsDirectory: '.coverage',
