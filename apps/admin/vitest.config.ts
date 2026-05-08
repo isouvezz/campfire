@@ -15,6 +15,7 @@ export default defineConfig({
         'src/app/users/[[]userId[]]/_lib.ts',
         'src/app/audit/_lib.ts',
         'src/app/recordings/_lib.ts',
+        'src/app/client-log/_lib.ts',
       ],
       reporter: ['json-summary'],
       reportsDirectory: '.coverage',

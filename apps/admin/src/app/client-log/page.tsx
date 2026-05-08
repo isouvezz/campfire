@@ -7,36 +7,40 @@ import { SearchInput } from '@/components/SearchInput';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Activity, ChevronDown, ChevronRight } from 'lucide-react';
 import { formatDateKR } from '@/lib/constants';
+import {
+  LEVELS,
+  SOURCES,
+  buildClientLogQueryString,
+  buildContextPreview,
+  getLevelBadge,
+  isContextEmpty,
+  levelOptionLabel,
+  sourceOptionLabel,
+  stringifyContextValue,
+  type ClientLogLevel,
+  type ClientLogSource,
+} from './_lib';
 
 interface ClientLogItem {
   id: string;
   userId: string | null;
-  level: 'error' | 'warn' | 'info';
-  source: 'video' | 'voice' | 'socket' | 'media';
+  level: ClientLogLevel;
+  source: ClientLogSource;
   message: string;
   context: Record<string, unknown> | null;
   createdAt: string;
   user: { name: string; email: string } | null;
 }
 
-const LEVELS = ['all', 'error', 'warn', 'info'] as const;
-const SOURCES = ['all', 'video', 'voice', 'socket', 'media'] as const;
-
-const LEVEL_BADGE: Record<string, { bg: string; text: string }> = {
-  error: { bg: 'bg-red-500/10 border-red-500/30', text: 'text-red-300' },
-  warn: { bg: 'bg-amber-500/10 border-amber-500/30', text: 'text-amber-300' },
-  info: { bg: 'bg-blue-500/10 border-blue-500/30', text: 'text-blue-300' },
-};
-
 function ContextCell({ context }: { context: Record<string, unknown> | null }) {
   const [expanded, setExpanded] = useState(false);
 
-  if (!context || Object.keys(context).length === 0) {
+  if (isContextEmpty(context)) {
     return <span className="text-zinc-600">-</span>;
   }
 
-  const entries = Object.entries(context);
-  const preview = entries.slice(0, 2).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(', ');
+  const entries = Object.entries(context!);
+  const preview = buildContextPreview(context);
 
   return (
     <div className="max-w-xs">
@@ -52,9 +56,7 @@ function ContextCell({ context }: { context: Record<string, unknown> | null }) {
           {entries.map(([key, value]) => (
             <div key={key} className="flex gap-2 text-xs">
               <span className="shrink-0 font-medium text-zinc-400">{key}:</span>
-              <span className="text-zinc-500 break-all">
-                {typeof value === 'object' ? JSON.stringify(value) : String(value ?? '-')}
-              </span>
+              <span className="text-zinc-500 break-all">{stringifyContextValue(value)}</span>
             </div>
           ))}
         </div>
@@ -78,13 +80,7 @@ export default function ClientLogPage() {
   const loadLogs = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (level !== 'all') params.set('level', level);
-      if (source !== 'all') params.set('source', source);
-      if (userSearch) params.set('user', userSearch);
-      if (dateFrom) params.set('from', dateFrom);
-      if (dateTo) params.set('to', dateTo);
-      const qs = params.toString();
+      const qs = buildClientLogQueryString({ level, source, userSearch, dateFrom, dateTo });
       const res = await fetch(`/admin/api/v1/admin/client-log${qs ? `?${qs}` : ''}`);
       if (res.ok) {
         const json = await res.json();
@@ -104,7 +100,7 @@ export default function ClientLogPage() {
     {
       key: 'level', label: '레벨',
       render: (r) => {
-        const c = LEVEL_BADGE[r.level] ?? { bg: 'bg-zinc-500/10 border-zinc-500/30', text: 'text-zinc-300' };
+        const c = getLevelBadge(r.level);
         return (
           <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase ${c.bg} ${c.text}`}>
             {r.level}
@@ -153,14 +149,14 @@ export default function ClientLogPage() {
             onChange={(e) => setLevel(e.target.value)}
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
-            {LEVELS.map((l) => <option key={l} value={l}>{l === 'all' ? '레벨 전체' : l}</option>)}
+            {LEVELS.map((l) => <option key={l} value={l}>{levelOptionLabel(l)}</option>)}
           </select>
           <select
             value={source}
             onChange={(e) => setSource(e.target.value)}
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
-            {SOURCES.map((s) => <option key={s} value={s}>{s === 'all' ? '소스 전체' : s}</option>)}
+            {SOURCES.map((s) => <option key={s} value={s}>{sourceOptionLabel(s)}</option>)}
           </select>
 
           <div className="w-56">
