@@ -38,6 +38,9 @@ prisma/*.db
 coverage/
 .playwright-mcp/
 
+# vitest coverage output
+**/.coverage/
+
 # terraform
 infra/terraform/.terraform/
 infra/terraform/.terraform.lock.hcl
@@ -58,3 +61,19 @@ apps/web/public/uploads/*
 !apps/web/public/uploads/.gitkeep
 infra/prometheus/targets/*.json
 infra/loadtest/.env.loadtest
+
+# Claude Code & skills working files
+.agents/
+.claude/settings.local.json
+.claude/ralph-loop.local.md
+.claude/ralph-status.local.json
+.claude/audit-loop.local.json
+.claude/scheduled_tasks.lock
+skills-lock.json
+
+# ralph fresh-context run logs (large, transient)
+scripts/ralph/runs/
+
+# audit visual baselines (regenerated as needed)
+scripts/audit/baselines/
+!scripts/audit/baselines/.gitkeep

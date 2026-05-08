@@ -90,3 +90,24 @@ CONSTITUTION 2 (Escalation Protocol)에 따라:
 ```bash
 git log --oneline -5 CLAUDE.md
 ```
+
+## Verification commands
+
+이 프로젝트의 자동 검증 명령:
+
+- **lint**: `pnpm lint` — 모든 패키지 ESLint
+- **typecheck**: `pnpm typecheck` — 모든 패키지 tsc --noEmit
+- **test**: `pnpm test` — 모든 패키지 vitest
+- **coverage**: `pnpm --filter @campfire/web test:coverage` (또는 api)
+- **verify (전체)**: `pnpm verify` — lint + typecheck + test 일괄 실행
+- **build**: `pnpm build` — 모든 패키지 빌드
+
+## Definition of done (자동 작업용)
+
+자율 작업(ralph 등)이 "이 변경 끝났다"라고 판단하기 위한 객관적 기준:
+
+- `pnpm verify` exit 0
+- 변경된 파일이 속한 도메인의 `scripts/audit/run.sh <domain>` exit 0 (점수 ↑)
+- 새로 도입한 코드에 단위 테스트 또는 Playwright 테스트가 동행
+- 비밀정보 패턴(API_KEY/SECRET/PASSWORD/TOKEN)이 staged diff에 없음
+- 금지 영역(Prisma migrations, NextAuth core, Socket.io room/event, LiveKit token/webhook, .env, deploy.sh) 미수정

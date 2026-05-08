@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",
     "test": "vitest run",
-    "test:unit": "vitest run src/lib src/app/api"
+    "test:unit": "vitest run src/lib src/app/api",
+    "test:coverage": "vitest run --coverage --reporter=json --outputFile=.coverage/coverage.json"
   },
   "dependencies": {
     "@auth/core": "^0.34.3",
@@ -66,6 +67,7 @@
     "@types/react-dom": "^19.0.3",
     "@typescript-eslint/eslint-plugin": "^8.21.0",
     "@typescript-eslint/parser": "^8.21.0",
+    "@vitest/coverage-v8": "3.2.4",
     "eslint": "^9.19.0",
     "eslint-config-prettier": "^10.0.1",
     "postcss": "^8.5.1",
