@@ -338,7 +338,7 @@
       ]
     },
     "admin-monitoring": {
-      "currentScore": 88.6,
+      "currentScore": 88.7,
       "targetScore": 90,
       "metrics": {
         "typecheckErrors": 0,
@@ -346,36 +346,10 @@
         "lintWarnings": 0,
         "runtimeConsoleErrors": 2,
         "coveragePct": 100,
-        "visualDiffPct": 10.32421875,
-        "subjectiveScore": 96
+        "visualDiffPct": 10.32431640625,
+        "subjectiveScore": 97
       },
       "history": [
-        {
-          "ts": "2026-05-08T16:49:25.573Z",
-          "score": 71.6,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 2,
-            "coveragePct": 0,
-            "visualDiffPct": 10.32353515625,
-            "subjectiveScore": 76
-          }
-        },
-        {
-          "ts": "2026-05-08T16:56:50.633Z",
-          "score": 86.6,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 2,
-            "coveragePct": 100,
-            "visualDiffPct": 10.324609375,
-            "subjectiveScore": 76
-          }
-        },
         {
           "ts": "2026-05-08T17:19:47.740Z",
           "score": 87,
@@ -608,6 +582,32 @@
             "coveragePct": 100,
             "visualDiffPct": 10.32421875,
             "subjectiveScore": 96
+          }
+        },
+        {
+          "ts": "2026-05-08T18:15:11.347Z",
+          "score": 88.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.32392578125,
+            "subjectiveScore": 96
+          }
+        },
+        {
+          "ts": "2026-05-08T18:18:08.852Z",
+          "score": 88.7,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 2,
+            "coveragePct": 100,
+            "visualDiffPct": 10.32431640625,
+            "subjectiveScore": 97
           }
         }
       ]

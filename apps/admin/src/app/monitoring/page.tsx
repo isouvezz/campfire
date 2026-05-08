@@ -283,7 +283,7 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
                 <span className="font-mono text-[11px] text-zinc-300 truncate flex-1">{c.name}</span>
                 <span className="text-[11px] text-zinc-500 mr-3">{formatBytes(c.memBytes)}</span>
                 <span className={`w-12 text-right text-xs font-bold ${pctColor(c.cpuPercent)}`}>
-                  {c.cpuPercent.toFixed(1)}%
+                  {formatHostPercent(c.cpuPercent, 1)}
                 </span>
               </div>
             ))}
