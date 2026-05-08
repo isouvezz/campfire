@@ -32,7 +32,7 @@ Sprint 1 완료로 egress는 별 호스트로 격리됨. 그러나 LiveKit SFU�
 
 ```
 [Sprint 1 후 현재]
-campfire-server (web-1, 2/12)
+instance-prod-campfire-web-1 (, 2/12)
 ├─ web/api/admin/nginx
 ├─ postgres + redis
 ├─ observability
@@ -44,7 +44,7 @@ campfire-egress-1 (24/32)
            ↓ Sprint 2
 
 [Sprint 2 적용 후]
-campfire-server (web-1, 2/12) — 그대로
+instance-prod-campfire-web-1 (, 2/12) — 그대로
 ├─ web/api/admin/nginx (livekit upstream만 변경)
 ├─ postgres + redis
 └─ observability

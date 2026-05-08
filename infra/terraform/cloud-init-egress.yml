@@ -41,9 +41,11 @@ write_files:
       ws_url: ws://${web_private_ip}:7880
       redis:
         address: ${web_private_ip}:6379
+      # capacity: 24 OCPU × max_cpu_utilization 0.5 / room_composite_cpu_cost 1.5 = 8 동시 녹화.
+      # max_concurrent 같은 직접 limit은 LiveKit egress가 인식 안 함 — CPU 기반 동적 admission.
       cpu_cost:
+        max_cpu_utilization: 0.5
         room_composite_cpu_cost: 1.5
-      max_concurrent: 8
 
   - path: /opt/egress/docker-compose.yml
     permissions: '0644'

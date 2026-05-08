@@ -92,7 +92,35 @@ else
   exit 1
 fi
 
-# 5. Migration drift — 파일시스템 마이그레이션 수와 DB _prisma_migrations 적용 수 비교.
+# 5. 분리 호스트 prometheus targets up 검사 — Sprint 1·2로 egress/livekit이 별 호스트로
+#    분리됐는데 그 호스트가 다운되면 web-1 health는 통과하지만 운영 영향 큼.
+#    prometheus targets API에서 role=egress/livekit role의 up 상태 확인.
+echo "[health] 분리 호스트 (egress/livekit) prometheus targets"
+prom_check=$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T prometheus \
+    wget -qO- 'http://localhost:9090/prometheus/api/v1/targets' 2>/dev/null \
+    | python3 -c "
+import sys, json
+try:
+    d = json.load(sys.stdin)
+    down = [(t['labels'].get('host','?'), t['labels'].get('role','?')) for t in d['data']['activeTargets']
+            if t['labels'].get('role') in ('egress', 'livekit') and t['health'] != 'up']
+    if down:
+        for h, r in down: print(f'DOWN {r} {h}')
+    else:
+        print('OK')
+except Exception as e:
+    print(f'ERR {e}')
+" 2>&1)
+if echo "$prom_check" | grep -q "^OK$"; then
+  echo "  ✓ 분리 호스트 모두 up"
+elif echo "$prom_check" | grep -q "^DOWN"; then
+  echo "  ⚠ 분리 호스트 다운 (deploy는 계속 — 별 호스트는 alert로 대응):"
+  echo "$prom_check" | sed 's/^/    /'
+else
+  echo "  ⚠ prometheus targets 조회 실패 (skip)"
+fi
+
+# 6. Migration drift — 파일시스템 마이그레이션 수와 DB _prisma_migrations 적용 수 비교.
 #    이전 사고(2026-05-07): step 5에서 cadvisor unpullable로 죽고 step 6 migration이 누락되어
 #    schema-app drift가 30분간 방치됨. 이 가드는 배포 끝에 한 번 더 잡아주는 안전망.
 echo "[health] migration drift 검사"

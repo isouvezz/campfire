@@ -62,9 +62,9 @@ variable "instance_memory_gb" {
 }
 
 variable "instance_name" {
-  description = "VM 인스턴스 이름"
+  description = "Web/main VM 인스턴스 이름 (네이밍 정책 instance-prod-campfire-{role}-{N})"
   type        = string
-  default     = "campfire-server"
+  default     = "instance-prod-campfire-web-1"
 }
 
 variable "boot_volume_gb" {

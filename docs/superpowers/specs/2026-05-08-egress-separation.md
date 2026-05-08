@@ -8,7 +8,7 @@
 
 ## 1. 문제
 
-현재 운영 서버 `instance-prod-campfire-server` (단일 호스트, 2 OCPU / 12 GB)에 모든 컨테이너가 동거. 자동 녹화 도입 후:
+현재 운영 서버 `instance-prod-campfire-web-1` (단일 호스트, 2 OCPU / 12 GB)에 모든 컨테이너가 동거. 자동 녹화 도입 후:
 
 - egress(Chrome+ffmpeg 합성)가 SFU와 같은 vCPU pool 점유 → 동시 녹화 3+ 시 packet loss / 강의 끊김 우려
 - 2026-05-07 cls-backend-5 사고: 자동 녹화 진행 중 호스트 load 6.92 도달 → DTLS timeout 다발 → 사용자 disconnect
@@ -31,12 +31,12 @@
 ## 3. 토폴로지
 
 ```
-[기존] instance-prod-campfire-server (2 OCPU / 12 GB)
+[기존] instance-prod-campfire-web-1 (2 OCPU / 12 GB)
 └─ web/api/admin/nginx + postgres + redis + observability + livekit + egress
 
            ↓ Sprint 1
 
-[변경] instance-prod-campfire-server (현재 그대로)
+[변경] instance-prod-campfire-web-1 (현재 그대로)
        ├─ web/api/admin/nginx
        ├─ postgres + redis
        ├─ observability (prom/grafana/loki/alertmanager/promtail/node-exporter/cadvisor)

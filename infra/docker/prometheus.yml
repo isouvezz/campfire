@@ -39,7 +39,7 @@ scrape_configs:
       - targets: ['node-exporter:9100']
         labels:
           role: 'main'
-          host: 'campfire-server'
+          host: 'instance-prod-campfire-web-1'
     file_sd_configs:
       - files: ['/etc/prometheus/targets/node-exporter-*.json']
         refresh_interval: 30s
@@ -52,7 +52,7 @@ scrape_configs:
       - targets: ['cadvisor:8080']
         labels:
           role: 'main'
-          host: 'campfire-server'
+          host: 'instance-prod-campfire-web-1'
     file_sd_configs:
       - files: ['/etc/prometheus/targets/cadvisor-*.json']
         refresh_interval: 30s
