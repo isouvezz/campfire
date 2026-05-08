@@ -85,12 +85,27 @@ else
 fi
 
 # LiveKit 설정 파일 placeholder를 .env 값으로 매번 치환 (rsync로 덮어쓰여진 파일 idempotent 처리).
-# keys + webhook.api_key가 같은 placeholder("LIVEKIT_API_KEY")이라 한 번에 치환된다.
-if grep -q "LIVEKIT_API_SECRET_PLACEHOLDER" livekit.yml; then
+# Sprint 2 이후 livekit-server는 별 호스트에서 가동되므로 web-1의 livekit.yml은 사용 안 함.
+# 하지만 파일 자체는 보존 (롤백 시 사용). placeholder 치환은 idempotent라 무해.
+if [ -f livekit.yml ] && grep -q "LIVEKIT_API_SECRET_PLACEHOLDER" livekit.yml; then
   set -a; . ./.env; set +a
   sed -i "s/LIVEKIT_API_KEY/$LIVEKIT_API_KEY/g" livekit.yml
   sed -i "s/LIVEKIT_API_SECRET_PLACEHOLDER/$LIVEKIT_API_SECRET/g" livekit.yml
   echo "  ✓ livekit.yml placeholder 치환 완료"
+fi
+
+# nginx upstream livekit IP placeholder 치환 (Sprint 2: livekit-1 별 호스트).
+# .env에 LIVEKIT_PRIVATE_IP가 있으면 nginx.conf의 __LIVEKIT_PRIVATE_IP__를 치환.
+# 없으면 미치환 — nginx 시작 실패 (의도적 fail-fast로 운영 누락 방지).
+set -a; . ./.env; set +a
+if grep -q "__LIVEKIT_PRIVATE_IP__" /opt/campfire/infra/nginx/nginx.conf; then
+  if [ -n "${LIVEKIT_PRIVATE_IP:-}" ]; then
+    sed -i "s/__LIVEKIT_PRIVATE_IP__/$LIVEKIT_PRIVATE_IP/g" /opt/campfire/infra/nginx/nginx.conf
+    echo "  ✓ nginx.conf LIVEKIT_PRIVATE_IP 치환 완료 ($LIVEKIT_PRIVATE_IP)"
+  else
+    echo "  ✗ .env에 LIVEKIT_PRIVATE_IP 미설정 — nginx /livekit/ proxy 실패 예상" >&2
+    exit 1
+  fi
 fi
 REMOTE_SCRIPT
 

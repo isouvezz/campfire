@@ -55,28 +55,11 @@ services:
       timeout: 5s
       retries: 5
 
-  # --- LiveKit (셀프호스팅) ---
-  livekit:
-    image: livekit/livekit-server:v1.11.0
-    container_name: campfire-livekit
-    restart: unless-stopped
-    logging: *default-logging
-    ports:
-      - "7880:7880"
-      - "7881:7881"
-      - "7882:7882/udp"
-    expose:
-      # Prometheus internal scrape 전용 — 외부 노출 X (compose internal network)
-      - "6789"
-    environment:
-      # base의 LIVEKIT_KEYS='devkey: secret' override — 실제 운영 키로 교체.
-      # LIVEKIT_KEYS는 LiveKit이 yml의 keys 섹션을 자동 override한다.
-      # (LIVEKIT_WEBHOOK_*는 자동 매핑이 안 됨 — webhook 설정은 livekit.yml의 webhook 섹션으로만 받는다.
-      #  deploy.sh가 livekit.yml의 placeholder를 .env 값으로 sed 치환하는 패턴을 그대로 사용)
-      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
-    volumes:
-      - ./livekit.yml:/etc/livekit.yml
-    command: --config /etc/livekit.yml
+  # --- LiveKit SFU 컨테이너는 별 호스트로 분리 (ADR-005 Phase 2.0 / Sprint 2) ---
+  # spec 2026-05-08-sfu-separation 참조. livekit는 instance-prod-campfire-livekit-1
+  # (16 OCPU/64 GB)에서 단일 컨테이너로 동작. 메인의 redis(6379)에 분산 모드 가입.
+  # nginx는 /livekit/ → http://<livekit-1-private>:7880 (deploy.sh가 placeholder 치환).
+  # terraform module: infra/terraform/livekit_hosts.tf, cloud-init: cloud-init-livekit.yml.
 
   # --- LiveKit Egress 컨테이너는 별 호스트로 분리 (ADR-007 Phase 1) ---
   # spec 2026-05-08-egress-separation 참조. egress는 instance-prod-campfire-egress-1
@@ -107,7 +90,7 @@ services:
       NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL 필수}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET 필수}
-      LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_HOST: ${LIVEKIT_HOST:-http://livekit:7880}
       OCI_STORAGE_NAMESPACE: ${OCI_STORAGE_NAMESPACE:-}
       OCI_STORAGE_BUCKET: ${OCI_STORAGE_BUCKET:-campfire-uploads}
       OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-chuncheon-1}
@@ -138,7 +121,7 @@ services:
       CORS_ORIGIN: ${APP_URL}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
-      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_URL: ${LIVEKIT_HOST:-http://livekit:7880}
     depends_on:
       postgres:
         condition: service_healthy
@@ -162,7 +145,7 @@ services:
       NEXTAUTH_URL: ${APP_URL}/admin
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
-      LIVEKIT_HOST: http://livekit:7880
+      LIVEKIT_HOST: ${LIVEKIT_HOST:-http://livekit:7880}
       OCI_STORAGE_NAMESPACE: ${OCI_STORAGE_NAMESPACE:-}
       OCI_STORAGE_BUCKET: ${OCI_STORAGE_BUCKET:-campfire-uploads}
       OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-seoul-1}

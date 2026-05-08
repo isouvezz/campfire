@@ -114,14 +114,16 @@ runcmd:
 
   - usermod -aG docker ubuntu
 
-  # Public IP를 OCI metadata에서 조회 후 livekit.yaml의 node_ip 치환.
-  # node_ip는 LiveKit이 ICE candidate에 노출하는 IP로 클라이언트가 미디어 직통 연결 시 사용.
+  # Public IP를 외부 echo 서비스로 조회 후 livekit.yaml의 node_ip 치환.
+  # OCI VNIC metadata API(/opc/v2/vnics/)는 publicIp 필드를 노출하지 않아
+  # ipify.org 같은 외부 서비스로 조회 (네트워크 outbound는 default ACCEPT).
+  # node_ip는 LiveKit이 ICE candidate에 노출하는 IP — 클라이언트가 미디어 직통 연결.
   - |
-    PUBLIC_IP=$(curl -s -H "Authorization: Bearer Oracle" -L http://169.254.169.254/opc/v2/vnics/ | jq -r '.[0].publicIp')
-    if [ -n "$PUBLIC_IP" ] && [ "$PUBLIC_IP" != "null" ]; then
+    PUBLIC_IP=$(curl -s -m 10 https://api.ipify.org || curl -s -m 10 https://ifconfig.me)
+    if [ -n "$PUBLIC_IP" ]; then
       sed -i "s/__NODE_PUBLIC_IP__/$PUBLIC_IP/g" /opt/livekit/livekit.yaml
     else
-      echo "ERROR: cannot resolve public IP from OCI metadata" >&2
+      echo "ERROR: cannot resolve public IP from external service" >&2
       exit 1
     fi
 
