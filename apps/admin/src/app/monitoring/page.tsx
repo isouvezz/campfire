@@ -4,7 +4,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { RefreshCw, Server, Database, Wifi, Video, Activity, Users, Cpu, MemoryStick, HardDrive, AlertTriangle } from 'lucide-react';
-import { formatBytes, loadColor, pctColor, recCapacityClasses } from './_lib';
+import {
+  formatBytes,
+  loadColor,
+  pctColor,
+  recCapacityClasses,
+  mapHealthStatus,
+  getStatusPalette,
+  getStatusLabel,
+} from './_lib';
 
 interface CheckResult {
   status: 'ok' | 'error' | 'degraded';
@@ -45,20 +53,8 @@ interface HealthData {
   timestamp: string;
 }
 
-const STATUS_COLORS: Record<string, { bg: string; border: string; text: string; dot: string }> = {
-  healthy: { bg: 'bg-green-500/10', border: 'border-green-500/20', text: 'text-green-400', dot: 'bg-green-400' },
-  degraded: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', text: 'text-yellow-400', dot: 'bg-yellow-400' },
-  down: { bg: 'bg-red-500/10', border: 'border-red-500/20', text: 'text-red-400', dot: 'bg-red-400' },
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  healthy: '정상',
-  degraded: '부분 장애',
-  down: '중단',
-};
-
 function HealthCard({ label, status, icon: Icon, detail }: { label: string; status: string; icon: React.ElementType; detail?: string }) {
-  const colors = STATUS_COLORS[status] ?? STATUS_COLORS['down']!;
+  const colors = getStatusPalette(status);
   return (
     <div className={`rounded-xl border ${colors.border} ${colors.bg} p-5`}>
       <div className="flex items-center justify-between">
@@ -71,7 +67,7 @@ function HealthCard({ label, status, icon: Icon, detail }: { label: string; stat
         </div>
         <div className="flex items-center gap-2">
           <span className={`inline-block h-2.5 w-2.5 rounded-full ${colors.dot}`} />
-          <span className={`text-xs font-medium ${colors.text}`}>{STATUS_LABELS[status] ?? status}</span>
+          <span className={`text-xs font-medium ${colors.text}`}>{getStatusLabel(status)}</span>
         </div>
       </div>
     </div>
@@ -329,13 +325,6 @@ export default function MonitoringPage() {
     return () => clearInterval(interval);
   }, [loadHealth]);
 
-  function checkStatus(c?: CheckResult): string {
-    if (!c) return 'down';
-    if (c.status === 'ok') return 'healthy';
-    if (c.status === 'degraded') return 'degraded';
-    return 'down';
-  }
-
   const nodes = health?.livekitNodes ?? [];
   const cluster = health?.clusterStats;
   const livekitDetail = cluster ? `${cluster.upNodes}/${cluster.totalNodes} 노드 정상` : undefined;
@@ -376,11 +365,11 @@ export default function MonitoringPage() {
             {/* Row 1: Infrastructure health cards */}
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <HealthCard label="전체 상태" status={health.healthy ? 'healthy' : 'degraded'} icon={Server} />
-              <HealthCard label="PostgreSQL" status={checkStatus(health.checks.postgres)} icon={Database}
+              <HealthCard label="PostgreSQL" status={mapHealthStatus(health.checks.postgres)} icon={Database}
                 detail={health.checks.postgres?.latencyMs ? `${health.checks.postgres.latencyMs}ms` : undefined} />
-              <HealthCard label="Redis" status={checkStatus(health.checks.redis)} icon={Wifi}
+              <HealthCard label="Redis" status={mapHealthStatus(health.checks.redis)} icon={Wifi}
                 detail={health.checks.redis?.latencyMs ? `${health.checks.redis.latencyMs}ms` : undefined} />
-              <HealthCard label="LiveKit 클러스터" status={checkStatus(health.checks.livekit)} icon={Video} detail={livekitDetail} />
+              <HealthCard label="LiveKit 클러스터" status={mapHealthStatus(health.checks.livekit)} icon={Video} detail={livekitDetail} />
             </div>
 
             {/* Row 1.5: Host resource panel (PR B) — 본 incident root cause인 호스트 CPU 부하 가시화 */}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, loadColor, pctColor, recCapacityClasses } from './_lib';
+import {
+  formatBytes,
+  loadColor,
+  pctColor,
+  recCapacityClasses,
+  mapHealthStatus,
+  getStatusPalette,
+  getStatusLabel,
+  STATUS_PALETTES,
+} from './_lib';
 
 describe('formatBytes', () => {
   it('returns em-dash for null and non-finite', () => {
@@ -74,5 +83,52 @@ describe('recCapacityClasses', () => {
   it('returns red pair at 100%+ (saturation)', () => {
     expect(recCapacityClasses(100)).toEqual({ bg: 'bg-red-500', text: 'text-red-400' });
     expect(recCapacityClasses(150)).toEqual({ bg: 'bg-red-500', text: 'text-red-400' });
+  });
+});
+
+describe('mapHealthStatus', () => {
+  it('returns down for null/undefined check (응답 누락 시 보수적으로 down)', () => {
+    expect(mapHealthStatus(undefined)).toBe('down');
+    expect(mapHealthStatus(null)).toBe('down');
+  });
+
+  it("maps 'ok' status to healthy", () => {
+    expect(mapHealthStatus({ status: 'ok' })).toBe('healthy');
+  });
+
+  it("maps 'degraded' status to degraded", () => {
+    expect(mapHealthStatus({ status: 'degraded' })).toBe('degraded');
+  });
+
+  it("maps 'error' (and any unknown) status to down", () => {
+    expect(mapHealthStatus({ status: 'error' })).toBe('down');
+    expect(mapHealthStatus({ status: 'mystery' })).toBe('down');
+    expect(mapHealthStatus({})).toBe('down');
+  });
+});
+
+describe('getStatusPalette', () => {
+  it('returns canonical palette for healthy/degraded/down', () => {
+    expect(getStatusPalette('healthy')).toBe(STATUS_PALETTES.healthy);
+    expect(getStatusPalette('degraded')).toBe(STATUS_PALETTES.degraded);
+    expect(getStatusPalette('down')).toBe(STATUS_PALETTES.down);
+  });
+
+  it('falls back to down palette for unknown status', () => {
+    expect(getStatusPalette('mystery')).toBe(STATUS_PALETTES.down);
+    expect(getStatusPalette('')).toBe(STATUS_PALETTES.down);
+  });
+});
+
+describe('getStatusLabel', () => {
+  it('returns Korean labels for known statuses', () => {
+    expect(getStatusLabel('healthy')).toBe('정상');
+    expect(getStatusLabel('degraded')).toBe('부분 장애');
+    expect(getStatusLabel('down')).toBe('중단');
+  });
+
+  it('falls back to raw status string when unknown (디버깅용 가시성)', () => {
+    expect(getStatusLabel('starting')).toBe('starting');
+    expect(getStatusLabel('')).toBe('');
   });
 });

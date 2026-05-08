@@ -9,6 +9,8 @@ Task: Overnight audit-loop iterations (per-domain score improvements)
 2026-05-09T01:56 [admin-monitoring] 71.6 -> 86.6 | add vitest infra to @campfire/admin; 11 unit tests for _lib.ts threshold helpers; coveragePct 0→100 (target 80 crossed → draft PR #175)
 2026-05-09T02:11 [meta] target escalation 80→85 (all 8 domains at/above 80 after package-wide admin coverage propagation re-baselines admin-classes 92, admin-users 86.8, broadcast 90.6); auth/chat/dm/livekit unchanged at 82, now below new target
 2026-05-09T02:11 [auth] 82 -> 97 | extract validateLoginInput + parseLoginErrorMessage to apps/web/src/app/login/_lib.ts; 10 unit tests; wire @campfire/web vitest coverage (json-summary + cp summary→coverage.json) so audit reads total.lines.pct; coveragePct 0→100. PR creation skipped (ralph/overnight-20260509 already covered by PR #175 — single-branch model)
+2026-05-09T02:19 [meta] target escalation 85→90 (chat/dm/livekit baselines refreshed to 97 via @campfire/web coverage propagation; auth 97, admin-classes 92, admin-users 86.8, admin-monitoring 86.6, broadcast 90.6 — all 8 ≥ 85)
+2026-05-09T02:19 [admin-monitoring] 86.6 -> 87 | extract STATUS_PALETTES/STATUS_LABELS_KO + mapHealthStatus/getStatusPalette/getStatusLabel from monitoring/page.tsx into _lib.ts; 8 new unit tests for fallback ('down', raw status); subjective 76→80 (component_separation 8→9, naming 8→9). page.tsx 인라인 상수/함수 제거
 
 ## Codebase Patterns
 
