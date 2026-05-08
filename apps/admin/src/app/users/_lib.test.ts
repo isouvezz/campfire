@@ -5,8 +5,16 @@ import {
   buildUsersQuery,
   buildExportFilename,
   ROLE_TABS,
+  getStatusLabel,
+  getStatusBadgeClass,
+  buildBulkImportPayload,
+  buildExportRow,
+  formatCreatedAtKR,
+  BULK_IMPORT_DEFAULT_PASSWORD,
+  BULK_IMPORT_DEFAULT_ROLE,
   type RoleFilter,
   type UserClassEntry,
+  type UserItem,
 } from './_lib';
 
 const sampleClasses: UserClassEntry[] = [
@@ -108,5 +116,172 @@ describe('ROLE_TABS', () => {
     for (const tab of ROLE_TABS) {
       expect(tab.label.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('getStatusLabel', () => {
+  it('returns 활성 for active', () => {
+    expect(getStatusLabel(true)).toBe('활성');
+  });
+  it('returns 비활성 for inactive', () => {
+    expect(getStatusLabel(false)).toBe('비활성');
+  });
+});
+
+describe('getStatusBadgeClass', () => {
+  it('uses green palette when active', () => {
+    expect(getStatusBadgeClass(true)).toContain('green');
+  });
+  it('uses neutral zinc palette when inactive', () => {
+    expect(getStatusBadgeClass(false)).toContain('zinc');
+  });
+  it('active and inactive class sets are disjoint (no shared color token)', () => {
+    const active = getStatusBadgeClass(true).split(/\s+/);
+    const inactive = getStatusBadgeClass(false).split(/\s+/);
+    expect(active.some((c) => inactive.includes(c))).toBe(false);
+  });
+});
+
+describe('buildBulkImportPayload', () => {
+  it('returns empty users array for empty input', () => {
+    expect(buildBulkImportPayload([])).toEqual({ users: [] });
+  });
+
+  it('fills missing password with default and missing role with USER', () => {
+    const payload = buildBulkImportPayload([{ name: '재헌', email: 'a@b.com' }]);
+    expect(payload.users[0]).toEqual({
+      name: '재헌',
+      email: 'a@b.com',
+      password: BULK_IMPORT_DEFAULT_PASSWORD,
+      globalRole: BULK_IMPORT_DEFAULT_ROLE,
+    });
+  });
+
+  it('preserves explicit password and role when present', () => {
+    const payload = buildBulkImportPayload([
+      { name: 'X', email: 'x@y.com', password: 'secret123', role: 'ADMIN' },
+    ]);
+    expect(payload.users[0]).toEqual({
+      name: 'X',
+      email: 'x@y.com',
+      password: 'secret123',
+      globalRole: 'ADMIN',
+    });
+  });
+
+  it('substitutes empty string for missing name/email (server validates downstream)', () => {
+    // 빈 문자열은 서버 측 422를 유발해 운영자가 어떤 row가 부정확한지 알 수 있게 한다.
+    const payload = buildBulkImportPayload([{}]);
+    expect(payload.users[0]?.name).toBe('');
+    expect(payload.users[0]?.email).toBe('');
+  });
+
+  it('handles mixed rows independently (one valid, one defaulted)', () => {
+    const payload = buildBulkImportPayload([
+      { name: 'A', email: 'a@x.com', password: 'p1', role: 'INSTRUCTOR' },
+      { name: 'B', email: 'b@x.com' },
+    ]);
+    expect(payload.users).toHaveLength(2);
+    expect(payload.users[0]?.password).toBe('p1');
+    expect(payload.users[1]?.password).toBe(BULK_IMPORT_DEFAULT_PASSWORD);
+    expect(payload.users[0]?.globalRole).toBe('INSTRUCTOR');
+    expect(payload.users[1]?.globalRole).toBe(BULK_IMPORT_DEFAULT_ROLE);
+  });
+
+  it('default password constant flags as temporary (운영자가 즉시 reset 권장하는 sentinel)', () => {
+    // 강한 비밀번호로 두면 운영자가 잊고 그대로 쓸 수 있음 — 의도적으로 단순.
+    expect(BULK_IMPORT_DEFAULT_PASSWORD).toBe('changeme123!');
+  });
+
+  it('default role is USER (가장 안전한 권한 — 사후 승격 권장)', () => {
+    expect(BULK_IMPORT_DEFAULT_ROLE).toBe('USER');
+  });
+});
+
+describe('formatCreatedAtKR', () => {
+  it('returns ko-KR locale date string containing year/month/day', () => {
+    const out = formatCreatedAtKR('2026-05-09T12:34:56Z');
+    // ICU formats vary by node version ("2026. 5. 9." or similar) — 핵심은 모든 부분이 포함되는지.
+    expect(out).toMatch(/2026/);
+    expect(out).toMatch(/5/);
+    expect(out).toMatch(/9/);
+  });
+
+  it('handles ISO date-only strings (no time component)', () => {
+    expect(formatCreatedAtKR('2025-01-15')).toMatch(/2025/);
+  });
+});
+
+describe('buildExportRow', () => {
+  const baseUser: UserItem = {
+    id: 'u1',
+    name: '홍길동',
+    email: 'hong@test.com',
+    globalRole: 'USER',
+    isActive: true,
+    createdAt: '2026-05-09T00:00:00Z',
+    enrollmentCount: 2,
+    classes: [
+      { id: 'c1', name: '백엔드 1기', role: 'STUDENT' },
+      { id: 'c2', name: 'React 심화', role: 'INSTRUCTOR' },
+    ],
+  };
+
+  it('uses Korean column headers (Excel에서 곧바로 읽힘)', () => {
+    const row = buildExportRow(baseUser);
+    expect(Object.keys(row)).toEqual([
+      '이름',
+      '이메일',
+      '역할',
+      '상태',
+      '소속 클래스',
+      '클래스 수',
+      '생성일',
+    ]);
+  });
+
+  it('translates globalRole via ROLE_LABELS, falls back to raw on miss', () => {
+    expect(buildExportRow(baseUser)['역할']).toBe('일반');
+    const exotic = { ...baseUser, globalRole: 'GHOST' };
+    expect(buildExportRow(exotic)['역할']).toBe('GHOST');
+  });
+
+  it("renders 활성 / 비활성 via getStatusLabel single source of truth", () => {
+    expect(buildExportRow(baseUser)['상태']).toBe('활성');
+    expect(buildExportRow({ ...baseUser, isActive: false })['상태']).toBe('비활성');
+  });
+
+  it('joins classes with semicolon (CSV-safe — comma collides with column separator)', () => {
+    expect(buildExportRow(baseUser)['소속 클래스']).toBe(
+      '백엔드 1기 (수강생); React 심화 (강사)',
+    );
+  });
+
+  it('coerces enrollmentCount to string (always populated, never empty cell)', () => {
+    expect(buildExportRow(baseUser)['클래스 수']).toBe('2');
+    expect(buildExportRow({ ...baseUser, enrollmentCount: 0 })['클래스 수']).toBe('0');
+  });
+
+  it('handles user with no enrollments (empty class string, count "0")', () => {
+    const empty = { ...baseUser, enrollmentCount: 0, classes: [] };
+    const row = buildExportRow(empty);
+    expect(row['소속 클래스']).toBe('');
+    expect(row['클래스 수']).toBe('0');
+  });
+
+  it('treats null-ish enrollmentCount as 0 (방어 — API가 missing 필드 보내도 cell이 비지 않음)', () => {
+    const odd = { ...baseUser, enrollmentCount: null as unknown as number };
+    expect(buildExportRow(odd)['클래스 수']).toBe('0');
+  });
+
+  it('preserves email and name verbatim (no trimming/encoding)', () => {
+    const padded = { ...baseUser, name: '  홍길동  ', email: 'HONG@TEST.COM' };
+    const row = buildExportRow(padded);
+    expect(row['이름']).toBe('  홍길동  ');
+    expect(row['이메일']).toBe('HONG@TEST.COM');
+  });
+
+  it('생성일 column uses formatCreatedAtKR (locale year present)', () => {
+    expect(buildExportRow(baseUser)['생성일']).toMatch(/2026/);
   });
 });

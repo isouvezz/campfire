@@ -11,6 +11,18 @@ export interface UserClassEntry {
   role: ClassRole;
 }
 
+// 사용자 목록 row — list page와 export row 양쪽에서 공통으로 쓰는 단일 정의.
+export interface UserItem {
+  id: string;
+  name: string;
+  email: string;
+  globalRole: string;
+  isActive: boolean;
+  createdAt: string;
+  enrollmentCount: number;
+  classes: UserClassEntry[];
+}
+
 export type RoleFilter =
   | 'all'
   | 'ADMIN'
@@ -70,4 +82,64 @@ export function buildUsersQuery({ roleFilter, classFilter, search }: UsersQueryP
 export function buildExportFilename(classFilter: string, today: Date = new Date()): string {
   const classSlug = classFilter !== 'all' ? `_${classFilter.slice(0, 8)}` : '';
   return `users${classSlug}_${today.toISOString().slice(0, 10)}`;
+}
+
+// 활성/비활성 라벨 — 단일 source of truth로 두 곳(badge, CSV 상태 컬럼)에서 동일하게 사용.
+export function getStatusLabel(isActive: boolean): string {
+  return isActive ? '활성' : '비활성';
+}
+
+// 상태 뱃지 tailwind 클래스 — 활성=green, 비활성=zinc 중성 (운영자가 한눈에 구별).
+export function getStatusBadgeClass(isActive: boolean): string {
+  return isActive
+    ? 'bg-green-500/10 text-green-400'
+    : 'bg-zinc-700 text-zinc-500';
+}
+
+export interface BulkUserPayload {
+  name: string;
+  email: string;
+  password: string;
+  globalRole: string;
+}
+
+// CSV 가져오기 — password 미지정 시 부여하는 임시 비밀번호. 운영자는 import 직후 reset 권장.
+export const BULK_IMPORT_DEFAULT_PASSWORD = 'changeme123!';
+// CSV 가져오기 — role 미지정 시 일반 사용자로 생성.
+export const BULK_IMPORT_DEFAULT_ROLE = 'USER';
+
+// CSV 가져오기 payload — 빈 cell은 안전한 기본값으로 채워 서버 422를 방지하고 부분 import가 막히지 않게 한다.
+export function buildBulkImportPayload(
+  rows: readonly Record<string, string>[],
+): { users: BulkUserPayload[] } {
+  return {
+    users: rows.map((r) => ({
+      name: r['name'] ?? '',
+      email: r['email'] ?? '',
+      password: r['password'] ?? BULK_IMPORT_DEFAULT_PASSWORD,
+      globalRole: r['role'] ?? BULK_IMPORT_DEFAULT_ROLE,
+    })),
+  };
+}
+
+// 생성일을 ko-KR 로케일로 포맷 — Excel에서 곧바로 읽히는 한국식 표기 ("2026. 5. 9.").
+export function formatCreatedAtKR(iso: string): string {
+  return new Date(iso).toLocaleDateString('ko-KR');
+}
+
+// 한글 컬럼 헤더 CSV row 한 건. classes는 ;-구분(formatClassesCSV)으로 cell 내부 ,와 충돌하지 않게,
+// enrollmentCount는 null 안전(?? 0) String 변환으로 빈 cell이 0으로 표시되도록 한다.
+// Record<string, string>로 두어 downloadCSV(Record<string, unknown>[])와 구조적 호환을 보장.
+export type ExportRow = Record<string, string>;
+
+export function buildExportRow(user: UserItem): ExportRow {
+  return {
+    이름: user.name,
+    이메일: user.email,
+    역할: ROLE_LABELS[user.globalRole] ?? user.globalRole,
+    상태: getStatusLabel(user.isActive),
+    '소속 클래스': formatClassesCSV(user.classes),
+    '클래스 수': String(user.enrollmentCount ?? 0),
+    생성일: formatCreatedAtKR(user.createdAt),
+  };
 }

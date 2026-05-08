@@ -13,24 +13,17 @@ import { useToast } from '@/components/Toast';
 import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
 import {
   ROLE_TABS,
+  buildBulkImportPayload,
   buildExportFilename,
+  buildExportRow,
   buildUsersQuery,
-  formatClassesCSV,
   formatClassesText,
+  getStatusBadgeClass,
+  getStatusLabel,
   type RoleFilter,
-  type UserClassEntry,
+  type UserItem,
 } from './_lib';
 
-interface UserItem {
-  id: string;
-  name: string;
-  email: string;
-  globalRole: string;
-  isActive: boolean;
-  createdAt: string;
-  enrollmentCount: number;
-  classes: UserClassEntry[];
-}
 interface ClassOption { id: string; name: string }
 
 export default function UsersPage() {
@@ -155,7 +148,7 @@ export default function UsersPage() {
     const res = await fetch('/admin/api/v1/admin/users/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ users: rows.map(r => ({ name: r['name'] ?? '', email: r['email'] ?? '', password: r['password'] ?? 'changeme123!', globalRole: r['role'] ?? 'USER' })) }),
+      body: JSON.stringify(buildBulkImportPayload(rows)),
     });
     const json = await res.json();
     if (res.ok) {
@@ -167,18 +160,7 @@ export default function UsersPage() {
 
   const handleExportCSV = () => {
     if (filtered.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
-    downloadCSV(
-      filtered.map(u => ({
-        이름: u.name,
-        이메일: u.email,
-        역할: ROLE_LABELS[u.globalRole] ?? u.globalRole,
-        상태: u.isActive ? '활성' : '비활성',
-        '소속 클래스': formatClassesCSV(u.classes),
-        '클래스 수': String(u.enrollmentCount ?? 0),
-        생성일: new Date(u.createdAt).toLocaleDateString('ko-KR'),
-      })),
-      buildExportFilename(classFilter),
-    );
+    downloadCSV(filtered.map(buildExportRow), buildExportFilename(classFilter));
     toast('CSV 내보내기 완료', 'success');
   };
 
@@ -196,8 +178,8 @@ export default function UsersPage() {
     {
       key: 'isActive', label: '상태',
       render: (r) => (
-        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${r.isActive ? 'bg-green-500/10 text-green-400' : 'bg-zinc-700 text-zinc-500'}`}>
-          {r.isActive ? '활성' : '비활성'}
+        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${getStatusBadgeClass(r.isActive)}`}>
+          {getStatusLabel(r.isActive)}
         </span>
       ),
     },
