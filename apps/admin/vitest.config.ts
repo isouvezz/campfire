@@ -8,7 +8,13 @@ export default defineConfig({
     testTimeout: 30000,
     coverage: {
       provider: 'v8',
-      include: ['src/app/monitoring/_lib.ts', 'src/app/users/_lib.ts', 'src/app/audit/_lib.ts'],
+      include: [
+        'src/app/monitoring/_lib.ts',
+        'src/app/users/_lib.ts',
+        // brackets in [userId] are glob char-classes — escape via [[]/[]] so v8 picks up the file.
+        'src/app/users/[[]userId[]]/_lib.ts',
+        'src/app/audit/_lib.ts',
+      ],
       reporter: ['json-summary'],
       reportsDirectory: '.coverage',
     },

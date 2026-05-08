@@ -1,0 +1,69 @@
+// Shared helpers and constants for the admin user-detail page.
+// Extracted from page.tsx so the view stays declarative and the data-shaping
+// logic (activity stats, enrollment filter, dropdown options) is unit-testable.
+
+export interface GlobalRoleOption {
+  value: 'USER' | 'ADMIN' | 'BOT';
+  label: string;
+}
+
+// 사용자 상세 화면의 globalRole select. CLASS_ROLES와 분리되어 있는 admin 전용 globalRole 3종.
+// 순서는 운영자가 가장 자주 선택하는 순(일반 → 관리자 → 봇).
+export const GLOBAL_ROLE_OPTIONS: readonly GlobalRoleOption[] = [
+  { value: 'USER', label: '일반' },
+  { value: 'ADMIN', label: '관리자' },
+  { value: 'BOT', label: '봇' },
+];
+
+export interface ClassOption {
+  id: string;
+  name: string;
+}
+
+export interface EnrollmentEntry {
+  id: string;
+  role: string;
+  class: { id: string; name: string };
+}
+
+// 클래스 등록 dropdown — 이미 등록된 클래스는 후보에서 제외해 중복 등록을 UI 단계에서 차단.
+export function filterAvailableClasses(
+  allClasses: readonly ClassOption[],
+  enrollments: readonly EnrollmentEntry[],
+): ClassOption[] {
+  const enrolledIds = new Set(enrollments.map((e) => e.class.id));
+  return allClasses.filter((c) => !enrolledIds.has(c.id));
+}
+
+// 활동 통계 — 초 단위 누적을 분으로 환산. Math.round로 30초 미만은 버리고 30초 이상은 1분으로 올림.
+// 음수/NaN/undefined는 0으로 안전하게 처리해 dashboard 카드에 깨진 값이 표시되지 않게 한다.
+export function formatTotalMinutes(totalDurationSeconds: number | null | undefined): number {
+  if (typeof totalDurationSeconds !== 'number' || !Number.isFinite(totalDurationSeconds) || totalDurationSeconds <= 0) {
+    return 0;
+  }
+  return Math.round(totalDurationSeconds / 60);
+}
+
+// 메시지 수 — 천 단위 구분자 포함 한국 로케일 표시 ("1,234").
+// null/undefined/음수는 "0"으로 통일해 카드 UI가 빈 자리 없이 채워지게 한다.
+export function formatMessageCount(count: number | null | undefined): string {
+  if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) {
+    return '0';
+  }
+  return Math.floor(count).toLocaleString('ko-KR');
+}
+
+export interface AddEnrollmentInput {
+  classId: string;
+  role: string;
+}
+
+// 등록 추가 POST body — classId trim하고, role 미지정 시 기본 STUDENT.
+// trim 후 빈 문자열이면 null 반환해 호출 측이 요청 자체를 skip하도록 한다.
+export function buildAddEnrollmentBody(
+  input: AddEnrollmentInput,
+): { classId: string; role: string } | null {
+  const trimmed = input.classId.trim();
+  if (!trimmed) return null;
+  return { classId: trimmed, role: input.role || 'STUDENT' };
+}

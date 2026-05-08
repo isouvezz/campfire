@@ -8,6 +8,14 @@ import { Breadcrumb } from '@/components/Breadcrumb';
 import { Save, KeyRound, Plus, X } from 'lucide-react';
 import { ROLE_BADGE, ROLE_LABELS, CLASS_ROLES } from '@/lib/constants';
 import { useToast } from '@/components/Toast';
+import {
+  GLOBAL_ROLE_OPTIONS,
+  buildAddEnrollmentBody,
+  filterAvailableClasses,
+  formatMessageCount,
+  formatTotalMinutes,
+  type EnrollmentEntry,
+} from './_lib';
 
 interface UserDetail {
   id: string;
@@ -16,11 +24,7 @@ interface UserDetail {
   globalRole: string;
   isActive: boolean;
   createdAt: string;
-  enrollments: Array<{
-    id: string;
-    role: string;
-    class: { id: string; name: string };
-  }>;
+  enrollments: EnrollmentEntry[];
 }
 
 interface ActivityStats {
@@ -128,13 +132,14 @@ export default function UserDetailPage() {
   };
 
   const handleAddToClass = async () => {
-    if (!addClassId.trim()) return;
+    const body = buildAddEnrollmentBody({ classId: addClassId, role: addClassRole });
+    if (!body) return;
     setAddingClass(true);
     try {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId: addClassId.trim(), role: addClassRole }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
         toast('클래스에 등록했습니다', 'success');
@@ -219,9 +224,9 @@ export default function UserDetailPage() {
             <div>
               <label className="mb-1 block text-xs text-zinc-500">역할</label>
               <select value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
-                <option value="USER">일반</option>
-                <option value="ADMIN">관리자</option>
-                <option value="BOT">봇</option>
+                {GLOBAL_ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
               </select>
             </div>
             <div>
@@ -257,7 +262,7 @@ export default function UserDetailPage() {
           <div className="mb-4 flex gap-3">
             <select value={addClassId} onChange={(e) => setAddClassId(e.target.value)} className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
               <option value="">클래스 선택...</option>
-              {allClasses.filter(c => !user.enrollments.some(e => e.class.id === c.id)).map(c => (
+              {filterAvailableClasses(allClasses, user.enrollments).map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
@@ -295,7 +300,7 @@ export default function UserDetailPage() {
             <div className="grid grid-cols-3 gap-4">
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">메시지 (30일)</div>
-                <div className="mt-1 text-2xl font-bold text-white">{(activity.messages?.last30Days ?? 0).toLocaleString()}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{formatMessageCount(activity.messages?.last30Days)}</div>
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">출석 횟수</div>
@@ -303,7 +308,7 @@ export default function UserDetailPage() {
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">총 접속 시간 (분)</div>
-                <div className="mt-1 text-2xl font-bold text-white">{Math.round((activity.attendance?.totalDurationSeconds ?? 0) / 60)}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{formatTotalMinutes(activity.attendance?.totalDurationSeconds)}</div>
               </div>
             </div>
           ) : (
