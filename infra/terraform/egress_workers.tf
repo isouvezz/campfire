@@ -53,4 +53,14 @@ resource "oci_core_instance" "egress" {
     env     = "production"
     role    = "egress"
   }
+
+  # source_details/metadata 변경 시 in-place update 충돌 방지 (web-1과 동일 패턴).
+  # cloud-init은 첫 부팅에만 의미 있어 변경 무시해도 무관 (실제 변경은 destroy + recreate로
+  # 사용자가 명시적으로 요청 시).
+  lifecycle {
+    ignore_changes = [
+      source_details,
+      metadata,
+    ]
+  }
 }

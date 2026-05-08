@@ -1,0 +1,144 @@
+#cloud-config
+# LiveKit 호스트 부팅 시 자동 실행 — Docker 설치 + livekit-server + node-exporter + cadvisor.
+# 메인 서버(${web_private_ip})의 redis(6379)를 분산 모드 backend로 사용.
+# webhook은 외부 도메인(${app_url})으로 https POST.
+#
+# node_ip는 cloud-init runcmd에서 OCI metadata API로 public IP 조회해 livekit.yml에 sed 치환.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - lsb-release
+  - jq
+  - htop
+  - iptables-persistent
+
+write_files:
+  - path: /opt/livekit/livekit.yaml
+    permissions: '0644'
+    owner: root:root
+    content: |
+      port: 7880
+      prometheus_port: 6789
+      log_level: info
+      rtc:
+        tcp_port: 7881
+        port_range_start: 50000
+        port_range_end: 60000
+        use_external_ip: false
+        node_ip: __NODE_PUBLIC_IP__
+      redis:
+        address: ${web_private_ip}:6379
+      room:
+        empty_timeout: 30
+        max_participants: 200
+      keys:
+        ${livekit_api_key}: ${livekit_api_secret}
+      webhook:
+        api_key: ${livekit_api_key}
+        urls:
+          - ${app_url}/api/v1/livekit/webhook
+
+  - path: /opt/livekit/docker-compose.yml
+    permissions: '0644'
+    owner: ubuntu:ubuntu
+    content: |
+      services:
+        livekit:
+          image: livekit/livekit-server:v1.11.0
+          container_name: campfire-livekit
+          restart: always
+          network_mode: host
+          volumes:
+            - /opt/livekit/livekit.yaml:/etc/livekit.yaml:ro
+          command: --config /etc/livekit.yaml
+          logging:
+            driver: json-file
+            options:
+              max-size: "10m"
+              max-file: "3"
+
+        node-exporter:
+          image: prom/node-exporter:latest
+          container_name: campfire-node-exporter
+          restart: always
+          network_mode: host
+          pid: host
+          volumes:
+            - /:/host:ro,rslave
+          command:
+            - --path.rootfs=/host
+            - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|rootfs/var/lib/docker)($|/)
+          logging:
+            driver: json-file
+            options:
+              max-size: "5m"
+              max-file: "2"
+
+        cadvisor:
+          image: gcr.io/cadvisor/cadvisor:v0.50.0
+          container_name: campfire-cadvisor
+          restart: always
+          ports:
+            - "8080:8080"
+          volumes:
+            - /:/rootfs:ro
+            - /var/run:/var/run:ro
+            - /sys:/sys:ro
+            - /var/lib/docker/:/var/lib/docker:ro
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+          command:
+            - --docker_only=true
+            - --store_container_labels=false
+            - --disable_metrics=disk,referenced_memory,resctrl,udp,tcp,advtcp,sched,hugetlb,cpu_topology,memory_numa,oom_event,perf_event,process,cpuset
+          logging:
+            driver: json-file
+            options:
+              max-size: "5m"
+              max-file: "2"
+
+runcmd:
+  # Docker 공식 GPG 키 + 저장소
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - chmod a+r /etc/apt/keyrings/docker.asc
+  - |
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+  - usermod -aG docker ubuntu
+
+  # Public IP를 OCI metadata에서 조회 후 livekit.yaml의 node_ip 치환.
+  # node_ip는 LiveKit이 ICE candidate에 노출하는 IP로 클라이언트가 미디어 직통 연결 시 사용.
+  - |
+    PUBLIC_IP=$(curl -s -H "Authorization: Bearer Oracle" -L http://169.254.169.254/opc/v2/vnics/ | jq -r '.[0].publicIp')
+    if [ -n "$PUBLIC_IP" ] && [ "$PUBLIC_IP" != "null" ]; then
+      sed -i "s/__NODE_PUBLIC_IP__/$PUBLIC_IP/g" /opt/livekit/livekit.yaml
+    else
+      echo "ERROR: cannot resolve public IP from OCI metadata" >&2
+      exit 1
+    fi
+
+  # iptables — Sprint 1 패턴. node-exporter 9100, cadvisor 8080은 subnet inbound,
+  # livekit 7880(signaling, nginx에서만)은 subnet, 7881(TCP fallback)·UDP 50000-60000은 public,
+  # livekit_metrics 6789은 subnet.
+  - iptables -I INPUT 5 -p tcp --dport 9100 -s 10.0.1.0/24 -j ACCEPT
+  - iptables -I INPUT 6 -p tcp --dport 8080 -s 10.0.1.0/24 -j ACCEPT
+  - iptables -I INPUT 7 -p tcp --dport 7880 -s 10.0.1.0/24 -j ACCEPT
+  - iptables -I INPUT 8 -p tcp --dport 7881 -j ACCEPT
+  - iptables -I INPUT 9 -p tcp --dport 6789 -s 10.0.1.0/24 -j ACCEPT
+  - iptables -I INPUT 10 -p udp --dport 50000:60000 -j ACCEPT
+  - netfilter-persistent save
+
+  # docker compose up
+  - cd /opt/livekit && docker compose up -d
+
+  - touch /opt/livekit/.cloud-init-done
+
+final_message: "Campfire livekit host ready — cloud-init completed in $UPTIME seconds"

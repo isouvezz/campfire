@@ -55,3 +55,21 @@ output "egress_ssh_commands" {
   description = "Egress 호스트별 SSH 접속 명령"
   value       = [for ip in oci_core_instance.egress[*].public_ip : "ssh ubuntu@${ip}"]
 }
+
+# ============================================
+# LiveKit 호스트 (Phase 2.0+)
+# ============================================
+output "livekit_public_ips" {
+  description = "LiveKit 호스트 public IP 목록 (count 순)"
+  value       = oci_core_instance.livekit[*].public_ip
+}
+
+output "livekit_private_ips" {
+  description = "LiveKit 호스트 private IP 목록 (nginx upstream / prometheus targets용)"
+  value       = oci_core_instance.livekit[*].private_ip
+}
+
+output "livekit_ssh_commands" {
+  description = "LiveKit 호스트별 SSH 접속 명령"
+  value       = [for ip in oci_core_instance.livekit[*].public_ip : "ssh ubuntu@${ip}"]
+}

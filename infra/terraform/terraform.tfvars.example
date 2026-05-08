@@ -57,3 +57,13 @@ oci_namespace      = "axxxxxxxxxxx"
 oci_bucket         = "campfire-uploads"
 oci_access_key     = "xxxxxxxxxxxxxxxxxxxxxx"
 oci_secret_key     = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+# ============================================
+# LiveKit (SFU) 호스트 (ADR-005 Phase 2.0)
+# Sprint 2 진입 시 livekit_host_count = 1 로 변경 후 terraform apply.
+# ============================================
+livekit_host_count        = 0
+# livekit_instance_ocpus     = 16
+# livekit_instance_memory_gb = 64
+# livekit_boot_volume_gb     = 50
+# app_url                    = "https://campfire.lionverse.io"

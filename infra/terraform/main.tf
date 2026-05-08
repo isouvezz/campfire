@@ -104,12 +104,24 @@ resource "oci_core_security_list" "campfire" {
   }
 
   # --- Ingress: LiveKit RTC (UDP) ---
+  # Sprint 2 (livekit-1 분리): 단일 7882 → 표준 50000-60000 범위 확장.
+  # 1000 동접 + 200명 강의 안정성 위해 UDP 충분히 확보.
   ingress_security_rules {
     protocol = "17" # UDP
     source   = "0.0.0.0/0"
     udp_options {
-      min = 7882
-      max = 7882
+      min = 50000
+      max = 60000
+    }
+  }
+
+  # --- Ingress: LiveKit prometheus_port (subnet 내부, prometheus scrape용) ---
+  ingress_security_rules {
+    protocol = "6"
+    source   = var.subnet_cidr
+    tcp_options {
+      min = 6789
+      max = 6789
     }
   }
 

@@ -160,3 +160,42 @@ variable "oci_secret_key" {
   type        = string
   sensitive   = true
 }
+
+# ============================================
+# LiveKit (SFU) 호스트 (ADR-005 Phase 2.0, Sprint 2)
+# ============================================
+variable "livekit_host_count" {
+  description = "LiveKit SFU 호스트 수. Phase 2.0: 1, Phase 3 multi-node: 2+"
+  type        = number
+  default     = 0
+}
+
+variable "livekit_instance_shape" {
+  description = "LiveKit 호스트 shape"
+  type        = string
+  default     = "VM.Standard.A1.Flex"
+}
+
+variable "livekit_instance_ocpus" {
+  description = "LiveKit 호스트 OCPU. spec 16 OCPU + 1000 동접 capacity"
+  type        = number
+  default     = 16
+}
+
+variable "livekit_instance_memory_gb" {
+  description = "LiveKit 호스트 메모리 (GB). 1000 동접 + simulcast/dynacast"
+  type        = number
+  default     = 64
+}
+
+variable "livekit_boot_volume_gb" {
+  description = "LiveKit 호스트 부트 볼륨 (GB)"
+  type        = number
+  default     = 50
+}
+
+variable "app_url" {
+  description = "Campfire 외부 도메인 (LiveKit webhook url 등). 예: https://campfire.lionverse.io"
+  type        = string
+  default     = "https://campfire.lionverse.io"
+}
