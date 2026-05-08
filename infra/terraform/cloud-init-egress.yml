@@ -115,11 +115,18 @@ runcmd:
   - |
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
   - apt-get update
-  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin iptables-persistent
 
   - usermod -aG docker ubuntu
 
-  # 방화벽 — node-exporter 9100, cadvisor 8080은 OCI security list에서 제어. iptables는 SSH만 보장.
+  # 방화벽 — Ubuntu/Oracle 기본 iptables INPUT chain은 ESTABLISHED + SSH만 ACCEPT,
+  # 나머지는 REJECT (icmp-host-prohibited). docker NAT 컨테이너(8080 published)는
+  # docker가 자동 iptables 룰 추가하나, hostNetwork(node-exporter 9100)은 직접 ACCEPT 필요.
+  # subnet CIDR(10.0.1.0/24)에서만 허용 (OCI security list와 중복 방어).
+  - iptables -I INPUT 5 -p tcp --dport 9100 -s 10.0.1.0/24 -j ACCEPT
+  - iptables -I INPUT 6 -p tcp --dport 8080 -s 10.0.1.0/24 -j ACCEPT
+  - netfilter-persistent save
+
   - mkdir -p /tmp/egress
   - chown ubuntu:ubuntu /tmp/egress
 
