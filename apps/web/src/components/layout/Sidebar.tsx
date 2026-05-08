@@ -82,6 +82,22 @@ export const Sidebar = memo(function Sidebar({
     () => [...dmList].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()),
     [dmList],
   );
+
+  // DM 진입 시 selectedClassId가 null이 되어도 사이드바에 마지막 선택 클래스 highlight 유지.
+  // localStorage persist로 새로고침 후에도 유지.
+  const [lastClassId, setLastClassId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try { return window.localStorage.getItem('campfire.lastClassId'); } catch { return null; }
+  });
+
+  useEffect(() => {
+    if (selectedClassId) {
+      setLastClassId(selectedClassId);
+      try { window.localStorage.setItem('campfire.lastClassId', selectedClassId); } catch { /* ignore */ }
+    }
+  }, [selectedClassId]);
+
+  const visualSelectedClassId = selectedClassId ?? lastClassId;
   const [channelsCollapsed, setChannelsCollapsed] = useState(false);
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -89,6 +105,15 @@ export const Sidebar = memo(function Sidebar({
 
   const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
+
+  // 외부(빈 채팅창 placeholder 등)에서 채널 만들기 모달 열기 트리거
+  useEffect(() => {
+    function handleOpenCreateChannel() {
+      if (canCreateChannel) setShowCreateModal(true);
+    }
+    window.addEventListener('open-create-channel-modal', handleOpenCreateChannel);
+    return () => window.removeEventListener('open-create-channel-modal', handleOpenCreateChannel);
+  }, [canCreateChannel]);
 
   // DM 목록 로드
   useEffect(() => {
@@ -152,7 +177,7 @@ export const Sidebar = memo(function Sidebar({
                 <button
                   onClick={() => onClassSelect(cls.classId)}
                   className={`w-full rounded px-2 py-1.5 text-left text-[13px] transition-colors ${
-                    selectedClassId === cls.classId
+                    visualSelectedClassId === cls.classId
                       ? 'bg-zinc-700/60 text-white'
                       : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
                   }`}
@@ -276,7 +301,7 @@ export const Sidebar = memo(function Sidebar({
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setSettingsChannel(ch); }}
-                            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-600 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-300 group-hover/voice:opacity-100"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/voice:opacity-100"
                             title="채널 설정"
                             aria-label="채널 설정"
                           >
@@ -330,62 +355,57 @@ export const Sidebar = memo(function Sidebar({
             </div>
           )}
 
-          {/* DM 섹션 */}
-          <div className="px-2 py-2">
-            <button
-              onClick={() => setDmCollapsed((v) => !v)}
-              className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
-            >
-              {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
-              <span>다이렉트 메시지</span>
-            </button>
+          {/* DM 섹션 — 1건 이상일 때만 표시 */}
+          {dmList.length > 0 && (
+            <div className="px-2 py-2">
+              <button
+                onClick={() => setDmCollapsed((v) => !v)}
+                className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+              >
+                {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+                <span>다이렉트 메시지</span>
+              </button>
 
-            {!dmCollapsed && (
-              <ul className="mt-1 space-y-px">
-                {sortedDmList.map((dm) => {
-                  const dmUnread = unreadCounts.get(dm.channelId) ?? 0;
-                  const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
-                  return (
-                  <li key={dm.channelId} className="relative">
-                    {hasDmUnread && (
-                      <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
-                    )}
-                    <button
-                      onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
-                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-all duration-150 ${
-                        selectedChannelId === dm.channelId
-                          ? 'bg-[#3a3c42] text-white'
-                          : hasDmUnread
-                            ? 'font-semibold text-white hover:bg-[#35373c]'
-                            : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
-                      }`}
-                    >
-                      <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px]">{dm.otherUser.name}</div>
-                        {dm.lastMessage && (
-                          <div className="truncate text-[11px] text-zinc-600">{dm.lastMessage.content}</div>
-                        )}
-                      </div>
+              {!dmCollapsed && (
+                <ul className="mt-1 space-y-px">
+                  {sortedDmList.map((dm) => {
+                    const dmUnread = unreadCounts.get(dm.channelId) ?? 0;
+                    const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
+                    return (
+                    <li key={dm.channelId} className="relative">
                       {hasDmUnread && (
-                        <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
-                          {dmUnread > 99 ? '99+' : dmUnread}
-                        </span>
+                        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
                       )}
-                    </button>
-                  </li>
-                  );
-                })}
-                {sortedDmList.length === 0 && (
-                  <li className="flex flex-col items-center py-6 text-zinc-600">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mb-2 opacity-30"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    <span className="text-[11px]">아직 대화가 없습니다</span>
-                    <span className="mt-0.5 text-[10px] text-zinc-700">멤버를 클릭하여 DM을 시작하세요</span>
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
+                      <button
+                        onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
+                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-all duration-150 ${
+                          selectedChannelId === dm.channelId
+                            ? 'bg-[#3a3c42] text-white'
+                            : hasDmUnread
+                              ? 'font-semibold text-white hover:bg-[#35373c]'
+                              : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
+                        }`}
+                      >
+                        <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[13px]">{dm.otherUser.name}</div>
+                          {dm.lastMessage && (
+                            <div className="truncate text-[11px] text-zinc-600">{dm.lastMessage.content}</div>
+                          )}
+                        </div>
+                        {hasDmUnread && (
+                          <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
+                            {dmUnread > 99 ? '99+' : dmUnread}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 사용자 영역 */}
@@ -608,7 +628,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onSettings(); }}
-            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-600 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-300 group-hover/ch:opacity-100"
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/ch:opacity-100"
             title="채널 설정"
             aria-label="채널 설정"
           >

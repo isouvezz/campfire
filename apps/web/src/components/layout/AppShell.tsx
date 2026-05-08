@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useParams, usePathname } from 'next/navigation';
 import { Menu, Search } from 'lucide-react';
 import { Sidebar } from './Sidebar';
+import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
 import { TabBar, type TabId } from './TabBar';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
@@ -479,48 +480,58 @@ export function AppShell() {
           ) : (
           <>
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
-            <ChatPanel
-              channelId={selectedChannel?.id ?? null}
-              channelName={selectedChannelName}
-              channelDescription={selectedChannel?.description}
-              channelType={selectedChannel?.type}
-              classId={selectedClassId}
-              classRole={currentClassRole}
-              isPrivateChannel={selectedChannel?.isPrivate ?? false}
-              socket={socket}
-              getUserStatus={getUserStatus}
-              onMarkAsRead={markAsRead}
-              onSearchOpen={() => setIsSearchOpen(true)}
-              onMentionNavigate={(chId, msgId, parentMsgId) => {
-                const ch = channels.find((c) => c.id === chId);
-                if (ch) {
-                  router.push(`/channels/${ch.classId || selectedClassId}/${chId}`);
-                } else {
-                  router.push(`/dm/${chId}`);
-                }
-                // 스레드 답글이면 부모 메시지로 이동, 아니면 해당 메시지로 이동
-                setTargetMessageId(parentMsgId ?? msgId);
-              }}
-              targetMessageId={targetMessageId}
-              threadNotifications={threadNotifications}
-              onMarkThreadRead={markThreadRead}
-              onMarkAllThreadRead={markAllThreadRead}
-              onNavigateDm={async (targetUserId) => {
-                const res = await fetch('/api/v1/dm', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ targetUserId }),
-                });
-                if (res.ok) {
-                  const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
-                  handleDmSelect(json.data.channelId, json.data.otherUser.name);
-                  // 사이드바 DM 목록 즉시 갱신
-                  window.dispatchEvent(new Event('dm-list-refresh'));
-                  // 소켓으로 상대방에게 알림
-                  socketRef.current?.emit('dm:created', { targetUserId, channelId: json.data.channelId });
-                }
-              }}
-            />
+            {selectedClassId && !selectedChannel ? (
+              <ClassEmptyPlaceholder
+                className={classes.find((c) => c.classId === selectedClassId)?.className}
+                classDescription={classes.find((c) => c.classId === selectedClassId)?.description}
+                channelCount={channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE').length}
+                canManage={session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole)}
+                onCreateChannel={() => window.dispatchEvent(new Event('open-create-channel-modal'))}
+              />
+            ) : (
+              <ChatPanel
+                channelId={selectedChannel?.id ?? null}
+                channelName={selectedChannelName}
+                channelDescription={selectedChannel?.description}
+                channelType={selectedChannel?.type}
+                classId={selectedClassId}
+                classRole={currentClassRole}
+                isPrivateChannel={selectedChannel?.isPrivate ?? false}
+                socket={socket}
+                getUserStatus={getUserStatus}
+                onMarkAsRead={markAsRead}
+                onSearchOpen={() => setIsSearchOpen(true)}
+                onMentionNavigate={(chId, msgId, parentMsgId) => {
+                  const ch = channels.find((c) => c.id === chId);
+                  if (ch) {
+                    router.push(`/channels/${ch.classId || selectedClassId}/${chId}`);
+                  } else {
+                    router.push(`/dm/${chId}`);
+                  }
+                  // 스레드 답글이면 부모 메시지로 이동, 아니면 해당 메시지로 이동
+                  setTargetMessageId(parentMsgId ?? msgId);
+                }}
+                targetMessageId={targetMessageId}
+                threadNotifications={threadNotifications}
+                onMarkThreadRead={markThreadRead}
+                onMarkAllThreadRead={markAllThreadRead}
+                onNavigateDm={async (targetUserId) => {
+                  const res = await fetch('/api/v1/dm', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ targetUserId }),
+                  });
+                  if (res.ok) {
+                    const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
+                    handleDmSelect(json.data.channelId, json.data.otherUser.name);
+                    // 사이드바 DM 목록 즉시 갱신
+                    window.dispatchEvent(new Event('dm-list-refresh'));
+                    // 소켓으로 상대방에게 알림
+                    socketRef.current?.emit('dm:created', { targetUserId, channelId: json.data.channelId });
+                  }
+                }}
+              />
+            )}
           </div>
           {/* VideoPanel은 항상 마운트 — 내부에서 mode(full/pip)를 전환 */}
           <div className={activeTab === 'video' ? 'h-full' : 'h-0 overflow-hidden'}>

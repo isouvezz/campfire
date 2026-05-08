@@ -220,13 +220,15 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
               </button>
-              <button
-                onClick={() => { setIsMemberPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
-                className={`rounded-lg p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                title="멤버 목록"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              </button>
+              {channelType !== 'DM' && (
+                <button
+                  onClick={() => { setIsMemberPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
+                  className={`rounded-lg p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  title="멤버 목록"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </button>
+              )}
               {/* 그룹 관리 — 관리 역할(강사·보조강사·매니저)·ADMIN만 (학생은 url 직접 입력 시도해도 페이지 자체가 403 분기로 안내) */}
               {classId && (session?.user?.role === 'ADMIN' || isManagementRole(classRole)) && (
                 <a
