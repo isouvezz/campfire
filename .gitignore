@@ -72,3 +72,7 @@ skills-lock.json
 
 # ralph fresh-context run logs (large, transient)
 scripts/ralph/runs/
+
+# audit visual baselines (regenerated as needed)
+scripts/audit/baselines/
+!scripts/audit/baselines/.gitkeep
