@@ -17,6 +17,10 @@ import {
   ROLE_OCPUS,
   ROLE_LABEL,
   ROLE_BADGE_COLOR,
+  formatLoadAvg,
+  formatLivekitClusterDetail,
+  formatLastCheckedKR,
+  formatRecCapacityRatio,
 } from './_lib';
 
 describe('formatBytes', () => {
@@ -266,5 +270,74 @@ describe('nodeCardClasses', () => {
     expect(ok.border).not.toBe(fail.border);
     expect(ok.bg).not.toBe(fail.bg);
     expect(ok.dot).not.toBe(fail.dot);
+  });
+});
+
+describe('formatLoadAvg', () => {
+  it('returns em-dash for null/non-finite (데이터 없음)', () => {
+    expect(formatLoadAvg(null)).toBe('—');
+    expect(formatLoadAvg(NaN)).toBe('—');
+    expect(formatLoadAvg(Infinity)).toBe('—');
+  });
+
+  it('formats with 2 decimal places', () => {
+    expect(formatLoadAvg(0)).toBe('0.00');
+    expect(formatLoadAvg(0.5)).toBe('0.50');
+    expect(formatLoadAvg(1.234)).toBe('1.23');
+    expect(formatLoadAvg(15.999)).toBe('16.00');
+  });
+
+  it('preserves negative sign (이론상 음수 없음이지만 sanitize하지 않음)', () => {
+    expect(formatLoadAvg(-1.5)).toBe('-1.50');
+  });
+});
+
+describe('formatLivekitClusterDetail', () => {
+  it('returns undefined when cluster missing (HealthCard detail 라인을 숨김)', () => {
+    expect(formatLivekitClusterDetail(undefined)).toBeUndefined();
+    expect(formatLivekitClusterDetail(null)).toBeUndefined();
+  });
+
+  it('formats "{up}/{total} 노드 정상" with slash separator', () => {
+    expect(formatLivekitClusterDetail({ upNodes: 3, totalNodes: 4 })).toBe('3/4 노드 정상');
+    expect(formatLivekitClusterDetail({ upNodes: 0, totalNodes: 4 })).toBe('0/4 노드 정상');
+    expect(formatLivekitClusterDetail({ upNodes: 4, totalNodes: 4 })).toBe('4/4 노드 정상');
+  });
+
+  it('handles single-node cluster', () => {
+    expect(formatLivekitClusterDetail({ upNodes: 1, totalNodes: 1 })).toBe('1/1 노드 정상');
+    expect(formatLivekitClusterDetail({ upNodes: 0, totalNodes: 1 })).toBe('0/1 노드 정상');
+  });
+});
+
+describe('formatLastCheckedKR', () => {
+  it('returns ko-KR localized time string (오전/오후 12시간제)', () => {
+    // node ICU full data 의존 — 정확한 포맷 대신 invariant만 확인.
+    const date = new Date('2026-05-09T03:25:00Z');
+    const result = formatLastCheckedKR(date);
+    expect(typeof result).toBe('string');
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it('matches Date.toLocaleTimeString("ko-KR") output (delegate semantics)', () => {
+    const date = new Date('2026-05-09T15:30:45Z');
+    expect(formatLastCheckedKR(date)).toBe(date.toLocaleTimeString('ko-KR'));
+  });
+});
+
+describe('formatRecCapacityRatio', () => {
+  it('formats "{active} / {capacity}" with surrounding spaces', () => {
+    expect(formatRecCapacityRatio(0, 8)).toBe('0 / 8');
+    expect(formatRecCapacityRatio(3, 16)).toBe('3 / 16');
+    expect(formatRecCapacityRatio(8, 8)).toBe('8 / 8');
+  });
+
+  it('preserves overflow case (active > capacity, 이론상 큐 초과)', () => {
+    // capacity=8 한도를 넘겨 큐 대기 중인 상황도 그대로 표시.
+    expect(formatRecCapacityRatio(10, 8)).toBe('10 / 8');
+  });
+
+  it('handles zero capacity (egress 호스트 없음)', () => {
+    expect(formatRecCapacityRatio(0, 0)).toBe('0 / 0');
   });
 });

@@ -18,6 +18,10 @@ import {
   getRoleBadgeClass,
   isLoadCritical,
   nodeCardClasses,
+  formatLoadAvg,
+  formatLivekitClusterDetail,
+  formatLastCheckedKR,
+  formatRecCapacityRatio,
 } from './_lib';
 
 interface CheckResult {
@@ -187,7 +191,7 @@ function HostCard({ host }: { host: HostInfo }) {
             <div key={x.label} className="rounded-lg bg-zinc-900/40 p-3 text-center">
               <div className="text-[10px] text-zinc-500">{x.label} 평균</div>
               <div className={`mt-1 text-lg font-bold ${loadColor(x.val, cpus)}`}>
-                {x.val !== null ? x.val.toFixed(2) : '—'}
+                {formatLoadAvg(x.val)}
               </div>
             </div>
           ))}
@@ -243,7 +247,7 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
               <span className="text-xs font-medium text-white">진행 중 자동 녹화</span>
             </div>
             <span className={`text-xs font-bold ${recClasses.text}`}>
-              {r.active} / {r.capacity}
+              {formatRecCapacityRatio(r.active, r.capacity)}
             </span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
@@ -323,7 +327,7 @@ export default function MonitoringPage() {
 
   const nodes = health?.livekitNodes ?? [];
   const cluster = health?.clusterStats;
-  const livekitDetail = cluster ? `${cluster.upNodes}/${cluster.totalNodes} 노드 정상` : undefined;
+  const livekitDetail = formatLivekitClusterDetail(cluster);
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
@@ -337,7 +341,7 @@ export default function MonitoringPage() {
               시스템 상태 확인
               {lastChecked && (
                 <span className="ml-2 text-zinc-600">
-                  (마지막 확인: {lastChecked.toLocaleTimeString('ko-KR')})
+                  (마지막 확인: {formatLastCheckedKR(lastChecked)})
                 </span>
               )}
             </p>

@@ -142,3 +142,29 @@ export function nodeCardClasses(isOk: boolean): NodeCardClasses {
     dot: 'bg-red-400',
   };
 }
+
+// load avg 표기 — 소수점 2자리 (1분/5분/15분 cell 공통). null이면 em-dash.
+export function formatLoadAvg(val: number | null): string {
+  if (val === null || !Number.isFinite(val)) return '—';
+  return val.toFixed(2);
+}
+
+// LiveKit 클러스터 상태 카드의 detail 라인 (예: "3/4 노드 정상").
+// cluster stats가 없으면 undefined로 — HealthCard detail prop이 falsy일 때 라인을 숨기도록.
+export function formatLivekitClusterDetail(
+  cluster?: { upNodes: number; totalNodes: number } | null,
+): string | undefined {
+  if (!cluster) return undefined;
+  return `${cluster.upNodes}/${cluster.totalNodes} 노드 정상`;
+}
+
+// "마지막 확인" 시각 — ko-KR locale (오전/오후 12시간제). Date 객체 가정.
+export function formatLastCheckedKR(date: Date): string {
+  return date.toLocaleTimeString('ko-KR');
+}
+
+// 진행 중 자동 녹화 비율 표기 — "active / capacity" 슬래시 구분.
+// 정수만 받음 (RecordingCapacity DTO에서 active/capacity는 항상 number).
+export function formatRecCapacityRatio(active: number, capacity: number): string {
+  return `${active} / ${capacity}`;
+}
