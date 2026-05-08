@@ -52,6 +52,7 @@ rsync -azP --delete \
   --exclude='backups/' \
   --exclude='infra/nginx/ssl/' \
   --exclude='apps/web/public/uploads/' \
+  --exclude='infra/prometheus/targets/*.json' \
   "$PROJECT_ROOT/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
 echo "  ✓ 전송 완료"
 

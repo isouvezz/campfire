@@ -96,6 +96,19 @@ groups:
           summary: "LiveKit 노드 packet loss > 5% (10m)"
           description: "네트워크 품질 저하. 사용자 화상 끊김·품질 저하 징후."
 
+      # --- LiveKit 호스트 다운 (ADR-005 Phase 2.0) ---
+      # role=livekit 라벨이 prometheus targets json에 명시. livekit-1 호스트 다운은
+      # 모든 강의 즉시 끊김 — 가장 위험.
+      - alert: LiveKitHostDown
+        expr: up{job="node-exporter", role="livekit"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: livekit
+        annotations:
+          summary: "LiveKit 호스트 다운 — 모든 강의 즉시 중단"
+          description: "{{ $labels.host }} 가 2분 이상 응답 없음. terraform/console에서 인스턴스 상태 확인 + 즉시 재시작."
+
       # --- Egress 호스트 다운 (ADR-007 Phase 1) ---
       # role=egress 라벨이 prometheus targets json에 명시. egress-1 호스트의
       # node-exporter scrape 실패는 진행 중 녹화 손실 가능성 — critical.

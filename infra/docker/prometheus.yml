@@ -19,10 +19,13 @@ scrape_configs:
     metrics_path: '/metrics'
     scrape_interval: 15s
 
-  # LiveKit 서버 내장 prometheus exporter (livekit.yml prometheus_port: 6789)
+  # LiveKit 서버 내장 prometheus exporter (livekit.yml prometheus_port: 6789).
+  # Sprint 2 (livekit-1 분리) 후 file_sd로 동적 로드. 기존 compose internal target 제거.
+  # targets json 작성 가이드: infra/prometheus/targets/README.md.
   - job_name: 'livekit'
-    static_configs:
-      - targets: ['livekit:6789']
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/livekit-*.json']
+        refresh_interval: 30s
     metrics_path: '/'
     scrape_interval: 15s
 
