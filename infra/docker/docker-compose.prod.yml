@@ -23,9 +23,11 @@ services:
       POSTGRES_USER: ${DB_USER:-campfire}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 필수}
       POSTGRES_DB: ${DB_NAME:-campfire}
-    # base의 '5432:5432'(0.0.0.0) 정의를 reset — prod는 internal docker network 통신만 사용
-    # (외부 DB 접근은 SSH 터널 + docker exec 또는 docker run -it psql)
-    ports: !reset []
+    # base의 '5432:5432'(0.0.0.0)를 호스트 loopback에만 바인딩 — 외부 0.0.0.0 노출 금지.
+    # docker network 내부 통신은 그대로 동작하고, 호스트에서는 SSH 터널(`-L 5433:127.0.0.1:5432`)로
+    # TablePlus 등 GUI를 붙일 수 있다.
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
