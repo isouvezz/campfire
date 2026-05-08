@@ -1,9 +1,9 @@
 # ADR-005: LiveKit Multi-Node Scaling Strategy
 
-- **Status**: Proposed
-- **Date**: 2026-04-24
+- **Status**: **Phase 2.0 진입 (2026-05-08)** — instance-prod-campfire-livekit-1 분리, redis 분산 모드 활성. 다중 SFU 노드는 Phase 3 (별 spec)에서.
+- **Date**: 2026-04-24 (초안), 2026-05-08 (Phase 2.0 적용)
 - **Deciders**: 재헌
-- **Related**: ADR-004 (LiveKit 선택), ROADMAP Phase 2, PROJECT_CONTEXT §2.2 규모
+- **Related**: ADR-004 (LiveKit 선택), ROADMAP Phase 2, PROJECT_CONTEXT §2.2 규모, spec 2026-05-08-sfu-separation
 
 ## Context
 

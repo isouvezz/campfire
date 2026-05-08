@@ -29,6 +29,83 @@
 
 ---
 
+## 2026-05-08 (Session 16-31 — ADR-005 Phase 2.0: SFU(LiveKit) 호스트 분리)
+
+### 컨텍스트
+Sprint 1 (egress 분리) 완료 후 사용자 결정으로 Sprint 2 즉시 진행. SFU도 별 호스트로 격리해 web 배포가 강의 영향 없게 + 1000 동접 / 5~10강의 capacity 확보.
+
+확정 토폴로지 (Sprint 2 후):
+- web-1 (현 단일 호스트): web/api/admin/nginx + postgres + redis + observability
+- livekit-1 (신규, 16/64): livekit-server 단일 + node-exporter + cadvisor
+- egress-1 (Sprint 1, 24/32): egress + node-exporter + cadvisor
+
+### Completed (5 PR + 인프라 적용)
+
+**Spec / Plan (PR #158)**
+- spec/plan: spec 2026-05-08-sfu-separation, plan 2026-05-08-sfu-separation
+
+**PR #158 — terraform module + security list**
+- `livekit_hosts.tf` count, `cloud-init-livekit.yml` (livekit-server v1.11.0 + node-exporter + cadvisor)
+- `variables.tf`/`outputs.tf` livekit_* 추가, `app_url` (webhook URL용)
+- security list: UDP 7882 단일 → 50000-60000 범위 + TCP 6789 (livekit metrics) inbound
+- `egress_workers.tf`에도 lifecycle.ignore_changes 추가 (cloud-init 변경 시 destroy 방지)
+
+**PR #159 — nginx + compose + env (cutover)**
+- `nginx.conf`: `/livekit/` upstream → `__LIVEKIT_PRIVATE_IP__:7880` placeholder
+- `docker-compose.prod.yml`: livekit 서비스 블록 삭제 + web/api/admin LIVEKIT_HOST를 env 변수로
+- `deploy.sh`: nginx.conf placeholder를 `.env`의 `LIVEKIT_PRIVATE_IP`로 sed 치환 (livekit.yml 패턴과 동일). 미설정 시 fail-fast
+
+**hotfix — cloud-init public IP (PR #159 amend)**
+- 첫 cloud-init은 OCI VNIC metadata API(`/opc/v2/vnics/`)로 publicIp 조회 시도했으나 OCI는 publicIp 미노출 → exit 1 → docker compose up 미실행
+- ipify.org / ifconfig.me 외부 서비스로 fallback 체인 변경
+- 운영 livekit-1은 즉시 수동 sed + docker compose up + iptables 룰 추가
+
+**PR #160 — prometheus livekit job file_sd + alert + targets 보호**
+- `prometheus.yml`: livekit job을 `file_sd_configs` (`/etc/prometheus/targets/livekit-*.json`)
+- `rules/campfire.yml`: LiveKitHostDown alert (critical, 2m)
+- `deploy.sh`: rsync `--exclude='infra/prometheus/targets/*.json'` — Sprint 1 호스트의 egress.json이 deploy 시 git ignore 파일이라 삭제되던 사고 fix
+
+**PR #161 — health-check critical 정리**
+- `health-check.sh` critical에서 livekit/egress 제거 (Sprint 1·2 분리 후 메인엔 두 컨테이너 없음)
+- 별 호스트 다운은 prometheus alert로 모니터링
+
+**인프라 적용 (terraform apply + 운영 작업)**
+1. terraform.tfvars에 `livekit_host_count = 1` 설정 + apply (45초 prov)
+2. cloud-init은 publicIp 조회 실패로 docker compose up 미실행 → 즉시 수동 fix (ipify.org로 sed + docker compose up)
+3. iptables 룰 6개 즉시 추가 (subnet inbound 7880/9100/8080/6789 + public 7881/UDP 50000-60000)
+4. web-1 .env에 `LIVEKIT_PRIVATE_IP=10.0.1.188` + `LIVEKIT_HOST=http://10.0.1.188:7880` 추가
+5. PR #159 머지 + deploy → nginx upstream 변경 + web/api/admin 재기동 (downtime 약 1분)
+6. 메인 stale livekit 컨테이너 stop/rm
+7. 운영서버에 prometheus targets json 작성 (livekit-livekit.json + egress 복원)
+8. PR #160 머지 + deploy → livekit job file_sd 적용
+9. health-check critical에서 livekit/egress 제거 후 deploy 재시도 → ✅ 통과
+10. prometheus 강제 reload (SIGHUP + restart) → livekit target 정상
+
+### 검증
+- `terraform output livekit_public_ips`: ["140.238.4.244"] / private 10.0.1.188
+- nginx `/livekit/` upstream: `http://10.0.1.188:7880/` ✓
+- nginx → livekit-1 connectivity HTTP 200 ✓
+- livekit-1: `nodeIP: 140.238.4.244, portICERange: [50000, 60000]`, redis connect ✓
+- prometheus targets: 7개 모두 정상 (livekit/egress/main × cadvisor/node-exporter + livekit metrics)
+- health 통과 (livekit/egress가 critical에서 빠진 후)
+
+### 한계 / Follow-up
+- **새 강의 음성/영상/녹화 end-to-end 검증 미수행** — 사용자 환경에서 테스트 클래스 강의 1건 시작해 정상 SFU + egress-1 녹화 확인 필요
+- **livekit egress 워커 분산 검증** — Sprint 1 egress가 Sprint 2 livekit과 같은 redis pubsub로 통신하는지 강의 시 확인 필요
+- **새 강의 200명 부하 테스트** — Sprint 3 (별 spec)에서 진행. 단일 강의 200명 한도 simulcast/dynacast 동작 검증
+- **secrets 평문** — Sprint 1과 동일. OCI Vault / Instance Principal 전환 follow-up
+- **OCI 결제 누적 ~$380/월** (web Always Free + egress ~$210 + livekit ~$170)
+- **livekit-1 SPOF** — 호스트 다운 = 모든 강의 중단. Phase 4 cold standby 또는 active-active 검토
+
+### Notes
+- **OCI VNIC metadata publicIp 미노출** — `/opc/v2/vnics/`는 privateIp만. 외부 echo 서비스(ipify.org)가 가장 간단한 fallback. 다음 host prov 시 cloud-init이 자동으로 처리
+- **prometheus file_sd reload** — refresh_interval 30s지만 새 job 생성은 SIGHUP 또는 docker restart 필요 (file 추가/제거가 아닌 job 정의 변경 시)
+- **deploy.sh rsync --delete의 위험** — git ignore 파일이 운영서버에서 자동 삭제됨. exclude 명시로 해결. 다음 신규 운영 파일 만들 때 주의
+- **health-check critical 리스트 동기화 필요** — 컨테이너 분리할 때마다 이 리스트 갱신 빠뜨리면 deploy 자동 롤백
+- **stage 컨테이너 자동 정리 없음** — `docker compose up -d`는 기존 컨테이너만 update. compose 파일에서 제거된 서비스는 stop/rm 명시 필요. 다음 분리 작업 시 cleanup 절차 자동화 검토
+
+---
+
 ## 2026-05-08 (Session 16-30 — ADR-007 Phase 1 인프라: egress 호스트 분리 + 멀티호스트 monitoring)
 
 ### 컨텍스트
