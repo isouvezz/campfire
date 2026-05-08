@@ -28,9 +28,16 @@ ssh ubuntu@152.70.246.166 'docker stats --no-stream --format "table {{.Name}}\t{
 ls infra/terraform/*.pem 2>&1
 ```
 
-## 2. Phase 1 — Egress 1대 분리
+## 2. Phase 1 — Egress 1대 분리 (✅ 2026-05-08 적용 완료)
 
-목표: campfire-egress 컨테이너를 메인 서버에서 떼어 별 호스트 1대(2 OCPU / 8 GB)로 이전. LiveKit Redis 분산 패턴이라 코드 변경 없이 LiveKit이 자동 분산.
+**적용 결과**:
+- `instance-prod-campfire-egress-1` (OCI A1.Flex 24 OCPU / 32 GB / 50 GB) prov 완료
+- public IP: 146.56.163.144, private IP: 10.0.1.136
+- egress 단일 컨테이너 + node-exporter + cadvisor 가동 (LiveKit redis pubsub 정상 가입 확인 — `EgressHandler|CLAIM`)
+- 메인 서버에서 egress 컨테이너 제거됨 (compose에서 블록 삭제 + stop/rm)
+- prometheus 멀티호스트 monitoring 활성 (4개 target 모두 `up`)
+
+목표: campfire-egress 컨테이너를 메인 서버에서 떼어 별 호스트 1대로 이전. LiveKit Redis 분산 패턴이라 코드 변경 없이 LiveKit이 자동 분산.
 
 ### 2-1. terraform module 작성
 

@@ -29,6 +29,83 @@
 
 ---
 
+## 2026-05-08 (Session 16-30 — ADR-007 Phase 1 인프라: egress 호스트 분리 + 멀티호스트 monitoring)
+
+### 컨텍스트
+사용자 결정 — 강의 5~10개 / 동시 1000명 운영 기준 서버 분리. 권장 단계 분할 (Sprint 1: egress / Sprint 2: SFU / Sprint 3: 부하 테스트). 본 세션 = Sprint 1.
+
+확정 토폴로지:
+- web-1 (현 단일 호스트 그대로): web/api/admin/nginx + postgres + redis + observability + livekit
+- egress-1 (신규, 24 OCPU / 32 GB): egress 단일 컨테이너 (`max_concurrent: 8`) + node-exporter + cadvisor
+- Sprint 2에서 livekit-1 (16 OCPU / 64 GB) 분리 예정
+
+네이밍: `instance-prod-campfire-{role}-{N}` (사용자 정책)
+
+### Completed (5 PR + 1 spec/plan + 인프라 적용)
+
+**Spec / Plan (PR #153)**
+- `docs/superpowers/specs/2026-05-08-egress-separation.md` — 토폴로지/정책/네트워크/검증 항목 정리
+- `docs/superpowers/plans/2026-05-08-egress-separation.md` — Sprint 1 PR 분할 + 의존성
+
+**PR #153 — terraform module + security list**
+- `egress_workers.tf` count 변수 N대 prov, default 0 → `instance-prod-campfire-egress-{N}`
+- `cloud-init-egress.yml` Docker + egress + node-exporter + cadvisor compose
+- `variables.tf` egress_* 7건 + secrets (livekit/oci) 추가
+- `main.tf` security list 6379/9100/8080 inbound from subnet CIDR
+- `outputs.tf` egress public/private IP + ssh 명령
+
+**PR #154 — compose 정리 + prometheus 멀티호스트 + admin /monitoring**
+- `docker-compose.prod.yml` egress 블록 삭제 + redis ports `${REDIS_PRIVATE_BIND:-127.0.0.1}:6379:6379` binding (egress가 외부에서 접속하기 위함)
+- `prometheus.yml` file_sd_configs 활성 (`/etc/prometheus/targets/*.json` 동적 로드 30s refresh)
+- `prometheus/rules/campfire.yml` EgressHostDown(critical, 2m) + EgressCapacityHigh(warning, 5m, 75% 임계)
+- `prometheus/targets/README.md` 운영 IP 등록 가이드 (json은 git ignore)
+- admin /monitoring API: `firstValue` → instance별 그룹핑 → `HostInfo[]`. 녹화 capacity = egress 호스트 수 × 8
+- admin /monitoring page: 단일 카드 → 인프라 요약 + 호스트별 카드 그리드, role별 OCPU 임계 자동 (main 2 / egress 24 / livekit 16)
+
+**PR #155 — terraform web-1 lifecycle.ignore_changes (hotfix)**
+- terraform apply 시 OCI provider drift로 web-1 update 실패 (`kmsKeyId size must be between 1 and 255`)
+- 원인: 최신 Ubuntu 이미지 OCID로 source_details in-place 변경 시도
+- 해결: `lifecycle.ignore_changes = [source_details, metadata]`로 운영 중 인스턴스 보호
+
+**PR #156 — cloud-init iptables 9100/8080 (hotfix)**
+- egress-1 prov 후 hostNetwork node-exporter가 `down` 상태
+- 원인: Ubuntu 기본 iptables INPUT chain의 REJECT 룰
+- 해결: cloud-init에 `iptables -I INPUT 5 -p tcp --dport 9100 -s 10.0.1.0/24 -j ACCEPT` 추가 + `iptables-persistent` 패키지
+
+**인프라 적용 (terraform apply + 운영 작업)**
+1. terraform.tfvars에 egress secrets 채움 (운영 메인 .env에서 추출)
+2. `terraform apply -var=egress_worker_count=1` → egress-1 인스턴스 prov (45초)
+3. cloud-init 자동 실행 (310초 — Docker 설치 + image pull + compose up)
+4. 메인 .env에 `REDIS_PRIVATE_BIND=10.0.1.187` 추가
+5. PR #154 머지 + deploy → redis 컨테이너 ports binding 적용 + 메인 egress 컨테이너 제거
+6. egress-1에 iptables 9100/8080 ACCEPT 즉시 추가 (cloud-init fix는 다음 호스트부터 적용)
+7. 운영서버 `/opt/campfire/infra/prometheus/targets/`에 node-exporter-egress.json + cadvisor-egress.json 작성 (private IP 10.0.1.136 등록)
+8. 30초 내 prometheus 자동 reload → 4 target 모두 `up`
+
+### 검증
+- `terraform output egress_public_ips`: ["146.56.163.144"]
+- 메인 서버 docker ps에 egress 컨테이너 없음 ✓
+- egress-1 docker ps: campfire-egress / node-exporter / cadvisor 모두 Up ✓
+- egress-1 egress log: `connecting to redis` → `service ready` ✓
+- redis pubsub: `EgressHandler|CLAIM`, `EgressInternal|CLAIM` 채널 가입 확인 ✓
+- prometheus targets: cadvisor/node-exporter × {main, egress} 4개 모두 `up` ✓
+- 메인 서버 redis port: `10.0.1.187:6379` private binding (public 노출 없음) ✓
+
+### 한계 / Follow-up
+- **새 강의 녹화 end-to-end 검증 미수행** — 사용자가 테스트 클래스 강의 1건 진행해 egress-1에서 녹화되는지 + S3 객체 생성되는지 확인 필요. 운영 트래픽 발생할 때 자동 검증 가능
+- **admin /monitoring 화면 검증 사용자 환경에서** — 본 세션 dev 환경에선 `152.70.246.166` 직접 접속이 cert/auth 충돌. 사용자 브라우저(`campfire.lionverse.io/admin/monitoring`)에서 호스트별 카드 노출 + 녹화 capacity = 8건 표시 확인 필요
+- **egress max cost = 4** (default) — config의 cpu_cost 적용 안 된 듯. 8건 동시 capacity 위해 `room_composite_cpu_cost: 0.5` 또는 `max_concurrent_room_composites: 8` 명시 필요. Sprint 3 부하 테스트 진입 전에 튜닝 (별 PR)
+- **secrets 평문 (cloud-init user_data)** — OCI metadata API 통해 노출 가능. OCI Vault / Instance Principal 전환은 follow-up
+- **Sprint 2 (SFU 분리)** — livekit-1 호스트 (16 OCPU / 64 GB) 추가 + nginx reverse proxy 또는 별 도메인. downtime 1~3분 발생, 별 spec 작성 후 진행
+
+### Notes
+- **redis 단일 인스턴스 SPOF 인지** — web-1 다운 = redis 다운 = 모든 강의/녹화 영향. Phase 4 (web HA + Redis Sentinel) 진입 전까지 web-1 인스턴스 health 모니터링이 핵심
+- **OCI provider drift 패턴** — terraform 5.47.0이 새 OCI API 필드 검증과 충돌. 운영 인스턴스에 `lifecycle.ignore_changes` 표준 패턴으로 보호. 이후 신규 호스트도 같은 패턴 적용 권장
+- **iptables vs OCI security list 중복** — cloud-init에 iptables 룰 추가가 보일러플레이트지만 OCI security list 설정이 정확하지 않을 때 안전망 역할. subnet CIDR로만 좁혀 public 노출 방지
+- **prometheus file_sd_configs 패턴 정착** — 호스트 추가 시 코드 변경 0, json 파일 작성만으로 자동 반영. Sprint 2의 livekit-1 추가도 같은 패턴
+
+---
+
 ## 2026-05-08 (Session 16-29 — 멘션 풀폭 fix + 사이드바 통일 + 자잘한 개선 묶음 + 채팅 보완)
 
 ### 컨텍스트

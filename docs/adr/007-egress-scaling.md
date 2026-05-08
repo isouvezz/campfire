@@ -1,9 +1,9 @@
 # ADR-007: Egress Scaling Strategy
 
-- **Status**: Proposed
-- **Date**: 2026-05-06
+- **Status**: **Accepted Phase 1** (2026-05-08 적용 완료, instance-prod-campfire-egress-1 가동)
+- **Date**: 2026-05-06 (초안), 2026-05-08 (Phase 1 적용)
 - **Deciders**: 재헌
-- **Related**: ADR-004 LiveKit, ADR-005 LiveKit Multi-Node Scaling, spec 2026-05-06 auto-recording
+- **Related**: ADR-004 LiveKit, ADR-005 LiveKit Multi-Node Scaling, spec 2026-05-06 auto-recording, spec 2026-05-08-egress-separation
 
 ## Context
 
