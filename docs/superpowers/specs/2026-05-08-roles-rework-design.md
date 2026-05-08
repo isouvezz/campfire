@@ -238,3 +238,18 @@ export const ROLE_ICONS: Record<ClassRole, React.ReactNode> = {
 | 40+ 파일 변경 누락으로 일부 화면에 옛 라벨 잔존 | grep으로 `'TA'`·`'INSTRUCTOR'` 단독 체크 등장 위치 일괄 점검 후 단일 source 사용 강제 |
 | 권한 매핑 누락으로 보조강사·매니저가 채널 개설 못 함 | `isManagementRole` 단일 함수로 일괄, 테스트 매트릭스로 검증 |
 | 노션 핸드북 권한 모델 표가 옛 정보 (3종)로 남음 | [feedback_notion_handbook_batch_update] 정책 따라 batch 갱신 — 사용자 요청 시 일괄 적용 |
+
+## 11. 노션 갱신 영향 (batch 갱신 대기)
+
+본 작업으로 노션 핸드북에 영향:
+- 페이지 2 "시스템 한눈에": 권한 모델 표 (3종 → 5종)
+- 페이지 9 "시스템 설정 키 사전": 영향 없음
+
+사용자 명시 요청 시 일괄 update_page로 반영.
+
+## 12. 운영 적용 결과 (2026-05-08)
+
+PR #171 squash-merged + deploy.sh 실행:
+- enum: `{INSTRUCTOR, ASSISTANT, MANAGER, MENTOR, STUDENT}` 정확
+- enrollments 매핑: INSTRUCTOR 11 / **ASSISTANT 8 (이전 TA들 자동 매핑)** / STUDENT 183
+- migration drift 0, health-check PASS

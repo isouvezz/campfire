@@ -29,6 +29,34 @@
 
 ---
 
+## 2026-05-08 (Session 16-37 — 클래스 역할 5종 + 아이콘 교체)
+
+### 컨텍스트
+INSTRUCTOR/TA/STUDENT 3종 → INSTRUCTOR/ASSISTANT/MANAGER/MENTOR/STUDENT 5종으로 확장. 멤버 목록 왕관 아이콘 교체.
+
+### Completed (PR #171)
+- spec → plan → subagent-driven 풀 사이클 (5 task)
+- prisma enum 5종 + 3-step migration (text-cast 패턴, 단일 트랜잭션 안전)
+- 권한 매트릭스: 관리 3종(강사·보조강사·매니저) 동일 / 일반 2종(멘토·수강생) 동일
+- 단일 source: `@campfire/shared`의 `role-presentation` (label·order·icon·MANAGEMENT_ROLES·isManagementRole·RoleSchema)
+- 아이콘: 왕관 → Megaphone(강사) / BookMarked(보조강사) / Briefcase(매니저) / Compass(멘토) / GraduationCap(수강생)
+- web/admin/api 40+ 파일 일괄 패치 (spec compliance reviewer로 P0/P1 라우트 누락 5건 발견 후 fix)
+- 운영 적용 완료: TA 8건 → ASSISTANT 자동 매핑, enum_range 5종 정확
+
+### 발견된 이슈
+- spec compliance reviewer가 plan §5 누락 라우트 5건(channels open/private 가시성 + 멤버 관리) 발견 → fix2 commit
+- code quality reviewer가 zod 의존성 누락(web→shared barrel로 해결) + EnrollmentDto.role 타입 거짓(ClassRole로 정정) + socket-handler 누락(Task 5에서 처리) 발견
+
+### 노션 batch 갱신 대기 (즉시 반영 X — feedback_notion_handbook_batch_update)
+- 페이지 2 "시스템 한눈에": 권한 모델 표 (3종 → 5종)
+- 페이지 9 "시스템 설정 키 사전": 영향 없음
+
+### 메타
+- spec: docs/superpowers/specs/2026-05-08-roles-rework-design.md
+- plan: docs/superpowers/plans/2026-05-08-roles-rework.md
+
+---
+
 ## 2026-05-08 (Session 16-36 — Notion 운영 핸드북 11페이지 작성)
 
 ### 컨텍스트
