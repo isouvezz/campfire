@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { MANAGEMENT_ROLES } from '@campfire/shared';
 
 interface SearchResultRow {
   id: string;
@@ -28,7 +29,7 @@ async function getAccessibleChannelIds(userId: string, isAdmin: boolean): Promis
           isPrivate: true,
           OR: [
             { members: { some: { userId } } },
-            { class: { enrollments: { some: { userId, role: 'INSTRUCTOR' } } } },
+            { class: { enrollments: { some: { userId, role: { in: [...MANAGEMENT_ROLES] } } } } },
           ],
         },
         { type: 'DM', name: { contains: userId } },

@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Shield, Crown, GraduationCap, MoreVertical, Users as UsersIcon } from 'lucide-react';
+import { MoreVertical, Users as UsersIcon } from 'lucide-react';
+import { ROLE_LABELS, ROLE_ORDER, isManagementRole, type ClassRole } from '@campfire/shared';
+import { ROLE_ICONS } from '@/lib/role-presentation';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { useToast } from '@/components/ui/Toast';
 import { RightSidebarShell } from './RightSidebarShell';
@@ -27,12 +29,12 @@ interface MemberPanelProps {
   onMemberClick: (userId: string, userName: string, userRole: string, avatarUrl: string | null, e: React.MouseEvent) => void;
 }
 
-const ROLE_ORDER: Record<string, number> = { INSTRUCTOR: 0, TA: 1, STUDENT: 2 };
-const ROLE_LABELS: Record<string, string> = { INSTRUCTOR: '강사', TA: '조교', STUDENT: '수강생' };
-const ROLE_ICONS: Record<string, React.ReactNode> = {
-  INSTRUCTOR: <Crown size={12} className="text-yellow-400" />,
-  TA: <Shield size={12} className="text-purple-400" />,
-  STUDENT: <GraduationCap size={12} className="text-zinc-500" />,
+const ROLE_NAME_COLORS: Record<ClassRole, string> = {
+  INSTRUCTOR: 'text-yellow-400',
+  ASSISTANT: 'text-cyan-400',
+  MANAGER: 'text-blue-400',
+  MENTOR: 'text-green-400',
+  STUDENT: 'text-zinc-300',
 };
 
 export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, getUserStatus, onClose, onMemberClick }: MemberPanelProps) {
@@ -41,7 +43,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const [actionMenu, setActionMenu] = useState<{ userId: string; x: number; y: number } | null>(null);
   const { toast } = useToast();
 
-  const canManage = currentUserRole === 'INSTRUCTOR' || currentUserRole === 'ADMIN';
+  const canManage = isManagementRole(currentUserRole) || currentUserRole === 'ADMIN';
 
   const loadMembers = useCallback(async () => {
     setIsLoading(true);
@@ -111,7 +113,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
     return acc;
   }, {});
 
-  const sortedRoles = Object.keys(grouped).sort((a, b) => (ROLE_ORDER[a] ?? 9) - (ROLE_ORDER[b] ?? 9));
+  const sortedRoles = Object.keys(grouped).sort((a, b) => (ROLE_ORDER[a as ClassRole] ?? 9) - (ROLE_ORDER[b as ClassRole] ?? 9));
 
   return (
     <RightSidebarShell
@@ -148,8 +150,8 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
           return (
             <div key={role} className="mb-3">
               <div className="flex items-center gap-1 px-1 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                {ROLE_ICONS[role]}
-                <span>{ROLE_LABELS[role] ?? role} — {roleMembers.length}</span>
+                {ROLE_ICONS[role as ClassRole]}
+                <span>{ROLE_LABELS[role as ClassRole] ?? role} — {roleMembers.length}</span>
               </div>
 
               {/* 온라인 멤버 */}
@@ -192,7 +194,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
             style={{ left: Math.min(actionMenu.x, window.innerWidth - 180), top: Math.min(actionMenu.y, window.innerHeight - 200) }}
           >
             <div className="px-2 py-1 text-[10px] font-semibold text-zinc-500">역할 변경</div>
-            {['INSTRUCTOR', 'TA', 'STUDENT'].map((role) => (
+            {(['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'] as const).map((role) => (
               <button
                 key={role}
                 onClick={() => handleChangeRole(actionMenu.userId, role)}
@@ -245,7 +247,7 @@ function MemberItem({
       <AvatarWithStatus userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} status={status} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
-          <span className={`truncate text-[13px] ${dimmed ? 'text-zinc-600' : member.role === 'INSTRUCTOR' ? 'text-yellow-400' : member.role === 'TA' ? 'text-purple-400' : 'text-zinc-300'}`}>{member.name}</span>
+          <span className={`truncate text-[13px] ${dimmed ? 'text-zinc-600' : ROLE_NAME_COLORS[member.role as ClassRole] ?? 'text-zinc-300'}`}>{member.name}</span>
           {isSelf && <span className="text-[9px] text-zinc-600">(나)</span>}
         </div>
         {member.statusMessage && !dimmed && (

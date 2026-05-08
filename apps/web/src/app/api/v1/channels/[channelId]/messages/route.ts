@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { SendMessageSchema } from '@campfire/shared';
+import { SendMessageSchema, isManagementRole } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
@@ -34,8 +34,8 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  // 비공개 채널: 멤버/강사/어드민만 접근 가능
-  if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+  // 비공개 채널: 멤버/관리 역할(강사·보조강사·매니저)/어드민만 접근 가능
+  if (channel.isPrivate && !isManagementRole(enrollment.role) && session.user.role !== 'ADMIN') {
     const member = await prisma.channelMember.findUnique({
       where: { channelId_userId: { channelId, userId: session.user.id } },
     });
@@ -152,7 +152,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+  if (channel.isPrivate && !isManagementRole(enrollment.role) && session.user.role !== 'ADMIN') {
     const member = await prisma.channelMember.findUnique({
       where: { channelId_userId: { channelId, userId: session.user.id } },
     });
@@ -161,13 +161,12 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     }
   }
 
-  // 공지 채널: 강사·조교·어드민만 게시 가능
+  // 공지 채널: 관리 역할(강사·보조강사·매니저)·어드민만 게시 가능
   if (channel.type === 'ANNOUNCEMENT'
-    && enrollment.role !== 'INSTRUCTOR'
-    && enrollment.role !== 'TA'
+    && !isManagementRole(enrollment.role)
     && session.user.role !== 'ADMIN'
   ) {
-    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 강사/조교만 게시할 수 있습니다' } }, { status: 403 });
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 강사·보조강사·매니저만 게시할 수 있습니다' } }, { status: 403 });
   }
 
   const bodyObj = body as Record<string, unknown>;

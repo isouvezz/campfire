@@ -1,6 +1,7 @@
 import type { Server } from 'socket.io';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
+import { isManagementRole } from '@campfire/shared';
 import { randomUUID } from 'crypto';
 
 interface BreakoutRoom {
@@ -48,15 +49,15 @@ function broadcastUpdate(io: Server, session: BreakoutSession) {
 }
 
 export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket): void {
-  // 브레이크아웃 룸 생성 (강사만)
+  // 브레이크아웃 룸 생성 (관리역할: 강사·보조강사·매니저 + ADMIN)
   socket.on('breakout:create', async (payload: { classId: string; roomCount: number; mode: 'assigned' | 'self-select'; durationMinutes?: number }) => {
     if (!payload?.classId || !payload.roomCount) return;
 
-    // 강사 확인
+    // 관리역할 확인
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId: socket.user?.id, classId: payload.classId } },
     });
-    if (!enrollment || (enrollment.role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN')) return;
+    if (!enrollment || (!isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN')) return;
 
     // 이미 세션이 있으면 무시
     if (sessions.has(payload.classId)) return;

@@ -3,12 +3,39 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
+import { RoleSchema, type ClassRole } from '@campfire/shared';
 
 type RouteContext = { params: Promise<{ classId: string }> };
 
 interface BulkMemberInput {
   email: string;
-  role: 'INSTRUCTOR' | 'TA' | 'STUDENT';
+  role: string;
+}
+
+// 한국어 라벨 → enum 매핑 (CSV 운영 편의)
+// 옛 'TA'·'조교' 라벨은 ASSISTANT로 호환 매핑 (점진 이행)
+const ROLE_KO_TO_ENUM: Record<string, ClassRole> = {
+  '강사': 'INSTRUCTOR',
+  '보조강사': 'ASSISTANT',
+  '조교': 'ASSISTANT',
+  'TA': 'ASSISTANT',
+  '매니저': 'MANAGER',
+  '멘토': 'MENTOR',
+  '수강생': 'STUDENT',
+  '학생': 'STUDENT',
+};
+
+function normalizeRole(input: string | undefined): ClassRole | null {
+  if (!input) return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  // 1) enum 직매칭 (대소문자 정규화)
+  const upper = trimmed.toUpperCase();
+  const parsed = RoleSchema.safeParse(upper);
+  if (parsed.success) return parsed.data;
+  // 2) 한국어 라벨 매핑
+  if (trimmed in ROLE_KO_TO_ENUM) return ROLE_KO_TO_ENUM[trimmed]!;
+  return null;
 }
 
 export const POST = withErrorHandler(async (req: NextRequest, ctx: RouteContext) => {
@@ -47,16 +74,16 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx: RouteContext)
         continue;
       }
 
-      const validRoles = ['INSTRUCTOR', 'TA', 'STUDENT'] as const;
-      if (!validRoles.includes(member.role)) {
+      const normalized = normalizeRole(member.role);
+      if (!normalized) {
         results.push({ email: member.email, success: false, error: 'Invalid role' });
         continue;
       }
 
       await prisma.enrollment.upsert({
         where: { userId_classId: { userId: user.id, classId } },
-        create: { userId: user.id, classId, role: member.role },
-        update: { role: member.role },
+        create: { userId: user.id, classId, role: normalized },
+        update: { role: normalized },
       });
 
       results.push({ email: member.email, success: true });

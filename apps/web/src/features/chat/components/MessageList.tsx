@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
+import { ROLE_LABELS, isManagementRole, type ClassRole } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { LinkPreview, extractFirstUrl } from './LinkPreview';
 import { FileAttachment } from './FileAttachment';
@@ -66,15 +67,20 @@ function formatRelativeTime(iso: string): string {
   return formatTime(iso);
 }
 
-const ROLE_COLORS: Record<string, string> = {
+const ROLE_COLORS: Record<ClassRole, string> = {
   INSTRUCTOR: 'text-yellow-400',
-  TA: 'text-purple-400',
+  ASSISTANT: 'text-cyan-400',
+  MANAGER: 'text-blue-400',
+  MENTOR: 'text-green-400',
   STUDENT: 'text-zinc-200',
 };
 
-const ROLE_BADGES: Record<string, { label: string; color: string }> = {
-  INSTRUCTOR: { label: '강사', color: 'bg-yellow-500/20 text-yellow-400' },
-  TA: { label: '조교', color: 'bg-purple-500/20 text-purple-400' },
+const ROLE_BADGE_COLORS: Record<ClassRole, string> = {
+  INSTRUCTOR: 'bg-yellow-500/20 text-yellow-400',
+  ASSISTANT: 'bg-cyan-500/20 text-cyan-400',
+  MANAGER: 'bg-blue-500/20 text-blue-400',
+  MENTOR: 'bg-green-500/20 text-green-400',
+  STUDENT: 'bg-zinc-700/40 text-zinc-300',
 };
 
 function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
@@ -143,7 +149,7 @@ const MessageItem = memo(function MessageItem({
   const isOptimistic = msg.id.startsWith('temp-');
   const isFailed = msg.id.startsWith('failed-');
   const isOwner = msg.userId === currentUserId;
-  const canDelete = isOwner || currentUserRole === 'ADMIN' || currentUserRole === 'INSTRUCTOR';
+  const canDelete = isOwner || currentUserRole === 'ADMIN' || isManagementRole(currentUserRole);
   const isEdited = msg.updatedAt !== msg.createdAt;
 
   // ↑키 수정 요청 처리
@@ -309,13 +315,13 @@ const MessageItem = memo(function MessageItem({
             {isGroupStart && (
               <div className="flex items-center gap-1.5 min-w-0">
                 <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className={`text-[15px] font-bold hover:underline ${ROLE_COLORS[msg.userRole ?? ''] ?? 'text-white'}`}>{msg.userName || '나'}</span>
+                  <span className={`text-[15px] font-bold hover:underline ${ROLE_COLORS[msg.userRole as ClassRole] ?? 'text-white'}`}>{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
                 )}
-                {msg.userRole && ROLE_BADGES[msg.userRole] && (
-                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ROLE_BADGES[msg.userRole]!.color}`}>{ROLE_BADGES[msg.userRole]!.label}</span>
+                {msg.userRole && msg.userRole !== 'STUDENT' && ROLE_LABELS[msg.userRole as ClassRole] && (
+                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ROLE_BADGE_COLORS[msg.userRole as ClassRole]}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600 shrink-0">(수정됨)</span>}

@@ -17,6 +17,7 @@ import { Bell, BellOff, Inbox, Search } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
+import { isManagementRole } from '@campfire/shared';
 import { NotificationInbox } from './NotificationInbox';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 
@@ -226,8 +227,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               </button>
-              {/* 그룹 관리 — 강사·TA·ADMIN만 (학생은 url 직접 입력 시도해도 페이지 자체가 403 분기로 안내) */}
-              {classId && (session?.user?.role === 'ADMIN' || classRole === 'INSTRUCTOR' || classRole === 'TA') && (
+              {/* 그룹 관리 — 관리 역할(강사·보조강사·매니저)·ADMIN만 (학생은 url 직접 입력 시도해도 페이지 자체가 403 분기로 안내) */}
+              {classId && (session?.user?.role === 'ADMIN' || isManagementRole(classRole)) && (
                 <a
                   href={`/classes/${classId}/groups`}
                   className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:text-orange-300"
@@ -292,9 +293,9 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           </div>
         )}
 
-        {channelType === 'ANNOUNCEMENT' && classRole !== 'INSTRUCTOR' && classRole !== 'TA' ? (
+        {channelType === 'ANNOUNCEMENT' && !isManagementRole(classRole) && session?.user?.role !== 'ADMIN' ? (
           <div className="border-t border-[#202225] bg-amber-500/5 px-4 py-3 text-center text-xs text-zinc-500">
-            <span className="text-amber-400/70">📢</span> 공지사항 채널은 강사·조교만 게시할 수 있습니다
+            <span className="text-amber-400/70">📢</span> 공지사항 채널은 강사·보조강사·매니저만 게시할 수 있습니다
           </div>
         ) : (
           <ChatInput
@@ -349,7 +350,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           classId={classId}
           isOpen={isMemberPanelOpen}
           currentUserId={userId}
-          currentUserRole={classRole === 'INSTRUCTOR' ? 'INSTRUCTOR' : session?.user?.role === 'ADMIN' ? 'ADMIN' : 'STUDENT'}
+          currentUserRole={session?.user?.role === 'ADMIN' ? 'ADMIN' : classRole ?? 'STUDENT'}
           getUserStatus={getUserStatus ?? (() => 'offline')}
           onClose={() => setIsMemberPanelOpen(false)}
           onMemberClick={(uid, name, role, avatarUrl, e) => {
@@ -390,7 +391,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           channelId={channelId}
           channelName={channelName ?? ''}
           classId={classId}
-          canManage={session?.user?.role === 'ADMIN' || classRole === 'INSTRUCTOR'}
+          canManage={session?.user?.role === 'ADMIN' || isManagementRole(classRole)}
           onClose={() => setIsMemberModalOpen(false)}
         />
       )}

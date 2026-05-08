@@ -6,7 +6,7 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Save, KeyRound, Plus, X } from 'lucide-react';
-import { ROLE_BADGE } from '@/lib/constants';
+import { ROLE_BADGE, ROLE_LABELS, CLASS_ROLES } from '@/lib/constants';
 import { useToast } from '@/components/Toast';
 
 interface UserDetail {
@@ -262,9 +262,9 @@ export default function UserDetailPage() {
               ))}
             </select>
             <select value={addClassRole} onChange={(e) => setAddClassRole(e.target.value)} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
-              <option value="STUDENT">수강생</option>
-              <option value="TA">TA</option>
-              <option value="INSTRUCTOR">강사</option>
+              {CLASS_ROLES.map((r) => (
+                <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+              ))}
             </select>
             <button onClick={handleAddToClass} disabled={addingClass || !addClassId.trim()} className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
               <Plus size={14} /> 추가
@@ -275,8 +275,8 @@ export default function UserDetailPage() {
               <div key={e.id} className="flex items-center justify-between rounded-lg border border-zinc-800/50 bg-zinc-900 px-4 py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-medium text-white">{e.class.name}</span>
-                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[e.role]}`}>
-                    {e.role}
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[e.role] ?? ROLE_BADGE['STUDENT']}`}>
+                    {ROLE_LABELS[e.role] ?? e.role}
                   </span>
                 </div>
                 <button onClick={() => setRemoveEnrollmentId(e.class.id)} className="rounded p-1 text-zinc-500 hover:text-red-400">

@@ -8,7 +8,7 @@ import { logAudit } from '@/lib/audit';
 type Ctx = { params: Promise<{ classId: string; groupId: string; userId: string }> };
 
 /**
- * 그룹 멤버 제거 — INSTRUCTOR/TA + ADMIN.
+ * 그룹 멤버 제거 — 관리 역할(강사·보조강사·매니저) + ADMIN.
  * 멤버가 없으면 200(멱등). audit에 결과 남김.
  */
 export const DELETE = withErrorHandler(async (_req: NextRequest, ctx: Ctx) => {

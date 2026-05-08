@@ -27,7 +27,7 @@ export async function createTestClass(name: string) {
   return prisma.class.create({ data: { name } });
 }
 
-export async function enrollUser(userId: string, classId: string, role: 'INSTRUCTOR' | 'TA' | 'STUDENT' = 'STUDENT') {
+export async function enrollUser(userId: string, classId: string, role: 'INSTRUCTOR' | 'ASSISTANT' | 'MANAGER' | 'MENTOR' | 'STUDENT' = 'STUDENT') {
   return prisma.enrollment.upsert({
     where: { userId_classId: { userId, classId } },
     update: {},

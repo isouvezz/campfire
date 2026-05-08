@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MessageSquare, AtSign, Settings } from 'lucide-react';
+import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { AvatarWithStatus, getStatusLabel } from './AvatarWithStatus';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
 import { getAvatarColor } from '@/lib/avatar-color';
@@ -21,19 +22,17 @@ interface UserProfilePopupProps {
 }
 
 function roleLabel(role?: string): string {
-  switch (role) {
-    case 'INSTRUCTOR': return '강사';
-    case 'TA': return '조교';
-    case 'STUDENT': return '수강생';
-    case 'ADMIN': return '관리자';
-    default: return '멤버';
-  }
+  if (!role) return '멤버';
+  if (role === 'ADMIN') return '관리자';
+  return ROLE_LABELS[role as ClassRole] ?? '멤버';
 }
 
 function roleColor(role?: string): string {
   switch (role) {
     case 'INSTRUCTOR': return 'text-yellow-400 bg-yellow-400/10';
-    case 'TA': return 'text-purple-400 bg-purple-400/10';
+    case 'ASSISTANT': return 'text-cyan-400 bg-cyan-400/10';
+    case 'MANAGER': return 'text-blue-400 bg-blue-400/10';
+    case 'MENTOR': return 'text-green-400 bg-green-400/10';
     case 'ADMIN': return 'text-red-400 bg-red-400/10';
     default: return 'text-zinc-400 bg-zinc-400/10';
   }

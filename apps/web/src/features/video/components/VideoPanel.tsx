@@ -4,6 +4,7 @@ import { VideoRoom } from './VideoRoom';
 import { BreakoutRoomView } from './BreakoutRoomView';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
 import { Video } from 'lucide-react';
+import { isManagementRole } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
@@ -26,7 +27,7 @@ export function VideoPanel({
 }: VideoPanelProps) {
   // 브레이크아웃 룸은 음성 채널로 대체 — UI 숨김 (코드는 보존)
   const breakout = useBreakoutRooms(socket, classId, currentUserId);
-  const isInstructor = currentClassRole === 'INSTRUCTOR';
+  const isInstructor = isManagementRole(currentClassRole);
   const showBreakout = false; // 비활성화 — 음성 채널로 대체
 
   if (!classId) {

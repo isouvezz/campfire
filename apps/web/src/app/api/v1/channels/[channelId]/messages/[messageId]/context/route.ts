@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { isManagementRole } from '@campfire/shared';
 
 /**
  * GET /api/v1/channels/:channelId/messages/:messageId/context?limit=25
@@ -38,7 +39,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     if (!enrollment) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
     }
-    if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+    if (channel.isPrivate && !isManagementRole(enrollment.role) && session.user.role !== 'ADMIN') {
       const member = await prisma.channelMember.findUnique({
         where: { channelId_userId: { channelId, userId: session.user.id } },
       });

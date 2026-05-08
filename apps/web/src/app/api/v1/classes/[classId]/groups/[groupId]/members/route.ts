@@ -47,7 +47,7 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx: Ctx) => {
 });
 
 /**
- * 그룹 멤버 추가 — INSTRUCTOR/TA + ADMIN.
+ * 그룹 멤버 추가 — 관리 역할(강사·보조강사·매니저) + ADMIN.
  * 후보 사용자는 해당 클래스에 enrolled된 사람만. body: { userIds: string[] }
  * 멱등 — 이미 있는 멤버는 무시 (createMany skipDuplicates).
  */

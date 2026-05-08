@@ -3,10 +3,11 @@
  *
  * 그룹 멤버 list × 채널 가시 사용자 교집합을 구해 본인(보낸이) 제외 후 notification 생성.
  * - public 채널: enrollment 있는 사용자에게 알림 가능
- * - private 채널: ChannelMember 또는 INSTRUCTOR/ADMIN만 가시
+ * - private 채널: ChannelMember 또는 관리역할(INSTRUCTOR/ASSISTANT/MANAGER)/ADMIN만 가시
  *
  * 큰 그룹(200명) 기준 createMany 1건이라 DB 부하 가벼움.
  */
+import { MANAGEMENT_ROLES } from '@campfire/shared';
 import { prisma } from '../lib/prisma.js';
 
 interface FanoutInput {
@@ -35,7 +36,7 @@ export async function fanoutGroupMentionNotifications(input: FanoutInput): Promi
   // 2. 채널 가시 사용자 set 구성
   let visibleIds: Set<string>;
   if (isPrivateChannel) {
-    // ChannelMember + INSTRUCTOR + ADMIN
+    // ChannelMember + 관리역할(INSTRUCTOR/ASSISTANT/MANAGER) + ADMIN
     const [members, privileged] = await Promise.all([
       prisma.channelMember.findMany({
         where: { channelId, userId: { in: candidateIds } },
@@ -48,7 +49,7 @@ export async function fanoutGroupMentionNotifications(input: FanoutInput): Promi
             { globalRole: 'ADMIN' },
             {
               enrollments: {
-                some: { classId, role: 'INSTRUCTOR' },
+                some: { classId, role: { in: [...MANAGEMENT_ROLES] } },
               },
             },
           ],

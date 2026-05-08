@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { isManagementRole } from '@campfire/shared';
 
 // 비공개 채널 멤버 목록 조회
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
@@ -32,7 +33,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   });
 });
 
-// 비공개 채널에 멤버 추가 (강사/어드민만)
+// 비공개 채널에 멤버 추가 (관리 권한자: 강사·보조강사·매니저/어드민만)
 export const POST = withErrorHandler(async (req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
@@ -55,12 +56,12 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Private channel not found' } }, { status: 404 });
   }
 
-  // 강사/어드민만 멤버 추가 가능
+  // 관리 권한자(강사·보조강사·매니저)/어드민만 멤버 추가 가능
   const enrollment = await prisma.enrollment.findUnique({
     where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
   });
 
-  if (enrollment?.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+  if (!isManagementRole(enrollment?.role) && session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can add members' } }, { status: 403 });
   }
 
@@ -109,7 +110,7 @@ export const DELETE = withErrorHandler(async (req: Request, { params }: { params
     where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
   });
 
-  if (enrollment?.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+  if (!isManagementRole(enrollment?.role) && session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can remove members' } }, { status: 403 });
   }
 

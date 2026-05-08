@@ -46,7 +46,7 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx: Ctx) => {
 });
 
 /**
- * 그룹 생성 — INSTRUCTOR/TA + ADMIN.
+ * 그룹 생성 — 관리 역할(강사·보조강사·매니저) + ADMIN.
  */
 export const POST = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
   const session = await auth();

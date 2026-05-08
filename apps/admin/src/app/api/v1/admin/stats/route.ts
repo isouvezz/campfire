@@ -12,13 +12,27 @@ export const GET = withErrorHandler(async () => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const [userCount, classCount, channelCount, messageCount, todayMessages, instructorCount, studentCount] = await Promise.all([
+  const [
+    userCount,
+    classCount,
+    channelCount,
+    messageCount,
+    todayMessages,
+    instructorCount,
+    assistantCount,
+    managerCount,
+    mentorCount,
+    studentCount,
+  ] = await Promise.all([
     prisma.user.count({ where: { globalRole: { not: 'BOT' } } }),
     prisma.class.count(),
     prisma.channel.count(),
     prisma.message.count({ where: { deletedAt: null } }),
     prisma.message.count({ where: { deletedAt: null, createdAt: { gte: today } } }),
     prisma.enrollment.count({ where: { role: 'INSTRUCTOR' } }),
+    prisma.enrollment.count({ where: { role: 'ASSISTANT' } }),
+    prisma.enrollment.count({ where: { role: 'MANAGER' } }),
+    prisma.enrollment.count({ where: { role: 'MENTOR' } }),
     prisma.enrollment.count({ where: { role: 'STUDENT' } }),
   ]);
 
@@ -42,6 +56,9 @@ export const GET = withErrorHandler(async () => {
     data: {
       userCount,
       instructorCount,
+      assistantCount,
+      managerCount,
+      mentorCount,
       studentCount,
       classCount,
       channelCount,

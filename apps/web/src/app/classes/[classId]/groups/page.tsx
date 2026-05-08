@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { Plus, Trash2, Users, Edit2, X, ArrowLeft, UserPlus, UserMinus } from 'lucide-react';
+import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 
 interface GroupItem {
   id: string;
@@ -25,7 +26,7 @@ interface GroupMemberItem { userId: string; name: string; email: string }
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$|^[a-z0-9]$/;
 
-/** 강사·TA·ADMIN용 그룹 관리 페이지. 권한은 web /api/v1/classes/[classId]/groups의 서버 가드에 의존.
+/** 관리 역할(강사·보조강사·매니저)·ADMIN용 그룹 관리 페이지. 권한은 web /api/v1/classes/[classId]/groups의 서버 가드에 의존.
  *  학생이 url 직접 입력해도 api 403으로 빈 화면. */
 export default function GroupsPage() {
   const router = useRouter();
@@ -361,7 +362,7 @@ export default function GroupsPage() {
                         <div key={cm.userId} className="flex items-center justify-between border-b border-zinc-800/40 px-3 py-2 last:border-b-0">
                           <div className="min-w-0">
                             <div className="truncate text-sm text-white">{cm.name}</div>
-                            <div className="truncate text-[10px] text-zinc-500">{cm.email} · {cm.role}</div>
+                            <div className="truncate text-[10px] text-zinc-500">{cm.email} · {ROLE_LABELS[cm.role as ClassRole] ?? cm.role}</div>
                           </div>
                           <button
                             onClick={() => void handleAddMember(cm.userId)}

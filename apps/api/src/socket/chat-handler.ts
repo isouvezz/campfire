@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import { SendMessageSchema, EditMessageSchema } from '@campfire/shared';
+import { SendMessageSchema, EditMessageSchema, isManagementRole } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
@@ -27,8 +27,8 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     });
     if (!enrollment) return;
 
-    // 비공개 채널: 멤버/강사/어드민만 접근
-    if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN') {
+    // 비공개 채널: 멤버/관리역할(강사·보조강사·매니저)/어드민만 접근
+    if (channel.isPrivate && !isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN') {
       const member = await prisma.channelMember.findUnique({
         where: { channelId_userId: { channelId, userId: socket.user.id } },
       });
@@ -81,7 +81,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       const role = enrollmentMap.get(ch.classId);
       if (!role) continue;
 
-      if (ch.isPrivate && role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN') {
+      if (ch.isPrivate && !isManagementRole(role) && socket.user.role !== 'ADMIN') {
         if (!memberSet.has(ch.id)) continue;
       }
 
@@ -127,8 +127,8 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         return;
       }
 
-      // 비공개 채널 멤버 체크
-      if (channel.isPrivate && enrollment.role !== 'INSTRUCTOR' && socket.user.role !== 'ADMIN') {
+      // 비공개 채널 멤버 체크 — 관리역할(강사·보조강사·매니저)·ADMIN은 자동 가시
+      if (channel.isPrivate && !isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN') {
         const member = await prisma.channelMember.findUnique({
           where: { channelId_userId: { channelId: parsed.data.channelId, userId: socket.user.id } },
         });
@@ -171,7 +171,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       });
 
       // 그룹 mention 알림 fanout — 그룹 멤버 ∩ 채널 가시 사용자.
-      // private 채널은 ChannelMember 또는 INSTRUCTOR/ADMIN만 가시. public 채널은 enrollment.
+      // private 채널은 ChannelMember 또는 관리역할(INSTRUCTOR/ASSISTANT/MANAGER)/ADMIN만 가시. public 채널은 enrollment.
       // 그룹 멤버 list에서 본인(보낸이) 제외 + 가시 권한 있는 멤버에만 notification 생성.
       if (validGroupIds.length > 0) {
         try {
@@ -291,7 +291,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         return;
       }
 
-      // 본인 메시지 또는 ADMIN, 또는 해당 채널 클래스의 INSTRUCTOR
+      // 본인 메시지 또는 ADMIN, 또는 해당 채널 클래스의 관리역할(강사·보조강사·매니저) — web DELETE 라우트와 동일 정책
       const isOwner = message.userId === socket.user.id;
       let isPrivileged = socket.user.role === 'ADMIN';
 
@@ -304,7 +304,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
           const enrollment = await prisma.enrollment.findUnique({
             where: { userId_classId: { userId: socket.user.id, classId: channel.classId } },
           });
-          if (enrollment?.role === 'INSTRUCTOR') isPrivileged = true;
+          if (isManagementRole(enrollment?.role)) isPrivileged = true;
         }
       }
 

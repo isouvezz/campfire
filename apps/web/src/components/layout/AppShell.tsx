@@ -19,6 +19,7 @@ import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
+import { isManagementRole } from '@campfire/shared';
 
 export function AppShell() {
   const router = useRouter();
@@ -472,7 +473,7 @@ export function AppShell() {
               onToggleExpand={() => {}}
               onToggleFullscreen={() => setIsVoiceFullscreen(false)}
               onLeave={() => { voice.leave(); setIsVoiceFullscreen(false); }}
-              showRecording={currentClassRole === 'INSTRUCTOR' || session?.user?.role === 'ADMIN'}
+              showRecording={isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN'}
               classId={selectedClassId ?? undefined}
             />
           ) : (
@@ -552,7 +553,7 @@ export function AppShell() {
             onToggleExpand={() => setIsVoicePanelExpanded((v) => !v)}
             onToggleFullscreen={() => setIsVoiceFullscreen(true)}
             onLeave={voice.leave}
-            showRecording={currentClassRole === 'INSTRUCTOR' || session?.user?.role === 'ADMIN'}
+            showRecording={isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN'}
             classId={selectedClassId ?? undefined}
           />
         )}

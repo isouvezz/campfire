@@ -8,7 +8,7 @@ import { logAudit } from '@/lib/audit';
 type Ctx = { params: Promise<{ classId: string; groupId: string }> };
 
 /**
- * 그룹 수정 (name/slug/description). INSTRUCTOR/TA + ADMIN.
+ * 그룹 수정 (name/slug/description). 관리 역할(강사·보조강사·매니저) + ADMIN.
  */
 export const PATCH = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
   const session = await auth();
@@ -79,7 +79,7 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
 });
 
 /**
- * 그룹 삭제 (cascade로 GroupMember 함께). INSTRUCTOR/TA + ADMIN.
+ * 그룹 삭제 (cascade로 GroupMember 함께). 관리 역할(강사·보조강사·매니저) + ADMIN.
  * 메시지의 그룹 mention은 그대로 두고 클라이언트가 '삭제된 그룹' 칩으로 표시.
  */
 export const DELETE = withErrorHandler(async (_req: NextRequest, ctx: Ctx) => {

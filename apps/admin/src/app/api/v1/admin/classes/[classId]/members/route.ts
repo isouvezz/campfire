@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
-import { ClassRole } from '@prisma/client';
+import { RoleSchema, type ClassRole } from '@campfire/shared';
 
 type RouteContext = { params: Promise<{ classId: string }> };
 
@@ -32,8 +32,11 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx: RouteContext)
     return NextResponse.json({ error: { code: 'CONFLICT', message: '이미 등록된 멤버입니다' } }, { status: 409 });
   }
 
+  const parsedRole = RoleSchema.safeParse(role);
+  const finalRole: ClassRole = parsedRole.success ? parsedRole.data : 'STUDENT';
+
   const enrollment = await prisma.enrollment.create({
-    data: { userId: user.id, classId, role: (role || 'STUDENT') as ClassRole },
+    data: { userId: user.id, classId, role: finalRole },
     include: { user: { select: { id: true, name: true, email: true } } },
   });
 

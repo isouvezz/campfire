@@ -13,6 +13,7 @@ import { ProfileSettingsModal } from '@/components/ui/ProfileSettingsModal';
 import { useSession } from 'next-auth/react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
+import { isManagementRole } from '@campfire/shared';
 
 interface DmConversation {
   channelId: string;
@@ -86,7 +87,7 @@ export const Sidebar = memo(function Sidebar({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
-  const canCreateChannel = userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
+  const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
 
   // DM 목록 로드

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { MANAGEMENT_ROLES, isManagementRole } from '@campfire/shared';
 
 export const POST = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -19,13 +20,13 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Not enrolled in this class' } }, { status: 404 });
   }
 
-  // 강사는 탈퇴 불가 (클래스에 최소 1명의 강사 필요)
-  if (enrollment.role === 'INSTRUCTOR') {
-    const instructorCount = await prisma.enrollment.count({
-      where: { classId, role: 'INSTRUCTOR' },
+  // 마지막 관리 권한자(강사·보조강사·매니저)가 탈퇴하면 클래스가 운영 불가 상태가 되므로 차단.
+  if (isManagementRole(enrollment.role)) {
+    const managementCount = await prisma.enrollment.count({
+      where: { classId, role: { in: [...MANAGEMENT_ROLES] } },
     });
-    if (instructorCount <= 1) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot leave: you are the only instructor' } }, { status: 403 });
+    if (managementCount <= 1) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot leave: you are the only manager' } }, { status: 403 });
     }
   }
 

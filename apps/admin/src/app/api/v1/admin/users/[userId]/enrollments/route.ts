@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
+import { RoleSchema, type ClassRole } from '@campfire/shared';
 
 type RouteContext = { params: Promise<{ userId: string }> };
 
@@ -34,10 +35,8 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx: RouteContext)
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Class not found' } }, { status: 404 });
   }
 
-  const validRoles = ['INSTRUCTOR', 'TA', 'STUDENT'] as const;
-  const role = body.role && validRoles.includes(body.role as typeof validRoles[number])
-    ? (body.role as typeof validRoles[number])
-    : 'STUDENT';
+  const parsed = RoleSchema.safeParse(body.role);
+  const role: ClassRole = parsed.success ? parsed.data : 'STUDENT';
 
   const enrollment = await prisma.enrollment.upsert({
     where: { userId_classId: { userId, classId: body.classId } },

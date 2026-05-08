@@ -21,13 +21,13 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const where: Record<string, unknown> = {};
 
-  // role + classId가 함께 오면 동일 enrollment row에서 둘 다 만족하는 사용자만 (예: 'cls-x의 TA').
+  // role + classId가 함께 오면 동일 enrollment row에서 둘 다 만족하는 사용자만 (예: 'cls-x의 보조강사').
   // 한쪽만 오면 그 조건만. role이 globalRole인 경우는 enrollment와 무관 — classId와 AND 조합.
   const enrollmentSomeFilter: Record<string, unknown> = {};
   if (classId && classId !== 'all') enrollmentSomeFilter['classId'] = classId;
   if (role) {
     const globalRoles = ['ADMIN', 'USER', 'BOT'];
-    const classRoles = ['INSTRUCTOR', 'TA', 'STUDENT'];
+    const classRoles = ['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'];
     if (globalRoles.includes(role)) {
       where['globalRole'] = role;
     } else if (classRoles.includes(role)) {

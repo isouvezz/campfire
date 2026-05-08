@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { isManagementRole } from '@campfire/shared';
 
 export async function requireInstructor(classId: string) {
   const session = await auth();
@@ -11,7 +12,7 @@ export async function requireInstructor(classId: string) {
     where: { userId_classId: { userId: session.user.id, classId } },
   });
   const isAdmin = session.user.role === 'ADMIN';
-  const isInstructor = enrollment?.role === 'INSTRUCTOR' || enrollment?.role === 'TA';
+  const isInstructor = isManagementRole(enrollment?.role);
   if (!isAdmin && !isInstructor) {
     return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Instructor only' } }, { status: 403 }) };
   }
@@ -20,13 +21,13 @@ export async function requireInstructor(classId: string) {
 
 /**
  * 모더레이션 액션(mute/remove/lower-hand) 권한 가드.
- * requireInstructor 통과 + target이 보호 대상(ADMIN/INSTRUCTOR/TA)이면 거부.
+ * requireInstructor 통과 + target이 보호 대상(ADMIN/관리 역할)이면 거부.
  *
  * - 호출자 ADMIN: 모든 target OK (전체 통제 권한)
- * - 호출자 INSTRUCTOR/TA: target이 같은 클래스 INSTRUCTOR/TA거나 globalRole=ADMIN이면 거부
+ * - 호출자 관리 역할(강사·보조강사·매니저): target이 같은 클래스 관리 역할이거나 globalRole=ADMIN이면 거부
  * - 자기 자신을 target으로 하는 건 의미 없지만 차단도 불필요
  *
- * 학생 호출자는 requireInstructor에서 이미 차단됨.
+ * 학생/멘토 호출자는 requireInstructor에서 이미 차단됨.
  */
 export async function requireModerationOver(classId: string, targetUserId: string) {
   const guard = await requireInstructor(classId);
@@ -55,8 +56,8 @@ export async function requireModerationOver(classId: string, targetUserId: strin
     return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: '관리자는 모더레이션 대상이 될 수 없습니다' } }, { status: 403 }) };
   }
   const targetRole = target.enrollments[0]?.role;
-  if (targetRole === 'INSTRUCTOR' || targetRole === 'TA') {
-    return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: '강사/조교는 모더레이션 대상이 될 수 없습니다' } }, { status: 403 }) };
+  if (isManagementRole(targetRole)) {
+    return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: '강사·보조강사·매니저는 모더레이션 대상이 될 수 없습니다' } }, { status: 403 }) };
   }
 
   return guard;

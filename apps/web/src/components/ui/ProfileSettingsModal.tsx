@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { X, Check, Camera, Key } from 'lucide-react';
+import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { Avatar } from './Avatar';
 import { useToast } from './Toast';
 
@@ -218,7 +219,7 @@ export function ProfileSettingsModal({
           <div>
             <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">역할</label>
             <div className="rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-400">
-              {userRole === 'ADMIN' ? '관리자' : userRole === 'INSTRUCTOR' ? '강사' : userRole === 'TA' ? '조교' : '수강생'}
+              {userRole === 'ADMIN' ? '관리자' : ROLE_LABELS[userRole as ClassRole] ?? '수강생'}
             </div>
           </div>
 

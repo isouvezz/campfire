@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { isManagementRole } from '@campfire/shared';
 
 // 채널 수정 (이름 변경, 순서 변경)
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
@@ -31,7 +32,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
     });
-    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+    if (!enrollment || !isManagementRole(enrollment.role)) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can modify channels' } }, { status: 403 });
     }
   }
@@ -90,13 +91,13 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 삭제할 수 없습니다' } }, { status: 403 });
   }
 
-  // 권한 확인: ADMIN 또는 해당 클래스 INSTRUCTOR
+  // 권한 확인: ADMIN 또는 해당 클래스 관리 역할(강사·보조강사·매니저)
   const isAdmin = session.user.role === 'ADMIN';
   if (!isAdmin) {
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
     });
-    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+    if (!enrollment || !isManagementRole(enrollment.role)) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can delete channels' } }, { status: 403 });
     }
   }

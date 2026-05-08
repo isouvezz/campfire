@@ -78,7 +78,12 @@ const STUDENT_NAMES = [
   '복지환', '독지유',
 ];
 
-const TA_NAMES = ['김티에이', '이조교', '박튜터', '최멘토', '정조교'];
+// 보조강사·매니저·멘토 — 5종 ClassRole 분포를 위해 클래스마다 3명을 배치
+const HELPER_NAMES = {
+  ASSISTANT: ['김보조', '이조교', '박조교', '최보조', '정보조'],
+  MANAGER: ['윤매니저', '강매니저', '한매니저', '서매니저'],
+  MENTOR: ['최멘토', '정멘토', '오멘토', '임멘토'],
+} as const;
 const INSTRUCTOR_NAMES = ['김강사', '이교수', '박강사', '최강사'];
 
 const REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🤔', '🙌', '🔥', '👀'];
@@ -246,12 +251,17 @@ function log(...args: unknown[]) {
 
 // ─── Step 1: Users ─────────────────────────────────────
 
-type UserRecord = { id: string; email: string; name: string; role: 'INSTRUCTOR' | 'TA' | 'STUDENT' };
+type UserRecord = {
+  id: string;
+  email: string;
+  name: string;
+  role: 'INSTRUCTOR' | 'ASSISTANT' | 'MANAGER' | 'MENTOR' | 'STUDENT';
+};
 
 async function ensureUsers(dryRun: boolean): Promise<{
   studentPool: UserRecord[];
   instructors: Map<string, UserRecord>;
-  tas: Map<string, UserRecord[]>;
+  helpers: Map<string, UserRecord[]>;
 }> {
   const passwordHash = await hash('password123', 12);
 
@@ -267,31 +277,40 @@ async function ensureUsers(dryRun: boolean): Promise<{
   }
 
   const instructors = new Map<string, UserRecord>();
-  const tas = new Map<string, UserRecord[]>();
+  // helpers = 강사 외 관리/지원 역할 그룹 (ASSISTANT, MANAGER, MENTOR)
+  const helpers = new Map<string, UserRecord[]>();
 
   // 사용자 표시명에는 클래스 코드 suffix를 붙이지 않는다.
   // 클래스 컨텍스트는 Enrollment + admin UI의 별도 className 컬럼으로 충분히 노출되며,
   // 멘션/멤버 패널 등 채팅 UI에서 "(BK5)" 같은 잡음이 사용자명에 나오지 않게 한다.
   // 이메일/ID로는 여전히 클래스별 disambiguation 가능.
   for (const spec of CLASS_SPECS) {
+    const idx = CLASS_SPECS.indexOf(spec);
     instructors.set(spec.classCode, {
       id: `usr-bulk-ins-${spec.classCode}`,
       email: `instructor-${spec.classCode}@likelion.org`,
-      name: INSTRUCTOR_NAMES[CLASS_SPECS.indexOf(spec) % INSTRUCTOR_NAMES.length],
+      name: INSTRUCTOR_NAMES[idx % INSTRUCTOR_NAMES.length]!,
       role: 'INSTRUCTOR',
     });
-    tas.set(spec.classCode, [
+    // 클래스마다 ASSISTANT 1명, MANAGER 1명, MENTOR 1명 → 5종 enum 분포 확보
+    helpers.set(spec.classCode, [
       {
-        id: `usr-bulk-ta1-${spec.classCode}`,
-        email: `ta1-${spec.classCode}@likelion.org`,
-        name: TA_NAMES[0],
-        role: 'TA',
+        id: `usr-bulk-asst-${spec.classCode}`,
+        email: `assistant-${spec.classCode}@likelion.org`,
+        name: HELPER_NAMES.ASSISTANT[idx % HELPER_NAMES.ASSISTANT.length]!,
+        role: 'ASSISTANT',
       },
       {
-        id: `usr-bulk-ta2-${spec.classCode}`,
-        email: `ta2-${spec.classCode}@likelion.org`,
-        name: TA_NAMES[1],
-        role: 'TA',
+        id: `usr-bulk-mgr-${spec.classCode}`,
+        email: `manager-${spec.classCode}@likelion.org`,
+        name: HELPER_NAMES.MANAGER[idx % HELPER_NAMES.MANAGER.length]!,
+        role: 'MANAGER',
+      },
+      {
+        id: `usr-bulk-mentor-${spec.classCode}`,
+        email: `mentor-${spec.classCode}@likelion.org`,
+        name: HELPER_NAMES.MENTOR[idx % HELPER_NAMES.MENTOR.length]!,
+        role: 'MENTOR',
       },
     ]);
   }
@@ -299,13 +318,17 @@ async function ensureUsers(dryRun: boolean): Promise<{
   const allUsers: UserRecord[] = [
     ...studentPool,
     ...Array.from(instructors.values()),
-    ...Array.from(tas.values()).flat(),
+    ...Array.from(helpers.values()).flat(),
   ];
 
   if (dryRun) {
     stats.usersCreated = allUsers.length;
-    log(`[dry-run] 사용자 ${allUsers.length}명 upsert 예정 (학생 ${studentPool.length} + 강사 ${instructors.size} + TA ${[...tas.values()].flat().length})`);
-    return { studentPool, instructors, tas };
+    log(
+      `[dry-run] 사용자 ${allUsers.length}명 upsert 예정 ` +
+        `(학생 ${studentPool.length} + 강사 ${instructors.size} + ` +
+        `보조/매니저/멘토 ${[...helpers.values()].flat().length})`,
+    );
+    return { studentPool, instructors, helpers };
   }
 
   for (const u of allUsers) {
@@ -328,7 +351,7 @@ async function ensureUsers(dryRun: boolean): Promise<{
     }
   }
   log(`✓ 사용자 처리: 생성/유지 ${allUsers.length}건`);
-  return { studentPool, instructors, tas };
+  return { studentPool, instructors, helpers };
 }
 
 // ─── Step 2: Classes ───────────────────────────────────
@@ -363,7 +386,7 @@ async function ensureEnrollments(
   dryRun: boolean,
   studentPool: UserRecord[],
   instructors: Map<string, UserRecord>,
-  tas: Map<string, UserRecord[]>,
+  helpers: Map<string, UserRecord[]>,
 ): Promise<Map<string, UserRecord[]>> {
   // Map<classCode, members[]>
   const classMembers = new Map<string, UserRecord[]>();
@@ -393,7 +416,8 @@ async function ensureEnrollments(
     let total = 0;
     for (const spec of CLASS_SPECS) {
       const members = classMembers.get(spec.classCode)!;
-      total += 1 + 2 + members.length; // INSTRUCTOR + 2 TA + students
+      const helperList = helpers.get(spec.classCode)!;
+      total += 1 + helperList.length + members.length; // INSTRUCTOR + helpers(ASST/MGR/MENTOR) + students
     }
     stats.enrollments = total;
     log(`[dry-run] enrollment ${total}건 upsert 예정`);
@@ -402,7 +426,7 @@ async function ensureEnrollments(
 
   for (const spec of CLASS_SPECS) {
     const ins = instructors.get(spec.classCode)!;
-    const taList = tas.get(spec.classCode)!;
+    const helperList = helpers.get(spec.classCode)!;
     const students = classMembers.get(spec.classCode)!;
 
     // INSTRUCTOR
@@ -411,12 +435,12 @@ async function ensureEnrollments(
       update: {},
       create: { userId: ins.id, classId: spec.id, role: ClassRole.INSTRUCTOR },
     });
-    // TA
-    for (const ta of taList) {
+    // ASSISTANT / MANAGER / MENTOR (helper.role 그대로 사용)
+    for (const helper of helperList) {
       await prisma.enrollment.upsert({
-        where: { userId_classId: { userId: ta.id, classId: spec.id } },
+        where: { userId_classId: { userId: helper.id, classId: spec.id } },
         update: {},
-        create: { userId: ta.id, classId: spec.id, role: ClassRole.TA },
+        create: { userId: helper.id, classId: spec.id, role: helper.role as ClassRole },
       });
     }
     // STUDENT
@@ -427,7 +451,7 @@ async function ensureEnrollments(
         create: { userId: stu.id, classId: spec.id, role: ClassRole.STUDENT },
       });
     }
-    stats.enrollments += 1 + taList.length + students.length;
+    stats.enrollments += 1 + helperList.length + students.length;
   }
   log(`✓ enrollment 처리: ${stats.enrollments}건`);
   return classMembers;
@@ -489,13 +513,13 @@ function generateTimestamps(count: number, daysSpan = 30): Date[] {
 function pickAuthor(
   members: UserRecord[],
   instructors: Map<string, UserRecord>,
-  tas: Map<string, UserRecord[]>,
+  helpers: Map<string, UserRecord[]>,
   classCode: string,
 ): UserRecord {
-  // 강사/TA가 ~15% 발신
+  // 강사/보조/매니저/멘토가 ~15% 발신
   if (rand() < 0.15) {
     if (rand() < 0.4) return instructors.get(classCode)!;
-    return pick(tas.get(classCode)!);
+    return pick(helpers.get(classCode)!);
   }
   return pick(members);
 }
@@ -505,7 +529,7 @@ async function ensureMessages(
   channelMap: Map<string, Map<string, string>>,
   classMembers: Map<string, UserRecord[]>,
   instructors: Map<string, UserRecord>,
-  tas: Map<string, UserRecord[]>,
+  helpers: Map<string, UserRecord[]>,
 ) {
   for (const spec of CLASS_SPECS) {
     const targetCount = spec.generalMessageCount;
@@ -516,7 +540,7 @@ async function ensureMessages(
     const allCandidates: UserRecord[] = [
       ...members,
       instructors.get(spec.classCode)!,
-      ...tas.get(spec.classCode)!,
+      ...helpers.get(spec.classCode)!,
     ];
 
     if (!dryRun) {
@@ -553,7 +577,7 @@ async function ensureMessages(
     const rows: MsgRow[] = [];
     const idPrefix = `msg-${spec.classCode}-`;
     for (let i = 0; i < targetCount; i++) {
-      const author = pickAuthor(members, instructors, tas, spec.classCode);
+      const author = pickAuthor(members, instructors, helpers, spec.classCode);
       const content = pick(MESSAGE_POOL);
       // 스레드: ~10%는 직전 100개 중 하나의 답글
       let threadId: string | null = null;
@@ -631,11 +655,11 @@ async function main() {
   log(args.dryRun ? '🔍 DRY RUN — DB 변경 없음' : '🚀 실제 적용 모드');
   log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
-  const { studentPool, instructors, tas } = await ensureUsers(args.dryRun);
+  const { studentPool, instructors, helpers } = await ensureUsers(args.dryRun);
   await ensureClasses(args.dryRun);
-  const classMembers = await ensureEnrollments(args.dryRun, studentPool, instructors, tas);
+  const classMembers = await ensureEnrollments(args.dryRun, studentPool, instructors, helpers);
   const channelMap = await ensureChannels(args.dryRun);
-  await ensureMessages(args.dryRun, channelMap, classMembers, instructors, tas);
+  await ensureMessages(args.dryRun, channelMap, classMembers, instructors, helpers);
 
   log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   log('📊 최종 카운트:');

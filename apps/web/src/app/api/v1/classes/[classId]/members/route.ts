@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { RoleSchema, isManagementRole, type ClassRole } from '@campfire/shared';
 
 // 멤버 목록 조회
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -63,7 +64,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId: session.user.id, classId } },
     });
-    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+    if (!enrollment || !isManagementRole(enrollment.role)) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can add members' } }, { status: 403 });
     }
   }
@@ -82,7 +83,8 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'CONFLICT', message: 'User already enrolled' } }, { status: 409 });
   }
 
-  const role = body.role === 'INSTRUCTOR' ? 'INSTRUCTOR' : body.role === 'TA' ? 'TA' : 'STUDENT';
+  const parsedRole = RoleSchema.safeParse(body.role);
+  const role: ClassRole = parsedRole.success ? parsedRole.data : 'STUDENT';
 
   await prisma.enrollment.create({
     data: { userId: user.id, classId, role },
@@ -122,7 +124,8 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'userId and role required' } }, { status: 400 });
   }
 
-  if (!['INSTRUCTOR', 'TA', 'STUDENT'].includes(body.role)) {
+  const parsedRole = RoleSchema.safeParse(body.role);
+  if (!parsedRole.success) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid role' } }, { status: 400 });
   }
 
@@ -131,7 +134,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId: session.user.id, classId } },
     });
-    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+    if (!enrollment || !isManagementRole(enrollment.role)) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can change roles' } }, { status: 403 });
     }
   }
@@ -145,7 +148,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
 
   const updated = await prisma.enrollment.update({
     where: { id: target.id },
-    data: { role: body.role as 'INSTRUCTOR' | 'TA' | 'STUDENT' },
+    data: { role: parsedRole.data },
     include: { user: { select: { id: true, name: true } } },
   });
 
@@ -179,7 +182,7 @@ export const DELETE = withErrorHandler(async (req: Request, { params }: { params
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId: session.user.id, classId } },
     });
-    if (!enrollment || enrollment.role !== 'INSTRUCTOR') {
+    if (!enrollment || !isManagementRole(enrollment.role)) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can remove members' } }, { status: 403 });
     }
   }

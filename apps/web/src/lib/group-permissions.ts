@@ -1,7 +1,8 @@
 import { prisma } from '@/lib/prisma';
+import { isManagementRole } from '@campfire/shared';
 
 /**
- * 클래스 내부 그룹 관리 권한 — INSTRUCTOR/TA(자기 클래스만) + ADMIN(모든 클래스).
+ * 클래스 내부 그룹 관리 권한 — INSTRUCTOR/ASSISTANT/MANAGER(자기 클래스만) + ADMIN(모든 클래스).
  * spec: docs/superpowers/specs/2026-05-07-groups.md
  */
 export async function canManageGroups(
@@ -17,7 +18,7 @@ export async function canManageGroups(
     select: { role: true },
   });
   if (!enrollment) return false;
-  return enrollment.role === 'INSTRUCTOR' || enrollment.role === 'TA';
+  return isManagementRole(enrollment.role);
 }
 
 /**

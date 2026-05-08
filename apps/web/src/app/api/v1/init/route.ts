@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { isManagementRole } from '@campfire/shared';
 
 /**
  * 초기 로딩 API — 클래스 목록 + 첫 클래스의 채널 목록을 한 번에 반환.
@@ -33,7 +34,7 @@ export const GET = withErrorHandler(async () => {
   if (enrollments.length > 0) {
     const firstClassId = enrollments[0]!.classId;
     const firstEnrollment = enrollments[0]!;
-    const isAdminOrInstructor = session.user.role === 'ADMIN' || firstEnrollment.role === 'INSTRUCTOR';
+    const isAdminOrInstructor = session.user.role === 'ADMIN' || isManagementRole(firstEnrollment.role);
 
     const channelRows = await prisma.channel.findMany({
       where: {

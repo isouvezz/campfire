@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { isManagementRole } from '@campfire/shared';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -20,7 +21,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   }
 
   const isAdmin = session.user.role === 'ADMIN';
-  const isInstructor = enrollment.role === 'INSTRUCTOR';
+  const isManager = isManagementRole(enrollment.role);
 
   const channels = await prisma.channel.findMany({
     where: {
@@ -28,8 +29,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
       type: { not: 'DM' },
       OR: [
         { isPrivate: false },
-        // 비공개 채널은 멤버이거나 강사/어드민만 볼 수 있음
-        ...(isAdmin || isInstructor
+        // 비공개 채널은 멤버이거나 관리 권한자(강사·보조강사·매니저)/어드민만 볼 수 있음
+        ...(isAdmin || isManager
           ? [{ isPrivate: true }]
           : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
       ],
@@ -63,7 +64,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     where: { userId_classId: { userId: session.user.id, classId } },
   });
 
-  if (!enrollment || (enrollment.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN')) {
+  if (!enrollment || (!isManagementRole(enrollment.role) && session.user.role !== 'ADMIN')) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can create channels' } }, { status: 403 });
   }
 

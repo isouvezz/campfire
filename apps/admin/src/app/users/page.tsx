@@ -11,11 +11,12 @@ import { Users, Plus, Upload, Download, Eye, UserX, KeyRound, Trash2, X } from '
 import { CSVImportModal, downloadCSV } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
 import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
+import type { ClassRole } from '@campfire/shared';
 
 interface UserClassEntry {
   id: string;
   name: string;
-  role: 'INSTRUCTOR' | 'TA' | 'STUDENT';
+  role: ClassRole;
 }
 interface UserItem {
   id: string;
@@ -29,23 +30,26 @@ interface UserItem {
 }
 interface ClassOption { id: string; name: string }
 
-const CLASS_ROLE_LABEL: Record<string, string> = {
-  INSTRUCTOR: '강사',
-  TA: 'TA',
-  STUDENT: '학생',
-};
-
 function formatClassesText(classes: UserClassEntry[]): string {
   if (classes.length === 0) return '';
-  return classes.map((c) => `${c.name} (${CLASS_ROLE_LABEL[c.role] ?? c.role})`).join(', ');
+  return classes.map((c) => `${c.name} (${ROLE_LABELS[c.role] ?? c.role})`).join(', ');
 }
 
 function formatClassesCSV(classes: UserClassEntry[]): string {
   if (classes.length === 0) return '';
-  return classes.map((c) => `${c.name} (${CLASS_ROLE_LABEL[c.role] ?? c.role})`).join('; ');
+  return classes.map((c) => `${c.name} (${ROLE_LABELS[c.role] ?? c.role})`).join('; ');
 }
 
-type RoleFilter = 'all' | 'ADMIN' | 'INSTRUCTOR' | 'TA' | 'STUDENT' | 'BOT' | 'USER';
+type RoleFilter =
+  | 'all'
+  | 'ADMIN'
+  | 'INSTRUCTOR'
+  | 'ASSISTANT'
+  | 'MANAGER'
+  | 'MENTOR'
+  | 'STUDENT'
+  | 'BOT'
+  | 'USER';
 
 export default function UsersPage() {
   const router = useRouter();
@@ -236,7 +240,7 @@ export default function UsersPage() {
                 >
                   {c.name}
                 </button>
-                <span className="text-[10px] text-zinc-500"> ({CLASS_ROLE_LABEL[c.role] ?? c.role})</span>
+                <span className="text-[10px] text-zinc-500"> ({ROLE_LABELS[c.role] ?? c.role})</span>
                 {i < r.classes.length - 1 && <span className="text-zinc-600">, </span>}
               </span>
             ))}
@@ -269,7 +273,9 @@ export default function UsersPage() {
   const roleTabs: { key: RoleFilter; label: string }[] = [
     { key: 'all', label: '전체' },
     { key: 'INSTRUCTOR', label: '강사' },
-    { key: 'TA', label: 'TA' },
+    { key: 'ASSISTANT', label: '보조강사' },
+    { key: 'MANAGER', label: '매니저' },
+    { key: 'MENTOR', label: '멘토' },
     { key: 'STUDENT', label: '수강생' },
     { key: 'ADMIN', label: '관리자' },
     { key: 'BOT', label: '봇' },

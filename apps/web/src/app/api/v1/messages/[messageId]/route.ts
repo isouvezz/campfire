@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { EditMessageSchema } from '@campfire/shared';
+import { EditMessageSchema, isManagementRole } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ messageId: string }> }) => {
@@ -62,14 +62,14 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
   const isOwner = message.userId === session.user.id;
   let isPrivileged = session.user.role === 'ADMIN';
 
-  // INSTRUCTOR도 소속 클래스 채널의 메시지 삭제 가능 (소켓 핸들러와 동일)
+  // 관리 역할(강사·보조강사·매니저)도 소속 클래스 채널의 메시지 삭제 가능 (소켓 핸들러와 동일)
   if (!isOwner && !isPrivileged) {
     const channel = await prisma.channel.findUnique({ where: { id: message.channelId }, select: { classId: true } });
     if (channel?.classId) {
       const enrollment = await prisma.enrollment.findUnique({
         where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
       });
-      if (enrollment?.role === 'INSTRUCTOR') isPrivileged = true;
+      if (isManagementRole(enrollment?.role)) isPrivileged = true;
     }
   }
 

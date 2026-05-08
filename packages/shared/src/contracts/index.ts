@@ -1,3 +1,8 @@
+import type { ClassRole } from '../role-presentation';
+
+export type { ClassRole, ManagementRole } from '../role-presentation';
+export { ROLE_LABELS, ROLE_ORDER, MANAGEMENT_ROLES, RoleSchema, isManagementRole, getRoleLabel } from '../role-presentation';
+
 export interface ApiResponse<T> {
   data: T;
   meta?: {
@@ -68,7 +73,7 @@ export interface ClassDto {
 
 export interface EnrollmentDto {
   classId: string;
-  role: 'INSTRUCTOR' | 'TA' | 'STUDENT';
+  role: ClassRole;
   className: string;
   description: string | null;
 }

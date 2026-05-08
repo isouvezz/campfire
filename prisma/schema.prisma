@@ -20,7 +20,9 @@ enum GlobalRole {
 
 enum ClassRole {
   INSTRUCTOR
-  TA
+  ASSISTANT
+  MANAGER
+  MENTOR
   STUDENT
 }
 

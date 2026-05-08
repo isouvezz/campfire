@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { CSVImportModal } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
-import { ROLE_BADGE } from '@/lib/constants';
+import { ROLE_BADGE, ROLE_LABELS, ROLE_ORDER, CLASS_ROLES } from '@/lib/constants';
 
 type Tab = 'info' | 'channels' | 'members' | 'groups' | 'attendance' | 'activity';
 
@@ -34,10 +34,11 @@ interface AttendanceRecord {
   user: { name: string; email: string };
 }
 
-// ROLE_BADGE imported from @/lib/constants
-
-const ROLE_ORDER = ['INSTRUCTOR', 'TA', 'STUDENT'];
-const ROLE_LABELS: Record<string, string> = { INSTRUCTOR: '강사', TA: 'TA', STUDENT: '수강생' };
+// ROLE_BADGE / ROLE_LABELS / ROLE_ORDER / CLASS_ROLES imported from @/lib/constants
+// 멤버 그룹핑 순서 — shared의 ROLE_ORDER(map)를 키 배열로 변환
+const ROLE_GROUP_ORDER = [...CLASS_ROLES].sort(
+  (a, b) => (ROLE_ORDER[a] ?? 999) - (ROLE_ORDER[b] ?? 999),
+);
 
 export default function ClassDetailPage() {
   const params = useParams();
@@ -405,9 +406,9 @@ export default function ClassDetailPage() {
             <div className="flex gap-3">
               <input type="email" value={addEmail} onChange={(e) => setAddEmail(e.target.value)} placeholder="이메일" className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none" />
               <select value={addRole} onChange={(e) => setAddRole(e.target.value)} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
-                <option value="STUDENT">수강생</option>
-                <option value="TA">TA</option>
-                <option value="INSTRUCTOR">강사</option>
+                {CLASS_ROLES.map((r) => (
+                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                ))}
               </select>
               <button onClick={handleAddMember} disabled={addingMember || !addEmail.trim()} className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
                 <Plus size={14} /> 멤버 추가
@@ -420,13 +421,13 @@ export default function ClassDetailPage() {
             <CSVImportModal
               isOpen={showMemberCSV}
               title="멤버 CSV 벌크 추가"
-              description="email, role 컬럼이 포함된 CSV 파일을 업로드하세요. role: STUDENT, TA, INSTRUCTOR"
+              description="email, role 컬럼이 포함된 CSV 파일을 업로드하세요. role: STUDENT, ASSISTANT, MANAGER, MENTOR, INSTRUCTOR (한국어 라벨도 인식)"
               requiredColumns={['email']}
               onImport={handleBulkMembers}
               onClose={() => setShowMemberCSV(false)}
             />
 
-            {ROLE_ORDER.map((role) => {
+            {ROLE_GROUP_ORDER.map((role) => {
               const members = cls.enrollments.filter((e) => e.role === role);
               if (members.length === 0) return null;
               return (
@@ -438,7 +439,7 @@ export default function ClassDetailPage() {
                     {members.map((e) => (
                       <div key={e.id} className="flex items-center justify-between rounded-lg border border-zinc-800/50 bg-[#2c2e35] px-4 py-2.5">
                         <div className="flex items-center gap-3">
-                          <span className={`inline-block h-7 w-7 rounded-full text-center text-xs font-medium leading-7 ${ROLE_BADGE[e.role]}`}>
+                          <span className={`inline-block h-7 w-7 rounded-full text-center text-xs font-medium leading-7 ${ROLE_BADGE[e.role] ?? ROLE_BADGE['STUDENT']}`}>
                             {e.user.name.charAt(0)}
                           </span>
                           <div>
@@ -452,9 +453,9 @@ export default function ClassDetailPage() {
                             onChange={(ev) => handleRoleChange(e.id, ev.target.value)}
                             className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-white focus:outline-none"
                           >
-                            <option value="STUDENT">수강생</option>
-                            <option value="TA">TA</option>
-                            <option value="INSTRUCTOR">강사</option>
+                            {CLASS_ROLES.map((r) => (
+                              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                            ))}
                           </select>
                           <button onClick={() => setRemoveMemberId(e.id)} className="rounded p-1 text-zinc-500 hover:text-red-400">
                             <X size={14} />

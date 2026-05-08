@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { computeThreadReplyRecipients } from '@/lib/notification-recipients';
 import { getEmitter } from '@/lib/socket-emitter';
+import { isManagementRole } from '@campfire/shared';
 
 // 스레드 메시지 목록 조회
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ messageId: string }> }) => {
@@ -36,7 +37,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  if (parent.channel.isPrivate && enrollment?.role !== 'INSTRUCTOR' && session.user.role !== 'ADMIN') {
+  if (parent.channel.isPrivate && !isManagementRole(enrollment?.role) && session.user.role !== 'ADMIN') {
     const member = await prisma.channelMember.findUnique({
       where: { channelId_userId: { channelId: parent.channelId, userId: session.user.id } },
     });

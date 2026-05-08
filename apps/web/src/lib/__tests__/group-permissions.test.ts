@@ -1,5 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import { isValidGroupSlug } from '../group-permissions';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const findUniqueMock = vi.fn();
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    enrollment: {
+      findUnique: (...args: unknown[]) => findUniqueMock(...args),
+    },
+  },
+}));
+
+import { canManageGroups, isValidGroupSlug } from '../group-permissions';
 
 describe('isValidGroupSlug', () => {
   it('정상 케이스', () => {
@@ -38,5 +48,42 @@ describe('isValidGroupSlug', () => {
     expect(isValidGroupSlug(null as unknown as string)).toBe(false);
     expect(isValidGroupSlug(undefined as unknown as string)).toBe(false);
     expect(isValidGroupSlug(123 as unknown as string)).toBe(false);
+  });
+});
+
+describe('canManageGroups — 5종 역할 매트릭스', () => {
+  beforeEach(() => {
+    findUniqueMock.mockReset();
+  });
+
+  it.each([
+    ['INSTRUCTOR', true],
+    ['ASSISTANT', true],
+    ['MANAGER', true],
+    ['MENTOR', false],
+    ['STUDENT', false],
+  ] as const)('enrollment role %s → manage=%s', async (role, expected) => {
+    findUniqueMock.mockResolvedValue({ role });
+    const result = await canManageGroups('user1', 'USER', 'class1');
+    expect(result).toBe(expected);
+  });
+
+  it('globalRole=ADMIN은 enrollment 무관하게 manage=true', async () => {
+    // ADMIN 분기는 enrollment 조회 자체를 우회
+    const result = await canManageGroups('user1', 'ADMIN', 'class1');
+    expect(result).toBe(true);
+    expect(findUniqueMock).not.toHaveBeenCalled();
+  });
+
+  it('userId 없으면 manage=false', async () => {
+    const result = await canManageGroups(undefined, 'USER', 'class1');
+    expect(result).toBe(false);
+    expect(findUniqueMock).not.toHaveBeenCalled();
+  });
+
+  it('enrollment 없으면 manage=false', async () => {
+    findUniqueMock.mockResolvedValue(null);
+    const result = await canManageGroups('user1', 'USER', 'class1');
+    expect(result).toBe(false);
   });
 });
