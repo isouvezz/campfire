@@ -109,6 +109,29 @@ groups:
           summary: "LiveKit 호스트 다운 — 모든 강의 즉시 중단"
           description: "{{ $labels.host }} 가 2분 이상 응답 없음. terraform/console에서 인스턴스 상태 확인 + 즉시 재시작."
 
+      # --- LiveKit 호스트 부하 (Sprint 3 부하 테스트 결과 기반) ---
+      # 2026-05-08 부하 테스트: 200명 강의 1건 = CPU 66%, 5강의 × 100명 = load 1.45 (16 OCPU).
+      # warning: 16 OCPU의 50% (load 8) 5분 지속, critical: 70% (load 11.2)
+      - alert: LiveKitLoadHigh
+        expr: avg_over_time(node_load5{role="livekit"}[5m]) > 8
+        for: 5m
+        labels:
+          severity: warning
+          component: livekit
+        annotations:
+          summary: "LiveKit 호스트 5분 평균 load > 8 (16 OCPU의 50%)"
+          description: "{{ $labels.host }} 부하 임박 — 동시 강의 수 감소 또는 livekit-2 prov 검토."
+
+      - alert: LiveKitLoadCritical
+        expr: avg_over_time(node_load5{role="livekit"}[5m]) > 11.2
+        for: 3m
+        labels:
+          severity: critical
+          component: livekit
+        annotations:
+          summary: "LiveKit 호스트 5분 평균 load > 11.2 (16 OCPU의 70%)"
+          description: "{{ $labels.host }} 과부하 — 강의 끊김 위험. 즉시 일부 강의 종료 또는 livekit-2 추가."
+
       # --- Egress 호스트 다운 (ADR-007 Phase 1) ---
       # role=egress 라벨이 prometheus targets json에 명시. egress-1 호스트의
       # node-exporter scrape 실패는 진행 중 녹화 손실 가능성 — critical.
