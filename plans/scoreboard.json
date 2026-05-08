@@ -1,5 +1,54 @@
 {
-  "domains": {},
+  "domains": {
+    "auth": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    },
+    "chat": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    },
+    "dm": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    },
+    "livekit": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    },
+    "admin-classes": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    },
+    "admin-users": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    },
+    "admin-monitoring": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    },
+    "broadcast": {
+      "currentScore": 0,
+      "targetScore": 80,
+      "metrics": null,
+      "history": []
+    }
+  },
   "config": {
     "initialTargetScore": 80,
     "targetIncrement": 5,

@@ -59,3 +59,24 @@ Add signs below as you encounter project-specific failure patterns:
 **Reason:** [Why this matters]
 **Added after:** [Iteration N / date when learned]
 -->
+
+## SIGN-100: Forbidden 영역은 절대 수정 금지
+
+**Trigger:** 도메인 MD의 `forbidden:` 리스트에 있는 파일을 수정하려 할 때
+**Instruction:** 변경을 포기하고 GitHub Issue 생성 (label: ralph-found, needs-human)
+**Reason:** auth/socket/livekit/prisma 변경은 운영 사용자에게 즉시 영향. 무인 검증 불가능.
+**Added after:** initial setup
+
+## SIGN-101: pnpm verify 5회 연속 실패 시 ESCALATION
+
+**Trigger:** `pnpm verify`가 한 도메인에서 5회 연속 exit 1
+**Instruction:** ESCALATION.md에 [URGENT] 기록 후 종료
+**Reason:** 동일 영역에 반복 실패 = 자동 수정 한계 도달. 사람 개입 필요.
+**Added after:** initial setup
+
+## SIGN-102: secret pattern 검출 시 commit 차단
+
+**Trigger:** `git diff --staged | grep -iE '(api[_-]?key|secret|password|token|bearer)'` 매치
+**Instruction:** 즉시 git restore, ESCALATION 기록
+**Reason:** 비밀정보 누출은 되돌릴 수 없음. 한 번이라도 push되면 영구 노출.
+**Added after:** initial setup
