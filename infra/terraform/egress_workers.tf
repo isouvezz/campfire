@@ -38,6 +38,7 @@ resource "oci_core_instance" "egress" {
     ssh_authorized_keys = file(pathexpand(var.ssh_public_key_path))
     user_data = base64encode(templatefile("${path.module}/cloud-init-egress.yml", {
       web_private_ip      = oci_core_instance.campfire.private_ip
+      livekit_private_ip  = oci_core_instance.livekit[0].private_ip
       livekit_api_key     = var.livekit_api_key
       livekit_api_secret  = var.livekit_api_secret
       oci_namespace       = var.oci_namespace

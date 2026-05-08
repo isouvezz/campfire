@@ -38,7 +38,7 @@ write_files:
       log_level: info
       api_key: ${livekit_api_key}
       api_secret: ${livekit_api_secret}
-      ws_url: ws://${web_private_ip}:7880
+      ws_url: ws://${livekit_private_ip}:7880
       redis:
         address: ${web_private_ip}:6379
       # capacity: 24 OCPU × max_cpu_utilization 0.5 / room_composite_cpu_cost 1.5 = 8 동시 녹화.

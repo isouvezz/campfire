@@ -29,6 +29,36 @@
 
 ---
 
+## 2026-05-08 (Session 16-35 — Sprint 3 follow-up D: 8건 동시 녹화 + Sprint 2 누락분 정정)
+
+### 컨텍스트
+Sprint 3에서 시나리오 D(8건 동시 녹화)를 token route 인증 의존으로 보류했었음. `lk room create --room-egress-file`로 token route를 모방해 자동 녹화 path 직접 검증.
+
+### Completed (PR #169 + main push)
+- 단일 강의 시뮬: 자동 녹화 end-to-end (createRoom→egress→S3 mp4→webhook→DB row) ✅
+- 8건 동시 녹화: 8/8 COMPLETED, 각 ~65MB · 203~205s, peak CPU 760%/2400% (32%), load 1.24/24
+- terraform fix (PR #169): egress `ws_url`을 livekit-1 IP로 — Sprint 2 LiveKit 분리 시 누락분
+- 메모리 reference: 함정 15(bind-mount sed -i inode 함정), 함정 16(호스트 분리 후 의존 컴포넌트 config 누수)
+
+### 시뮬 중 발견·수정한 운영 버그 2건
+1. **egress-1 ws_url 누락**: `ws://10.0.1.187:7880`(web-1) 그대로 → chrome이 LiveKit 못 찾아 0.5초 abort. 운영 호스트 hotfix(sed + restart) + cloud-init source 갱신
+2. **livekit-1 webhook URL drift**: 호스트 yaml은 `http://10.0.1.187:3000`인데 컨테이너 내부는 옛 `https://152.70.246.166`. sed -i가 inode 갈아 bind mount stale → TLS 실패. 컨테이너 재시작으로 해결(disk 상태 OK)
+
+### 운영 capacity 확정
+- 시나리오 D 통과: **8건 동시 녹화 capacity 검증 완료** — config `max_cpu_utilization=0.5 · room_composite_cpu_cost=1.5 → 24×0.5/1.5=8` 동작 확인
+- 동시 8건에서 egress CPU 32%, load 1.24/24 — Phase 2 추가 워커는 실 운영 8건 초과 시점에만 검토
+
+### 정리 (admin UI 위임)
+- DB classes 8건(loadtest-rec-1~8, archived=true) + recordings 9건(8 D + 1 단일) 잔존
+- S3 9 mp4 파일 잔존 (~538MB)
+- admin /recordings 페이지에서 사용자가 검증 후 삭제 권장
+
+### Follow-up
+- E 24h soak, F 1000 web ccu — 별 host로 외부 부하 generator 마련 후 진행
+- LiveKit egress capacity Phase 2: 실 운영 8건 동시 도달 시 worker 추가
+
+---
+
 ## 2026-05-08 (Session 16-34 — Sprint 3: 부하 테스트 + 운영 capacity 정책)
 
 ### 컨텍스트
