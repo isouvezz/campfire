@@ -38,6 +38,9 @@ prisma/*.db
 coverage/
 .playwright-mcp/
 
+# vitest coverage output
+**/.coverage/
+
 # terraform
 infra/terraform/.terraform/
 infra/terraform/.terraform.lock.hcl
