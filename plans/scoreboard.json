@@ -1,0 +1,8 @@
+{
+  "domains": {},
+  "config": {
+    "initialTargetScore": 80,
+    "targetIncrement": 5,
+    "targetCap": 100
+  }
+}
