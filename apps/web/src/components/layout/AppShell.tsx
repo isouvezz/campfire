@@ -428,9 +428,9 @@ export function AppShell() {
       />
 
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 모바일 헤더 */}
+        {/* 모바일 헤더 — 햄버거/검색 버튼은 tap 타겟 44pt 가깝게 (아이콘 20 + p-2.5 = 40px). */}
         <div className="flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden">
-          <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
+          <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
           <span className="flex-1 truncate text-sm font-medium text-zinc-300">
@@ -440,7 +440,7 @@ export function AppShell() {
                 : `# ${selectedChannelName}`
               : 'Campfire'}
           </span>
-          <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
+          <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
             <Search size={18} />
           </button>
         </div>
@@ -557,9 +557,9 @@ export function AppShell() {
           />
         )}
 
-        {/* 모바일 하단 탭 바 */}
+        {/* 모바일 하단 탭 바 — 풀폭 분할 */}
         <div className="md:hidden pb-[env(safe-area-inset-bottom)]">
-          <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+          <TabBar activeTab={activeTab} onTabChange={setActiveTab} variant="bottom-bar" />
         </div>
       </div>
 

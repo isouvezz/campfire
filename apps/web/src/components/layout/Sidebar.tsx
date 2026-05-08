@@ -126,7 +126,7 @@ export const Sidebar = memo(function Sidebar({
       `}>
         {/* 모바일 닫기 */}
         {onClose && (
-          <button onClick={onClose} className="absolute right-2 top-2 rounded-lg p-2 text-zinc-500 hover:bg-zinc-800 hover:text-white md:hidden" aria-label="사이드바 닫기">
+          <button onClick={onClose} className="absolute right-2 top-2 rounded-lg p-2.5 text-zinc-500 hover:bg-zinc-800 hover:text-white md:hidden" aria-label="사이드바 닫기">
             <X size={18} />
           </button>
         )}
@@ -184,8 +184,9 @@ export const Sidebar = memo(function Sidebar({
               {canCreateChannel && (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="text-zinc-500 hover:text-zinc-300"
+                  className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
                   title="채널 만들기"
+                  aria-label="채널 만들기"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
                 </button>

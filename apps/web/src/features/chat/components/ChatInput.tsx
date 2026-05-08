@@ -637,7 +637,7 @@ const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
   if (groups.length === 0) return null;
 
   return (
-    <div className="absolute bottom-full left-0 mb-1 w-56 sm:w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
       <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">그룹 멘션</div>
       {groups.map((group, i) => (
         <button
@@ -694,7 +694,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   if (users.length === 0) return null;
 
   return (
-    <div className="absolute bottom-full left-0 mb-1 w-56 sm:w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
       {users.map((user, i) => (
         <button
           key={user.id}
