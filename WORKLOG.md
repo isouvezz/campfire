@@ -29,6 +29,30 @@
 
 ---
 
+## 2026-05-08 (Session 16-36 — Notion 운영 핸드북 11페이지 작성)
+
+### 컨텍스트
+운영 시작 직전. LiveKit·SFU 모르는 실무자도 운영·인프라·개발 가능하도록 Notion 핸드북 정리.
+
+### Completed
+- spec → plan → subagent-driven-development 풀 사이클 적용
+- 부모 Campfire 페이지 (https://www.notion.so/35a44860a4f480269129da2d418b6266) 아래 11페이지 작성
+- 5 subagent 병렬(Group A~E) + spec compliance review subagent + fix subagent
+- 콘텐츠 정책 B (운영+핵심 한 줄) — product history 톤 배제
+- 이전 세션 잘못 작성된 4페이지 deprecate-mark (사용자가 노션 UI에서 trash 처리 예정)
+
+### 발견·수정된 이슈
+- Major: page 3·7 egress-1 사설 IP 모순 → 실제 `10.0.1.136`로 통일
+- Major: page 3 web-1 컨테이너 헤더(14개) ↔ 실제(13개) 정정
+- Minor: cross-link 부모 페이지 향함 → 실제 페이지 ID로 정정
+- Minor: page 1 "5분 요약" H2 추가, page 6 RUNBOOK_ROLLBACK hyperlink 추가
+
+### 메타
+- spec: docs/superpowers/specs/2026-05-08-notion-handbook-design.md
+- plan: docs/superpowers/plans/2026-05-08-notion-handbook.md
+
+---
+
 ## 2026-05-08 (Session 16-35 — Sprint 3 follow-up D: 8건 동시 녹화 + Sprint 2 누락분 정정)
 
 ### 컨텍스트
