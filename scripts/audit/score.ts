@@ -27,7 +27,7 @@ export function computeScore(m: Metrics): number {
   const tc = Math.max(0, 100 - m.typecheckErrors * 10);
   const lint = Math.max(0, 100 - m.lintErrors * 5 - m.lintWarnings * 2);
   const rt = Math.max(0, 100 - m.runtimeConsoleErrors * 20);
-  const cov = Math.max(0, Math.min(100, m.coveragePct));
+  const cov = m.coveragePct >= 90 ? 100 : (m.coveragePct / 90) * 100;
   const visual = Math.max(0, 100 - m.visualDiffPct * 1);
   const subj = m.subjectiveScore;
 

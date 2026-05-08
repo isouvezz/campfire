@@ -39,11 +39,12 @@ describe('computeScore', () => {
 
   it('weights match design spec §5.1', () => {
     // typecheck 25 + lint 15 + runtime 25 + coverage 15 + visual 10 + subjective 10 = 100
+    // coverage uses non-linear scaling: 90%↑ = 100, linear below. So coveragePct=45 → score=50.
     const allHalfPerfect = computeScore({
       typecheckErrors: 5,    // 50
       lintErrors: 10, lintWarnings: 0,  // 50
       runtimeConsoleErrors: 2.5,  // 50 (2.5 * -20 = -50)
-      coveragePct: 50,
+      coveragePct: 45,  // (45/90)*100 = 50
       visualDiffPct: 50,
       subjectiveScore: 50,
     });
