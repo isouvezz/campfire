@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { NETWORK_ERROR, parseLoginErrorMessage, validateLoginInput } from './_lib';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,7 +24,7 @@ export default function LoginPage() {
 
       if (!res.ok) {
         const json = await res.json().catch(() => null);
-        setError(json?.error?.message ?? '이메일 또는 비밀번호가 올바르지 않습니다.');
+        setError(parseLoginErrorMessage(json));
         setIsLoading(false);
         return;
       }
@@ -31,15 +32,16 @@ export default function LoginPage() {
       router.push('/');
       router.refresh();
     } catch {
-      setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.');
+      setError(NETWORK_ERROR);
       setIsLoading(false);
     }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !password.trim()) {
-      setError('이메일과 비밀번호를 입력해주세요.');
+    const validationError = validateLoginInput(email, password);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     login(email, password);

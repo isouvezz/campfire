@@ -6,6 +6,12 @@ export default defineConfig({
     passWithNoTests: true,
     fileParallelism: false,
     testTimeout: 30000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/app/login/_lib.ts'],
+      reporter: ['json-summary'],
+      reportsDirectory: '.coverage',
+    },
   },
   resolve: {
     alias: {
