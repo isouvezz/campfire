@@ -12,6 +12,21 @@ REMOTE_DIR="/opt/campfire"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+# --- 동시 실행 차단 (mkdir 기반 atomic lock) ---
+# 두 deploy.sh가 같은 운영 호스트에 동시 적용되면 admin race로 health timeout +
+# 자동 rollback 발생 (2026-05-08 사고, memory feedback_deploy_double_run).
+# mkdir은 POSIX atomic이라 race 안전. 비정상 종료 시 LOCKDIR 잔존 → 사용자가 수동 정리.
+LOCKDIR="/tmp/campfire-deploy.lock.d"
+if mkdir "$LOCKDIR" 2>/dev/null; then
+  trap 'rmdir "$LOCKDIR" 2>/dev/null' EXIT
+  echo "$$" > "$LOCKDIR/pid"
+else
+  echo " ⚠ 다른 deploy.sh가 이미 진행 중입니다."
+  echo "    lock=$LOCKDIR  pid=$(cat "$LOCKDIR/pid" 2>/dev/null || echo unknown)"
+  echo "    종료될 때까지 대기하거나, 비정상 종료된 lock이면 수동 정리: rm -rf $LOCKDIR"
+  exit 1
+fi
+
 # NO_CACHE=1로 호출 시 fresh build 강제. 기본은 layer cache 사용 (빠름).
 # 캐시 사용으로 stale 의심 시: NO_CACHE=1 ./deploy.sh <IP>
 BUILD_FLAGS=""
@@ -119,9 +134,15 @@ ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/pre-deploy.sh
 # step 6(데이터 서비스 시작) 이전에 조기 감지. cadvisor v0.56.2 unpullable 같은 사고 재발 방지.
 echo "[3.6/9] compose 검증 + 외부 이미지 사전 풀..."
 ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env config --quiet"
-# pipefail 명시 — | tail로 출력 줄이되 pull 실패가 swallow되지 않게.
-ssh "$SSH_USER@$SERVER_IP" "set -eo pipefail; cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env pull --ignore-buildable 2>&1 | tail -5"
-echo "  ✓ compose 검증 + 외부 이미지 풀 완료"
+# pull 실패해도 진행 — 호스트 캐시에 이미지가 이미 있으면 후속 단계가 동작.
+# 캐시도 없으면 step 5(데이터 서비스) / step 7(전체 서비스)에서 image 누락으로 fail-fast.
+# docker hub 일시 timeout으로 deploy 멈추는 사고(2026-05-08) 회피.
+if ssh "$SSH_USER@$SERVER_IP" "set -eo pipefail; cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env pull --ignore-buildable 2>&1 | tail -5"; then
+  echo "  ✓ compose 검증 + 외부 이미지 풀 완료"
+else
+  echo "  ⚠ pull 실패 (네트워크/rate limit) — 호스트 캐시로 진행."
+  echo "    외부 이미지 누락 시 step 5/7에서 fail-fast."
+fi
 
 # --- 4. Docker 이미지 빌드 ---
 echo "[4/9] Docker 이미지 빌드..."
