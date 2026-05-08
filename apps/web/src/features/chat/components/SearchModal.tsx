@@ -40,11 +40,22 @@ function highlightTerms(content: string, pattern: RegExp | null): ReactNode {
   );
 }
 
+interface SearchFilters {
+  channel: string;
+  /** YYYY-MM-DD 형식 — 빈 문자열이면 미적용. */
+  from: string;
+  to: string;
+  hasAttachments: boolean;
+}
+
+const DEFAULT_FILTERS: SearchFilters = { channel: '', from: '', to: '', hasAttachments: false };
+
 export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [filterChannel, setFilterChannel] = useState('');
+  const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const highlightPattern = useMemo(() => buildHighlightPattern(query), [query]);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,7 +67,8 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
       inputRef.current?.focus();
       setQuery('');
       setResults([]);
-      setFilterChannel('');
+      setFilters(DEFAULT_FILTERS);
+      setShowAdvanced(false);
     }
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -64,12 +76,11 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
     };
   }, [isOpen]);
 
-  const search = useCallback(async (q: string, channelId?: string) => {
+  const search = useCallback(async (q: string, f: SearchFilters) => {
     if (q.length < 2) {
       setResults([]);
       return;
     }
-    // 이전 검색 취소
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -77,7 +88,12 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
     setIsSearching(true);
     try {
       const params = new URLSearchParams({ q });
-      if (channelId) params.set('channelId', channelId);
+      if (f.channel) params.set('channelId', f.channel);
+      // 날짜 필터는 ISO로 변환 — server는 Date 생성자로 파싱.
+      if (f.from) params.set('from', f.from);
+      // to는 inclusive end-of-day로 — 'YYYY-MM-DD'면 23:59:59 보장.
+      if (f.to) params.set('to', `${f.to}T23:59:59.999Z`);
+      if (f.hasAttachments) params.set('hasAttachments', 'true');
       const res = await fetch(`/api/v1/search?${params}`, { signal: controller.signal });
       if (res.ok) {
         const json = await res.json() as { data: SearchResult[] };
@@ -92,15 +108,16 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   function handleChange(value: string) {
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(value, filterChannel || undefined), 300);
+    debounceRef.current = setTimeout(() => search(value, filters), 300);
   }
 
-  function handleFilterChange(channelId: string) {
-    setFilterChannel(channelId);
-    if (query.length >= 2) {
-      search(query, channelId || undefined);
-    }
+  function updateFilter<K extends keyof SearchFilters>(key: K, value: SearchFilters[K]) {
+    const next = { ...filters, [key]: value };
+    setFilters(next);
+    if (query.length >= 2) search(query, next);
   }
+
+  const hasActiveFilter = filters.from || filters.to || filters.hasAttachments;
 
   if (!isOpen) return null;
 
@@ -125,12 +142,12 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
           </button>
         </div>
 
-        {/* 필터 */}
+        {/* 필터 — 채널 + advanced toggle */}
         <div className="flex items-center gap-2 border-b border-[#202225]/50 px-4 py-2">
           <span className="text-[11px] text-zinc-500">필터:</span>
           <select
-            value={filterChannel}
-            onChange={(e) => handleFilterChange(e.target.value)}
+            value={filters.channel}
+            onChange={(e) => updateFilter('channel', e.target.value)}
             className="rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 focus:outline-none"
           >
             <option value="">전체 채널</option>
@@ -138,7 +155,60 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
               <option key={ch.id} value={ch.id}>{ch.name}</option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className={`ml-auto rounded px-2 py-1 text-[11px] ${showAdvanced || hasActiveFilter ? 'bg-orange-500/15 text-orange-300' : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'}`}
+          >
+            상세 {hasActiveFilter ? '●' : ''}
+          </button>
         </div>
+
+        {/* 상세 필터 — 날짜 + 첨부 */}
+        {showAdvanced && (
+          <div className="grid grid-cols-1 gap-2 border-b border-[#202225]/50 px-4 py-2 sm:grid-cols-2">
+            <label className="flex items-center gap-2 text-[11px] text-zinc-500">
+              <span className="w-12 shrink-0">시작</span>
+              <input
+                type="date"
+                value={filters.from}
+                onChange={(e) => updateFilter('from', e.target.value)}
+                className="flex-1 rounded bg-zinc-800 px-2 py-1 text-zinc-300 focus:outline-none"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-[11px] text-zinc-500">
+              <span className="w-12 shrink-0">종료</span>
+              <input
+                type="date"
+                value={filters.to}
+                onChange={(e) => updateFilter('to', e.target.value)}
+                className="flex-1 rounded bg-zinc-800 px-2 py-1 text-zinc-300 focus:outline-none"
+              />
+            </label>
+            <label className="col-span-1 flex items-center gap-2 text-[11px] text-zinc-300 sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={filters.hasAttachments}
+                onChange={(e) => updateFilter('hasAttachments', e.target.checked)}
+                className="rounded border-zinc-600 bg-zinc-800"
+              />
+              <span>첨부 파일이 있는 메시지만</span>
+            </label>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  const reset = { ...filters, from: '', to: '', hasAttachments: false };
+                  setFilters(reset);
+                  if (query.length >= 2) search(query, reset);
+                }}
+                className="col-span-1 mt-1 rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 sm:col-span-2"
+              >
+                상세 필터 초기화
+              </button>
+            )}
+          </div>
+        )}
 
         {/* 결과 */}
         <div className="max-h-80 overflow-y-auto">
