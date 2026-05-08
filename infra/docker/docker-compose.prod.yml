@@ -43,6 +43,12 @@ services:
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
     volumes:
       - redis-data:/data
+    # ADR-007 Phase 1: egress 워커가 별 호스트(egress-1)에서 redis 접근 필요.
+    # private IP에만 binding — public 노출 절대 금지. OCI security list에서
+    # subnet CIDR(10.0.1.0/24) inbound로만 허용 (main.tf).
+    # REDIS_PRIVATE_BIND 미설정 시 127.0.0.1 fallback (로컬 dev/테스트 안전).
+    ports:
+      - "${REDIS_PRIVATE_BIND:-127.0.0.1}:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -72,38 +78,11 @@ services:
       - ./livekit.yml:/etc/livekit.yml
     command: --config /etc/livekit.yml
 
-  # --- LiveKit Egress (녹화) ---
-  egress:
-    image: livekit/egress:v1.11.0
-    container_name: campfire-egress
-    restart: unless-stopped
-    logging: *default-logging
-    environment:
-      EGRESS_CONFIG_BODY: |
-        api_key: ${LIVEKIT_API_KEY:-devkey}
-        api_secret: ${LIVEKIT_API_SECRET}
-        ws_url: ws://livekit:7880
-        redis:
-          address: redis:6379
-        log_level: info
-        enable_chrome_sandbox: false
-        cpu_cost:
-          room_composite_cpu_cost: 1.5
-          web_cpu_cost: 1.5
-          participant_cpu_cost: 1.0
-          track_composite_cpu_cost: 1.0
-          track_cpu_cost: 0.5
-        s3:
-          access_key: ${OCI_STORAGE_ACCESS_KEY}
-          secret: ${OCI_STORAGE_SECRET_KEY}
-          region: ${OCI_STORAGE_REGION:-ap-seoul-1}
-          endpoint: https://${OCI_STORAGE_NAMESPACE}.compat.objectstorage.${OCI_STORAGE_REGION:-ap-seoul-1}.oraclecloud.com
-          bucket: ${OCI_STORAGE_BUCKET:-campfire-uploads}
-    cap_add:
-      - SYS_ADMIN
-    depends_on:
-      - livekit
-      - redis
+  # --- LiveKit Egress 컨테이너는 별 호스트로 분리 (ADR-007 Phase 1) ---
+  # spec 2026-05-08-egress-separation 참조. egress는 instance-prod-campfire-egress-1
+  # (24 OCPU/32 GB)에서 단일 컨테이너로 동작. 메인 서버의 redis(6379)에 분산 큐로
+  # 작업 받음. terraform module: infra/terraform/egress_workers.tf, cloud-init 정의:
+  # infra/terraform/cloud-init-egress.yml.
 
   # --- Next.js Web ---
   web:
@@ -204,6 +183,9 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../prometheus/rules:/etc/prometheus/rules:ro
+      # 멀티호스트 targets — egress-1, livekit-1 등 추가 호스트 IP는 file_sd json으로.
+      # 디렉토리 자체는 운영서버에서 mkdir 후 운영자가 json 파일 작성 (RUNBOOK §2-7).
+      - ../prometheus/targets:/etc/prometheus/targets:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'

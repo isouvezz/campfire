@@ -95,3 +95,29 @@ groups:
         annotations:
           summary: "LiveKit 노드 packet loss > 5% (10m)"
           description: "네트워크 품질 저하. 사용자 화상 끊김·품질 저하 징후."
+
+      # --- Egress 호스트 다운 (ADR-007 Phase 1) ---
+      # role=egress 라벨이 prometheus targets json에 명시. egress-1 호스트의
+      # node-exporter scrape 실패는 진행 중 녹화 손실 가능성 — critical.
+      - alert: EgressHostDown
+        expr: up{job="node-exporter", role="egress"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: egress
+        annotations:
+          summary: "Egress 호스트 다운 — 진행 중 녹화 손실 가능"
+          description: "{{ $labels.host }} 가 2분 이상 응답 없음. terraform/console에서 인스턴스 상태 확인 + cloud-init 재실행 검토."
+
+      # --- Egress capacity 임계 ---
+      # egress 1대당 max_concurrent=8. 75% 초과 시 추가 워커 prov 검토 알림.
+      - alert: EgressCapacityHigh
+        expr: |
+          sum(livekit_egress_active) / (count(up{job="node-exporter", role="egress"}) * 8) > 0.75
+        for: 5m
+        labels:
+          severity: warning
+          component: egress
+        annotations:
+          summary: "Egress capacity 75% 초과"
+          description: "동시 녹화 {{ $value | humanizePercentage }} 사용 중. Phase 2 추가 워커 (egress_worker_count 증가) 검토."

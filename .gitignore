@@ -56,3 +56,4 @@ infra/nginx/ssl/selfsigned.*
 # user uploads (runtime data, not source)
 apps/web/public/uploads/*
 !apps/web/public/uploads/.gitkeep
+infra/prometheus/targets/*.json
