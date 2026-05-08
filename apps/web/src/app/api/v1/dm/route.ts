@@ -10,12 +10,53 @@ export const GET = withErrorHandler(async () => {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
   }
 
+  const userId = session.user.id;
+
+  // 본인이 hide한 DM + auto-reactivate cleanup
+  // spec: docs/superpowers/specs/2026-05-08-dm-leave-design.md
+  const hides = await prisma.dmHide.findMany({
+    where: { userId },
+    select: { channelId: true, hiddenAt: true },
+  });
+
+  let hiddenChannelIds = new Set<string>();
+  if (hides.length > 0) {
+    const lastMessages = await prisma.message.groupBy({
+      by: ['channelId'],
+      where: {
+        channelId: { in: hides.map((h) => h.channelId) },
+        deletedAt: null,
+      },
+      _max: { createdAt: true },
+    });
+
+    const lastMap = new Map(lastMessages.map((m) => [m.channelId, m._max.createdAt]));
+    const reactivateIds: string[] = [];
+    for (const hide of hides) {
+      const lastAt = lastMap.get(hide.channelId);
+      if (lastAt && lastAt > hide.hiddenAt) {
+        reactivateIds.push(hide.channelId);
+      }
+    }
+
+    if (reactivateIds.length > 0) {
+      await prisma.dmHide.deleteMany({
+        where: { userId, channelId: { in: reactivateIds } },
+      });
+    }
+
+    hiddenChannelIds = new Set(
+      hides.filter((h) => !reactivateIds.includes(h.channelId)).map((h) => h.channelId),
+    );
+  }
+
   // 내가 참여한 DM 채널 조회 (DM 채널은 classId가 없으므로 특별 처리)
   // DM 채널명은 "dm:{userId1}:{userId2}" 형태로 저장
   const channels = await prisma.channel.findMany({
     where: {
       type: 'DM',
-      name: { contains: session.user.id },
+      name: { contains: userId },
+      ...(hiddenChannelIds.size > 0 ? { id: { notIn: [...hiddenChannelIds] } } : {}),
     },
     orderBy: { createdAt: 'desc' },
     include: {
@@ -31,7 +72,7 @@ export const GET = withErrorHandler(async () => {
   const channelUserMap = new Map<string, string>();
   for (const ch of channels) {
     const parts = ch.name.split(':');
-    const otherUserId = parts.find((p) => p !== 'dm' && p !== session.user.id);
+    const otherUserId = parts.find((p) => p !== 'dm' && p !== userId);
     if (otherUserId) channelUserMap.set(ch.id, otherUserId);
   }
 

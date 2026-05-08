@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -82,6 +82,30 @@ export const Sidebar = memo(function Sidebar({
     () => [...dmList].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()),
     [dmList],
   );
+
+  // DM hide (사이드바에서 숨기기) — A 정책 — 본인만 hide
+  // spec: docs/superpowers/specs/2026-05-08-dm-leave-design.md
+  const [hideDmTarget, setHideDmTarget] = useState<{ channelId: string; userName: string } | null>(null);
+  const [hidingDm, setHidingDm] = useState(false);
+
+  const handleHideDm = useCallback(async () => {
+    if (!hideDmTarget) return;
+    setHidingDm(true);
+    try {
+      const res = await fetch(`/api/v1/dm/${hideDmTarget.channelId}`, { method: 'DELETE' });
+      if (res.ok) {
+        setDmList((prev) => prev.filter((d) => d.channelId !== hideDmTarget.channelId));
+        window.dispatchEvent(new Event('dm-list-refresh'));
+      } else {
+        console.error('[Sidebar] DM hide failed', await res.text());
+      }
+    } catch (err) {
+      console.error('[Sidebar] DM hide network error', err);
+    } finally {
+      setHidingDm(false);
+      setHideDmTarget(null);
+    }
+  }, [hideDmTarget]);
 
   // DM 진입 시 selectedClassId가 null이 되어도 사이드바에 마지막 선택 클래스 highlight 유지.
   // localStorage persist로 새로고침 후에도 유지.
@@ -372,13 +396,13 @@ export const Sidebar = memo(function Sidebar({
                     const dmUnread = unreadCounts.get(dm.channelId) ?? 0;
                     const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
                     return (
-                    <li key={dm.channelId} className="relative">
+                    <li key={dm.channelId} className="group/dm relative">
                       {hasDmUnread && (
                         <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
                       )}
                       <button
                         onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
-                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-all duration-150 ${
+                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 pr-7 text-left transition-all duration-150 ${
                           selectedChannelId === dm.channelId
                             ? 'bg-[#3a3c42] text-white'
                             : hasDmUnread
@@ -398,6 +422,15 @@ export const Sidebar = memo(function Sidebar({
                             {dmUnread > 99 ? '99+' : dmUnread}
                           </span>
                         )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setHideDmTarget({ channelId: dm.channelId, userName: dm.otherUser.name }); }}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/dm:opacity-100"
+                        title="대화 숨기기"
+                        aria-label="대화 숨기기"
+                      >
+                        <X size={12} />
                       </button>
                     </li>
                     );
@@ -432,6 +465,43 @@ export const Sidebar = memo(function Sidebar({
           onUpdate={(id, name, desc) => { onUpdateChannel?.(id, name, desc); setSettingsChannel(null); }}
           onDelete={(id) => { onDeleteChannel?.(id); setSettingsChannel(null); }}
         />
+      )}
+
+      {/* DM 숨기기 확인 모달 */}
+      {hideDmTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+          onClick={() => !hidingDm && setHideDmTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold">대화를 사이드바에서 숨길까요?</h3>
+            <p className="mt-2 text-sm text-zinc-400">
+              <span className="font-medium text-zinc-300">{hideDmTarget.userName}</span>님과의 대화를 사이드바에서 숨깁니다.
+              메시지는 보존되며, 새 메시지가 오면 다시 나타납니다.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setHideDmTarget(null)}
+                disabled={hidingDm}
+                className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-50"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={handleHideDm}
+                disabled={hidingDm}
+                className="rounded bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {hidingDm ? '숨기는 중...' : '숨기기'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

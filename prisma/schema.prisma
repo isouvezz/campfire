@@ -88,6 +88,7 @@ model User {
   channelMembers   ChannelMember[]
   notifications    Notification[]     @relation("UserNotifications")
   groupMemberships GroupMember[]
+  dmHides          DmHide[]
 
   @@map("users")
 }
@@ -138,7 +139,7 @@ model GroupMember {
   addedById String   @map("added_by_id")
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id])
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([groupId, userId])
   @@index([userId])
@@ -208,6 +209,7 @@ model Channel {
   readStates        ChannelReadState[]
   voiceParticipants VoiceParticipant[]
   members           ChannelMember[]
+  dmHides           DmHide[]
 
   @@index([classId])
   @@map("channels")
@@ -376,4 +378,19 @@ model Notification {
   @@index([userId, channelId])
   @@index([messageId])
   @@map("notifications")
+}
+
+/// 본인만 DM을 사이드바에서 hide하는 테이블 (A 정책 — 각자 hide).
+/// spec: docs/superpowers/specs/2026-05-08-dm-leave-design.md
+model DmHide {
+  userId    String   @map("user_id")
+  channelId String   @map("channel_id")
+  hiddenAt  DateTime @default(now()) @map("hidden_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channelId])
+  @@index([userId])
+  @@map("dm_hides")
 }
