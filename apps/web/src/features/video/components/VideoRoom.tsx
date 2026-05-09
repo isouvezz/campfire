@@ -37,6 +37,13 @@ import {
   type PipPosition,
   type VideoLayout,
 } from '@/lib/media-settings';
+import {
+  clampPipPosition,
+  exceedsDragThreshold,
+  getPipDefaultPosition,
+  handRaisedAt,
+  isHandRaised,
+} from './_lib';
 
 interface VideoRoomProps {
   token: string;
@@ -112,24 +119,12 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
   );
 }
 
-/** handRaised attribute 값 → 손 든 상태인지 판정. 'false'/빈/없음이면 false, 그 외(timestamp string 또는 'true')는 true */
-function isHandRaised(value: string | undefined): boolean {
-  return !!value && value !== 'false';
-}
-
 /** 화면 공유 트랙 중 실제로 화면에 띄울 가치가 있는 것만 — 본인이 publish 중이거나 원격에서 subscribe 됐을 때.
  *  Local publish는 isSubscribed가 undefined이므로 isLocal로 별도 판정해야 한다 */
 function isVisibleScreenShare(t: TrackReferenceOrPlaceholder): boolean {
   if (t.source !== Track.Source.ScreenShare) return false;
   if (!t.publication) return false;
   return t.participant.isLocal || t.publication.isSubscribed === true;
-}
-
-/** 손 든 시점 (오래된 순으로 정렬용) — timestamp가 아니면 0으로 처리해 가장 앞으로 */
-function handRaisedAt(value: string | undefined): number {
-  if (!isHandRaised(value)) return Number.POSITIVE_INFINITY;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
 }
 
 /** 사용자가 큰 화면으로 고정한 트랙. identity + source 쌍으로 동일인의 카메라/화면공유를 구분. */
@@ -1015,14 +1010,9 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   );
 }
 
-const PIP_DRAG_THRESHOLD = 4; // px — 이 이하 움직임은 클릭으로 처리
-
-function clampPipPosition(p: PipPosition, w: number, h: number): PipPosition {
-  const margin = 8;
-  return {
-    x: Math.max(margin, Math.min(window.innerWidth - w - margin, p.x)),
-    y: Math.max(margin, Math.min(window.innerHeight - h - margin, p.y)),
-  };
+/** PiPView 안에서만 사용하는 viewport adapter — _lib의 pure clamp가 받는 viewport 형태로 window를 wrap한다. */
+function getWindowViewport() {
+  return { width: window.innerWidth, height: window.innerHeight };
 }
 
 function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () => void }) {
@@ -1044,11 +1034,12 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     const saved = getPipPosition();
+    const viewport = getWindowViewport();
     if (saved) {
-      setPosition(clampPipPosition(saved, w, h));
+      setPosition(clampPipPosition(saved, w, h, viewport));
       return;
     }
-    setPosition({ x: window.innerWidth - w - 16, y: window.innerHeight - h - 16 });
+    setPosition(getPipDefaultPosition(w, h, viewport));
   }, []);
 
   // 창 리사이즈 시 PiP가 viewport 밖으로 안 나가도록 보정
@@ -1056,7 +1047,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     function onResize() {
       const el = containerRef.current;
       if (!el) return;
-      setPosition((prev) => prev ? clampPipPosition(prev, el.offsetWidth, el.offsetHeight) : prev);
+      setPosition((prev) => prev ? clampPipPosition(prev, el.offsetWidth, el.offsetHeight, getWindowViewport()) : prev);
     }
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -1083,14 +1074,14 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     if (!ds) return;
     const dx = e.clientX - ds.startX;
     const dy = e.clientY - ds.startY;
-    if (!ds.moved && Math.abs(dx) < PIP_DRAG_THRESHOLD && Math.abs(dy) < PIP_DRAG_THRESHOLD) return;
+    if (!ds.moved && !exceedsDragThreshold(dx, dy)) return;
     if (!ds.moved) {
       ds.moved = true;
       setIsDragging(true);
     }
     const el = containerRef.current;
     if (!el) return;
-    setPosition(clampPipPosition({ x: ds.originX + dx, y: ds.originY + dy }, el.offsetWidth, el.offsetHeight));
+    setPosition(clampPipPosition({ x: ds.originX + dx, y: ds.originY + dy }, el.offsetWidth, el.offsetHeight, getWindowViewport()));
   }
 
   function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {

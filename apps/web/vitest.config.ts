@@ -12,6 +12,7 @@ export default defineConfig({
         'src/app/login/_lib.ts',
         'src/features/chat/components/_lib.ts',
         'src/app/api/v1/dm/_lib.ts',
+        'src/features/video/components/_lib.ts',
         'src/features/video/hooks/_lib.ts',
         'src/features/voice/hooks/_lib.ts',
       ],
