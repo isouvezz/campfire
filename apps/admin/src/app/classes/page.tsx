@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
@@ -25,6 +26,7 @@ import {
 
 export default function ClassesPage() {
   const router = useRouter();
+  const { status } = useSession();
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -48,7 +50,12 @@ export default function ClassesPage() {
     setIsLoading(false);
   }, []);
 
-  useEffect(() => { loadClasses(); }, [loadClasses]);
+  // 미인증 상태에서는 classes fetch 자체를 차단 — broadcast/admin-monitoring/admin-users와
+  // 동일한 패턴으로 redundant 403 콘솔 에러 제거. 화면은 빈 상태 그대로 유지되어
+  // visualDiff 영향 없음 (SIGN-103: 리다이렉트는 추가하지 않음).
+  useEffect(() => {
+    if (status === 'authenticated') loadClasses();
+  }, [status, loadClasses]);
 
   const filtered = filterClasses(classes, { search, statusFilter });
 
