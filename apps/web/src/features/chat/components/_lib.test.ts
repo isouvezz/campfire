@@ -1,6 +1,7 @@
 import type { MessageDto } from '@campfire/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_SEARCH_FILTERS,
   EMOJI_SHORTCODES,
   FALLBACK_DISPLAY_NAME,
   GROUP_WINDOW_MS,
@@ -8,20 +9,27 @@ import {
   LOAD_MORE_TOP_THRESHOLD_PX,
   MESSAGE_HIGHLIGHT_DURATION_MS,
   MESSAGE_LINK_PARAM,
+  MIN_SEARCH_QUERY_LENGTH,
   MOBILE_LONG_PRESS_DURATION_MS,
   NEAR_BOTTOM_THRESHOLD_PX,
   ROLE_BADGE_COLORS,
   ROLE_COLORS,
   SCROLL_BUTTON_THRESHOLD_PX,
+  SEARCH_DEBOUNCE_MS,
+  SEARCH_TO_END_OF_DAY_SUFFIX,
   buildMessageLink,
+  buildSearchHighlightPattern,
+  buildSearchQueryParams,
   canDeleteMessage,
   computeEditedContent,
+  escapeRegExp,
   findLastOwnEditableMessage,
   formatDate,
   formatFileSize,
   formatFullDateTime,
   formatRelativeTime,
   formatReplyCountLabel,
+  formatSearchResultDate,
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
@@ -29,6 +37,7 @@ import {
   getMessageItemContainerClassName,
   getRoleBadgeClass,
   getRoleColorClass,
+  hasAdvancedSearchFilter,
   isMessageEdited,
   isNearBottom,
   isSameGroup,
@@ -39,6 +48,7 @@ import {
   shouldShowRoleBadge,
   shouldShowScrollButton,
   shouldTriggerLoadMore,
+  type SearchFilters,
 } from './_lib';
 
 function buildMsg(overrides: Partial<MessageDto> = {}): MessageDto {
@@ -887,5 +897,226 @@ describe('getMessageItemContainerClassName', () => {
     expect(start.includes('pt-1') && start.includes('pt-px')).toBe(false);
     const inner = build({ isGroupStart: false });
     expect(inner.includes('pt-1') && inner.includes('pt-px')).toBe(false);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// SearchModal helpers
+// ──────────────────────────────────────────────────────────────────────────────
+
+describe('search constants', () => {
+  it('MIN_SEARCH_QUERY_LENGTH는 2 (UI 힌트와 동기화)', () => {
+    expect(MIN_SEARCH_QUERY_LENGTH).toBe(2);
+  });
+
+  it('SEARCH_DEBOUNCE_MS는 300', () => {
+    expect(SEARCH_DEBOUNCE_MS).toBe(300);
+  });
+
+  it('SEARCH_TO_END_OF_DAY_SUFFIX는 23:59:59.999Z', () => {
+    expect(SEARCH_TO_END_OF_DAY_SUFFIX).toBe('T23:59:59.999Z');
+  });
+
+  it('DEFAULT_SEARCH_FILTERS는 모든 필터가 비활성', () => {
+    expect(DEFAULT_SEARCH_FILTERS).toEqual({ channel: '', from: '', to: '', hasAttachments: false });
+  });
+});
+
+describe('escapeRegExp', () => {
+  it('정규식 메타문자를 backslash로 escape한다', () => {
+    expect(escapeRegExp('.')).toBe('\\.');
+    expect(escapeRegExp('*')).toBe('\\*');
+    expect(escapeRegExp('+')).toBe('\\+');
+    expect(escapeRegExp('?')).toBe('\\?');
+    expect(escapeRegExp('^')).toBe('\\^');
+    expect(escapeRegExp('$')).toBe('\\$');
+    expect(escapeRegExp('{')).toBe('\\{');
+    expect(escapeRegExp('}')).toBe('\\}');
+    expect(escapeRegExp('(')).toBe('\\(');
+    expect(escapeRegExp(')')).toBe('\\)');
+    expect(escapeRegExp('|')).toBe('\\|');
+    expect(escapeRegExp('[')).toBe('\\[');
+    expect(escapeRegExp(']')).toBe('\\]');
+    expect(escapeRegExp('\\')).toBe('\\\\');
+  });
+
+  it('일반 문자는 그대로 둔다 (한글/숫자/영문)', () => {
+    expect(escapeRegExp('hello world')).toBe('hello world');
+    expect(escapeRegExp('한글 123')).toBe('한글 123');
+  });
+
+  it('escape 결과가 RegExp 생성자에서 안전 (literal 매칭 보장)', () => {
+    const literal = 'a.b*c';
+    const re = new RegExp(escapeRegExp(literal));
+    expect(re.test('a.b*c')).toBe(true);
+    expect(re.test('axbyc')).toBe(false); // `.` 와 `*`이 메타로 작동하지 않음
+  });
+
+  it('빈 문자열은 빈 문자열 반환', () => {
+    expect(escapeRegExp('')).toBe('');
+  });
+});
+
+describe('buildSearchHighlightPattern', () => {
+  it('공백으로 split된 토큰 중 길이 ≥ 2만 살린다', () => {
+    const re = buildSearchHighlightPattern('a hello b world');
+    expect(re).not.toBeNull();
+    // 'a'/'b'는 길이 1이라 빠진다 — 'hello'/'world'만 매칭
+    expect('hello'.match(re!)).not.toBeNull();
+    expect('world'.match(re!)).not.toBeNull();
+    expect('a'.match(re!)).toBeNull();
+    expect('b'.match(re!)).toBeNull();
+  });
+
+  it('모든 토큰이 1글자라 살아남는 게 없으면 null 반환', () => {
+    expect(buildSearchHighlightPattern('a b c')).toBeNull();
+    expect(buildSearchHighlightPattern('')).toBeNull();
+    expect(buildSearchHighlightPattern('   ')).toBeNull();
+  });
+
+  it('대소문자 무시 (gi flag) — Hello/HELLO 모두 매칭', () => {
+    const re = buildSearchHighlightPattern('hello');
+    expect(re!.flags).toContain('i');
+    expect(re!.flags).toContain('g');
+    expect('Hello'.match(re!)).not.toBeNull();
+    expect('HELLO'.match(re!)).not.toBeNull();
+  });
+
+  it('정규식 메타문자 토큰은 escape되어 literal 매칭', () => {
+    const re = buildSearchHighlightPattern('C++ a.b');
+    expect(re).not.toBeNull();
+    expect('C++'.match(re!)).not.toBeNull();
+    expect('a.b'.match(re!)).not.toBeNull();
+    // `.`이 임의 문자 매칭으로 작동하지 않음
+    expect('axb'.match(re!)).toBeNull();
+  });
+
+  it('여러 토큰이 OR(|)로 결합', () => {
+    const re = buildSearchHighlightPattern('foo bar');
+    expect('foo'.match(re!)).not.toBeNull();
+    expect('bar'.match(re!)).not.toBeNull();
+    expect('baz'.match(re!)).toBeNull();
+  });
+
+  it('minLen 파라미터로 임계 조정 가능 — minLen=1이면 1글자도 살린다', () => {
+    const re = buildSearchHighlightPattern('a b c', 1);
+    expect(re).not.toBeNull();
+    expect('a'.match(re!)).not.toBeNull();
+  });
+
+  it('연속 공백/탭/줄바꿈도 split 토큰 분리', () => {
+    const re = buildSearchHighlightPattern('hello\t \nworld');
+    expect(re).not.toBeNull();
+    expect('hello'.match(re!)).not.toBeNull();
+    expect('world'.match(re!)).not.toBeNull();
+  });
+});
+
+describe('buildSearchQueryParams', () => {
+  it('q는 항상 포함', () => {
+    const p = buildSearchQueryParams('hello', DEFAULT_SEARCH_FILTERS);
+    expect(p.get('q')).toBe('hello');
+  });
+
+  it('빈 channel/from/to/hasAttachments는 omit', () => {
+    const p = buildSearchQueryParams('hello', DEFAULT_SEARCH_FILTERS);
+    expect(p.has('channelId')).toBe(false);
+    expect(p.has('from')).toBe(false);
+    expect(p.has('to')).toBe(false);
+    expect(p.has('hasAttachments')).toBe(false);
+  });
+
+  it('channel이 truthy면 channelId로 set', () => {
+    const f: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, channel: 'ch-123' };
+    const p = buildSearchQueryParams('hello', f);
+    expect(p.get('channelId')).toBe('ch-123');
+  });
+
+  it('from은 그대로 set', () => {
+    const f: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, from: '2026-05-01' };
+    const p = buildSearchQueryParams('hello', f);
+    expect(p.get('from')).toBe('2026-05-01');
+  });
+
+  it('to는 23:59:59.999Z suffix 부착', () => {
+    const f: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, to: '2026-05-09' };
+    const p = buildSearchQueryParams('hello', f);
+    expect(p.get('to')).toBe('2026-05-09T23:59:59.999Z');
+  });
+
+  it('hasAttachments=true면 문자열 "true"로 set', () => {
+    const f: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, hasAttachments: true };
+    const p = buildSearchQueryParams('hello', f);
+    expect(p.get('hasAttachments')).toBe('true');
+  });
+
+  it('hasAttachments=false면 omit (서버는 query 유무로 판단)', () => {
+    const f: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, hasAttachments: false };
+    const p = buildSearchQueryParams('hello', f);
+    expect(p.has('hasAttachments')).toBe(false);
+  });
+
+  it('모든 필터 동시 — q/channelId/from/to/hasAttachments 모두 set', () => {
+    const f: SearchFilters = {
+      channel: 'ch-1',
+      from: '2026-04-01',
+      to: '2026-04-30',
+      hasAttachments: true,
+    };
+    const p = buildSearchQueryParams('hi', f);
+    expect(p.get('q')).toBe('hi');
+    expect(p.get('channelId')).toBe('ch-1');
+    expect(p.get('from')).toBe('2026-04-01');
+    expect(p.get('to')).toBe('2026-04-30T23:59:59.999Z');
+    expect(p.get('hasAttachments')).toBe('true');
+  });
+
+  it('한글/특수문자 q는 URL-encode', () => {
+    const p = buildSearchQueryParams('한글 검색', DEFAULT_SEARCH_FILTERS);
+    expect(p.toString()).toContain('q=');
+    // URLSearchParams는 + 또는 %20로 공백 인코드 — 둘 다 허용
+    expect(p.get('q')).toBe('한글 검색');
+  });
+
+  it('ampersand/equals 등 reserved chars는 URLSearchParams가 escape', () => {
+    const p = buildSearchQueryParams('a&b=c', DEFAULT_SEARCH_FILTERS);
+    // toString에는 reserved char가 percent-encoded되어야 함
+    expect(p.toString()).not.toContain('a&b=c');
+    // get은 디코드된 원본 값 반환
+    expect(p.get('q')).toBe('a&b=c');
+  });
+});
+
+describe('hasAdvancedSearchFilter', () => {
+  it('모든 필터 비활성이면 false', () => {
+    expect(hasAdvancedSearchFilter(DEFAULT_SEARCH_FILTERS)).toBe(false);
+  });
+
+  it('channel만 활성은 false (advanced 영역 아님)', () => {
+    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, channel: 'ch-1' })).toBe(false);
+  });
+
+  it('from 활성이면 true', () => {
+    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, from: '2026-05-01' })).toBe(true);
+  });
+
+  it('to 활성이면 true', () => {
+    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, to: '2026-05-09' })).toBe(true);
+  });
+
+  it('hasAttachments=true면 true', () => {
+    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, hasAttachments: true })).toBe(true);
+  });
+});
+
+describe('formatSearchResultDate', () => {
+  it('ko-KR toLocaleDateString delegate', () => {
+    const iso = '2026-05-09T01:00:00.000Z';
+    expect(formatSearchResultDate(iso)).toBe(new Date(iso).toLocaleDateString('ko-KR'));
+  });
+
+  it('동일 ISO는 동일 결과 (순수 함수)', () => {
+    const iso = '2026-05-09T01:00:00.000Z';
+    expect(formatSearchResultDate(iso)).toBe(formatSearchResultDate(iso));
   });
 });

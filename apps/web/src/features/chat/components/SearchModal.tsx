@@ -2,6 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
+import {
+  DEFAULT_SEARCH_FILTERS,
+  MIN_SEARCH_QUERY_LENGTH,
+  SEARCH_DEBOUNCE_MS,
+  buildSearchHighlightPattern,
+  buildSearchQueryParams,
+  formatSearchResultDate,
+  hasAdvancedSearchFilter,
+  type SearchFilters,
+} from './_lib';
 
 interface SearchResult {
   id: string;
@@ -20,16 +30,6 @@ interface SearchModalProps {
   channels?: { id: string; name: string }[];
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function buildHighlightPattern(query: string): RegExp | null {
-  const terms = query.split(/\s+/).filter((t) => t.length >= 2);
-  if (terms.length === 0) return null;
-  return new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
-}
-
 function highlightTerms(content: string, pattern: RegExp | null): ReactNode {
   if (!pattern) return content;
   const parts = content.split(pattern);
@@ -40,23 +40,13 @@ function highlightTerms(content: string, pattern: RegExp | null): ReactNode {
   );
 }
 
-interface SearchFilters {
-  channel: string;
-  /** YYYY-MM-DD 형식 — 빈 문자열이면 미적용. */
-  from: string;
-  to: string;
-  hasAttachments: boolean;
-}
-
-const DEFAULT_FILTERS: SearchFilters = { channel: '', from: '', to: '', hasAttachments: false };
-
 export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<SearchFilters>(DEFAULT_SEARCH_FILTERS);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const highlightPattern = useMemo(() => buildHighlightPattern(query), [query]);
+  const highlightPattern = useMemo(() => buildSearchHighlightPattern(query), [query]);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -67,7 +57,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
       inputRef.current?.focus();
       setQuery('');
       setResults([]);
-      setFilters(DEFAULT_FILTERS);
+      setFilters(DEFAULT_SEARCH_FILTERS);
       setShowAdvanced(false);
     }
     return () => {
@@ -77,7 +67,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   }, [isOpen]);
 
   const search = useCallback(async (q: string, f: SearchFilters) => {
-    if (q.length < 2) {
+    if (q.length < MIN_SEARCH_QUERY_LENGTH) {
       setResults([]);
       return;
     }
@@ -87,13 +77,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
 
     setIsSearching(true);
     try {
-      const params = new URLSearchParams({ q });
-      if (f.channel) params.set('channelId', f.channel);
-      // 날짜 필터는 ISO로 변환 — server는 Date 생성자로 파싱.
-      if (f.from) params.set('from', f.from);
-      // to는 inclusive end-of-day로 — 'YYYY-MM-DD'면 23:59:59 보장.
-      if (f.to) params.set('to', `${f.to}T23:59:59.999Z`);
-      if (f.hasAttachments) params.set('hasAttachments', 'true');
+      const params = buildSearchQueryParams(q, f);
       const res = await fetch(`/api/v1/search?${params}`, { signal: controller.signal });
       if (res.ok) {
         const json = await res.json() as { data: SearchResult[] };
@@ -108,16 +92,16 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   function handleChange(value: string) {
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(value, filters), 300);
+    debounceRef.current = setTimeout(() => search(value, filters), SEARCH_DEBOUNCE_MS);
   }
 
   function updateFilter<K extends keyof SearchFilters>(key: K, value: SearchFilters[K]) {
     const next = { ...filters, [key]: value };
     setFilters(next);
-    if (query.length >= 2) search(query, next);
+    if (query.length >= MIN_SEARCH_QUERY_LENGTH) search(query, next);
   }
 
-  const hasActiveFilter = filters.from || filters.to || filters.hasAttachments;
+  const hasActiveFilter = hasAdvancedSearchFilter(filters);
 
   if (!isOpen) return null;
 
@@ -200,7 +184,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
                 onClick={() => {
                   const reset = { ...filters, from: '', to: '', hasAttachments: false };
                   setFilters(reset);
-                  if (query.length >= 2) search(query, reset);
+                  if (query.length >= MIN_SEARCH_QUERY_LENGTH) search(query, reset);
                 }}
                 className="col-span-1 mt-1 rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 sm:col-span-2"
               >
@@ -221,7 +205,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
               검색 중...
             </div>
           )}
-          {!isSearching && query.length >= 2 && results.length === 0 && (
+          {!isSearching && query.length >= MIN_SEARCH_QUERY_LENGTH && results.length === 0 && (
             <div className="flex flex-col items-center justify-center py-10 text-zinc-500">
               <Search size={28} className="mb-3 opacity-30" />
               <p className="text-sm font-medium">검색 결과가 없습니다</p>
@@ -242,7 +226,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
                 <span>·</span>
                 <span>{r.userName}</span>
                 <span>·</span>
-                <span>{new Date(r.createdAt).toLocaleDateString('ko-KR')}</span>
+                <span>{formatSearchResultDate(r.createdAt)}</span>
               </div>
               <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, highlightPattern)}</div>
             </button>

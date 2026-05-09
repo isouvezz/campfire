@@ -394,3 +394,99 @@ export function getMessageItemContainerClassName(opts: {
   if (opts.isHighlighted) parts.push('animate-highlight-flash');
   return parts.join(' ');
 }
+
+// ──────────────────────────────────────────────────────────────────────────────
+// SearchModal helpers — query/regex/URL 빌더 + 결과 라벨
+// ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 검색 디바운스 (ms) — 입력 멈춘 후 fetch까지 대기. 너무 짧으면 매 키스트로크마다 요청 폭주,
+ * 너무 길면 사용자가 결과를 기다리는 체감 지연이 커진다.
+ */
+export const SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * 검색 최소 글자 수 — 1글자만으로는 너무 광범위해 의미 없는 결과가 쏟아진다 (ko-KR
+ * 형태소 검색 특성상). UI 힌트("최소 2글자 입력")와 동기화 유지.
+ */
+export const MIN_SEARCH_QUERY_LENGTH = 2;
+
+/**
+ * `to` 날짜 inclusive end-of-day suffix — 날짜 입력은 'YYYY-MM-DD'이지만 서버는 ISO 인스턴스로
+ * 파싱해 strict-less 비교. T00:00:00이 되면 그날 메시지를 모두 놓치므로 23:59:59.999Z로 보강.
+ */
+export const SEARCH_TO_END_OF_DAY_SUFFIX = 'T23:59:59.999Z';
+
+/**
+ * 정규식 메타문자 escape — 사용자 입력을 RegExp 생성에 안전하게 끼워넣을 때 사용.
+ * `.*+?^${}()|[]\\`을 backslash로 막아 검색어 'C++'·'a.b'·'(test)' 같은 특수문자 그대로 매칭.
+ */
+export function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * 검색어 → 하이라이트 정규식 — 공백으로 split해 길이 ≥ minLen 토큰만 살린다.
+ * - 모든 토큰이 1글자라 살아남는 게 없으면 null (UI는 그냥 plain 렌더)
+ * - 토큰들이 escaped된 채 OR(`|`)로 결합 + `gi` flag (대소문자 무시 + global)
+ *
+ * 1글자 토큰 제외 이유: 'a' 한 글자 매칭은 거의 모든 텍스트에 해당해 mark 폭주.
+ *
+ * @param minLen 최소 토큰 길이 (기본 2 — MIN_SEARCH_QUERY_LENGTH와 동일).
+ */
+export function buildSearchHighlightPattern(
+  query: string,
+  minLen: number = MIN_SEARCH_QUERY_LENGTH,
+): RegExp | null {
+  const terms = query.split(/\s+/).filter((t) => t.length >= minLen);
+  if (terms.length === 0) return null;
+  return new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+}
+
+/** 검색 모달 advanced 필터 — 빈 문자열/false면 query string에서 omit. */
+export interface SearchFilters {
+  channel: string;
+  /** YYYY-MM-DD 형식 — 빈 문자열이면 미적용. */
+  from: string;
+  /** YYYY-MM-DD 형식 — `${to}T23:59:59.999Z`로 변환되어 inclusive end-of-day. */
+  to: string;
+  hasAttachments: boolean;
+}
+
+/** 모달 열림 시점/리셋 시점 기본값 — 모든 필터 비활성. */
+export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
+  channel: '',
+  from: '',
+  to: '',
+  hasAttachments: false,
+};
+
+/**
+ * 검색 API URL의 query string을 `URLSearchParams`로 빌드.
+ *
+ * - `q`는 항상 포함 (호출 측이 query.length 검증 후 호출)
+ * - `channelId`/`from`/`hasAttachments`는 truthy일 때만 set
+ * - `to`는 `${to}${SEARCH_TO_END_OF_DAY_SUFFIX}`로 변환 (inclusive end-of-day)
+ * - `hasAttachments`가 true면 'true' 문자열로 set, false면 omit (서버는 query 유무로 판단)
+ */
+export function buildSearchQueryParams(query: string, filters: SearchFilters): URLSearchParams {
+  const params = new URLSearchParams({ q: query });
+  if (filters.channel) params.set('channelId', filters.channel);
+  if (filters.from) params.set('from', filters.from);
+  if (filters.to) params.set('to', `${filters.to}${SEARCH_TO_END_OF_DAY_SUFFIX}`);
+  if (filters.hasAttachments) params.set('hasAttachments', 'true');
+  return params;
+}
+
+/**
+ * advanced 필터 활성 여부 — channel 필터는 별도 노출되므로 제외.
+ * from/to/hasAttachments 중 하나라도 적용 중이면 ● 인디케이터 표시.
+ */
+export function hasAdvancedSearchFilter(filters: SearchFilters): boolean {
+  return Boolean(filters.from) || Boolean(filters.to) || filters.hasAttachments;
+}
+
+/** 검색 결과 행의 날짜 라벨 — `2026. 5. 9.` 형태 (ko-KR 기본 short date). */
+export function formatSearchResultDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('ko-KR');
+}
