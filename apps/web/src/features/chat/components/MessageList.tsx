@@ -9,6 +9,17 @@ import { LinkPreview, extractFirstUrl } from './LinkPreview';
 import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
+import {
+  formatDate,
+  formatFullDateTime,
+  formatRelativeTime,
+  formatTime,
+  formatTimeShort,
+  getRoleBadgeClass,
+  getRoleColorClass,
+  isSameGroup,
+  needsDateSeparator,
+} from './_lib';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
@@ -37,69 +48,7 @@ interface MessageListProps {
   onDismissFailed?: (failedId: string) => void;
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatFullDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-/** 호버용 짧은 시간 — "01:52" 형태 (아바타 너비 안에 정렬되도록 시·분 모두 2자리). */
-function formatTimeShort(iso: string): string {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
-}
-
-/** 상대 시간 — "방금", "2분 전", "1시간 전", 24시간 이상이면 절대 시간 */
-function formatRelativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const sec = Math.floor(diff / 1000);
-  if (sec < 60) return '방금';
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}분 전`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}시간 전`;
-  return formatTime(iso);
-}
-
-const ROLE_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'text-yellow-400',
-  ASSISTANT: 'text-cyan-400',
-  MANAGER: 'text-blue-400',
-  MENTOR: 'text-green-400',
-  STUDENT: 'text-zinc-200',
-};
-
-const ROLE_BADGE_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'bg-yellow-500/20 text-yellow-400',
-  ASSISTANT: 'bg-cyan-500/20 text-cyan-400',
-  MANAGER: 'bg-blue-500/20 text-blue-400',
-  MENTOR: 'bg-green-500/20 text-green-400',
-  STUDENT: 'bg-zinc-700/40 text-zinc-300',
-};
-
-function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
-  if (!prev) return false;
-  // optimistic 메시지의 userId가 race로 비어있을 수 있음 — 그 경우 직전과 같은 group으로 가정해서
-  // ack 전에 잠깐 잘못된 발신자 헤더(아바타/이름)가 표시됐다 사라지는 flicker 차단.
-  // ack 후 userId가 정확해지면 다시 정확한 group으로 재계산됨.
-  if (curr.id.startsWith('temp-') && !curr.userId) return true;
-  if (prev.userId !== curr.userId) return false;
-  const diff = new Date(curr.createdAt).getTime() - new Date(prev.createdAt).getTime();
-  return Math.abs(diff) < 5 * 60 * 1000;
-}
-
 const noop = () => {};
-
-function needsDateSeparator(prev: MessageDto | undefined, curr: MessageDto): boolean {
-  if (!prev) return true;
-  return formatDate(prev.createdAt) !== formatDate(curr.createdAt);
-}
 
 const MessageItem = memo(function MessageItem({
   msg,
@@ -315,13 +264,13 @@ const MessageItem = memo(function MessageItem({
             {isGroupStart && (
               <div className="flex items-center gap-1.5 min-w-0">
                 <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className={`text-[15px] font-bold hover:underline ${ROLE_COLORS[msg.userRole as ClassRole] ?? 'text-white'}`}>{msg.userName || '나'}</span>
+                  <span className={`text-[15px] font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{msg.userName || '나'}</span>
                 </ClickableUser>
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
                 )}
                 {msg.userRole && msg.userRole !== 'STUDENT' && ROLE_LABELS[msg.userRole as ClassRole] && (
-                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ROLE_BADGE_COLORS[msg.userRole as ClassRole]}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600 shrink-0">(수정됨)</span>}
