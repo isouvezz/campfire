@@ -144,3 +144,35 @@ export function hasUploadingFiles(files: PendingFileLike[]): boolean {
 export function hasErrorFiles(files: PendingFileLike[]): boolean {
   return files.some((f) => Boolean(f.error));
 }
+
+// /admin/api/v1/admin/classes 응답 → 폼이 쓰는 ClassOption[] 매핑.
+// data 누락/null 모두 빈 배열로 정규화 — 호출 측이 옵셔널 체이닝을 반복하지 않도록.
+// id/name 필드만 남겨 최소 surface로 좁힌다 (응답에 다른 필드가 추가되어도 폼에 영향 없음).
+export function mapClassesResponse(
+  json: { data?: ReadonlyArray<{ id: string; name: string }> | null } | null | undefined,
+): Array<{ id: string; name: string }> {
+  const list = json?.data ?? [];
+  return list.map((c) => ({ id: c.id, name: c.name }));
+}
+
+// 공지 전송 confirm dialog 본문. selectedCount는 호출 측이 0 검증을 끝낸 상태 가정 —
+// 0개 전송은 send 버튼 disable로 차단되므로 여기는 단순 포맷터.
+export function formatBroadcastConfirmMessage(selectedCount: number): string {
+  return `${selectedCount}개 클래스의 공지 채널에 메시지를 전송합니다.`;
+}
+
+// "전체 선택"/"전체 해제" 토글 버튼 라벨. computeNextSelectAllState와 짝이 되는 표시 측 helper —
+// 동일한 size===length 비교를 라벨/동작에서 두 번 작성하지 않도록 단일화.
+export function selectAllButtonLabel(currentSize: number, totalSize: number): string {
+  return currentSize === totalSize ? '전체 해제' : '전체 선택';
+}
+
+// "대상 클래스 (선택/전체)" 라벨. 분자/분모를 한 곳에서 포맷해 JSX 템플릿 리터럴 중복 제거.
+export function formatTargetClassLabel(selectedCount: number, totalCount: number): string {
+  return `대상 클래스 (${selectedCount}/${totalCount})`;
+}
+
+// "첨부 파일 (개수)" 라벨. 첨부 카드 헤더 — 단순 카운트지만 포맷 일관성을 위한 단일 source.
+export function formatAttachmentCountLabel(count: number): string {
+  return `첨부 파일 (${count})`;
+}

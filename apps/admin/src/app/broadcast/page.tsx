@@ -15,12 +15,17 @@ import {
   computeUploadPercent,
   extractErrorMessage,
   extractSuccessfulAttachments,
+  formatAttachmentCountLabel,
+  formatBroadcastConfirmMessage,
   formatFileSize,
+  formatTargetClassLabel,
   hasErrorFiles,
   hasUploadingFiles,
+  mapClassesResponse,
   MAX_MESSAGE_LENGTH,
   parseUploadErrorBody,
   parseUploadResponse,
+  selectAllButtonLabel,
   toggleClassSelection,
   type UploadResult,
 } from './_lib';
@@ -53,7 +58,7 @@ export default function BroadcastPage() {
       const res = await fetch('/admin/api/v1/admin/classes');
       if (res.ok) {
         const json = await res.json();
-        setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
+        setClasses(mapClassesResponse(json));
       }
     } catch { /* ignore */ }
   }, []);
@@ -194,7 +199,7 @@ export default function BroadcastPage() {
           {/* Attachments */}
           <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
             <div className="mb-3 flex items-center justify-between">
-              <label className="text-sm font-medium text-white">첨부 파일 ({files.length})</label>
+              <label className="text-sm font-medium text-white">{formatAttachmentCountLabel(files.length)}</label>
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={sending}
@@ -241,9 +246,9 @@ export default function BroadcastPage() {
           {/* Class Selection */}
           <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
             <div className="mb-3 flex items-center justify-between">
-              <label className="text-sm font-medium text-white">대상 클래스 ({selectedClassIds.size}/{classes.length})</label>
+              <label className="text-sm font-medium text-white">{formatTargetClassLabel(selectedClassIds.size, classes.length)}</label>
               <button onClick={toggleAll} className="text-xs text-orange-400 hover:text-orange-300">
-                {selectedClassIds.size === classes.length ? '전체 해제' : '전체 선택'}
+                {selectAllButtonLabel(selectedClassIds.size, classes.length)}
               </button>
             </div>
             <div className="max-h-48 space-y-1 overflow-y-auto">
@@ -283,7 +288,7 @@ export default function BroadcastPage() {
         <ConfirmDialog
           isOpen={showConfirm}
           title="공지 전송 확인"
-          message={`${selectedClassIds.size}개 클래스의 공지 채널에 메시지를 전송합니다.`}
+          message={formatBroadcastConfirmMessage(selectedClassIds.size)}
           confirmText={sending ? '전송 중...' : '전송'}
           onConfirm={handleSend}
           onCancel={() => setShowConfirm(false)}

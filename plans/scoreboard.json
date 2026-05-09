@@ -795,7 +795,7 @@
       ]
     },
     "broadcast": {
-      "currentScore": 93.6,
+      "currentScore": 95,
       "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
@@ -803,7 +803,7 @@
         "lintWarnings": 0,
         "runtimeConsoleErrors": 1,
         "coveragePct": 100,
-        "visualDiffPct": 13.9875,
+        "visualDiffPct": 0,
         "subjectiveScore": 100
       },
       "history": [
@@ -882,6 +882,58 @@
             "runtimeConsoleErrors": 1,
             "coveragePct": 100,
             "visualDiffPct": 13.9875,
+            "subjectiveScore": 100
+          }
+        },
+        {
+          "ts": "2026-05-09T12:00:57.534Z",
+          "score": 93.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 13.9875,
+            "subjectiveScore": 100
+          }
+        },
+        {
+          "ts": "2026-05-09T12:07:09.760Z",
+          "score": 93.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 13.9875,
+            "subjectiveScore": 100
+          }
+        },
+        {
+          "ts": "2026-05-09T12:07:48.591Z",
+          "score": 95,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 100
+          }
+        },
+        {
+          "ts": "2026-05-09T12:08:09.497Z",
+          "score": 95,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
             "subjectiveScore": 100
           }
         }

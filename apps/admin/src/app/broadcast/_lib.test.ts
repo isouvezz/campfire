@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   ALLOWED_FILE_ACCEPT,
   computeNextSelectAllState,
+  formatAttachmentCountLabel,
+  formatBroadcastConfirmMessage,
   formatFileSize,
+  formatTargetClassLabel,
   extractSuccessfulAttachments,
   buildBroadcastBody,
   extractErrorMessage,
   hasErrorFiles,
   hasUploadingFiles,
+  mapClassesResponse,
   MAX_MESSAGE_LENGTH,
   parseUploadErrorBody,
   parseUploadResponse,
   computeCanSend,
   computeUploadPercent,
+  selectAllButtonLabel,
   toggleClassSelection,
   type PendingFileLike,
   type UploadResult,
@@ -376,5 +381,118 @@ describe('hasErrorFiles', () => {
     // PendingFileLike.error는 optional string — undefined도 false.
     const files: PendingFileLike[] = [{ uploading: false, error: undefined }];
     expect(hasErrorFiles(files)).toBe(false);
+  });
+});
+
+describe('mapClassesResponse', () => {
+  it('returns empty array when json is null', () => {
+    expect(mapClassesResponse(null)).toEqual([]);
+  });
+
+  it('returns empty array when json is undefined', () => {
+    expect(mapClassesResponse(undefined)).toEqual([]);
+  });
+
+  it('returns empty array when data field missing', () => {
+    expect(mapClassesResponse({})).toEqual([]);
+  });
+
+  it('returns empty array when data is null', () => {
+    expect(mapClassesResponse({ data: null })).toEqual([]);
+  });
+
+  it('returns empty array for empty data list', () => {
+    expect(mapClassesResponse({ data: [] })).toEqual([]);
+  });
+
+  it('maps id and name only — strips other fields', () => {
+    // 응답에 다른 필드가 추가되어도 폼이 영향받지 않음 — 최소 surface 보장.
+    const json = {
+      data: [
+        { id: 'c1', name: '클래스 1', extra: 'ignored', archived: true },
+        { id: 'c2', name: '클래스 2', members: 30 },
+      ],
+    } as unknown as { data: { id: string; name: string }[] };
+    expect(mapClassesResponse(json)).toEqual([
+      { id: 'c1', name: '클래스 1' },
+      { id: 'c2', name: '클래스 2' },
+    ]);
+  });
+
+  it('preserves input order', () => {
+    const json = {
+      data: [
+        { id: 'z', name: 'Z' },
+        { id: 'a', name: 'A' },
+        { id: 'm', name: 'M' },
+      ],
+    };
+    expect(mapClassesResponse(json).map((c) => c.id)).toEqual(['z', 'a', 'm']);
+  });
+});
+
+describe('formatBroadcastConfirmMessage', () => {
+  it('formats single class count', () => {
+    expect(formatBroadcastConfirmMessage(1)).toBe('1개 클래스의 공지 채널에 메시지를 전송합니다.');
+  });
+
+  it('formats many class count', () => {
+    expect(formatBroadcastConfirmMessage(42)).toBe('42개 클래스의 공지 채널에 메시지를 전송합니다.');
+  });
+
+  it('formats zero (caller responsibility — send button is gated separately)', () => {
+    // computeCanSend가 0 차단을 책임지므로 이 helper는 단순 포맷.
+    expect(formatBroadcastConfirmMessage(0)).toBe('0개 클래스의 공지 채널에 메시지를 전송합니다.');
+  });
+});
+
+describe('selectAllButtonLabel', () => {
+  it('returns "전체 해제" when all selected (size === total)', () => {
+    expect(selectAllButtonLabel(3, 3)).toBe('전체 해제');
+  });
+
+  it('returns "전체 선택" when partial selection', () => {
+    expect(selectAllButtonLabel(1, 3)).toBe('전체 선택');
+  });
+
+  it('returns "전체 선택" when none selected', () => {
+    expect(selectAllButtonLabel(0, 3)).toBe('전체 선택');
+  });
+
+  it('returns "전체 해제" at empty boundary (0===0 — vacuously all selected)', () => {
+    // 빈 클래스 목록에서도 라벨은 동작 분기와 일치 (computeNextSelectAllState 짝).
+    expect(selectAllButtonLabel(0, 0)).toBe('전체 해제');
+  });
+});
+
+describe('formatTargetClassLabel', () => {
+  it('formats selected/total counts', () => {
+    expect(formatTargetClassLabel(2, 5)).toBe('대상 클래스 (2/5)');
+  });
+
+  it('formats zero selection', () => {
+    expect(formatTargetClassLabel(0, 5)).toBe('대상 클래스 (0/5)');
+  });
+
+  it('formats empty class list as 0/0', () => {
+    expect(formatTargetClassLabel(0, 0)).toBe('대상 클래스 (0/0)');
+  });
+
+  it('formats fully selected state', () => {
+    expect(formatTargetClassLabel(5, 5)).toBe('대상 클래스 (5/5)');
+  });
+});
+
+describe('formatAttachmentCountLabel', () => {
+  it('formats zero attachments', () => {
+    expect(formatAttachmentCountLabel(0)).toBe('첨부 파일 (0)');
+  });
+
+  it('formats single attachment', () => {
+    expect(formatAttachmentCountLabel(1)).toBe('첨부 파일 (1)');
+  });
+
+  it('formats many attachments', () => {
+    expect(formatAttachmentCountLabel(12)).toBe('첨부 파일 (12)');
   });
 });
