@@ -11,11 +11,17 @@ import {
   ALLOWED_FILE_ACCEPT,
   buildBroadcastBody,
   computeCanSend,
+  computeNextSelectAllState,
   computeUploadPercent,
   extractErrorMessage,
   extractSuccessfulAttachments,
   formatFileSize,
+  hasErrorFiles,
+  hasUploadingFiles,
+  MAX_MESSAGE_LENGTH,
+  parseUploadErrorBody,
   parseUploadResponse,
+  toggleClassSelection,
   type UploadResult,
 } from './_lib';
 
@@ -55,18 +61,11 @@ export default function BroadcastPage() {
   useEffect(() => { loadClasses(); }, [loadClasses]);
 
   const toggleClass = (id: string) => {
-    const next = new Set(selectedClassIds);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelectedClassIds(next);
+    setSelectedClassIds((prev) => toggleClassSelection(prev, id));
   };
 
   const toggleAll = () => {
-    if (selectedClassIds.size === classes.length) {
-      setSelectedClassIds(new Set());
-    } else {
-      setSelectedClassIds(new Set(classes.map((c) => c.id)));
-    }
+    setSelectedClassIds((prev) => computeNextSelectAllState(prev.size, classes.map((c) => c.id)));
   };
 
   const { toast } = useToast();
@@ -94,12 +93,7 @@ export default function BroadcastPage() {
             reject(new Error('업로드 응답 파싱 실패'));
           }
         } else {
-          let msg = '업로드에 실패했습니다';
-          try {
-            const err = JSON.parse(xhr.responseText) as { error?: { message?: string } };
-            msg = extractErrorMessage(err, msg);
-          } catch { /* keep default */ }
-          reject(new Error(msg));
+          reject(new Error(parseUploadErrorBody(xhr.responseText, '업로드에 실패했습니다')));
         }
       };
       xhr.onerror = () => reject(new Error('네트워크 오류'));
@@ -165,8 +159,8 @@ export default function BroadcastPage() {
     setTimeout(() => setSent(false), 5000);
   };
 
-  const isUploading = files.some((f) => f.uploading);
-  const hasFileError = files.some((f) => f.error);
+  const isUploading = hasUploadingFiles(files);
+  const hasFileError = hasErrorFiles(files);
   const canSend = computeCanSend({
     message,
     selectedCount: selectedClassIds.size,
@@ -194,7 +188,7 @@ export default function BroadcastPage() {
               placeholder="공지 내용을 입력하세요... (굵게·기울임·목록·인용 지원)"
               disabled={sending}
             />
-            <p className="mt-1 text-xs text-zinc-600">{message.length} / 2000 · 채팅창과 동일한 마크다운으로 렌더됩니다</p>
+            <p className="mt-1 text-xs text-zinc-600">{message.length} / {MAX_MESSAGE_LENGTH} · 채팅창과 동일한 마크다운으로 렌더됩니다</p>
           </div>
 
           {/* Attachments */}

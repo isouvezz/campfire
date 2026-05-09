@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALLOWED_FILE_ACCEPT,
+  computeNextSelectAllState,
   formatFileSize,
   extractSuccessfulAttachments,
   buildBroadcastBody,
   extractErrorMessage,
+  hasErrorFiles,
+  hasUploadingFiles,
+  MAX_MESSAGE_LENGTH,
+  parseUploadErrorBody,
   parseUploadResponse,
   computeCanSend,
   computeUploadPercent,
+  toggleClassSelection,
   type PendingFileLike,
   type UploadResult,
 } from './_lib';
@@ -236,5 +242,139 @@ describe('computeUploadPercent', () => {
 
   it('handles 0 / 0 case as 0', () => {
     expect(computeUploadPercent(0, 0)).toBe(0);
+  });
+});
+
+describe('MAX_MESSAGE_LENGTH', () => {
+  it('caps at 2000 characters (운영 노션 공지 채널 정책)', () => {
+    // 변경 시 backend validation도 함께 갱신해야 함 — 의도적 invariant.
+    expect(MAX_MESSAGE_LENGTH).toBe(2000);
+  });
+});
+
+describe('parseUploadErrorBody', () => {
+  it('returns server error.message when JSON shape matches', () => {
+    const text = JSON.stringify({ error: { message: '50MB 초과' } });
+    expect(parseUploadErrorBody(text, '업로드 실패')).toBe('50MB 초과');
+  });
+
+  it('returns fallback when error.message missing', () => {
+    expect(parseUploadErrorBody('{"error":{}}', '기본 메시지')).toBe('기본 메시지');
+  });
+
+  it('returns fallback when JSON is invalid (not throws)', () => {
+    // XHR 응답이 HTML 같은 비-JSON일 때도 호출 측이 try/catch 없이 사용 가능해야 함.
+    expect(parseUploadErrorBody('<html>500</html>', '업로드 실패')).toBe('업로드 실패');
+  });
+
+  it('returns fallback for empty body', () => {
+    expect(parseUploadErrorBody('', '업로드 실패')).toBe('업로드 실패');
+  });
+
+  it('returns fallback when JSON parses to null', () => {
+    expect(parseUploadErrorBody('null', '업로드 실패')).toBe('업로드 실패');
+  });
+});
+
+describe('toggleClassSelection', () => {
+  it('adds id when not present', () => {
+    const out = toggleClassSelection(new Set(['a']), 'b');
+    expect(Array.from(out).sort()).toEqual(['a', 'b']);
+  });
+
+  it('removes id when already present', () => {
+    const out = toggleClassSelection(new Set(['a', 'b']), 'a');
+    expect(Array.from(out)).toEqual(['b']);
+  });
+
+  it('does not mutate the input Set', () => {
+    const input = new Set(['a']);
+    toggleClassSelection(input, 'b');
+    expect(Array.from(input)).toEqual(['a']);
+  });
+
+  it('toggling twice returns equivalent membership', () => {
+    const start = new Set(['a']);
+    const once = toggleClassSelection(start, 'b');
+    const twice = toggleClassSelection(once, 'b');
+    expect(Array.from(twice).sort()).toEqual(['a']);
+  });
+});
+
+describe('computeNextSelectAllState', () => {
+  it('returns empty Set when current size equals total (전체 해제)', () => {
+    const out = computeNextSelectAllState(3, ['a', 'b', 'c']);
+    expect(out.size).toBe(0);
+  });
+
+  it('returns Set of all ids when current size < total (전체 선택)', () => {
+    const out = computeNextSelectAllState(1, ['a', 'b', 'c']);
+    expect(Array.from(out).sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('returns Set of all ids when current is empty', () => {
+    const out = computeNextSelectAllState(0, ['a', 'b']);
+    expect(Array.from(out).sort()).toEqual(['a', 'b']);
+  });
+
+  it('returns empty Set when total is 0 (idempotent boundary)', () => {
+    // currentSize=0, allIds=[] → size === length → 전체 해제 분기 (빈 Set 그대로)
+    expect(computeNextSelectAllState(0, []).size).toBe(0);
+  });
+
+  it('does not include duplicates from input ids list', () => {
+    // Set 생성자가 중복 제거 — 호출 측 보장에 의존하지 않는 안전망.
+    const out = computeNextSelectAllState(0, ['a', 'a', 'b']);
+    expect(Array.from(out).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('hasUploadingFiles', () => {
+  it('returns true when at least one file is uploading', () => {
+    const files: PendingFileLike[] = [
+      { uploading: false, result: sampleResult() },
+      { uploading: true },
+    ];
+    expect(hasUploadingFiles(files)).toBe(true);
+  });
+
+  it('returns false when no files are uploading', () => {
+    const files: PendingFileLike[] = [
+      { uploading: false, result: sampleResult() },
+      { uploading: false, error: 'x' },
+    ];
+    expect(hasUploadingFiles(files)).toBe(false);
+  });
+
+  it('returns false for empty list', () => {
+    expect(hasUploadingFiles([])).toBe(false);
+  });
+});
+
+describe('hasErrorFiles', () => {
+  it('returns true when at least one file has error', () => {
+    const files: PendingFileLike[] = [
+      { uploading: false, result: sampleResult() },
+      { uploading: false, error: '50MB 초과' },
+    ];
+    expect(hasErrorFiles(files)).toBe(true);
+  });
+
+  it('returns false when no errors present', () => {
+    const files: PendingFileLike[] = [
+      { uploading: false, result: sampleResult() },
+      { uploading: true },
+    ];
+    expect(hasErrorFiles(files)).toBe(false);
+  });
+
+  it('returns false for empty list', () => {
+    expect(hasErrorFiles([])).toBe(false);
+  });
+
+  it('treats undefined error as falsy (not boolean true)', () => {
+    // PendingFileLike.error는 optional string — undefined도 false.
+    const files: PendingFileLike[] = [{ uploading: false, error: undefined }];
+    expect(hasErrorFiles(files)).toBe(false);
   });
 });

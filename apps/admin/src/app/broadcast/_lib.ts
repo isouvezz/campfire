@@ -98,3 +98,49 @@ export function computeUploadPercent(loaded: number, total: number): number {
   if (!total || total <= 0) return 0;
   return Math.round((loaded / total) * 100);
 }
+
+// 공지 메시지 글자수 상한 — RichTextEditor 보조 라벨과 서버 검증의 단일 source of truth.
+// 운영 노션 "공지 채널 정책"(옵션 B)과 동기화. 변경 시 백엔드 validation도 함께 조정.
+export const MAX_MESSAGE_LENGTH = 2000;
+
+// XHR 에러 응답 본문에서 사용자 메시지 추출. JSON.parse가 실패하거나 형식이 맞지 않으면
+// fallback을 반환 — 호출 측이 try/catch로 감싸지 않아도 안전하게 사용 가능.
+export function parseUploadErrorBody(responseText: string, fallback: string): string {
+  try {
+    const json = JSON.parse(responseText) as { error?: { message?: string } } | null;
+    return extractErrorMessage(json, fallback);
+  } catch {
+    return fallback;
+  }
+}
+
+// 클래스 단일 선택 토글 — 입력 Set은 mutate하지 않고 새 Set 반환.
+// 이미 선택된 경우 제거, 아니면 추가.
+export function toggleClassSelection(prev: Set<string>, id: string): Set<string> {
+  const next = new Set(prev);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
+// "전체 선택"/"전체 해제" 토글 — 현재 선택 개수가 전체와 같으면 비우고,
+// 아니면 모든 id로 채운다. selectedClassIds.size === classes.length 비교를 단일 source로.
+export function computeNextSelectAllState(
+  currentSize: number,
+  allIds: readonly string[],
+): Set<string> {
+  if (currentSize === allIds.length) return new Set();
+  return new Set(allIds);
+}
+
+// 첨부 목록에 업로드 진행 중인 항목이 하나라도 있는지.
+// 전송 버튼 disable 조건의 일부 — 진행 중에는 cancel 의도일 수 있어 차단.
+export function hasUploadingFiles(files: PendingFileLike[]): boolean {
+  return files.some((f) => f.uploading);
+}
+
+// 첨부 목록에 에러로 마킹된 항목이 하나라도 있는지.
+// 사용자가 명시적으로 제거하기 전까지는 부분 전송 방지를 위해 send 차단.
+export function hasErrorFiles(files: PendingFileLike[]): boolean {
+  return files.some((f) => Boolean(f.error));
+}
