@@ -303,16 +303,18 @@ export default function MonitoringPage() {
   const loadHealth = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [healthRes, metricsRes] = await Promise.all([
-        fetch('/admin/api/v1/admin/monitoring'),
-        fetch('/admin/api/v1/admin/monitoring/host-metrics'),
-      ]);
-      const healthJson = await healthRes.json();
-      if (healthJson.data) setHealth(healthJson.data);
-      const metricsJson = await metricsRes.json().catch(() => null);
-      // 호스트 메트릭은 실패해도 페이지 로딩은 계속 (containers/services는 별도 source).
-      // 실패 시 명시적으로 null로 set해 UI에서 "메트릭 조회 실패" 안내 가능.
-      setHostMetrics(metricsJson?.data ?? null);
+      // health endpoint를 먼저 확인. 401/403 등 인증 실패 시 host-metrics는 시도하지 않아
+      // 동일 사유의 두 번째 콘솔 에러를 방지 (basic health도 못 받으면 detailed metric 의미 없음).
+      const healthRes = await fetch('/admin/api/v1/admin/monitoring');
+      if (healthRes.ok) {
+        const healthJson = await healthRes.json();
+        if (healthJson.data) setHealth(healthJson.data);
+        const metricsRes = await fetch('/admin/api/v1/admin/monitoring/host-metrics');
+        const metricsJson = await metricsRes.json().catch(() => null);
+        // 호스트 메트릭은 실패해도 페이지 로딩은 계속 (containers/services는 별도 source).
+        // 실패 시 명시적으로 null로 set해 UI에서 "메트릭 조회 실패" 안내 가능.
+        setHostMetrics(metricsJson?.data ?? null);
+      }
       setLastChecked(new Date());
     } catch (err) {
       console.warn('[monitoring] loadHealth 실패', err);
