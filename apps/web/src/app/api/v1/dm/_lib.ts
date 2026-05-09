@@ -122,3 +122,82 @@ export function buildDmListItem(args: {
 export function unknownUserFallback(userId: string): { id: string; name: string } {
   return { id: userId, name: 'Unknown' };
 }
+
+/**
+ * POST /api/v1/dm 입력 검증 결과. 성공이면 `targetUserId`가 보장되고, 실패이면 응답 상태/코드/메시지가
+ * 한 객체에 모여 라우트 핸들러는 `NextResponse.json({ error: { code, message } }, { status })` 한 줄
+ * dispatch만 하면 된다 — magic string과 magic status 분기를 helper에 가둔다.
+ */
+export type ValidateCreateDmResult =
+  | { ok: true; targetUserId: string }
+  | { ok: false; code: 'VALIDATION_ERROR'; message: string; status: 400 };
+
+/**
+ * POST 바디 검증 — 두 가지 거절 사유:
+ *  - targetUserId가 없거나 빈 문자열 → "targetUserId required"
+ *  - targetUserId === currentUserId  → "Cannot DM yourself" (자기 자신 DM 차단; buildDmChannelName이
+ *    'dm:alice:alice' 같은 비정상 채널을 만들 수 있는 입력 가드와 짝)
+ *
+ * 상태 코드 400은 두 분기 모두에서 동일 — 호출 측은 status 분기를 신경쓰지 않아도 된다.
+ */
+export function validateCreateDmInput(
+  body: { targetUserId?: string | null | undefined },
+  currentUserId: string,
+): ValidateCreateDmResult {
+  if (!body.targetUserId) {
+    return { ok: false, code: 'VALIDATION_ERROR', message: 'targetUserId required', status: 400 };
+  }
+  if (body.targetUserId === currentUserId) {
+    return { ok: false, code: 'VALIDATION_ERROR', message: 'Cannot DM yourself', status: 400 };
+  }
+  return { ok: true, targetUserId: body.targetUserId };
+}
+
+/**
+ * Prisma `findMany` where 절의 부분 — hidden 채널이 없으면 빈 객체 spread, 있으면 `{ id: { notIn } }`
+ * 을 spread해 base where에 결합한다. 빈-vs-비빈 분기 inline ternary가 라우트에 흩어지지 않도록 단일 source.
+ */
+export function buildHiddenIdsNotInClause(
+  hiddenChannelIds: ReadonlySet<string>,
+): { id: { notIn: string[] } } | Record<string, never> {
+  if (hiddenChannelIds.size === 0) return {};
+  return { id: { notIn: [...hiddenChannelIds] } };
+}
+
+/**
+ * Prisma `groupBy({ by: ['channelId'], _max: { createdAt: true } })` 결과를 channelId → lastCreatedAt
+ * Map으로 변환. `_max.createdAt`은 그룹의 모든 createdAt이 null이면 null이 될 수 있어 Date|null 보존.
+ * `computeReactivateIds`에 그대로 전달 가능한 형식.
+ */
+export function buildLastMessageMap(
+  groups: ReadonlyArray<{ channelId: string; _max: { createdAt: Date | null } }>,
+): Map<string, Date | null> {
+  return new Map(groups.map((g) => [g.channelId, g._max.createdAt]));
+}
+
+/**
+ * 채널 목록을 순회하며 currentUser가 아닌 상대방 userId를 channelId 기준으로 모은다. parseDmOtherUserId가
+ * null을 돌려준 채널(형식 오염, 권한 없음 등)은 제외 — 결과 Map은 `정상 DM 채널만`이라는 invariant.
+ *
+ * 제네릭 채널 shape: id+name만 있으면 호출 가능 — prisma include 결과 row가 messages 등 추가 필드를
+ * 가져도 호환성 유지.
+ */
+export function buildChannelUserMap<T extends { id: string; name: string }>(
+  channels: ReadonlyArray<T>,
+  currentUserId: string,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const ch of channels) {
+    const otherUserId = parseDmOtherUserId(ch.name, currentUserId);
+    if (otherUserId) out.set(ch.id, otherUserId);
+  }
+  return out;
+}
+
+/**
+ * channelUserMap의 distinct value 목록 (배치 user 조회용). 동일 사용자가 여러 채널의 상대일 수 있어
+ * Set으로 중복 제거. 호출 측은 이걸 prisma `findMany({ where: { id: { in: [...] } } })`에 그대로 사용.
+ */
+export function uniqueOtherUserIds(channelUserMap: ReadonlyMap<string, string>): string[] {
+  return [...new Set(channelUserMap.values())];
+}

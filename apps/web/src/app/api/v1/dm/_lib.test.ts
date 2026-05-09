@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildChannelUserMap,
   buildDmChannelName,
   buildDmListItem,
+  buildHiddenIdsNotInClause,
+  buildLastMessageMap,
   computeReactivateIds,
   computeRemainingHiddenIds,
   DM_NAME_PREFIX,
   isDmParticipant,
   parseDmOtherUserId,
+  uniqueOtherUserIds,
   unknownUserFallback,
+  validateCreateDmInput,
 } from './_lib';
 
 describe('buildDmChannelName', () => {
@@ -217,5 +222,180 @@ describe('unknownUserFallback', () => {
 
   it('빈 ID라도 fallback shape는 일관됨', () => {
     expect(unknownUserFallback('')).toEqual({ id: '', name: 'Unknown' });
+  });
+});
+
+describe('validateCreateDmInput', () => {
+  it('정상 targetUserId면 ok=true + targetUserId 유지', () => {
+    const r = validateCreateDmInput({ targetUserId: 'u2' }, 'u1');
+    expect(r).toEqual({ ok: true, targetUserId: 'u2' });
+  });
+
+  it('targetUserId 누락 시 VALIDATION_ERROR / 400 / "targetUserId required"', () => {
+    expect(validateCreateDmInput({}, 'u1')).toEqual({
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'targetUserId required',
+      status: 400,
+    });
+  });
+
+  it('targetUserId가 빈 문자열이어도 누락과 동일하게 처리 (falsy 가드)', () => {
+    expect(validateCreateDmInput({ targetUserId: '' }, 'u1')).toEqual({
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'targetUserId required',
+      status: 400,
+    });
+  });
+
+  it('targetUserId가 null/undefined도 누락과 동일', () => {
+    expect(validateCreateDmInput({ targetUserId: null }, 'u1').ok).toBe(false);
+    expect(validateCreateDmInput({ targetUserId: undefined }, 'u1').ok).toBe(false);
+  });
+
+  it('targetUserId === currentUserId면 "Cannot DM yourself" + 400', () => {
+    expect(validateCreateDmInput({ targetUserId: 'u1' }, 'u1')).toEqual({
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Cannot DM yourself',
+      status: 400,
+    });
+  });
+
+  it('두 거절 사유 모두 status 400으로 통일 (호출 측 status 분기 불필요)', () => {
+    const a = validateCreateDmInput({}, 'u1');
+    const b = validateCreateDmInput({ targetUserId: 'u1' }, 'u1');
+    if (a.ok || b.ok) throw new Error('expected both reject');
+    expect(a.status).toBe(400);
+    expect(b.status).toBe(400);
+  });
+});
+
+describe('buildHiddenIdsNotInClause', () => {
+  it('빈 Set이면 spread 시 영향 없는 빈 객체를 반환', () => {
+    expect(buildHiddenIdsNotInClause(new Set())).toEqual({});
+  });
+
+  it('비어있지 않으면 { id: { notIn: [...] } } 형태', () => {
+    const result = buildHiddenIdsNotInClause(new Set(['c1', 'c2']));
+    expect(result).toHaveProperty('id');
+    expect((result as { id: { notIn: string[] } }).id.notIn.sort()).toEqual(['c1', 'c2']);
+  });
+
+  it('단일 요소 Set도 배열로 변환', () => {
+    const result = buildHiddenIdsNotInClause(new Set(['only']));
+    expect((result as { id: { notIn: string[] } }).id.notIn).toEqual(['only']);
+  });
+
+  it('호출 시 새 배열 생성 — 입력 Set 변경 후에도 결과 영향 없음 (방어적)', () => {
+    const set = new Set(['c1']);
+    const result = buildHiddenIdsNotInClause(set);
+    set.add('c2');
+    expect((result as { id: { notIn: string[] } }).id.notIn).toEqual(['c1']);
+  });
+});
+
+describe('buildLastMessageMap', () => {
+  it('groupBy 결과를 channelId → _max.createdAt Map으로 변환', () => {
+    const date = new Date('2026-05-09T12:00:00Z');
+    const groups = [
+      { channelId: 'c1', _max: { createdAt: date } },
+      { channelId: 'c2', _max: { createdAt: null } },
+    ];
+    const map = buildLastMessageMap(groups);
+    expect(map.get('c1')).toBe(date);
+    expect(map.get('c2')).toBeNull();
+  });
+
+  it('빈 입력이면 빈 Map', () => {
+    expect(buildLastMessageMap([]).size).toBe(0);
+  });
+
+  it('Date|null 타입 보존 — _max.createdAt이 null인 채널도 키는 존재해 has() true', () => {
+    const map = buildLastMessageMap([{ channelId: 'c1', _max: { createdAt: null } }]);
+    expect(map.has('c1')).toBe(true);
+    expect(map.get('c1')).toBeNull();
+  });
+
+  it('동일 channelId가 두 번 나오면 마지막 값으로 덮어씀 (Map 표준 동작)', () => {
+    const t1 = new Date('2026-05-09T10:00:00Z');
+    const t2 = new Date('2026-05-09T11:00:00Z');
+    const map = buildLastMessageMap([
+      { channelId: 'c1', _max: { createdAt: t1 } },
+      { channelId: 'c1', _max: { createdAt: t2 } },
+    ]);
+    expect(map.get('c1')).toBe(t2);
+  });
+});
+
+describe('buildChannelUserMap', () => {
+  it('정상 DM 채널만 channelId → otherUserId Map에 포함', () => {
+    const channels = [
+      { id: 'ch1', name: 'dm:alice:bob' },
+      { id: 'ch2', name: 'dm:alice:carol' },
+    ];
+    const map = buildChannelUserMap(channels, 'alice');
+    expect(map.get('ch1')).toBe('bob');
+    expect(map.get('ch2')).toBe('carol');
+    expect(map.size).toBe(2);
+  });
+
+  it('parseDmOtherUserId가 null을 돌려주는 채널은 결과에서 제외 (형식 오염/권한 없음)', () => {
+    const channels = [
+      { id: 'ch1', name: 'dm:alice:bob' },
+      { id: 'ch2', name: 'invalid-format' }, // prefix 없음
+      { id: 'ch3', name: 'dm:carol:dave' }, // currentUser 미참가
+      { id: 'ch4', name: 'dm:alice:alice' }, // self DM
+    ];
+    const map = buildChannelUserMap(channels, 'alice');
+    expect([...map.keys()]).toEqual(['ch1']);
+    expect(map.get('ch1')).toBe('bob');
+  });
+
+  it('빈 채널 목록 → 빈 Map', () => {
+    expect(buildChannelUserMap([], 'alice').size).toBe(0);
+  });
+
+  it('제네릭 — id+name 외 추가 필드(messages 등)가 있어도 호환', () => {
+    const channels = [
+      { id: 'ch1', name: 'dm:alice:bob', messages: [{ content: 'hi' }], createdAt: new Date() },
+    ];
+    const map = buildChannelUserMap(channels, 'alice');
+    expect(map.get('ch1')).toBe('bob');
+  });
+
+  it('동일 currentUser가 양쪽에 들어간 채널명도 정상 처리', () => {
+    const channels = [{ id: 'ch1', name: 'dm:bob:alice' }]; // alice가 두 번째 토큰
+    expect(buildChannelUserMap(channels, 'alice').get('ch1')).toBe('bob');
+  });
+});
+
+describe('uniqueOtherUserIds', () => {
+  it('Map values의 distinct 목록을 배열로 반환', () => {
+    const map = new Map<string, string>([
+      ['ch1', 'u1'],
+      ['ch2', 'u2'],
+      ['ch3', 'u3'],
+    ]);
+    expect(uniqueOtherUserIds(map).sort()).toEqual(['u1', 'u2', 'u3']);
+  });
+
+  it('동일 사용자가 여러 채널의 상대인 경우 중복 제거', () => {
+    const map = new Map<string, string>([
+      ['ch1', 'u1'],
+      ['ch2', 'u1'], // 같은 사용자
+      ['ch3', 'u2'],
+    ]);
+    expect(uniqueOtherUserIds(map).sort()).toEqual(['u1', 'u2']);
+  });
+
+  it('빈 Map → 빈 배열', () => {
+    expect(uniqueOtherUserIds(new Map())).toEqual([]);
+  });
+
+  it('단일 채널이면 단일 요소 배열', () => {
+    const map = new Map<string, string>([['ch1', 'u1']]);
+    expect(uniqueOtherUserIds(map)).toEqual(['u1']);
   });
 });
