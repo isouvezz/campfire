@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { RefreshCw, Server, Database, Wifi, Video, Activity, Users, Cpu, MemoryStick, HardDrive, AlertTriangle } from 'lucide-react';
@@ -300,6 +301,7 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
 }
 
 export default function MonitoringPage() {
+  const { status } = useSession();
   const [health, setHealth] = useState<HealthData | null>(null);
   const [hostMetrics, setHostMetrics] = useState<HostMetricsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -327,11 +329,17 @@ export default function MonitoringPage() {
     setIsLoading(false);
   }, []);
 
-  useEffect(() => { loadHealth(); }, [loadHealth]);
+  // 미인증 상태에서는 monitoring fetch 자체를 차단 — broadcast/admin-classes와
+  // 동일한 패턴으로 unauth 시 redundant 403 콘솔 에러 제거. polling도 인증된
+  // 동안에만 동작 (SIGN-103: 리다이렉트는 추가하지 않음).
   useEffect(() => {
+    if (status === 'authenticated') loadHealth();
+  }, [status, loadHealth]);
+  useEffect(() => {
+    if (status !== 'authenticated') return;
     const interval = setInterval(loadHealth, 30000);
     return () => clearInterval(interval);
-  }, [loadHealth]);
+  }, [status, loadHealth]);
 
   const nodes = health?.livekitNodes ?? [];
   const cluster = health?.clusterStats;
