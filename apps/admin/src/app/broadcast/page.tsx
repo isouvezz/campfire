@@ -7,6 +7,17 @@ import { Breadcrumb } from '@/components/Breadcrumb';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { Send, CheckSquare, Square, Paperclip, X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import {
+  ALLOWED_FILE_ACCEPT,
+  buildBroadcastBody,
+  computeCanSend,
+  computeUploadPercent,
+  extractErrorMessage,
+  extractSuccessfulAttachments,
+  formatFileSize,
+  parseUploadResponse,
+  type UploadResult,
+} from './_lib';
 
 interface ClassOption {
   id: string;
@@ -18,15 +29,7 @@ interface PendingFile {
   uploading: boolean;
   progress?: number;
   error?: string;
-  result?: { fileName: string; fileSize: number; mimeType: string; url: string };
-}
-
-const ALLOWED_FILE_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+  result?: UploadResult;
 }
 
 export default function BroadcastPage() {
@@ -78,7 +81,7 @@ export default function BroadcastPage() {
       let lastReported = -1;
       xhr.upload.addEventListener('progress', (e) => {
         if (!e.lengthComputable) return;
-        const pct = Math.round((e.loaded / e.total) * 100);
+        const pct = computeUploadPercent(e.loaded, e.total);
         if (pct === lastReported) return;
         lastReported = pct;
         onProgress(pct);
@@ -86,8 +89,7 @@ export default function BroadcastPage() {
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
-            const json = JSON.parse(xhr.responseText) as { data: PendingFile['result'] };
-            resolve(json.data);
+            resolve(parseUploadResponse(xhr.responseText));
           } catch {
             reject(new Error('업로드 응답 파싱 실패'));
           }
@@ -95,7 +97,7 @@ export default function BroadcastPage() {
           let msg = '업로드에 실패했습니다';
           try {
             const err = JSON.parse(xhr.responseText) as { error?: { message?: string } };
-            if (err.error?.message) msg = err.error.message;
+            msg = extractErrorMessage(err, msg);
           } catch { /* keep default */ }
           reject(new Error(msg));
         }
@@ -136,17 +138,15 @@ export default function BroadcastPage() {
     setSending(true);
     setSent(false);
     try {
-      const successfulAttachments = files
-        .filter((f) => !f.uploading && !f.error && f.result)
-        .map((f) => f.result!);
+      const body = buildBroadcastBody({
+        message,
+        selectedClassIds,
+        attachments: extractSuccessfulAttachments(files),
+      });
       const res = await fetch('/admin/api/v1/admin/broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: message.trim(),
-          classIds: Array.from(selectedClassIds),
-          ...(successfulAttachments.length > 0 ? { attachments: successfulAttachments } : {}),
-        }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
         setSent(true);
@@ -157,7 +157,7 @@ export default function BroadcastPage() {
       } else {
         // 서버가 보낸 에러 메시지 그대로 노출 — 사용자에게 원인 명시 (e.g. "선택한 클래스 없음").
         const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '전송 실패', 'error');
+        toast(extractErrorMessage(err, '전송 실패'), 'error');
       }
     } catch { toast('네트워크 오류로 전송 실패', 'error'); }
     setSending(false);
@@ -167,7 +167,12 @@ export default function BroadcastPage() {
 
   const isUploading = files.some((f) => f.uploading);
   const hasFileError = files.some((f) => f.error);
-  const canSend = message.trim().length > 0 && selectedClassIds.size > 0 && !isUploading && !hasFileError;
+  const canSend = computeCanSend({
+    message,
+    selectedCount: selectedClassIds.size,
+    isUploading,
+    hasFileError,
+  });
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
