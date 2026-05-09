@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { isDmParticipant } from '../_lib';
 
 /**
  * 본인 DM 채널 hide (A 정책 — 각자 hide).
@@ -37,7 +38,7 @@ export const DELETE = withErrorHandler(
         { status: 400 },
       );
     }
-    if (!channel.name.includes(userId)) {
+    if (!isDmParticipant(channel.name, userId)) {
       return NextResponse.json(
         { error: { code: 'FORBIDDEN', message: 'Not a participant of this DM' } },
         { status: 403 },
