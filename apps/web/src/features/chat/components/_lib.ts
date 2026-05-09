@@ -490,3 +490,102 @@ export function hasAdvancedSearchFilter(filters: SearchFilters): boolean {
 export function formatSearchResultDate(iso: string): string {
   return new Date(iso).toLocaleDateString('ko-KR');
 }
+
+// ─── MemberPanel: 멤버 패널 렌더 helpers ───
+//
+// 별도 ROLE_NAME_COLORS 상수가 필요한 이유: MessageList의 발신자 이름은
+// "알 수 없는 역할 = text-white"로 fallback해 매핑 누락을 시각적으로 노출하지만,
+// 멤버 패널은 항상 알려진 역할만 들어와 fallback이 STUDENT 톤(text-zinc-300)이 안전.
+// STUDENT 색도 다름(zinc-200 vs zinc-300) — 메시지 본문 옆 vs 사이드바 가독성 차이.
+
+/** 멤버 패널 이름 텍스트 컬러 — STUDENT는 zinc-300(중립), 그 외 역할별 액센트. */
+export const MEMBER_ROLE_NAME_COLORS: Record<ClassRole, string> = {
+  INSTRUCTOR: 'text-yellow-400',
+  ASSISTANT: 'text-cyan-400',
+  MANAGER: 'text-blue-400',
+  MENTOR: 'text-green-400',
+  STUDENT: 'text-zinc-300',
+};
+
+const MEMBER_ROLE_NAME_DIMMED = 'text-zinc-600';
+const MEMBER_ROLE_NAME_FALLBACK = 'text-zinc-300';
+
+/**
+ * 멤버 패널 이름 색 — `dimmed`(오프라인 멤버)이면 회색, 아니면 역할별 색,
+ * 알 수 없는 역할은 STUDENT 톤(zinc-300)으로 fallback.
+ */
+export function getMemberRoleNameColorClass(role: string | null | undefined, opts: { dimmed?: boolean } = {}): string {
+  if (opts.dimmed) return MEMBER_ROLE_NAME_DIMMED;
+  if (!role) return MEMBER_ROLE_NAME_FALLBACK;
+  return MEMBER_ROLE_NAME_COLORS[role as ClassRole] ?? MEMBER_ROLE_NAME_FALLBACK;
+}
+
+/** 멤버 액션 메뉴 폭(px) — clampMenuPosition 기본값 + DOM `style.width` 일치. */
+export const MEMBER_ACTION_MENU_WIDTH_PX = 180;
+/** 멤버 액션 메뉴 높이 추정(px) — kick confirm 펼친 상태 기준. */
+export const MEMBER_ACTION_MENU_HEIGHT_PX = 200;
+
+/**
+ * 멤버 패널 액션 메뉴 위치 clamp — 클릭 좌표가 viewport 끝에 닿아도 메뉴가
+ * 화면 밖으로 잘리지 않도록 `Math.min`으로 left/top 고정.
+ *
+ * `Math.min(x, viewportWidth - menuWidth)`만 쓰는 것은 의도적: 클릭이 좌상단(0,0) 근처면
+ * x가 음수로 떨어지지 않으므로 max(0, …) clamp는 불필요. 음수 좌표를 만드는 입력은
+ * caller가 차단(클릭 이벤트 좌표는 항상 ≥0).
+ */
+export function clampMenuPosition(opts: {
+  x: number;
+  y: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  menuWidth?: number;
+  menuHeight?: number;
+}): { left: number; top: number } {
+  const { x, y, viewportWidth, viewportHeight } = opts;
+  const menuWidth = opts.menuWidth ?? MEMBER_ACTION_MENU_WIDTH_PX;
+  const menuHeight = opts.menuHeight ?? MEMBER_ACTION_MENU_HEIGHT_PX;
+  return {
+    left: Math.min(x, viewportWidth - menuWidth),
+    top: Math.min(y, viewportHeight - menuHeight),
+  };
+}
+
+/**
+ * 멤버 목록을 role별로 그룹핑. `role`이 falsy면 'STUDENT' 키로 묶음(서버에서
+ * role 누락 데이터가 들어와도 패널 자체가 빈 그룹으로 안 깨지도록).
+ */
+export function groupMembersByRole<T extends { role: string }>(members: T[]): Record<string, T[]> {
+  return members.reduce<Record<string, T[]>>((acc, m) => {
+    const role = m.role || 'STUDENT';
+    if (!acc[role]) acc[role] = [];
+    acc[role].push(m);
+    return acc;
+  }, {});
+}
+
+/**
+ * role 키들을 표시 순서(`ROLE_ORDER`)대로 정렬. 알 수 없는 키는 9로 처리해 끝으로 보냄.
+ *
+ * ROLE_ORDER는 shared에 있지만 import 사이클 회피와 caller-side simplicity를 위해
+ * 호출자가 ROLE_ORDER를 주입하는 형태로 둠 — 테스트가 외부 의존 없이 결정적.
+ */
+export function sortRoleKeysByOrder(roles: string[], order: Record<string, number>): string[] {
+  return [...roles].sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
+}
+
+/**
+ * 멤버 목록을 온라인/오프라인 두 그룹으로 분할. `getStatus(userId) === 'offline'`이면
+ * offline, 그 외 모든 상태(online/away/busy)는 online으로 간주.
+ */
+export function partitionMembersByOnline<T extends { userId: string }>(
+  members: T[],
+  getStatus: (userId: string) => string,
+): { online: T[]; offline: T[] } {
+  const online: T[] = [];
+  const offline: T[] = [];
+  for (const m of members) {
+    if (getStatus(m.userId) === 'offline') offline.push(m);
+    else online.push(m);
+  }
+  return { online, offline };
+}

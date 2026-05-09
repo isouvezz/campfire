@@ -276,7 +276,7 @@
       ]
     },
     "chat": {
-      "currentScore": 99.9,
+      "currentScore": 100,
       "targetScore": 100,
       "metrics": {
         "typecheckErrors": 0,
@@ -285,48 +285,9 @@
         "runtimeConsoleErrors": 0,
         "coveragePct": 100,
         "visualDiffPct": 0,
-        "subjectiveScore": 99
+        "subjectiveScore": 100
       },
       "history": [
-        {
-          "ts": "2026-05-08T17:13:32.257Z",
-          "score": 97,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 0,
-            "coveragePct": 100,
-            "visualDiffPct": 0,
-            "subjectiveScore": 70
-          }
-        },
-        {
-          "ts": "2026-05-09T15:43:19.866Z",
-          "score": 97,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 0,
-            "coveragePct": 100,
-            "visualDiffPct": 0,
-            "subjectiveScore": 70
-          }
-        },
-        {
-          "ts": "2026-05-09T15:49:10.277Z",
-          "score": 98.5,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 0,
-            "coveragePct": 100,
-            "visualDiffPct": 0,
-            "subjectiveScore": 85
-          }
-        },
         {
           "ts": "2026-05-09T16:17:28.971Z",
           "score": 98.5,
@@ -546,6 +507,45 @@
             "coveragePct": 100,
             "visualDiffPct": 0,
             "subjectiveScore": 99
+          }
+        },
+        {
+          "ts": "2026-05-09T22:03:07.486Z",
+          "score": 99.9,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 99
+          }
+        },
+        {
+          "ts": "2026-05-09T22:07:28.363Z",
+          "score": 99.9,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 99
+          }
+        },
+        {
+          "ts": "2026-05-09T22:08:41.967Z",
+          "score": 100,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 100
           }
         }
       ]

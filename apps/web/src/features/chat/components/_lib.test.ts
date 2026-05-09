@@ -7,6 +7,9 @@ import {
   GROUP_WINDOW_MS,
   INITIAL_SKELETON_COUNT,
   LOAD_MORE_TOP_THRESHOLD_PX,
+  MEMBER_ACTION_MENU_HEIGHT_PX,
+  MEMBER_ACTION_MENU_WIDTH_PX,
+  MEMBER_ROLE_NAME_COLORS,
   MESSAGE_HIGHLIGHT_DURATION_MS,
   MESSAGE_LINK_PARAM,
   MIN_SEARCH_QUERY_LENGTH,
@@ -21,6 +24,7 @@ import {
   buildSearchHighlightPattern,
   buildSearchQueryParams,
   canDeleteMessage,
+  clampMenuPosition,
   computeEditedContent,
   escapeRegExp,
   findLastOwnEditableMessage,
@@ -33,21 +37,25 @@ import {
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
+  getMemberRoleNameColorClass,
   getMessageDisplayName,
   getMessageItemContainerClassName,
   getRoleBadgeClass,
   getRoleColorClass,
+  groupMembersByRole,
   hasAdvancedSearchFilter,
   isMessageEdited,
   isNearBottom,
   isSameGroup,
   needsDateSeparator,
+  partitionMembersByOnline,
   pickInitialSeenBoundaryId,
   replaceEmojiShortcodes,
   shouldShowNewLine,
   shouldShowRoleBadge,
   shouldShowScrollButton,
   shouldTriggerLoadMore,
+  sortRoleKeysByOrder,
   type SearchFilters,
 } from './_lib';
 
@@ -1118,5 +1126,202 @@ describe('formatSearchResultDate', () => {
   it('동일 ISO는 동일 결과 (순수 함수)', () => {
     const iso = '2026-05-09T01:00:00.000Z';
     expect(formatSearchResultDate(iso)).toBe(formatSearchResultDate(iso));
+  });
+});
+
+describe('MEMBER_ROLE_NAME_COLORS', () => {
+  it('5개 role 모두 정의되어 있다', () => {
+    expect(Object.keys(MEMBER_ROLE_NAME_COLORS).sort()).toEqual([
+      'ASSISTANT',
+      'INSTRUCTOR',
+      'MANAGER',
+      'MENTOR',
+      'STUDENT',
+    ]);
+  });
+
+  it('STUDENT는 zinc-300 (메시지 본문 ROLE_COLORS와 다른 톤)', () => {
+    expect(MEMBER_ROLE_NAME_COLORS.STUDENT).toBe('text-zinc-300');
+  });
+
+  it('역할별 액센트 색이 모두 disjoint', () => {
+    const values = Object.values(MEMBER_ROLE_NAME_COLORS);
+    expect(new Set(values).size).toBe(values.length);
+  });
+});
+
+describe('getMemberRoleNameColorClass', () => {
+  it('dimmed=true면 회색 톤(text-zinc-600)', () => {
+    expect(getMemberRoleNameColorClass('INSTRUCTOR', { dimmed: true })).toBe('text-zinc-600');
+    expect(getMemberRoleNameColorClass(null, { dimmed: true })).toBe('text-zinc-600');
+  });
+
+  it('알려진 role은 그 role의 색', () => {
+    expect(getMemberRoleNameColorClass('INSTRUCTOR')).toBe('text-yellow-400');
+    expect(getMemberRoleNameColorClass('MENTOR')).toBe('text-green-400');
+  });
+
+  it('null/undefined/빈 문자열은 STUDENT 톤(zinc-300)', () => {
+    expect(getMemberRoleNameColorClass(null)).toBe('text-zinc-300');
+    expect(getMemberRoleNameColorClass(undefined)).toBe('text-zinc-300');
+    expect(getMemberRoleNameColorClass('')).toBe('text-zinc-300');
+  });
+
+  it('알 수 없는 role도 STUDENT 톤으로 fallback', () => {
+    expect(getMemberRoleNameColorClass('UNKNOWN')).toBe('text-zinc-300');
+  });
+
+  it('dimmed가 role보다 우선', () => {
+    expect(getMemberRoleNameColorClass('INSTRUCTOR', { dimmed: true })).toBe('text-zinc-600');
+  });
+});
+
+describe('clampMenuPosition', () => {
+  it('viewport 내부 클릭은 입력 좌표 그대로 반환', () => {
+    expect(
+      clampMenuPosition({ x: 100, y: 100, viewportWidth: 1000, viewportHeight: 800 }),
+    ).toEqual({ left: 100, top: 100 });
+  });
+
+  it('viewport 우측 끝 클릭은 menuWidth만큼 안쪽으로 clamp', () => {
+    const r = clampMenuPosition({ x: 950, y: 100, viewportWidth: 1000, viewportHeight: 800 });
+    expect(r.left).toBe(1000 - MEMBER_ACTION_MENU_WIDTH_PX);
+  });
+
+  it('viewport 하단 끝 클릭은 menuHeight만큼 위로 clamp', () => {
+    const r = clampMenuPosition({ x: 100, y: 780, viewportWidth: 1000, viewportHeight: 800 });
+    expect(r.top).toBe(800 - MEMBER_ACTION_MENU_HEIGHT_PX);
+  });
+
+  it('우하단 동시 clamp', () => {
+    expect(
+      clampMenuPosition({ x: 999, y: 799, viewportWidth: 1000, viewportHeight: 800 }),
+    ).toEqual({ left: 1000 - MEMBER_ACTION_MENU_WIDTH_PX, top: 800 - MEMBER_ACTION_MENU_HEIGHT_PX });
+  });
+
+  it('menuWidth/menuHeight override 인자 사용 가능', () => {
+    expect(
+      clampMenuPosition({ x: 0, y: 0, viewportWidth: 100, viewportHeight: 100, menuWidth: 50, menuHeight: 30 }),
+    ).toEqual({ left: 0, top: 0 });
+    expect(
+      clampMenuPosition({ x: 90, y: 90, viewportWidth: 100, viewportHeight: 100, menuWidth: 50, menuHeight: 30 }),
+    ).toEqual({ left: 50, top: 70 });
+  });
+
+  it('default menuWidth는 MEMBER_ACTION_MENU_WIDTH_PX (180), menuHeight는 200', () => {
+    expect(MEMBER_ACTION_MENU_WIDTH_PX).toBe(180);
+    expect(MEMBER_ACTION_MENU_HEIGHT_PX).toBe(200);
+  });
+});
+
+describe('groupMembersByRole', () => {
+  it('빈 배열은 빈 객체', () => {
+    expect(groupMembersByRole([])).toEqual({});
+  });
+
+  it('동일 role은 같은 키로 묶음', () => {
+    const m = [
+      { userId: 'a', role: 'INSTRUCTOR' },
+      { userId: 'b', role: 'INSTRUCTOR' },
+      { userId: 'c', role: 'STUDENT' },
+    ];
+    const r = groupMembersByRole(m);
+    expect(r['INSTRUCTOR']).toHaveLength(2);
+    expect(r['STUDENT']).toHaveLength(1);
+  });
+
+  it('role이 빈 문자열이면 STUDENT 키로 fallback', () => {
+    const m = [{ userId: 'x', role: '' }];
+    const r = groupMembersByRole(m);
+    expect(r['STUDENT']).toHaveLength(1);
+    expect(r['']).toBeUndefined();
+  });
+
+  it('순서 보존 (안정적)', () => {
+    const m = [
+      { userId: '1', role: 'INSTRUCTOR' },
+      { userId: '2', role: 'INSTRUCTOR' },
+      { userId: '3', role: 'INSTRUCTOR' },
+    ];
+    expect(groupMembersByRole(m)['INSTRUCTOR']!.map((x) => x.userId)).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('sortRoleKeysByOrder', () => {
+  const order: Record<string, number> = {
+    INSTRUCTOR: 0,
+    ASSISTANT: 1,
+    MANAGER: 2,
+    MENTOR: 3,
+    STUDENT: 4,
+  };
+
+  it('order대로 정렬', () => {
+    expect(sortRoleKeysByOrder(['STUDENT', 'INSTRUCTOR', 'MENTOR'], order)).toEqual([
+      'INSTRUCTOR',
+      'MENTOR',
+      'STUDENT',
+    ]);
+  });
+
+  it('알 수 없는 키는 9 처리되어 끝으로', () => {
+    expect(sortRoleKeysByOrder(['UNKNOWN', 'INSTRUCTOR'], order)).toEqual(['INSTRUCTOR', 'UNKNOWN']);
+  });
+
+  it('빈 배열 → 빈 배열', () => {
+    expect(sortRoleKeysByOrder([], order)).toEqual([]);
+  });
+
+  it('원본 배열을 mutate하지 않는다', () => {
+    const input = ['STUDENT', 'INSTRUCTOR'];
+    sortRoleKeysByOrder(input, order);
+    expect(input).toEqual(['STUDENT', 'INSTRUCTOR']);
+  });
+});
+
+describe('partitionMembersByOnline', () => {
+  it('offline 상태만 offline에, 그 외는 online에', () => {
+    const members = [
+      { userId: 'a' },
+      { userId: 'b' },
+      { userId: 'c' },
+      { userId: 'd' },
+    ];
+    const status: Record<string, string> = { a: 'online', b: 'offline', c: 'away', d: 'offline' };
+    const r = partitionMembersByOnline(members, (id) => status[id] ?? 'offline');
+    expect(r.online.map((m) => m.userId)).toEqual(['a', 'c']);
+    expect(r.offline.map((m) => m.userId)).toEqual(['b', 'd']);
+  });
+
+  it('빈 입력', () => {
+    expect(partitionMembersByOnline([], () => 'online')).toEqual({ online: [], offline: [] });
+  });
+
+  it('전부 offline', () => {
+    const r = partitionMembersByOnline([{ userId: 'a' }, { userId: 'b' }], () => 'offline');
+    expect(r.online).toHaveLength(0);
+    expect(r.offline).toHaveLength(2);
+  });
+
+  it('전부 online', () => {
+    const r = partitionMembersByOnline([{ userId: 'a' }, { userId: 'b' }], () => 'online');
+    expect(r.online).toHaveLength(2);
+    expect(r.offline).toHaveLength(0);
+  });
+
+  it('순서 보존', () => {
+    const members = [{ userId: '1' }, { userId: '2' }, { userId: '3' }];
+    const status: Record<string, string> = { '1': 'online', '2': 'offline', '3': 'online' };
+    const r = partitionMembersByOnline(members, (id) => status[id]!);
+    expect(r.online.map((m) => m.userId)).toEqual(['1', '3']);
+  });
+
+  it('away/busy/dnd 등 모든 non-offline 상태는 online으로', () => {
+    const r = partitionMembersByOnline(
+      [{ userId: 'a' }, { userId: 'b' }, { userId: 'c' }],
+      (id) => ({ a: 'away', b: 'busy', c: 'dnd' })[id]!,
+    );
+    expect(r.online).toHaveLength(3);
+    expect(r.offline).toHaveLength(0);
   });
 });

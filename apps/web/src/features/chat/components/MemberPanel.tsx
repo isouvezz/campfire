@@ -7,6 +7,13 @@ import { ROLE_ICONS } from '@/lib/role-presentation';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { useToast } from '@/components/ui/Toast';
 import { RightSidebarShell } from './RightSidebarShell';
+import {
+  clampMenuPosition,
+  getMemberRoleNameColorClass,
+  groupMembersByRole,
+  partitionMembersByOnline,
+  sortRoleKeysByOrder,
+} from './_lib';
 
 interface Member {
   userId: string;
@@ -28,14 +35,6 @@ interface MemberPanelProps {
   onClose: () => void;
   onMemberClick: (userId: string, userName: string, userRole: string, avatarUrl: string | null, e: React.MouseEvent) => void;
 }
-
-const ROLE_NAME_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'text-yellow-400',
-  ASSISTANT: 'text-cyan-400',
-  MANAGER: 'text-blue-400',
-  MENTOR: 'text-green-400',
-  STUDENT: 'text-zinc-300',
-};
 
 export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, getUserStatus, onClose, onMemberClick }: MemberPanelProps) {
   const [members, setMembers] = useState<Member[]>([]);
@@ -106,14 +105,8 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   if (!isOpen) return null;
 
   // 역할별 그룹핑 + 온라인 우선 정렬
-  const grouped = members.reduce<Record<string, Member[]>>((acc, m) => {
-    const role = m.role || 'STUDENT';
-    if (!acc[role]) acc[role] = [];
-    acc[role].push(m);
-    return acc;
-  }, {});
-
-  const sortedRoles = Object.keys(grouped).sort((a, b) => (ROLE_ORDER[a as ClassRole] ?? 9) - (ROLE_ORDER[b as ClassRole] ?? 9));
+  const grouped = groupMembersByRole(members);
+  const sortedRoles = sortRoleKeysByOrder(Object.keys(grouped), ROLE_ORDER);
 
   return (
     <RightSidebarShell
@@ -138,14 +131,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
 
         {sortedRoles.map((role) => {
           const roleMembers = grouped[role]!;
-          const online = roleMembers.filter((m) => {
-            const st = getUserStatus(m.userId);
-            return st !== 'offline';
-          });
-          const offline = roleMembers.filter((m) => {
-            const st = getUserStatus(m.userId);
-            return st === 'offline';
-          });
+          const { online, offline } = partitionMembersByOnline(roleMembers, getUserStatus);
 
           return (
             <div key={role} className="mb-3">
@@ -191,7 +177,12 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
           <div className="fixed inset-0 z-50" onClick={() => setActionMenu(null)} />
           <div
             className="fixed z-50 w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
-            style={{ left: Math.min(actionMenu.x, window.innerWidth - 180), top: Math.min(actionMenu.y, window.innerHeight - 200) }}
+            style={clampMenuPosition({
+              x: actionMenu.x,
+              y: actionMenu.y,
+              viewportWidth: window.innerWidth,
+              viewportHeight: window.innerHeight,
+            })}
           >
             <div className="px-2 py-1 text-[10px] font-semibold text-zinc-500">역할 변경</div>
             {(['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'] as const).map((role) => (
@@ -247,7 +238,7 @@ function MemberItem({
       <AvatarWithStatus userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} status={status} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
-          <span className={`truncate text-[13px] ${dimmed ? 'text-zinc-600' : ROLE_NAME_COLORS[member.role as ClassRole] ?? 'text-zinc-300'}`}>{member.name}</span>
+          <span className={`truncate text-[13px] ${getMemberRoleNameColorClass(member.role, { dimmed })}`}>{member.name}</span>
           {isSelf && <span className="text-[9px] text-zinc-600">(나)</span>}
         </div>
         {member.statusMessage && !dimmed && (
