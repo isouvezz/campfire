@@ -115,3 +115,7 @@ Task: Overnight audit-loop iterations (per-domain score improvements)
 2026-05-09T22:18 [livekit] 99.9 -> 100 | extract REACTION_TOPIC/REACTION_EVENT/REACTION_EMOJIS/REACTION_DISPLAY_MS constants + isAllowedReactionEmoji (type predicate, picker·onMessage 단일 source) + getReactionSenderName (name → identity → fallback 체인) + decodeReactionPayload (try/catch + JSON shape + whitelist 3중 가드, panel crash 회귀 잠금) + encodeReactionPayload (satisfies ReactionMessage wire format 잠금) + nextReactionId (counter, now → 동일 ms 키 충돌 방지) from Reactions.tsx into video/components/_lib.ts; 18 new unit tests cover whitelist 분기 3개·sender 폴백 4분기 (name 우선/빈→identity/모두 빈→fallback/override)·decode 5분기 (정상/whitelist 미통과/JSON 실패/emoji 누락·비-string/round-trip 6 emoji property test)·encode shape 검증·id 충돌 방지 2분기; 115 _lib tests (87→115; sub: video components/_lib 18 추가); subjective 99→100 (features/video components 6개 전부 _lib helper 위임 사이클 완결)
 
 2026-05-09T22:19:00Z [skip] all 8 domains at 100/100, targets capped at 100 — no actionable improvement (step 11 escalation no-op)
+
+2026-05-10T07:15:00Z [skip] all 8 domains at 100/100, targets capped at 100 — no actionable improvement (step 11 escalation no-op)
+
+2026-05-10T07:20:00Z [skip] all 8 domains at 100/100, targets capped at 100 — no actionable improvement (step 11 escalation no-op)
