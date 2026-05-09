@@ -137,11 +137,66 @@ Do not pause for confirmation. When done with this single iteration, output \
   ITER_DURATION=$(( $(date +%s) - ITER_START ))
   echo "[audit-loop] iteration $ITERATION done in ${ITER_DURATION}s"
 
-  # Quota / error detection
-  if grep -qiE "rate.?limit|quota|usage limit|exceeded.*limit" "$ITER_JSON" 2>/dev/null; then
-    echo "[audit-loop] quota/rate-limit signal detected; exiting."
-    write_status "$ITERATION" "stopped_quota"
-    break
+  # ===== Quota / rate-limit detection with auto-resume =====
+  QUOTA_HIT=false
+  RESET_RAW=""
+  if [[ -f "$ITER_JSON" ]]; then
+    if grep -qE '"api_error_status":\s*429' "$ITER_JSON" 2>/dev/null; then
+      QUOTA_HIT=true
+    elif grep -qiE "(hit your limit|rate.?limit|quota|usage limit|exceeded.*limit)" "$ITER_JSON" 2>/dev/null; then
+      QUOTA_HIT=true
+    fi
+    # Try to extract "resets HH:MMam" or "resets HHam"
+    RESET_RAW=$(grep -oE "resets [0-9]{1,2}(:[0-9]{2})?(am|pm|AM|PM)" "$ITER_JSON" 2>/dev/null | head -1 | sed 's/^resets //' | tr '[:upper:]' '[:lower:]')
+  fi
+  if [[ "$QUOTA_HIT" == true ]]; then
+    echo "[audit-loop] quota signal detected at iteration $ITERATION"
+    # Parse reset time → epoch (best-effort)
+    RESET_EPOCH=""
+    if [[ "$RESET_RAW" =~ ^([0-9]{1,2}):([0-9]{2})(am|pm)$ ]]; then
+      RH="${BASH_REMATCH[1]}" RM="${BASH_REMATCH[2]}" AP="${BASH_REMATCH[3]}"
+    elif [[ "$RESET_RAW" =~ ^([0-9]{1,2})(am|pm)$ ]]; then
+      RH="${BASH_REMATCH[1]}" RM="00" AP="${BASH_REMATCH[2]}"
+    else
+      RH="" RM="" AP=""
+    fi
+    if [[ -n "$RH" ]]; then
+      # Convert to 24h
+      if [[ "$AP" == "pm" && "$RH" -lt 12 ]]; then RH=$((RH + 12)); fi
+      if [[ "$AP" == "am" && "$RH" -eq 12 ]]; then RH=0; fi
+      RESET_24H=$(printf "%02d:%02d" "$RH" "$RM")
+      TODAY=$(date +%Y-%m-%d)
+      RESET_EPOCH=$(date -j -f "%Y-%m-%d %H:%M" "$TODAY $RESET_24H" +%s 2>/dev/null || echo "")
+      if [[ -n "$RESET_EPOCH" ]]; then
+        NOW=$(date +%s)
+        if [[ "$RESET_EPOCH" -le "$NOW" ]]; then
+          RESET_EPOCH=$((RESET_EPOCH + 86400))  # assume tomorrow
+        fi
+      fi
+    fi
+    # Default fallback: 30 minutes
+    NOW=$(date +%s)
+    if [[ -z "$RESET_EPOCH" ]]; then
+      RESET_EPOCH=$((NOW + 1800))
+      echo "[audit-loop] couldn't parse reset time from output; defaulting to 30min sleep"
+    fi
+    # If sleeping would exceed STOP_EPOCH → break
+    if [[ -n "$STOP_EPOCH" ]] && [[ "$RESET_EPOCH" -ge "$STOP_EPOCH" ]]; then
+      echo "[audit-loop] quota resets at $(date -r $RESET_EPOCH 2>/dev/null) but STOP_AT is sooner — graceful exit"
+      write_status "$ITERATION" "stopped_quota_past_stop"
+      break
+    fi
+    WAIT_SEC=$((RESET_EPOCH - NOW + 60))  # 60s buffer
+    if [[ "$WAIT_SEC" -lt 60 ]]; then WAIT_SEC=60; fi
+    WAIT_MIN=$((WAIT_SEC / 60))
+    echo "[audit-loop] sleeping ${WAIT_MIN} min until quota recovers ($(date -r $((NOW + WAIT_SEC)) 2>/dev/null))"
+    write_status "$ITERATION" "waiting_for_quota"
+    sleep "$WAIT_SEC"
+    echo "[audit-loop] quota should be recovered, retrying iteration $ITERATION"
+    # Don't count this as a real iteration — decrement so retry keeps the slot
+    ITERATION=$((ITERATION - 1))
+    CONSECUTIVE_BLOCKED=0  # quota wait resets the BLOCKED counter
+    continue
   fi
 
   # Promise detection
