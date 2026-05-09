@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampPipPosition,
+  DEFAULT_PARTICIPANT_ROLE,
   exceedsDragThreshold,
   getConnectionBannerInfo,
+  getDefaultMemberInfo,
   getGridPageMetrics,
   getMediaPermissionMessageFromError,
   getMediaPermissionMessageFromFailure,
+  getParticipantPopupPosition,
   getPipDefaultPosition,
   handRaisedAt,
   isHandRaised,
   isPinnedTrackMatch,
   isVisibleScreenShareTrack,
+  mapMembersByUserId,
+  PARTICIPANT_POPUP_GAP_PX,
+  PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX,
+  PARTICIPANT_POPUP_WIDTH_PX,
   PIP_DRAG_THRESHOLD,
   PIP_VIEWPORT_MARGIN,
+  sortParticipantsForPanel,
   VIDEO_SCREEN_SHARE_SOURCE,
+  type PanelParticipant,
 } from './_lib';
 
 describe('isHandRaised', () => {
@@ -371,5 +380,177 @@ describe('getMediaPermissionMessageFromFailure', () => {
     expect(getMediaPermissionMessageFromFailure(undefined)).toBeNull();
     expect(getMediaPermissionMessageFromFailure('Unknown')).toBeNull();
     expect(getMediaPermissionMessageFromFailure('')).toBeNull();
+  });
+});
+
+describe('sortParticipantsForPanel', () => {
+  function p(over: Partial<PanelParticipant>): PanelParticipant {
+    return { isLocal: false, identity: 'x', name: undefined, attributes: undefined, ...over };
+  }
+
+  it('본인은 항상 맨 앞 (다른 사람이 손을 들어도)', () => {
+    const local = p({ isLocal: true, identity: 'me', name: 'Me' });
+    const other = p({ identity: 'a', name: 'Alice', attributes: { handRaised: '1000' } });
+    const sorted = sortParticipantsForPanel([other, local]);
+    expect(sorted[0]).toBe(local);
+    expect(sorted[1]).toBe(other);
+  });
+
+  it('손 든 사람은 안 든 사람보다 앞', () => {
+    const a = p({ identity: 'a', name: 'Alice' });
+    const b = p({ identity: 'b', name: 'Bob', attributes: { handRaised: '1000' } });
+    const sorted = sortParticipantsForPanel([a, b]);
+    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
+  });
+
+  it('둘 다 손 들면 오래된 timestamp 먼저', () => {
+    const a = p({ identity: 'a', attributes: { handRaised: '2000' } });
+    const b = p({ identity: 'b', attributes: { handRaised: '1000' } });
+    const sorted = sortParticipantsForPanel([a, b]);
+    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
+  });
+
+  it('타이브레이크 — 둘 다 손 안 들었으면 이름순(localeCompare)', () => {
+    const a = p({ identity: 'a', name: 'Charlie' });
+    const b = p({ identity: 'b', name: 'Alice' });
+    const sorted = sortParticipantsForPanel([a, b]);
+    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
+  });
+
+  it('이름이 비어 있으면 identity로 폴백 정렬', () => {
+    const a = p({ identity: 'zoe', name: undefined });
+    const b = p({ identity: 'alice', name: undefined });
+    const sorted = sortParticipantsForPanel([a, b]);
+    expect(sorted.map((x) => x.identity)).toEqual(['alice', 'zoe']);
+  });
+
+  it('input 배열을 mutate하지 않음 (참조 무결성)', () => {
+    const input = [p({ identity: 'b' }), p({ identity: 'a' })];
+    const before = [...input];
+    sortParticipantsForPanel(input);
+    expect(input).toEqual(before);
+  });
+
+  it('빈 배열은 빈 배열', () => {
+    expect(sortParticipantsForPanel([])).toEqual([]);
+  });
+
+  it("'false' 리터럴은 손 안 든 상태로 분류 (handRaisedAt 위임)", () => {
+    const a = p({ identity: 'a', name: 'Alice', attributes: { handRaised: 'false' } });
+    const b = p({ identity: 'b', name: 'Bob', attributes: { handRaised: '1000' } });
+    const sorted = sortParticipantsForPanel([a, b]);
+    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
+  });
+});
+
+describe('getParticipantPopupPosition', () => {
+  it('일반 케이스 — popup이 row 왼쪽에 popupWidth + gap 만큼 떨어져 배치', () => {
+    expect(getParticipantPopupPosition({ left: 1500, top: 200 })).toEqual({
+      x: 1500 - PARTICIPANT_POPUP_WIDTH_PX - PARTICIPANT_POPUP_GAP_PX,
+      y: 200,
+    });
+  });
+
+  it('viewport 좌측을 넘어가면 margin으로 클램프 (음수 좌표 방지)', () => {
+    expect(getParticipantPopupPosition({ left: 100, top: 200 })).toEqual({
+      x: PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX,
+      y: 200,
+    });
+  });
+
+  it('viewport 상단을 넘어가면 margin으로 클램프 (rect.top 음수 케이스)', () => {
+    expect(getParticipantPopupPosition({ left: 1500, top: -50 })).toEqual({
+      x: 1500 - PARTICIPANT_POPUP_WIDTH_PX - PARTICIPANT_POPUP_GAP_PX,
+      y: PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX,
+    });
+  });
+
+  it('rect.top 정확히 margin 값은 통과 (boundary)', () => {
+    expect(getParticipantPopupPosition({ left: 1500, top: PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX })).toEqual({
+      x: 1500 - PARTICIPANT_POPUP_WIDTH_PX - PARTICIPANT_POPUP_GAP_PX,
+      y: PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX,
+    });
+  });
+
+  it('custom popupWidth override (디자인 시스템 변경 대비)', () => {
+    expect(getParticipantPopupPosition({ left: 1500, top: 200 }, { popupWidth: 360 })).toEqual({
+      x: 1500 - 360 - PARTICIPANT_POPUP_GAP_PX,
+      y: 200,
+    });
+  });
+
+  it('custom margin / gap override', () => {
+    expect(
+      getParticipantPopupPosition({ left: 100, top: 30 }, { viewportMargin: 16, gap: 12 }),
+    ).toEqual({
+      x: 16, // 100 - 288 - 12 = -200, clamp to 16
+      y: 30,
+    });
+  });
+
+  it('PARTICIPANT_POPUP_WIDTH_PX는 Tailwind w-72(=18rem * 16) 시각 토큰', () => {
+    // 디자인 토큰 회귀 잠금 — w-72 클래스를 다른 값으로 바꾸면 popup이 row와 겹치거나 멀어짐
+    expect(PARTICIPANT_POPUP_WIDTH_PX).toBe(288);
+  });
+});
+
+describe('mapMembersByUserId', () => {
+  it('userId를 key로 record를 만든다', () => {
+    const map = mapMembersByUserId([
+      { userId: 'u1', name: 'Alice' },
+      { userId: 'u2', name: 'Bob' },
+    ]);
+    expect(map['u1']).toEqual({ userId: 'u1', name: 'Alice' });
+    expect(map['u2']).toEqual({ userId: 'u2', name: 'Bob' });
+  });
+
+  it('빈 배열 → 빈 record', () => {
+    expect(mapMembersByUserId([])).toEqual({});
+  });
+
+  it('같은 userId가 두 번 들어오면 마지막 항목이 승 (last-write-wins)', () => {
+    const map = mapMembersByUserId([
+      { userId: 'u1', name: 'old' },
+      { userId: 'u1', name: 'new' },
+    ]);
+    expect(map['u1']).toEqual({ userId: 'u1', name: 'new' });
+  });
+
+  it('input 배열 무변형', () => {
+    const input = [{ userId: 'u1' }, { userId: 'u2' }];
+    const before = [...input];
+    mapMembersByUserId(input);
+    expect(input).toEqual(before);
+  });
+});
+
+describe('getDefaultMemberInfo', () => {
+  it('participant.name이 있으면 그대로 사용 + role은 STUDENT (보수적 권한)', () => {
+    expect(getDefaultMemberInfo({ identity: 'u1', name: 'Alice' })).toEqual({
+      userId: 'u1',
+      name: 'Alice',
+      role: 'STUDENT',
+    });
+  });
+
+  it('participant.name이 빈 문자열이면 identity로 폴백', () => {
+    expect(getDefaultMemberInfo({ identity: 'u1', name: '' })).toEqual({
+      userId: 'u1',
+      name: 'u1',
+      role: 'STUDENT',
+    });
+  });
+
+  it('participant.name이 undefined여도 identity로 폴백 (popup 헤더 빈 줄 방지)', () => {
+    expect(getDefaultMemberInfo({ identity: 'u1' })).toEqual({
+      userId: 'u1',
+      name: 'u1',
+      role: 'STUDENT',
+    });
+  });
+
+  it('DEFAULT_PARTICIPANT_ROLE은 STUDENT (권한 escalation 방지 회귀 잠금)', () => {
+    // 다른 role로 바꾸면 멤버 fetch 미완료 상태에서 popup이 강사/관리자 액션을 보여줄 수 있다.
+    expect(DEFAULT_PARTICIPANT_ROLE).toBe('STUDENT');
   });
 });

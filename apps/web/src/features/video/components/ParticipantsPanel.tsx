@@ -7,6 +7,13 @@ import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX
 import { Avatar } from '@/components/ui/Avatar';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { useToast } from '@/components/ui/Toast';
+import {
+  getDefaultMemberInfo,
+  getParticipantPopupPosition,
+  isHandRaised,
+  mapMembersByUserId,
+  sortParticipantsForPanel,
+} from './_lib';
 
 interface MemberInfo {
   userId: string;
@@ -23,16 +30,6 @@ interface ParticipantsPanelProps {
   /** 강사·관리자 권한 (액션 메뉴 노출) */
   canModerate?: boolean;
   onClose: () => void;
-}
-
-function isHandRaised(value: string | undefined): boolean {
-  return !!value && value !== 'false';
-}
-
-function handRaisedAt(value: string | undefined): number {
-  if (!isHandRaised(value)) return Number.POSITIVE_INFINITY;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
 }
 
 export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: ParticipantsPanelProps) {
@@ -55,9 +52,7 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
       }
       if (cancelled) return;
       const json = await r.json() as { data: MemberInfo[] };
-      const map: Record<string, MemberInfo> = {};
-      for (const m of json.data) map[m.userId] = m;
-      if (!cancelled) setMembers(map);
+      if (!cancelled) setMembers(mapMembersByUserId(json.data));
     }).catch((err) => {
       if (!cancelled) console.warn('[participants] members fetch 에러', err);
     });
@@ -94,27 +89,12 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
     };
   }, [room]);
 
-  const sorted = [...participants].sort((a, b) => {
-    // 본인은 맨 위, 그 다음 손 든 사람(시간순), 나머지는 이름순
-    if (a.isLocal) return -1;
-    if (b.isLocal) return 1;
-    const ah = handRaisedAt(a.attributes?.['handRaised']);
-    const bh = handRaisedAt(b.attributes?.['handRaised']);
-    if (ah !== bh) return ah - bh;
-    return (a.name ?? a.identity).localeCompare(b.name ?? b.identity);
-  });
+  const sorted = sortParticipantsForPanel(participants);
 
   function openProfile(p: Participant, e: React.MouseEvent) {
-    const m = members[p.identity] ?? {
-      userId: p.identity,
-      name: p.name ?? p.identity,
-      role: 'STUDENT',
-    };
-    // 클릭한 row의 위치 기준으로 popup 배치 — 패널이 viewport 우측이므로 popup은 row 왼쪽에
+    const m = members[p.identity] ?? getDefaultMemberInfo(p);
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const popupWidth = 288; // w-72
-    const x = Math.max(8, rect.left - popupWidth - 8);
-    const y = Math.max(8, rect.top);
+    const { x, y } = getParticipantPopupPosition(rect);
     setPopup({ member: m, x, y });
   }
 

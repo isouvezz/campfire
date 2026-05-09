@@ -258,3 +258,113 @@ export function getMediaPermissionMessageFromFailure(failure: string | undefined
   }
   return null;
 }
+
+/** ParticipantsPanel용 최소 형태 — livekit-client `Participant`와 구조적으로 호환되는 필드만 픽. */
+export interface PanelParticipant {
+  isLocal: boolean;
+  identity: string;
+  name?: string;
+  attributes?: Record<string, string>;
+}
+
+/**
+ * 참가자 목록 정렬 — 본인 → 손 든 사람(오래된 순) → 이름순(localeCompare).
+ *
+ * `name`이 비어 있으면 `identity`를 폴백으로 사용. 정렬은 stable이 아니지만 사람들이
+ * 동시에 손을 들었을 때 timestamp가 같으면 이름 비교로 자연 결정된다.
+ *
+ * Why: 본인이 항상 맨 위에 있어야 mute 토글 같은 셀프 액션 접근성이 일정. 손 든 사람을
+ * 묶어두지 않으면 강사 시점에서 "누가 손 들었지?" 스캔 비용이 커진다. 같은 정렬을 두 번
+ * 작성하면 본인 우선/손 우선 boundary 회귀가 패널마다 다르게 발생할 수 있어 단일 source.
+ */
+export function sortParticipantsForPanel<T extends PanelParticipant>(participants: readonly T[]): T[] {
+  return [...participants].sort((a, b) => {
+    if (a.isLocal) return -1;
+    if (b.isLocal) return 1;
+    const ah = handRaisedAt(a.attributes?.['handRaised']);
+    const bh = handRaisedAt(b.attributes?.['handRaised']);
+    if (ah !== bh) return ah - bh;
+    return (a.name ?? a.identity).localeCompare(b.name ?? b.identity);
+  });
+}
+
+/** 프로필 팝업 너비(px) — Tailwind w-72 (= 18rem * 16px). 값 변경 시 클래스도 같이 변경. */
+export const PARTICIPANT_POPUP_WIDTH_PX = 288;
+
+/** 팝업과 viewport 가장자리 사이 최소 여백(px). */
+export const PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX = 8;
+
+/** 팝업과 클릭한 row 사이 가로 간격(px) — row 왼쪽에 띄울 때 살짝 떨어뜨려 시각 분리. */
+export const PARTICIPANT_POPUP_GAP_PX = 8;
+
+export interface ParticipantRowRect {
+  left: number;
+  top: number;
+}
+
+export interface ParticipantPopupPosition {
+  x: number;
+  y: number;
+}
+
+/**
+ * ParticipantsPanel(우측 사이드바)에서 클릭한 row 기준으로 프로필 팝업을 row 왼쪽에 배치.
+ *
+ * - 가로: `rect.left - popupWidth - gap` (row 왼쪽으로 띄움). viewport 좌측을 넘으면 margin으로 클램프.
+ * - 세로: `rect.top` (row 상단 정렬). viewport 상단을 넘으면 margin으로 클램프.
+ *
+ * Why: 패널이 viewport 우측이라 팝업을 오른쪽에 띄우면 잘려 나간다. 음수 좌표(좁은 viewport)
+ * 가 그대로 들어가면 popup이 viewport 밖으로 사라지고, 사용자가 닫을 수도 없게 된다.
+ * 이 helper가 회귀 단일 source — 인라인 인스턴스를 두지 않는다.
+ */
+export function getParticipantPopupPosition(
+  rect: ParticipantRowRect,
+  options?: { popupWidth?: number; viewportMargin?: number; gap?: number },
+): ParticipantPopupPosition {
+  const popupWidth = options?.popupWidth ?? PARTICIPANT_POPUP_WIDTH_PX;
+  const margin = options?.viewportMargin ?? PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX;
+  const gap = options?.gap ?? PARTICIPANT_POPUP_GAP_PX;
+  return {
+    x: Math.max(margin, rect.left - popupWidth - gap),
+    y: Math.max(margin, rect.top),
+  };
+}
+
+/** ParticipantsPanel 멤버 인덱스용 최소 형태 — `userId` 키 1개로 인덱싱. */
+export interface MemberLike {
+  userId: string;
+}
+
+/**
+ * 멤버 배열 → userId 기준 Record. 같은 userId가 두 번 들어오면 마지막 항목이 승.
+ *
+ * fetch 응답 array를 popup 조회용 lookup table로 변환하는 단일 source.
+ */
+export function mapMembersByUserId<T extends MemberLike>(members: readonly T[]): Record<string, T> {
+  const map: Record<string, T> = {};
+  for (const m of members) map[m.userId] = m;
+  return map;
+}
+
+/** 멤버 fetch가 아직 완료되지 않았거나 참가자가 클래스 멤버가 아닐 때 popup이 사용할 기본 role. */
+export const DEFAULT_PARTICIPANT_ROLE = 'STUDENT';
+
+export interface DefaultMemberInfo {
+  userId: string;
+  name: string;
+  role: string;
+}
+
+/**
+ * 멤버 정보 폴백 — fetch 미완료/없는 참가자에 대해 popup이 표시할 최소 정보.
+ *
+ * `name`이 빈 문자열이면 identity로 폴백 (popup 헤더가 빈 줄로 보이는 것 방지).
+ * `role`은 권한 escalation을 막기 위해 항상 `STUDENT`로 보수적으로 시작.
+ */
+export function getDefaultMemberInfo(participant: { identity: string; name?: string }): DefaultMemberInfo {
+  return {
+    userId: participant.identity,
+    name: participant.name && participant.name.length > 0 ? participant.name : participant.identity,
+    role: DEFAULT_PARTICIPANT_ROLE,
+  };
+}
