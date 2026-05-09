@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
@@ -31,6 +32,7 @@ interface ClassOption { id: string; name: string }
 
 export default function UsersPage() {
   const router = useRouter();
+  const { status } = useSession();
   const [users, setUsers] = useState<UserItem[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -82,15 +84,16 @@ export default function UsersPage() {
     } catch { /* ignore */ }
   }, []);
 
-  // /users를 먼저 호출하고 인증이 통과한 경우에만 /classes를 호출한다.
-  // 미인증 probe에서 동일한 사유의 두 번째 콘솔 에러(403)를 방지한다.
-  // (admin-monitoring의 health → host-metrics 시퀀싱 패턴과 동일.)
+  // 미인증 상태에서는 users/classes fetch 자체를 차단 — broadcast/admin-classes/
+  // admin-monitoring과 동일한 패턴으로 unauth 시 redundant 403 콘솔 에러 제거.
+  // 인증이 통과된 후에만 /users → /classes를 순차 호출한다.
   useEffect(() => {
+    if (status !== 'authenticated') return;
     (async () => {
       const ok = await loadUsers();
       if (ok) await loadClasses();
     })();
-  }, [loadUsers, loadClasses]);
+  }, [status, loadUsers, loadClasses]);
 
   // Server-side filtering — users already filtered by role and search
   const filtered = users;
