@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
@@ -44,6 +45,7 @@ interface PendingFile {
 }
 
 export default function BroadcastPage() {
+  const { status } = useSession();
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [selectedClassIds, setSelectedClassIds] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
@@ -63,7 +65,12 @@ export default function BroadcastPage() {
     } catch { /* ignore */ }
   }, []);
 
-  useEffect(() => { loadClasses(); }, [loadClasses]);
+  // 미인증 상태에서는 classes fetch 자체를 차단 — admin-monitoring/admin-users와
+  // 동일한 패턴으로 redundant 403 콘솔 에러 제거. 화면은 빈 상태 그대로 유지되어
+  // visualDiff 영향 없음 (SIGN-103: 리다이렉트는 추가하지 않음).
+  useEffect(() => {
+    if (status === 'authenticated') loadClasses();
+  }, [status, loadClasses]);
 
   const toggleClass = (id: string) => {
     setSelectedClassIds((prev) => toggleClassSelection(prev, id));
