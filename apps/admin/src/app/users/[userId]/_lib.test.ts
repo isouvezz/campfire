@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   GLOBAL_ROLE_OPTIONS,
   buildAddEnrollmentBody,
+  buildRemoveEnrollmentBody,
+  buildUpdateProfileBody,
+  extractTemporaryPassword,
   filterAvailableClasses,
   formatMessageCount,
+  formatSessionCount,
   formatTotalMinutes,
   getEnrollmentRoleBadgeClass,
   type ClassOption,
@@ -154,5 +158,92 @@ describe('getEnrollmentRoleBadgeClass', () => {
     expect(fallback).toContain('zinc');
     expect(fallback).not.toContain('red');
     expect(fallback).not.toContain('yellow');
+  });
+});
+
+describe('buildUpdateProfileBody', () => {
+  it('trims leading/trailing whitespace from name and email', () => {
+    expect(
+      buildUpdateProfileBody({ name: '  재헌  ', email: '\tjaehun@likelion.net\n', globalRole: 'ADMIN' }),
+    ).toEqual({ name: '재헌', email: 'jaehun@likelion.net', globalRole: 'ADMIN' });
+  });
+
+  it('passes globalRole through unchanged (controlled select value, never user-typed)', () => {
+    expect(buildUpdateProfileBody({ name: 'a', email: 'b@c.d', globalRole: 'BOT' }).globalRole).toBe('BOT');
+    expect(buildUpdateProfileBody({ name: 'a', email: 'b@c.d', globalRole: 'USER' }).globalRole).toBe('USER');
+  });
+
+  it('preserves internal whitespace in name (Korean names with spaces are valid)', () => {
+    expect(buildUpdateProfileBody({ name: '김 재헌', email: 'a@b.c', globalRole: 'USER' }).name).toBe('김 재헌');
+  });
+
+  it('returns empty strings when inputs are pure whitespace (caller validates downstream)', () => {
+    expect(buildUpdateProfileBody({ name: '   ', email: '   ', globalRole: 'USER' })).toEqual({
+      name: '',
+      email: '',
+      globalRole: 'USER',
+    });
+  });
+});
+
+describe('buildRemoveEnrollmentBody', () => {
+  it('wraps the classId in the documented payload shape', () => {
+    expect(buildRemoveEnrollmentBody('class-42')).toEqual({ classId: 'class-42' });
+  });
+
+  it('passes the classId through verbatim (no trimming — caller already validated)', () => {
+    expect(buildRemoveEnrollmentBody('  class-42  ')).toEqual({ classId: '  class-42  ' });
+  });
+
+  it('mirrors buildAddEnrollmentBody body shape so add/remove are structurally symmetric', () => {
+    const add = buildAddEnrollmentBody({ classId: 'c1', role: 'STUDENT' });
+    const remove = buildRemoveEnrollmentBody('c1');
+    expect(remove.classId).toBe(add?.classId);
+  });
+});
+
+describe('extractTemporaryPassword', () => {
+  it('returns the temporary password from the standard response shape', () => {
+    expect(extractTemporaryPassword({ data: { temporaryPassword: 'tmp-XyZ-123' } })).toBe('tmp-XyZ-123');
+  });
+
+  it('returns null when the password field is missing', () => {
+    expect(extractTemporaryPassword({ data: {} })).toBeNull();
+    expect(extractTemporaryPassword({ data: { temporaryPassword: undefined } })).toBeNull();
+  });
+
+  it('returns null when the password is not a string (defensive against backend type drift)', () => {
+    expect(extractTemporaryPassword({ data: { temporaryPassword: 12345 } })).toBeNull();
+    expect(extractTemporaryPassword({ data: { temporaryPassword: null } })).toBeNull();
+  });
+
+  it('returns null for empty-string passwords (treat as missing rather than show empty toast)', () => {
+    expect(extractTemporaryPassword({ data: { temporaryPassword: '' } })).toBeNull();
+  });
+
+  it('returns null when the response shape is unexpected', () => {
+    expect(extractTemporaryPassword(null)).toBeNull();
+    expect(extractTemporaryPassword(undefined)).toBeNull();
+    expect(extractTemporaryPassword({})).toBeNull();
+    expect(extractTemporaryPassword({ data: null })).toBeNull();
+    expect(extractTemporaryPassword('string-instead-of-object')).toBeNull();
+  });
+});
+
+describe('formatSessionCount', () => {
+  it('floors decimal counts (sessions are integer entities)', () => {
+    expect(formatSessionCount(7)).toBe(7);
+    expect(formatSessionCount(7.9)).toBe(7);
+  });
+
+  it('returns 0 for null/undefined/NaN/negative values (defensive UI default)', () => {
+    expect(formatSessionCount(null)).toBe(0);
+    expect(formatSessionCount(undefined)).toBe(0);
+    expect(formatSessionCount(Number.NaN)).toBe(0);
+    expect(formatSessionCount(-3)).toBe(0);
+  });
+
+  it('returns 0 for the literal zero (no missing-value coercion confusion)', () => {
+    expect(formatSessionCount(0)).toBe(0);
   });
 });

@@ -11,8 +11,12 @@ import { useToast } from '@/components/Toast';
 import {
   GLOBAL_ROLE_OPTIONS,
   buildAddEnrollmentBody,
+  buildRemoveEnrollmentBody,
+  buildUpdateProfileBody,
+  extractTemporaryPassword,
   filterAvailableClasses,
   formatMessageCount,
+  formatSessionCount,
   formatTotalMinutes,
   getEnrollmentRoleBadgeClass,
   type EnrollmentEntry,
@@ -111,7 +115,7 @@ export default function UserDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: editName.trim(), email: editEmail.trim(), globalRole: editRole }),
+        body: JSON.stringify(buildUpdateProfileBody({ name: editName, email: editEmail, globalRole: editRole })),
       });
       if (res.ok) {
         toast('저장되었습니다', 'success');
@@ -129,7 +133,7 @@ export default function UserDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
       if (res.ok) {
         const json = await res.json();
-        setTempPassword(json.data?.temporaryPassword ?? null);
+        setTempPassword(extractTemporaryPassword(json));
         toast('임시 비밀번호가 생성되었습니다', 'success');
       } else {
         toast('초기화 실패', 'error');
@@ -166,7 +170,7 @@ export default function UserDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId: removeEnrollmentId }),
+        body: JSON.stringify(buildRemoveEnrollmentBody(removeEnrollmentId)),
       });
       if (res.ok) toast('클래스 등록을 해제했습니다', 'success');
       else toast('해제 실패', 'error');
@@ -311,7 +315,7 @@ export default function UserDetailPage() {
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">출석 횟수</div>
-                <div className="mt-1 text-2xl font-bold text-white">{activity.attendance?.totalSessions ?? 0}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{formatSessionCount(activity.attendance?.totalSessions)}</div>
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">총 접속 시간 (분)</div>

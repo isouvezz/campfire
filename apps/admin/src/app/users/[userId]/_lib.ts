@@ -76,3 +76,51 @@ export function buildAddEnrollmentBody(
 export function getEnrollmentRoleBadgeClass(role: string): string {
   return ROLE_BADGE[role] ?? ROLE_BADGE['STUDENT'] ?? '';
 }
+
+export interface UpdateProfileInput {
+  name: string;
+  email: string;
+  globalRole: string;
+}
+
+// 프로필 PATCH body — name/email은 양 끝 공백 제거(저장 시 ' simu '와 'simu' 동치 처리).
+// globalRole은 GLOBAL_ROLE_OPTIONS의 controlled value이므로 trim 불필요.
+// 단일 source of truth로 두어 호출부에 trim 위치가 흩어지지 않게 한다.
+export function buildUpdateProfileBody(
+  input: UpdateProfileInput,
+): { name: string; email: string; globalRole: string } {
+  return {
+    name: input.name.trim(),
+    email: input.email.trim(),
+    globalRole: input.globalRole,
+  };
+}
+
+// enrollments DELETE body — 서버는 classId 하나로 enrollment를 식별한다.
+// buildAddEnrollmentBody와 짝을 이루는 helper로 두어 add/remove의 body shape 대칭이 코드로 드러난다.
+export function buildRemoveEnrollmentBody(classId: string): { classId: string } {
+  return { classId };
+}
+
+// reset-password 응답에서 임시 비밀번호 추출 — `{data:{temporaryPassword:string}}` shape.
+// 누락/타입 mismatch 시 null을 반환해 호출부의 toast가 빈 비번으로 뜨는 사고를 방지한다.
+// extractErrorMessage와 같은 정책(unknown 입력 + 구조적 가드)을 따른다.
+export function extractTemporaryPassword(json: unknown): string | null {
+  if (json && typeof json === 'object' && 'data' in json) {
+    const data = (json as { data?: unknown }).data;
+    if (data && typeof data === 'object' && 'temporaryPassword' in data) {
+      const pw = (data as { temporaryPassword?: unknown }).temporaryPassword;
+      if (typeof pw === 'string' && pw.length > 0) return pw;
+    }
+  }
+  return null;
+}
+
+// 활동 통계 — 출석 세션 횟수. 정수 카운터지만 백엔드 누락/타입 변경에 대비해 0으로 fallback.
+// formatMessageCount/formatTotalMinutes와 동일 정책으로 dashboard 카드의 빈 자리를 방지한다.
+export function formatSessionCount(count: number | null | undefined): number {
+  if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) {
+    return 0;
+  }
+  return Math.floor(count);
+}
