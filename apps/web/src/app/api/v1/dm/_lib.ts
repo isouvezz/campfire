@@ -201,3 +201,46 @@ export function buildChannelUserMap<T extends { id: string; name: string }>(
 export function uniqueOtherUserIds(channelUserMap: ReadonlyMap<string, string>): string[] {
   return [...new Set(channelUserMap.values())];
 }
+
+/**
+ * DELETE /api/v1/dm/[channelId] (hide) 사전 검증 결과. 세 가지 거절 사유를 discriminated union으로 통합 —
+ * 라우트 핸들러는 채널을 prisma에서 조회한 결과만 넘기면 status/code/message가 한 객체로 반환되어
+ * `NextResponse.json({ error }, { status })` 한 줄 dispatch만 하면 된다.
+ *
+ * Why: validateCreateDmInput과 동일 패턴으로 정렬해 두 라우트의 검증 코드 형태가 일관 — 새 거절 사유를
+ * 추가할 때 union에 한 줄만 더하면 된다. 인라인 if-else 3개를 helper로 모으면서 invariant이 중앙화된다:
+ *  (1) 채널이 존재하지 않으면 NOT_FOUND/404
+ *  (2) DM 타입이 아니면 BAD_REQUEST/400 (예: 일반 클래스 채널 ID로 hide 시도)
+ *  (3) 본인이 채널 참가자가 아니면 FORBIDDEN/403 (다른 사람 DM의 hide 차단)
+ */
+export type ValidateDmHideResult =
+  | { ok: true }
+  | { ok: false; code: 'NOT_FOUND'; message: string; status: 404 }
+  | { ok: false; code: 'BAD_REQUEST'; message: string; status: 400 }
+  | { ok: false; code: 'FORBIDDEN'; message: string; status: 403 };
+
+/**
+ * DM hide 권한 검증 — 순서가 중요:
+ *  - null 체크가 가장 먼저 (이후 단계에서 channel 접근 안전).
+ *  - type 체크가 participant 체크보다 먼저 (DM이 아닌 채널은 isDmParticipant이 항상 false 반환해 FORBIDDEN
+ *    이 나오므로 사용자에게 잘못된 메시지가 갈 수 있음 — DM이 아니면 BAD_REQUEST를 우선 반환).
+ *
+ * channel shape는 `{ type: string; name: string } | null` 최소 — prisma findUnique select가 다른 필드를
+ * 추가해도 호환. type을 'DM' 리터럴로 좁히지 않은 이유: prisma enum이 string으로 surface돼 호출 측에서
+ * 좁히지 않고 그대로 넘길 수 있게.
+ */
+export function validateDmHidePermission(
+  channel: { type: string; name: string } | null,
+  userId: string,
+): ValidateDmHideResult {
+  if (!channel) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Channel not found', status: 404 };
+  }
+  if (channel.type !== 'DM') {
+    return { ok: false, code: 'BAD_REQUEST', message: 'Not a DM channel', status: 400 };
+  }
+  if (!isDmParticipant(channel.name, userId)) {
+    return { ok: false, code: 'FORBIDDEN', message: 'Not a participant of this DM', status: 403 };
+  }
+  return { ok: true };
+}

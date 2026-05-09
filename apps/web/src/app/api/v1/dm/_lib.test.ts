@@ -13,6 +13,7 @@ import {
   uniqueOtherUserIds,
   unknownUserFallback,
   validateCreateDmInput,
+  validateDmHidePermission,
 } from './_lib';
 
 describe('buildDmChannelName', () => {
@@ -368,6 +369,79 @@ describe('buildChannelUserMap', () => {
   it('동일 currentUser가 양쪽에 들어간 채널명도 정상 처리', () => {
     const channels = [{ id: 'ch1', name: 'dm:bob:alice' }]; // alice가 두 번째 토큰
     expect(buildChannelUserMap(channels, 'alice').get('ch1')).toBe('bob');
+  });
+});
+
+describe('validateDmHidePermission', () => {
+  it('정상: DM 채널이고 본인이 참가자면 ok=true', () => {
+    const channel = { type: 'DM', name: 'dm:alice:bob' };
+    expect(validateDmHidePermission(channel, 'alice')).toEqual({ ok: true });
+    expect(validateDmHidePermission(channel, 'bob')).toEqual({ ok: true });
+  });
+
+  it('channel=null이면 NOT_FOUND/404 (가장 먼저 체크 — 후속 단계의 channel 접근 안전 보장)', () => {
+    expect(validateDmHidePermission(null, 'alice')).toEqual({
+      ok: false,
+      code: 'NOT_FOUND',
+      message: 'Channel not found',
+      status: 404,
+    });
+  });
+
+  it('DM이 아닌 채널은 BAD_REQUEST/400 (일반 클래스 채널 ID로 hide 시도)', () => {
+    const channel = { type: 'TEXT', name: 'general' };
+    expect(validateDmHidePermission(channel, 'alice')).toEqual({
+      ok: false,
+      code: 'BAD_REQUEST',
+      message: 'Not a DM channel',
+      status: 400,
+    });
+  });
+
+  it('DM 채널이지만 본인이 참가자가 아니면 FORBIDDEN/403 (다른 사람 DM hide 차단)', () => {
+    const channel = { type: 'DM', name: 'dm:alice:bob' };
+    expect(validateDmHidePermission(channel, 'carol')).toEqual({
+      ok: false,
+      code: 'FORBIDDEN',
+      message: 'Not a participant of this DM',
+      status: 403,
+    });
+  });
+
+  it('타입 체크가 참가자 체크보다 먼저 — DM이 아닌 채널엔 BAD_REQUEST가 우선 (잘못된 메시지 방지)', () => {
+    // 만약 type 체크가 빠지면 isDmParticipant이 false를 반환해 FORBIDDEN으로 잘못 분류된다.
+    const channel = { type: 'TEXT', name: 'random-channel-name' };
+    const r = validateDmHidePermission(channel, 'alice');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe('BAD_REQUEST');
+  });
+
+  it('substring false-positive 방지 — 채널명이 userId를 substring으로 포함해도 참가자 검증은 정확', () => {
+    // 'ali'는 'alice'의 substring이지만 별개 사용자 — isDmParticipant이 토큰 일치를 강제.
+    const channel = { type: 'DM', name: 'dm:alice:bob' };
+    expect(validateDmHidePermission(channel, 'ali').ok).toBe(false);
+  });
+
+  it('discriminated union — ok=true 분기에선 status/code/message 필드가 타입에 없음', () => {
+    const r = validateDmHidePermission({ type: 'DM', name: 'dm:a:b' }, 'a');
+    if (r.ok) {
+      // @ts-expect-error - ok=true 분기에는 status가 없음 (discriminated union 검증)
+      expect(r.status).toBeUndefined();
+    }
+  });
+
+  it('성공/실패 status 코드는 모두 4xx 범위 (2xx 누출 회귀 방지)', () => {
+    const cases: Array<[{ type: string; name: string } | null, string]> = [
+      [null, 'alice'],
+      [{ type: 'TEXT', name: 'general' }, 'alice'],
+      [{ type: 'DM', name: 'dm:alice:bob' }, 'carol'],
+    ];
+    for (const [channel, uid] of cases) {
+      const r = validateDmHidePermission(channel, uid);
+      if (r.ok) throw new Error('expected reject');
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      expect(r.status).toBeLessThan(500);
+    }
   });
 });
 

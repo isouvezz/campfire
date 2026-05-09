@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { isDmParticipant } from '../_lib';
+import { validateDmHidePermission } from '../_lib';
 
 /**
  * 본인 DM 채널 hide (A 정책 — 각자 hide).
@@ -26,22 +26,11 @@ export const DELETE = withErrorHandler(
       select: { id: true, type: true, name: true },
     });
 
-    if (!channel) {
+    const validation = validateDmHidePermission(channel, userId);
+    if (!validation.ok) {
       return NextResponse.json(
-        { error: { code: 'NOT_FOUND', message: 'Channel not found' } },
-        { status: 404 },
-      );
-    }
-    if (channel.type !== 'DM') {
-      return NextResponse.json(
-        { error: { code: 'BAD_REQUEST', message: 'Not a DM channel' } },
-        { status: 400 },
-      );
-    }
-    if (!isDmParticipant(channel.name, userId)) {
-      return NextResponse.json(
-        { error: { code: 'FORBIDDEN', message: 'Not a participant of this DM' } },
-        { status: 403 },
+        { error: { code: validation.code, message: validation.message } },
+        { status: validation.status },
       );
     }
 
