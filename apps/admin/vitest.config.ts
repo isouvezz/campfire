@@ -18,6 +18,8 @@ export default defineConfig({
         'src/app/client-log/_lib.ts',
         'src/app/broadcast/_lib.ts',
         'src/app/classes/_lib.ts',
+        // brackets in [classId] are glob char-classes — escape via [[]/[]] so v8 picks up the file.
+        'src/app/classes/[[]classId[]]/_lib.ts',
       ],
       reporter: ['json-summary'],
       reportsDirectory: '.coverage',
