@@ -8,8 +8,10 @@ import {
   INPUT_CLASSNAME,
   LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
+  LOGIN_CARD_CLASSNAME,
   LOGIN_REDIRECT_PATH,
   NETWORK_ERROR,
+  PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getInputAriaProps,
   getSubmitAriaProps,
@@ -57,7 +59,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4">
+    <div className={PAGE_CONTAINER_CLASSNAME}>
       <div className="w-full max-w-sm animate-fade-in">
         {/* 로고 + 브랜딩 */}
         <div className="mb-8 text-center">
@@ -69,7 +71,7 @@ export default function LoginPage() {
         </div>
 
         {/* 로그인 카드 */}
-        <div className="rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm">
+        <div className={LOGIN_CARD_CLASSNAME}>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="email" className={LABEL_CLASSNAME}>

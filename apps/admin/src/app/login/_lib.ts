@@ -91,3 +91,15 @@ export const LABEL_CLASSNAME =
 // 동일 값으로 admin/web 시각 일관성을 명시한다.
 export const ERROR_ALERT_CLASSNAME =
   'flex items-center gap-2 rounded-lg bg-red-950/50 px-3 py-2.5 text-sm text-red-400';
+
+// 로그인 페이지 outer container className. min-h-screen + flex centering으로 카드를
+// 뷰포트 정중앙에 배치하고 다크 배경(#1e1f22)을 page level에서 잠근다. web 쪽
+// PAGE_CONTAINER_CLASSNAME과 동일 값으로 admin/web 시각 일관성을 명시한다.
+export const PAGE_CONTAINER_CLASSNAME =
+  'flex min-h-screen items-center justify-center bg-[#1e1f22] px-4';
+
+// 로그인 카드(input/error/submit를 감싸는 panel) 시각 디자인-토큰. rounded + border +
+// dark bg + shadow는 카드가 배경과 분리된 surface로 읽히게 하는 디자인 계약의 일부.
+// web 쪽 LOGIN_CARD_CLASSNAME과 동일 값으로 admin/web 시각 일관성을 명시한다.
+export const LOGIN_CARD_CLASSNAME =
+  'rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm';

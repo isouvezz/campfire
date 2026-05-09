@@ -7,8 +7,10 @@ import {
   INPUT_CLASSNAME,
   LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
+  LOGIN_CARD_CLASSNAME,
   LOGIN_REDIRECT_PATH,
   NETWORK_ERROR,
+  PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getInputAriaProps,
   getSubmitAriaProps,
@@ -49,7 +51,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4">
+    <div className={PAGE_CONTAINER_CLASSNAME}>
       <div className="w-full max-w-sm animate-fade-in">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-700 shadow-lg shadow-orange-600/20">
@@ -59,7 +61,7 @@ export default function AdminLoginPage() {
           <p className="mt-1.5 text-sm text-zinc-500">관리자 전용 로그인</p>
         </div>
 
-        <div className="rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm">
+        <div className={LOGIN_CARD_CLASSNAME}>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="email" className={LABEL_CLASSNAME}>이메일</label>

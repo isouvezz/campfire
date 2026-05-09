@@ -7,8 +7,10 @@ import {
   INVALID_CREDENTIAL_ERROR,
   LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
+  LOGIN_CARD_CLASSNAME,
   LOGIN_ERROR_ID,
   LOGIN_REDIRECT_PATH,
+  PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getInputAriaProps,
   getSubmitAriaProps,
@@ -231,5 +233,59 @@ describe('ERROR_ALERT_CLASSNAME', () => {
     expect(ERROR_ALERT_CLASSNAME).toMatch(/rounded-/);
     expect(ERROR_ALERT_CLASSNAME).toMatch(/px-/);
     expect(ERROR_ALERT_CLASSNAME).toMatch(/py-/);
+  });
+});
+
+describe('PAGE_CONTAINER_CLASSNAME', () => {
+  it('is a non-empty string (centralized page-container style)', () => {
+    expect(typeof PAGE_CONTAINER_CLASSNAME).toBe('string');
+    expect(PAGE_CONTAINER_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('fills the viewport vertically (min-h-screen) — login card should be reachable without scroll', () => {
+    // 로그인 페이지는 진입 즉시 카드가 보여야 하므로 min-h-screen invariant.
+    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/min-h-screen/);
+  });
+
+  it('centers content both axes via flex + items-center + justify-center', () => {
+    // 카드를 정중앙 배치하는 시각 계약 — 회귀로 정렬이 깨지면 즉시 눈에 띈다.
+    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/\bflex\b/);
+    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/items-center/);
+    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/justify-center/);
+  });
+
+  it('locks the dark page background (#1e1f22) — brand surface contract', () => {
+    // 브랜드 토큰. 다크 surface가 카드(#2c2e35)와 분리되도록 잠근다.
+    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/bg-\[#1e1f22\]/);
+  });
+
+  it('reserves horizontal padding so card never touches viewport edge on narrow screens', () => {
+    // 좁은 뷰포트에서도 카드가 가장자리 붙지 않도록 px- 토큰이 invariant.
+    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/\bpx-/);
+  });
+});
+
+describe('LOGIN_CARD_CLASSNAME', () => {
+  it('is a non-empty string (centralized login-card style)', () => {
+    expect(typeof LOGIN_CARD_CLASSNAME).toBe('string');
+    expect(LOGIN_CARD_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('is rounded with padding so it reads as a discrete card surface', () => {
+    // 카드는 단순 영역이 아니라 elevated surface로 보여야 한다 — rounded + padding 토큰이 invariant.
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/rounded-/);
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/\bp-/);
+  });
+
+  it('carries dark card background (#2c2e35) distinct from page bg (#1e1f22)', () => {
+    // 카드와 페이지 배경이 시각 계층(layer)을 만든다 — 같은 색이 되면 카드 경계 사라진다.
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/bg-\[#2c2e35\]/);
+    expect(LOGIN_CARD_CLASSNAME).not.toMatch(/bg-\[#1e1f22\]/);
+  });
+
+  it('has a border + shadow combination — card lift contract', () => {
+    // border만 있으면 평면이고 shadow만 있으면 경계 모호. 둘 다 있어야 카드 lift 효과.
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/\bborder\b/);
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/shadow-/);
   });
 });
