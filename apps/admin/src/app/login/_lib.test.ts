@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ADMIN_ONLY_ERROR,
   EMPTY_INPUT_ERROR,
+  ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
   INPUT_CLASSNAME,
   INVALID_CREDENTIAL_ERROR,
@@ -220,5 +221,31 @@ describe('INPUT_CLASSNAME / LABEL_CLASSNAME', () => {
     // page.tsx의 두 라벨이 동일 typography를 갖는다는 시각 계약을 invariant로 잠근다.
     expect(LABEL_CLASSNAME).toMatch(/\bblock\b/);
     expect(LABEL_CLASSNAME).toMatch(/\buppercase\b/);
+  });
+});
+
+describe('ERROR_ALERT_CLASSNAME', () => {
+  it('is a non-empty string (centralized error-alert style)', () => {
+    expect(typeof ERROR_ALERT_CLASSNAME).toBe('string');
+    expect(ERROR_ALERT_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('carries the danger color tokens (red bg + red foreground)', () => {
+    // 위험 상태 시각 신호 — 회귀로 색상이 사라지면 사용자가 에러를 알아채기 어려워진다.
+    expect(ERROR_ALERT_CLASSNAME).toMatch(/bg-red-/);
+    expect(ERROR_ALERT_CLASSNAME).toMatch(/text-red-/);
+  });
+
+  it('uses flex layout so icon + message align horizontally', () => {
+    // 아이콘과 메시지가 같은 baseline에 정렬되도록 flex+items-center가 invariant.
+    expect(ERROR_ALERT_CLASSNAME).toMatch(/\bflex\b/);
+    expect(ERROR_ALERT_CLASSNAME).toMatch(/items-center/);
+  });
+
+  it('is rounded with padding so it reads as a discrete alert region', () => {
+    // 그저 빨간 텍스트가 아니라 알림 박스로 시각 분리 — rounded + padding 토큰이 그 계약.
+    expect(ERROR_ALERT_CLASSNAME).toMatch(/rounded-/);
+    expect(ERROR_ALERT_CLASSNAME).toMatch(/px-/);
+    expect(ERROR_ALERT_CLASSNAME).toMatch(/py-/);
   });
 });

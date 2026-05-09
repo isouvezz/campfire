@@ -1,7 +1,7 @@
 {
   "domains": {
     "auth": {
-      "currentScore": 99.4,
+      "currentScore": 99.6,
       "targetScore": 100,
       "metrics": {
         "typecheckErrors": 0,
@@ -10,7 +10,7 @@
         "runtimeConsoleErrors": 0,
         "coveragePct": 100,
         "visualDiffPct": 0,
-        "subjectiveScore": 94
+        "subjectiveScore": 96
       },
       "history": [
         {
@@ -141,6 +141,45 @@
             "coveragePct": 100,
             "visualDiffPct": 0,
             "subjectiveScore": 94
+          }
+        },
+        {
+          "ts": "2026-05-09T20:50:07.864Z",
+          "score": 99.4,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 94
+          }
+        },
+        {
+          "ts": "2026-05-09T20:52:45.090Z",
+          "score": 99.4,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 94
+          }
+        },
+        {
+          "ts": "2026-05-09T20:54:37.737Z",
+          "score": 99.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 96
           }
         }
       ]

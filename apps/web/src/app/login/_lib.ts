@@ -80,3 +80,9 @@ export const INPUT_CLASSNAME =
 // 중복을 제거하고 디자인 시스템 변경 시 한 곳만 수정하면 되도록 한다.
 export const LABEL_CLASSNAME =
   'mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400';
+
+// 에러 alert 영역의 시각 token. role=alert 배너의 배경/패딩/타이포그래피를
+// page.tsx의 인라인 className 대신 단일 source로 통합한다. 색상(red-950/red-400)은
+// 위험 상태 시각 신호로 디자인 토큰 계약의 일부이므로 회귀 방지를 위해 잠근다.
+export const ERROR_ALERT_CLASSNAME =
+  'flex items-center gap-2 rounded-lg bg-red-950/50 px-3 py-2.5 text-sm text-red-400';

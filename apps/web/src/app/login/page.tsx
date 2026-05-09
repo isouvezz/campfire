@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
   INPUT_CLASSNAME,
   LABEL_CLASSNAME,
@@ -106,7 +107,7 @@ export default function LoginPage() {
 
             {/* 에러 메시지 */}
             {error && (
-              <div {...ERROR_ALERT_PROPS} className="flex items-center gap-2 rounded-lg bg-red-950/50 px-3 py-2.5 text-sm text-red-400">
+              <div {...ERROR_ALERT_PROPS} className={ERROR_ALERT_CLASSNAME}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0" aria-hidden="true">
                   <circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" />
                 </svg>
