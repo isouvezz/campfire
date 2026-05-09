@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import { addHelpRequest, findMyBreakoutRoomId, matchesClassId, removeHelpRequest } from './_lib';
 
 interface BreakoutRoom {
   id: string;
@@ -48,7 +49,7 @@ export function useBreakoutRooms(socket: Socket | null, classId: string | null, 
     if (!socket) return;
 
     function handleCreated(payload: { classId: string; rooms: BreakoutRoom[]; mode: 'assigned' | 'self-select'; timerEndsAt: number | null; instructorId: string }) {
-      if (payload.classId !== classId) return;
+      if (!matchesClassId(payload, classId)) return;
       setState((prev) => ({
         ...prev,
         isActive: true,
@@ -64,18 +65,16 @@ export function useBreakoutRooms(socket: Socket | null, classId: string | null, 
     }
 
     function handleUpdated(payload: { classId: string; rooms: BreakoutRoom[]; mode: 'assigned' | 'self-select'; timerEndsAt: number | null; instructorId: string }) {
-      if (payload.classId !== classId) return;
-      // 내가 어느 룸에 있는지 찾기
-      const myRoom = payload.rooms.find((r) => r.participants.includes(currentUserId));
+      if (!matchesClassId(payload, classId)) return;
       setState((prev) => ({
         ...prev,
         rooms: payload.rooms,
-        myRoomId: myRoom?.id ?? null,
+        myRoomId: findMyBreakoutRoomId(payload.rooms, currentUserId),
       }));
     }
 
     function handleClosed(payload: { classId: string }) {
-      if (payload.classId !== classId) return;
+      if (!matchesClassId(payload, classId)) return;
       setState({
         isActive: false,
         rooms: [],
@@ -90,15 +89,15 @@ export function useBreakoutRooms(socket: Socket | null, classId: string | null, 
     }
 
     function handleHelpRequested(payload: { classId: string; userId: string }) {
-      if (payload.classId !== classId) return;
+      if (!matchesClassId(payload, classId)) return;
       setState((prev) => ({
         ...prev,
-        helpRequests: [...prev.helpRequests.filter((id) => id !== payload.userId), payload.userId],
+        helpRequests: addHelpRequest(prev.helpRequests, payload.userId),
       }));
     }
 
     function handleBroadcast(payload: { classId: string; message: string }) {
-      if (payload.classId !== classId) return;
+      if (!matchesClassId(payload, classId)) return;
       setState((prev) => ({ ...prev, broadcastMessage: payload.message }));
       // 5초 후 자동 해제
       setTimeout(() => {
@@ -171,7 +170,7 @@ export function useBreakoutRooms(socket: Socket | null, classId: string | null, 
 
   const clearHelp = useCallback((userId: string) => {
     socketRef.current?.emit('breakout:help:clear', { classId, userId });
-    setState((prev) => ({ ...prev, helpRequests: prev.helpRequests.filter((id) => id !== userId) }));
+    setState((prev) => ({ ...prev, helpRequests: removeHelpRequest(prev.helpRequests, userId) }));
   }, [classId]);
 
   const broadcast = useCallback((message: string) => {

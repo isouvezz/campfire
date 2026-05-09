@@ -2,6 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import {
+  buildParticipantsMap,
+  computePollingJitterMs,
+  extractJoinError,
+  getTokenRefreshDelayMs,
+  parseParticipantStates,
+  POLLING_BASE_INTERVAL_MS,
+  type ParticipantUiState,
+} from './_lib';
 
 interface VoiceConnection {
   token: string;
@@ -21,7 +30,7 @@ export function useVoiceChannel(socket?: Socket | null) {
   const [participants, setParticipants] = useState<Map<string, Participant[]>>(new Map());
   const [isConnecting, setIsConnecting] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const [participantStates, setParticipantStates] = useState<Map<string, { isMuted: boolean; isSpeaking: boolean }>>(new Map());
+  const [participantStates, setParticipantStates] = useState<Map<string, ParticipantUiState>>(new Map());
   const activeChannelIdRef = useRef<string | null>(null);
   const voiceChannelIdsRef = useRef<string[]>([]);
   const mountedRef = useRef(true);
@@ -41,11 +50,7 @@ export function useVoiceChannel(socket?: Socket | null) {
   useEffect(() => {
     function handleStates(e: Event) {
       const states = (e as CustomEvent).detail as { identity: string; isMicrophoneEnabled: boolean; isSpeaking: boolean }[];
-      const map = new Map<string, { isMuted: boolean; isSpeaking: boolean }>();
-      for (const s of states) {
-        map.set(s.identity, { isMuted: !s.isMicrophoneEnabled, isSpeaking: s.isSpeaking });
-      }
-      setParticipantStates(map);
+      setParticipantStates(parseParticipantStates(states));
     }
     window.addEventListener('voice-participant-states', handleStates);
     return () => window.removeEventListener('voice-participant-states', handleStates);
@@ -88,11 +93,7 @@ export function useVoiceChannel(socket?: Socket | null) {
 
       if (!mountedRef.current) return;
 
-      const map = new Map<string, Participant[]>();
-      for (const r of results) {
-        map.set(r.id, r.data);
-      }
-      setParticipants(map);
+      setParticipants(buildParticipantsMap(results));
     } catch {
       // 전체 실패 — 무시
     }
@@ -120,7 +121,7 @@ export function useVoiceChannel(socket?: Socket | null) {
           setConnection(json.data);
         }
       } catch { /* 갱신 실패 — 다음 주기에 재시도 */ }
-    }, 3.5 * 60 * 60 * 1000); // 3시간 30분
+    }, getTokenRefreshDelayMs());
 
     return () => {
       if (tokenRefreshRef.current) {
@@ -138,10 +139,10 @@ export function useVoiceChannel(socket?: Socket | null) {
 
     // 즉시 1회 조회 + 이후 30초(+jitter) 간격 폴링
     fetchParticipants();
-    const jitter = Math.floor(Math.random() * 5000);
+    const jitter = computePollingJitterMs();
     const interval = setInterval(() => {
       fetchParticipants();
-    }, 30000 + jitter); // jitter로 동시 폴링 방지
+    }, POLLING_BASE_INTERVAL_MS + jitter); // jitter로 동시 폴링 방지
 
     return () => clearInterval(interval);
   }, [pollingIds, fetchParticipants]);
@@ -181,8 +182,8 @@ export function useVoiceChannel(socket?: Socket | null) {
       const res = await fetch(`/api/v1/voice/${channelId}/join`, { method: 'POST' });
 
       if (!res.ok) {
-        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        setJoinError(err?.error?.message ?? '음성 채널 참여 실패');
+        const err = await res.json().catch(() => null) as unknown;
+        setJoinError(extractJoinError(err));
         return;
       }
 
