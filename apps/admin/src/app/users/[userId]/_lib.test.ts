@@ -5,9 +5,11 @@ import {
   filterAvailableClasses,
   formatMessageCount,
   formatTotalMinutes,
+  getEnrollmentRoleBadgeClass,
   type ClassOption,
   type EnrollmentEntry,
 } from './_lib';
+import { ROLE_BADGE } from '@/lib/constants';
 
 describe('GLOBAL_ROLE_OPTIONS', () => {
   it('lists exactly the three admin globalRole values', () => {
@@ -130,5 +132,27 @@ describe('buildAddEnrollmentBody', () => {
       classId: 'c1',
       role: 'MENTOR',
     });
+  });
+});
+
+describe('getEnrollmentRoleBadgeClass', () => {
+  it('returns the palette for known class roles', () => {
+    expect(getEnrollmentRoleBadgeClass('INSTRUCTOR')).toBe(ROLE_BADGE['INSTRUCTOR']);
+    expect(getEnrollmentRoleBadgeClass('ASSISTANT')).toBe(ROLE_BADGE['ASSISTANT']);
+    expect(getEnrollmentRoleBadgeClass('MANAGER')).toBe(ROLE_BADGE['MANAGER']);
+    expect(getEnrollmentRoleBadgeClass('MENTOR')).toBe(ROLE_BADGE['MENTOR']);
+    expect(getEnrollmentRoleBadgeClass('STUDENT')).toBe(ROLE_BADGE['STUDENT']);
+  });
+
+  it('falls back to the STUDENT palette for unknown roles (enrollment cannot be USER)', () => {
+    expect(getEnrollmentRoleBadgeClass('SOMETHING_NEW')).toBe(ROLE_BADGE['STUDENT']);
+    expect(getEnrollmentRoleBadgeClass('')).toBe(ROLE_BADGE['STUDENT']);
+  });
+
+  it('STUDENT fallback is zinc-neutral, not red/yellow (avoids alarming color on legacy data)', () => {
+    const fallback = getEnrollmentRoleBadgeClass('UNKNOWN_ROLE');
+    expect(fallback).toContain('zinc');
+    expect(fallback).not.toContain('red');
+    expect(fallback).not.toContain('yellow');
   });
 });

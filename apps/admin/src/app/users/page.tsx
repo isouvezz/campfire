@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
@@ -52,31 +52,45 @@ export default function UsersPage() {
   const [deactivateTarget, setDeactivateTarget] = useState<UserItem | null>(null);
   const [resetPwTarget, setResetPwTarget] = useState<UserItem | null>(null);
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (): Promise<boolean> => {
     setIsLoading(true);
+    let ok = false;
     try {
       const qs = buildUsersQuery({ roleFilter, classFilter, search });
       const res = await fetch(`/admin/api/v1/admin/users${qs ? `?${qs}` : ''}`);
       if (res.ok) {
+        ok = true;
         const json = await res.json();
         setUsers(json.data ?? []);
       }
     } catch { /* ignore */ }
     setIsLoading(false);
+    return ok;
   }, [roleFilter, classFilter, search]);
 
+  // 클래스 목록은 한 번만 로드. ref 가드로 filter 변경 시마다 재요청하지 않게 한다.
+  const classesBootstrappedRef = useRef(false);
   const loadClasses = useCallback(async () => {
+    if (classesBootstrappedRef.current) return;
     try {
       const res = await fetch('/admin/api/v1/admin/classes');
       if (res.ok) {
+        classesBootstrappedRef.current = true;
         const json = await res.json();
         setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
       }
     } catch { /* ignore */ }
   }, []);
 
-  useEffect(() => { loadClasses(); }, [loadClasses]);
-  useEffect(() => { loadUsers(); }, [loadUsers]);
+  // /users를 먼저 호출하고 인증이 통과한 경우에만 /classes를 호출한다.
+  // 미인증 probe에서 동일한 사유의 두 번째 콘솔 에러(403)를 방지한다.
+  // (admin-monitoring의 health → host-metrics 시퀀싱 패턴과 동일.)
+  useEffect(() => {
+    (async () => {
+      const ok = await loadUsers();
+      if (ok) await loadClasses();
+    })();
+  }, [loadUsers, loadClasses]);
 
   // Server-side filtering — users already filtered by role and search
   const filtered = users;

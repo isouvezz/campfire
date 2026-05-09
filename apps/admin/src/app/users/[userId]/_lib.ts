@@ -2,6 +2,8 @@
 // Extracted from page.tsx so the view stays declarative and the data-shaping
 // logic (activity stats, enrollment filter, dropdown options) is unit-testable.
 
+import { ROLE_BADGE } from '@/lib/constants';
+
 export interface GlobalRoleOption {
   value: 'USER' | 'ADMIN' | 'BOT';
   label: string;
@@ -66,4 +68,11 @@ export function buildAddEnrollmentBody(
   const trimmed = input.classId.trim();
   if (!trimmed) return null;
   return { classId: trimmed, role: input.role || 'STUDENT' };
+}
+
+// 클래스 등록 row의 역할 뱃지 클래스. list 페이지의 getRoleBadgeClass는 USER로 fallback하지만
+// enrollment 컨텍스트에서는 USER가 의미상 등장할 수 없으므로 STUDENT 팔레트로 fallback한다.
+// 신규 ClassRole enum 추가 시에도 깨진 색상 대신 zinc 중성 톤이 표시된다.
+export function getEnrollmentRoleBadgeClass(role: string): string {
+  return ROLE_BADGE[role] ?? ROLE_BADGE['STUDENT'] ?? '';
 }

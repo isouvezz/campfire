@@ -6,7 +6,7 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Save, KeyRound, Plus, X } from 'lucide-react';
-import { ROLE_BADGE, ROLE_LABELS, CLASS_ROLES } from '@/lib/constants';
+import { ROLE_LABELS, CLASS_ROLES } from '@/lib/constants';
 import { useToast } from '@/components/Toast';
 import {
   GLOBAL_ROLE_OPTIONS,
@@ -14,9 +14,16 @@ import {
   filterAvailableClasses,
   formatMessageCount,
   formatTotalMinutes,
+  getEnrollmentRoleBadgeClass,
   type EnrollmentEntry,
 } from './_lib';
-import { extractErrorMessage } from '../_lib';
+import {
+  extractErrorMessage,
+  getRoleBadgeClass,
+  getRoleLabel,
+  getStatusBadgeClass,
+  getStatusLabel,
+} from '../_lib';
 
 interface UserDetail {
   id: string;
@@ -202,7 +209,7 @@ export default function UserDetailPage() {
         <div className="mb-6">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-white">{user.name}</h1>
-            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_BADGE[user.globalRole] ?? ROLE_BADGE['USER']}`}>
+            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${getRoleBadgeClass(user.globalRole)}`}>
               {user.globalRole}
             </span>
           </div>
@@ -231,8 +238,8 @@ export default function UserDetailPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-zinc-500">상태</label>
-              <div className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${user.isActive ? 'bg-green-500/10 text-green-400' : 'bg-zinc-700 text-zinc-500'}`}>
-                {user.isActive ? '활성' : '비활성'}
+              <div className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${getStatusBadgeClass(user.isActive)}`}>
+                {getStatusLabel(user.isActive)}
               </div>
             </div>
           </div>
@@ -280,8 +287,8 @@ export default function UserDetailPage() {
               <div key={e.id} className="flex items-center justify-between rounded-lg border border-zinc-800/50 bg-zinc-900 px-4 py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-medium text-white">{e.class.name}</span>
-                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[e.role] ?? ROLE_BADGE['STUDENT']}`}>
-                    {ROLE_LABELS[e.role] ?? e.role}
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${getEnrollmentRoleBadgeClass(e.role)}`}>
+                    {getRoleLabel(e.role)}
                   </span>
                 </div>
                 <button onClick={() => setRemoveEnrollmentId(e.class.id)} className="rounded p-1 text-zinc-500 hover:text-red-400">
