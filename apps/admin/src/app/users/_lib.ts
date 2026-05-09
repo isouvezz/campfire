@@ -3,7 +3,7 @@
 // filtering logic unit-testable in isolation.
 
 import type { ClassRole } from '@campfire/shared';
-import { ROLE_LABELS } from '@/lib/constants';
+import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
 
 export interface UserClassEntry {
   id: string;
@@ -94,6 +94,16 @@ export function getStatusBadgeClass(isActive: boolean): string {
   return isActive
     ? 'bg-green-500/10 text-green-400'
     : 'bg-zinc-700 text-zinc-500';
+}
+
+// 역할 라벨 — ROLE_LABELS lookup miss 시 raw role 문자열 fallback (신규 role enum 추가 시 빈 라벨 방지).
+export function getRoleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? role;
+}
+
+// 역할 뱃지 tailwind 클래스 — ROLE_BADGE lookup miss 시 USER 중성 팔레트 fallback (신규 role 안전망).
+export function getRoleBadgeClass(role: string): string {
+  return ROLE_BADGE[role] ?? ROLE_BADGE['USER'] ?? '';
 }
 
 export interface BulkUserPayload {

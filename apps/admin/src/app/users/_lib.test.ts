@@ -7,6 +7,8 @@ import {
   ROLE_TABS,
   getStatusLabel,
   getStatusBadgeClass,
+  getRoleLabel,
+  getRoleBadgeClass,
   buildBulkImportPayload,
   buildExportRow,
   formatCreatedAtKR,
@@ -139,6 +141,48 @@ describe('getStatusBadgeClass', () => {
     const active = getStatusBadgeClass(true).split(/\s+/);
     const inactive = getStatusBadgeClass(false).split(/\s+/);
     expect(active.some((c) => inactive.includes(c))).toBe(false);
+  });
+});
+
+describe('getRoleLabel', () => {
+  it('translates known global role to Korean label', () => {
+    expect(getRoleLabel('ADMIN')).toBe('관리자');
+    expect(getRoleLabel('USER')).toBe('일반');
+    expect(getRoleLabel('BOT')).toBe('봇');
+  });
+
+  it('translates known class role to Korean label', () => {
+    expect(getRoleLabel('INSTRUCTOR')).toBe('강사');
+    expect(getRoleLabel('STUDENT')).toBe('수강생');
+  });
+
+  it('falls back to raw string when role is unknown (방어 — 신규 enum 추가 시 빈 라벨 방지)', () => {
+    expect(getRoleLabel('GHOST')).toBe('GHOST');
+    expect(getRoleLabel('')).toBe('');
+  });
+});
+
+describe('getRoleBadgeClass', () => {
+  it('returns role-specific palette for known global roles', () => {
+    expect(getRoleBadgeClass('ADMIN')).toContain('red');
+    expect(getRoleBadgeClass('BOT')).toContain('blue');
+  });
+
+  it('returns role-specific palette for known class roles', () => {
+    expect(getRoleBadgeClass('INSTRUCTOR')).toContain('yellow');
+    expect(getRoleBadgeClass('ASSISTANT')).toContain('cyan');
+    expect(getRoleBadgeClass('MANAGER')).toContain('blue');
+    expect(getRoleBadgeClass('MENTOR')).toContain('green');
+    expect(getRoleBadgeClass('STUDENT')).toContain('zinc');
+  });
+
+  it('falls back to USER neutral palette when role is unknown', () => {
+    expect(getRoleBadgeClass('GHOST')).toBe(getRoleBadgeClass('USER'));
+  });
+
+  it('returns non-empty string for any input (UI never renders bare className)', () => {
+    expect(getRoleBadgeClass('').length).toBeGreaterThan(0);
+    expect(getRoleBadgeClass('NEW_ROLE_TBD').length).toBeGreaterThan(0);
   });
 });
 

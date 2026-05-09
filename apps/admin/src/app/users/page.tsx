@@ -10,7 +10,6 @@ import { Breadcrumb } from '@/components/Breadcrumb';
 import { Users, Plus, Upload, Download, Eye, UserX, KeyRound, Trash2, X } from 'lucide-react';
 import { CSVImportModal, downloadCSV } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
-import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
 import {
   ROLE_TABS,
   buildBulkImportPayload,
@@ -18,6 +17,9 @@ import {
   buildExportRow,
   buildUsersQuery,
   formatClassesText,
+  formatCreatedAtKR,
+  getRoleBadgeClass,
+  getRoleLabel,
   getStatusBadgeClass,
   getStatusLabel,
   type RoleFilter,
@@ -170,8 +172,8 @@ export default function UsersPage() {
     {
       key: 'globalRole', label: '역할',
       render: (r) => (
-        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[r.globalRole] ?? ROLE_BADGE['USER']}`}>
-          {ROLE_LABELS[r.globalRole] ?? r.globalRole}
+        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${getRoleBadgeClass(r.globalRole)}`}>
+          {getRoleLabel(r.globalRole)}
         </span>
       ),
     },
@@ -198,7 +200,7 @@ export default function UsersPage() {
                 >
                   {c.name}
                 </button>
-                <span className="text-[10px] text-zinc-500"> ({ROLE_LABELS[c.role] ?? c.role})</span>
+                <span className="text-[10px] text-zinc-500"> ({getRoleLabel(c.role)})</span>
                 {i < r.classes.length - 1 && <span className="text-zinc-600">, </span>}
               </span>
             ))}
@@ -206,7 +208,7 @@ export default function UsersPage() {
         );
       },
     },
-    { key: 'createdAt', label: '생성일', render: (r) => new Date(r.createdAt).toLocaleDateString('ko-KR') },
+    { key: 'createdAt', label: '생성일', render: (r) => formatCreatedAtKR(r.createdAt) },
     {
       key: 'actions', label: '',
       render: (r) => (
