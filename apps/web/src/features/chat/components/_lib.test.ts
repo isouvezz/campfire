@@ -4,8 +4,11 @@ import {
   EMOJI_SHORTCODES,
   FALLBACK_DISPLAY_NAME,
   GROUP_WINDOW_MS,
+  INITIAL_SKELETON_COUNT,
   LOAD_MORE_TOP_THRESHOLD_PX,
+  MESSAGE_HIGHLIGHT_DURATION_MS,
   MESSAGE_LINK_PARAM,
+  MOBILE_LONG_PRESS_DURATION_MS,
   NEAR_BOTTOM_THRESHOLD_PX,
   ROLE_BADGE_COLORS,
   ROLE_COLORS,
@@ -18,10 +21,12 @@ import {
   formatFileSize,
   formatFullDateTime,
   formatRelativeTime,
+  formatReplyCountLabel,
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
   getMessageDisplayName,
+  getMessageItemContainerClassName,
   getRoleBadgeClass,
   getRoleColorClass,
   isMessageEdited,
@@ -754,5 +759,133 @@ describe('pickInitialSeenBoundaryId', () => {
     // 옵티미스틱이 list 중간에 있어도 마지막이 stable이면 그대로 반환.
     const msgs = [buildMsg({ id: 'm1' }), buildMsg({ id: 'temp-2' }), buildMsg({ id: 'm3' })];
     expect(pickInitialSeenBoundaryId(msgs)).toBe('m3');
+  });
+});
+
+describe('MessageList timing/layout constants', () => {
+  it('MESSAGE_HIGHLIGHT_DURATION_MS는 사용자가 대상 메시지를 인지할 시간(>=3s) 확보', () => {
+    // 2초였던 시기 사용자 피드백("어느 메시지인지 알기 전 사라진다")을 반영한 invariant.
+    expect(MESSAGE_HIGHLIGHT_DURATION_MS).toBeGreaterThanOrEqual(3000);
+    expect(Number.isFinite(MESSAGE_HIGHLIGHT_DURATION_MS)).toBe(true);
+  });
+
+  it('MOBILE_LONG_PRESS_DURATION_MS는 일반 탭(<300ms)과 구분되도록 충분한 임계', () => {
+    // OS 표준 long-press가 보통 500ms 전후 — 일반 탭/스와이프와 충분히 구분되어야 한다.
+    expect(MOBILE_LONG_PRESS_DURATION_MS).toBeGreaterThanOrEqual(300);
+    expect(MOBILE_LONG_PRESS_DURATION_MS).toBeLessThanOrEqual(1000);
+  });
+
+  it('INITIAL_SKELETON_COUNT는 첫 화면 placeholder로 충분한 양 (>=4)', () => {
+    expect(INITIAL_SKELETON_COUNT).toBeGreaterThanOrEqual(4);
+    expect(Number.isInteger(INITIAL_SKELETON_COUNT)).toBe(true);
+  });
+});
+
+describe('formatReplyCountLabel', () => {
+  it('카운트가 라벨 앞에 한국어 단위와 함께 표시된다', () => {
+    expect(formatReplyCountLabel(1)).toBe('1개의 답글');
+    expect(formatReplyCountLabel(3)).toBe('3개의 답글');
+    expect(formatReplyCountLabel(42)).toBe('42개의 답글');
+  });
+
+  it('큰 숫자도 그대로 직렬화된다 (locale 분리자 없이)', () => {
+    // 라벨은 사용자에게 카운트 자체를 그대로 보여주는 컨텍스트 — 로컬 천단위 구분자는 의도적으로 미적용.
+    expect(formatReplyCountLabel(1234)).toBe('1234개의 답글');
+  });
+});
+
+describe('getMessageItemContainerClassName', () => {
+  function build(overrides: Partial<Parameters<typeof getMessageItemContainerClassName>[0]> = {}) {
+    return getMessageItemContainerClassName({
+      isGroupStart: false,
+      hasAttachments: false,
+      isOptimistic: false,
+      isFailed: false,
+      isHighlighted: false,
+      ...overrides,
+    });
+  }
+
+  it('항상 공통 베이스 클래스 (group, relative, hover bg)를 포함한다', () => {
+    const cls = build();
+    expect(cls).toContain('group');
+    expect(cls).toContain('relative');
+    expect(cls).toContain('hover:bg-[#2e3035]');
+    expect(cls).toContain('rounded');
+    expect(cls).toContain('px-2');
+    expect(cls).toContain('transition-colors');
+  });
+
+  it('isGroupStart=true → 그룹 시작 마진(mt-3 pt-1), false → 그룹 내부(pt-px)', () => {
+    expect(build({ isGroupStart: true })).toContain('mt-3 pt-1');
+    expect(build({ isGroupStart: true })).not.toContain('pt-px');
+    const inner = build({ isGroupStart: false });
+    expect(inner).toContain('pt-px');
+    expect(inner).not.toContain('mt-3');
+  });
+
+  it('hasAttachments=true → pb-1.5 (첨부 카드 정렬), false → pb-px', () => {
+    expect(build({ hasAttachments: true })).toContain('pb-1.5');
+    expect(build({ hasAttachments: true })).not.toContain('pb-px');
+    expect(build({ hasAttachments: false })).toContain('pb-px');
+  });
+
+  it('isOptimistic=true → opacity-50 (전송 중 시각화), false → 미적용', () => {
+    expect(build({ isOptimistic: true })).toContain('opacity-50');
+    expect(build({ isOptimistic: false })).not.toContain('opacity-50');
+  });
+
+  it('isFailed=true → 좌측 빨간 보더 + 옅은 빨강 배경', () => {
+    const cls = build({ isFailed: true });
+    expect(cls).toContain('border-l-2');
+    expect(cls).toContain('border-red-500/50');
+    expect(cls).toContain('bg-red-950/10');
+  });
+
+  it('isFailed=false → 빨간 표시 없음', () => {
+    const cls = build({ isFailed: false });
+    expect(cls).not.toContain('border-red-500/50');
+    expect(cls).not.toContain('bg-red-950/10');
+  });
+
+  it('isHighlighted=true → animate-highlight-flash, false → 미적용', () => {
+    expect(build({ isHighlighted: true })).toContain('animate-highlight-flash');
+    expect(build({ isHighlighted: false })).not.toContain('animate-highlight-flash');
+  });
+
+  it('모든 조건이 동시에 true이면 모든 modifier가 함께 적용된다', () => {
+    const cls = build({
+      isGroupStart: true,
+      hasAttachments: true,
+      isOptimistic: true,
+      isFailed: true,
+      isHighlighted: true,
+    });
+    expect(cls).toContain('mt-3 pt-1');
+    expect(cls).toContain('pb-1.5');
+    expect(cls).toContain('opacity-50');
+    expect(cls).toContain('border-red-500/50');
+    expect(cls).toContain('animate-highlight-flash');
+  });
+
+  it('동일 입력은 동일 className 반환 (순수 함수, 안정적인 토큰 순서)', () => {
+    const a = build({ isGroupStart: true, isFailed: true });
+    const b = build({ isGroupStart: true, isFailed: true });
+    expect(a).toBe(b);
+  });
+
+  it('인접 토큰 사이는 단일 공백, 양 끝 공백 없음', () => {
+    const cls = build({ isGroupStart: true, isHighlighted: true });
+    expect(cls.startsWith(' ')).toBe(false);
+    expect(cls.endsWith(' ')).toBe(false);
+    expect(cls).not.toMatch(/ {2,}/);
+  });
+
+  it('isGroupStart과 그룹 내부는 상호 배타 — pt-1과 pt-px이 동시에 나오지 않는다', () => {
+    // 같은 padding-top 속성을 두 번 지정하면 Tailwind가 후자 적용으로 잘못된 결과 생길 수 있음.
+    const start = build({ isGroupStart: true });
+    expect(start.includes('pt-1') && start.includes('pt-px')).toBe(false);
+    const inner = build({ isGroupStart: false });
+    expect(inner.includes('pt-1') && inner.includes('pt-px')).toBe(false);
   });
 });

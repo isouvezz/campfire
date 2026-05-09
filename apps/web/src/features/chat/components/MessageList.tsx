@@ -17,15 +17,20 @@ import {
   formatDate,
   formatFullDateTime,
   formatRelativeTime,
+  formatReplyCountLabel,
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
   getMessageDisplayName,
+  getMessageItemContainerClassName,
   getRoleBadgeClass,
   getRoleColorClass,
+  INITIAL_SKELETON_COUNT,
   isMessageEdited,
   isNearBottom,
   isSameGroup,
+  MESSAGE_HIGHLIGHT_DURATION_MS,
+  MOBILE_LONG_PRESS_DURATION_MS,
   needsDateSeparator,
   pickInitialSeenBoundaryId,
   shouldShowNewLine,
@@ -152,7 +157,7 @@ const MessageItem = memo(function MessageItem({
 
   function handleTouchStart() {
     if (isOptimistic) return;
-    longPressRef.current = setTimeout(() => setShowMobileMenu(true), 500);
+    longPressRef.current = setTimeout(() => setShowMobileMenu(true), MOBILE_LONG_PRESS_DURATION_MS);
   }
 
   function handleTouchEnd() {
@@ -170,7 +175,13 @@ const MessageItem = memo(function MessageItem({
       )}
       <div
         id={`msg-${msg.id}`}
-        className={`group relative ${isGroupStart ? 'mt-3 pt-1' : 'pt-px'} ${(msg.attachments?.length ?? 0) > 0 ? 'pb-1.5' : 'pb-px'} rounded px-2 transition-colors hover:bg-[#2e3035] ${isOptimistic ? 'opacity-50' : ''} ${isFailed ? 'border-l-2 border-red-500/50 bg-red-950/10' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
+        className={getMessageItemContainerClassName({
+          isGroupStart,
+          hasAttachments: (msg.attachments?.length ?? 0) > 0,
+          isOptimistic,
+          isFailed,
+          isHighlighted: !!isHighlighted,
+        })}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchEnd}
@@ -338,7 +349,7 @@ const MessageItem = memo(function MessageItem({
 
             {(msg.replyCount ?? 0) > 0 && (
               <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300 hover:underline">
-                <MessageSquare size={12} /><span>{msg.replyCount}개의 답글</span>
+                <MessageSquare size={12} /><span>{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
               </button>
             )}
           </div>
@@ -491,9 +502,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightId(targetMessageId);
-        // 2초는 사용자가 어느 메시지가 대상인지 인지하기 전에 사라지는 케이스 다수.
-        // 4초로 연장 — 알림 클릭 후 컨텍스트 파악 시간 확보.
-        setTimeout(() => setHighlightId(null), 4000);
+        setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
       }
     });
   }, [targetMessageId, isLoading, sorted]);
@@ -541,7 +550,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   if (isLoading && messages.length === 0) {
     return (
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {Array.from({ length: 6 }).map((_, i) => <MessageSkeleton key={i} />)}
+        {Array.from({ length: INITIAL_SKELETON_COUNT }).map((_, i) => <MessageSkeleton key={i} />)}
       </div>
     );
   }

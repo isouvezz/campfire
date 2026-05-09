@@ -333,3 +333,64 @@ export function pickInitialSeenBoundaryId(
   if (!isStableMessageId(latest.id)) return undefined;
   return latest.id;
 }
+
+// ──────────────────────────────────────────────────────────────────────────────
+// MessageList timing/layout constants + className composition
+// ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * targetMessageId(알림/permalink) 클릭 후 메시지 강조 유지 시간 (ms).
+ * 4초로 둔 이유: 2초였던 시기 사용자 피드백에 "어느 메시지인지 알아채기 전 사라진다"가 잦아 4초로 연장.
+ */
+export const MESSAGE_HIGHLIGHT_DURATION_MS = 4000;
+
+/**
+ * 모바일 메시지 롱프레스로 액션 메뉴를 띄우는 임계 시간 (ms).
+ * 너무 짧으면 스크롤 도중 의도치 않게 열리고, 너무 길면 인터랙션이 둔하게 느껴진다.
+ */
+export const MOBILE_LONG_PRESS_DURATION_MS = 500;
+
+/**
+ * 첫 로드 스켈레톤 개수 — 한 화면 분량(아바타+2줄 텍스트) 6개로 시각적 placeholder 확보.
+ */
+export const INITIAL_SKELETON_COUNT = 6;
+
+/**
+ * 답글 N개 라벨 — 스레드 진입 버튼에 표시되는 한국어 카운트.
+ * 호출 측은 count > 0일 때만 호출(0개는 버튼 자체를 렌더하지 않음).
+ */
+export function formatReplyCountLabel(count: number): string {
+  return `${count}개의 답글`;
+}
+
+/**
+ * MessageItem 외곽 컨테이너 className — 5개 boolean state 조합으로 결정.
+ *
+ * - 항상 적용: `group relative rounded px-2 transition-colors hover:bg-[#2e3035]`
+ * - isGroupStart: 그룹 시작이면 위 마진 + 약간의 상단 padding(`mt-3 pt-1`),
+ *   그룹 내부면 1px(`pt-px`)만 — 동일 발신자 연속 메시지 빈틈 차단
+ * - hasAttachments: 첨부 있으면 하단 padding 6px(`pb-1.5`)로 첨부 카드와 hover bg 시각 정렬
+ * - isOptimistic: ack 전 메시지는 50% 투명 — 전송 중임을 시각화
+ * - isFailed: 좌측 빨간 보더 + 옅은 빨강 배경 — 재시도/삭제 액션 영역 강조
+ * - isHighlighted: permalink/알림 진입 시 짧게 깜박이는 애니메이션 (CSS keyframe)
+ *
+ * Boolean 5개 → 32 조합이 되지만 충돌 없이 직교적이라 단순 결합으로 충분.
+ */
+export function getMessageItemContainerClassName(opts: {
+  isGroupStart: boolean;
+  hasAttachments: boolean;
+  isOptimistic: boolean;
+  isFailed: boolean;
+  isHighlighted: boolean;
+}): string {
+  const parts: string[] = [
+    'group relative',
+    opts.isGroupStart ? 'mt-3 pt-1' : 'pt-px',
+    opts.hasAttachments ? 'pb-1.5' : 'pb-px',
+    'rounded px-2 transition-colors hover:bg-[#2e3035]',
+  ];
+  if (opts.isOptimistic) parts.push('opacity-50');
+  if (opts.isFailed) parts.push('border-l-2 border-red-500/50 bg-red-950/10');
+  if (opts.isHighlighted) parts.push('animate-highlight-flash');
+  return parts.join(' ');
+}
