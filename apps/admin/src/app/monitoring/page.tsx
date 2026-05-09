@@ -25,6 +25,8 @@ import {
   formatHostPercent,
   formatLatencyDetail,
   capacityBarWidth,
+  formatRecCapacityHelpText,
+  getLoadAvgCells,
 } from './_lib';
 
 interface CheckResult {
@@ -186,11 +188,7 @@ function HostCard({ host }: { host: HostInfo }) {
           <span className="font-semibold text-zinc-400">평균 부하 (load avg)</span> — {cpus} vCPU 기준 <span className="text-green-400">{cpus} 미만 정상</span>, <span className="text-yellow-400">{cpus}~{cpus * 1.5} 주의</span>, <span className="text-red-400">{cpus * 1.5} 초과 과부하</span>.
         </p>
         <div className="grid grid-cols-3 gap-3">
-          {[
-            { label: '1분', val: host.load1 },
-            { label: '5분', val: host.load5 },
-            { label: '15분', val: host.load15 },
-          ].map((x) => (
+          {getLoadAvgCells(host).map((x) => (
             <div key={x.label} className="rounded-lg bg-zinc-900/40 p-3 text-center">
               <div className="text-[10px] text-zinc-500">{x.label} 평균</div>
               <div className={`mt-1 text-lg font-bold ${loadColor(x.val, cpus)}`}>
@@ -257,7 +255,7 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
             <div className={`h-full rounded-full transition-all duration-500 ${recClasses.bg}`} style={{ width: capacityBarWidth(r.utilizationPct) }} />
           </div>
           <p className="mt-1 text-[11px] text-zinc-500">
-            egress 호스트 {r.egressHostCount}대 × 8건 = capacity {r.capacity}건. 초과 시 큐 대기 후 5분 timeout → status=FAILED.
+            {formatRecCapacityHelpText(r)}
           </p>
         </div>
       </div>

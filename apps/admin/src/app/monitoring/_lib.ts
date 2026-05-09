@@ -194,3 +194,31 @@ export function capacityBarWidth(pct: number | null | undefined): string {
   if (pct === undefined || pct === null || !Number.isFinite(pct) || pct < 0) return '0%';
   return `${Math.min(pct, 100)}%`;
 }
+
+// egress 호스트 1대당 동시 실행 가능 녹화 건수. LiveKit egress process 한 대가 8개 방까지 병렬 녹화 가능.
+// HostsOverview 안내 라인의 magic constant — server side에서도 capacity = egressHostCount * 8 식으로 산정.
+export const EGRESS_CONCURRENCY_PER_HOST = 8;
+
+// 녹화 capacity 초과 시 큐 대기 후 timeout 분. 자동 녹화 워커가 5분 동안 capacity 자리가 안 나면 status=FAILED.
+export const REC_CAPACITY_QUEUE_TIMEOUT_MIN = 5;
+
+// "egress 호스트 {n}대 × 8건 = capacity {cap}건. 초과 시 큐 대기 후 5분 timeout → status=FAILED." 안내 텍스트.
+// EGRESS_CONCURRENCY_PER_HOST/REC_CAPACITY_QUEUE_TIMEOUT_MIN 상수 단일 source — 정책 변경 시 한 곳에서.
+export function formatRecCapacityHelpText(input: { egressHostCount: number; capacity: number }): string {
+  return `egress 호스트 ${input.egressHostCount}대 × ${EGRESS_CONCURRENCY_PER_HOST}건 = capacity ${input.capacity}건. 초과 시 큐 대기 후 ${REC_CAPACITY_QUEUE_TIMEOUT_MIN}분 timeout → status=FAILED.`;
+}
+
+// HostCard load avg 그리드 cell 데이터 — 1분/5분/15분 라벨 + 값 페어.
+// HostInfo의 load1/load5/load15 평탄화. 라벨은 한국어 고정(서버 명세상 변경 없음).
+export interface LoadAvgCell {
+  label: string;
+  val: number | null;
+}
+
+export function getLoadAvgCells(host: { load1: number | null; load5: number | null; load15: number | null }): LoadAvgCell[] {
+  return [
+    { label: '1분', val: host.load1 },
+    { label: '5분', val: host.load5 },
+    { label: '15분', val: host.load15 },
+  ];
+}

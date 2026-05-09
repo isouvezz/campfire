@@ -24,6 +24,10 @@ import {
   formatHostPercent,
   formatLatencyDetail,
   capacityBarWidth,
+  formatRecCapacityHelpText,
+  EGRESS_CONCURRENCY_PER_HOST,
+  REC_CAPACITY_QUEUE_TIMEOUT_MIN,
+  getLoadAvgCells,
 } from './_lib';
 
 describe('formatBytes', () => {
@@ -423,5 +427,73 @@ describe('capacityBarWidth', () => {
   it('preserves fractional values within range (0..100)', () => {
     expect(capacityBarWidth(33.3)).toBe('33.3%');
     expect(capacityBarWidth(99.99)).toBe('99.99%');
+  });
+});
+
+describe('EGRESS_CONCURRENCY_PER_HOST', () => {
+  it('matches server-side capacity formula (host count * 8)', () => {
+    // 서버 capacity 계산식과 동일한 magic constant — 변경 시 양쪽 동기화 필요.
+    expect(EGRESS_CONCURRENCY_PER_HOST).toBe(8);
+  });
+});
+
+describe('REC_CAPACITY_QUEUE_TIMEOUT_MIN', () => {
+  it('matches worker timeout policy (5분)', () => {
+    expect(REC_CAPACITY_QUEUE_TIMEOUT_MIN).toBe(5);
+  });
+});
+
+describe('formatRecCapacityHelpText', () => {
+  it('formats canonical "egress 호스트 Xt × 8건 = capacity Y건. ..." text', () => {
+    expect(formatRecCapacityHelpText({ egressHostCount: 1, capacity: 8 })).toBe(
+      'egress 호스트 1대 × 8건 = capacity 8건. 초과 시 큐 대기 후 5분 timeout → status=FAILED.',
+    );
+  });
+
+  it('handles 0 egress hosts (egress 미배포)', () => {
+    expect(formatRecCapacityHelpText({ egressHostCount: 0, capacity: 0 })).toBe(
+      'egress 호스트 0대 × 8건 = capacity 0건. 초과 시 큐 대기 후 5분 timeout → status=FAILED.',
+    );
+  });
+
+  it('handles multi-host scaling (3 hosts → capacity 24)', () => {
+    expect(formatRecCapacityHelpText({ egressHostCount: 3, capacity: 24 })).toBe(
+      'egress 호스트 3대 × 8건 = capacity 24건. 초과 시 큐 대기 후 5분 timeout → status=FAILED.',
+    );
+  });
+
+  it('preserves capacity mismatch verbatim (서버 산정값을 신뢰 — 일시적 호스트 drain 등 반영)', () => {
+    // egressHostCount * 8 != capacity 라도 server가 보낸 capacity를 그대로 표시.
+    expect(formatRecCapacityHelpText({ egressHostCount: 2, capacity: 10 })).toBe(
+      'egress 호스트 2대 × 8건 = capacity 10건. 초과 시 큐 대기 후 5분 timeout → status=FAILED.',
+    );
+  });
+
+  it('embeds EGRESS_CONCURRENCY_PER_HOST and REC_CAPACITY_QUEUE_TIMEOUT_MIN constants verbatim', () => {
+    const text = formatRecCapacityHelpText({ egressHostCount: 1, capacity: 8 });
+    expect(text).toContain(`× ${EGRESS_CONCURRENCY_PER_HOST}건`);
+    expect(text).toContain(`${REC_CAPACITY_QUEUE_TIMEOUT_MIN}분 timeout`);
+  });
+});
+
+describe('getLoadAvgCells', () => {
+  it('returns 3 cells in 1분/5분/15분 order', () => {
+    const cells = getLoadAvgCells({ load1: 0.5, load5: 0.7, load15: 1.2 });
+    expect(cells).toHaveLength(3);
+    expect(cells.map((c) => c.label)).toEqual(['1분', '5분', '15분']);
+  });
+
+  it('maps load1/load5/load15 fields to corresponding cell values', () => {
+    const cells = getLoadAvgCells({ load1: 1.0, load5: 2.0, load15: 3.0 });
+    expect(cells).toEqual([
+      { label: '1분', val: 1.0 },
+      { label: '5분', val: 2.0 },
+      { label: '15분', val: 3.0 },
+    ]);
+  });
+
+  it('preserves null values (메트릭 누락 → formatLoadAvg에서 em-dash 처리)', () => {
+    const cells = getLoadAvgCells({ load1: null, load5: 0.5, load15: null });
+    expect(cells.map((c) => c.val)).toEqual([null, 0.5, null]);
   });
 });
