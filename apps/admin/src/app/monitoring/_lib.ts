@@ -177,3 +177,20 @@ export function formatHostPercent(pct: number | null, decimals?: number): string
   if (decimals !== undefined) return `${pct.toFixed(decimals)}%`;
   return `${pct}%`;
 }
+
+// HealthCard "detail" 라인 latency 표기 — postgres/redis check의 latencyMs를 "Nms"로 포맷.
+// 0ms도 표시(latencyMs ? ... 패턴은 0을 숨겨 응답이 빠른 경우 정보가 사라짐). null/undefined만 hide.
+// 음수는 무효한 측정값 → undefined. 비정수(소수점 latency)는 그대로 toString — 서버는 정수로 보냄.
+export function formatLatencyDetail(latencyMs?: number | null): string | undefined {
+  if (latencyMs === undefined || latencyMs === null) return undefined;
+  if (!Number.isFinite(latencyMs) || latencyMs < 0) return undefined;
+  return `${latencyMs}ms`;
+}
+
+// 진행 막대(클러스터 capacity, 녹화 capacity) width style 값 — "N%" 문자열, 100% cap.
+// 음수/NaN은 0% (CSS width 음수 방지). pct=100을 넘으면 100% (막대가 컨테이너를 벗어나지 않도록).
+// "N%" 문자열만 반환 — style={{width: capacityBarWidth(pct)}} 형태로 직접 사용.
+export function capacityBarWidth(pct: number | null | undefined): string {
+  if (pct === undefined || pct === null || !Number.isFinite(pct) || pct < 0) return '0%';
+  return `${Math.min(pct, 100)}%`;
+}

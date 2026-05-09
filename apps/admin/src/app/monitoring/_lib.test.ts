@@ -22,6 +22,8 @@ import {
   formatLastCheckedKR,
   formatRecCapacityRatio,
   formatHostPercent,
+  formatLatencyDetail,
+  capacityBarWidth,
 } from './_lib';
 
 describe('formatBytes', () => {
@@ -370,5 +372,56 @@ describe('formatHostPercent', () => {
   it('rounds 0.5 case (banker rounding via toFixed)', () => {
     // toFixed의 round-half behavior는 구현 의존이지만 정수 결과는 정수+%여야 함.
     expect(formatHostPercent(50.5, 0)).toMatch(/^5[01]%$/);
+  });
+});
+
+describe('formatLatencyDetail', () => {
+  it('returns "Nms" string for finite non-negative numbers', () => {
+    expect(formatLatencyDetail(15)).toBe('15ms');
+    expect(formatLatencyDetail(123)).toBe('123ms');
+  });
+
+  it('preserves 0ms (응답이 매우 빠른 경우 정보가 사라지지 않도록)', () => {
+    expect(formatLatencyDetail(0)).toBe('0ms');
+  });
+
+  it('returns undefined for null/undefined (HealthCard detail prop이 line을 숨기도록)', () => {
+    expect(formatLatencyDetail(undefined)).toBeUndefined();
+    expect(formatLatencyDetail(null)).toBeUndefined();
+  });
+
+  it('returns undefined for negative latency (무효한 측정값)', () => {
+    expect(formatLatencyDetail(-1)).toBeUndefined();
+  });
+
+  it('returns undefined for non-finite (NaN/Infinity)', () => {
+    expect(formatLatencyDetail(NaN)).toBeUndefined();
+    expect(formatLatencyDetail(Infinity)).toBeUndefined();
+  });
+});
+
+describe('capacityBarWidth', () => {
+  it('returns "N%" 문자열 within [0, 100]', () => {
+    expect(capacityBarWidth(0)).toBe('0%');
+    expect(capacityBarWidth(50)).toBe('50%');
+    expect(capacityBarWidth(100)).toBe('100%');
+  });
+
+  it('clamps values above 100 (막대가 컨테이너를 벗어나지 않도록)', () => {
+    expect(capacityBarWidth(150)).toBe('100%');
+    expect(capacityBarWidth(999)).toBe('100%');
+  });
+
+  it('returns "0%" for negative/null/undefined/non-finite (CSS width 음수 방지)', () => {
+    expect(capacityBarWidth(-5)).toBe('0%');
+    expect(capacityBarWidth(null)).toBe('0%');
+    expect(capacityBarWidth(undefined)).toBe('0%');
+    expect(capacityBarWidth(NaN)).toBe('0%');
+    expect(capacityBarWidth(Infinity)).toBe('0%');
+  });
+
+  it('preserves fractional values within range (0..100)', () => {
+    expect(capacityBarWidth(33.3)).toBe('33.3%');
+    expect(capacityBarWidth(99.99)).toBe('99.99%');
   });
 });

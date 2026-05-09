@@ -23,6 +23,8 @@ import {
   formatLastCheckedKR,
   formatRecCapacityRatio,
   formatHostPercent,
+  formatLatencyDetail,
+  capacityBarWidth,
 } from './_lib';
 
 interface CheckResult {
@@ -97,7 +99,7 @@ function CapacityBar({ current, max, pct }: { current: number; max: number; pct:
         <span className={`text-sm font-bold ${textColor}`}>{pct}%</span>
       </div>
       <div className="h-3 overflow-hidden rounded-full bg-zinc-800">
-        <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+        <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: capacityBarWidth(pct) }} />
       </div>
       <div className="mt-2 flex items-center justify-between text-xs text-zinc-500">
         <span>현재 {current}명</span>
@@ -252,7 +254,7 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
             </span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
-            <div className={`h-full rounded-full transition-all duration-500 ${recClasses.bg}`} style={{ width: `${Math.min(r.utilizationPct, 100)}%` }} />
+            <div className={`h-full rounded-full transition-all duration-500 ${recClasses.bg}`} style={{ width: capacityBarWidth(r.utilizationPct) }} />
           </div>
           <p className="mt-1 text-[11px] text-zinc-500">
             egress 호스트 {r.egressHostCount}대 × 8건 = capacity {r.capacity}건. 초과 시 큐 대기 후 5분 timeout → status=FAILED.
@@ -367,9 +369,9 @@ export default function MonitoringPage() {
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <HealthCard label="전체 상태" status={health.healthy ? 'healthy' : 'degraded'} icon={Server} />
               <HealthCard label="PostgreSQL" status={mapHealthStatus(health.checks.postgres)} icon={Database}
-                detail={health.checks.postgres?.latencyMs ? `${health.checks.postgres.latencyMs}ms` : undefined} />
+                detail={formatLatencyDetail(health.checks.postgres?.latencyMs)} />
               <HealthCard label="Redis" status={mapHealthStatus(health.checks.redis)} icon={Wifi}
-                detail={health.checks.redis?.latencyMs ? `${health.checks.redis.latencyMs}ms` : undefined} />
+                detail={formatLatencyDetail(health.checks.redis?.latencyMs)} />
               <HealthCard label="LiveKit 클러스터" status={mapHealthStatus(health.checks.livekit)} icon={Video} detail={livekitDetail} />
             </div>
 
