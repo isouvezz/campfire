@@ -10,23 +10,9 @@ import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
+import { formatFileSize, replaceEmojiShortcodes } from './_lib';
 
 const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
-
-/** 이모지 숏코드 맵 */
-const EMOJI_SHORTCODES: Record<string, string> = {
-  ':thumbsup:': '👍', ':thumbsdown:': '👎', ':heart:': '❤️', ':fire:': '🔥',
-  ':smile:': '😄', ':laugh:': '😂', ':cry:': '😢', ':angry:': '😡',
-  ':think:': '🤔', ':clap:': '👏', ':wave:': '👋', ':pray:': '🙏',
-  ':rocket:': '🚀', ':star:': '⭐', ':check:': '✅', ':x:': '❌',
-  ':warning:': '⚠️', ':bulb:': '💡', ':eyes:': '👀', ':100:': '💯',
-  ':ok:': '👌', ':party:': '🎉', ':muscle:': '💪', ':coffee:': '☕',
-  ':bug:': '🐛', ':sparkles:': '✨', ':boom:': '💥', ':question:': '❓',
-};
-
-function replaceEmojiShortcodes(text: string): string {
-  return text.replace(/:[\w]+:/g, (match) => EMOJI_SHORTCODES[match] ?? match);
-}
 
 /** TipTap 에디터 내용을 마크다운 문자열로 직렬화 */
 function editorToMarkdown(editor: Editor): string {
@@ -340,12 +326,6 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       xhr.onerror = () => reject(new Error('네트워크 오류'));
       xhr.send(formData);
     });
-  }
-
-  function formatFileSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes}B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
   }
 
   function processFiles(fileList: File[]) {

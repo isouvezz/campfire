@@ -1,10 +1,12 @@
 import type { MessageDto } from '@campfire/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  EMOJI_SHORTCODES,
   GROUP_WINDOW_MS,
   ROLE_BADGE_COLORS,
   ROLE_COLORS,
   formatDate,
+  formatFileSize,
   formatFullDateTime,
   formatRelativeTime,
   formatTime,
@@ -13,6 +15,7 @@ import {
   getRoleColorClass,
   isSameGroup,
   needsDateSeparator,
+  replaceEmojiShortcodes,
 } from './_lib';
 
 function buildMsg(overrides: Partial<MessageDto> = {}): MessageDto {
@@ -262,5 +265,99 @@ describe('needsDateSeparator', () => {
     const prev = buildMsg({ createdAt: new Date(2026, 4, 9, 1, 0).toISOString() });
     const curr = buildMsg({ createdAt: new Date(2026, 4, 9, 23, 30).toISOString() });
     expect(needsDateSeparator(prev, curr)).toBe(false);
+  });
+});
+
+describe('EMOJI_SHORTCODES', () => {
+  it('exposes the well-known thumbsup mapping', () => {
+    expect(EMOJI_SHORTCODES[':thumbsup:']).toBe('👍');
+  });
+
+  it('uses lowercase :colon-wrapped: keys', () => {
+    for (const key of Object.keys(EMOJI_SHORTCODES)) {
+      expect(key.startsWith(':')).toBe(true);
+      expect(key.endsWith(':')).toBe(true);
+      expect(key).toBe(key.toLowerCase());
+    }
+  });
+
+  it('maps every key to a non-empty string value', () => {
+    for (const value of Object.values(EMOJI_SHORTCODES)) {
+      expect(typeof value).toBe('string');
+      expect(value.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('replaceEmojiShortcodes', () => {
+  it('returns empty string for empty input', () => {
+    expect(replaceEmojiShortcodes('')).toBe('');
+  });
+
+  it('passes through text without any shortcode unchanged', () => {
+    expect(replaceEmojiShortcodes('hello world')).toBe('hello world');
+  });
+
+  it('replaces a single known shortcode', () => {
+    expect(replaceEmojiShortcodes(':thumbsup:')).toBe('👍');
+  });
+
+  it('replaces multiple distinct shortcodes within one string', () => {
+    expect(replaceEmojiShortcodes(':fire: :rocket:')).toBe('🔥 🚀');
+  });
+
+  it('replaces every occurrence of the same shortcode', () => {
+    expect(replaceEmojiShortcodes(':heart::heart:')).toBe('❤️❤️');
+  });
+
+  it('leaves unknown :word: shortcodes intact (preserves user typos / colon usage)', () => {
+    expect(replaceEmojiShortcodes(':notarealemoji:')).toBe(':notarealemoji:');
+  });
+
+  it('leaves shortcodes-with-spaces alone (regex requires :word:)', () => {
+    expect(replaceEmojiShortcodes(': thumbsup :')).toBe(': thumbsup :');
+  });
+
+  it('replaces shortcodes embedded in surrounding text', () => {
+    expect(replaceEmojiShortcodes('great work :clap: team')).toBe('great work 👏 team');
+  });
+
+  it('handles digit-suffixed keys like :100:', () => {
+    expect(replaceEmojiShortcodes('score :100:')).toBe('score 💯');
+  });
+});
+
+describe('formatFileSize', () => {
+  it('renders zero bytes as "0B"', () => {
+    expect(formatFileSize(0)).toBe('0B');
+  });
+
+  it('renders sub-KiB sizes in raw bytes with no decimal', () => {
+    expect(formatFileSize(1)).toBe('1B');
+    expect(formatFileSize(512)).toBe('512B');
+    expect(formatFileSize(1023)).toBe('1023B');
+  });
+
+  it('renders >=1KiB but <1MiB in KB rounded to integer', () => {
+    expect(formatFileSize(1024)).toBe('1KB');
+    expect(formatFileSize(1024 * 10)).toBe('10KB');
+    // 1500 / 1024 = 1.46... → rounded to "1KB"
+    expect(formatFileSize(1500)).toBe('1KB');
+  });
+
+  it('renders >=1MiB in MB with one decimal place', () => {
+    expect(formatFileSize(1024 * 1024)).toBe('1.0MB');
+    expect(formatFileSize(2.5 * 1024 * 1024)).toBe('2.5MB');
+    expect(formatFileSize(10 * 1024 * 1024)).toBe('10.0MB');
+  });
+
+  it('handles boundary at exactly 1024 bytes (lower bound of KB tier)', () => {
+    expect(formatFileSize(1023)).toBe('1023B');
+    expect(formatFileSize(1024)).toBe('1KB');
+  });
+
+  it('handles boundary at exactly 1MiB (lower bound of MB tier)', () => {
+    expect(formatFileSize(1024 * 1024 - 1)).toBe('1024KB');
+    expect(formatFileSize(1024 * 1024)).toBe('1.0MB');
   });
 });

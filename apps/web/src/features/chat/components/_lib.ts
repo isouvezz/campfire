@@ -1,8 +1,12 @@
-// Pure helpers extracted from MessageList.tsx so the time-format / role-color /
-// message-grouping logic can be unit-tested without rendering React.
+// Pure helpers for chat components — MessageList rendering (time/role/grouping)
+// + ChatInput input post-processing (emoji shortcodes, file-size labels).
 //
-// Why: 메시지 리스트는 race-prone optimistic 메시지가 섞이고 (`temp-` 접두 + 빈 userId)
-// "5분 그룹핑" 윈도우가 발신자 헤더 flicker 차단의 핵심이라 — 인라인이면 회귀가 잡히지 않는다.
+// Why MessageList helpers live here: 메시지 리스트는 race-prone optimistic 메시지가 섞이고
+// (`temp-` 접두 + 빈 userId) "5분 그룹핑" 윈도우가 발신자 헤더 flicker 차단의 핵심이라 —
+// 인라인이면 회귀가 잡히지 않는다.
+//
+// Why ChatInput helpers live here: 같은 디렉터리의 다른 컴포넌트가 사용할 수 있는
+// 순수 함수만 추출. UI/state 로직은 그대로 컴포넌트 안에 둔다.
 
 import type { ClassRole, MessageDto } from '@campfire/shared';
 
@@ -110,4 +114,45 @@ export function isSameGroup(
 export function needsDateSeparator(prev: MessageDto | undefined, curr: MessageDto): boolean {
   if (!prev) return true;
   return formatDate(prev.createdAt) !== formatDate(curr.createdAt);
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// ChatInput helpers
+// ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 텍스트 이모지 숏코드 매핑 — 전송 직전에 `replaceEmojiShortcodes`로 일괄 치환된다.
+ * 실제 emoji-mart picker는 native 이모지를 직접 삽입하므로 이 맵은 키보드 단독 사용자가
+ * `:thumbsup:` 같은 코드를 타이핑했을 때만 의미가 있다.
+ */
+export const EMOJI_SHORTCODES: Record<string, string> = {
+  ':thumbsup:': '👍', ':thumbsdown:': '👎', ':heart:': '❤️', ':fire:': '🔥',
+  ':smile:': '😄', ':laugh:': '😂', ':cry:': '😢', ':angry:': '😡',
+  ':think:': '🤔', ':clap:': '👏', ':wave:': '👋', ':pray:': '🙏',
+  ':rocket:': '🚀', ':star:': '⭐', ':check:': '✅', ':x:': '❌',
+  ':warning:': '⚠️', ':bulb:': '💡', ':eyes:': '👀', ':100:': '💯',
+  ':ok:': '👌', ':party:': '🎉', ':muscle:': '💪', ':coffee:': '☕',
+  ':bug:': '🐛', ':sparkles:': '✨', ':boom:': '💥', ':question:': '❓',
+};
+
+/**
+ * `:word:` 패턴을 EMOJI_SHORTCODES 맵으로 치환. 매칭 안 되는 토큰은 원문 유지(예: `:foo:` →
+ * `:foo:`) — 사용자가 일반 콜론을 텍스트로 쓸 때 손상되지 않게.
+ */
+export function replaceEmojiShortcodes(text: string): string {
+  return text.replace(/:[\w]+:/g, (match) => EMOJI_SHORTCODES[match] ?? match);
+}
+
+/**
+ * 첨부 파일 사이즈 라벨 — UI 표시용 짧은 형식.
+ * - `< 1KiB` → "{n}B"
+ * - `< 1MiB` → "{n}KB" (소수점 없음)
+ * - `>= 1MiB` → "{n.n}MB" (소수점 1자리)
+ *
+ * SI(1000) 아닌 IEC(1024) 단위. 라벨은 "KB/MB"로 표시하지만 계산은 1024 기준이다.
+ */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
