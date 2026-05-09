@@ -16,6 +16,7 @@ export default defineConfig({
         'src/features/video/components/_lib.ts',
         'src/features/video/hooks/_lib.ts',
         'src/features/voice/hooks/_lib.ts',
+        'src/features/voice/components/_lib.ts',
       ],
       reporter: ['json-summary'],
       reportsDirectory: '.coverage',
