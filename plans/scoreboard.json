@@ -2,7 +2,7 @@
   "domains": {
     "auth": {
       "currentScore": 97,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
@@ -43,7 +43,7 @@
     },
     "chat": {
       "currentScore": 97,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
@@ -84,7 +84,7 @@
     },
     "dm": {
       "currentScore": 97,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
@@ -125,7 +125,7 @@
     },
     "livekit": {
       "currentScore": 97,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
@@ -166,7 +166,7 @@
     },
     "admin-classes": {
       "currentScore": 92,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
@@ -207,7 +207,7 @@
     },
     "admin-users": {
       "currentScore": 94.6,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
@@ -456,7 +456,7 @@
     },
     "admin-monitoring": {
       "currentScore": 94,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
@@ -731,7 +731,7 @@
     },
     "broadcast": {
       "currentScore": 90.6,
-      "targetScore": 90,
+      "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
         "lintErrors": 0,
