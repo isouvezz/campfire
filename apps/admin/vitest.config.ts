@@ -17,6 +17,7 @@ export default defineConfig({
         'src/app/recordings/_lib.ts',
         'src/app/client-log/_lib.ts',
         'src/app/broadcast/_lib.ts',
+        'src/app/classes/_lib.ts',
       ],
       reporter: ['json-summary'],
       reportsDirectory: '.coverage',

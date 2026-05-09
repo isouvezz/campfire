@@ -165,7 +165,7 @@
       ]
     },
     "admin-classes": {
-      "currentScore": 92,
+      "currentScore": 93,
       "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
@@ -174,7 +174,7 @@
         "runtimeConsoleErrors": 1,
         "coveragePct": 100,
         "visualDiffPct": 0,
-        "subjectiveScore": 70
+        "subjectiveScore": 80
       },
       "history": [
         {
@@ -201,6 +201,32 @@
             "coveragePct": 100,
             "visualDiffPct": 0,
             "subjectiveScore": 70
+          }
+        },
+        {
+          "ts": "2026-05-09T11:42:30.937Z",
+          "score": 92,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 70
+          }
+        },
+        {
+          "ts": "2026-05-09T11:46:21.757Z",
+          "score": 93,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 80
           }
         }
       ]
