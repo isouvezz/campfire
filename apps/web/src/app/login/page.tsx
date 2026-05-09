@@ -6,6 +6,7 @@ import {
   BRANDING_HEADER_CLASSNAME,
   BRAND_TAGLINE_CLASSNAME,
   BRAND_TITLE_CLASSNAME,
+  CARD_OUTER_WRAPPER_CLASSNAME,
   ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
   FORM_CLASSNAME,
@@ -15,6 +16,7 @@ import {
   LOGIN_CARD_CLASSNAME,
   LOGIN_REDIRECT_PATH,
   LOGO_BADGE_CLASSNAME,
+  LOGO_EMOJI_CLASSNAME,
   NETWORK_ERROR,
   PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
@@ -65,11 +67,11 @@ export default function LoginPage() {
 
   return (
     <div className={PAGE_CONTAINER_CLASSNAME}>
-      <div className="w-full max-w-sm animate-fade-in">
+      <div className={CARD_OUTER_WRAPPER_CLASSNAME}>
         {/* 로고 + 브랜딩 */}
         <div className={BRANDING_HEADER_CLASSNAME}>
           <div className={LOGO_BADGE_CLASSNAME}>
-            <span className="text-3xl">🔥</span>
+            <span className={LOGO_EMOJI_CLASSNAME}>🔥</span>
           </div>
           <h1 className={BRAND_TITLE_CLASSNAME}>Campfire</h1>
           <p className={BRAND_TAGLINE_CLASSNAME}>멋쟁이사자처럼 교육 플랫폼</p>

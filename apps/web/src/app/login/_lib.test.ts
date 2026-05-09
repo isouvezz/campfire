@@ -3,6 +3,7 @@ import {
   BRANDING_HEADER_CLASSNAME,
   BRAND_TAGLINE_CLASSNAME,
   BRAND_TITLE_CLASSNAME,
+  CARD_OUTER_WRAPPER_CLASSNAME,
   EMPTY_INPUT_ERROR,
   ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
@@ -15,6 +16,7 @@ import {
   LOGIN_ERROR_ID,
   LOGIN_REDIRECT_PATH,
   LOGO_BADGE_CLASSNAME,
+  LOGO_EMOJI_CLASSNAME,
   PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getInputAriaProps,
@@ -406,5 +408,47 @@ describe('FORM_CLASSNAME', () => {
   it('locks vertical spacing between form children at space-y-4', () => {
     // input group/error/submit 사이 균일 간격 — 회귀로 좁아지면 답답하고 넓어지면 카드가 길어진다.
     expect(FORM_CLASSNAME).toMatch(/space-y-4/);
+  });
+});
+
+describe('CARD_OUTER_WRAPPER_CLASSNAME', () => {
+  it('is a non-empty string (centralized card outer wrapper style)', () => {
+    expect(typeof CARD_OUTER_WRAPPER_CLASSNAME).toBe('string');
+    expect(CARD_OUTER_WRAPPER_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses w-full so wrapper grows to fill its parent column', () => {
+    // 페이지 container가 px-4를 갖고 있으므로 wrapper는 그 안에서 가로폭을 다 써야 한다.
+    expect(CARD_OUTER_WRAPPER_CLASSNAME).toMatch(/\bw-full\b/);
+  });
+
+  it('caps width at max-w-sm so card never gets wider than ~24rem on desktop', () => {
+    // 데스크톱에서도 카드 폭이 무한정 넓어지지 않도록 max-w-sm contract를 잠근다.
+    expect(CARD_OUTER_WRAPPER_CLASSNAME).toMatch(/max-w-sm/);
+  });
+
+  it('applies fade-in animation on mount (animate-fade-in)', () => {
+    // 페이지 진입 시 부드럽게 등장하는 시각 contract — 회귀로 사라지면 거친 인상.
+    expect(CARD_OUTER_WRAPPER_CLASSNAME).toMatch(/animate-fade-in/);
+  });
+});
+
+describe('LOGO_EMOJI_CLASSNAME', () => {
+  it('is a non-empty string (centralized logo emoji style)', () => {
+    expect(typeof LOGO_EMOJI_CLASSNAME).toBe('string');
+    expect(LOGO_EMOJI_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses text-3xl typography — emoji fills the badge without overflow', () => {
+    // 16x16 박스(LOGO_BADGE) 안에 emoji가 균형 있게 보이려면 text-3xl이 contract.
+    expect(LOGO_EMOJI_CLASSNAME).toMatch(/text-3xl/);
+  });
+
+  it('does not contain layout/color tokens — emoji is purely typographic here', () => {
+    // emoji의 색은 글리프 자체가 결정 — text-color/bg/flex 등 다른 토큰이 들어가면
+    // 책임이 흐려지고 LOGO_BADGE_CLASSNAME과 역할이 겹친다.
+    expect(LOGO_EMOJI_CLASSNAME).not.toMatch(/\bbg-/);
+    expect(LOGO_EMOJI_CLASSNAME).not.toMatch(/\bflex\b/);
+    expect(LOGO_EMOJI_CLASSNAME).not.toMatch(/\btext-(white|zinc|red|orange)/);
   });
 });

@@ -4,6 +4,7 @@ import {
   BRANDING_HEADER_CLASSNAME,
   BRAND_TAGLINE_CLASSNAME,
   BRAND_TITLE_CLASSNAME,
+  CARD_OUTER_WRAPPER_CLASSNAME,
   EMPTY_INPUT_ERROR,
   ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
@@ -16,6 +17,7 @@ import {
   LOGIN_ERROR_ID,
   LOGIN_REDIRECT_PATH,
   LOGO_BADGE_CLASSNAME,
+  LOGO_EMOJI_CLASSNAME,
   PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getInputAriaProps,
@@ -450,5 +452,51 @@ describe('FORM_CLASSNAME', () => {
   it('shares exact bytes with web /login FORM_CLASSNAME (visual parity invariant)', () => {
     // admin과 web의 form 자식 간 간격이 동일해야 한다.
     expect(FORM_CLASSNAME).toBe('space-y-4');
+  });
+});
+
+describe('CARD_OUTER_WRAPPER_CLASSNAME', () => {
+  it('is a non-empty string (centralized card outer wrapper style)', () => {
+    expect(typeof CARD_OUTER_WRAPPER_CLASSNAME).toBe('string');
+    expect(CARD_OUTER_WRAPPER_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses w-full so wrapper grows to fill its parent column', () => {
+    expect(CARD_OUTER_WRAPPER_CLASSNAME).toMatch(/\bw-full\b/);
+  });
+
+  it('caps width at max-w-sm so card never gets wider than ~24rem on desktop', () => {
+    expect(CARD_OUTER_WRAPPER_CLASSNAME).toMatch(/max-w-sm/);
+  });
+
+  it('applies fade-in animation on mount (animate-fade-in)', () => {
+    expect(CARD_OUTER_WRAPPER_CLASSNAME).toMatch(/animate-fade-in/);
+  });
+
+  it('shares exact bytes with web /login CARD_OUTER_WRAPPER_CLASSNAME (visual parity invariant)', () => {
+    // admin과 web 카드의 outer wrapper가 동일 폭/애니메이션 contract를 가져야 한다.
+    expect(CARD_OUTER_WRAPPER_CLASSNAME).toBe('w-full max-w-sm animate-fade-in');
+  });
+});
+
+describe('LOGO_EMOJI_CLASSNAME', () => {
+  it('is a non-empty string (centralized logo emoji style)', () => {
+    expect(typeof LOGO_EMOJI_CLASSNAME).toBe('string');
+    expect(LOGO_EMOJI_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses text-3xl typography — emoji fills the badge without overflow', () => {
+    expect(LOGO_EMOJI_CLASSNAME).toMatch(/text-3xl/);
+  });
+
+  it('does not contain layout/color tokens — emoji is purely typographic here', () => {
+    expect(LOGO_EMOJI_CLASSNAME).not.toMatch(/\bbg-/);
+    expect(LOGO_EMOJI_CLASSNAME).not.toMatch(/\bflex\b/);
+    expect(LOGO_EMOJI_CLASSNAME).not.toMatch(/\btext-(white|zinc|red|orange)/);
+  });
+
+  it('shares exact bytes with web /login LOGO_EMOJI_CLASSNAME (visual parity invariant)', () => {
+    // web "🔥" / admin "🔧" emoji 둘 다 동일 typography로 잠금.
+    expect(LOGO_EMOJI_CLASSNAME).toBe('text-3xl');
   });
 });

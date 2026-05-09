@@ -1,7 +1,7 @@
 {
   "domains": {
     "auth": {
-      "currentScore": 99.9,
+      "currentScore": 100,
       "targetScore": 100,
       "metrics": {
         "typecheckErrors": 0,
@@ -10,35 +10,9 @@
         "runtimeConsoleErrors": 0,
         "coveragePct": 100,
         "visualDiffPct": 0,
-        "subjectiveScore": 99
+        "subjectiveScore": 100
       },
       "history": [
-        {
-          "ts": "2026-05-08T15:12:53.332Z",
-          "score": 82,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 0,
-            "coveragePct": 0,
-            "visualDiffPct": 0,
-            "subjectiveScore": 70
-          }
-        },
-        {
-          "ts": "2026-05-08T17:10:26.184Z",
-          "score": 97,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 0,
-            "coveragePct": 100,
-            "visualDiffPct": 0,
-            "subjectiveScore": 70
-          }
-        },
         {
           "ts": "2026-05-09T12:53:55.396Z",
           "score": 97,
@@ -258,6 +232,45 @@
             "coveragePct": 100,
             "visualDiffPct": 0,
             "subjectiveScore": 99
+          }
+        },
+        {
+          "ts": "2026-05-09T21:56:07.736Z",
+          "score": 99.9,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 99
+          }
+        },
+        {
+          "ts": "2026-05-09T21:59:17.048Z",
+          "score": 99.9,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 99
+          }
+        },
+        {
+          "ts": "2026-05-09T22:00:35.680Z",
+          "score": 100,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 100
           }
         }
       ]

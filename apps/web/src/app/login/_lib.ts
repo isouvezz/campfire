@@ -119,3 +119,14 @@ export const BRAND_TAGLINE_CLASSNAME = 'mt-1.5 text-sm text-zinc-500';
 // form className. 자식(input group/error/submit)들 사이 수직 간격을 균일하게 잠근다.
 // space-y-4가 contract — 더 빡빡해지면 폼이 답답하고 더 넓어지면 카드가 길어진다.
 export const FORM_CLASSNAME = 'space-y-4';
+
+// 카드 outer wrapper className. branding header + login card를 한 column으로 묶고
+// max-w-sm으로 폭을 잠궈 모바일/데스크탑 모두 카드 폭이 일정하게 보이게 한다.
+// animate-fade-in은 페이지 진입 시 부드럽게 등장하는 시각 contract — 회귀로 사라지면
+// 카드가 갑자기 튀어나와 사용자에게 거친 인상을 남긴다. web/admin 동일 invariant.
+export const CARD_OUTER_WRAPPER_CLASSNAME = 'w-full max-w-sm animate-fade-in';
+
+// 로고 뱃지 안의 emoji span className. text-3xl이 emoji 크기 contract —
+// 너무 작으면 brand 가독성 손실, 너무 크면 16x16 박스 밖으로 넘친다.
+// web "🔥" / admin "🔧" 둘 다 동일 typography 사용. 회귀 방지 위해 잠근다.
+export const LOGO_EMOJI_CLASSNAME = 'text-3xl';
