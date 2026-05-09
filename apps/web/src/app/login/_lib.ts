@@ -98,3 +98,24 @@ export const PAGE_CONTAINER_CLASSNAME =
 // 디자인 계약의 일부. backdrop-blur는 레이어 깊이를 만든다. 회귀 방지 위해 잠근다.
 export const LOGIN_CARD_CLASSNAME =
   'rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm';
+
+// 브랜딩 헤더(로고 + 제목 + 태그라인을 감싸는 영역) className. mb-8로 카드와 간격을 두고
+// text-center로 모든 자식을 가로 정렬한다. web/admin 로그인 페이지 모두 동일 invariant.
+export const BRANDING_HEADER_CLASSNAME = 'mb-8 text-center';
+
+// 로고 뱃지(emoji를 감싸는 gradient 박스) className. orange-500→700 그라데이션 + shadow가
+// 브랜드 시각 신호. 16x16 정사각형 + rounded-2xl이 형태 invariant. web/admin 동일.
+export const LOGO_BADGE_CLASSNAME =
+  'mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-700 shadow-lg shadow-orange-600/20';
+
+// 브랜드 제목(h1) className. 2xl + bold + tracking-tight가 시각 위계의 최상단.
+// web "Campfire" / admin "Campfire Admin" 둘 다 동일 typography 사용.
+export const BRAND_TITLE_CLASSNAME = 'text-2xl font-bold tracking-tight text-white';
+
+// 브랜드 태그라인(제목 아래 부제) className. 작은 회색 텍스트로 제목과 시각 대조를 만든다.
+// web "멋쟁이사자처럼 교육 플랫폼" / admin "관리자 전용 로그인" 둘 다 동일 typography.
+export const BRAND_TAGLINE_CLASSNAME = 'mt-1.5 text-sm text-zinc-500';
+
+// form className. 자식(input group/error/submit)들 사이 수직 간격을 균일하게 잠근다.
+// space-y-4가 contract — 더 빡빡해지면 폼이 답답하고 더 넓어지면 카드가 길어진다.
+export const FORM_CLASSNAME = 'space-y-4';

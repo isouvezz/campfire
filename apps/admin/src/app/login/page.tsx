@@ -2,13 +2,18 @@
 
 import { useState } from 'react';
 import {
+  BRANDING_HEADER_CLASSNAME,
+  BRAND_TAGLINE_CLASSNAME,
+  BRAND_TITLE_CLASSNAME,
   ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
+  FORM_CLASSNAME,
   INPUT_CLASSNAME,
   LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
   LOGIN_CARD_CLASSNAME,
   LOGIN_REDIRECT_PATH,
+  LOGO_BADGE_CLASSNAME,
   NETWORK_ERROR,
   PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
@@ -53,16 +58,16 @@ export default function AdminLoginPage() {
   return (
     <div className={PAGE_CONTAINER_CLASSNAME}>
       <div className="w-full max-w-sm animate-fade-in">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-700 shadow-lg shadow-orange-600/20">
+        <div className={BRANDING_HEADER_CLASSNAME}>
+          <div className={LOGO_BADGE_CLASSNAME}>
             <span className="text-3xl">🔧</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Campfire Admin</h1>
-          <p className="mt-1.5 text-sm text-zinc-500">관리자 전용 로그인</p>
+          <h1 className={BRAND_TITLE_CLASSNAME}>Campfire Admin</h1>
+          <p className={BRAND_TAGLINE_CLASSNAME}>관리자 전용 로그인</p>
         </div>
 
         <div className={LOGIN_CARD_CLASSNAME}>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className={FORM_CLASSNAME}>
             <div>
               <label htmlFor="email" className={LABEL_CLASSNAME}>이메일</label>
               <input

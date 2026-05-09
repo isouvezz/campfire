@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BRANDING_HEADER_CLASSNAME,
+  BRAND_TAGLINE_CLASSNAME,
+  BRAND_TITLE_CLASSNAME,
   EMPTY_INPUT_ERROR,
   ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
+  FORM_CLASSNAME,
   INPUT_CLASSNAME,
   INVALID_CREDENTIAL_ERROR,
   LABEL_CLASSNAME,
@@ -10,6 +14,7 @@ import {
   LOGIN_CARD_CLASSNAME,
   LOGIN_ERROR_ID,
   LOGIN_REDIRECT_PATH,
+  LOGO_BADGE_CLASSNAME,
   PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getInputAriaProps,
@@ -287,5 +292,119 @@ describe('LOGIN_CARD_CLASSNAME', () => {
     // border만 있으면 평면이고 shadow만 있으면 경계 모호. 둘 다 있어야 카드 lift 효과.
     expect(LOGIN_CARD_CLASSNAME).toMatch(/\bborder\b/);
     expect(LOGIN_CARD_CLASSNAME).toMatch(/shadow-/);
+  });
+});
+
+describe('BRANDING_HEADER_CLASSNAME', () => {
+  it('is a non-empty string (centralized branding-header style)', () => {
+    expect(typeof BRANDING_HEADER_CLASSNAME).toBe('string');
+    expect(BRANDING_HEADER_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('reserves bottom margin to separate brand block from card (mb-8)', () => {
+    // 카드와 브랜딩 사이 시각 호흡 — 회귀로 사라지면 두 영역이 붙어 위계가 무너진다.
+    expect(BRANDING_HEADER_CLASSNAME).toMatch(/\bmb-8\b/);
+  });
+
+  it('centers all child text horizontally (text-center)', () => {
+    // 로고/제목/태그라인이 모두 가운데 정렬되어야 브랜드 시각 정체성이 유지된다.
+    expect(BRANDING_HEADER_CLASSNAME).toMatch(/text-center/);
+  });
+});
+
+describe('LOGO_BADGE_CLASSNAME', () => {
+  it('is a non-empty string (centralized logo-badge style)', () => {
+    expect(typeof LOGO_BADGE_CLASSNAME).toBe('string');
+    expect(LOGO_BADGE_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('locks the orange brand gradient (from-orange-500 to-orange-700)', () => {
+    // 브랜드 컬러 — 회귀로 다른 색이 되면 시각 정체성 손실.
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/bg-gradient-to-br/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/from-orange-500/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/to-orange-700/);
+  });
+
+  it('is a 16x16 rounded square (h-16 w-16 rounded-2xl)', () => {
+    // 형태 contract — 다른 크기가 되면 카드 위 균형이 깨진다.
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/\bh-16\b/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/\bw-16\b/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/rounded-2xl/);
+  });
+
+  it('centers the emoji child via flex + items-center + justify-center', () => {
+    // 안의 emoji가 정중앙에 떠야 한다 — flex 정렬이 invariant.
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/\bflex\b/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/items-center/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/justify-center/);
+  });
+
+  it('carries glow shadow that matches the orange brand (shadow-orange-600)', () => {
+    // 단순 shadow가 아닌 brand-tinted glow — 카드 위에서 발광 효과를 만든다.
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/shadow-lg/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/shadow-orange-600/);
+  });
+
+  it('is horizontally centered within its parent (mx-auto)', () => {
+    // 부모 div text-center로는 inline 요소만 중앙 — 박스 자체는 mx-auto가 필요.
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/mx-auto/);
+  });
+});
+
+describe('BRAND_TITLE_CLASSNAME', () => {
+  it('is a non-empty string (centralized brand-title style)', () => {
+    expect(typeof BRAND_TITLE_CLASSNAME).toBe('string');
+    expect(BRAND_TITLE_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses 2xl bold typography — top of visual hierarchy', () => {
+    // h1이 페이지 시각 위계의 최상단이어야 한다는 invariant.
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/text-2xl/);
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/font-bold/);
+  });
+
+  it('uses tight tracking so display-size text reads compact', () => {
+    // tracking-tight는 큰 글자에서 자간을 줄여 brand wordmark 느낌을 만든다.
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/tracking-tight/);
+  });
+
+  it('locks white foreground for max contrast on dark page bg', () => {
+    // 다크 surface에서 가독성 최상단 — 회귀로 회색이 되면 contrast가 떨어진다.
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/text-white/);
+  });
+});
+
+describe('BRAND_TAGLINE_CLASSNAME', () => {
+  it('is a non-empty string (centralized brand-tagline style)', () => {
+    expect(typeof BRAND_TAGLINE_CLASSNAME).toBe('string');
+    expect(BRAND_TAGLINE_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses small typography (text-sm) — secondary level under h1', () => {
+    // 제목과 시각 대조 — 같은 크기면 위계가 무너진다.
+    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/text-sm/);
+  });
+
+  it('reserves small top margin so it sits just under h1 (mt-1.5)', () => {
+    // 제목과 태그라인 간격 — 너무 멀면 별개로 보이고 너무 가까우면 붙는다.
+    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/mt-1\.5/);
+  });
+
+  it('uses muted zinc-500 — subordinate to brand title', () => {
+    // 흰색 제목과 대조해 시각 위계를 만드는 회색 — 회귀로 흰색이 되면 위계 무너진다.
+    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/text-zinc-500/);
+    expect(BRAND_TAGLINE_CLASSNAME).not.toMatch(/text-white/);
+  });
+});
+
+describe('FORM_CLASSNAME', () => {
+  it('is a non-empty string (centralized form layout)', () => {
+    expect(typeof FORM_CLASSNAME).toBe('string');
+    expect(FORM_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('locks vertical spacing between form children at space-y-4', () => {
+    // input group/error/submit 사이 균일 간격 — 회귀로 좁아지면 답답하고 넓어지면 카드가 길어진다.
+    expect(FORM_CLASSNAME).toMatch(/space-y-4/);
   });
 });

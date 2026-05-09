@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_ONLY_ERROR,
+  BRANDING_HEADER_CLASSNAME,
+  BRAND_TAGLINE_CLASSNAME,
+  BRAND_TITLE_CLASSNAME,
   EMPTY_INPUT_ERROR,
   ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
+  FORM_CLASSNAME,
   INPUT_CLASSNAME,
   INVALID_CREDENTIAL_ERROR,
   LABEL_CLASSNAME,
@@ -11,6 +15,7 @@ import {
   LOGIN_CARD_CLASSNAME,
   LOGIN_ERROR_ID,
   LOGIN_REDIRECT_PATH,
+  LOGO_BADGE_CLASSNAME,
   PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getInputAriaProps,
@@ -320,5 +325,130 @@ describe('LOGIN_CARD_CLASSNAME', () => {
     expect(LOGIN_CARD_CLASSNAME).toBe(
       'rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm',
     );
+  });
+});
+
+describe('BRANDING_HEADER_CLASSNAME', () => {
+  it('is a non-empty string (centralized branding-header style)', () => {
+    expect(typeof BRANDING_HEADER_CLASSNAME).toBe('string');
+    expect(BRANDING_HEADER_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('reserves bottom margin to separate brand block from card (mb-8)', () => {
+    expect(BRANDING_HEADER_CLASSNAME).toMatch(/\bmb-8\b/);
+  });
+
+  it('centers all child text horizontally (text-center)', () => {
+    expect(BRANDING_HEADER_CLASSNAME).toMatch(/text-center/);
+  });
+
+  it('shares exact bytes with web /login BRANDING_HEADER_CLASSNAME (visual parity invariant)', () => {
+    // admin과 web 로그인 브랜딩 헤더가 동일 layout이어야 한다.
+    expect(BRANDING_HEADER_CLASSNAME).toBe('mb-8 text-center');
+  });
+});
+
+describe('LOGO_BADGE_CLASSNAME', () => {
+  it('is a non-empty string (centralized logo-badge style)', () => {
+    expect(typeof LOGO_BADGE_CLASSNAME).toBe('string');
+    expect(LOGO_BADGE_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('locks the orange brand gradient (from-orange-500 to-orange-700)', () => {
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/bg-gradient-to-br/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/from-orange-500/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/to-orange-700/);
+  });
+
+  it('is a 16x16 rounded square (h-16 w-16 rounded-2xl)', () => {
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/\bh-16\b/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/\bw-16\b/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/rounded-2xl/);
+  });
+
+  it('centers the emoji child via flex + items-center + justify-center', () => {
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/\bflex\b/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/items-center/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/justify-center/);
+  });
+
+  it('carries glow shadow that matches the orange brand (shadow-orange-600)', () => {
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/shadow-lg/);
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/shadow-orange-600/);
+  });
+
+  it('is horizontally centered within its parent (mx-auto)', () => {
+    expect(LOGO_BADGE_CLASSNAME).toMatch(/mx-auto/);
+  });
+
+  it('shares exact bytes with web /login LOGO_BADGE_CLASSNAME (visual parity invariant)', () => {
+    // admin emoji는 🔧, web은 🔥로 다르지만 감싸는 뱃지는 동일 시각 surface여야 한다.
+    expect(LOGO_BADGE_CLASSNAME).toBe(
+      'mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-700 shadow-lg shadow-orange-600/20',
+    );
+  });
+});
+
+describe('BRAND_TITLE_CLASSNAME', () => {
+  it('is a non-empty string (centralized brand-title style)', () => {
+    expect(typeof BRAND_TITLE_CLASSNAME).toBe('string');
+    expect(BRAND_TITLE_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses 2xl bold typography — top of visual hierarchy', () => {
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/text-2xl/);
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/font-bold/);
+  });
+
+  it('uses tight tracking so display-size text reads compact', () => {
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/tracking-tight/);
+  });
+
+  it('locks white foreground for max contrast on dark page bg', () => {
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/text-white/);
+  });
+
+  it('shares exact bytes with web /login BRAND_TITLE_CLASSNAME (visual parity invariant)', () => {
+    expect(BRAND_TITLE_CLASSNAME).toBe('text-2xl font-bold tracking-tight text-white');
+  });
+});
+
+describe('BRAND_TAGLINE_CLASSNAME', () => {
+  it('is a non-empty string (centralized brand-tagline style)', () => {
+    expect(typeof BRAND_TAGLINE_CLASSNAME).toBe('string');
+    expect(BRAND_TAGLINE_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('uses small typography (text-sm) — secondary level under h1', () => {
+    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/text-sm/);
+  });
+
+  it('reserves small top margin so it sits just under h1 (mt-1.5)', () => {
+    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/mt-1\.5/);
+  });
+
+  it('uses muted zinc-500 — subordinate to brand title', () => {
+    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/text-zinc-500/);
+    expect(BRAND_TAGLINE_CLASSNAME).not.toMatch(/text-white/);
+  });
+
+  it('shares exact bytes with web /login BRAND_TAGLINE_CLASSNAME (visual parity invariant)', () => {
+    expect(BRAND_TAGLINE_CLASSNAME).toBe('mt-1.5 text-sm text-zinc-500');
+  });
+});
+
+describe('FORM_CLASSNAME', () => {
+  it('is a non-empty string (centralized form layout)', () => {
+    expect(typeof FORM_CLASSNAME).toBe('string');
+    expect(FORM_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('locks vertical spacing between form children at space-y-4', () => {
+    expect(FORM_CLASSNAME).toMatch(/space-y-4/);
+  });
+
+  it('shares exact bytes with web /login FORM_CLASSNAME (visual parity invariant)', () => {
+    // admin과 web의 form 자식 간 간격이 동일해야 한다.
+    expect(FORM_CLASSNAME).toBe('space-y-4');
   });
 });
