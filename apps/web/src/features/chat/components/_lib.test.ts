@@ -3,8 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   EMOJI_SHORTCODES,
   GROUP_WINDOW_MS,
+  LOAD_MORE_TOP_THRESHOLD_PX,
+  MESSAGE_LINK_PARAM,
+  NEAR_BOTTOM_THRESHOLD_PX,
   ROLE_BADGE_COLORS,
   ROLE_COLORS,
+  SCROLL_BUTTON_THRESHOLD_PX,
+  buildMessageLink,
+  findLastOwnEditableMessage,
   formatDate,
   formatFileSize,
   formatFullDateTime,
@@ -13,9 +19,12 @@ import {
   formatTimeShort,
   getRoleBadgeClass,
   getRoleColorClass,
+  isNearBottom,
   isSameGroup,
   needsDateSeparator,
   replaceEmojiShortcodes,
+  shouldShowScrollButton,
+  shouldTriggerLoadMore,
 } from './_lib';
 
 function buildMsg(overrides: Partial<MessageDto> = {}): MessageDto {
@@ -359,5 +368,148 @@ describe('formatFileSize', () => {
   it('handles boundary at exactly 1MiB (lower bound of MB tier)', () => {
     expect(formatFileSize(1024 * 1024 - 1)).toBe('1024KB');
     expect(formatFileSize(1024 * 1024)).toBe('1.0MB');
+  });
+});
+
+describe('MESSAGE_LINK_PARAM', () => {
+  it('is the canonical "msg" query key (matches notification deep-link / link-copy callers)', () => {
+    expect(MESSAGE_LINK_PARAM).toBe('msg');
+  });
+});
+
+describe('buildMessageLink', () => {
+  it('composes origin + pathname + ?msg=<id>', () => {
+    expect(buildMessageLink('https://app.example.com', '/channels/c1/ch2', 'msg-7')).toBe(
+      'https://app.example.com/channels/c1/ch2?msg=msg-7',
+    );
+  });
+
+  it('uses MESSAGE_LINK_PARAM as the query key (no drift between callers)', () => {
+    const link = buildMessageLink('https://x', '/p', 'abc');
+    expect(link).toContain(`?${MESSAGE_LINK_PARAM}=abc`);
+  });
+
+  it('preserves a path with no leading channel segments', () => {
+    expect(buildMessageLink('https://x', '/', 'm1')).toBe('https://x/?msg=m1');
+  });
+
+  it('preserves opaque temp- ids without escaping', () => {
+    // 옵티미스틱 메시지 링크는 호출 측에서 isOptimisticMessageId 가드로 차단되지만,
+    // 함수 자체는 어떤 id든 그대로 합성한다 — encodeURIComponent를 끼우면 매칭이 깨진다.
+    expect(buildMessageLink('https://x', '/p', 'temp-1234')).toBe('https://x/p?msg=temp-1234');
+  });
+});
+
+describe('isNearBottom', () => {
+  it('returns true when distance is strictly less than the threshold (default 100)', () => {
+    expect(isNearBottom(0)).toBe(true);
+    expect(isNearBottom(99)).toBe(true);
+  });
+
+  it('returns false at exactly the threshold (strict <)', () => {
+    expect(isNearBottom(NEAR_BOTTOM_THRESHOLD_PX)).toBe(false);
+  });
+
+  it('returns false beyond the threshold', () => {
+    expect(isNearBottom(NEAR_BOTTOM_THRESHOLD_PX + 1)).toBe(false);
+    expect(isNearBottom(500)).toBe(false);
+  });
+
+  it('respects custom threshold override', () => {
+    expect(isNearBottom(50, 100)).toBe(true);
+    expect(isNearBottom(150, 100)).toBe(false);
+    // 임계가 줄면 같은 거리에서 false로 바뀐다.
+    expect(isNearBottom(75, 50)).toBe(false);
+  });
+
+  it('exposes default threshold as constant for hysteresis docs', () => {
+    expect(NEAR_BOTTOM_THRESHOLD_PX).toBe(100);
+  });
+});
+
+describe('shouldShowScrollButton', () => {
+  it('returns false at or below the threshold (default 300)', () => {
+    expect(shouldShowScrollButton(0)).toBe(false);
+    expect(shouldShowScrollButton(SCROLL_BUTTON_THRESHOLD_PX)).toBe(false);
+  });
+
+  it('returns true beyond the threshold (strict >)', () => {
+    expect(shouldShowScrollButton(SCROLL_BUTTON_THRESHOLD_PX + 1)).toBe(true);
+    expect(shouldShowScrollButton(1_000)).toBe(true);
+  });
+
+  it('respects custom threshold override', () => {
+    expect(shouldShowScrollButton(150, 100)).toBe(true);
+    expect(shouldShowScrollButton(50, 100)).toBe(false);
+  });
+
+  it('keeps a hysteresis gap with NEAR_BOTTOM_THRESHOLD_PX (button shown threshold > near-bottom threshold)', () => {
+    // 두 임계가 같으면 사용자가 100px 근처에서 작은 스크롤만 해도 버튼이 깜박인다.
+    expect(SCROLL_BUTTON_THRESHOLD_PX).toBeGreaterThan(NEAR_BOTTOM_THRESHOLD_PX);
+  });
+});
+
+describe('shouldTriggerLoadMore', () => {
+  it('returns true when scrollTop is strictly less than the threshold (default 50)', () => {
+    expect(shouldTriggerLoadMore(0)).toBe(true);
+    expect(shouldTriggerLoadMore(49)).toBe(true);
+  });
+
+  it('returns false at exactly the threshold (strict <)', () => {
+    expect(shouldTriggerLoadMore(LOAD_MORE_TOP_THRESHOLD_PX)).toBe(false);
+  });
+
+  it('returns false beyond the threshold', () => {
+    expect(shouldTriggerLoadMore(200)).toBe(false);
+  });
+
+  it('respects custom threshold override', () => {
+    expect(shouldTriggerLoadMore(30, 100)).toBe(true);
+    expect(shouldTriggerLoadMore(150, 100)).toBe(false);
+  });
+});
+
+describe('findLastOwnEditableMessage', () => {
+  // messages는 최신순 정렬 (messages[0]이 가장 최근)
+  const own = (id: string, extras: Partial<MessageDto> = {}) =>
+    buildMsg({ id, userId: 'me', ...extras });
+  const other = (id: string) => buildMsg({ id, userId: 'other' });
+
+  it('returns undefined for empty message list', () => {
+    expect(findLastOwnEditableMessage([], 'me')).toBeUndefined();
+  });
+
+  it('returns undefined when currentUserId is empty (no signed-in user)', () => {
+    expect(findLastOwnEditableMessage([own('m1')], '')).toBeUndefined();
+  });
+
+  it('returns undefined when no message belongs to current user', () => {
+    expect(findLastOwnEditableMessage([other('m1'), other('m2')], 'me')).toBeUndefined();
+  });
+
+  it('returns the latest stable own message (messages[0]에서 검색 시작)', () => {
+    const msgs = [own('m3'), other('o1'), own('m2'), own('m1')];
+    expect(findLastOwnEditableMessage(msgs, 'me')?.id).toBe('m3');
+  });
+
+  it('skips optimistic temp- own messages (편집은 ack 후에만)', () => {
+    const msgs = [own('temp-1'), own('m1')];
+    expect(findLastOwnEditableMessage(msgs, 'me')?.id).toBe('m1');
+  });
+
+  it('skips failed- own messages (재시도/삭제만 가능, 편집 불가)', () => {
+    const msgs = [own('failed-temp-1'), own('m1')];
+    expect(findLastOwnEditableMessage(msgs, 'me')?.id).toBe('m1');
+  });
+
+  it('skips both temp- and failed- entries before another user’s message', () => {
+    // temp/failed 가 messages[0..1]을 채우고 있어도 유저의 가장 최근 stable 메시지를 찾아야 함.
+    const msgs = [own('temp-9'), own('failed-temp-8'), other('o1'), own('m7')];
+    expect(findLastOwnEditableMessage(msgs, 'me')?.id).toBe('m7');
+  });
+
+  it('returns undefined when only optimistic/failed own messages exist', () => {
+    const msgs = [own('temp-1'), own('failed-temp-2')];
+    expect(findLastOwnEditableMessage(msgs, 'me')).toBeUndefined();
   });
 });

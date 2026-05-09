@@ -10,6 +10,8 @@ import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
 import {
+  buildMessageLink,
+  findLastOwnEditableMessage,
   formatDate,
   formatFullDateTime,
   formatRelativeTime,
@@ -17,13 +19,15 @@ import {
   formatTimeShort,
   getRoleBadgeClass,
   getRoleColorClass,
+  isNearBottom,
   isSameGroup,
   needsDateSeparator,
+  shouldShowScrollButton,
+  shouldTriggerLoadMore,
 } from './_lib';
 import {
   isFailedMessageId,
   isOptimisticMessageId,
-  isStableMessageId,
 } from '../hooks/_lib';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
@@ -182,7 +186,7 @@ const MessageItem = memo(function MessageItem({
             </button>
             <button
               onClick={() => {
-                const link = `${window.location.origin}${window.location.pathname}?msg=${msg.id}`;
+                const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
                 navigator.clipboard.writeText(link);
                 toast('메시지 링크 복사됨', 'success');
               }}
@@ -240,7 +244,7 @@ const MessageItem = memo(function MessageItem({
                 <Copy size={14} /> 텍스트 복사
               </button>
               <button onClick={() => {
-                const link = `${window.location.origin}${window.location.pathname}?msg=${msg.id}`;
+                const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
                 navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
               }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
                 <Link2 size={14} /> 링크 복사
@@ -374,8 +378,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // ↑키로 마지막 내 메시지 수정 요청 수신
   useEffect(() => {
     function handleEditLast() {
-      // 최신순(messages[0])에서 내 메시지 중 가장 최근 것 찾기
-      const lastOwn = messages.find((m) => m.userId === currentUserId && isStableMessageId(m.id));
+      const lastOwn = findLastOwnEditableMessage(messages, currentUserId);
       if (lastOwn) {
         setEditRequestId(lastOwn.id);
         // 해당 메시지로 스크롤
@@ -512,11 +515,11 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     if (!scrollRef.current) return;
     const el = scrollRef.current;
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    isNearBottomRef.current = distFromBottom < 100;
-    setShowScrollBtn(distFromBottom > 300);
+    isNearBottomRef.current = isNearBottom(distFromBottom);
+    setShowScrollBtn(shouldShowScrollButton(distFromBottom));
 
     // 상단 도달 시 이전 메시지 로드
-    if (el.scrollTop < 50 && hasMore && onLoadMore && !isLoadingMoreRef.current) {
+    if (shouldTriggerLoadMore(el.scrollTop) && hasMore && onLoadMore && !isLoadingMoreRef.current) {
       isLoadingMoreRef.current = true;
       prevScrollHeightRef.current = el.scrollHeight;
       onLoadMore();

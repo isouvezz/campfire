@@ -1,5 +1,6 @@
-// Pure helpers for chat components — MessageList rendering (time/role/grouping)
-// + ChatInput input post-processing (emoji shortcodes, file-size labels).
+// Pure helpers for chat components — MessageList rendering (time/role/grouping
+// + scroll thresholds + 메시지 permalink + edit-last lookup) + ChatInput input
+// post-processing (emoji shortcodes, file-size labels).
 //
 // Why MessageList helpers live here: 메시지 리스트는 race-prone optimistic 메시지가 섞이고
 // (`temp-` 접두 + 빈 userId) "5분 그룹핑" 윈도우가 발신자 헤더 flicker 차단의 핵심이라 —
@@ -9,6 +10,7 @@
 // 순수 함수만 추출. UI/state 로직은 그대로 컴포넌트 안에 둔다.
 
 import type { ClassRole, MessageDto } from '@campfire/shared';
+import { isStableMessageId } from '../hooks/_lib';
 
 /** 메시지 그룹핑 최대 시간차 (5분). 같은 발신자 + 5분 이내면 헤더 1번만 표시. */
 export const GROUP_WINDOW_MS = 5 * 60 * 1000;
@@ -155,4 +157,77 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes}B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// MessageList scroll/permalink helpers
+// ──────────────────────────────────────────────────────────────────────────────
+
+/** 메시지 permalink 쿼리 키 — `?msg=<id>` 형태. 알림 클릭/링크 복사가 같은 키 사용. */
+export const MESSAGE_LINK_PARAM = 'msg';
+
+/**
+ * 하단 근처 자동 스크롤 임계 (px). 100px 이내면 새 메시지 도착 시 자동으로 따라 내려간다.
+ * 이보다 멀면 사용자가 위로 스크롤한 상태로 보고 "N개의 새 메시지" 카운터만 갱신.
+ */
+export const NEAR_BOTTOM_THRESHOLD_PX = 100;
+
+/**
+ * "최하단으로" 버튼 노출 임계 (px). 300px 이상 떨어지면 버튼 표시.
+ * NEAR_BOTTOM(100)보다 큰 hysteresis 영역을 둬서 버튼이 깜박이지 않게 한다.
+ */
+export const SCROLL_BUTTON_THRESHOLD_PX = 300;
+
+/**
+ * 무한 스크롤 (위로) trigger 임계 (px). scrollTop이 50px 이내면 이전 메시지 페이지 로드.
+ * 너무 작으면 사용자가 살짝만 올려도 트리거되어 멈칫함, 너무 크면 사용자가 위로 도달 전에 페이지가 끝남.
+ */
+export const LOAD_MORE_TOP_THRESHOLD_PX = 50;
+
+/**
+ * 메시지 영구 링크 — `${origin}${pathname}?msg=${id}`. 호출 측은 window.location의 origin/
+ * pathname을 그대로 넘기면 된다 (서버 측에서도 string 합성만으로 사용 가능하게 해 SSR-safe).
+ */
+export function buildMessageLink(origin: string, pathname: string, msgId: string): string {
+  return `${origin}${pathname}?${MESSAGE_LINK_PARAM}=${msgId}`;
+}
+
+/** 하단 근처 여부 — 새 메시지 자동 스크롤 결정에 사용. */
+export function isNearBottom(
+  distFromBottom: number,
+  threshold: number = NEAR_BOTTOM_THRESHOLD_PX,
+): boolean {
+  return distFromBottom < threshold;
+}
+
+/** "최하단으로" 버튼 표시 여부 — 임계보다 멀면 true. */
+export function shouldShowScrollButton(
+  distFromBottom: number,
+  threshold: number = SCROLL_BUTTON_THRESHOLD_PX,
+): boolean {
+  return distFromBottom > threshold;
+}
+
+/** 위쪽 끝 근처에서 추가 페이지 로드 트리거 여부. */
+export function shouldTriggerLoadMore(
+  scrollTop: number,
+  threshold: number = LOAD_MORE_TOP_THRESHOLD_PX,
+): boolean {
+  return scrollTop < threshold;
+}
+
+/**
+ * ↑키로 마지막으로 보낸 내 메시지 수정 — messages는 최신순(messages[0]이 가장 최근).
+ * 옵티미스틱(temp-)/실패(failed-) 메시지는 제외 — 서버 ack 끝난 안정 id만 수정 가능.
+ *
+ * @param messages 최신순 정렬된 메시지 배열 (useMessages.messages)
+ * @param currentUserId 현재 로그인 사용자 id — 본인 메시지만 매칭
+ * @returns 가장 최근 stable own 메시지 또는 undefined
+ */
+export function findLastOwnEditableMessage(
+  messages: readonly MessageDto[],
+  currentUserId: string,
+): MessageDto | undefined {
+  if (!currentUserId) return undefined;
+  return messages.find((m) => m.userId === currentUserId && isStableMessageId(m.id));
 }
