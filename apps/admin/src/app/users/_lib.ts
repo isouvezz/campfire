@@ -137,6 +137,20 @@ export function formatCreatedAtKR(iso: string): string {
   return new Date(iso).toLocaleDateString('ko-KR');
 }
 
+// API 에러 메시지 추출 — `{error:{message:string}}` 형태(서버 표준 응답)면 그 message를 우선 사용.
+// 누락/타입 mismatch/빈 문자열 시 fallback으로 떨어져 운영자에게 toast가 빈 메시지로 뜨지 않게 한다.
+// unknown 입력으로 받아 호출 측의 `as` 캐스팅을 제거한다.
+export function extractErrorMessage(json: unknown, fallback: string): string {
+  if (json && typeof json === 'object' && 'error' in json) {
+    const err = (json as { error?: unknown }).error;
+    if (err && typeof err === 'object' && 'message' in err) {
+      const msg = (err as { message?: unknown }).message;
+      if (typeof msg === 'string' && msg.length > 0) return msg;
+    }
+  }
+  return fallback;
+}
+
 // 한글 컬럼 헤더 CSV row 한 건. classes는 ;-구분(formatClassesCSV)으로 cell 내부 ,와 충돌하지 않게,
 // enrollmentCount는 null 안전(?? 0) String 변환으로 빈 cell이 0으로 표시되도록 한다.
 // Record<string, string>로 두어 downloadCSV(Record<string, unknown>[])와 구조적 호환을 보장.

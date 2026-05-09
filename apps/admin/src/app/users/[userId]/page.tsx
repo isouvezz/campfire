@@ -16,6 +16,7 @@ import {
   formatTotalMinutes,
   type EnrollmentEntry,
 } from './_lib';
+import { extractErrorMessage } from '../_lib';
 
 interface UserDetail {
   id: string;
@@ -109,9 +110,8 @@ export default function UserDetailPage() {
         toast('저장되었습니다', 'success');
         await loadUser();
       } else {
-        const json = await res.json().catch(() => ({} as Record<string, unknown>));
-        const msg = (json as { error?: { message?: string } }).error?.message ?? '저장 실패';
-        toast(msg, 'error');
+        const json = await res.json().catch(() => null);
+        toast(extractErrorMessage(json, '저장 실패'), 'error');
       }
     } catch { toast('저장 실패', 'error'); }
     setSaving(false);

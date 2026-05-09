@@ -16,6 +16,7 @@ import {
   buildExportFilename,
   buildExportRow,
   buildUsersQuery,
+  extractErrorMessage,
   formatClassesText,
   formatCreatedAtKR,
   getRoleBadgeClass,
@@ -95,8 +96,8 @@ export default function UsersPage() {
         toast('사용자가 생성되었습니다', 'success');
         await loadUsers();
       } else {
-        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '생성 실패', 'error');
+        const err = await res.json().catch(() => null);
+        toast(extractErrorMessage(err, '생성 실패'), 'error');
       }
     } catch (err) { console.warn('[users] create 실패', err); toast('네트워크 오류', 'error'); }
     setCreating(false);
@@ -108,8 +109,8 @@ export default function UsersPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
       if (res.ok) toast('사용자가 삭제되었습니다', 'success');
       else {
-        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '삭제 실패', 'error');
+        const err = await res.json().catch(() => null);
+        toast(extractErrorMessage(err, '삭제 실패'), 'error');
       }
     } catch { toast('네트워크 오류', 'error'); }
     setDeleteTarget(null);
@@ -126,8 +127,8 @@ export default function UsersPage() {
       });
       if (res.ok) toast(deactivateTarget.isActive ? '비활성화되었습니다' : '활성화되었습니다', 'success');
       else {
-        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '처리 실패', 'error');
+        const err = await res.json().catch(() => null);
+        toast(extractErrorMessage(err, '처리 실패'), 'error');
       }
     } catch { toast('네트워크 오류', 'error'); }
     setDeactivateTarget(null);
@@ -157,7 +158,7 @@ export default function UsersPage() {
       await loadUsers();
       return { success: json.data?.created ?? 0, failed: json.data?.failed ?? 0, errors: json.data?.errors };
     }
-    return { success: 0, failed: rows.length, errors: [json.error?.message ?? '요청 실패'] };
+    return { success: 0, failed: rows.length, errors: [extractErrorMessage(json, '요청 실패')] };
   };
 
   const handleExportCSV = () => {

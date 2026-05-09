@@ -11,6 +11,7 @@ import {
   getRoleBadgeClass,
   buildBulkImportPayload,
   buildExportRow,
+  extractErrorMessage,
   formatCreatedAtKR,
   BULK_IMPORT_DEFAULT_PASSWORD,
   BULK_IMPORT_DEFAULT_ROLE,
@@ -327,5 +328,49 @@ describe('buildExportRow', () => {
 
   it('생성일 column uses formatCreatedAtKR (locale year present)', () => {
     expect(buildExportRow(baseUser)['생성일']).toMatch(/2026/);
+  });
+});
+
+describe('extractErrorMessage', () => {
+  it('returns server error.message when present and non-empty', () => {
+    expect(extractErrorMessage({ error: { message: '권한 없음' } }, '실패')).toBe('권한 없음');
+  });
+
+  it('falls back when input is null (네트워크 실패 시 res.json().catch(() => null))', () => {
+    expect(extractErrorMessage(null, '저장 실패')).toBe('저장 실패');
+  });
+
+  it('falls back when input is undefined', () => {
+    expect(extractErrorMessage(undefined, '삭제 실패')).toBe('삭제 실패');
+  });
+
+  it('falls back when input has no error key (e.g. raw success body)', () => {
+    expect(extractErrorMessage({ data: { id: 'x' } }, '처리 실패')).toBe('처리 실패');
+  });
+
+  it('falls back when error is not an object (e.g. string)', () => {
+    expect(extractErrorMessage({ error: 'oops' }, '실패')).toBe('실패');
+  });
+
+  it('falls back when error.message is missing', () => {
+    expect(extractErrorMessage({ error: { code: 'X' } }, '실패')).toBe('실패');
+  });
+
+  it('falls back when error.message is empty string (toast가 빈 문자열로 뜨지 않게)', () => {
+    expect(extractErrorMessage({ error: { message: '' } }, '실패')).toBe('실패');
+  });
+
+  it('falls back when error.message is non-string (number, object)', () => {
+    expect(extractErrorMessage({ error: { message: 500 } }, '실패')).toBe('실패');
+    expect(extractErrorMessage({ error: { message: { nested: 'x' } } }, '실패')).toBe('실패');
+  });
+
+  it('falls back when input is a primitive (string, number)', () => {
+    expect(extractErrorMessage('crash', '실패')).toBe('실패');
+    expect(extractErrorMessage(404, '실패')).toBe('실패');
+  });
+
+  it('preserves whitespace-only message (trim 책임은 호출 측이 아닌 서버에 있음)', () => {
+    expect(extractErrorMessage({ error: { message: '   ' } }, '실패')).toBe('   ');
   });
 });
