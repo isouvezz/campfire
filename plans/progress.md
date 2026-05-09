@@ -52,3 +52,4 @@ Task: Overnight audit-loop iterations (per-domain score improvements)
 2026-05-08T18:18:30Z [admin-monitoring] 88.6 -> 88.7 | route container CPU display through formatHostPercent (consolidate last inline percent format)
 2026-05-09T11:00:29Z [admin-monitoring] 88.7 -> 88.8 | extract formatLatencyDetail (latencyMs ?: undefined → 0ms 표시 가능) + capacityBarWidth (null/NaN/negative guard + 100% clamp). 14 new unit tests, _lib.test 50→64, admin total 188→197. subjective 97→98 (error_message_quality 9→10).
 2026-05-09T11:06:36Z [admin-monitoring] 88.8 -> 89.0 | extract EGRESS_CONCURRENCY_PER_HOST=8 + REC_CAPACITY_QUEUE_TIMEOUT_MIN=5 + formatRecCapacityHelpText + getLoadAvgCells from page.tsx into _lib.ts. 10 new tests, _lib.test 64->74, admin total 197->207. subjective 98->100 (magic constants 명명 완료, naming_consistency 10/10).
+2026-05-09T11:11:58Z [admin-users] 89 -> 89 | extract getRoleLabel/getRoleBadgeClass + reuse formatCreatedAtKR (raw score 89.028→up by ε)
