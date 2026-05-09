@@ -1,7 +1,7 @@
 {
   "domains": {
     "auth": {
-      "currentScore": 98.6,
+      "currentScore": 99.2,
       "targetScore": 100,
       "metrics": {
         "typecheckErrors": 0,
@@ -10,7 +10,7 @@
         "runtimeConsoleErrors": 0,
         "coveragePct": 100,
         "visualDiffPct": 0,
-        "subjectiveScore": 86
+        "subjectiveScore": 92
       },
       "history": [
         {
@@ -89,6 +89,32 @@
             "coveragePct": 100,
             "visualDiffPct": 0,
             "subjectiveScore": 86
+          }
+        },
+        {
+          "ts": "2026-05-09T16:46:03.774Z",
+          "score": 98.6,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 86
+          }
+        },
+        {
+          "ts": "2026-05-09T16:51:55.553Z",
+          "score": 99.2,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 0,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
+            "subjectiveScore": 92
           }
         }
       ]

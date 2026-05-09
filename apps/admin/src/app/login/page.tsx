@@ -2,10 +2,13 @@
 
 import { useState } from 'react';
 import {
+  ERROR_ALERT_PROPS,
   LOGIN_API_ENDPOINT,
   LOGIN_REDIRECT_PATH,
   NETWORK_ERROR,
   buildLoginRequestInit,
+  getInputAriaProps,
+  getSubmitAriaProps,
   parseAdminLoginErrorMessage,
   validateLoginInput,
 } from './_lib';
@@ -64,6 +67,7 @@ export default function AdminLoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
+                {...getInputAriaProps(!!error)}
                 className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
                 placeholder="admin@likelion.org"
               />
@@ -78,14 +82,15 @@ export default function AdminLoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
+                {...getInputAriaProps(!!error)}
                 className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
                 placeholder="••••••••"
               />
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 rounded-lg bg-red-950/50 px-3 py-2.5 text-sm text-red-400">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+              <div {...ERROR_ALERT_PROPS} className="flex items-center gap-2 rounded-lg bg-red-950/50 px-3 py-2.5 text-sm text-red-400">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0" aria-hidden="true">
                   <circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" />
                 </svg>
                 {error}
@@ -95,11 +100,12 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={isLoading}
+              {...getSubmitAriaProps(isLoading)}
               className="w-full rounded-lg bg-orange-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-500 disabled:opacity-50"
             >
               {isLoading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
                     <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
                   </svg>

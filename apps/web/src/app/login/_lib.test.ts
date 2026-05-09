@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_INPUT_ERROR,
+  ERROR_ALERT_PROPS,
   INVALID_CREDENTIAL_ERROR,
   LOGIN_API_ENDPOINT,
+  LOGIN_ERROR_ID,
   LOGIN_REDIRECT_PATH,
   buildLoginRequestInit,
+  getInputAriaProps,
+  getSubmitAriaProps,
   parseLoginErrorMessage,
   validateLoginInput,
 } from './_lib';
@@ -118,5 +122,60 @@ describe('buildLoginRequestInit', () => {
     const init = buildLoginRequestInit('a@b.com', 'pw');
     const parsed = JSON.parse(init.body as string);
     expect(Object.keys(parsed).sort()).toEqual(['email', 'password']);
+  });
+});
+
+describe('getInputAriaProps', () => {
+  it('marks input invalid and links describedby when hasError=true', () => {
+    expect(getInputAriaProps(true)).toEqual({
+      'aria-invalid': true,
+      'aria-describedby': LOGIN_ERROR_ID,
+    });
+  });
+
+  it('clears invalid state and omits describedby when hasError=false', () => {
+    const props = getInputAriaProps(false);
+    expect(props['aria-invalid']).toBe(false);
+    expect(props['aria-describedby']).toBeUndefined();
+  });
+
+  it('describedby target equals the alert region id (linkage invariant)', () => {
+    expect(getInputAriaProps(true)['aria-describedby']).toBe(ERROR_ALERT_PROPS.id);
+  });
+});
+
+describe('ERROR_ALERT_PROPS', () => {
+  it('uses role=alert so screen readers announce the error immediately', () => {
+    expect(ERROR_ALERT_PROPS.role).toBe('alert');
+  });
+
+  it('id matches LOGIN_ERROR_ID so input aria-describedby resolves', () => {
+    expect(ERROR_ALERT_PROPS.id).toBe(LOGIN_ERROR_ID);
+  });
+
+  it('exports a stable shape (no extra keys) — protects against accidental drift', () => {
+    expect(Object.keys(ERROR_ALERT_PROPS).sort()).toEqual(['id', 'role']);
+  });
+});
+
+describe('getSubmitAriaProps', () => {
+  it('signals busy + disabled to assistive tech during loading', () => {
+    expect(getSubmitAriaProps(true)).toEqual({
+      'aria-busy': true,
+      'aria-disabled': true,
+    });
+  });
+
+  it('returns idle state when not loading', () => {
+    expect(getSubmitAriaProps(false)).toEqual({
+      'aria-busy': false,
+      'aria-disabled': false,
+    });
+  });
+
+  it('returns a fresh object each call (no shared mutable state)', () => {
+    const a = getSubmitAriaProps(true);
+    const b = getSubmitAriaProps(true);
+    expect(a).not.toBe(b);
   });
 });
