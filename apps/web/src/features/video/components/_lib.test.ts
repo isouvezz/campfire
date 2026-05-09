@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BREAKOUT_DURATION_MIN_MAX,
+  BREAKOUT_DURATION_MIN_MIN,
+  BREAKOUT_ROOM_COUNT_MAX,
+  BREAKOUT_ROOM_COUNT_MIN,
+  BREAKOUT_TIMER_URGENT_THRESHOLD_MS,
+  clampNumberInputToRange,
   clampPipPosition,
   DEFAULT_PARTICIPANT_ROLE,
   exceedsDragThreshold,
+  findHelpRequesterInRoom,
+  formatBreakoutTimerDisplay,
   getConnectionBannerInfo,
   getDefaultMemberInfo,
   getGridPageMetrics,
@@ -552,5 +560,99 @@ describe('getDefaultMemberInfo', () => {
   it('DEFAULT_PARTICIPANT_ROLE은 STUDENT (권한 escalation 방지 회귀 잠금)', () => {
     // 다른 role로 바꾸면 멤버 fetch 미완료 상태에서 popup이 강사/관리자 액션을 보여줄 수 있다.
     expect(DEFAULT_PARTICIPANT_ROLE).toBe('STUDENT');
+  });
+});
+
+describe('clampNumberInputToRange', () => {
+  it('정상 정수는 [min, max] 범위 안이면 그대로 반환', () => {
+    expect(clampNumberInputToRange('5', 2, 20)).toBe(5);
+    expect(clampNumberInputToRange('15', 1, 120)).toBe(15);
+  });
+
+  it('범위 초과는 max로 클램프 (룸 수 25 입력 → 20)', () => {
+    expect(clampNumberInputToRange('25', BREAKOUT_ROOM_COUNT_MIN, BREAKOUT_ROOM_COUNT_MAX)).toBe(BREAKOUT_ROOM_COUNT_MAX);
+  });
+
+  it('범위 미만은 min으로 클램프 (룸 수 1 입력 → 2)', () => {
+    expect(clampNumberInputToRange('1', BREAKOUT_ROOM_COUNT_MIN, BREAKOUT_ROOM_COUNT_MAX)).toBe(BREAKOUT_ROOM_COUNT_MIN);
+  });
+
+  it('빈 문자열·비-숫자(NaN parseInt 결과)는 min으로 폴백 (controlled→uncontrolled 회귀 방지)', () => {
+    expect(clampNumberInputToRange('', BREAKOUT_DURATION_MIN_MIN, BREAKOUT_DURATION_MIN_MAX)).toBe(BREAKOUT_DURATION_MIN_MIN);
+    expect(clampNumberInputToRange('abc', BREAKOUT_DURATION_MIN_MIN, BREAKOUT_DURATION_MIN_MAX)).toBe(BREAKOUT_DURATION_MIN_MIN);
+  });
+
+  it('소수 문자열은 floor 후 클램프 ("3.7" → 3)', () => {
+    expect(clampNumberInputToRange('3.7', 2, 20)).toBe(3);
+  });
+
+  it('음수 문자열은 min으로 클램프', () => {
+    expect(clampNumberInputToRange('-5', 1, 120)).toBe(1);
+  });
+});
+
+describe('formatBreakoutTimerDisplay', () => {
+  it('정확히 1분이면 1:00 + non-urgent (임계 초과 — 60_000ms 미만이 urgent)', () => {
+    const r = formatBreakoutTimerDisplay(60_000);
+    expect(r).toEqual({ mins: 1, secs: 0, label: '1:00', isUrgent: false });
+  });
+
+  it('59초 999ms는 0:59 + urgent (임계 직전)', () => {
+    const r = formatBreakoutTimerDisplay(59_999);
+    expect(r).toEqual({ mins: 0, secs: 59, label: '0:59', isUrgent: true });
+  });
+
+  it('초는 항상 두 자리(padStart) — 5초 잔여 → "0:05"', () => {
+    const r = formatBreakoutTimerDisplay(5_000);
+    expect(r.label).toBe('0:05');
+  });
+
+  it('15분 30초 잔여는 15:30, non-urgent', () => {
+    const r = formatBreakoutTimerDisplay(15 * 60_000 + 30_000);
+    expect(r).toEqual({ mins: 15, secs: 30, label: '15:30', isUrgent: false });
+  });
+
+  it('음수 잔여는 0으로 클램프 (타이머 종료 후 음수 표시 방지)', () => {
+    expect(formatBreakoutTimerDisplay(-1000)).toEqual({ mins: 0, secs: 0, label: '0:00', isUrgent: true });
+  });
+
+  it('NaN 잔여는 0으로 폴백', () => {
+    expect(formatBreakoutTimerDisplay(Number.NaN)).toEqual({ mins: 0, secs: 0, label: '0:00', isUrgent: true });
+  });
+
+  it('urgent 임계는 인자로 override 가능 (테스트/정책 변경 대응)', () => {
+    const r = formatBreakoutTimerDisplay(120_000, 180_000);
+    expect(r.isUrgent).toBe(true); // 2분 < 3분 임계
+  });
+
+  it('BREAKOUT_TIMER_URGENT_THRESHOLD_MS 상수는 60초 (UI 빨강 강조 회귀 잠금)', () => {
+    expect(BREAKOUT_TIMER_URGENT_THRESHOLD_MS).toBe(60_000);
+  });
+});
+
+describe('findHelpRequesterInRoom', () => {
+  it('helpRequests 빈 배열이면 항상 undefined', () => {
+    expect(findHelpRequesterInRoom(['u1', 'u2'], [])).toBeUndefined();
+  });
+
+  it('roomParticipants 빈 배열이면 항상 undefined', () => {
+    expect(findHelpRequesterInRoom([], ['u1'])).toBeUndefined();
+  });
+
+  it('교집합 없으면 undefined', () => {
+    expect(findHelpRequesterInRoom(['a', 'b'], ['x', 'y'])).toBeUndefined();
+  });
+
+  it('첫 번째 매치한 helpRequest uid 반환 (helpRequests 순서 기준)', () => {
+    expect(findHelpRequesterInRoom(['a', 'b', 'c'], ['x', 'b', 'a'])).toBe('b');
+  });
+
+  it('동일 uid가 여러 번 들어와도 정상 매치 (Set으로 정규화)', () => {
+    expect(findHelpRequesterInRoom(['a', 'a', 'b'], ['b'])).toBe('b');
+  });
+
+  it('대규모 룸에서도 정확 — Set lookup이라 O(n+m)', () => {
+    const room = Array.from({ length: 100 }, (_, i) => `u${i}`);
+    expect(findHelpRequesterInRoom(room, ['ux', 'u50'])).toBe('u50');
   });
 });

@@ -349,6 +349,86 @@ export function mapMembersByUserId<T extends MemberLike>(members: readonly T[]):
 /** 멤버 fetch가 아직 완료되지 않았거나 참가자가 클래스 멤버가 아닐 때 popup이 사용할 기본 role. */
 export const DEFAULT_PARTICIPANT_ROLE = 'STUDENT';
 
+/** BreakoutPanel 룸 수 입력 boundary — 2 ≤ count ≤ 20. */
+export const BREAKOUT_ROOM_COUNT_MIN = 2;
+export const BREAKOUT_ROOM_COUNT_MAX = 20;
+
+/** BreakoutPanel 타이머(분) 입력 boundary — 1 ≤ duration ≤ 120. */
+export const BREAKOUT_DURATION_MIN_MIN = 1;
+export const BREAKOUT_DURATION_MIN_MAX = 120;
+
+/** BreakoutPanel 타이머가 'urgent'(빨강 강조)로 전환되는 잔여 시간 임계 (ms). */
+export const BREAKOUT_TIMER_URGENT_THRESHOLD_MS = 60_000;
+
+/**
+ * `<input type="number">` value(string)을 정수로 파싱한 뒤 [min, max] 범위로 클램프.
+ *
+ * - parseInt 결과가 NaN(빈 문자열, 비-숫자 입력) → `min`으로 폴백.
+ * - 음수/소수 → `Math.floor` 후 클램프.
+ *
+ * Why: BreakoutPanel `<input type="number">` onChange가 빈 문자열·문자가 들어오면 NaN으로
+ * setState되어 다음 렌더에서 controlled→uncontrolled 경고가 났다. parseInt 결과를 NaN-safe로
+ * 폴백 처리하는 단일 source.
+ */
+export function clampNumberInputToRange(raw: string, min: number, max: number): number {
+  const parsed = parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) return min;
+  return Math.min(max, Math.max(min, Math.floor(parsed)));
+}
+
+/** BreakoutPanel 타이머 표시용 — 잔여 ms → 분/초/포맷 문자열/긴급 여부. */
+export interface BreakoutTimerDisplay {
+  mins: number;
+  secs: number;
+  /** `m:ss` 포맷 (초는 항상 두 자리). 음수 입력은 0으로 클램프. */
+  label: string;
+  /** 잔여 시간이 60초 미만이면 true (UI에서 빨강 강조). */
+  isUrgent: boolean;
+}
+
+/**
+ * BreakoutPanel 타이머 — 잔여 ms를 사람 읽기 좋은 `m:ss` + urgent flag로 변환.
+ *
+ * - 음수/NaN → 0으로 클램프 (타이머 종료 후 음수 표시 방지).
+ * - 초는 `padStart(2, '0')`으로 항상 두 자리 (1:05, 0:09 형태).
+ *
+ * Why: TimerBar 인라인은 매 초 `Math.floor(remaining / 60000)` + `padStart` + 임계 비교를
+ * 세 번 평가했고, 임계값(60_000ms)이 매직 넘버라 다른 위치에서 다른 값을 쓰면 회귀가 발생했다.
+ * 단일 helper로 모아 boundary(0, 정확히 60000ms, 음수 입력)를 회귀로 고정.
+ */
+export function formatBreakoutTimerDisplay(
+  remainingMs: number,
+  urgentThresholdMs: number = BREAKOUT_TIMER_URGENT_THRESHOLD_MS,
+): BreakoutTimerDisplay {
+  const safeRemaining = Number.isFinite(remainingMs) ? Math.max(0, remainingMs) : 0;
+  const mins = Math.floor(safeRemaining / 60_000);
+  const secs = Math.floor((safeRemaining % 60_000) / 1000);
+  return {
+    mins,
+    secs,
+    label: `${mins}:${secs.toString().padStart(2, '0')}`,
+    isUrgent: safeRemaining < urgentThresholdMs,
+  };
+}
+
+/**
+ * 한 룸의 참가자 중 `helpRequests`에 등록된 사용자가 있는지 — 첫 번째 매치한 userId를 반환.
+ *
+ * 매치 없으면 `undefined`. `helpRequests`가 빈 배열이거나 룸 참가자가 0명이어도 안전.
+ *
+ * Why: BreakoutPanel는 (1) 도움 요청 배지 노출 여부(`some`)와 (2) 클릭 시 onClearHelp에 넘길
+ * uid(`find`) 두 가지를 같은 조건으로 두 번 계산했다. 동일 로직 두 번이라 한쪽만 수정되면
+ * "배지는 떠 있는데 onClearHelp가 다른 uid를 받아 사라지지 않는" 회귀가 가능. 단일 source로 합친다.
+ */
+export function findHelpRequesterInRoom(
+  roomParticipants: readonly string[],
+  helpRequests: readonly string[],
+): string | undefined {
+  if (helpRequests.length === 0 || roomParticipants.length === 0) return undefined;
+  const set = new Set(roomParticipants);
+  return helpRequests.find((uid) => set.has(uid));
+}
+
 export interface DefaultMemberInfo {
   userId: string;
   name: string;
