@@ -1,11 +1,16 @@
 // Pure helpers extracted from VideoRoom.tsx so handRaised attribute parsing,
-// PiP position clamping, and PiP default placement can be unit-tested without
-// React, LiveKit, or window globals.
+// PiP position clamping, PiP default placement, screen-share visibility,
+// pinned-track matching, grid pagination, ConnectionBanner messages, and
+// permission-error messages can be unit-tested without React, LiveKit, or
+// window globals.
 //
 // Why: VideoRoom는 1200+ 라인 컴포넌트라 인라인 유틸이 늘면 리뷰가 어렵고, PiP 좌표 보정과
 // handRaised 속성 파싱은 boundary 케이스(빈 문자열, NaN timestamp, 음수 좌표, 작은 viewport)에서
 // 사용자가 즉시 체감하는 버그(손 든 학생이 안 보이거나 PiP가 viewport 밖으로 사라짐)로 이어진다.
-// 그래서 좌표/속성 변환은 _lib에 모아 boundary를 명시적으로 테스트한다.
+// 그래서 좌표/속성 변환은 _lib에 모아 boundary를 명시적으로 테스트한다. 같은 이유로 screen-share
+// race(`isSubscribed=undefined` 잠시 잡힘), pin 매칭(identity+source 쌍 비교), 그리드 페이지 클램프,
+// 연결 상태→배너 문구, 미디어 권한 에러→사용자 안내 매핑도 분기마다 회귀가 발생할 수 있어
+// _lib에서 명시적으로 검증한다.
 import type { PipPosition } from '@/lib/media-settings';
 
 export interface Viewport {
@@ -96,4 +101,160 @@ export function getPipDefaultPosition(
  */
 export function exceedsDragThreshold(dx: number, dy: number, threshold: number = PIP_DRAG_THRESHOLD): boolean {
   return Math.abs(dx) >= threshold || Math.abs(dy) >= threshold;
+}
+
+/** LiveKit `Track.Source.ScreenShare` 값과 일치하는 string literal — _lib는 livekit-client에
+ *  의존하지 않도록 inline 보유하되, 호출 측에서 enum 값을 그대로 넘기면 그 값을 사용. */
+export const VIDEO_SCREEN_SHARE_SOURCE = 'screen_share';
+
+/** 스크린 공유 트랙 가시성 입력 — 필요한 필드만 픽해 livekit-client 타입에 결합되지 않게 한다. */
+export interface ScreenShareVisibilityInput {
+  source: string;
+  publication?: { isSubscribed?: boolean };
+  participant: { isLocal: boolean };
+}
+
+/**
+ * 스크린 공유 트랙 중 실제로 화면에 띄울 가치가 있는 것만 — 본인이 publish 중이거나
+ * 원격에서 subscribe 됐을 때.
+ *
+ * Local publish는 `publication.isSubscribed`가 `undefined`이므로 `participant.isLocal`로
+ * 별도 판정해야 한다. ScreenShare가 막 시작/종료되는 race 구간에서 useTracks가 잠깐
+ * `isSubscribed=undefined`인 ScreenShare 트랙을 반환할 수 있고, 그대로 그리드에 그리면
+ * 검은 빈 타일이 보였다가 사라진다 — 이 함수가 회귀 단일 source.
+ */
+export function isVisibleScreenShareTrack<T extends ScreenShareVisibilityInput>(
+  track: T,
+  screenShareSource: string = VIDEO_SCREEN_SHARE_SOURCE,
+): boolean {
+  if (track.source !== screenShareSource) return false;
+  if (!track.publication) return false;
+  return track.participant.isLocal || track.publication.isSubscribed === true;
+}
+
+/** 사용자가 큰 화면으로 고정한 트랙 — `null`이면 핀 없음. identity + source 쌍으로
+ *  동일인의 카메라/화면공유를 구분(같은 사람 두 트랙을 동시에 핀할 수 없음). */
+export interface PinnedTrackRef {
+  identity: string;
+  source: string;
+}
+
+/**
+ * 핀 매칭 — `pinned`가 null이면 항상 false, 아니면 `identity + source` 둘 다 일치할 때만 true.
+ *
+ * Why: 한 참가자가 카메라+화면공유를 동시에 publish하는 상황이 흔해(강의 중 슬라이드 공유),
+ * identity만으로 비교하면 화면공유 핀 상태에서 카메라 타일도 같이 ring이 도드라져
+ * 사용자가 어떤 트랙이 핀됐는지 헷갈린다. source까지 비교해야 정확.
+ */
+export function isPinnedTrackMatch(
+  pinned: PinnedTrackRef | null,
+  candidate: { identity: string; source: string } | undefined,
+): boolean {
+  if (!pinned || !candidate) return false;
+  return pinned.identity === candidate.identity && pinned.source === candidate.source;
+}
+
+export interface GridPageMetrics {
+  totalPages: number;
+  safePage: number;
+  start: number;
+  end: number;
+}
+
+/**
+ * 그리드 페이지네이션 — `totalCount`, `itemsPerPage`, `requestedPage`로 안전한 슬라이스 윈도우를 계산.
+ *
+ * - `totalPages`는 `Math.ceil(totalCount / itemsPerPage)` (0개면 0)
+ * - `safePage`는 `[0, totalPages - 1]` 범위로 클램프 (totalPages=0이면 0)
+ * - `start`, `end`는 `Array.slice(start, end)`에 그대로 사용 (end는 exclusive, totalCount 초과 안 함)
+ *
+ * Why: 인라인으로 `Math.min(currentPage, Math.max(0, totalPages - 1))`을 두 번 계산하던 코드가
+ * 참가자 수가 줄어 totalPages가 작아진 직후 한 프레임 동안 빈 페이지가 그려지는 회귀를 만들었다.
+ * 단일 helper로 모아 boundary(0, exact-multiple, 1 over, requestedPage 음수)를 회귀로 고정.
+ */
+export function getGridPageMetrics(
+  totalCount: number,
+  itemsPerPage: number,
+  requestedPage: number,
+): GridPageMetrics {
+  if (itemsPerPage <= 0) {
+    return { totalPages: 0, safePage: 0, start: 0, end: 0 };
+  }
+  const safeTotal = Math.max(0, Math.floor(totalCount));
+  const totalPages = Math.ceil(safeTotal / itemsPerPage);
+  const upperBound = Math.max(0, totalPages - 1);
+  const safePage = Math.min(Math.max(0, Math.floor(requestedPage)), upperBound);
+  const start = safePage * itemsPerPage;
+  const end = Math.min(start + itemsPerPage, safeTotal);
+  return { totalPages, safePage, start, end };
+}
+
+/** ConnectionBanner가 표시할 안내 정보 — 메시지 + 사용자에게 회복 불가 신호인지 여부. */
+export interface ConnectionBannerInfo {
+  message: string;
+  isError: boolean;
+}
+
+/**
+ * LiveKit `ConnectionState`(string enum) → ConnectionBanner 표시 정보.
+ *
+ * - `connected` → null (배너 미표시)
+ * - `connecting` → "연결 중…" (이벤트 진행 중, 일반 정보 톤)
+ * - `reconnecting` / `signalReconnecting` → 자동 재연결 중 안내
+ * - `disconnected` → 자동 재연결 시도가 끝난 상태이므로 회복 불가 톤(빨강)으로 새로고침 안내
+ * - 그 외(미래 enum 추가 등) → 보수적 fallback "연결 상태 확인 중…"
+ *
+ * 이전 버그: `disconnected`에서 null을 반환해 사용자가 끊김을 인지 못하던 케이스가 있었다.
+ * 그래서 이 helper는 명시적으로 disconnected를 error 톤으로 분리한다.
+ */
+export function getConnectionBannerInfo(state: string): ConnectionBannerInfo | null {
+  if (state === 'connected') return null;
+  if (state === 'connecting') {
+    return { message: '연결 중…', isError: false };
+  }
+  if (state === 'reconnecting' || state === 'signalReconnecting') {
+    return { message: '연결이 끊겼습니다. 자동 재연결 중…', isError: false };
+  }
+  if (state === 'disconnected') {
+    return { message: '연결이 끊겼습니다. 페이지를 새로고침해주세요.', isError: true };
+  }
+  return { message: '연결 상태 확인 중…', isError: false };
+}
+
+/**
+ * `LiveKitRoom.onError` 콜백이 받는 Error → 사용자 권한 안내 메시지(없으면 null).
+ *
+ * `NotAllowedError`(name) 또는 메시지에 permission/denied/allow 포함 → 권한 거부 안내.
+ * `NotFoundError`(name) 또는 메시지에 not found/no device 포함 → 장치 미발견 안내.
+ * 그 외(transport 에러 등) → null (배너로는 노출하지 않음 — LiveKit 자체 재연결 로직에 위임).
+ */
+export function getMediaPermissionMessageFromError(err: { name?: string; message?: string }): string | null {
+  const name = err.name ?? '';
+  const msg = err.message ?? '';
+  if (name === 'NotAllowedError' || /permission|denied|allow/i.test(msg)) {
+    return '브라우저에서 카메라 또는 마이크 권한을 거부했습니다.';
+  }
+  if (name === 'NotFoundError' || /not found|no device/i.test(msg)) {
+    return '카메라·마이크 장치를 찾을 수 없습니다. 연결 상태를 확인해 주세요.';
+  }
+  return null;
+}
+
+/**
+ * `LiveKitRoom.onMediaDeviceFailure` 콜백이 받는 failure 식별자(또는 undefined) → 안내 메시지.
+ *
+ * `'PermissionDenied'` → 권한 거부, `'NotFound'` → 장치 없음, `'DeviceInUse'` → 다른 앱 점유.
+ * 그 외 / undefined → null (조용히 무시 — LiveKit이 onError로도 같은 사건을 내는 경우가 있음).
+ */
+export function getMediaPermissionMessageFromFailure(failure: string | undefined): string | null {
+  if (failure === 'PermissionDenied') {
+    return '브라우저에서 카메라 또는 마이크 권한을 거부했습니다.';
+  }
+  if (failure === 'NotFound') {
+    return '카메라·마이크 장치를 찾을 수 없습니다.';
+  }
+  if (failure === 'DeviceInUse') {
+    return '다른 앱이 카메라·마이크를 사용 중입니다.';
+  }
+  return null;
 }

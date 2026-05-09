@@ -2,11 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   clampPipPosition,
   exceedsDragThreshold,
+  getConnectionBannerInfo,
+  getGridPageMetrics,
+  getMediaPermissionMessageFromError,
+  getMediaPermissionMessageFromFailure,
   getPipDefaultPosition,
   handRaisedAt,
   isHandRaised,
+  isPinnedTrackMatch,
+  isVisibleScreenShareTrack,
   PIP_DRAG_THRESHOLD,
   PIP_VIEWPORT_MARGIN,
+  VIDEO_SCREEN_SHARE_SOURCE,
 } from './_lib';
 
 describe('isHandRaised', () => {
@@ -148,5 +155,221 @@ describe('exceedsDragThreshold', () => {
   it('custom threshold override', () => {
     expect(exceedsDragThreshold(5, 0, 10)).toBe(false);
     expect(exceedsDragThreshold(10, 0, 10)).toBe(true);
+  });
+});
+
+describe('isVisibleScreenShareTrack', () => {
+  const screenShareSource = VIDEO_SCREEN_SHARE_SOURCE;
+
+  it('스크린 공유 아닌 트랙(camera 등)은 항상 false', () => {
+    expect(
+      isVisibleScreenShareTrack({
+        source: 'camera',
+        publication: { isSubscribed: true },
+        participant: { isLocal: false },
+      }),
+    ).toBe(false);
+  });
+
+  it('publication이 없으면 false (placeholder 트랙 보호)', () => {
+    expect(
+      isVisibleScreenShareTrack({
+        source: screenShareSource,
+        publication: undefined,
+        participant: { isLocal: true },
+      }),
+    ).toBe(false);
+  });
+
+  it('local publish는 isSubscribed=undefined여도 true (LocalTrackPublication 시맨틱)', () => {
+    expect(
+      isVisibleScreenShareTrack({
+        source: screenShareSource,
+        publication: {},
+        participant: { isLocal: true },
+      }),
+    ).toBe(true);
+  });
+
+  it('원격 트랙은 isSubscribed === true 일 때만 true', () => {
+    const base = {
+      source: screenShareSource,
+      participant: { isLocal: false },
+    };
+    expect(isVisibleScreenShareTrack({ ...base, publication: { isSubscribed: true } })).toBe(true);
+    expect(isVisibleScreenShareTrack({ ...base, publication: { isSubscribed: false } })).toBe(false);
+    // race window: undefined여도 false (인라인 코드의 `=== true` 비교 의도 보존)
+    expect(isVisibleScreenShareTrack({ ...base, publication: {} })).toBe(false);
+  });
+
+  it('custom screenShareSource override (테스트 용 별도 값)', () => {
+    expect(
+      isVisibleScreenShareTrack(
+        {
+          source: 'my-share',
+          publication: { isSubscribed: true },
+          participant: { isLocal: false },
+        },
+        'my-share',
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('isPinnedTrackMatch', () => {
+  it('pinned이 null이면 항상 false', () => {
+    expect(isPinnedTrackMatch(null, { identity: 'a', source: 'camera' })).toBe(false);
+  });
+
+  it('candidate가 undefined여도 false (안전 기본)', () => {
+    expect(isPinnedTrackMatch({ identity: 'a', source: 'camera' }, undefined)).toBe(false);
+  });
+
+  it('identity 같지만 source 다르면 false (한 사람 카메라/스크린 동시 publish 구분)', () => {
+    expect(
+      isPinnedTrackMatch({ identity: 'a', source: 'camera' }, { identity: 'a', source: 'screen_share' }),
+    ).toBe(false);
+  });
+
+  it('source 같지만 identity 다르면 false', () => {
+    expect(isPinnedTrackMatch({ identity: 'a', source: 'camera' }, { identity: 'b', source: 'camera' })).toBe(false);
+  });
+
+  it('identity + source 둘 다 일치하면 true', () => {
+    expect(
+      isPinnedTrackMatch({ identity: 'a', source: 'screen_share' }, { identity: 'a', source: 'screen_share' }),
+    ).toBe(true);
+  });
+});
+
+describe('getGridPageMetrics', () => {
+  it('빈 목록(0개)은 totalPages 0, slice 윈도우도 0..0', () => {
+    expect(getGridPageMetrics(0, 25, 0)).toEqual({ totalPages: 0, safePage: 0, start: 0, end: 0 });
+  });
+
+  it('정확히 한 페이지(<=ITEMS_PER_PAGE)는 totalPages 1, end = totalCount', () => {
+    expect(getGridPageMetrics(7, 25, 0)).toEqual({ totalPages: 1, safePage: 0, start: 0, end: 7 });
+    expect(getGridPageMetrics(25, 25, 0)).toEqual({ totalPages: 1, safePage: 0, start: 0, end: 25 });
+  });
+
+  it('정확한 배수는 마지막 페이지가 가득 찬 형태', () => {
+    expect(getGridPageMetrics(50, 25, 1)).toEqual({ totalPages: 2, safePage: 1, start: 25, end: 50 });
+  });
+
+  it('마지막 페이지가 부분 가득(remainder)인 케이스 — end는 totalCount로 클램프', () => {
+    expect(getGridPageMetrics(27, 25, 1)).toEqual({ totalPages: 2, safePage: 1, start: 25, end: 27 });
+  });
+
+  it('requestedPage가 totalPages 초과면 safePage = totalPages - 1 로 클램프', () => {
+    expect(getGridPageMetrics(50, 25, 99)).toEqual({ totalPages: 2, safePage: 1, start: 25, end: 50 });
+  });
+
+  it('requestedPage 음수는 safePage = 0', () => {
+    expect(getGridPageMetrics(50, 25, -3)).toEqual({ totalPages: 2, safePage: 0, start: 0, end: 25 });
+  });
+
+  it('itemsPerPage <= 0은 totalPages 0, slice 윈도우 0..0 (방어적)', () => {
+    expect(getGridPageMetrics(50, 0, 0)).toEqual({ totalPages: 0, safePage: 0, start: 0, end: 0 });
+    expect(getGridPageMetrics(50, -5, 0)).toEqual({ totalPages: 0, safePage: 0, start: 0, end: 0 });
+  });
+
+  it('birdsEye(7×7) 페이지 — 49개씩 + 100개 → 3페이지', () => {
+    expect(getGridPageMetrics(100, 49, 2)).toEqual({ totalPages: 3, safePage: 2, start: 98, end: 100 });
+  });
+
+  it('totalCount가 소수면 floor (실수 입력 방어)', () => {
+    expect(getGridPageMetrics(7.7, 25, 0)).toEqual({ totalPages: 1, safePage: 0, start: 0, end: 7 });
+  });
+});
+
+describe('getConnectionBannerInfo', () => {
+  it('connected는 null (배너 미표시)', () => {
+    expect(getConnectionBannerInfo('connected')).toBeNull();
+  });
+
+  it('connecting은 정보 톤 안내', () => {
+    expect(getConnectionBannerInfo('connecting')).toEqual({ message: '연결 중…', isError: false });
+  });
+
+  it('reconnecting / signalReconnecting은 같은 자동 재연결 안내', () => {
+    expect(getConnectionBannerInfo('reconnecting')).toEqual({
+      message: '연결이 끊겼습니다. 자동 재연결 중…',
+      isError: false,
+    });
+    expect(getConnectionBannerInfo('signalReconnecting')).toEqual({
+      message: '연결이 끊겼습니다. 자동 재연결 중…',
+      isError: false,
+    });
+  });
+
+  it('disconnected는 회복 불가 톤(isError=true) — 새로고침 안내', () => {
+    expect(getConnectionBannerInfo('disconnected')).toEqual({
+      message: '연결이 끊겼습니다. 페이지를 새로고침해주세요.',
+      isError: true,
+    });
+  });
+
+  it('알 수 없는 값은 보수적 fallback (배너는 노출하되 정보 톤)', () => {
+    expect(getConnectionBannerInfo('nope')).toEqual({ message: '연결 상태 확인 중…', isError: false });
+    expect(getConnectionBannerInfo('')).toEqual({ message: '연결 상태 확인 중…', isError: false });
+  });
+});
+
+describe('getMediaPermissionMessageFromError', () => {
+  it('NotAllowedError(name) → 권한 거부 안내', () => {
+    expect(getMediaPermissionMessageFromError({ name: 'NotAllowedError', message: '' })).toBe(
+      '브라우저에서 카메라 또는 마이크 권한을 거부했습니다.',
+    );
+  });
+
+  it('메시지에 permission/denied/allow 포함도 권한 거부 안내 (대소문자 무관)', () => {
+    expect(getMediaPermissionMessageFromError({ name: 'OtherError', message: 'Permission denied' })).toBe(
+      '브라우저에서 카메라 또는 마이크 권한을 거부했습니다.',
+    );
+    expect(getMediaPermissionMessageFromError({ name: '', message: 'please ALLOW camera' })).toBe(
+      '브라우저에서 카메라 또는 마이크 권한을 거부했습니다.',
+    );
+  });
+
+  it('NotFoundError(name) 또는 메시지 패턴 → 장치 미발견 안내', () => {
+    expect(getMediaPermissionMessageFromError({ name: 'NotFoundError', message: '' })).toBe(
+      '카메라·마이크 장치를 찾을 수 없습니다. 연결 상태를 확인해 주세요.',
+    );
+    expect(getMediaPermissionMessageFromError({ name: '', message: 'no device available' })).toBe(
+      '카메라·마이크 장치를 찾을 수 없습니다. 연결 상태를 확인해 주세요.',
+    );
+  });
+
+  it('일반 transport/timeout 에러는 null (배너로는 안 띄움 — LiveKit 재연결에 위임)', () => {
+    expect(getMediaPermissionMessageFromError({ name: 'TimeoutError', message: 'connection timed out' })).toBeNull();
+    expect(getMediaPermissionMessageFromError({})).toBeNull();
+  });
+
+  it('NotAllowedError는 메시지가 비어 있어도 권한 안내 (name 우선)', () => {
+    expect(getMediaPermissionMessageFromError({ name: 'NotAllowedError' })).toBe(
+      '브라우저에서 카메라 또는 마이크 권한을 거부했습니다.',
+    );
+  });
+});
+
+describe('getMediaPermissionMessageFromFailure', () => {
+  it('PermissionDenied → 권한 거부 안내', () => {
+    expect(getMediaPermissionMessageFromFailure('PermissionDenied')).toBe(
+      '브라우저에서 카메라 또는 마이크 권한을 거부했습니다.',
+    );
+  });
+
+  it('NotFound → 장치 없음 안내', () => {
+    expect(getMediaPermissionMessageFromFailure('NotFound')).toBe('카메라·마이크 장치를 찾을 수 없습니다.');
+  });
+
+  it('DeviceInUse → 다른 앱 점유 안내', () => {
+    expect(getMediaPermissionMessageFromFailure('DeviceInUse')).toBe('다른 앱이 카메라·마이크를 사용 중입니다.');
+  });
+
+  it('알 수 없는 / undefined failure는 null', () => {
+    expect(getMediaPermissionMessageFromFailure(undefined)).toBeNull();
+    expect(getMediaPermissionMessageFromFailure('Unknown')).toBeNull();
+    expect(getMediaPermissionMessageFromFailure('')).toBeNull();
   });
 });
