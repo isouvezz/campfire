@@ -13,6 +13,8 @@ import {
   buildBulkMembersPayload,
   buildCreateChannelBody,
   buildRoleChangeBody,
+  filterEnrollmentsByRole,
+  getInstructors,
 } from './_lib';
 
 describe('ROLE_GROUP_ORDER', () => {
@@ -265,5 +267,82 @@ describe('buildRoleChangeBody', () => {
 
   it('does not validate role values (delegated to server)', () => {
     expect(buildRoleChangeBody('UNKNOWN')).toEqual({ role: 'UNKNOWN' });
+  });
+});
+
+describe('filterEnrollmentsByRole', () => {
+  const enrollments = [
+    { id: '1', role: 'INSTRUCTOR' },
+    { id: '2', role: 'STUDENT' },
+    { id: '3', role: 'INSTRUCTOR' },
+    { id: '4', role: 'STUDENT' },
+    { id: '5', role: 'ASSISTANT' },
+  ];
+
+  it('returns only enrollments matching the requested role', () => {
+    expect(filterEnrollmentsByRole(enrollments, 'INSTRUCTOR').map((e) => e.id)).toEqual(['1', '3']);
+  });
+
+  it('returns empty array when no enrollment matches', () => {
+    expect(filterEnrollmentsByRole(enrollments, 'MENTOR')).toEqual([]);
+  });
+
+  it('returns empty array for empty input', () => {
+    expect(filterEnrollmentsByRole([], 'INSTRUCTOR')).toEqual([]);
+  });
+
+  it('preserves input order (no sort)', () => {
+    const out = filterEnrollmentsByRole(enrollments, 'STUDENT').map((e) => e.id);
+    expect(out).toEqual(['2', '4']);
+  });
+
+  it('does not mutate the input array', () => {
+    const input = [{ role: 'STUDENT' }, { role: 'INSTRUCTOR' }];
+    filterEnrollmentsByRole(input, 'STUDENT');
+    expect(input).toHaveLength(2);
+    expect(input[0]?.role).toBe('STUDENT');
+  });
+
+  it('exact-match only — no substring or case-insensitive matching', () => {
+    expect(filterEnrollmentsByRole([{ role: 'INSTRUCTOR' }], 'instructor')).toEqual([]);
+    expect(filterEnrollmentsByRole([{ role: 'INSTRUCTOR_LEAD' }], 'INSTRUCTOR')).toEqual([]);
+  });
+
+  it('preserves the full row shape (generic over T)', () => {
+    const rich = [
+      { id: 'a', role: 'INSTRUCTOR', user: { name: '김강사' } },
+      { id: 'b', role: 'STUDENT', user: { name: '학생1' } },
+    ];
+    const result = filterEnrollmentsByRole(rich, 'INSTRUCTOR');
+    expect(result[0]?.user.name).toBe('김강사');
+  });
+});
+
+describe('getInstructors', () => {
+  it('returns only INSTRUCTOR-role enrollments', () => {
+    const enrollments = [
+      { id: '1', role: 'INSTRUCTOR' },
+      { id: '2', role: 'STUDENT' },
+      { id: '3', role: 'INSTRUCTOR' },
+    ];
+    expect(getInstructors(enrollments).map((e) => e.id)).toEqual(['1', '3']);
+  });
+
+  it('returns empty array when no instructors enrolled', () => {
+    expect(getInstructors([{ id: '1', role: 'STUDENT' }])).toEqual([]);
+  });
+
+  it('returns empty array for empty input', () => {
+    expect(getInstructors([])).toEqual([]);
+  });
+
+  it('is consistent with filterEnrollmentsByRole(_, "INSTRUCTOR")', () => {
+    const enrollments = [
+      { id: '1', role: 'INSTRUCTOR' },
+      { id: '2', role: 'STUDENT' },
+      { id: '3', role: 'INSTRUCTOR' },
+      { id: '4', role: 'MENTOR' },
+    ];
+    expect(getInstructors(enrollments)).toEqual(filterEnrollmentsByRole(enrollments, 'INSTRUCTOR'));
   });
 });

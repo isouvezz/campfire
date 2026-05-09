@@ -111,3 +111,20 @@ export function buildCreateChannelBody(name: string, type: string): {
 export function buildRoleChangeBody(role: string): { role: string } {
   return { role };
 }
+
+// 등록 멤버 배열에서 특정 역할만 필터링. page.tsx의 강사 패널/멤버 그룹에서 동일 패턴 반복 → 단일화.
+// 호출 측에서 인라인 화살표 함수를 만들지 않도록 일관화하고, 입력 순서를 보존한다(no sort).
+export function filterEnrollmentsByRole<T extends { role: string }>(
+  enrollments: readonly T[],
+  role: string,
+): T[] {
+  return enrollments.filter((e) => e.role === role);
+}
+
+// 강사 셔틀 — INSTRUCTOR 역할만 추출하는 thin wrapper. 정보 탭 강사 패널에서 사용.
+// list _lib의 formatInstructors는 이름 배열만 받지만, 여기서는 enrollment row 단위 표시가 필요해 분리.
+export function getInstructors<T extends { role: string }>(
+  enrollments: readonly T[],
+): T[] {
+  return filterEnrollmentsByRole(enrollments, 'INSTRUCTOR');
+}

@@ -27,6 +27,8 @@ import {
   buildBulkMembersPayload,
   buildCreateChannelBody,
   buildRoleChangeBody,
+  filterEnrollmentsByRole,
+  getInstructors,
 } from './_lib';
 
 type Tab = 'info' | 'channels' | 'members' | 'groups' | 'attendance' | 'activity';
@@ -350,7 +352,7 @@ export default function ClassDetailPage() {
             <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
               <h3 className="mb-4 text-sm font-semibold text-white">강사 목록</h3>
               <div className="space-y-2">
-                {cls.enrollments.filter((e) => e.role === 'INSTRUCTOR').map((e) => (
+                {getInstructors(cls.enrollments).map((e) => (
                   <div key={e.id} className="flex items-center gap-2 text-sm text-zinc-300">
                     <span className="inline-block h-6 w-6 rounded-full bg-yellow-500/20 text-center text-xs leading-6 text-yellow-400">
                       {getNameInitial(e.user.name)}
@@ -358,7 +360,7 @@ export default function ClassDetailPage() {
                     {e.user.name} <span className="text-zinc-600">({e.user.email})</span>
                   </div>
                 ))}
-                {cls.enrollments.filter((e) => e.role === 'INSTRUCTOR').length === 0 && (
+                {getInstructors(cls.enrollments).length === 0 && (
                   <p className="text-sm text-zinc-600">강사가 없습니다</p>
                 )}
               </div>
@@ -436,7 +438,7 @@ export default function ClassDetailPage() {
             />
 
             {ROLE_GROUP_ORDER.map((role) => {
-              const members = cls.enrollments.filter((e) => e.role === role);
+              const members = filterEnrollmentsByRole(cls.enrollments, role);
               if (members.length === 0) return null;
               return (
                 <div key={role}>
