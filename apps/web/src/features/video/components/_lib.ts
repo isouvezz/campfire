@@ -448,3 +448,100 @@ export function getDefaultMemberInfo(participant: { identity: string; name?: str
     role: DEFAULT_PARTICIPANT_ROLE,
   };
 }
+
+/** Reactions LiveKit data channel topic name (sender·receiver must agree). */
+export const REACTION_TOPIC = 'reaction';
+
+/** 본인이 보낸 리액션을 ReactionLayer로 전달하는 window CustomEvent name. */
+export const REACTION_EVENT = 'campfire:reaction';
+
+/** 한 reaction toast가 화면에 떠 있는 시간(ms). */
+export const REACTION_DISPLAY_MS = 3500;
+
+/** 허용된 emoji whitelist — picker UI 노출과 수신 검증 단일 source. */
+export const REACTION_EMOJIS = ['👍', '👏', '❤️', '😂', '🎉', '✋'] as const;
+
+/** REACTION_EMOJIS 원소 union type. */
+export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
+
+/** 송신·수신 메시지 페이로드 — 단일 emoji string. */
+export interface ReactionMessage {
+  emoji: string;
+}
+
+/** 익명 sender fallback — DataChannel에서 from 정보가 비었을 때(테스트/legacy SFU 경유). */
+export const REACTION_ANONYMOUS_SENDER_NAME = '익명';
+
+/** 본인이 보낸 리액션의 sender name fallback — name·identity 모두 없을 때(가입 직후 등). */
+export const REACTION_LOCAL_SENDER_FALLBACK = '나';
+
+/**
+ * emoji가 화이트리스트 통과 여부 (type predicate).
+ *
+ * Why: 수신측에서 임의 string이 들어오면 ReactionLayer가 알 수 없는 글자로 떠버려
+ * 보안/UX 관점에서 모두 위험. 단일 source로 묶어 picker(전송측)와 onMessage(수신측)에서
+ * 동일한 화이트리스트를 적용한다.
+ */
+export function isAllowedReactionEmoji(emoji: string): emoji is ReactionEmoji {
+  return (REACTION_EMOJIS as readonly string[]).includes(emoji);
+}
+
+/**
+ * DataChannel msg.from → 화면에 표시할 sender 이름.
+ *
+ * - `name` 우선, 비면 `identity`, 둘 다 없으면 fallback (`익명`).
+ *
+ * Why: LiveKit `RemoteParticipant.name`은 발급 시 누락되면 빈 문자열일 수 있고,
+ * identity까지 비어 있는 케이스가 일부 SFU 버전에서 보고됐다. 폴백 체인을 단일 source로 모아
+ * '빈 이름 toast' 회귀를 막는다.
+ */
+export function getReactionSenderName(
+  from: { identity?: string; name?: string } | undefined,
+  fallback: string = REACTION_ANONYMOUS_SENDER_NAME,
+): string {
+  if (from?.name && from.name.length > 0) return from.name;
+  if (from?.identity && from.identity.length > 0) return from.identity;
+  return fallback;
+}
+
+/**
+ * Uint8Array payload → emoji string. 화이트리스트 미통과·JSON 파싱 실패 시 null.
+ *
+ * Why: 수신측에서 try/catch + JSON.parse + 화이트리스트 검증을 한 번에 캡슐화한다.
+ * try/catch 누락으로 한 번 잘못된 페이로드가 들어오면 ReactionLayer가 throw해서 panel 전체가
+ * 죽던 회귀가 있었다. helper로 모아 boundary(빈 배열, 깨진 UTF-8, 다른 shape JSON, 화이트리스트
+ * 미통과)를 회귀로 잠근다.
+ */
+export function decodeReactionPayload(payload: Uint8Array): ReactionEmoji | null {
+  try {
+    const text = new TextDecoder().decode(payload);
+    const parsed = JSON.parse(text) as Partial<ReactionMessage>;
+    if (typeof parsed.emoji !== 'string') return null;
+    return isAllowedReactionEmoji(parsed.emoji) ? parsed.emoji : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * emoji → 송신 Uint8Array payload (`{"emoji":"..."}` JSON UTF-8).
+ *
+ * Why: encode/decode 페어를 한 모듈에 두면 wire format이 분기마다 다르게 진화하는 회귀를
+ * 막는다 — JSON.stringify({ emoji })로 단일화.
+ */
+export function encodeReactionPayload(emoji: ReactionEmoji): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify({ emoji } satisfies ReactionMessage));
+}
+
+/**
+ * ReactionLayer가 toast를 식별할 unique id — `${nowMs}-${counter}` 형태.
+ *
+ * counter 인자는 호출 측 ref로부터 매번 +1된 값을 받아 동일 ms 안에 여러 reaction이 와도
+ * 충돌하지 않게 한다.
+ *
+ * Why: 동일 ms에 두 reaction이 도착하면 Date.now()만으로는 React key가 겹쳐 "보이지 않는 toast"
+ * 회귀가 생긴다(같은 key를 두 번째 항목이 덮어씀). counter를 합쳐 충돌을 봉쇄.
+ */
+export function nextReactionId(counter: number, now: number = Date.now()): string {
+  return `${now}-${counter}`;
+}

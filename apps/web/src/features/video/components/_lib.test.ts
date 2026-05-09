@@ -7,7 +7,9 @@ import {
   BREAKOUT_TIMER_URGENT_THRESHOLD_MS,
   clampNumberInputToRange,
   clampPipPosition,
+  decodeReactionPayload,
   DEFAULT_PARTICIPANT_ROLE,
+  encodeReactionPayload,
   exceedsDragThreshold,
   findHelpRequesterInRoom,
   formatBreakoutTimerDisplay,
@@ -18,16 +20,25 @@ import {
   getMediaPermissionMessageFromFailure,
   getParticipantPopupPosition,
   getPipDefaultPosition,
+  getReactionSenderName,
   handRaisedAt,
+  isAllowedReactionEmoji,
   isHandRaised,
   isPinnedTrackMatch,
   isVisibleScreenShareTrack,
   mapMembersByUserId,
+  nextReactionId,
   PARTICIPANT_POPUP_GAP_PX,
   PARTICIPANT_POPUP_VIEWPORT_MARGIN_PX,
   PARTICIPANT_POPUP_WIDTH_PX,
   PIP_DRAG_THRESHOLD,
   PIP_VIEWPORT_MARGIN,
+  REACTION_ANONYMOUS_SENDER_NAME,
+  REACTION_DISPLAY_MS,
+  REACTION_EMOJIS,
+  REACTION_EVENT,
+  REACTION_LOCAL_SENDER_FALLBACK,
+  REACTION_TOPIC,
   sortParticipantsForPanel,
   VIDEO_SCREEN_SHARE_SOURCE,
   type PanelParticipant,
@@ -654,5 +665,112 @@ describe('findHelpRequesterInRoom', () => {
   it('대규모 룸에서도 정확 — Set lookup이라 O(n+m)', () => {
     const room = Array.from({ length: 100 }, (_, i) => `u${i}`);
     expect(findHelpRequesterInRoom(room, ['ux', 'u50'])).toBe('u50');
+  });
+});
+
+describe('REACTION_* constants', () => {
+  it('topic / event / display ms 상수 잠금 — sender·receiver 약속', () => {
+    expect(REACTION_TOPIC).toBe('reaction');
+    expect(REACTION_EVENT).toBe('campfire:reaction');
+    expect(REACTION_DISPLAY_MS).toBe(3500);
+  });
+
+  it('emoji whitelist는 6개 picker 노출 emoji와 일치', () => {
+    expect(REACTION_EMOJIS).toEqual(['👍', '👏', '❤️', '😂', '🎉', '✋']);
+  });
+
+  it('익명 / 본인 fallback 이름 잠금', () => {
+    expect(REACTION_ANONYMOUS_SENDER_NAME).toBe('익명');
+    expect(REACTION_LOCAL_SENDER_FALLBACK).toBe('나');
+  });
+});
+
+describe('isAllowedReactionEmoji', () => {
+  it('whitelist 통과', () => {
+    expect(isAllowedReactionEmoji('👍')).toBe(true);
+    expect(isAllowedReactionEmoji('✋')).toBe(true);
+  });
+
+  it('whitelist 외 emoji는 거부 (수신측 보안 가드)', () => {
+    expect(isAllowedReactionEmoji('💩')).toBe(false);
+    expect(isAllowedReactionEmoji('🔥')).toBe(false);
+  });
+
+  it('빈 문자열·임의 string도 거부', () => {
+    expect(isAllowedReactionEmoji('')).toBe(false);
+    expect(isAllowedReactionEmoji('not-an-emoji')).toBe(false);
+  });
+});
+
+describe('getReactionSenderName', () => {
+  it('name 우선 — 비지 않은 name 반환', () => {
+    expect(getReactionSenderName({ name: '재헌', identity: 'user-1' })).toBe('재헌');
+  });
+
+  it('name이 빈 문자열이면 identity 폴백', () => {
+    expect(getReactionSenderName({ name: '', identity: 'user-2' })).toBe('user-2');
+  });
+
+  it('name·identity 모두 비면 기본 fallback (익명)', () => {
+    expect(getReactionSenderName({ name: '', identity: '' })).toBe('익명');
+    expect(getReactionSenderName(undefined)).toBe('익명');
+  });
+
+  it('fallback 인자로 본인용 "나" 같은 다른 값 override 가능', () => {
+    expect(getReactionSenderName({}, '나')).toBe('나');
+    expect(getReactionSenderName(undefined, '나')).toBe('나');
+  });
+});
+
+describe('decodeReactionPayload', () => {
+  function bytes(s: string): Uint8Array {
+    return new TextEncoder().encode(s);
+  }
+
+  it('정상 페이로드 → emoji 반환', () => {
+    expect(decodeReactionPayload(bytes('{"emoji":"👍"}'))).toBe('👍');
+  });
+
+  it('whitelist 미통과 emoji → null (보안 가드)', () => {
+    expect(decodeReactionPayload(bytes('{"emoji":"💩"}'))).toBeNull();
+  });
+
+  it('JSON 파싱 실패 → null (panel crash 방지)', () => {
+    expect(decodeReactionPayload(bytes('not-json'))).toBeNull();
+    expect(decodeReactionPayload(bytes(''))).toBeNull();
+  });
+
+  it('emoji 필드 누락/비-string → null', () => {
+    expect(decodeReactionPayload(bytes('{}'))).toBeNull();
+    expect(decodeReactionPayload(bytes('{"emoji":42}'))).toBeNull();
+    expect(decodeReactionPayload(bytes('{"foo":"bar"}'))).toBeNull();
+  });
+
+  it('인코드→디코드 round-trip 보존', () => {
+    for (const e of REACTION_EMOJIS) {
+      expect(decodeReactionPayload(encodeReactionPayload(e))).toBe(e);
+    }
+  });
+});
+
+describe('encodeReactionPayload', () => {
+  it('JSON shape `{"emoji":"..."}` UTF-8 bytes 반환', () => {
+    const bytes = encodeReactionPayload('🎉');
+    const text = new TextDecoder().decode(bytes);
+    expect(JSON.parse(text)).toEqual({ emoji: '🎉' });
+  });
+});
+
+describe('nextReactionId', () => {
+  it('동일 ms·다른 counter면 id 충돌 없음', () => {
+    expect(nextReactionId(1, 1000)).toBe('1000-1');
+    expect(nextReactionId(2, 1000)).toBe('1000-2');
+    expect(nextReactionId(1, 1000)).not.toBe(nextReactionId(2, 1000));
+  });
+
+  it('now 기본값은 Date.now() — 호출 시점이 다르면 prefix가 달라진다', () => {
+    const a = nextReactionId(1);
+    const b = nextReactionId(1, Date.now() + 1);
+    expect(a).not.toBe(b);
   });
 });
