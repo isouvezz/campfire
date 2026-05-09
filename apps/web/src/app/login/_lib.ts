@@ -70,3 +70,13 @@ export function getSubmitAriaProps(isLoading: boolean): {
     'aria-disabled': isLoading,
   };
 }
+
+// 입력 필드(email/password) 공유 className. page.tsx의 두 input(email, password)이
+// 동일한 시각 스타일을 가져 중복 인라인 노출되던 것을 단일 source로 통합한다.
+export const INPUT_CLASSNAME =
+  'w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40';
+
+// 입력 라벨(이메일/비밀번호) 공유 className. 두 label이 동일 typography를 갖던
+// 중복을 제거하고 디자인 시스템 변경 시 한 곳만 수정하면 되도록 한다.
+export const LABEL_CLASSNAME =
+  'mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400';

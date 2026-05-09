@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ERROR_ALERT_PROPS,
+  INPUT_CLASSNAME,
+  LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
   LOGIN_REDIRECT_PATH,
   NETWORK_ERROR,
@@ -69,7 +71,7 @@ export default function LoginPage() {
         <div className="rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+              <label htmlFor="email" className={LABEL_CLASSNAME}>
                 이메일
               </label>
               <input
@@ -80,13 +82,13 @@ export default function LoginPage() {
                 required
                 autoComplete="email"
                 {...getInputAriaProps(!!error)}
-                className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                className={INPUT_CLASSNAME}
                 placeholder="you@likelion.org"
               />
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+              <label htmlFor="password" className={LABEL_CLASSNAME}>
                 비밀번호
               </label>
               <input
@@ -97,7 +99,7 @@ export default function LoginPage() {
                 required
                 autoComplete="current-password"
                 {...getInputAriaProps(!!error)}
-                className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                className={INPUT_CLASSNAME}
                 placeholder="••••••••"
               />
             </div>

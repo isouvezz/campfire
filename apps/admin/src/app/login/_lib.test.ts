@@ -3,7 +3,9 @@ import {
   ADMIN_ONLY_ERROR,
   EMPTY_INPUT_ERROR,
   ERROR_ALERT_PROPS,
+  INPUT_CLASSNAME,
   INVALID_CREDENTIAL_ERROR,
+  LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
   LOGIN_ERROR_ID,
   LOGIN_REDIRECT_PATH,
@@ -193,5 +195,30 @@ describe('getSubmitAriaProps', () => {
     const a = getSubmitAriaProps(true);
     const b = getSubmitAriaProps(true);
     expect(a).not.toBe(b);
+  });
+});
+
+describe('INPUT_CLASSNAME / LABEL_CLASSNAME', () => {
+  it('INPUT_CLASSNAME is a non-empty string (centralized input style)', () => {
+    expect(typeof INPUT_CLASSNAME).toBe('string');
+    expect(INPUT_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('INPUT_CLASSNAME contains the focus-ring tokens that drive keyboard a11y feedback', () => {
+    // 키보드 사용자가 focus를 시각적으로 인지하려면 focus:ring/border 토큰이
+    // 반드시 포함되어야 한다 — 회귀로 누락되면 a11y 손실이므로 이 invariant를 잠근다.
+    expect(INPUT_CLASSNAME).toMatch(/focus:ring/);
+    expect(INPUT_CLASSNAME).toMatch(/focus:border-orange/);
+  });
+
+  it('LABEL_CLASSNAME is a non-empty string (centralized label style)', () => {
+    expect(typeof LABEL_CLASSNAME).toBe('string');
+    expect(LABEL_CLASSNAME.length).toBeGreaterThan(0);
+  });
+
+  it('LABEL_CLASSNAME marks the label as block + uppercase (visual contract)', () => {
+    // page.tsx의 두 라벨이 동일 typography를 갖는다는 시각 계약을 invariant로 잠근다.
+    expect(LABEL_CLASSNAME).toMatch(/\bblock\b/);
+    expect(LABEL_CLASSNAME).toMatch(/\buppercase\b/);
   });
 });
