@@ -546,7 +546,7 @@
       ]
     },
     "admin-monitoring": {
-      "currentScore": 94,
+      "currentScore": 95,
       "targetScore": 95,
       "metrics": {
         "typecheckErrors": 0,
@@ -554,36 +554,10 @@
         "lintWarnings": 0,
         "runtimeConsoleErrors": 1,
         "coveragePct": 100,
-        "visualDiffPct": 10.32373046875,
+        "visualDiffPct": 0,
         "subjectiveScore": 100
       },
       "history": [
-        {
-          "ts": "2026-05-08T17:45:15.331Z",
-          "score": 88,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 2,
-            "coveragePct": 100,
-            "visualDiffPct": 10.3234375,
-            "subjectiveScore": 90
-          }
-        },
-        {
-          "ts": "2026-05-08T17:47:01.919Z",
-          "score": 88,
-          "metrics": {
-            "typecheckErrors": 0,
-            "lintErrors": 0,
-            "lintWarnings": 0,
-            "runtimeConsoleErrors": 2,
-            "coveragePct": 100,
-            "visualDiffPct": 10.3234375,
-            "subjectiveScore": 90
-          }
-        },
         {
           "ts": "2026-05-08T17:49:30.577Z",
           "score": 88.2,
@@ -815,6 +789,32 @@
             "runtimeConsoleErrors": 1,
             "coveragePct": 100,
             "visualDiffPct": 10.32373046875,
+            "subjectiveScore": 100
+          }
+        },
+        {
+          "ts": "2026-05-09T12:16:41.637Z",
+          "score": 94,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 10.323828124999999,
+            "subjectiveScore": 100
+          }
+        },
+        {
+          "ts": "2026-05-09T12:20:45.748Z",
+          "score": 95,
+          "metrics": {
+            "typecheckErrors": 0,
+            "lintErrors": 0,
+            "lintWarnings": 0,
+            "runtimeConsoleErrors": 1,
+            "coveragePct": 100,
+            "visualDiffPct": 0,
             "subjectiveScore": 100
           }
         }

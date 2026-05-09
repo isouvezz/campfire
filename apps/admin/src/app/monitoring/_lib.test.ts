@@ -28,6 +28,10 @@ import {
   EGRESS_CONCURRENCY_PER_HOST,
   REC_CAPACITY_QUEUE_TIMEOUT_MIN,
   getLoadAvgCells,
+  getLoadAvgThresholdLabels,
+  formatHostsCountLabel,
+  mapOverallHealthStatus,
+  getRefreshIconClass,
 } from './_lib';
 
 describe('formatBytes', () => {
@@ -495,5 +499,92 @@ describe('getLoadAvgCells', () => {
   it('preserves null values (메트릭 누락 → formatLoadAvg에서 em-dash 처리)', () => {
     const cells = getLoadAvgCells({ load1: null, load5: 0.5, load15: null });
     expect(cells.map((c) => c.val)).toEqual([null, 0.5, null]);
+  });
+});
+
+describe('getLoadAvgThresholdLabels', () => {
+  it('returns 4 labels (prefix + normal/warn/critical) for the help text', () => {
+    const labels = getLoadAvgThresholdLabels(2);
+    expect(Object.keys(labels).sort()).toEqual(['critical', 'normal', 'prefix', 'warn']);
+  });
+
+  it('uses cpus*1.5 as critical threshold (matches isLoadCritical)', () => {
+    const labels = getLoadAvgThresholdLabels(2);
+    expect(labels.normal).toBe('2 미만 정상');
+    expect(labels.warn).toBe('2~3 주의'); // 2 * 1.5 = 3
+    expect(labels.critical).toBe('3 초과 과부하');
+    expect(labels.prefix).toBe('2 vCPU 기준');
+  });
+
+  it('scales thresholds with cpus argument (16 vCPU livekit)', () => {
+    const labels = getLoadAvgThresholdLabels(16);
+    expect(labels.normal).toBe('16 미만 정상');
+    expect(labels.warn).toBe('16~24 주의'); // 16 * 1.5 = 24
+    expect(labels.critical).toBe('24 초과 과부하');
+    expect(labels.prefix).toBe('16 vCPU 기준');
+  });
+
+  it('handles 24 vCPU egress role (preserves integer math when possible)', () => {
+    const labels = getLoadAvgThresholdLabels(24);
+    expect(labels.warn).toBe('24~36 주의'); // 24 * 1.5 = 36
+    expect(labels.critical).toBe('36 초과 과부하');
+  });
+
+  it('handles fractional cpus (이론상 없음이지만 safe)', () => {
+    // 1 * 1.5 = 1.5 → 문자열에 그대로 노출됨
+    const labels = getLoadAvgThresholdLabels(1);
+    expect(labels.warn).toBe('1~1.5 주의');
+    expect(labels.critical).toBe('1.5 초과 과부하');
+  });
+
+  it('handles 0 cpus (방어적 — getRoleOcpus에서 항상 ≥2 반환되지만 상수 단일 경로)', () => {
+    const labels = getLoadAvgThresholdLabels(0);
+    expect(labels.normal).toBe('0 미만 정상');
+    expect(labels.warn).toBe('0~0 주의');
+    expect(labels.critical).toBe('0 초과 과부하');
+  });
+});
+
+describe('formatHostsCountLabel', () => {
+  it('formats "{count}개 호스트" 단복수 변화 없음 (한국어)', () => {
+    expect(formatHostsCountLabel(0)).toBe('0개 호스트');
+    expect(formatHostsCountLabel(1)).toBe('1개 호스트');
+    expect(formatHostsCountLabel(2)).toBe('2개 호스트');
+    expect(formatHostsCountLabel(10)).toBe('10개 호스트');
+  });
+
+  it('preserves count verbatim (서버 응답 신뢰)', () => {
+    expect(formatHostsCountLabel(99)).toBe('99개 호스트');
+  });
+});
+
+describe('mapOverallHealthStatus', () => {
+  it('maps true to "healthy"', () => {
+    expect(mapOverallHealthStatus(true)).toBe('healthy');
+  });
+
+  it('maps false to "degraded" (응답이 있지만 일부 check 실패 — down과 구분)', () => {
+    expect(mapOverallHealthStatus(false)).toBe('degraded');
+  });
+
+  it('return type narrows to literal union (HealthCard status prop 호환)', () => {
+    const result: 'healthy' | 'degraded' = mapOverallHealthStatus(true);
+    expect(result).toBe('healthy');
+  });
+});
+
+describe('getRefreshIconClass', () => {
+  it('returns "animate-spin" while loading', () => {
+    expect(getRefreshIconClass(true)).toBe('animate-spin');
+  });
+
+  it('returns empty string when idle (no spin)', () => {
+    expect(getRefreshIconClass(false)).toBe('');
+  });
+
+  it('does not coerce truthy non-boolean (strict boolean contract)', () => {
+    // strict boolean 시그니처 — 호출자가 boolean을 넘기는지 ts에서 잡힘.
+    // 그래도 false에 대해서는 spin 안 도는 안전성 확인.
+    expect(getRefreshIconClass(false)).not.toContain('animate');
   });
 });

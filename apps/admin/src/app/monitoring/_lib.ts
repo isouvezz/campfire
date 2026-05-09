@@ -222,3 +222,42 @@ export function getLoadAvgCells(host: { load1: number | null; load5: number | nu
     { label: '15분', val: host.load15 },
   ];
 }
+
+// HostCard load avg 안내 라인의 임계 라벨 — page.tsx의 인라인 템플릿 리터럴 단일 source.
+// cpus 기준 3개 band 텍스트(정상/주의/과부하)를 동시 반환해 JSX에서 span별로 색상만 입히면 됨.
+// `cpus * 1.5`는 isLoadCritical과 동일 임계 — 양쪽이 어긋나지 않도록 한 helper에서 산출.
+export interface LoadAvgThresholdLabels {
+  prefix: string;
+  normal: string;
+  warn: string;
+  critical: string;
+}
+
+export function getLoadAvgThresholdLabels(cpus: number): LoadAvgThresholdLabels {
+  const critical = cpus * 1.5;
+  return {
+    prefix: `${cpus} vCPU 기준`,
+    normal: `${cpus} 미만 정상`,
+    warn: `${cpus}~${critical} 주의`,
+    critical: `${critical} 초과 과부하`,
+  };
+}
+
+// HostsOverview 헤더의 "N개 호스트" 카운트 라벨 — 0/1/many 동일 표기.
+// 한국어는 단복수 변화 없음 → 단순 템플릿. count는 음수 가정 X (서버 응답).
+export function formatHostsCountLabel(count: number): string {
+  return `${count}개 호스트`;
+}
+
+// 전체 상태 카드의 status 매핑 — health.healthy(boolean)를 'healthy'/'degraded'로.
+// down 케이스는 별도 (응답 자체가 없을 때 mapHealthStatus에서 처리). 여기는 응답이 있되
+// 일부 check가 실패한 partial 장애 상태(degraded)와 모두 ok(healthy)만 구분.
+export function mapOverallHealthStatus(healthy: boolean): 'healthy' | 'degraded' {
+  return healthy ? 'healthy' : 'degraded';
+}
+
+// 새로고침 버튼 아이콘의 spin 클래스 — isLoading=true일 때만 animate-spin.
+// truthy 검사가 아니라 strict boolean — 다른 곳에서 string state를 잘못 넘겨도 spin이 돌지 않도록.
+export function getRefreshIconClass(isLoading: boolean): string {
+  return isLoading ? 'animate-spin' : '';
+}

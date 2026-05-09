@@ -27,6 +27,10 @@ import {
   capacityBarWidth,
   formatRecCapacityHelpText,
   getLoadAvgCells,
+  getLoadAvgThresholdLabels,
+  formatHostsCountLabel,
+  mapOverallHealthStatus,
+  getRefreshIconClass,
 } from './_lib';
 
 interface CheckResult {
@@ -163,6 +167,7 @@ interface HostMetricsData { hosts: HostInfo[]; containers: ContainerMetric[]; re
 function HostCard({ host }: { host: HostInfo }) {
   const cpus = getRoleOcpus(host.role);
   const loadCritical = isLoadCritical(host.load15, cpus);
+  const thresholds = getLoadAvgThresholdLabels(cpus);
   return (
     <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5 space-y-4">
       <div className="flex items-center justify-between">
@@ -185,7 +190,7 @@ function HostCard({ host }: { host: HostInfo }) {
       {/* load avg — role별 cpus에 따라 임계 다름 */}
       <div>
         <p className="mb-2 text-[11px] text-zinc-500">
-          <span className="font-semibold text-zinc-400">평균 부하 (load avg)</span> — {cpus} vCPU 기준 <span className="text-green-400">{cpus} 미만 정상</span>, <span className="text-yellow-400">{cpus}~{cpus * 1.5} 주의</span>, <span className="text-red-400">{cpus * 1.5} 초과 과부하</span>.
+          <span className="font-semibold text-zinc-400">평균 부하 (load avg)</span> — {thresholds.prefix} <span className="text-green-400">{thresholds.normal}</span>, <span className="text-yellow-400">{thresholds.warn}</span>, <span className="text-red-400">{thresholds.critical}</span>.
         </p>
         <div className="grid grid-cols-3 gap-3">
           {getLoadAvgCells(host).map((x) => (
@@ -239,7 +244,7 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
             <Server size={16} className="text-zinc-400" />
             <h2 className="text-sm font-semibold text-white">인프라 요약</h2>
           </div>
-          <span className="text-[11px] text-zinc-500">{data.hosts.length}개 호스트</span>
+          <span className="text-[11px] text-zinc-500">{formatHostsCountLabel(data.hosts.length)}</span>
         </div>
         <div>
           <div className="mb-2 flex items-center justify-between">
@@ -350,7 +355,7 @@ export default function MonitoringPage() {
             </p>
           </div>
           <button onClick={loadHealth} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white">
-            <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
+            <RefreshCw size={14} className={getRefreshIconClass(isLoading)} />
             새로고침
           </button>
         </div>
@@ -367,7 +372,7 @@ export default function MonitoringPage() {
           <div className="space-y-6">
             {/* Row 1: Infrastructure health cards */}
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <HealthCard label="전체 상태" status={health.healthy ? 'healthy' : 'degraded'} icon={Server} />
+              <HealthCard label="전체 상태" status={mapOverallHealthStatus(health.healthy)} icon={Server} />
               <HealthCard label="PostgreSQL" status={mapHealthStatus(health.checks.postgres)} icon={Database}
                 detail={formatLatencyDetail(health.checks.postgres?.latencyMs)} />
               <HealthCard label="Redis" status={mapHealthStatus(health.checks.redis)} icon={Wifi}
