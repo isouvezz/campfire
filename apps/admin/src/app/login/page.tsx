@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { NETWORK_ERROR, parseAdminLoginErrorMessage, validateLoginInput } from './_lib';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -10,8 +11,9 @@ export default function AdminLoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !password.trim()) {
-      setError('이메일과 비밀번호를 입력해주세요.');
+    const validationError = validateLoginInput(email, password);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setIsLoading(true);
@@ -27,12 +29,12 @@ export default function AdminLoginPage() {
       if (res.ok) {
         window.location.href = '/admin';
       } else {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error === 'Admin access only' ? '관리자 계정만 접근 가능합니다.' : '이메일 또는 비밀번호가 올바르지 않습니다.');
+        const data = await res.json().catch(() => null);
+        setError(parseAdminLoginErrorMessage(data));
         setIsLoading(false);
       }
     } catch {
-      setError('네트워크 오류가 발생했습니다.');
+      setError(NETWORK_ERROR);
       setIsLoading(false);
     }
   }
