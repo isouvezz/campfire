@@ -2,7 +2,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { NETWORK_ERROR, parseLoginErrorMessage, validateLoginInput } from './_lib';
+import {
+  LOGIN_API_ENDPOINT,
+  LOGIN_REDIRECT_PATH,
+  NETWORK_ERROR,
+  buildLoginRequestInit,
+  parseLoginErrorMessage,
+  validateLoginInput,
+} from './_lib';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,11 +23,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: e, password: p }),
-      });
+      const res = await fetch(LOGIN_API_ENDPOINT, buildLoginRequestInit(e, p));
 
       if (!res.ok) {
         const json = await res.json().catch(() => null);
@@ -29,7 +32,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push('/');
+      router.push(LOGIN_REDIRECT_PATH);
       router.refresh();
     } catch {
       setError(NETWORK_ERROR);

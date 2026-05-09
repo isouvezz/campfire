@@ -3,6 +3,9 @@ import {
   ADMIN_ONLY_ERROR,
   EMPTY_INPUT_ERROR,
   INVALID_CREDENTIAL_ERROR,
+  LOGIN_API_ENDPOINT,
+  LOGIN_REDIRECT_PATH,
+  buildLoginRequestInit,
   parseAdminLoginErrorMessage,
   validateLoginInput,
 } from './_lib';
@@ -56,5 +59,75 @@ describe('parseAdminLoginErrorMessage', () => {
     expect(parseAdminLoginErrorMessage({ error: 'admin access only' })).toBe(INVALID_CREDENTIAL_ERROR);
     expect(parseAdminLoginErrorMessage({ error: 'Admin access only ' })).toBe(INVALID_CREDENTIAL_ERROR);
     expect(parseAdminLoginErrorMessage({ error: 'Admin access only!' })).toBe(INVALID_CREDENTIAL_ERROR);
+  });
+});
+
+describe('endpoint constants', () => {
+  it('LOGIN_API_ENDPOINT points at /admin/api/login', () => {
+    expect(LOGIN_API_ENDPOINT).toBe('/admin/api/login');
+  });
+
+  it('LOGIN_REDIRECT_PATH points at /admin', () => {
+    expect(LOGIN_REDIRECT_PATH).toBe('/admin');
+  });
+
+  it('admin endpoint and redirect are distinct from web (/api/login, /)', () => {
+    // Sanity: admin must NOT collide with web defaults — different mount points.
+    expect(LOGIN_API_ENDPOINT).not.toBe('/api/login');
+    expect(LOGIN_REDIRECT_PATH).not.toBe('/');
+  });
+});
+
+describe('buildLoginRequestInit', () => {
+  it('uses POST method', () => {
+    const init = buildLoginRequestInit('a@b.com', 'pw');
+    expect(init.method).toBe('POST');
+  });
+
+  it('sets Content-Type to application/json', () => {
+    const init = buildLoginRequestInit('a@b.com', 'pw');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it('serializes email/password into JSON body', () => {
+    const init = buildLoginRequestInit('admin@example.com', 's3cret');
+    expect(typeof init.body).toBe('string');
+    expect(JSON.parse(init.body as string)).toEqual({
+      email: 'admin@example.com',
+      password: 's3cret',
+    });
+  });
+
+  it('preserves unicode in email/password without mangling', () => {
+    const init = buildLoginRequestInit('관리자@likelion.org', '관리자비번🔧');
+    expect(JSON.parse(init.body as string)).toEqual({
+      email: '관리자@likelion.org',
+      password: '관리자비번🔧',
+    });
+  });
+
+  it('escapes embedded double-quotes safely (valid JSON)', () => {
+    const init = buildLoginRequestInit('x"y@example.com', 'p"q');
+    const body = init.body as string;
+    expect(() => JSON.parse(body)).not.toThrow();
+    expect(JSON.parse(body)).toEqual({ email: 'x"y@example.com', password: 'p"q' });
+  });
+
+  it('handles empty strings (caller should validate first, but builder is total)', () => {
+    const init = buildLoginRequestInit('', '');
+    expect(JSON.parse(init.body as string)).toEqual({ email: '', password: '' });
+  });
+
+  it('returns a fresh object each call (no shared mutable state)', () => {
+    const a = buildLoginRequestInit('a@b.com', 'pw1');
+    const b = buildLoginRequestInit('a@b.com', 'pw2');
+    expect(a).not.toBe(b);
+    expect(a.headers).not.toBe(b.headers);
+  });
+
+  it('does not include extra fields in body beyond email/password', () => {
+    const init = buildLoginRequestInit('a@b.com', 'pw');
+    const parsed = JSON.parse(init.body as string);
+    expect(Object.keys(parsed).sort()).toEqual(['email', 'password']);
   });
 });

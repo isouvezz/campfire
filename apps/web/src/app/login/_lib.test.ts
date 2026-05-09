@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_INPUT_ERROR,
   INVALID_CREDENTIAL_ERROR,
+  LOGIN_API_ENDPOINT,
+  LOGIN_REDIRECT_PATH,
+  buildLoginRequestInit,
   parseLoginErrorMessage,
   validateLoginInput,
 } from './_lib';
@@ -51,5 +54,69 @@ describe('parseLoginErrorMessage', () => {
   it('falls back when input is a string or number', () => {
     expect(parseLoginErrorMessage('not json')).toBe(INVALID_CREDENTIAL_ERROR);
     expect(parseLoginErrorMessage(42)).toBe(INVALID_CREDENTIAL_ERROR);
+  });
+});
+
+describe('endpoint constants', () => {
+  it('LOGIN_API_ENDPOINT points at /api/login', () => {
+    expect(LOGIN_API_ENDPOINT).toBe('/api/login');
+  });
+
+  it('LOGIN_REDIRECT_PATH points at root /', () => {
+    expect(LOGIN_REDIRECT_PATH).toBe('/');
+  });
+});
+
+describe('buildLoginRequestInit', () => {
+  it('uses POST method', () => {
+    const init = buildLoginRequestInit('a@b.com', 'pw');
+    expect(init.method).toBe('POST');
+  });
+
+  it('sets Content-Type to application/json', () => {
+    const init = buildLoginRequestInit('a@b.com', 'pw');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it('serializes email/password into JSON body', () => {
+    const init = buildLoginRequestInit('alice@example.com', 'hunter2');
+    expect(typeof init.body).toBe('string');
+    expect(JSON.parse(init.body as string)).toEqual({
+      email: 'alice@example.com',
+      password: 'hunter2',
+    });
+  });
+
+  it('preserves unicode in email/password without mangling', () => {
+    const init = buildLoginRequestInit('재헌@likelion.org', '비밀번호🔥');
+    expect(JSON.parse(init.body as string)).toEqual({
+      email: '재헌@likelion.org',
+      password: '비밀번호🔥',
+    });
+  });
+
+  it('escapes embedded double-quotes safely (valid JSON)', () => {
+    const init = buildLoginRequestInit('a"b@example.com', 'p"w');
+    const body = init.body as string;
+    expect(() => JSON.parse(body)).not.toThrow();
+    expect(JSON.parse(body)).toEqual({ email: 'a"b@example.com', password: 'p"w' });
+  });
+
+  it('handles empty strings (caller should validate first, but builder is total)', () => {
+    const init = buildLoginRequestInit('', '');
+    expect(JSON.parse(init.body as string)).toEqual({ email: '', password: '' });
+  });
+
+  it('returns a fresh object each call (no shared mutable state)', () => {
+    const a = buildLoginRequestInit('a@b.com', 'pw1');
+    const b = buildLoginRequestInit('a@b.com', 'pw2');
+    expect(a).not.toBe(b);
+    expect(a.headers).not.toBe(b.headers);
+  });
+
+  it('does not include extra fields in body beyond email/password', () => {
+    const init = buildLoginRequestInit('a@b.com', 'pw');
+    const parsed = JSON.parse(init.body as string);
+    expect(Object.keys(parsed).sort()).toEqual(['email', 'password']);
   });
 });

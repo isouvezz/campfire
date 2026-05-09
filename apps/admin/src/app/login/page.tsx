@@ -1,7 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { NETWORK_ERROR, parseAdminLoginErrorMessage, validateLoginInput } from './_lib';
+import {
+  LOGIN_API_ENDPOINT,
+  LOGIN_REDIRECT_PATH,
+  NETWORK_ERROR,
+  buildLoginRequestInit,
+  parseAdminLoginErrorMessage,
+  validateLoginInput,
+} from './_lib';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -20,14 +27,10 @@ export default function AdminLoginPage() {
     setError('');
 
     try {
-      const res = await fetch('/admin/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await fetch(LOGIN_API_ENDPOINT, buildLoginRequestInit(email, password));
 
       if (res.ok) {
-        window.location.href = '/admin';
+        window.location.href = LOGIN_REDIRECT_PATH;
       } else {
         const data = await res.json().catch(() => null);
         setError(parseAdminLoginErrorMessage(data));
