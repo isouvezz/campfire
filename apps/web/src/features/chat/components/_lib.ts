@@ -10,6 +10,7 @@
 // 순수 함수만 추출. UI/state 로직은 그대로 컴포넌트 안에 둔다.
 
 import type { ClassRole, MessageDto } from '@campfire/shared';
+import { ROLE_LABELS, isManagementRole } from '@campfire/shared';
 import { isStableMessageId } from '../hooks/_lib';
 
 /** 메시지 그룹핑 최대 시간차 (5분). 같은 발신자 + 5분 이내면 헤더 1번만 표시. */
@@ -230,4 +231,105 @@ export function findLastOwnEditableMessage(
 ): MessageDto | undefined {
   if (!currentUserId) return undefined;
   return messages.find((m) => m.userId === currentUserId && isStableMessageId(m.id));
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// MessageItem inline helpers (rendering decisions)
+// ──────────────────────────────────────────────────────────────────────────────
+
+/** 빈 사용자 이름 표시 시 폴백 — 본인 메시지는 백엔드가 userName을 채우지 않을 수 있어 '나'. */
+export const FALLBACK_DISPLAY_NAME = '나';
+
+/**
+ * 메시지 발신자 표시 이름 — `userName`이 비어 있으면 '나'.
+ * 본인 옵티미스틱 메시지는 ack 전 userName이 비어있을 수 있어 '나' 폴백이 필요하다.
+ */
+export function getMessageDisplayName(userName: string | null | undefined): string {
+  return userName && userName.length > 0 ? userName : FALLBACK_DISPLAY_NAME;
+}
+
+/**
+ * 수정된 메시지 여부 — 생성/수정 timestamp가 다르면 true.
+ * Prisma `updatedAt`은 첫 INSERT에서도 createdAt과 동일 ms로 채워지므로 strict equality로 충분하다.
+ */
+export function isMessageEdited(
+  msg: Pick<MessageDto, 'createdAt' | 'updatedAt'>,
+): boolean {
+  return msg.updatedAt !== msg.createdAt;
+}
+
+/**
+ * 메시지 삭제 권한 — 본인이거나 ADMIN이거나 관리 역할(INSTRUCTOR/ASSISTANT/MANAGER).
+ *
+ * MENTOR/STUDENT는 본인 메시지만 삭제 가능. ADMIN(시스템 전역 관리자)은 클래스 역할에 없는
+ * 별도 역할이라 isManagementRole에 잡히지 않으므로 별도 분기 유지.
+ */
+export function canDeleteMessage(isOwner: boolean, currentUserRole: string): boolean {
+  if (isOwner) return true;
+  if (currentUserRole === 'ADMIN') return true;
+  return isManagementRole(currentUserRole);
+}
+
+/**
+ * 발신자 옆 역할 뱃지 표시 여부 — STUDENT는 라벨 미표시(다수가 STUDENT라 시각적 노이즈),
+ * 알 수 없는 역할(빈/타 시스템 enum)도 미표시.
+ */
+export function shouldShowRoleBadge(role: string | null | undefined): boolean {
+  if (!role) return false;
+  if (role === 'STUDENT') return false;
+  return role in ROLE_LABELS;
+}
+
+/**
+ * 메시지 수정 textarea의 줄 수 — 줄 수 + 1, 최대 max(기본 8)로 클램프.
+ * 줄 수 + 1: 마지막 줄 끝에 캐럿이 보이도록 한 줄 여유. 빈 문자열도 최소 2줄 보장.
+ */
+export function getEditTextareaRows(content: string, max: number = 8): number {
+  const lineCount = content.split('\n').length;
+  return Math.min(lineCount + 1, max);
+}
+
+/**
+ * 수정 제출 시 보낼 trim된 텍스트 — 제출 안 할 거면 null.
+ * - 빈 문자열로 trim되면 null (수정으로 빈 메시지 만들 수 없음)
+ * - 원본과 동일하면 null (no-op edit은 서버 호출 안 함)
+ *
+ * 참고: 빈 메시지로 만들고 싶으면 삭제 버튼을 써야 하며, 본 함수는 의도적으로 reject한다.
+ */
+export function computeEditedContent(
+  currentContent: string,
+  originalContent: string,
+): string | null {
+  const trimmed = currentContent.trim();
+  if (!trimmed) return null;
+  if (trimmed === originalContent) return null;
+  return trimmed;
+}
+
+/**
+ * "NEW" 라인 표시 여부 — 직전 메시지의 id가 seenBoundary와 일치할 때만.
+ * `prevMsgId`가 undefined(첫 메시지)거나 boundary가 null이면 false.
+ */
+export function shouldShowNewLine(
+  prevMsgId: string | undefined,
+  newLineAfterMsgId: string | null,
+): boolean {
+  if (!newLineAfterMsgId) return false;
+  if (!prevMsgId) return false;
+  return prevMsgId === newLineAfterMsgId;
+}
+
+/**
+ * 채널 첫 로드 시 "이미 본 메시지" 경계로 쓸 id — sortedAsc(오래된→최신) 마지막 메시지 id.
+ *
+ * 마지막 메시지가 옵티미스틱(temp-) 상태라면 undefined를 반환 — 옵티미스틱 ack 전엔 boundary
+ * 미설정 상태로 둬서, ack 직후 진짜 id로 boundary가 잡히도록 한다.
+ */
+export function pickInitialSeenBoundaryId(
+  sortedAsc: readonly MessageDto[],
+): string | undefined {
+  const latest = sortedAsc[sortedAsc.length - 1];
+  if (!latest) return undefined;
+  if (!isStableMessageId(latest.id)) return undefined;
+  return latest.id;
 }

@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
-import { ROLE_LABELS, isManagementRole, type ClassRole } from '@campfire/shared';
+import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { LinkPreview, extractFirstUrl } from './LinkPreview';
 import { FileAttachment } from './FileAttachment';
@@ -11,17 +11,25 @@ import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
 import {
   buildMessageLink,
+  canDeleteMessage,
+  computeEditedContent,
   findLastOwnEditableMessage,
   formatDate,
   formatFullDateTime,
   formatRelativeTime,
   formatTime,
   formatTimeShort,
+  getEditTextareaRows,
+  getMessageDisplayName,
   getRoleBadgeClass,
   getRoleColorClass,
+  isMessageEdited,
   isNearBottom,
   isSameGroup,
   needsDateSeparator,
+  pickInitialSeenBoundaryId,
+  shouldShowNewLine,
+  shouldShowRoleBadge,
   shouldShowScrollButton,
   shouldTriggerLoadMore,
 } from './_lib';
@@ -107,8 +115,8 @@ const MessageItem = memo(function MessageItem({
   const isOptimistic = isOptimisticMessageId(msg.id);
   const isFailed = isFailedMessageId(msg.id);
   const isOwner = msg.userId === currentUserId;
-  const canDelete = isOwner || currentUserRole === 'ADMIN' || isManagementRole(currentUserRole);
-  const isEdited = msg.updatedAt !== msg.createdAt;
+  const canDelete = canDeleteMessage(isOwner, currentUserRole);
+  const isEdited = isMessageEdited(msg);
 
   // ↑키 수정 요청 처리
   useEffect(() => {
@@ -127,9 +135,9 @@ const MessageItem = memo(function MessageItem({
   }, [isEditing]);
 
   function handleEditSubmit() {
-    const trimmed = editContent.trim();
-    if (trimmed && trimmed !== msg.content) {
-      onEdit(msg.id, trimmed);
+    const next = computeEditedContent(editContent, msg.content);
+    if (next !== null) {
+      onEdit(msg.id, next);
     }
     setIsEditing(false);
   }
@@ -259,8 +267,8 @@ const MessageItem = memo(function MessageItem({
         <div className="flex gap-3">
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                <Avatar userId={msg.userId} name={msg.userName || '나'} avatarUrl={msg.userAvatarUrl} size="md" />
+              <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <Avatar userId={msg.userId} name={getMessageDisplayName(msg.userName)} avatarUrl={msg.userAvatarUrl} size="md" />
               </ClickableUser>
             ) : (
               <div className="flex h-full items-center justify-center">
@@ -272,13 +280,13 @@ const MessageItem = memo(function MessageItem({
           <div className="min-w-0 flex-1">
             {isGroupStart && (
               <div className="flex items-center gap-1.5 min-w-0">
-                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className={`text-[15px] font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{msg.userName || '나'}</span>
+                <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                  <span className={`text-[15px] font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{getMessageDisplayName(msg.userName)}</span>
                 </ClickableUser>
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
                 )}
-                {msg.userRole && msg.userRole !== 'STUDENT' && ROLE_LABELS[msg.userRole as ClassRole] && (
+                {shouldShowRoleBadge(msg.userRole) && (
                   <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
@@ -294,7 +302,7 @@ const MessageItem = memo(function MessageItem({
               <div className="mt-1">
                 <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
                   className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  rows={Math.min(editContent.split('\n').length + 1, 8)} />
+                  rows={getEditTextareaRows(editContent)} />
                 <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
                   <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
                 </div>
@@ -443,10 +451,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // 초기 로드 완료 후 "seen boundary" 설정 — 이후 메시지가 NEW 라인 아래로
   useEffect(() => {
     if (!isLoading && sorted.length > 0 && !seenBoundaryRef.current) {
-      const latestId = sorted[sorted.length - 1]?.id;
-      if (latestId && !isOptimisticMessageId(latestId)) {
-        seenBoundaryRef.current = latestId;
-      }
+      const boundary = pickInitialSeenBoundaryId(sorted);
+      if (boundary) seenBoundaryRef.current = boundary;
     }
   }, [isLoading, sorted]);
 
@@ -569,7 +575,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
           const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);
           const showDateSep = needsDateSeparator(prevMsg, msg);
-          const showNewLine = newLineAfterMsgId && prevMsg?.id === newLineAfterMsgId;
+          const showNewLine = shouldShowNewLine(prevMsg?.id, newLineAfterMsgId);
 
           return (
             <div key={msg.id}>

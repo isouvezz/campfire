@@ -2,6 +2,7 @@ import type { MessageDto } from '@campfire/shared';
 import { describe, expect, it } from 'vitest';
 import {
   EMOJI_SHORTCODES,
+  FALLBACK_DISPLAY_NAME,
   GROUP_WINDOW_MS,
   LOAD_MORE_TOP_THRESHOLD_PX,
   MESSAGE_LINK_PARAM,
@@ -10,6 +11,8 @@ import {
   ROLE_COLORS,
   SCROLL_BUTTON_THRESHOLD_PX,
   buildMessageLink,
+  canDeleteMessage,
+  computeEditedContent,
   findLastOwnEditableMessage,
   formatDate,
   formatFileSize,
@@ -17,12 +20,18 @@ import {
   formatRelativeTime,
   formatTime,
   formatTimeShort,
+  getEditTextareaRows,
+  getMessageDisplayName,
   getRoleBadgeClass,
   getRoleColorClass,
+  isMessageEdited,
   isNearBottom,
   isSameGroup,
   needsDateSeparator,
+  pickInitialSeenBoundaryId,
   replaceEmojiShortcodes,
+  shouldShowNewLine,
+  shouldShowRoleBadge,
   shouldShowScrollButton,
   shouldTriggerLoadMore,
 } from './_lib';
@@ -511,5 +520,239 @@ describe('findLastOwnEditableMessage', () => {
   it('returns undefined when only optimistic/failed own messages exist', () => {
     const msgs = [own('temp-1'), own('failed-temp-2')];
     expect(findLastOwnEditableMessage(msgs, 'me')).toBeUndefined();
+  });
+});
+
+describe('FALLBACK_DISPLAY_NAME', () => {
+  it('is the canonical own-user fallback "나"', () => {
+    expect(FALLBACK_DISPLAY_NAME).toBe('나');
+  });
+});
+
+describe('getMessageDisplayName', () => {
+  it('returns the userName when populated', () => {
+    expect(getMessageDisplayName('Alice')).toBe('Alice');
+  });
+
+  it('returns "나" fallback when userName is empty string', () => {
+    expect(getMessageDisplayName('')).toBe(FALLBACK_DISPLAY_NAME);
+  });
+
+  it('returns "나" fallback when userName is null (server hasn\'t hydrated own optimistic msg yet)', () => {
+    expect(getMessageDisplayName(null)).toBe(FALLBACK_DISPLAY_NAME);
+  });
+
+  it('returns "나" fallback when userName is undefined', () => {
+    expect(getMessageDisplayName(undefined)).toBe(FALLBACK_DISPLAY_NAME);
+  });
+
+  it('preserves whitespace-only names verbatim (does NOT trim — backend invariant: 공백명 자체가 유효 사용자)', () => {
+    // 공백만 있는 이름은 사실상 발생하지 않지만 함수는 boolean 길이 검사만 한다.
+    expect(getMessageDisplayName(' ')).toBe(' ');
+  });
+});
+
+describe('isMessageEdited', () => {
+  it('returns false when createdAt === updatedAt (Prisma sets identical ts on INSERT)', () => {
+    const msg = buildMsg({
+      createdAt: '2026-05-09T01:00:00.000Z',
+      updatedAt: '2026-05-09T01:00:00.000Z',
+    });
+    expect(isMessageEdited(msg)).toBe(false);
+  });
+
+  it('returns true when updatedAt differs from createdAt by even one ms', () => {
+    const msg = buildMsg({
+      createdAt: '2026-05-09T01:00:00.000Z',
+      updatedAt: '2026-05-09T01:00:00.001Z',
+    });
+    expect(isMessageEdited(msg)).toBe(true);
+  });
+
+  it('returns true for a typical user-edit gap of seconds', () => {
+    const msg = buildMsg({
+      createdAt: '2026-05-09T01:00:00.000Z',
+      updatedAt: '2026-05-09T01:00:30.000Z',
+    });
+    expect(isMessageEdited(msg)).toBe(true);
+  });
+
+  it('accepts the bare {createdAt, updatedAt} pick shape (call sites can pass partial)', () => {
+    expect(
+      isMessageEdited({ createdAt: '2026-05-09T01:00:00.000Z', updatedAt: '2026-05-09T01:00:00.000Z' }),
+    ).toBe(false);
+  });
+});
+
+describe('canDeleteMessage', () => {
+  it('returns true when the user is the owner regardless of role', () => {
+    expect(canDeleteMessage(true, 'STUDENT')).toBe(true);
+    expect(canDeleteMessage(true, '')).toBe(true);
+    expect(canDeleteMessage(true, 'MENTOR')).toBe(true);
+  });
+
+  it('returns true for system ADMIN even if not owner', () => {
+    expect(canDeleteMessage(false, 'ADMIN')).toBe(true);
+  });
+
+  it('returns true for management roles (INSTRUCTOR/ASSISTANT/MANAGER) even if not owner', () => {
+    expect(canDeleteMessage(false, 'INSTRUCTOR')).toBe(true);
+    expect(canDeleteMessage(false, 'ASSISTANT')).toBe(true);
+    expect(canDeleteMessage(false, 'MANAGER')).toBe(true);
+  });
+
+  it('returns false for non-owner MENTOR (mentor cannot delete others\' messages)', () => {
+    expect(canDeleteMessage(false, 'MENTOR')).toBe(false);
+  });
+
+  it('returns false for non-owner STUDENT', () => {
+    expect(canDeleteMessage(false, 'STUDENT')).toBe(false);
+  });
+
+  it('returns false for unknown role + non-owner', () => {
+    expect(canDeleteMessage(false, 'GHOST')).toBe(false);
+    expect(canDeleteMessage(false, '')).toBe(false);
+  });
+});
+
+describe('shouldShowRoleBadge', () => {
+  it('returns true for INSTRUCTOR/ASSISTANT/MANAGER/MENTOR (badges users want to see)', () => {
+    expect(shouldShowRoleBadge('INSTRUCTOR')).toBe(true);
+    expect(shouldShowRoleBadge('ASSISTANT')).toBe(true);
+    expect(shouldShowRoleBadge('MANAGER')).toBe(true);
+    expect(shouldShowRoleBadge('MENTOR')).toBe(true);
+  });
+
+  it('returns false for STUDENT (vast majority — visual noise)', () => {
+    expect(shouldShowRoleBadge('STUDENT')).toBe(false);
+  });
+
+  it('returns false for nullish/empty role', () => {
+    expect(shouldShowRoleBadge(null)).toBe(false);
+    expect(shouldShowRoleBadge(undefined)).toBe(false);
+    expect(shouldShowRoleBadge('')).toBe(false);
+  });
+
+  it('returns false for unknown role (typo / cross-system enum miss)', () => {
+    expect(shouldShowRoleBadge('GHOST')).toBe(false);
+  });
+
+  it('returns false for case-mismatched role (enum keys are uppercase only)', () => {
+    expect(shouldShowRoleBadge('instructor')).toBe(false);
+  });
+});
+
+describe('getEditTextareaRows', () => {
+  it('returns 2 for empty content (1 line + 1 caret room)', () => {
+    expect(getEditTextareaRows('')).toBe(2);
+  });
+
+  it('returns 2 for single-line content', () => {
+    expect(getEditTextareaRows('hello')).toBe(2);
+  });
+
+  it('returns lineCount + 1 below the cap', () => {
+    expect(getEditTextareaRows('a\nb')).toBe(3);
+    expect(getEditTextareaRows('a\nb\nc')).toBe(4);
+  });
+
+  it('caps at the default max of 8 rows', () => {
+    const many = Array.from({ length: 20 }).map((_, i) => `line ${i}`).join('\n');
+    expect(getEditTextareaRows(many)).toBe(8);
+  });
+
+  it('respects custom max override', () => {
+    expect(getEditTextareaRows('a\nb\nc\nd\ne', 3)).toBe(3);
+    expect(getEditTextareaRows('a\nb', 10)).toBe(3);
+  });
+
+  it('treats trailing newline as an extra line (split semantics)', () => {
+    // 'a\n'.split('\n') => ['a', ''] → length 2 → +1 → 3
+    expect(getEditTextareaRows('a\n')).toBe(3);
+  });
+});
+
+describe('computeEditedContent', () => {
+  it('returns null for empty input (no-op edit, blocks blanking the message)', () => {
+    expect(computeEditedContent('', 'hello')).toBeNull();
+  });
+
+  it('returns null for whitespace-only input (trim → empty)', () => {
+    expect(computeEditedContent('   ', 'hello')).toBeNull();
+    expect(computeEditedContent('\n\n', 'hello')).toBeNull();
+  });
+
+  it('returns null when trimmed value equals the original (no-op edit, no server call)', () => {
+    expect(computeEditedContent('hello', 'hello')).toBeNull();
+  });
+
+  it('returns null when only surrounding whitespace differs (trim normalises before compare)', () => {
+    expect(computeEditedContent('  hello  ', 'hello')).toBeNull();
+  });
+
+  it('returns the trimmed value when content differs', () => {
+    expect(computeEditedContent('hi there', 'hello')).toBe('hi there');
+  });
+
+  it('returns the trimmed value (strips leading/trailing whitespace before submit)', () => {
+    expect(computeEditedContent('  hi there  ', 'hello')).toBe('hi there');
+  });
+
+  it('preserves internal whitespace (only outer is trimmed)', () => {
+    expect(computeEditedContent('  hi  there  ', 'hello')).toBe('hi  there');
+  });
+});
+
+describe('shouldShowNewLine', () => {
+  it('returns false when newLineAfterMsgId is null (no NEW marker active)', () => {
+    expect(shouldShowNewLine('m1', null)).toBe(false);
+  });
+
+  it('returns false when prevMsgId is undefined (first message in list — never has NEW above it)', () => {
+    expect(shouldShowNewLine(undefined, 'm1')).toBe(false);
+  });
+
+  it('returns false when both inputs are missing', () => {
+    expect(shouldShowNewLine(undefined, null)).toBe(false);
+  });
+
+  it('returns true when prev id matches the seen-boundary id', () => {
+    expect(shouldShowNewLine('m1', 'm1')).toBe(true);
+  });
+
+  it('returns false when prev id differs from boundary id', () => {
+    expect(shouldShowNewLine('m1', 'm2')).toBe(false);
+  });
+
+  it('rejects empty-string prev id (defensive — prev?.id should never be "")', () => {
+    // 빈 문자열은 truthy check에 의해 falsy. 사용자에게 NEW 라인이 깜빡이지 않게 한다.
+    expect(shouldShowNewLine('', 'm1')).toBe(false);
+  });
+});
+
+describe('pickInitialSeenBoundaryId', () => {
+  it('returns undefined for empty list', () => {
+    expect(pickInitialSeenBoundaryId([])).toBeUndefined();
+  });
+
+  it('returns the last (newest) id when it is stable', () => {
+    const msgs = [buildMsg({ id: 'm1' }), buildMsg({ id: 'm2' }), buildMsg({ id: 'm3' })];
+    expect(pickInitialSeenBoundaryId(msgs)).toBe('m3');
+  });
+
+  it('returns undefined when the last message is optimistic (temp-) — boundary deferred until ack', () => {
+    const msgs = [buildMsg({ id: 'm1' }), buildMsg({ id: 'temp-9' })];
+    expect(pickInitialSeenBoundaryId(msgs)).toBeUndefined();
+  });
+
+  it('returns undefined when the last message is failed (failed-) — never set boundary on failure', () => {
+    const msgs = [buildMsg({ id: 'm1' }), buildMsg({ id: 'failed-temp-9' })];
+    expect(pickInitialSeenBoundaryId(msgs)).toBeUndefined();
+  });
+
+  it('does not look back further than the last entry (mid-list optimistic does not affect result)', () => {
+    // 옵티미스틱이 list 중간에 있어도 마지막이 stable이면 그대로 반환.
+    const msgs = [buildMsg({ id: 'm1' }), buildMsg({ id: 'temp-2' }), buildMsg({ id: 'm3' })];
+    expect(pickInitialSeenBoundaryId(msgs)).toBe('m3');
   });
 });
