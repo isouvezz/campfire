@@ -7,6 +7,7 @@ import { ChatInput } from './ChatInput';
 import { ThreadPanel } from './ThreadPanel';
 import { PinPanel } from './PinPanel';
 import { useMessages } from '../hooks/useMessages';
+import { isOptimisticMessageId } from '../hooks/_lib';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
@@ -76,7 +77,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   useEffect(() => {
     if (channelId && messages.length > 0 && onMarkAsRead) {
       const latest = messages[0];
-      if (latest && !latest.id.startsWith('temp-')) {
+      if (latest && !isOptimisticMessageId(latest.id)) {
         if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current);
         markAsReadTimerRef.current = setTimeout(() => {
           onMarkAsRead(channelId, latest.id);

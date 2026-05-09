@@ -20,6 +20,11 @@ import {
   isSameGroup,
   needsDateSeparator,
 } from './_lib';
+import {
+  isFailedMessageId,
+  isOptimisticMessageId,
+  isStableMessageId,
+} from '../hooks/_lib';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
@@ -95,8 +100,8 @@ const MessageItem = memo(function MessageItem({
   const [editContent, setEditContent] = useState(msg.content);
   const editRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
-  const isOptimistic = msg.id.startsWith('temp-');
-  const isFailed = msg.id.startsWith('failed-');
+  const isOptimistic = isOptimisticMessageId(msg.id);
+  const isFailed = isFailedMessageId(msg.id);
   const isOwner = msg.userId === currentUserId;
   const canDelete = isOwner || currentUserRole === 'ADMIN' || isManagementRole(currentUserRole);
   const isEdited = msg.updatedAt !== msg.createdAt;
@@ -370,7 +375,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   useEffect(() => {
     function handleEditLast() {
       // 최신순(messages[0])에서 내 메시지 중 가장 최근 것 찾기
-      const lastOwn = messages.find((m) => m.userId === currentUserId && !m.id.startsWith('temp-') && !m.id.startsWith('failed-'));
+      const lastOwn = messages.find((m) => m.userId === currentUserId && isStableMessageId(m.id));
       if (lastOwn) {
         setEditRequestId(lastOwn.id);
         // 해당 메시지로 스크롤
@@ -436,7 +441,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   useEffect(() => {
     if (!isLoading && sorted.length > 0 && !seenBoundaryRef.current) {
       const latestId = sorted[sorted.length - 1]?.id;
-      if (latestId && !latestId.startsWith('temp-')) {
+      if (latestId && !isOptimisticMessageId(latestId)) {
         seenBoundaryRef.current = latestId;
       }
     }

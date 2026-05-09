@@ -7,11 +7,14 @@ import type { Socket } from 'socket.io-client';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { isChannelMuted, isSoundEnabled } from '@/lib/notification-settings';
 import { useToast } from '@/components/ui/Toast';
-
-// 클라 측 송신 rate limit — 정상 사용자 실수 폭주 방지 (악의적 abuse 차단은 서버 측 별도 layer 필요).
-// 정책: 1초 3건 또는 분당 30건. 일반 채널 빈도(분당 5-10건)의 3-6배 마진.
-const RATE_LIMIT_PER_SECOND = 3;
-const RATE_LIMIT_PER_MINUTE = 30;
+import {
+  buildOptimisticMessage,
+  checkSendRateLimit,
+  isFailedMessageId,
+  makeFailedId,
+  makeTempId,
+  trimMessages,
+} from './_lib';
 
 interface UseMessagesResult {
   messages: MessageDto[];
@@ -23,13 +26,6 @@ interface UseMessagesResult {
   deleteMessage: (messageId: string) => void;
   retryMessage: (failedId: string) => void;
   dismissFailedMessage: (failedId: string) => void;
-}
-
-// 메모리 내 최대 메시지 수 (이 이상이면 오래된 메시지부터 제거)
-const MAX_MESSAGES = 500;
-
-function trimMessages(msgs: MessageDto[]): MessageDto[] {
-  return msgs.length > MAX_MESSAGES ? msgs.slice(0, MAX_MESSAGES) : msgs;
 }
 
 export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null): UseMessagesResult {
@@ -355,47 +351,26 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     // 송신 rate limit (재전송/reconnect 큐는 우회).
     if (!options?.bypassRateLimit) {
-      const now = Date.now();
-      // 1분 이전 timestamp pruning
-      sendTimestampsRef.current = sendTimestampsRef.current.filter((t) => now - t < 60_000);
-      const lastSec = sendTimestampsRef.current.filter((t) => now - t < 1_000).length;
-      const lastMin = sendTimestampsRef.current.length;
-      if (lastSec >= RATE_LIMIT_PER_SECOND || lastMin >= RATE_LIMIT_PER_MINUTE) {
-        toast('메시지를 너무 빨리 보내고 있습니다 (1초 3건 / 분당 30건 한도)', 'error');
+      const result = checkSendRateLimit(sendTimestampsRef.current, Date.now());
+      if (!result.allowed) {
+        toast(result.message, 'error');
         return;
       }
-      sendTimestampsRef.current.push(now);
+      sendTimestampsRef.current = result.timestamps;
     }
 
-    const tempId = `temp-${Date.now()}`;
-    // 첨부파일도 optimistic 단계에 포함 — 안 그러면 서버 ack 후 메시지 높이가 자라면서
-    // 새 메시지 추가 useEffect의 scrollIntoView가 이미 지나간 시점이 되어 첨부 영역이 viewport 아래로 묻힘
-    const optimisticAttachments = attachments?.map((a, i) => ({
-      id: `${tempId}-att-${i}`,
-      fileName: a.fileName,
-      fileSize: a.fileSize,
-      mimeType: a.mimeType,
-      url: a.url,
-    }));
-
+    const nowMs = Date.now();
+    const tempId = makeTempId(nowMs);
     // PR #70로 mount 시점부터 session이 정상이라 currentUserRef.current는 항상 채워져 있음.
     // 만약 race로 빈 값이면 fallback에 의존 (server ack가 정확한 정보로 갱신).
-    const sender = currentUserRef.current;
-    // createdAt/updatedAt은 반드시 동일 ISO string으로 채운다.
-    // 별개로 new Date().toISOString()을 두 번 호출하면 ms 경계를 가로지를 때 1ms 차이가 나고,
-    // ack 후에도 그 값이 남아 isEdited=true로 평가되어 "(수정됨)"이 잘못 표시되는 race가 있다.
-    const now = new Date().toISOString();
-    const optimistic: MessageDto = {
-      id: tempId,
+    const optimistic = buildOptimisticMessage({
+      tempId,
       channelId: ch,
-      userId: sender?.id ?? '',
-      userName: sender?.name ?? '',
-      userRole: sender?.role,
       content,
-      attachments: optimisticAttachments,
-      createdAt: now,
-      updatedAt: now,
-    };
+      attachments,
+      sender: currentUserRef.current,
+      isoNow: new Date(nowMs).toISOString(),
+    });
 
     setMessages((prev) => [optimistic, ...prev]);
 
@@ -429,7 +404,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
           } else {
             // 실패: 메시지를 failed 상태로 표시 (재시도 가능)
             setMessages((prev) =>
-              prev.map((m) => (m.id === tempId ? { ...m, id: `failed-${tempId}` } : m)),
+              prev.map((m) => (m.id === tempId ? { ...m, id: makeFailedId(tempId) } : m)),
             );
           }
         },
@@ -449,7 +424,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       setMessages((prev) => prev.map((m) => (m.id === tempId ? json.data : m)));
     } else {
       setMessages((prev) =>
-        prev.map((m) => (m.id === tempId ? { ...m, id: `failed-${tempId}` } : m)),
+        prev.map((m) => (m.id === tempId ? { ...m, id: makeFailedId(tempId) } : m)),
       );
     }
   }, []);
@@ -524,7 +499,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     if (!s) return;
 
     function handleReconnect() {
-      const failed = messagesRef.current.filter((m) => m.id.startsWith('failed-'));
+      const failed = messagesRef.current.filter((m) => isFailedMessageId(m.id));
       if (failed.length === 0) return;
       // 오래된 순으로 재전송 (배열은 최신순이라 reverse). rate limit 우회 — 큐 burst가 트리거하지 않게.
       [...failed].reverse().forEach((m) => {
