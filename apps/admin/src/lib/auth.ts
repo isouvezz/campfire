@@ -10,7 +10,13 @@ declare module 'next-auth' {
 
 // JWT type extension handled by callbacks
 
+// IMPORTANT: explicit basePath prevents NEXTAUTH_URL pathname from leaking into NextAuth's
+// internal basePath. Without this, AUTH_URL=https://host/admin makes NextAuth derive
+// basePath=/admin/api/auth, which fails to match the request path /api/auth/session that
+// Next.js delivers (basePath '/admin' is stripped before route handler runs).
+// Symptom: GET /admin/api/auth/session returns 400 "Cannot parse action".
 const nextAuth = NextAuth({
+  basePath: '/api/auth',
   providers: [
     Credentials({
       credentials: {
