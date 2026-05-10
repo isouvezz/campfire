@@ -410,12 +410,26 @@ export default function MonitoringPage() {
               </div>
             )}
 
-            {/* Grafana placeholder */}
+            {/* Grafana 임베디드 대시보드 */}
             <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
-              <h3 className="mb-4 text-sm font-semibold text-white">상세 모니터링</h3>
-              <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-zinc-700 bg-zinc-900">
-                <p className="text-sm text-zinc-600">Grafana 대시보드 연동 예정</p>
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white">상세 모니터링</h3>
+                <a
+                  href="/grafana/d/campfire-overview/campfire-overview"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-zinc-500 hover:text-zinc-300"
+                >
+                  Grafana에서 열기 ↗
+                </a>
               </div>
+              <iframe
+                src="/grafana/d/campfire-overview/campfire-overview?orgId=1&kiosk=tv&theme=dark&refresh=30s"
+                title="Campfire Overview Dashboard"
+                className="h-[720px] w-full rounded-lg border-0 bg-zinc-900"
+                allow="fullscreen"
+                loading="lazy"
+              />
             </div>
           </div>
         ) : (

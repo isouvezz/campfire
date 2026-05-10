@@ -13,6 +13,7 @@ const nextConfig = {
       "font-src 'self' data:",
       "connect-src 'self' wss: https:",
       "frame-ancestors 'self'",
+      "frame-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
