@@ -291,6 +291,9 @@ services:
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # admin /monitoring 페이지에서 iframe 임베딩 허용 (X-Frame-Options 해제).
+      # same-origin (둘 다 https://<host> 하위)이라 별도 frame-ancestors 설정 불필요.
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
     volumes:
       - grafana-data:/var/lib/grafana
       # 데이터소스/대시보드 프로비저닝 — 컨테이너 시작 시 자동 적용
