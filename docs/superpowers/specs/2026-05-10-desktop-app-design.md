@@ -201,6 +201,8 @@ BrowserWindow 옵션:
 }
 ```
 
+**메시지 미리보기 노출 정책 (MVP)**: 알림 body에 메시지 본문 그대로 노출. 사용자 토글 없음 (구현 간편). Phase 2에 사용자 피드백 따라 "내용 미리보기 숨김" 설정 추가 검토. 첨부파일/이미지/이모지 일반 텍스트로 변환 (Markdown 포함).
+
 ### 7.2 Deep Link (`campfire://`)
 
 - macOS: `Info.plist`의 `CFBundleURLSchemes`에 `campfire` 등록 (electron-builder가 자동 처리)
@@ -289,7 +291,9 @@ autoUpdater.on('update-downloaded', () => {
 ### 9.1 electron-builder.yml
 
 ```yaml
-appId: ac.likelion.campfire
+# 도메인 후보: campfire.likelion.net (확정 시 그대로 reverse-DNS 형태)
+# 변경 가능성 있음. 도메인 확정 시 spec/plan 일괄 갱신.
+appId: net.likelion.campfire
 productName: Campfire
 directories:
   output: out
@@ -398,7 +402,7 @@ writing-plans에서 다음 단계로 분해 예정. 각 phase 끝에 commit gate
 | G | electron-builder + macOS Universal + Windows x64 빌드 검증 | 1일 |
 | H | Cloudflare R2 셋업 + GitHub Actions release workflow | 1일 |
 | I | electron-updater 통합 + silent update E2E 검증 | 1일 |
-| J | E2E 시나리오 검증 (도메인 확보 후) + README + `/download` 페이지 | 1일 |
+| J | 운영 web `/download` 페이지 (OS 감지 + 직접 다운로드) + E2E 검증 + README | 1일 |
 
 총 ~10일 (도메인 확보 대기 시간 별도). Phase A~F는 도메인 없어도 진행 가능 (localhost dev로). Phase G~J는 도메인 확보 후 검증.
 
