@@ -6,8 +6,28 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Save, KeyRound, Plus, X } from 'lucide-react';
-import { ROLE_BADGE, ROLE_LABELS, CLASS_ROLES } from '@/lib/constants';
+import { ROLE_LABELS, CLASS_ROLES } from '@/lib/constants';
 import { useToast } from '@/components/Toast';
+import {
+  GLOBAL_ROLE_OPTIONS,
+  buildAddEnrollmentBody,
+  buildRemoveEnrollmentBody,
+  buildUpdateProfileBody,
+  extractTemporaryPassword,
+  filterAvailableClasses,
+  formatMessageCount,
+  formatSessionCount,
+  formatTotalMinutes,
+  getEnrollmentRoleBadgeClass,
+  type EnrollmentEntry,
+} from './_lib';
+import {
+  extractErrorMessage,
+  getRoleBadgeClass,
+  getRoleLabel,
+  getStatusBadgeClass,
+  getStatusLabel,
+} from '../_lib';
 
 interface UserDetail {
   id: string;
@@ -16,11 +36,7 @@ interface UserDetail {
   globalRole: string;
   isActive: boolean;
   createdAt: string;
-  enrollments: Array<{
-    id: string;
-    role: string;
-    class: { id: string; name: string };
-  }>;
+  enrollments: EnrollmentEntry[];
 }
 
 interface ActivityStats {
@@ -99,15 +115,14 @@ export default function UserDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: editName.trim(), email: editEmail.trim(), globalRole: editRole }),
+        body: JSON.stringify(buildUpdateProfileBody({ name: editName, email: editEmail, globalRole: editRole })),
       });
       if (res.ok) {
         toast('저장되었습니다', 'success');
         await loadUser();
       } else {
-        const json = await res.json().catch(() => ({} as Record<string, unknown>));
-        const msg = (json as { error?: { message?: string } }).error?.message ?? '저장 실패';
-        toast(msg, 'error');
+        const json = await res.json().catch(() => null);
+        toast(extractErrorMessage(json, '저장 실패'), 'error');
       }
     } catch { toast('저장 실패', 'error'); }
     setSaving(false);
@@ -118,7 +133,7 @@ export default function UserDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' });
       if (res.ok) {
         const json = await res.json();
-        setTempPassword(json.data?.temporaryPassword ?? null);
+        setTempPassword(extractTemporaryPassword(json));
         toast('임시 비밀번호가 생성되었습니다', 'success');
       } else {
         toast('초기화 실패', 'error');
@@ -128,13 +143,14 @@ export default function UserDetailPage() {
   };
 
   const handleAddToClass = async () => {
-    if (!addClassId.trim()) return;
+    const body = buildAddEnrollmentBody({ classId: addClassId, role: addClassRole });
+    if (!body) return;
     setAddingClass(true);
     try {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId: addClassId.trim(), role: addClassRole }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
         toast('클래스에 등록했습니다', 'success');
@@ -154,7 +170,7 @@ export default function UserDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}/enrollments`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId: removeEnrollmentId }),
+        body: JSON.stringify(buildRemoveEnrollmentBody(removeEnrollmentId)),
       });
       if (res.ok) toast('클래스 등록을 해제했습니다', 'success');
       else toast('해제 실패', 'error');
@@ -197,7 +213,7 @@ export default function UserDetailPage() {
         <div className="mb-6">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-white">{user.name}</h1>
-            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_BADGE[user.globalRole] ?? ROLE_BADGE['USER']}`}>
+            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${getRoleBadgeClass(user.globalRole)}`}>
               {user.globalRole}
             </span>
           </div>
@@ -219,15 +235,15 @@ export default function UserDetailPage() {
             <div>
               <label className="mb-1 block text-xs text-zinc-500">역할</label>
               <select value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
-                <option value="USER">일반</option>
-                <option value="ADMIN">관리자</option>
-                <option value="BOT">봇</option>
+                {GLOBAL_ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
               </select>
             </div>
             <div>
               <label className="mb-1 block text-xs text-zinc-500">상태</label>
-              <div className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${user.isActive ? 'bg-green-500/10 text-green-400' : 'bg-zinc-700 text-zinc-500'}`}>
-                {user.isActive ? '활성' : '비활성'}
+              <div className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${getStatusBadgeClass(user.isActive)}`}>
+                {getStatusLabel(user.isActive)}
               </div>
             </div>
           </div>
@@ -257,7 +273,7 @@ export default function UserDetailPage() {
           <div className="mb-4 flex gap-3">
             <select value={addClassId} onChange={(e) => setAddClassId(e.target.value)} className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none">
               <option value="">클래스 선택...</option>
-              {allClasses.filter(c => !user.enrollments.some(e => e.class.id === c.id)).map(c => (
+              {filterAvailableClasses(allClasses, user.enrollments).map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
@@ -275,8 +291,8 @@ export default function UserDetailPage() {
               <div key={e.id} className="flex items-center justify-between rounded-lg border border-zinc-800/50 bg-zinc-900 px-4 py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-medium text-white">{e.class.name}</span>
-                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[e.role] ?? ROLE_BADGE['STUDENT']}`}>
-                    {ROLE_LABELS[e.role] ?? e.role}
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${getEnrollmentRoleBadgeClass(e.role)}`}>
+                    {getRoleLabel(e.role)}
                   </span>
                 </div>
                 <button onClick={() => setRemoveEnrollmentId(e.class.id)} className="rounded p-1 text-zinc-500 hover:text-red-400">
@@ -295,15 +311,15 @@ export default function UserDetailPage() {
             <div className="grid grid-cols-3 gap-4">
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">메시지 (30일)</div>
-                <div className="mt-1 text-2xl font-bold text-white">{(activity.messages?.last30Days ?? 0).toLocaleString()}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{formatMessageCount(activity.messages?.last30Days)}</div>
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">출석 횟수</div>
-                <div className="mt-1 text-2xl font-bold text-white">{activity.attendance?.totalSessions ?? 0}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{formatSessionCount(activity.attendance?.totalSessions)}</div>
               </div>
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">총 접속 시간 (분)</div>
-                <div className="mt-1 text-2xl font-bold text-white">{Math.round((activity.attendance?.totalDurationSeconds ?? 0) / 60)}</div>
+                <div className="mt-1 text-2xl font-bold text-white">{formatTotalMinutes(activity.attendance?.totalDurationSeconds)}</div>
               </div>
             </div>
           ) : (

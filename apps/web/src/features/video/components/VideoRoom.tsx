@@ -19,7 +19,7 @@ import {
   CarouselLayout,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
-import { Track, ConnectionState, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
+import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, ChevronDown, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
@@ -37,6 +37,19 @@ import {
   type PipPosition,
   type VideoLayout,
 } from '@/lib/media-settings';
+import {
+  clampPipPosition,
+  exceedsDragThreshold,
+  getConnectionBannerInfo,
+  getGridPageMetrics,
+  getMediaPermissionMessageFromError,
+  getMediaPermissionMessageFromFailure,
+  getPipDefaultPosition,
+  handRaisedAt,
+  isHandRaised,
+  isPinnedTrackMatch,
+  isVisibleScreenShareTrack,
+} from './_lib';
 
 interface VideoRoomProps {
   token: string;
@@ -112,32 +125,15 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
   );
 }
 
-/** handRaised attribute 값 → 손 든 상태인지 판정. 'false'/빈/없음이면 false, 그 외(timestamp string 또는 'true')는 true */
-function isHandRaised(value: string | undefined): boolean {
-  return !!value && value !== 'false';
-}
-
-/** 화면 공유 트랙 중 실제로 화면에 띄울 가치가 있는 것만 — 본인이 publish 중이거나 원격에서 subscribe 됐을 때.
- *  Local publish는 isSubscribed가 undefined이므로 isLocal로 별도 판정해야 한다 */
 function isVisibleScreenShare(t: TrackReferenceOrPlaceholder): boolean {
-  if (t.source !== Track.Source.ScreenShare) return false;
-  if (!t.publication) return false;
-  return t.participant.isLocal || t.publication.isSubscribed === true;
-}
-
-/** 손 든 시점 (오래된 순으로 정렬용) — timestamp가 아니면 0으로 처리해 가장 앞으로 */
-function handRaisedAt(value: string | undefined): number {
-  if (!isHandRaised(value)) return Number.POSITIVE_INFINITY;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
+  return isVisibleScreenShareTrack(t, Track.Source.ScreenShare);
 }
 
 /** 사용자가 큰 화면으로 고정한 트랙. identity + source 쌍으로 동일인의 카메라/화면공유를 구분. */
 type PinnedTrack = { identity: string; source: Track.Source } | null;
 
 function isPinnedTrack(pinned: PinnedTrack, t: TrackReferenceOrPlaceholder): boolean {
-  if (!pinned) return false;
-  return pinned.identity === t.participant.identity && pinned.source === t.source;
+  return isPinnedTrackMatch(pinned, { identity: t.participant.identity, source: t.source });
 }
 
 /** 그리드 타일 좌상단 손 들기 배지 — ParticipantContext 안에서 동작 */
@@ -948,12 +944,12 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   // 화면 공유 트랙은 publish된 경우만 표시 — 본인(LocalTrackPublication)도 포함
   const filteredTracks = tracks.filter((t) => t.source !== Track.Source.ScreenShare || isVisibleScreenShare(t));
 
-  const totalPages = Math.ceil(filteredTracks.length / ITEMS_PER_PAGE);
-  const safeCurrentPage = Math.min(currentPage, Math.max(0, totalPages - 1));
-  const paginatedTracks = filteredTracks.slice(
-    safeCurrentPage * ITEMS_PER_PAGE,
-    (safeCurrentPage + 1) * ITEMS_PER_PAGE,
+  const { totalPages, safePage: safeCurrentPage, start: pageStart, end: pageEnd } = getGridPageMetrics(
+    filteredTracks.length,
+    ITEMS_PER_PAGE,
+    currentPage,
   );
+  const paginatedTracks = filteredTracks.slice(pageStart, pageEnd);
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -1015,14 +1011,9 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   );
 }
 
-const PIP_DRAG_THRESHOLD = 4; // px — 이 이하 움직임은 클릭으로 처리
-
-function clampPipPosition(p: PipPosition, w: number, h: number): PipPosition {
-  const margin = 8;
-  return {
-    x: Math.max(margin, Math.min(window.innerWidth - w - margin, p.x)),
-    y: Math.max(margin, Math.min(window.innerHeight - h - margin, p.y)),
-  };
+/** PiPView 안에서만 사용하는 viewport adapter — _lib의 pure clamp가 받는 viewport 형태로 window를 wrap한다. */
+function getWindowViewport() {
+  return { width: window.innerWidth, height: window.innerHeight };
 }
 
 function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () => void }) {
@@ -1044,11 +1035,12 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     const saved = getPipPosition();
+    const viewport = getWindowViewport();
     if (saved) {
-      setPosition(clampPipPosition(saved, w, h));
+      setPosition(clampPipPosition(saved, w, h, viewport));
       return;
     }
-    setPosition({ x: window.innerWidth - w - 16, y: window.innerHeight - h - 16 });
+    setPosition(getPipDefaultPosition(w, h, viewport));
   }, []);
 
   // 창 리사이즈 시 PiP가 viewport 밖으로 안 나가도록 보정
@@ -1056,7 +1048,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     function onResize() {
       const el = containerRef.current;
       if (!el) return;
-      setPosition((prev) => prev ? clampPipPosition(prev, el.offsetWidth, el.offsetHeight) : prev);
+      setPosition((prev) => prev ? clampPipPosition(prev, el.offsetWidth, el.offsetHeight, getWindowViewport()) : prev);
     }
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -1083,14 +1075,14 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     if (!ds) return;
     const dx = e.clientX - ds.startX;
     const dy = e.clientY - ds.startY;
-    if (!ds.moved && Math.abs(dx) < PIP_DRAG_THRESHOLD && Math.abs(dy) < PIP_DRAG_THRESHOLD) return;
+    if (!ds.moved && !exceedsDragThreshold(dx, dy)) return;
     if (!ds.moved) {
       ds.moved = true;
       setIsDragging(true);
     }
     const el = containerRef.current;
     if (!el) return;
-    setPosition(clampPipPosition({ x: ds.originX + dx, y: ds.originY + dy }, el.offsetWidth, el.offsetHeight));
+    setPosition(clampPipPosition({ x: ds.originX + dx, y: ds.originY + dy }, el.offsetWidth, el.offsetHeight, getWindowViewport()));
   }
 
   function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -1181,21 +1173,12 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
 
 function ConnectionBanner() {
   const state = useConnectionState();
-  if (state === ConnectionState.Connected) return null;
-
-  // Disconnected는 자동 재연결 시도가 끝난 상태 — 사용자가 새로고침하지 않으면 회복 불가.
-  // 이전: Disconnected에서도 null 반환해 사용자가 끊김 인지 못하던 버그.
-  const isDisconnected = state === ConnectionState.Disconnected;
-  const message =
-    state === ConnectionState.Connecting ? '연결 중…' :
-    state === ConnectionState.Reconnecting ? '연결이 끊겼습니다. 자동 재연결 중…' :
-    isDisconnected ? '연결이 끊겼습니다. 페이지를 새로고침해주세요.' :
-    '연결 상태 확인 중…';
-
-  const colorClass = isDisconnected ? 'bg-red-500/90 text-white' : 'bg-amber-500/90 text-zinc-900';
+  const info = getConnectionBannerInfo(state);
+  if (!info) return null;
+  const colorClass = info.isError ? 'bg-red-500/90 text-white' : 'bg-amber-500/90 text-zinc-900';
   return (
     <div className={`absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
-      {message}
+      {info.message}
     </div>
   );
 }
@@ -1227,12 +1210,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
-    const msg = err.message ?? '';
-    if (err.name === 'NotAllowedError' || /permission|denied|allow/i.test(msg)) {
-      setPermissionError('브라우저에서 카메라 또는 마이크 권한을 거부했습니다.');
-    } else if (err.name === 'NotFoundError' || /not found|no device/i.test(msg)) {
-      setPermissionError('카메라·마이크 장치를 찾을 수 없습니다. 연결 상태를 확인해 주세요.');
-    }
+    const message = getMediaPermissionMessageFromError(err);
+    if (message) setPermissionError(message);
   }
 
   return (
@@ -1243,13 +1222,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       onDisconnected={onDisconnect}
       onError={handleError}
       onMediaDeviceFailure={(failure) => {
-        if (failure === 'PermissionDenied') {
-          setPermissionError('브라우저에서 카메라 또는 마이크 권한을 거부했습니다.');
-        } else if (failure === 'NotFound') {
-          setPermissionError('카메라·마이크 장치를 찾을 수 없습니다.');
-        } else if (failure === 'DeviceInUse') {
-          setPermissionError('다른 앱이 카메라·마이크를 사용 중입니다.');
-        }
+        const message = getMediaPermissionMessageFromFailure(failure);
+        if (message) setPermissionError(message);
       }}
       options={{
         // 브라우저 내장 노이즈 억제·에코 캔슬·자동 게인은 항상 적용 (Krisp는 별도 토글)

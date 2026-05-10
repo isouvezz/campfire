@@ -3,12 +3,45 @@
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2 } from 'lucide-react';
 import type { MessageDto } from '@campfire/shared';
-import { ROLE_LABELS, isManagementRole, type ClassRole } from '@campfire/shared';
+import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
 import { LinkPreview, extractFirstUrl } from './LinkPreview';
 import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
+import {
+  buildMessageLink,
+  canDeleteMessage,
+  computeEditedContent,
+  findLastOwnEditableMessage,
+  formatDate,
+  formatFullDateTime,
+  formatRelativeTime,
+  formatReplyCountLabel,
+  formatTime,
+  formatTimeShort,
+  getEditTextareaRows,
+  getMessageDisplayName,
+  getMessageItemContainerClassName,
+  getRoleBadgeClass,
+  getRoleColorClass,
+  INITIAL_SKELETON_COUNT,
+  isMessageEdited,
+  isNearBottom,
+  isSameGroup,
+  MESSAGE_HIGHLIGHT_DURATION_MS,
+  MOBILE_LONG_PRESS_DURATION_MS,
+  needsDateSeparator,
+  pickInitialSeenBoundaryId,
+  shouldShowNewLine,
+  shouldShowRoleBadge,
+  shouldShowScrollButton,
+  shouldTriggerLoadMore,
+} from './_lib';
+import {
+  isFailedMessageId,
+  isOptimisticMessageId,
+} from '../hooks/_lib';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
@@ -37,69 +70,7 @@ interface MessageListProps {
   onDismissFailed?: (failedId: string) => void;
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatFullDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-/** 호버용 짧은 시간 — "01:52" 형태 (아바타 너비 안에 정렬되도록 시·분 모두 2자리). */
-function formatTimeShort(iso: string): string {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
-}
-
-/** 상대 시간 — "방금", "2분 전", "1시간 전", 24시간 이상이면 절대 시간 */
-function formatRelativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const sec = Math.floor(diff / 1000);
-  if (sec < 60) return '방금';
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}분 전`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}시간 전`;
-  return formatTime(iso);
-}
-
-const ROLE_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'text-yellow-400',
-  ASSISTANT: 'text-cyan-400',
-  MANAGER: 'text-blue-400',
-  MENTOR: 'text-green-400',
-  STUDENT: 'text-zinc-200',
-};
-
-const ROLE_BADGE_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'bg-yellow-500/20 text-yellow-400',
-  ASSISTANT: 'bg-cyan-500/20 text-cyan-400',
-  MANAGER: 'bg-blue-500/20 text-blue-400',
-  MENTOR: 'bg-green-500/20 text-green-400',
-  STUDENT: 'bg-zinc-700/40 text-zinc-300',
-};
-
-function isSameGroup(prev: MessageDto | undefined, curr: MessageDto): boolean {
-  if (!prev) return false;
-  // optimistic 메시지의 userId가 race로 비어있을 수 있음 — 그 경우 직전과 같은 group으로 가정해서
-  // ack 전에 잠깐 잘못된 발신자 헤더(아바타/이름)가 표시됐다 사라지는 flicker 차단.
-  // ack 후 userId가 정확해지면 다시 정확한 group으로 재계산됨.
-  if (curr.id.startsWith('temp-') && !curr.userId) return true;
-  if (prev.userId !== curr.userId) return false;
-  const diff = new Date(curr.createdAt).getTime() - new Date(prev.createdAt).getTime();
-  return Math.abs(diff) < 5 * 60 * 1000;
-}
-
 const noop = () => {};
-
-function needsDateSeparator(prev: MessageDto | undefined, curr: MessageDto): boolean {
-  if (!prev) return true;
-  return formatDate(prev.createdAt) !== formatDate(curr.createdAt);
-}
 
 const MessageItem = memo(function MessageItem({
   msg,
@@ -146,11 +117,11 @@ const MessageItem = memo(function MessageItem({
   const [editContent, setEditContent] = useState(msg.content);
   const editRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
-  const isOptimistic = msg.id.startsWith('temp-');
-  const isFailed = msg.id.startsWith('failed-');
+  const isOptimistic = isOptimisticMessageId(msg.id);
+  const isFailed = isFailedMessageId(msg.id);
   const isOwner = msg.userId === currentUserId;
-  const canDelete = isOwner || currentUserRole === 'ADMIN' || isManagementRole(currentUserRole);
-  const isEdited = msg.updatedAt !== msg.createdAt;
+  const canDelete = canDeleteMessage(isOwner, currentUserRole);
+  const isEdited = isMessageEdited(msg);
 
   // ↑키 수정 요청 처리
   useEffect(() => {
@@ -169,9 +140,9 @@ const MessageItem = memo(function MessageItem({
   }, [isEditing]);
 
   function handleEditSubmit() {
-    const trimmed = editContent.trim();
-    if (trimmed && trimmed !== msg.content) {
-      onEdit(msg.id, trimmed);
+    const next = computeEditedContent(editContent, msg.content);
+    if (next !== null) {
+      onEdit(msg.id, next);
     }
     setIsEditing(false);
   }
@@ -186,7 +157,7 @@ const MessageItem = memo(function MessageItem({
 
   function handleTouchStart() {
     if (isOptimistic) return;
-    longPressRef.current = setTimeout(() => setShowMobileMenu(true), 500);
+    longPressRef.current = setTimeout(() => setShowMobileMenu(true), MOBILE_LONG_PRESS_DURATION_MS);
   }
 
   function handleTouchEnd() {
@@ -204,7 +175,13 @@ const MessageItem = memo(function MessageItem({
       )}
       <div
         id={`msg-${msg.id}`}
-        className={`group relative ${isGroupStart ? 'mt-3 pt-1' : 'pt-px'} ${(msg.attachments?.length ?? 0) > 0 ? 'pb-1.5' : 'pb-px'} rounded px-2 transition-colors hover:bg-[#2e3035] ${isOptimistic ? 'opacity-50' : ''} ${isFailed ? 'border-l-2 border-red-500/50 bg-red-950/10' : ''} ${isHighlighted ? 'animate-highlight-flash' : ''}`}
+        className={getMessageItemContainerClassName({
+          isGroupStart,
+          hasAttachments: (msg.attachments?.length ?? 0) > 0,
+          isOptimistic,
+          isFailed,
+          isHighlighted: !!isHighlighted,
+        })}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchEnd}
@@ -228,7 +205,7 @@ const MessageItem = memo(function MessageItem({
             </button>
             <button
               onClick={() => {
-                const link = `${window.location.origin}${window.location.pathname}?msg=${msg.id}`;
+                const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
                 navigator.clipboard.writeText(link);
                 toast('메시지 링크 복사됨', 'success');
               }}
@@ -286,7 +263,7 @@ const MessageItem = memo(function MessageItem({
                 <Copy size={14} /> 텍스트 복사
               </button>
               <button onClick={() => {
-                const link = `${window.location.origin}${window.location.pathname}?msg=${msg.id}`;
+                const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
                 navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
               }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
                 <Link2 size={14} /> 링크 복사
@@ -301,8 +278,8 @@ const MessageItem = memo(function MessageItem({
         <div className="flex gap-3">
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
-              <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                <Avatar userId={msg.userId} name={msg.userName || '나'} avatarUrl={msg.userAvatarUrl} size="md" />
+              <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                <Avatar userId={msg.userId} name={getMessageDisplayName(msg.userName)} avatarUrl={msg.userAvatarUrl} size="md" />
               </ClickableUser>
             ) : (
               <div className="flex h-full items-center justify-center">
@@ -314,14 +291,14 @@ const MessageItem = memo(function MessageItem({
           <div className="min-w-0 flex-1">
             {isGroupStart && (
               <div className="flex items-center gap-1.5 min-w-0">
-                <ClickableUser userId={msg.userId} userName={msg.userName || '나'} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
-                  <span className={`text-[15px] font-bold hover:underline ${ROLE_COLORS[msg.userRole as ClassRole] ?? 'text-white'}`}>{msg.userName || '나'}</span>
+                <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
+                  <span className={`text-[15px] font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{getMessageDisplayName(msg.userName)}</span>
                 </ClickableUser>
                 {msg.isBot && (
                   <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
                 )}
-                {msg.userRole && msg.userRole !== 'STUDENT' && ROLE_LABELS[msg.userRole as ClassRole] && (
-                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ROLE_BADGE_COLORS[msg.userRole as ClassRole]}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
+                {shouldShowRoleBadge(msg.userRole) && (
+                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
                 )}
                 <span className="text-[11px] text-zinc-600 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
                 {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600 shrink-0">(수정됨)</span>}
@@ -336,7 +313,7 @@ const MessageItem = memo(function MessageItem({
               <div className="mt-1">
                 <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
                   className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  rows={Math.min(editContent.split('\n').length + 1, 8)} />
+                  rows={getEditTextareaRows(editContent)} />
                 <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
                   <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
                 </div>
@@ -372,7 +349,7 @@ const MessageItem = memo(function MessageItem({
 
             {(msg.replyCount ?? 0) > 0 && (
               <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300 hover:underline">
-                <MessageSquare size={12} /><span>{msg.replyCount}개의 답글</span>
+                <MessageSquare size={12} /><span>{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
               </button>
             )}
           </div>
@@ -420,8 +397,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // ↑키로 마지막 내 메시지 수정 요청 수신
   useEffect(() => {
     function handleEditLast() {
-      // 최신순(messages[0])에서 내 메시지 중 가장 최근 것 찾기
-      const lastOwn = messages.find((m) => m.userId === currentUserId && !m.id.startsWith('temp-') && !m.id.startsWith('failed-'));
+      const lastOwn = findLastOwnEditableMessage(messages, currentUserId);
       if (lastOwn) {
         setEditRequestId(lastOwn.id);
         // 해당 메시지로 스크롤
@@ -486,10 +462,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // 초기 로드 완료 후 "seen boundary" 설정 — 이후 메시지가 NEW 라인 아래로
   useEffect(() => {
     if (!isLoading && sorted.length > 0 && !seenBoundaryRef.current) {
-      const latestId = sorted[sorted.length - 1]?.id;
-      if (latestId && !latestId.startsWith('temp-')) {
-        seenBoundaryRef.current = latestId;
-      }
+      const boundary = pickInitialSeenBoundaryId(sorted);
+      if (boundary) seenBoundaryRef.current = boundary;
     }
   }, [isLoading, sorted]);
 
@@ -528,9 +502,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightId(targetMessageId);
-        // 2초는 사용자가 어느 메시지가 대상인지 인지하기 전에 사라지는 케이스 다수.
-        // 4초로 연장 — 알림 클릭 후 컨텍스트 파악 시간 확보.
-        setTimeout(() => setHighlightId(null), 4000);
+        setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
       }
     });
   }, [targetMessageId, isLoading, sorted]);
@@ -558,11 +530,11 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     if (!scrollRef.current) return;
     const el = scrollRef.current;
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    isNearBottomRef.current = distFromBottom < 100;
-    setShowScrollBtn(distFromBottom > 300);
+    isNearBottomRef.current = isNearBottom(distFromBottom);
+    setShowScrollBtn(shouldShowScrollButton(distFromBottom));
 
     // 상단 도달 시 이전 메시지 로드
-    if (el.scrollTop < 50 && hasMore && onLoadMore && !isLoadingMoreRef.current) {
+    if (shouldTriggerLoadMore(el.scrollTop) && hasMore && onLoadMore && !isLoadingMoreRef.current) {
       isLoadingMoreRef.current = true;
       prevScrollHeightRef.current = el.scrollHeight;
       onLoadMore();
@@ -578,7 +550,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   if (isLoading && messages.length === 0) {
     return (
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {Array.from({ length: 6 }).map((_, i) => <MessageSkeleton key={i} />)}
+        {Array.from({ length: INITIAL_SKELETON_COUNT }).map((_, i) => <MessageSkeleton key={i} />)}
       </div>
     );
   }
@@ -612,7 +584,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
           const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);
           const showDateSep = needsDateSeparator(prevMsg, msg);
-          const showNewLine = newLineAfterMsgId && prevMsg?.id === newLineAfterMsgId;
+          const showNewLine = shouldShowNewLine(prevMsg?.id, newLineAfterMsgId);
 
           return (
             <div key={msg.id}>

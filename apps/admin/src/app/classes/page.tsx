@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
@@ -9,22 +10,23 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { BookOpen, Plus, Archive, Trash2, Eye, RotateCcw, Copy } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-
-interface ClassItem {
-  id: string;
-  name: string;
-  description: string | null;
-  isArchived: boolean;
-  createdAt: string;
-  memberCount: number;
-  channelCount: number;
-  instructors: string[];
-}
-
-type StatusFilter = 'all' | 'active' | 'archived';
+import {
+  STATUS_TABS,
+  filterClasses,
+  formatInstructors,
+  formatCreatedAtKR,
+  getClassStatusBadgeClass,
+  getClassStatusLabel,
+  buildCreateClassBody,
+  buildClonePayload,
+  buildArchiveTogglePayload,
+  type ClassItem,
+  type StatusFilter,
+} from './_lib';
 
 export default function ClassesPage() {
   const router = useRouter();
+  const { status } = useSession();
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -48,14 +50,14 @@ export default function ClassesPage() {
     setIsLoading(false);
   }, []);
 
-  useEffect(() => { loadClasses(); }, [loadClasses]);
+  // 미인증 상태에서는 classes fetch 자체를 차단 — broadcast/admin-monitoring/admin-users와
+  // 동일한 패턴으로 redundant 403 콘솔 에러 제거. 화면은 빈 상태 그대로 유지되어
+  // visualDiff 영향 없음 (SIGN-103: 리다이렉트는 추가하지 않음).
+  useEffect(() => {
+    if (status === 'authenticated') loadClasses();
+  }, [status, loadClasses]);
 
-  const filtered = classes.filter((c) => {
-    if (statusFilter === 'active' && c.isArchived) return false;
-    if (statusFilter === 'archived' && !c.isArchived) return false;
-    if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
-  });
+  const filtered = filterClasses(classes, { search, statusFilter });
 
   const handleCreate = async () => {
     if (!createName.trim()) return;
@@ -64,7 +66,7 @@ export default function ClassesPage() {
       const res = await fetch('/admin/api/v1/admin/classes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: createName.trim(), description: createDesc.trim() || null }),
+        body: JSON.stringify(buildCreateClassBody(createName, createDesc)),
       });
       if (res.ok) {
         toast('클래스가 생성되었습니다', 'success');
@@ -82,7 +84,7 @@ export default function ClassesPage() {
       const res = await fetch(`/admin/api/v1/admin/classes/${cls.id}/clone`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: `${cls.name} (복사본)` }),
+        body: JSON.stringify(buildClonePayload(cls.name)),
       });
       if (res.ok) {
         const json = await res.json();
@@ -99,7 +101,7 @@ export default function ClassesPage() {
       await fetch(`/admin/api/v1/admin/classes/${cls.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isArchived: !cls.isArchived }),
+        body: JSON.stringify(buildArchiveTogglePayload(cls.isArchived)),
       });
       await loadClasses();
     } catch { /* ignore */ }
@@ -114,26 +116,22 @@ export default function ClassesPage() {
     } catch { /* ignore */ }
   };
 
-  const instructorNames = (cls: ClassItem) => {
-    return cls.instructors?.join(', ') || '-';
-  };
-
   const columns: Column<ClassItem>[] = [
     { key: 'name', label: '클래스명', render: (r) => <span className="font-medium text-white">{r.name}</span> },
-    { key: 'instructors', label: '강사', render: (r) => instructorNames(r) },
+    { key: 'instructors', label: '강사', render: (r) => formatInstructors(r.instructors) },
     { key: 'members', label: '멤버', render: (r) => r.memberCount ?? 0 },
     { key: 'channels', label: '채널', render: (r) => r.channelCount ?? 0 },
     {
       key: 'status', label: '상태',
       render: (r) => (
-        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${r.isArchived ? 'bg-zinc-700 text-zinc-400' : 'bg-green-500/10 text-green-400'}`}>
-          {r.isArchived ? '보관됨' : '활성'}
+        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${getClassStatusBadgeClass(r.isArchived)}`}>
+          {getClassStatusLabel(r.isArchived)}
         </span>
       ),
     },
     {
       key: 'createdAt', label: '생성일',
-      render: (r) => new Date(r.createdAt).toLocaleDateString('ko-KR'),
+      render: (r) => formatCreatedAtKR(r.createdAt),
     },
     {
       key: 'actions', label: '',
@@ -154,12 +152,6 @@ export default function ClassesPage() {
         </div>
       ),
     },
-  ];
-
-  const tabs: { key: StatusFilter; label: string }[] = [
-    { key: 'all', label: '전체' },
-    { key: 'active', label: '활성' },
-    { key: 'archived', label: '보관됨' },
   ];
 
   return (
@@ -215,7 +207,7 @@ export default function ClassesPage() {
 
         <div className="mb-4 flex items-center gap-4">
           <div className="flex rounded-lg border border-zinc-800 bg-[#1e1f22]">
-            {tabs.map((tab) => (
+            {STATUS_TABS.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setStatusFilter(tab.key)}

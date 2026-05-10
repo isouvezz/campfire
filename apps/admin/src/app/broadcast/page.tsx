@@ -1,12 +1,35 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { Send, CheckSquare, Square, Paperclip, X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import {
+  ALLOWED_FILE_ACCEPT,
+  buildBroadcastBody,
+  computeCanSend,
+  computeNextSelectAllState,
+  computeUploadPercent,
+  extractErrorMessage,
+  extractSuccessfulAttachments,
+  formatAttachmentCountLabel,
+  formatBroadcastConfirmMessage,
+  formatFileSize,
+  formatTargetClassLabel,
+  hasErrorFiles,
+  hasUploadingFiles,
+  mapClassesResponse,
+  MAX_MESSAGE_LENGTH,
+  parseUploadErrorBody,
+  parseUploadResponse,
+  selectAllButtonLabel,
+  toggleClassSelection,
+  type UploadResult,
+} from './_lib';
 
 interface ClassOption {
   id: string;
@@ -18,18 +41,11 @@ interface PendingFile {
   uploading: boolean;
   progress?: number;
   error?: string;
-  result?: { fileName: string; fileSize: number; mimeType: string; url: string };
-}
-
-const ALLOWED_FILE_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+  result?: UploadResult;
 }
 
 export default function BroadcastPage() {
+  const { status } = useSession();
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [selectedClassIds, setSelectedClassIds] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
@@ -44,26 +60,24 @@ export default function BroadcastPage() {
       const res = await fetch('/admin/api/v1/admin/classes');
       if (res.ok) {
         const json = await res.json();
-        setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
+        setClasses(mapClassesResponse(json));
       }
     } catch { /* ignore */ }
   }, []);
 
-  useEffect(() => { loadClasses(); }, [loadClasses]);
+  // 미인증 상태에서는 classes fetch 자체를 차단 — admin-monitoring/admin-users와
+  // 동일한 패턴으로 redundant 403 콘솔 에러 제거. 화면은 빈 상태 그대로 유지되어
+  // visualDiff 영향 없음 (SIGN-103: 리다이렉트는 추가하지 않음).
+  useEffect(() => {
+    if (status === 'authenticated') loadClasses();
+  }, [status, loadClasses]);
 
   const toggleClass = (id: string) => {
-    const next = new Set(selectedClassIds);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelectedClassIds(next);
+    setSelectedClassIds((prev) => toggleClassSelection(prev, id));
   };
 
   const toggleAll = () => {
-    if (selectedClassIds.size === classes.length) {
-      setSelectedClassIds(new Set());
-    } else {
-      setSelectedClassIds(new Set(classes.map((c) => c.id)));
-    }
+    setSelectedClassIds((prev) => computeNextSelectAllState(prev.size, classes.map((c) => c.id)));
   };
 
   const { toast } = useToast();
@@ -78,7 +92,7 @@ export default function BroadcastPage() {
       let lastReported = -1;
       xhr.upload.addEventListener('progress', (e) => {
         if (!e.lengthComputable) return;
-        const pct = Math.round((e.loaded / e.total) * 100);
+        const pct = computeUploadPercent(e.loaded, e.total);
         if (pct === lastReported) return;
         lastReported = pct;
         onProgress(pct);
@@ -86,18 +100,12 @@ export default function BroadcastPage() {
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
-            const json = JSON.parse(xhr.responseText) as { data: PendingFile['result'] };
-            resolve(json.data);
+            resolve(parseUploadResponse(xhr.responseText));
           } catch {
             reject(new Error('업로드 응답 파싱 실패'));
           }
         } else {
-          let msg = '업로드에 실패했습니다';
-          try {
-            const err = JSON.parse(xhr.responseText) as { error?: { message?: string } };
-            if (err.error?.message) msg = err.error.message;
-          } catch { /* keep default */ }
-          reject(new Error(msg));
+          reject(new Error(parseUploadErrorBody(xhr.responseText, '업로드에 실패했습니다')));
         }
       };
       xhr.onerror = () => reject(new Error('네트워크 오류'));
@@ -136,17 +144,15 @@ export default function BroadcastPage() {
     setSending(true);
     setSent(false);
     try {
-      const successfulAttachments = files
-        .filter((f) => !f.uploading && !f.error && f.result)
-        .map((f) => f.result!);
+      const body = buildBroadcastBody({
+        message,
+        selectedClassIds,
+        attachments: extractSuccessfulAttachments(files),
+      });
       const res = await fetch('/admin/api/v1/admin/broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: message.trim(),
-          classIds: Array.from(selectedClassIds),
-          ...(successfulAttachments.length > 0 ? { attachments: successfulAttachments } : {}),
-        }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
         setSent(true);
@@ -157,7 +163,7 @@ export default function BroadcastPage() {
       } else {
         // 서버가 보낸 에러 메시지 그대로 노출 — 사용자에게 원인 명시 (e.g. "선택한 클래스 없음").
         const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '전송 실패', 'error');
+        toast(extractErrorMessage(err, '전송 실패'), 'error');
       }
     } catch { toast('네트워크 오류로 전송 실패', 'error'); }
     setSending(false);
@@ -165,9 +171,14 @@ export default function BroadcastPage() {
     setTimeout(() => setSent(false), 5000);
   };
 
-  const isUploading = files.some((f) => f.uploading);
-  const hasFileError = files.some((f) => f.error);
-  const canSend = message.trim().length > 0 && selectedClassIds.size > 0 && !isUploading && !hasFileError;
+  const isUploading = hasUploadingFiles(files);
+  const hasFileError = hasErrorFiles(files);
+  const canSend = computeCanSend({
+    message,
+    selectedCount: selectedClassIds.size,
+    isUploading,
+    hasFileError,
+  });
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
@@ -189,13 +200,13 @@ export default function BroadcastPage() {
               placeholder="공지 내용을 입력하세요... (굵게·기울임·목록·인용 지원)"
               disabled={sending}
             />
-            <p className="mt-1 text-xs text-zinc-600">{message.length} / 2000 · 채팅창과 동일한 마크다운으로 렌더됩니다</p>
+            <p className="mt-1 text-xs text-zinc-600">{message.length} / {MAX_MESSAGE_LENGTH} · 채팅창과 동일한 마크다운으로 렌더됩니다</p>
           </div>
 
           {/* Attachments */}
           <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
             <div className="mb-3 flex items-center justify-between">
-              <label className="text-sm font-medium text-white">첨부 파일 ({files.length})</label>
+              <label className="text-sm font-medium text-white">{formatAttachmentCountLabel(files.length)}</label>
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={sending}
@@ -242,9 +253,9 @@ export default function BroadcastPage() {
           {/* Class Selection */}
           <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-5">
             <div className="mb-3 flex items-center justify-between">
-              <label className="text-sm font-medium text-white">대상 클래스 ({selectedClassIds.size}/{classes.length})</label>
+              <label className="text-sm font-medium text-white">{formatTargetClassLabel(selectedClassIds.size, classes.length)}</label>
               <button onClick={toggleAll} className="text-xs text-orange-400 hover:text-orange-300">
-                {selectedClassIds.size === classes.length ? '전체 해제' : '전체 선택'}
+                {selectAllButtonLabel(selectedClassIds.size, classes.length)}
               </button>
             </div>
             <div className="max-h-48 space-y-1 overflow-y-auto">
@@ -284,7 +295,7 @@ export default function BroadcastPage() {
         <ConfirmDialog
           isOpen={showConfirm}
           title="공지 전송 확인"
-          message={`${selectedClassIds.size}개 클래스의 공지 채널에 메시지를 전송합니다.`}
+          message={formatBroadcastConfirmMessage(selectedClassIds.size)}
           confirmText={sending ? '전송 중...' : '전송'}
           onConfirm={handleSend}
           onCancel={() => setShowConfirm(false)}

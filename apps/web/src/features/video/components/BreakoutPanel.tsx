@@ -3,6 +3,15 @@
 import { useEffect, useState } from 'react';
 import { Users, Hand, Send, X, Plus } from 'lucide-react';
 import type { BreakoutRoomState } from '../hooks/useBreakoutRooms';
+import {
+  BREAKOUT_DURATION_MIN_MAX,
+  BREAKOUT_DURATION_MIN_MIN,
+  BREAKOUT_ROOM_COUNT_MAX,
+  BREAKOUT_ROOM_COUNT_MIN,
+  clampNumberInputToRange,
+  findHelpRequesterInRoom,
+  formatBreakoutTimerDisplay,
+} from './_lib';
 
 interface BreakoutPanelProps {
   state: BreakoutRoomState;
@@ -30,9 +39,9 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
           <input
             type="number"
             value={roomCount}
-            onChange={(e) => setRoomCount(Math.min(20, Math.max(2, parseInt(e.target.value) || 2)))}
-            min={2}
-            max={20}
+            onChange={(e) => setRoomCount(clampNumberInputToRange(e.target.value, BREAKOUT_ROOM_COUNT_MIN, BREAKOUT_ROOM_COUNT_MAX))}
+            min={BREAKOUT_ROOM_COUNT_MIN}
+            max={BREAKOUT_ROOM_COUNT_MAX}
             className="w-16 rounded bg-[#232428] px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
           />
         </div>
@@ -67,9 +76,9 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
               <input
                 type="number"
                 value={duration}
-                onChange={(e) => setDuration(Math.min(120, Math.max(1, parseInt(e.target.value) || 1)))}
-                min={1}
-                max={120}
+                onChange={(e) => setDuration(clampNumberInputToRange(e.target.value, BREAKOUT_DURATION_MIN_MIN, BREAKOUT_DURATION_MIN_MAX))}
+                min={BREAKOUT_DURATION_MIN_MIN}
+                max={BREAKOUT_DURATION_MIN_MAX}
                 className="w-14 rounded bg-[#232428] px-2 py-1 text-sm text-white focus:outline-none"
               />
               <span className="text-xs text-zinc-500">분</span>
@@ -116,10 +125,10 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
               <span className="text-xs text-zinc-300">{room.name}</span>
               <span className="text-[10px] text-zinc-600">{room.participants.length}명</span>
             </div>
-            {state.helpRequests.some((uid) => room.participants.includes(uid)) && (
+            {findHelpRequesterInRoom(room.participants, state.helpRequests) && (
               <button
                 onClick={() => {
-                  const helpUid = state.helpRequests.find((uid) => room.participants.includes(uid));
+                  const helpUid = findHelpRequesterInRoom(room.participants, state.helpRequests);
                   if (helpUid) onClearHelp(helpUid);
                 }}
                 className="flex items-center gap-1 animate-pulse text-yellow-400"
@@ -169,13 +178,11 @@ function TimerBar({ endsAt }: { endsAt: number }) {
     return () => clearInterval(interval);
   }, [endsAt]);
 
-  const mins = Math.floor(remaining / 60000);
-  const secs = Math.floor((remaining % 60000) / 1000);
-  const isUrgent = remaining < 60000;
+  const display = formatBreakoutTimerDisplay(remaining);
 
   return (
-    <div className={`rounded px-3 py-1.5 text-center text-xs font-mono ${isUrgent ? 'bg-red-600/20 text-red-400' : 'bg-[#232428] text-zinc-400'}`}>
-      남은 시간: {mins}:{secs.toString().padStart(2, '0')}
+    <div className={`rounded px-3 py-1.5 text-center text-xs font-mono ${display.isUrgent ? 'bg-red-600/20 text-red-400' : 'bg-[#232428] text-zinc-400'}`}>
+      남은 시간: {display.label}
     </div>
   );
 }

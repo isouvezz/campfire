@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { SearchInput } from '@/components/SearchInput';
@@ -10,49 +11,28 @@ import { Breadcrumb } from '@/components/Breadcrumb';
 import { Users, Plus, Upload, Download, Eye, UserX, KeyRound, Trash2, X } from 'lucide-react';
 import { CSVImportModal, downloadCSV } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
-import { ROLE_BADGE, ROLE_LABELS } from '@/lib/constants';
-import type { ClassRole } from '@campfire/shared';
+import {
+  ROLE_TABS,
+  buildBulkImportPayload,
+  buildExportFilename,
+  buildExportRow,
+  buildUsersQuery,
+  extractErrorMessage,
+  formatClassesText,
+  formatCreatedAtKR,
+  getRoleBadgeClass,
+  getRoleLabel,
+  getStatusBadgeClass,
+  getStatusLabel,
+  type RoleFilter,
+  type UserItem,
+} from './_lib';
 
-interface UserClassEntry {
-  id: string;
-  name: string;
-  role: ClassRole;
-}
-interface UserItem {
-  id: string;
-  name: string;
-  email: string;
-  globalRole: string;
-  isActive: boolean;
-  createdAt: string;
-  enrollmentCount: number;
-  classes: UserClassEntry[];
-}
 interface ClassOption { id: string; name: string }
-
-function formatClassesText(classes: UserClassEntry[]): string {
-  if (classes.length === 0) return '';
-  return classes.map((c) => `${c.name} (${ROLE_LABELS[c.role] ?? c.role})`).join(', ');
-}
-
-function formatClassesCSV(classes: UserClassEntry[]): string {
-  if (classes.length === 0) return '';
-  return classes.map((c) => `${c.name} (${ROLE_LABELS[c.role] ?? c.role})`).join('; ');
-}
-
-type RoleFilter =
-  | 'all'
-  | 'ADMIN'
-  | 'INSTRUCTOR'
-  | 'ASSISTANT'
-  | 'MANAGER'
-  | 'MENTOR'
-  | 'STUDENT'
-  | 'BOT'
-  | 'USER';
 
 export default function UsersPage() {
   const router = useRouter();
+  const { status } = useSession();
   const [users, setUsers] = useState<UserItem[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -74,35 +54,46 @@ export default function UsersPage() {
   const [deactivateTarget, setDeactivateTarget] = useState<UserItem | null>(null);
   const [resetPwTarget, setResetPwTarget] = useState<UserItem | null>(null);
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (): Promise<boolean> => {
     setIsLoading(true);
+    let ok = false;
     try {
-      const params = new URLSearchParams();
-      if (roleFilter !== 'all') params.set('role', roleFilter);
-      if (classFilter !== 'all') params.set('classId', classFilter);
-      if (search) params.set('q', search);
-      const qs = params.toString();
+      const qs = buildUsersQuery({ roleFilter, classFilter, search });
       const res = await fetch(`/admin/api/v1/admin/users${qs ? `?${qs}` : ''}`);
       if (res.ok) {
+        ok = true;
         const json = await res.json();
         setUsers(json.data ?? []);
       }
     } catch { /* ignore */ }
     setIsLoading(false);
+    return ok;
   }, [roleFilter, classFilter, search]);
 
+  // 클래스 목록은 한 번만 로드. ref 가드로 filter 변경 시마다 재요청하지 않게 한다.
+  const classesBootstrappedRef = useRef(false);
   const loadClasses = useCallback(async () => {
+    if (classesBootstrappedRef.current) return;
     try {
       const res = await fetch('/admin/api/v1/admin/classes');
       if (res.ok) {
+        classesBootstrappedRef.current = true;
         const json = await res.json();
         setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
       }
     } catch { /* ignore */ }
   }, []);
 
-  useEffect(() => { loadClasses(); }, [loadClasses]);
-  useEffect(() => { loadUsers(); }, [loadUsers]);
+  // 미인증 상태에서는 users/classes fetch 자체를 차단 — broadcast/admin-classes/
+  // admin-monitoring과 동일한 패턴으로 unauth 시 redundant 403 콘솔 에러 제거.
+  // 인증이 통과된 후에만 /users → /classes를 순차 호출한다.
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    (async () => {
+      const ok = await loadUsers();
+      if (ok) await loadClasses();
+    })();
+  }, [status, loadUsers, loadClasses]);
 
   // Server-side filtering — users already filtered by role and search
   const filtered = users;
@@ -122,8 +113,8 @@ export default function UsersPage() {
         toast('사용자가 생성되었습니다', 'success');
         await loadUsers();
       } else {
-        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '생성 실패', 'error');
+        const err = await res.json().catch(() => null);
+        toast(extractErrorMessage(err, '생성 실패'), 'error');
       }
     } catch (err) { console.warn('[users] create 실패', err); toast('네트워크 오류', 'error'); }
     setCreating(false);
@@ -135,8 +126,8 @@ export default function UsersPage() {
       const res = await fetch(`/admin/api/v1/admin/users/${deleteTarget.id}`, { method: 'DELETE' });
       if (res.ok) toast('사용자가 삭제되었습니다', 'success');
       else {
-        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '삭제 실패', 'error');
+        const err = await res.json().catch(() => null);
+        toast(extractErrorMessage(err, '삭제 실패'), 'error');
       }
     } catch { toast('네트워크 오류', 'error'); }
     setDeleteTarget(null);
@@ -153,8 +144,8 @@ export default function UsersPage() {
       });
       if (res.ok) toast(deactivateTarget.isActive ? '비활성화되었습니다' : '활성화되었습니다', 'success');
       else {
-        const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-        toast(err?.error?.message ?? '처리 실패', 'error');
+        const err = await res.json().catch(() => null);
+        toast(extractErrorMessage(err, '처리 실패'), 'error');
       }
     } catch { toast('네트워크 오류', 'error'); }
     setDeactivateTarget(null);
@@ -177,32 +168,19 @@ export default function UsersPage() {
     const res = await fetch('/admin/api/v1/admin/users/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ users: rows.map(r => ({ name: r['name'] ?? '', email: r['email'] ?? '', password: r['password'] ?? 'changeme123!', globalRole: r['role'] ?? 'USER' })) }),
+      body: JSON.stringify(buildBulkImportPayload(rows)),
     });
     const json = await res.json();
     if (res.ok) {
       await loadUsers();
       return { success: json.data?.created ?? 0, failed: json.data?.failed ?? 0, errors: json.data?.errors };
     }
-    return { success: 0, failed: rows.length, errors: [json.error?.message ?? '요청 실패'] };
+    return { success: 0, failed: rows.length, errors: [extractErrorMessage(json, '요청 실패')] };
   };
 
   const handleExportCSV = () => {
     if (filtered.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
-    // 파일명 — 클래스 필터 적용 시 슬러그(클래스 id 8자) 포함해 어떤 컨텍스트의 export인지 명시
-    const classSlug = classFilter !== 'all' ? `_${classFilter.slice(0, 8)}` : '';
-    downloadCSV(
-      filtered.map(u => ({
-        이름: u.name,
-        이메일: u.email,
-        역할: ROLE_LABELS[u.globalRole] ?? u.globalRole,
-        상태: u.isActive ? '활성' : '비활성',
-        '소속 클래스': formatClassesCSV(u.classes),
-        '클래스 수': String(u.enrollmentCount ?? 0),
-        생성일: new Date(u.createdAt).toLocaleDateString('ko-KR'),
-      })),
-      `users${classSlug}_${new Date().toISOString().slice(0,10)}`,
-    );
+    downloadCSV(filtered.map(buildExportRow), buildExportFilename(classFilter));
     toast('CSV 내보내기 완료', 'success');
   };
 
@@ -212,16 +190,16 @@ export default function UsersPage() {
     {
       key: 'globalRole', label: '역할',
       render: (r) => (
-        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[r.globalRole] ?? ROLE_BADGE['USER']}`}>
-          {ROLE_LABELS[r.globalRole] ?? r.globalRole}
+        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${getRoleBadgeClass(r.globalRole)}`}>
+          {getRoleLabel(r.globalRole)}
         </span>
       ),
     },
     {
       key: 'isActive', label: '상태',
       render: (r) => (
-        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${r.isActive ? 'bg-green-500/10 text-green-400' : 'bg-zinc-700 text-zinc-500'}`}>
-          {r.isActive ? '활성' : '비활성'}
+        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${getStatusBadgeClass(r.isActive)}`}>
+          {getStatusLabel(r.isActive)}
         </span>
       ),
     },
@@ -240,7 +218,7 @@ export default function UsersPage() {
                 >
                   {c.name}
                 </button>
-                <span className="text-[10px] text-zinc-500"> ({ROLE_LABELS[c.role] ?? c.role})</span>
+                <span className="text-[10px] text-zinc-500"> ({getRoleLabel(c.role)})</span>
                 {i < r.classes.length - 1 && <span className="text-zinc-600">, </span>}
               </span>
             ))}
@@ -248,7 +226,7 @@ export default function UsersPage() {
         );
       },
     },
-    { key: 'createdAt', label: '생성일', render: (r) => new Date(r.createdAt).toLocaleDateString('ko-KR') },
+    { key: 'createdAt', label: '생성일', render: (r) => formatCreatedAtKR(r.createdAt) },
     {
       key: 'actions', label: '',
       render: (r) => (
@@ -268,17 +246,6 @@ export default function UsersPage() {
         </div>
       ),
     },
-  ];
-
-  const roleTabs: { key: RoleFilter; label: string }[] = [
-    { key: 'all', label: '전체' },
-    { key: 'INSTRUCTOR', label: '강사' },
-    { key: 'ASSISTANT', label: '보조강사' },
-    { key: 'MANAGER', label: '매니저' },
-    { key: 'MENTOR', label: '멘토' },
-    { key: 'STUDENT', label: '수강생' },
-    { key: 'ADMIN', label: '관리자' },
-    { key: 'BOT', label: '봇' },
   ];
 
   return (
@@ -309,7 +276,7 @@ export default function UsersPage() {
 
         <div className="mb-4 flex items-center gap-4">
           <div className="flex rounded-lg border border-zinc-800 bg-[#1e1f22]">
-            {roleTabs.map((tab) => (
+            {ROLE_TABS.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setRoleFilter(tab.key)}

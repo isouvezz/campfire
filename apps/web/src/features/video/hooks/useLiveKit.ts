@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { extractConnectionError, extractTokenError } from './_lib';
 
 interface LiveKitConnection {
   token: string;
@@ -35,14 +36,14 @@ export function useLiveKit(): UseLiveKitResult {
       });
 
       if (!res.ok) {
-        const err = await res.json() as { error?: { message?: string } };
-        throw new Error(err.error?.message ?? 'Failed to get token');
+        const err = await res.json().catch(() => null) as unknown;
+        throw new Error(extractTokenError(err));
       }
 
       const json = await res.json() as { data: LiveKitConnection };
       setConnection(json.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Connection failed');
+      setError(extractConnectionError(e));
     } finally {
       setIsConnecting(false);
     }

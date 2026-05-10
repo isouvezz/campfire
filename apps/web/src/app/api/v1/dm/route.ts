@@ -2,6 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import {
+  buildChannelUserMap,
+  buildDmChannelName,
+  buildDmListItem,
+  buildHiddenIdsNotInClause,
+  buildLastMessageMap,
+  computeReactivateIds,
+  computeRemainingHiddenIds,
+  uniqueOtherUserIds,
+  unknownUserFallback,
+  validateCreateDmInput,
+} from './_lib';
 
 // DM 목록 조회
 export const GET = withErrorHandler(async () => {
@@ -30,14 +42,8 @@ export const GET = withErrorHandler(async () => {
       _max: { createdAt: true },
     });
 
-    const lastMap = new Map(lastMessages.map((m) => [m.channelId, m._max.createdAt]));
-    const reactivateIds: string[] = [];
-    for (const hide of hides) {
-      const lastAt = lastMap.get(hide.channelId);
-      if (lastAt && lastAt > hide.hiddenAt) {
-        reactivateIds.push(hide.channelId);
-      }
-    }
+    const lastMap = buildLastMessageMap(lastMessages);
+    const reactivateIds = computeReactivateIds(hides, lastMap);
 
     if (reactivateIds.length > 0) {
       await prisma.dmHide.deleteMany({
@@ -45,9 +51,7 @@ export const GET = withErrorHandler(async () => {
       });
     }
 
-    hiddenChannelIds = new Set(
-      hides.filter((h) => !reactivateIds.includes(h.channelId)).map((h) => h.channelId),
-    );
+    hiddenChannelIds = computeRemainingHiddenIds(hides, reactivateIds);
   }
 
   // 내가 참여한 DM 채널 조회 (DM 채널은 classId가 없으므로 특별 처리)
@@ -56,7 +60,7 @@ export const GET = withErrorHandler(async () => {
     where: {
       type: 'DM',
       name: { contains: userId },
-      ...(hiddenChannelIds.size > 0 ? { id: { notIn: [...hiddenChannelIds] } } : {}),
+      ...buildHiddenIdsNotInClause(hiddenChannelIds),
     },
     orderBy: { createdAt: 'desc' },
     include: {
@@ -69,14 +73,8 @@ export const GET = withErrorHandler(async () => {
   });
 
   // 상대방 ID 추출 + 배치 조회 (N+1 방지)
-  const channelUserMap = new Map<string, string>();
-  for (const ch of channels) {
-    const parts = ch.name.split(':');
-    const otherUserId = parts.find((p) => p !== 'dm' && p !== userId);
-    if (otherUserId) channelUserMap.set(ch.id, otherUserId);
-  }
-
-  const userIds = [...new Set(channelUserMap.values())];
+  const channelUserMap = buildChannelUserMap(channels, userId);
+  const userIds = uniqueOtherUserIds(channelUserMap);
   const users = userIds.length > 0
     ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, avatarUrl: true } })
     : [];
@@ -86,14 +84,13 @@ export const GET = withErrorHandler(async () => {
     .map((ch) => {
       const otherUserId = channelUserMap.get(ch.id);
       if (!otherUserId) return null;
-      const otherUser = userMap.get(otherUserId) ?? { id: otherUserId, name: 'Unknown' };
-      const lastMessageAt = ch.messages[0]?.createdAt ?? ch.createdAt;
-      return {
+      const otherUser = userMap.get(otherUserId) ?? unknownUserFallback(otherUserId);
+      return buildDmListItem({
         channelId: ch.id,
         otherUser,
         lastMessage: ch.messages[0] ?? null,
-        lastMessageAt: lastMessageAt.toISOString(),
-      };
+        channelCreatedAt: ch.createdAt,
+      });
     })
     .filter(Boolean);
 
@@ -108,17 +105,16 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   }
 
   const body = (await req.json()) as { targetUserId?: string };
-  if (!body.targetUserId) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'targetUserId required' } }, { status: 400 });
-  }
-
-  if (body.targetUserId === session.user.id) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Cannot DM yourself' } }, { status: 400 });
+  const validated = validateCreateDmInput(body, session.user.id);
+  if (!validated.ok) {
+    return NextResponse.json(
+      { error: { code: validated.code, message: validated.message } },
+      { status: validated.status },
+    );
   }
 
   // 이미 존재하는 DM 채널 확인
-  const [id1, id2] = [session.user.id, body.targetUserId].sort();
-  const dmName = `dm:${id1}:${id2}`;
+  const dmName = buildDmChannelName(session.user.id, validated.targetUserId);
 
   let channel = await prisma.channel.findFirst({
     where: { type: 'DM', name: dmName },
@@ -157,14 +153,14 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   }
 
   const otherUser = await prisma.user.findUnique({
-    where: { id: body.targetUserId },
+    where: { id: validated.targetUserId },
     select: { id: true, name: true },
   });
 
   return NextResponse.json({
     data: {
       channelId: channel.id,
-      otherUser: otherUser ?? { id: body.targetUserId, name: 'Unknown' },
+      otherUser: otherUser ?? unknownUserFallback(validated.targetUserId),
     },
   }, { status: 201 });
 });

@@ -12,7 +12,24 @@ import {
 } from 'lucide-react';
 import { CSVImportModal } from '@/components/CSVImportModal';
 import { useToast } from '@/components/Toast';
-import { ROLE_BADGE, ROLE_LABELS, ROLE_ORDER, CLASS_ROLES } from '@/lib/constants';
+import { ROLE_LABELS, CLASS_ROLES } from '@/lib/constants';
+import { buildArchiveTogglePayload } from '../_lib';
+import {
+  ROLE_GROUP_ORDER,
+  getMemberAvatarBadgeClass,
+  getNameInitial,
+  formatAttendanceTime,
+  formatAttendanceLeftTime,
+  formatAttendanceDurationMinutes,
+  extractClassErrorMessage,
+  buildPatchInfoBody,
+  buildAddMemberBody,
+  buildBulkMembersPayload,
+  buildCreateChannelBody,
+  buildRoleChangeBody,
+  filterEnrollmentsByRole,
+  getInstructors,
+} from './_lib';
 
 type Tab = 'info' | 'channels' | 'members' | 'groups' | 'attendance' | 'activity';
 
@@ -33,12 +50,6 @@ interface AttendanceRecord {
   duration: number | null;
   user: { name: string; email: string };
 }
-
-// ROLE_BADGE / ROLE_LABELS / ROLE_ORDER / CLASS_ROLES imported from @/lib/constants
-// 멤버 그룹핑 순서 — shared의 ROLE_ORDER(map)를 키 배열로 변환
-const ROLE_GROUP_ORDER = [...CLASS_ROLES].sort(
-  (a, b) => (ROLE_ORDER[a] ?? 999) - (ROLE_ORDER[b] ?? 999),
-);
 
 export default function ClassDetailPage() {
   const params = useParams();
@@ -130,7 +141,7 @@ export default function ClassDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: editName.trim(), description: editDesc.trim() || null }),
+        body: JSON.stringify(buildPatchInfoBody(editName, editDesc)),
       });
       if (res.ok) { toast('저장되었습니다', 'success'); await loadClass(); }
       else toast('저장 실패', 'error');
@@ -144,7 +155,7 @@ export default function ClassDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isArchived: !cls.isArchived }),
+        body: JSON.stringify(buildArchiveTogglePayload(cls.isArchived)),
       });
       if (res.ok) toast(cls.isArchived ? '클래스를 활성화했습니다' : '클래스를 보관했습니다', 'success');
       else toast('상태 변경 실패', 'error');
@@ -171,7 +182,7 @@ export default function ClassDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}/channels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newChannelName.trim(), type: newChannelType }),
+        body: JSON.stringify(buildCreateChannelBody(newChannelName, newChannelType)),
       });
       if (res.ok) {
         toast('채널을 생성했습니다', 'success');
@@ -202,7 +213,7 @@ export default function ClassDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: addEmail.trim(), role: addRole }),
+        body: JSON.stringify(buildAddMemberBody(addEmail, addRole)),
       });
       if (res.ok) {
         toast('멤버를 추가했습니다', 'success');
@@ -210,8 +221,7 @@ export default function ClassDetailPage() {
         await loadClass();
       } else {
         const json = await res.json().catch(() => ({} as Record<string, unknown>));
-        const msg = (json as { error?: { message?: string } }).error?.message ?? '멤버 추가 실패';
-        toast(msg, 'error');
+        toast(extractClassErrorMessage(json, '멤버 추가 실패'), 'error');
       }
     } catch { toast('멤버 추가 실패', 'error'); }
     setAddingMember(false);
@@ -232,14 +242,14 @@ export default function ClassDetailPage() {
     const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members/bulk`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ members: rows.map(r => ({ email: r['email'] ?? '', role: r['role'] ?? 'STUDENT' })) }),
+      body: JSON.stringify(buildBulkMembersPayload(rows)),
     });
     const json = await res.json();
     if (res.ok) {
       await loadClass();
       return { success: json.data?.added ?? 0, failed: json.data?.failed ?? 0, errors: json.data?.errors };
     }
-    return { success: 0, failed: rows.length, errors: [json.error?.message ?? '요청 실패'] };
+    return { success: 0, failed: rows.length, errors: [extractClassErrorMessage(json, '요청 실패')] };
   };
 
   const handleRoleChange = async (enrollmentId: string, newRole: string) => {
@@ -247,7 +257,7 @@ export default function ClassDetailPage() {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members/${enrollmentId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: newRole }),
+        body: JSON.stringify(buildRoleChangeBody(newRole)),
       });
       if (res.ok) toast('역할을 변경했습니다', 'success');
       else toast('역할 변경 실패', 'error');
@@ -342,15 +352,15 @@ export default function ClassDetailPage() {
             <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
               <h3 className="mb-4 text-sm font-semibold text-white">강사 목록</h3>
               <div className="space-y-2">
-                {cls.enrollments.filter((e) => e.role === 'INSTRUCTOR').map((e) => (
+                {getInstructors(cls.enrollments).map((e) => (
                   <div key={e.id} className="flex items-center gap-2 text-sm text-zinc-300">
                     <span className="inline-block h-6 w-6 rounded-full bg-yellow-500/20 text-center text-xs leading-6 text-yellow-400">
-                      {e.user.name.charAt(0)}
+                      {getNameInitial(e.user.name)}
                     </span>
                     {e.user.name} <span className="text-zinc-600">({e.user.email})</span>
                   </div>
                 ))}
-                {cls.enrollments.filter((e) => e.role === 'INSTRUCTOR').length === 0 && (
+                {getInstructors(cls.enrollments).length === 0 && (
                   <p className="text-sm text-zinc-600">강사가 없습니다</p>
                 )}
               </div>
@@ -428,7 +438,7 @@ export default function ClassDetailPage() {
             />
 
             {ROLE_GROUP_ORDER.map((role) => {
-              const members = cls.enrollments.filter((e) => e.role === role);
+              const members = filterEnrollmentsByRole(cls.enrollments, role);
               if (members.length === 0) return null;
               return (
                 <div key={role}>
@@ -439,8 +449,8 @@ export default function ClassDetailPage() {
                     {members.map((e) => (
                       <div key={e.id} className="flex items-center justify-between rounded-lg border border-zinc-800/50 bg-[#2c2e35] px-4 py-2.5">
                         <div className="flex items-center gap-3">
-                          <span className={`inline-block h-7 w-7 rounded-full text-center text-xs font-medium leading-7 ${ROLE_BADGE[e.role] ?? ROLE_BADGE['STUDENT']}`}>
-                            {e.user.name.charAt(0)}
+                          <span className={`inline-block h-7 w-7 rounded-full text-center text-xs font-medium leading-7 ${getMemberAvatarBadgeClass(e.role)}`}>
+                            {getNameInitial(e.user.name)}
                           </span>
                           <div>
                             <span className="text-sm font-medium text-white">{e.user.name}</span>
@@ -476,9 +486,9 @@ export default function ClassDetailPage() {
             columns={[
               { key: 'user', label: '이름', render: (r: AttendanceRecord) => r.user.name },
               { key: 'email', label: '이메일', render: (r: AttendanceRecord) => r.user.email },
-              { key: 'joinedAt', label: '접속 시간', render: (r: AttendanceRecord) => new Date(r.joinedAt).toLocaleString('ko-KR') },
-              { key: 'leftAt', label: '종료 시간', render: (r: AttendanceRecord) => r.leftAt ? new Date(r.leftAt).toLocaleString('ko-KR') : '-' },
-              { key: 'duration', label: '시간(분)', render: (r: AttendanceRecord) => r.duration ? Math.round(r.duration / 60) : '-' },
+              { key: 'joinedAt', label: '접속 시간', render: (r: AttendanceRecord) => formatAttendanceTime(r.joinedAt) },
+              { key: 'leftAt', label: '종료 시간', render: (r: AttendanceRecord) => formatAttendanceLeftTime(r.leftAt) },
+              { key: 'duration', label: '시간(분)', render: (r: AttendanceRecord) => formatAttendanceDurationMinutes(r.duration) },
             ] as Column<AttendanceRecord>[]}
             data={attendance}
             isLoading={loadingAttendance}

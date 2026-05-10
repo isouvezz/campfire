@@ -15,12 +15,15 @@ import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, ChevronDown, Setti
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { applyNoiseSuppression, getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
+import {
+  filterVoiceGridTracks,
+  buildParticipantStatesKey,
+  mapVoiceParticipantStates,
+  getDeviceFallbackLabel,
+  filterEnumeratedDevices,
+} from './_lib';
 
-export interface VoiceParticipantState {
-  identity: string;
-  isMicrophoneEnabled: boolean;
-  isSpeaking: boolean;
-}
+export type { VoiceParticipantState } from './_lib';
 
 interface VoiceRoomProps {
   token: string;
@@ -41,9 +44,7 @@ function VoiceParticipants() {
   );
 
   // 화면 공유 중인 트랙만 포함 (공유 안 하면 ScreenShare 트랙 제외)
-  const filteredTracks = tracks.filter(
-    (t) => t.source !== Track.Source.ScreenShare || t.publication?.isSubscribed,
-  );
+  const filteredTracks = filterVoiceGridTracks(tracks, Track.Source.ScreenShare);
 
   return (
     <div className="flex-1 overflow-y-auto p-2">
@@ -61,14 +62,10 @@ function VoiceParticipants() {
 
 function ParticipantStateMonitor() {
   const participants = useParticipants();
-  const stateKey = participants.map((p) => `${p.identity}:${p.isMicrophoneEnabled}:${p.isSpeaking}`).join('|');
+  const stateKey = buildParticipantStatesKey(participants);
 
   useEffect(() => {
-    const states: VoiceParticipantState[] = participants.map((p) => ({
-      identity: p.identity,
-      isMicrophoneEnabled: p.isMicrophoneEnabled,
-      isSpeaking: p.isSpeaking,
-    }));
+    const states = mapVoiceParticipantStates(participants);
     window.dispatchEvent(new CustomEvent('voice-participant-states', { detail: states }));
   }, [stateKey]);
 
@@ -87,7 +84,7 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
       return;
     }
     navigator.mediaDevices.enumerateDevices().then((all) => {
-      setDevices(all.filter((d) => d.kind === kind && d.deviceId));
+      setDevices(filterEnumeratedDevices(all, kind));
     }).catch(() => setDevices([]));
   }, [open, kind]);
 
@@ -128,7 +125,7 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
                 onClick={() => selectDevice(d.deviceId)}
                 className="w-full truncate px-3 py-2 text-left text-xs text-zinc-300 hover:bg-zinc-700"
               >
-                {d.label || `${kind === 'audioinput' ? '마이크' : '카메라'} ${d.deviceId.slice(0, 8)}`}
+                {d.label || getDeviceFallbackLabel(kind, d.deviceId)}
               </button>
             ))}
           </div>
