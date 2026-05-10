@@ -29,6 +29,33 @@
 
 ---
 
+## 2026-05-09 ~ 05-10 (Session 16-38 — overnight audit-loop 자율 운영)
+
+### 컨텍스트
+ralph fresh-context 루프로 야간 자율 점검·점수화·보완 시스템 구축 + 운영. 8 도메인(auth/chat/dm/livekit/admin-classes/admin-users/admin-monitoring/broadcast)을 객관(70%)+주관(30%) 가중합으로 점수화 → 점수 < 목표인 도메인을 자율 수정 → 검증 후 commit. 시간/quota까지 무한히 돌면서 모든 도메인 도달 시 목표 +5 자동 상향.
+
+### Completed (PR #174 #175 #176 #177 #178)
+- **인프라 (#174)**: foundation — `pnpm verify` + `test:coverage` + `scripts/audit/{run.sh,playwright-probe,visual-diff,bundle-extract,score.ts+tests}` + ralph-loop-setup 스캐폴드 + 8개 domain MD + scoreboard.json + audit-loop.sh purpose-built (179 lines)
+- **운영 (#175)**: 60 iterations, 11.6h, 124 commits, +13,201/-1,130 lines. 8 도메인 모두 100/100 만점 도달 (baseline 평균 +20.5pt). target 80→85→90→95→100 4회 escalation. 0건 forbidden 영역 위반, secret pattern 0건, rollback 메커니즘 정상 작동
+- **버그 fix (#176)**: quota auto-resume — Claude 구독 quota 도달 시 `"hit your limit · resets HH:MMam"` 파싱 → sleep until reset → continue
+- **버그 fix (#177)**: strict per-domain PR matching (다른 도메인 PR body cross-update 차단)
+- **설계 정정 (#178)**: GitHub "1 PR per head→base" 제약 발견 → 통합 PR 모델로 변경
+- **운영 배포**: deploy.sh 152.70.246.166 → 7분, 모든 health 통과, migration drift 0건, 외부 https 200, 1분 내 앱 에러 0건. **노션 #12 페이지 생성**.
+
+### 🚨 운영 회귀 발견 (배포 직후 실 user 테스트로 검출)
+PR #175의 4개 commit(`d7891d0`/`1b60543`/`57b9d76`/`b092b43`)이 admin 페이지에 `if (status === 'authenticated') loadData()` 게이트 추가. prod의 `/admin/api/auth/session`은 400 반환(사전 존재 이슈) → status가 'authenticated' 안 됨 → loadData 영원히 안 호출. 결과: `/admin/classes` `/admin/users` `/admin/monitoring` 로딩 스켈레톤 영구 멈춤.
+
+dev/staging에서 못 잡힌 이유: 그쪽 session endpoint는 정상 응답. prod 특유 환경 문제와 새 게이트 logic 결합 시 발현.
+
+### Notes (재발 방지)
+- **헬스체크 ≠ 기능 테스트**: deploy.sh의 health 검사 통과해도 실 user UI 막힘. **실서버 인증 시나리오 테스트 필수** (memory `feedback_must_test`)
+- **사전 존재 prod 이슈 + 새 logic = 회귀**: dev/staging만으로 검증 한계. prod 환경 차이가 새 코드 가정 깨뜨릴 수 있음
+- **점수 한도 100**: 모든 도메인 만점 도달 시 target escalation cap. 추가 target 105 무의미
+- **GitHub 1-PR 제약**: 한 (head→base) pair에 PR 1개. spec/plan에 적었던 "도메인별 8 PR" 가정은 오류
+- **`.next/` 캐시 오염**: build 동시 실행 시 stale chunk 참조 → 500. clean rebuild 시 정상
+
+---
+
 ## 2026-05-08 (Session 16-37 — 클래스 역할 5종 + 아이콘 교체)
 
 ### 컨텍스트
