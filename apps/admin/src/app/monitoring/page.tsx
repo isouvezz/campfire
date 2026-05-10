@@ -301,7 +301,7 @@ function HostsOverview({ data }: { data: HostMetricsData }) {
 }
 
 export default function MonitoringPage() {
-  const { status } = useSession();
+  useSession(); // mounted for session refresh side-effects
   const [health, setHealth] = useState<HealthData | null>(null);
   const [hostMetrics, setHostMetrics] = useState<HostMetricsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -329,17 +329,16 @@ export default function MonitoringPage() {
     setIsLoading(false);
   }, []);
 
-  // 미인증 상태에서는 monitoring fetch 자체를 차단 — broadcast/admin-classes와
-  // 동일한 패턴으로 unauth 시 redundant 403 콘솔 에러 제거. polling도 인증된
-  // 동안에만 동작 (SIGN-103: 리다이렉트는 추가하지 않음).
+  // hotfix 2026-05-10: prod의 /admin/api/auth/session 400 응답 → status가 'loading' 머물거나
+  // 'authenticated' 도달 안 함 → useSession 게이트가 fetch 안 실행, 페이지 영구 스켈레톤.
+  // 게이트 제거하고 mount-once fetch + 30s polling 복원 (PR #175 이전 동작).
   useEffect(() => {
-    if (status === 'authenticated') loadHealth();
-  }, [status, loadHealth]);
+    loadHealth();
+  }, [loadHealth]);
   useEffect(() => {
-    if (status !== 'authenticated') return;
     const interval = setInterval(loadHealth, 30000);
     return () => clearInterval(interval);
-  }, [status, loadHealth]);
+  }, [loadHealth]);
 
   const nodes = health?.livekitNodes ?? [];
   const cluster = health?.clusterStats;

@@ -32,7 +32,7 @@ interface ClassOption { id: string; name: string }
 
 export default function UsersPage() {
   const router = useRouter();
-  const { status } = useSession();
+  useSession(); // mounted for session refresh side-effects
   const [users, setUsers] = useState<UserItem[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -84,16 +84,15 @@ export default function UsersPage() {
     } catch { /* ignore */ }
   }, []);
 
-  // 미인증 상태에서는 users/classes fetch 자체를 차단 — broadcast/admin-classes/
-  // admin-monitoring과 동일한 패턴으로 unauth 시 redundant 403 콘솔 에러 제거.
-  // 인증이 통과된 후에만 /users → /classes를 순차 호출한다.
+  // hotfix 2026-05-10: prod의 /admin/api/auth/session 400 응답 → status가 'loading' 머물거나
+  // 'authenticated' 도달 안 함 → useSession 게이트가 fetch 안 실행, 페이지 영구 스켈레톤.
+  // 게이트 제거하고 mount-once fetch 복원 (PR #175 이전 동작).
   useEffect(() => {
-    if (status !== 'authenticated') return;
     (async () => {
       const ok = await loadUsers();
       if (ok) await loadClasses();
     })();
-  }, [status, loadUsers, loadClasses]);
+  }, [loadUsers, loadClasses]);
 
   // Server-side filtering — users already filtered by role and search
   const filtered = users;

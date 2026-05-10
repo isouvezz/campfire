@@ -45,7 +45,7 @@ interface PendingFile {
 }
 
 export default function BroadcastPage() {
-  const { status } = useSession();
+  useSession(); // mounted for session refresh side-effects
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [selectedClassIds, setSelectedClassIds] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
@@ -65,12 +65,12 @@ export default function BroadcastPage() {
     } catch { /* ignore */ }
   }, []);
 
-  // 미인증 상태에서는 classes fetch 자체를 차단 — admin-monitoring/admin-users와
-  // 동일한 패턴으로 redundant 403 콘솔 에러 제거. 화면은 빈 상태 그대로 유지되어
-  // visualDiff 영향 없음 (SIGN-103: 리다이렉트는 추가하지 않음).
+  // hotfix 2026-05-10: prod의 /admin/api/auth/session 400 응답 → status가 'loading' 머물거나
+  // 'authenticated' 도달 안 함 → useSession 게이트가 fetch 안 실행, 페이지 영구 스켈레톤.
+  // 게이트 제거하고 mount-once fetch 복원 (PR #175 이전 동작).
   useEffect(() => {
-    if (status === 'authenticated') loadClasses();
-  }, [status, loadClasses]);
+    loadClasses();
+  }, [loadClasses]);
 
   const toggleClass = (id: string) => {
     setSelectedClassIds((prev) => toggleClassSelection(prev, id));
