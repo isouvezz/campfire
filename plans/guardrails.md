@@ -94,3 +94,10 @@ Add signs below as you encounter project-specific failure patterns:
 **Instruction:** 해당 도메인의 visualDiffPct 변동이 CSS `animate-*` 클래스와 `networkidle` wait의 race 때문인지 확인. 그렇다면 이 도메인에서 시각적 개선 시도를 중단하고, 다른 도메인 혹은 다른 메트릭(coverage, typecheck, lintWarnings)으로 전환하라. 도메인 MD에 "visual score unreliable" 주석 추가 권장.
 **Reason:** admin-classes iteration 5 — /login 페이지의 `animate-fade-in`이 networkidle 직후에도 진행 중이어서 스크린샷마다 opacity가 달라짐. visualDiffPct 1.73 → 6.66까지 코드 변경 없이 변동. 도메인 범위 밖 문제이므로 ralph가 수정 불가.
 **Added after:** dryrun-20260509 iteration 5 (admin-classes 81.8 -> 81.3 rollback)
+
+## SIGN-110: useSession 기반 fetch 게이트 도입 금지
+
+**Trigger:** admin/web 페이지의 `useEffect`에 `if (status === 'authenticated') loadData()` 형태의 가드를 추가하려 할 때 (목적: 미인증 redundant 403 콘솔 에러 제거).
+**Instruction:** 추가하지 않는다. 페이지의 `loadData()`는 mount-once 또는 사용자 액션 트리거로 무조건 실행되도록 둔다. 미인증 시 발생하는 403은 silent catch + 빈 상태 UI로 처리.
+**Reason:** 2026-05-10 사고 — PR #175가 4개 admin 페이지(classes/users/monitoring/broadcast)에 이 패턴 도입 후 운영 배포. 운영의 `/admin/api/auth/session`이 400 반환(다른 root cause, PR #180에서 fix)하던 환경에서 useSession.status가 영구 'loading' → 게이트가 fetch 차단 → 페이지 영구 스켈레톤. 실 사용자 영향. 콘솔 redundant 403은 DevTools 켠 개발자만 보는 cosmetic이지만, 페이지 무한 스켈레톤은 모든 사용자 영향. 이득(콘솔 클린)보다 위험(prod-specific session endpoint 회귀 시 페이지 다운)이 훨씬 큼.
+**Added after:** PR #179 hotfix (게이트 제거) + PR #180 (root cause fix). 점수 향상 목적이라도 이 패턴은 영구 금지.
