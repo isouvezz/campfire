@@ -26,14 +26,15 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     }
   }
 
-  // 같은 클래스의 유저만 검색
+  // 같은 클래스의 유저만 조회. 빈 q면 전체 — 채널 멤버 선택 모달 등에서 직접 리스트 노출용.
   const enrollments = await prisma.enrollment.findMany({
     where: {
       classId,
       user: q ? { name: { contains: q, mode: 'insensitive' } } : undefined,
     },
     include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
-    take: 10,
+    take: 100,
+    orderBy: { user: { name: 'asc' } },
   });
 
   // 동명이인 disambiguation — 같은 이름이 2명 이상이면 멘션 popup에서 email 일부 노출.

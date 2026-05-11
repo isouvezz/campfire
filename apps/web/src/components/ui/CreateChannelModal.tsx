@@ -17,17 +17,30 @@ interface CreateChannelModalProps {
   }) => void;
 }
 
+interface ClassUser {
+  id: string;
+  name: string;
+  emailPrefix?: string;
+  role: string;
+}
+interface ClassGroup {
+  id: string;
+  name: string;
+  slug: string;
+  memberCount: number;
+}
+
 export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: CreateChannelModalProps) {
   const [name, setName] = useState('');
   const [type, setType] = useState<'TEXT' | 'ANNOUNCEMENT' | 'VOICE'>('TEXT');
   const [isPrivate, setIsPrivate] = useState(false);
   const [allowManagerBypass, setAllowManagerBypass] = useState(true);
-  const [selectedMembers, setSelectedMembers] = useState<{ id: string; name: string }[]>([]);
-  const [selectedGroups, setSelectedGroups] = useState<{ id: string; slug: string }[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<
-    { kind: 'user' | 'group'; id: string; label: string; sublabel?: string }[]
-  >([]);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(new Set());
+  const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(new Set());
+  const [users, setUsers] = useState<ClassUser[]>([]);
+  const [groups, setGroups] = useState<ClassGroup[]>([]);
+  const [filter, setFilter] = useState('');
+  const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -36,10 +49,11 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
       setType('TEXT');
       setIsPrivate(false);
       setAllowManagerBypass(true);
-      setSelectedMembers([]);
-      setSelectedGroups([]);
-      setSearchQuery('');
-      setSearchResults([]);
+      setSelectedMemberIds(new Set());
+      setSelectedGroupIds(new Set());
+      setFilter('');
+      setUsers([]);
+      setGroups([]);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [isOpen]);
@@ -54,36 +68,41 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // 통합 검색
+  // private 토글 시 전체 사용자·그룹 fetch (검색 X, 즉시 리스트)
   useEffect(() => {
-    if (!isPrivate || searchQuery.trim() === '') {
-      setSearchResults([]);
+    if (!isPrivate || !classId) {
+      setUsers([]);
+      setGroups([]);
       return;
     }
     const controller = new AbortController();
-    async function run() {
+    setLoading(true);
+    async function load() {
       try {
         const [usersRes, groupsRes] = await Promise.all([
-          fetch(`/api/v1/users/search?q=${encodeURIComponent(searchQuery)}&classId=${classId}`, { signal: controller.signal }),
-          fetch(`/api/v1/classes/${classId}/groups/suggestions?q=${encodeURIComponent(searchQuery)}`, { signal: controller.signal }),
+          fetch(`/api/v1/users/search?q=&classId=${classId}`, { signal: controller.signal }),
+          fetch(`/api/v1/classes/${classId}/groups/suggestions?q=`, { signal: controller.signal }),
         ]);
-        const users = usersRes.ok ? (await usersRes.json()).data : [];
-        const groups = groupsRes.ok ? (await groupsRes.json()).data : [];
-        setSearchResults([
-          ...groups.map((g: { id: string; name: string; slug: string; memberCount: number }) => ({
-            kind: 'group' as const, id: g.id, label: g.name,
-            sublabel: `@@${g.slug} · 멤버 ${g.memberCount}명`,
-          })),
-          ...users.map((u: { id: string; name: string; emailPrefix?: string }) => ({
-            kind: 'user' as const, id: u.id, label: u.name,
-            sublabel: u.emailPrefix,
-          })),
-        ]);
+        const usersJson: { data: ClassUser[] } = usersRes.ok ? await usersRes.json() : { data: [] };
+        const groupsJson: { data: ClassGroup[] } = groupsRes.ok ? await groupsRes.json() : { data: [] };
+        setUsers(usersJson.data);
+        setGroups(groupsJson.data);
       } catch { /* aborted */ }
+      finally { setLoading(false); }
     }
-    run();
+    load();
     return () => controller.abort();
-  }, [isPrivate, searchQuery, classId]);
+  }, [isPrivate, classId]);
+
+  const filteredUsers = filter.trim()
+    ? users.filter((u) => u.name.toLowerCase().includes(filter.trim().toLowerCase()))
+    : users;
+  const filteredGroups = filter.trim()
+    ? groups.filter((g) =>
+        g.name.toLowerCase().includes(filter.trim().toLowerCase()) ||
+        g.slug.toLowerCase().includes(filter.trim().toLowerCase()),
+      )
+    : groups;
 
   if (!isOpen) return null;
 
@@ -96,14 +115,30 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
       type,
       isPrivate,
       allowManagerBypass: isPrivate ? allowManagerBypass : true,
-      initialMemberIds: isPrivate ? selectedMembers.map((m) => m.id) : [],
-      initialGroupIds: isPrivate ? selectedGroups.map((g) => g.id) : [],
+      initialMemberIds: isPrivate ? [...selectedMemberIds] : [],
+      initialGroupIds: isPrivate ? [...selectedGroupIds] : [],
     });
     // reset
     setName(''); setType('TEXT'); setIsPrivate(false);
-    setAllowManagerBypass(true); setSelectedMembers([]); setSelectedGroups([]);
-    setSearchQuery(''); setSearchResults([]);
+    setAllowManagerBypass(true);
+    setSelectedMemberIds(new Set()); setSelectedGroupIds(new Set());
+    setFilter(''); setUsers([]); setGroups([]);
     onClose();
+  }
+
+  function toggleUser(id: string) {
+    setSelectedMemberIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+  function toggleGroup(id: string) {
+    setSelectedGroupIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   }
 
   return (
@@ -257,65 +292,96 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     </button>
                   </div>
 
-                  {/* 통합 검색 */}
+                  {/* 멤버·그룹 직접 선택 */}
                   <div className="space-y-2">
-                    <label className="text-xs text-zinc-400">멤버·그룹 초대</label>
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs text-zinc-400">멤버·그룹 초대</label>
+                      <div className="text-[11px] text-zinc-500">
+                        선택 {selectedGroupIds.size + selectedMemberIds.size}개
+                      </div>
+                    </div>
                     <input
                       type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="@사용자 또는 @@그룹 검색..."
-                      className="w-full rounded-md bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 outline-none focus:ring-1 focus:ring-orange-500"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                      placeholder="이름으로 좁히기 (선택)"
+                      className="w-full rounded-md bg-zinc-800 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:ring-1 focus:ring-orange-500"
                     />
-                    {searchResults.length > 0 && (
-                      <ul className="max-h-40 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800">
-                        {searchResults.map((r) => (
-                          <li key={`${r.kind}-${r.id}`}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (r.kind === 'group') {
-                                  if (!selectedGroups.find((g) => g.id === r.id)) {
-                                    const slug = r.sublabel?.match(/^@@([^\s]+)/)?.[1] ?? r.label;
-                                    setSelectedGroups((prev) => [...prev, { id: r.id, slug }]);
-                                  }
-                                } else {
-                                  if (!selectedMembers.find((m) => m.id === r.id)) {
-                                    setSelectedMembers((prev) => [...prev, { id: r.id, name: r.label }]);
-                                  }
-                                }
-                                setSearchQuery('');
-                              }}
-                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-700"
-                            >
-                              <span className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white ${
-                                r.kind === 'group' ? 'bg-orange-700/60' : 'bg-zinc-600'
-                              }`}>{r.kind === 'group' ? '@@' : r.label.charAt(0)}</span>
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate">{r.label}</div>
-                                {r.sublabel && <div className="truncate text-[10px] text-zinc-500">{r.sublabel}</div>}
-                              </div>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {(selectedGroups.length > 0 || selectedMembers.length > 0) && (
-                      <div className="flex flex-wrap gap-1.5 pt-2">
-                        {selectedGroups.map((g) => (
-                          <span key={g.id} className="flex items-center gap-1 rounded bg-orange-500/20 px-2 py-0.5 text-xs text-orange-300">
-                            @@{g.slug}
-                            <button type="button" onClick={() => setSelectedGroups((prev) => prev.filter((x) => x.id !== g.id))} className="ml-0.5 text-orange-300 hover:text-white">×</button>
-                          </span>
-                        ))}
-                        {selectedMembers.map((m) => (
-                          <span key={m.id} className="flex items-center gap-1 rounded bg-blue-500/20 px-2 py-0.5 text-xs text-blue-300">
-                            @{m.name}
-                            <button type="button" onClick={() => setSelectedMembers((prev) => prev.filter((x) => x.id !== m.id))} className="ml-0.5 text-blue-300 hover:text-white">×</button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    <div className="max-h-72 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800">
+                      {loading && (
+                        <div className="px-3 py-4 text-center text-xs text-zinc-500">불러오는 중...</div>
+                      )}
+                      {!loading && filteredGroups.length === 0 && filteredUsers.length === 0 && (
+                        <div className="px-3 py-4 text-center text-xs text-zinc-500">
+                          {filter ? '검색 결과 없음' : '클래스에 사용자·그룹 없음'}
+                        </div>
+                      )}
+                      {filteredGroups.length > 0 && (
+                        <>
+                          <div className="sticky top-0 bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-700">
+                            그룹 {filteredGroups.length}
+                          </div>
+                          {filteredGroups.map((g) => {
+                            const checked = selectedGroupIds.has(g.id);
+                            return (
+                              <label
+                                key={`group-${g.id}`}
+                                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700 ${
+                                  checked ? 'bg-orange-500/10' : ''
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleGroup(g.id)}
+                                  className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-orange-500 focus:ring-orange-500 focus:ring-offset-0"
+                                />
+                                <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white bg-orange-700/60">@@</span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate">{g.name}</div>
+                                  <div className="truncate text-[10px] text-zinc-500">@@{g.slug} · 멤버 {g.memberCount}명</div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </>
+                      )}
+                      {filteredUsers.length > 0 && (
+                        <>
+                          <div className="sticky top-0 bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-t border-zinc-700">
+                            사용자 {filteredUsers.length}
+                          </div>
+                          {filteredUsers.map((u) => {
+                            const checked = selectedMemberIds.has(u.id);
+                            return (
+                              <label
+                                key={`user-${u.id}`}
+                                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700 ${
+                                  checked ? 'bg-blue-500/10' : ''
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleUser(u.id)}
+                                  className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
+                                />
+                                <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white bg-zinc-600">{u.name.charAt(0)}</span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1 truncate">
+                                    <span className="truncate">{u.name}</span>
+                                    {u.emailPrefix && (
+                                      <span className="truncate font-mono text-[10px] text-zinc-500">{u.emailPrefix}</span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10px] text-zinc-500">{u.role}</div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

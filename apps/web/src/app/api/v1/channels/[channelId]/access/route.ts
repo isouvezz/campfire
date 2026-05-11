@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { canManageChannelMeta } from '@/lib/permissions/channel-access';
+import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
 
 export const GET = withErrorHandler(async (
   _req: Request, { params }: { params: Promise<{ channelId: string }> },
@@ -25,11 +25,20 @@ export const GET = withErrorHandler(async (
     where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
     select: { role: true },
   });
-  const allowed = await canManageChannelMeta({
-    channelId, userId: session.user.id, classId: channel.classId,
-    enrollment, userRole: session.user.role,
-  });
-  if (!allowed) {
+  // 멤버 리스트 조회는 콘텐츠 권한자(채널을 실제로 사용하는 사용자) + 메타 권한자(관리자) 모두 허용.
+  // 메타 단독 — bypass=false 채널을 통제하기 위한 운영자.
+  // 콘텐츠 단독 — 일반 멤버가 "이 채널에 누가 있나" read-only로 확인.
+  const [canMeta, canContent] = await Promise.all([
+    canManageChannelMeta({
+      channelId, userId: session.user.id, classId: channel.classId,
+      enrollment, userRole: session.user.role,
+    }),
+    canAccessChannelContent({
+      channelId, userId: session.user.id, classId: channel.classId,
+      enrollment, userRole: session.user.role,
+    }),
+  ]);
+  if (!canMeta && !canContent) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot view access list' } }, { status: 403 });
   }
 

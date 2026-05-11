@@ -7,8 +7,8 @@ import { canViewClass } from '@/lib/group-permissions';
 type Ctx = { params: Promise<{ classId: string }> };
 
 /**
- * 그룹 멘션 자동완성 — 해당 클래스에 enrolled된 사용자에게만 노출.
- * ?q= 시작 부분 매칭 (slug, name 둘 다). 최대 10건.
+ * 그룹 자동완성 — 해당 클래스에 enrolled된 사용자에게만 노출.
+ * ?q= 시작 부분 매칭 (slug, name 둘 다). 빈 q면 전체 그룹 — 채널 생성/멤버 모달에서 직접 리스트 노출용.
  */
 export const GET = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
   const session = await auth();
@@ -37,7 +37,7 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
       _count: { select: { members: true } },
     },
     orderBy: { name: 'asc' },
-    take: 10,
+    take: 50,
   });
 
   return NextResponse.json({
