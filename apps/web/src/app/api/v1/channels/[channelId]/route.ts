@@ -1,8 +1,17 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
+import { canManageChannelMeta } from '@/lib/permissions/channel-access';
+
+const PatchChannelSchema = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().nullable().optional(),
+  position: z.number().int().optional(),
+  allowManagerBypass: z.boolean().optional(),
+});
 
 // 채널 수정 (이름 변경, 순서 변경)
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
@@ -12,7 +21,11 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
   }
 
   const { channelId } = await params;
-  const body = (await req.json()) as { name?: string; description?: string | null; position?: number };
+  const body = await req.json();
+  const parsed = PatchChannelSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Invalid body' } }, { status: 400 });
+  }
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
@@ -27,20 +40,31 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot modify DM channels' } }, { status: 403 });
   }
 
-  const isAdmin = session.user.role === 'ADMIN';
-  if (!isAdmin) {
-    const enrollment = await prisma.enrollment.findUnique({
-      where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
-    });
-    if (!enrollment || !isManagementRole(enrollment.role)) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can modify channels' } }, { status: 403 });
-    }
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+    select: { role: true },
+  });
+
+  const allowed = await canManageChannelMeta({
+    channelId, userId: session.user.id, classId: channel.classId,
+    enrollment, userRole: session.user.role,
+  });
+  if (!allowed) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot manage channel' } }, { status: 403 });
   }
 
-  const updateData: { name?: string; description?: string | null; position?: number } = {};
-  if (body.name?.trim()) updateData.name = body.name.trim();
-  if (body.description !== undefined) updateData.description = body.description?.trim() || null;
-  if (typeof body.position === 'number') updateData.position = body.position;
+  // 채널 수정은 명시 관리 권한자만
+  const isManagementOrAdmin = session.user.role === 'ADMIN' ||
+    (enrollment && ['INSTRUCTOR', 'ASSISTANT', 'MANAGER'].includes(enrollment.role));
+  if (!isManagementOrAdmin) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only managers can edit channel' } }, { status: 403 });
+  }
+
+  const updateData: { name?: string; description?: string | null; position?: number; allowManagerBypass?: boolean } = {};
+  if (parsed.data.name?.trim()) updateData.name = parsed.data.name.trim();
+  if (parsed.data.description !== undefined) updateData.description = parsed.data.description?.trim() || null;
+  if (typeof parsed.data.position === 'number') updateData.position = parsed.data.position;
+  if (parsed.data.allowManagerBypass !== undefined) updateData.allowManagerBypass = parsed.data.allowManagerBypass;
 
   if (Object.keys(updateData).length === 0) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Nothing to update' } }, { status: 400 });

@@ -1,9 +1,20 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
 import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
+
+const CreateChannelSchema = z.object({
+  name: z.string().min(1).max(50),
+  type: z.enum(['TEXT', 'ANNOUNCEMENT', 'VOICE']),
+  description: z.string().max(200).optional(),
+  isPrivate: z.boolean().default(false),
+  allowManagerBypass: z.boolean().default(true),
+  initialMemberIds: z.array(z.string().min(1)).max(100).default([]),
+  initialGroupIds: z.array(z.string().min(1)).max(20).default([]),
+});
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -94,15 +105,13 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only instructors can create channels' } }, { status: 403 });
   }
 
-  const body = await req.json() as { name?: string; description?: string; type?: string; isPrivate?: boolean };
-
-  if (!body.name?.trim()) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Channel name required' } }, { status: 400 });
-  }
-
-  const type = body.type ?? 'TEXT';
-  if (!['TEXT', 'VOICE', 'ANNOUNCEMENT'].includes(type)) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid channel type' } }, { status: 400 });
+  const rawBody = await req.json() as unknown;
+  const parsed = CreateChannelSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Invalid request body' } },
+      { status: 400 },
+    );
   }
 
   // 새 채널은 맨 뒤에 위치
@@ -111,33 +120,86 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     orderBy: { position: 'desc' },
     select: { position: true },
   });
-  const newPosition = (lastChannel?.position ?? 0) + 1000;
+  const nextPosition = (lastChannel?.position ?? 0) + 1000;
 
-  const channel = await prisma.channel.create({
-    data: {
-      classId,
-      name: body.name.trim(),
-      description: body.description?.trim() || null,
-      type: type as 'TEXT' | 'VOICE' | 'ANNOUNCEMENT',
-      isPrivate: body.isPrivate ?? false,
-      position: newPosition,
+  let result: { channel: Awaited<ReturnType<typeof prisma.channel.create>>; skippedMemberIds: string[] };
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      const channel = await tx.channel.create({
+        data: {
+          classId,
+          name: parsed.data.name.trim(),
+          description: parsed.data.description?.trim() || null,
+          type: parsed.data.type,
+          isPrivate: parsed.data.isPrivate,
+          allowManagerBypass: parsed.data.isPrivate ? parsed.data.allowManagerBypass : true,
+          position: nextPosition,
+        },
+      });
+
       // 비공개 채널이면 생성자를 멤버로 자동 추가
-      ...(body.isPrivate ? {
-        members: { create: { userId: session.user.id } },
-      } : {}),
-    },
-  });
+      const creatorMemberIds = parsed.data.isPrivate ? new Set([session.user.id]) : new Set<string>();
+
+      // 멤버: 클래스 enrollment 보유한 user만 허용
+      const allRequestedMemberIds = [
+        ...parsed.data.initialMemberIds,
+        ...(parsed.data.isPrivate ? [session.user.id] : []),
+      ];
+      const uniqueRequestedMemberIds = [...new Set(allRequestedMemberIds)];
+
+      const validMembers = uniqueRequestedMemberIds.length > 0
+        ? await tx.enrollment.findMany({
+            where: { classId, userId: { in: uniqueRequestedMemberIds } },
+            select: { userId: true },
+          })
+        : [];
+      const validMemberIds = new Set(validMembers.map((m) => m.userId));
+
+      // creatorMemberIds가 enrollment에 없더라도 명시적으로 추가 (강사는 항상 enrolled)
+      for (const id of creatorMemberIds) {
+        validMemberIds.add(id);
+      }
+
+      const skippedMemberIds = parsed.data.initialMemberIds.filter((id: string) => !validMemberIds.has(id));
+
+      if (validMemberIds.size > 0) {
+        await tx.channelMember.createMany({
+          data: [...validMemberIds].map((userId) => ({ channelId: channel.id, userId })),
+          skipDuplicates: true,
+        });
+      }
+
+      // 그룹: 클래스 소속 group만 허용
+      if (parsed.data.initialGroupIds.length > 0) {
+        const validGroups = await tx.group.findMany({
+          where: { classId, id: { in: parsed.data.initialGroupIds } },
+          select: { id: true },
+        });
+        if (validGroups.length !== parsed.data.initialGroupIds.length) {
+          throw new Error('INVALID_GROUP_IDS');
+        }
+        await tx.channelGroup.createMany({
+          data: validGroups.map((g) => ({ channelId: channel.id, groupId: g.id })),
+        });
+      }
+
+      return { channel, skippedMemberIds };
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message === 'INVALID_GROUP_IDS') {
+      return NextResponse.json(
+        { error: { code: 'BAD_REQUEST', message: 'Some groupIds do not belong to this class' } },
+        { status: 400 },
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({
     data: {
-      id: channel.id,
-      classId: channel.classId,
-      name: channel.name,
-      description: channel.description,
-      type: channel.type,
-      isPrivate: channel.isPrivate,
-      position: channel.position,
-      createdAt: channel.createdAt.toISOString(),
+      ...result.channel,
+      createdAt: result.channel.createdAt.toISOString(),
+      skippedMemberIds: result.skippedMemberIds,
     },
   }, { status: 201 });
 });
