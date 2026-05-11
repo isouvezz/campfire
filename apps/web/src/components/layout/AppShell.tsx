@@ -21,6 +21,7 @@ import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
+import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 
 export function AppShell() {
   const router = useRouter();
@@ -66,6 +67,7 @@ export function AppShell() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
   const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
+  const favoriteMutation = useChannelFavorite(selectedClassId);
 
   // 브라우저 알림 권한 요청
   useEffect(() => {
@@ -499,6 +501,10 @@ export function AppShell() {
                 isPrivateChannel={selectedChannel?.isPrivate ?? false}
                 socket={socket}
                 getUserStatus={getUserStatus}
+                isFavorited={selectedChannel?.isFavorited ?? false}
+                onToggleFavorite={() => {
+                  if (selectedChannel) favoriteMutation.mutate(selectedChannel.id);
+                }}
                 onMarkAsRead={markAsRead}
                 onSearchOpen={() => setIsSearchOpen(true)}
                 onMentionNavigate={(chId, msgId, parentMsgId) => {
