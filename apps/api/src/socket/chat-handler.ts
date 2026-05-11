@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import { SendMessageSchema, EditMessageSchema, isManagementRole } from '@campfire/shared';
+import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
@@ -28,12 +28,16 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     });
     if (!enrollment) return;
 
-    // 비공개 채널: 멤버/관리역할(강사·보조강사·매니저)/어드민만 접근
-    if (channel.isPrivate && !isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN') {
-      const member = await prisma.channelMember.findUnique({
-        where: { channelId_userId: { channelId, userId: socket.user.id } },
-      });
-      if (!member) return;
+    const allowed = await canAccessChannelContent({
+      prisma,
+      channelId,
+      userId: socket.user.id,
+      enrollment,
+      userRole: socket.user.role,
+    });
+    if (!allowed) {
+      socket.emit('chat:channel:join:error', { code: 'FORBIDDEN' });
+      return;
     }
 
     socket.join(`channel:${channelId}`);

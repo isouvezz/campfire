@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { isManagementRole } from '@campfire/shared';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -23,22 +23,20 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
   }
 
-  const isInstructor = isManagementRole(enrollment?.role);
-
-  const channels = await prisma.channel.findMany({
-    where: {
-      classId,
-      type: { not: 'DM' },
-      OR: [
-        { isPrivate: false },
-        ...(isAdmin || isInstructor
-          ? [{ isPrivate: true }]
-          : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
-      ],
-    },
-    take: 50,
-    select: { id: true },
+  const candidateChannels = await prisma.channel.findMany({
+    where: { classId, type: { not: 'DM' } },
+    take: 100,
+    select: { id: true, isPrivate: true, allowManagerBypass: true, classId: true },
   });
+
+  const channels: { id: string }[] = [];
+  for (const ch of candidateChannels) {
+    const allowed = await canAccessChannelContent({
+      channelId: ch.id, userId: session.user.id, classId: ch.classId,
+      enrollment, userRole: session.user.role,
+    });
+    if (allowed) channels.push({ id: ch.id });
+  }
 
   // DM 채널은 classId와 무관하게 사용자가 참여 중인 것을 모두 포함 — 사이드바 DM 영역의
   // unread badge가 새로고침 후에도 복원되어야 함 (이전엔 in-memory 카운트만 있어 소실).

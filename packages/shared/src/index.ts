@@ -4,3 +4,8 @@ export * from './events/index';
 export * from './security/index';
 export * from './markdown/index';
 export * from './role-presentation';
+export {
+  canManageChannelMeta,
+  canAccessChannelContent,
+  type ChannelAccessContext,
+} from './permissions/channel-access';

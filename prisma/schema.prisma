@@ -132,8 +132,9 @@ model Group {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  class    Class         @relation(fields: [classId], references: [id], onDelete: Cascade)
-  members  GroupMember[]
+  class         Class          @relation(fields: [classId], references: [id], onDelete: Cascade)
+  members       GroupMember[]
+  channelGroups ChannelGroup[]
 
   @@unique([classId, slug])
   @@index([classId])
@@ -204,14 +205,15 @@ model Enrollment {
 }
 
 model Channel {
-  id          String      @id @default(uuid())
-  classId     String      @map("class_id")
-  name        String
-  description String?     @db.VarChar(200)
-  type        ChannelType @default(TEXT)
-  isPrivate   Boolean     @default(false) @map("is_private")
-  position    Float       @default(0)
-  createdAt   DateTime    @default(now()) @map("created_at")
+  id                 String      @id @default(uuid())
+  classId            String      @map("class_id")
+  name               String
+  description        String?     @db.VarChar(200)
+  type               ChannelType @default(TEXT)
+  isPrivate          Boolean     @default(false) @map("is_private")
+  position           Float       @default(0)
+  allowManagerBypass Boolean     @default(true) @map("allow_manager_bypass")
+  createdAt          DateTime    @default(now()) @map("created_at")
 
   class             Class              @relation(fields: [classId], references: [id])
   messages          Message[]
@@ -220,6 +222,7 @@ model Channel {
   members           ChannelMember[]
   dmHides           DmHide[]
   favorites         UserChannelFavorite[]
+  channelGroups     ChannelGroup[]
 
   @@index([classId])
   @@map("channels")
@@ -236,6 +239,19 @@ model ChannelMember {
 
   @@unique([channelId, userId])
   @@map("channel_members")
+}
+
+model ChannelGroup {
+  channelId  String   @map("channel_id")
+  groupId    String   @map("group_id")
+  addedAt    DateTime @default(now()) @map("added_at")
+
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  group      Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, groupId])
+  @@index([groupId])
+  @@map("channel_groups")
 }
 
 model UserChannelFavorite {

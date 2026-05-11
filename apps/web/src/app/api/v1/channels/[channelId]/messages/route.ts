@@ -5,6 +5,7 @@ import { SendMessageSchema, isManagementRole } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -34,14 +35,15 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  // 비공개 채널: 멤버/관리 역할(강사·보조강사·매니저)/어드민만 접근 가능
-  if (channel.isPrivate && !isManagementRole(enrollment.role) && session.user.role !== 'ADMIN') {
-    const member = await prisma.channelMember.findUnique({
-      where: { channelId_userId: { channelId, userId: session.user.id } },
-    });
-    if (!member) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
-    }
+  const allowed = await canAccessChannelContent({
+    channelId, userId: session.user.id, classId: channel.classId,
+    enrollment, userRole: session.user.role,
+  });
+  if (!allowed) {
+    return NextResponse.json(
+      { error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } },
+      { status: 403 },
+    );
   }
 
   const messages = await prisma.message.findMany({
@@ -152,13 +154,15 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  if (channel.isPrivate && !isManagementRole(enrollment.role) && session.user.role !== 'ADMIN') {
-    const member = await prisma.channelMember.findUnique({
-      where: { channelId_userId: { channelId, userId: session.user.id } },
-    });
-    if (!member) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
-    }
+  const allowedPost = await canAccessChannelContent({
+    channelId, userId: session.user.id, classId: channel.classId,
+    enrollment, userRole: session.user.role,
+  });
+  if (!allowedPost) {
+    return NextResponse.json(
+      { error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } },
+      { status: 403 },
+    );
   }
 
   // 공지 채널: 관리 역할(강사·보조강사·매니저)·어드민만 게시 가능

@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
+import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -20,26 +21,37 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
   }
 
-  const isAdmin = session.user.role === 'ADMIN';
-  const isManager = isManagementRole(enrollment.role);
-
-  const channels = await prisma.channel.findMany({
+  const rawChannels = await prisma.channel.findMany({
     where: {
       classId,
       type: { not: 'DM' },
-      OR: [
-        { isPrivate: false },
-        // 비공개 채널은 멤버이거나 관리 권한자(강사·보조강사·매니저)/어드민만 볼 수 있음
-        ...(isAdmin || isManager
-          ? [{ isPrivate: true }]
-          : [{ isPrivate: true, members: { some: { userId: session.user.id } } }]),
-      ],
     },
     orderBy: { position: 'asc' },
+    select: {
+      id: true,
+      classId: true,
+      name: true,
+      description: true,
+      type: true,
+      isPrivate: true,
+      position: true,
+      createdAt: true,
+      allowManagerBypass: true,
+    },
   });
 
+  // 메타 권한으로 필터링 후 콘텐츠 접근 권한 계산
+  const accessCtxBase = { userId: session.user.id, classId, enrollment, userRole: session.user.role };
+  const filtered: Array<typeof rawChannels[number] & { canAccessContent: boolean }> = [];
+  for (const ch of rawChannels) {
+    const canMeta = await canManageChannelMeta({ ...accessCtxBase, channelId: ch.id });
+    if (!canMeta) continue;
+    const canContent = await canAccessChannelContent({ ...accessCtxBase, channelId: ch.id });
+    filtered.push({ ...ch, canAccessContent: canContent });
+  }
+
   // 사용자의 즐겨찾기 (channelId 기준 lookup)
-  const channelIds = channels.map((ch) => ch.id);
+  const channelIds = filtered.map((ch) => ch.id);
   const favorites = channelIds.length > 0
     ? await prisma.userChannelFavorite.findMany({
         where: { userId: session.user.id, channelId: { in: channelIds } },
@@ -48,7 +60,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     : [];
   const favoriteByChannel = new Map(favorites.map((f) => [f.channelId, f.position]));
 
-  const data = channels.map((ch) => ({
+  const data = filtered.map((ch) => ({
     id: ch.id,
     classId: ch.classId,
     name: ch.name,
@@ -59,6 +71,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     createdAt: ch.createdAt.toISOString(),
     isFavorited: favoriteByChannel.has(ch.id),
     favoritePosition: favoriteByChannel.get(ch.id),
+    allowManagerBypass: ch.allowManagerBypass,
+    canAccessContent: ch.canAccessContent,
   }));
 
   return NextResponse.json({ data });

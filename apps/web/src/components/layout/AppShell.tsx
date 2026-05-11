@@ -302,7 +302,7 @@ export function AppShell() {
         const dm = (json.data as { channelId: string; otherUser: { id: string; name: string } }[])
           .find((d) => d.channelId === routeChannelId);
         if (dm) {
-          setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '' });
+          setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
           setSelectedChannelName(dm.otherUser.name);
         }
       })
@@ -325,7 +325,7 @@ export function AppShell() {
   }, [router, selectedClassId]);
 
   const handleDmSelect = useCallback((channelId: string, userName: string) => {
-    setDmChannelInfo({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '' });
+    setDmChannelInfo({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
     setSelectedChannelName(userName);
     router.push(`/dm/${channelId}`);
     setTargetMessageId(null);

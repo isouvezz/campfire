@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { isManagementRole } from '@campfire/shared';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -30,13 +30,15 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  if (channel.isPrivate && !isManagementRole(enrollment?.role) && session.user.role !== 'ADMIN') {
-    const member = await prisma.channelMember.findUnique({
-      where: { channelId_userId: { channelId, userId: session.user.id } },
-    });
-    if (!member) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member' } }, { status: 403 });
-    }
+  const allowed = await canAccessChannelContent({
+    channelId, userId: session.user.id, classId: channel.classId,
+    enrollment, userRole: session.user.role,
+  });
+  if (!allowed) {
+    return NextResponse.json(
+      { error: { code: 'FORBIDDEN', message: 'Not a member' } },
+      { status: 403 },
+    );
   }
 
   const pins = await prisma.message.findMany({

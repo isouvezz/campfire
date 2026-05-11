@@ -32,6 +32,8 @@ export interface ChannelDto {
   createdAt: string;
   isFavorited?: boolean;
   favoritePosition?: number;
+  allowManagerBypass: boolean;
+  canAccessContent: boolean;
 }
 
 export interface ReactionGroup {
