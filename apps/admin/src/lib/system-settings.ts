@@ -127,15 +127,26 @@ export async function getMaxLoginAttempts(): Promise<number> {
 }
 
 export async function getSiteName(): Promise<string> {
-  const map = await loadAll();
-  const raw = map.get('site.name');
-  const v = readString(raw);
-  if (v && v.trim().length > 0) return v.trim();
-  return 'Campfire'; // 기본값
+  // Build/prerender 단계에서 DB 미접속이면 default 반환 (fail-open).
+  // generateMetadata()가 빌드 시점에도 호출되므로 throw하면 prerender 실패.
+  try {
+    const map = await loadAll();
+    const raw = map.get('site.name');
+    const v = readString(raw);
+    if (v && v.trim().length > 0) return v.trim();
+  } catch {
+    // DB 미접속 — default fallback
+  }
+  return 'Campfire';
 }
 
 export async function isMaintenanceMode(): Promise<boolean> {
-  const map = await loadAll();
-  const raw = map.get('maintenance.mode');
-  return readBoolean(raw) === true;
+  // 동일 — build 시점에 호출되더라도 false (정상)으로 안전 fallback.
+  try {
+    const map = await loadAll();
+    const raw = map.get('maintenance.mode');
+    return readBoolean(raw) === true;
+  } catch {
+    return false;
+  }
 }
