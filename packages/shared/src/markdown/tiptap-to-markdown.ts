@@ -25,8 +25,11 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       // 단락 사이 빈 줄(\n\n)이 markdown 표준 paragraph 분리 시그널.
       // \n 1개로 join하면 react-markdown이 단일 paragraph로 합쳐 단락 구분이 깨진다.
       return children.map(jsonToMarkdown).join('\n\n');
-    case 'paragraph':
-      return children.map(jsonToMarkdown).join('');
+    case 'paragraph': {
+      const inner = children.map(jsonToMarkdown).join('');
+      // 빈 단락(Enter 연속) — markdown은 다중 blank line을 collapse하므로 nbsp로 시각 공간 확보.
+      return inner === '' ? ' ' : inner;
+    }
     case 'text': {
       let text = node.text ?? '';
       for (const mark of node.marks ?? []) {

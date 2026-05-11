@@ -118,4 +118,16 @@ describe('jsonToMarkdown', () => {
     };
     expect(jsonToMarkdown(json)).toBe('@alice hi');
   });
+
+  it('빈 단락(Enter 연속)은 nbsp(U+00A0)로 유지 — markdown blank line collapse 회피', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'line1' }] },
+        { type: 'paragraph' },
+        { type: 'paragraph', content: [{ type: 'text', text: 'line3' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('line1\n\n \n\nline3');
+  });
 });

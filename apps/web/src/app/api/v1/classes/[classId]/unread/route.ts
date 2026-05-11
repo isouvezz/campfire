@@ -40,7 +40,15 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     select: { id: true },
   });
 
-  const channelIds = channels.map((c) => c.id);
+  // DM 채널은 classId와 무관하게 사용자가 참여 중인 것을 모두 포함 — 사이드바 DM 영역의
+  // unread badge가 새로고침 후에도 복원되어야 함 (이전엔 in-memory 카운트만 있어 소실).
+  const dmChannels = await prisma.channel.findMany({
+    where: { type: 'DM', name: { contains: session.user.id } },
+    take: 100,
+    select: { id: true },
+  });
+
+  const channelIds = [...channels.map((c) => c.id), ...dmChannels.map((c) => c.id)];
 
   if (channelIds.length === 0) {
     return NextResponse.json({ data: [] });
