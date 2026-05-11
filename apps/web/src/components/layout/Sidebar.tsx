@@ -6,6 +6,7 @@ import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { FavoritesSection } from './FavoritesSection';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
@@ -130,6 +131,35 @@ export const Sidebar = memo(function Sidebar({
   const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
 
+  const favoriteChannels = useMemo(
+    () =>
+      channels
+        .filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE' && ch.isFavorited)
+        .sort((a, b) => (a.favoritePosition ?? 0) - (b.favoritePosition ?? 0)),
+    [channels],
+  );
+
+  const handleFavoritesReorder = useCallback(async (channelIds: string[]) => {
+    if (!selectedClassId) return;
+    try {
+      const res = await fetch('/api/v1/users/me/favorites/reorder', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId: selectedClassId, channelIds }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        console.error('[Sidebar] favorites reorder failed', (json as { error?: { message?: string } })?.error?.message);
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
+      }
+    } catch (err) {
+      console.error('[Sidebar] favorites reorder network error', err);
+    }
+  }, [selectedClassId]);
+
   // 외부(빈 채팅창 placeholder 등)에서 채널 만들기 모달 열기 트리거
   useEffect(() => {
     function handleOpenCreateChannel() {
@@ -221,6 +251,26 @@ export const Sidebar = memo(function Sidebar({
 
         {/* 스크롤 영역 */}
         <div className="flex-1 overflow-y-auto">
+          {/* 즐겨찾기 섹션 */}
+          {selectedClassId && (
+            <FavoritesSection
+              favorites={favoriteChannels}
+              renderChannel={(ch) => (
+                <SortableChannelItem
+                  ch={ch}
+                  isActive={selectedChannelId === ch.id}
+                  unread={unreadCounts.get(ch.id) ?? 0}
+                  threadReplyUnread={threadReplyUnreadByChannel?.get(ch.id) ?? 0}
+                  canManage={canCreateChannel}
+                  isDraggable={true}
+                  onSelect={() => onChannelSelect(ch)}
+                  onSettings={() => setSettingsChannel(ch)}
+                />
+              )}
+              onReorder={handleFavoritesReorder}
+            />
+          )}
+
           {/* 채널 섹션 */}
           <div className="px-2 py-2">
             <div className="flex items-center justify-between px-1 py-0.5">
@@ -244,7 +294,8 @@ export const Sidebar = memo(function Sidebar({
             </div>
 
             {!channelsCollapsed && (() => {
-              const textChannels = channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE');
+              const allTextChannels = channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE');
+              const textChannels = allTextChannels.filter((ch) => !ch.isFavorited);
 
               function handleDragEnd(event: DragEndEvent) {
                 const { active, over } = event;
