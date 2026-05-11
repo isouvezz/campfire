@@ -38,6 +38,16 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     orderBy: { position: 'asc' },
   });
 
+  // 사용자의 즐겨찾기 (channelId 기준 lookup)
+  const channelIds = channels.map((ch) => ch.id);
+  const favorites = channelIds.length > 0
+    ? await prisma.userChannelFavorite.findMany({
+        where: { userId: session.user.id, channelId: { in: channelIds } },
+        select: { channelId: true, position: true },
+      })
+    : [];
+  const favoriteByChannel = new Map(favorites.map((f) => [f.channelId, f.position]));
+
   const data = channels.map((ch) => ({
     id: ch.id,
     classId: ch.classId,
@@ -47,6 +57,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     isPrivate: ch.isPrivate,
     position: ch.position,
     createdAt: ch.createdAt.toISOString(),
+    isFavorited: favoriteByChannel.has(ch.id),
+    favoritePosition: favoriteByChannel.get(ch.id),
   }));
 
   return NextResponse.json({ data });

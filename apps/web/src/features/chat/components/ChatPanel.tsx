@@ -14,7 +14,7 @@ import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
-import { Bell, BellOff, Inbox, Search } from 'lucide-react';
+import { Bell, BellOff, Inbox, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
@@ -40,9 +40,11 @@ interface ChatPanelProps {
   threadNotifications?: ThreadReplyNotification[];
   onMarkThreadRead?: (notificationId: string) => Promise<void>;
   onMarkAllThreadRead?: () => Promise<void>;
+  isFavorited?: boolean;
+  onToggleFavorite?: () => void;
 }
 
-export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead, isFavorited = false, onToggleFavorite }: ChatPanelProps) {
   const { data: session } = useSession();
   // 메시지에 표시할 역할은 클래스 단위(classRole) — 강사 태그/노란 이름은 enrollment.role 기준
   // session.user.name 채움은 PR #55(jwt/session callback)와 PR #59(jwt 백워드 호환)에서 보장됨.
@@ -198,6 +200,18 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               >
                 <Inbox size={16} />
               </button>
+              {(channelType === 'TEXT' || channelType === 'ANNOUNCEMENT') && onToggleFavorite && (
+                <button
+                  onClick={onToggleFavorite}
+                  className={`rounded-lg p-1.5 transition-colors ${
+                    isFavorited ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'
+                  }`}
+                  title={isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}
+                  aria-pressed={isFavorited}
+                >
+                  <Star size={16} fill={isFavorited ? 'currentColor' : 'none'} />
+                </button>
+              )}
               <button
                 onClick={() => { if (channelId) setIsMuted(toggleMuteChannel(channelId)); }}
                 className={`rounded-lg p-1.5 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}

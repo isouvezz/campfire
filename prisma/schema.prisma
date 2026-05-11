@@ -89,6 +89,7 @@ model User {
   notifications    Notification[]     @relation("UserNotifications")
   groupMemberships GroupMember[]
   dmHides          DmHide[]
+  favorites        UserChannelFavorite[]
 
   @@map("users")
 }
@@ -210,6 +211,7 @@ model Channel {
   voiceParticipants VoiceParticipant[]
   members           ChannelMember[]
   dmHides           DmHide[]
+  favorites         UserChannelFavorite[]
 
   @@index([classId])
   @@map("channels")
@@ -226,6 +228,22 @@ model ChannelMember {
 
   @@unique([channelId, userId])
   @@map("channel_members")
+}
+
+model UserChannelFavorite {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  channelId String   @map("channel_id")
+  position  Float    @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@index([userId, position])
+  @@map("user_channel_favorites")
 }
 
 model Message {

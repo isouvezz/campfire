@@ -21,6 +21,7 @@ import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
+import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 
 export function AppShell() {
   const router = useRouter();
@@ -66,6 +67,7 @@ export function AppShell() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
   const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
+  const favoriteMutation = useChannelFavorite(selectedClassId);
 
   // 브라우저 알림 권한 요청
   useEffect(() => {
@@ -137,6 +139,19 @@ export function AppShell() {
     for (const count of unreadCounts.values()) total += count;
     document.title = total > 0 ? `(${total > 99 ? '99+' : total}) Campfire` : 'Campfire';
   }, [unreadCounts]);
+
+  // campfire:channels:refetch — favorites reorder 이후 채널 목록 갱신
+  useEffect(() => {
+    const handler = () => {
+      if (!selectedClassIdRef.current) return;
+      fetch(`/api/v1/classes/${selectedClassIdRef.current}/channels`)
+        .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
+        .then((json: { data: ChannelDto[] }) => { setChannels(json.data); })
+        .catch(() => {});
+    };
+    window.addEventListener('campfire:channels:refetch', handler);
+    return () => window.removeEventListener('campfire:channels:refetch', handler);
+  }, []); // mount 1회만 — ref로 최신 classId 참조
 
   // 다른 사용자의 채널 생성/삭제 수신
 
@@ -499,6 +514,10 @@ export function AppShell() {
                 isPrivateChannel={selectedChannel?.isPrivate ?? false}
                 socket={socket}
                 getUserStatus={getUserStatus}
+                isFavorited={selectedChannel?.isFavorited ?? false}
+                onToggleFavorite={() => {
+                  if (selectedChannel) favoriteMutation.mutate(selectedChannel.id);
+                }}
                 onMarkAsRead={markAsRead}
                 onSearchOpen={() => setIsSearchOpen(true)}
                 onMentionNavigate={(chId, msgId, parentMsgId) => {
