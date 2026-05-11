@@ -17,6 +17,7 @@ import {
   PanelLeftOpen,
   User,
   Bug,
+  Lock,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { id: 'audit', label: '감사 로그', href: '/audit', icon: FileText, badge: 0 },
   { id: 'client-log', label: '클라이언트 로그', href: '/client-log', icon: Bug, badge: 0 },
   { id: 'broadcast', label: '일괄 공지', href: '/broadcast', icon: Megaphone, badge: 0 },
+  { id: 'private-channels', label: '비밀 채널 audit', href: '/private-channels', icon: Lock, badge: 0 },
   { id: 'settings', label: '시스템 설정', href: '/settings', icon: Settings, badge: 0 },
 ] as const;
 
