@@ -14,6 +14,7 @@ import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Bell, BellOff, Inbox, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
@@ -173,6 +174,20 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
                 </>
               )}
             </div>
+            {(channelType === 'TEXT' || channelType === 'ANNOUNCEMENT') && onToggleFavorite && (
+              <Tooltip text={isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}>
+                <button
+                  onClick={onToggleFavorite}
+                  className={`rounded p-1 transition-colors hover:bg-zinc-700 ${
+                    isFavorited ? 'text-yellow-400' : 'text-zinc-200 hover:text-yellow-400'
+                  }`}
+                  aria-pressed={isFavorited}
+                  aria-label={isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}
+                >
+                  <Star size={16} fill={isFavorited ? 'currentColor' : 'none'} />
+                </button>
+              </Tooltip>
+            )}
             {channelDescription && channelType !== 'DM' && (
               <>
                 <div className="hidden md:block h-4 w-px bg-zinc-700 shrink-0" />
@@ -183,77 +198,79 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           {channelId && (
             <div className="flex items-center gap-1">
               {onSearchOpen && (
-                <button
-                  onClick={onSearchOpen}
-                  className="hidden md:flex items-center gap-1.5 rounded-lg bg-zinc-800/60 px-2.5 py-1.5 text-xs text-zinc-500 hover:bg-zinc-700 hover:text-zinc-300 transition-colors"
-                  title="검색 (Ctrl+K)"
-                >
-                  <Search size={14} />
-                  <span>검색</span>
-                  <kbd className="ml-1 rounded bg-zinc-700/80 px-1 py-0.5 text-[10px] leading-none text-zinc-500">⌘K</kbd>
-                </button>
+                <Tooltip text="검색 (Ctrl+K)">
+                  <button
+                    onClick={onSearchOpen}
+                    className="hidden md:flex items-center gap-1.5 rounded-lg bg-zinc-800/60 px-2.5 py-1.5 text-xs text-zinc-500 hover:bg-zinc-700 hover:text-zinc-300 transition-colors"
+                    aria-label="검색"
+                  >
+                    <Search size={14} />
+                    <span>검색</span>
+                    <kbd className="ml-1 rounded bg-zinc-700/80 px-1 py-0.5 text-[10px] leading-none text-zinc-500">⌘K</kbd>
+                  </button>
+                </Tooltip>
               )}
-              <button
-                onClick={() => { setIsMentionInboxOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMemberPanelOpen(false); } return !v; }); }}
-                className={`rounded-lg p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                title="받은 편지함"
-              >
-                <Inbox size={16} />
-              </button>
-              {(channelType === 'TEXT' || channelType === 'ANNOUNCEMENT') && onToggleFavorite && (
+              <Tooltip text="받은 편지함">
                 <button
-                  onClick={onToggleFavorite}
-                  className={`rounded-lg p-1.5 transition-colors ${
-                    isFavorited ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
-                  title={isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}
-                  aria-pressed={isFavorited}
+                  onClick={() => { setIsMentionInboxOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMemberPanelOpen(false); } return !v; }); }}
+                  className={`rounded-lg p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  aria-label="받은 편지함"
                 >
-                  <Star size={16} fill={isFavorited ? 'currentColor' : 'none'} />
+                  <Inbox size={16} />
                 </button>
-              )}
-              <button
-                onClick={() => { if (channelId) setIsMuted(toggleMuteChannel(channelId)); }}
-                className={`rounded-lg p-1.5 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                title={isMuted ? '알림 켜기' : '알림 끄기'}
-              >
-                {isMuted ? <BellOff size={16} /> : <Bell size={16} />}
-              </button>
+              </Tooltip>
+              <Tooltip text={isMuted ? '알림 켜기' : '알림 끄기'}>
+                <button
+                  onClick={() => { if (channelId) setIsMuted(toggleMuteChannel(channelId)); }}
+                  className={`rounded-lg p-1.5 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  aria-label={isMuted ? '알림 켜기' : '알림 끄기'}
+                >
+                  {isMuted ? <BellOff size={16} /> : <Bell size={16} />}
+                </button>
+              </Tooltip>
               {isPrivateChannel && (
-                <button
-                  onClick={() => setIsMemberModalOpen(true)}
-                  className="rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
-                  title="멤버 관리"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                </button>
+                <Tooltip text="멤버 관리">
+                  <button
+                    onClick={() => setIsMemberModalOpen(true)}
+                    className="rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+                    aria-label="멤버 관리"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  </button>
+                </Tooltip>
               )}
-              <button
-                onClick={() => { setIsPinPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
-                className={`rounded-lg p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                title="고정된 메시지"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-              </button>
-              {channelType !== 'DM' && (
+              <Tooltip text="고정된 메시지">
                 <button
-                  onClick={() => { setIsMemberPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
-                  className={`rounded-lg p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  title="멤버 목록"
+                  onClick={() => { setIsPinPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
+                  className={`rounded-lg p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  aria-label="고정된 메시지"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
                 </button>
+              </Tooltip>
+              {channelType !== 'DM' && (
+                <Tooltip text="멤버 목록">
+                  <button
+                    onClick={() => { setIsMemberPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
+                    className={`rounded-lg p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    aria-label="멤버 목록"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  </button>
+                </Tooltip>
               )}
               {/* 그룹 관리 — 관리 역할(강사·보조강사·매니저)·ADMIN만 (학생은 url 직접 입력 시도해도 페이지 자체가 403 분기로 안내) */}
               {classId && (session?.user?.role === 'ADMIN' || isManagementRole(classRole)) && (
-                <a
-                  href={`/classes/${classId}/groups`}
-                  className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:text-orange-300"
-                  title="그룹 관리"
-                >
-                  {/* @@ 아이콘 (mention 분위기) */}
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 6a5 5 0 0 0-5-5"/><path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 12v3a3 3 0 0 1-6 0v-3"/></svg>
-                </a>
+                <Tooltip text="그룹 관리">
+                  <a
+                    href={`/classes/${classId}/groups`}
+                    className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:text-orange-300"
+                    aria-label="그룹 관리"
+                  >
+                    {/* @@ 아이콘 (mention 분위기) */}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 6a5 5 0 0 0-5-5"/><path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 12v3a3 3 0 0 1-6 0v-3"/></svg>
+                  </a>
+                </Tooltip>
               )}
             </div>
           )}
