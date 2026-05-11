@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from '@/components/providers/SessionProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import { auth } from '@/lib/auth';
+import { getSiteName } from '@/lib/system-settings';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -10,22 +11,25 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export const metadata: Metadata = {
-  title: {
-    default: 'Campfire',
-    template: '%s | Campfire',
-  },
-  description: '멋쟁이사자처럼 내부 교육 플랫폼 — 채팅, 화상, 음성을 하나로',
-  icons: {
-    icon: '/favicon.svg',
-  },
-  openGraph: {
-    title: 'Campfire',
-    description: '멋쟁이사자처럼 내부 교육 플랫폼',
-    type: 'website',
-    siteName: 'Campfire',
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await getSiteName();
+  return {
+    title: {
+      default: siteName,
+      template: `%s | ${siteName}`,
+    },
+    description: '멋쟁이사자처럼 내부 교육 플랫폼 — 채팅, 화상, 음성을 하나로',
+    icons: {
+      icon: '/favicon.svg',
+    },
+    openGraph: {
+      title: siteName,
+      description: '멋쟁이사자처럼 내부 교육 플랫폼',
+      type: 'website',
+      siteName,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
