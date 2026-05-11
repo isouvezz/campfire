@@ -864,14 +864,15 @@ function VideoControlBar({
         <DeviceDropdown kind="videoinput" participant={localParticipant} />
       </div>
 
-      {/* 화면 공유 */}
+      {/* 화면 공유 — audio: true로 시스템/탭 오디오 함께 캡처 (Chrome/Edge 탭 공유 시 사용자가 "탭 오디오 공유" 체크 필요). */}
       <button
-        onClick={() => localParticipant.setScreenShareEnabled(!isScreenOn)}
+        onClick={() => localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true })}
         className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
             : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
         }`}
+        title={isScreenOn ? '공유 중지' : '화면 공유 (소리를 같이 송출하려면 "탭" + "탭 오디오 공유" 체크)'}
       >
         {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
