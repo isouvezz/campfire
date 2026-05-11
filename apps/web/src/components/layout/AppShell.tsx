@@ -380,10 +380,14 @@ export function AppShell() {
         body: JSON.stringify(input),
       });
       if (res.ok) {
-        const json = await res.json() as { data: ChannelDto };
+        const json = await res.json() as { data: ChannelDto & { skippedMemberIds?: string[] } };
         setChannels((prev) => [...prev, json.data]);
         handleChannelSelect(json.data);
         toast(`#${input.name} 채널이 생성되었습니다`, 'success');
+        // 입력 멤버 중 클래스 외 유저는 skip — 사용자에게 알림.
+        if (json.data.skippedMemberIds && json.data.skippedMemberIds.length > 0) {
+          toast(`${json.data.skippedMemberIds.length}명은 클래스 멤버가 아니라 제외되었습니다`, 'error');
+        }
         // 새 채널 소켓 룸 join + 다른 사용자에게 알림
         window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: [json.data.id] }));
         socketRef.current?.emit('channel:created', { classId: selectedClassId, channel: json.data });

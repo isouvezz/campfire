@@ -220,6 +220,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               if (res.ok) {
                 window.dispatchEvent(new Event('campfire:channels:refetch'));
                 router.push('/');
+              } else {
+                toast('채널 삭제 실패', 'error');
               }
             }}
           />

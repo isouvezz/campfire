@@ -65,16 +65,6 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     });
     const enrollmentMap = new Map(enrollments.map((e) => [e.classId, e.role]));
 
-    // 비공개 채널 멤버십 조회 (1회)
-    const privateChannelIds = channels.filter((ch) => ch.isPrivate).map((ch) => ch.id);
-    const memberships = privateChannelIds.length > 0
-      ? await prisma.channelMember.findMany({
-          where: { userId: socket.user.id, channelId: { in: privateChannelIds } },
-          select: { channelId: true },
-        })
-      : [];
-    const memberSet = new Set(memberships.map((m) => m.channelId));
-
     for (const ch of channels) {
       if (ch.type === 'DM') {
         if (ch.name.includes(socket.user.id)) {
@@ -86,8 +76,16 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       const role = enrollmentMap.get(ch.classId);
       if (!role) continue;
 
-      if (ch.isPrivate && !isManagementRole(role) && socket.user.role !== 'ADMIN') {
-        if (!memberSet.has(ch.id)) continue;
+      // 비공개 채널은 canAccessChannelContent로 통일 — bypass=false + 그룹 멤버 케이스 정확 처리.
+      if (ch.isPrivate) {
+        const allowed = await canAccessChannelContent({
+          prisma,
+          channelId: ch.id,
+          userId: socket.user.id,
+          enrollment: { role },
+          userRole: socket.user.role,
+        });
+        if (!allowed) continue;
       }
 
       socket.join(`channel:${ch.id}`);
@@ -132,12 +130,16 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         return;
       }
 
-      // 비공개 채널 멤버 체크 — 관리역할(강사·보조강사·매니저)·ADMIN은 자동 가시
-      if (channel.isPrivate && !isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN') {
-        const member = await prisma.channelMember.findUnique({
-          where: { channelId_userId: { channelId: parsed.data.channelId, userId: socket.user.id } },
+      // 비공개 채널 콘텐츠 권한 — bypass·그룹·멤버 모두 통합 분기.
+      if (channel.isPrivate) {
+        const allowed = await canAccessChannelContent({
+          prisma,
+          channelId: parsed.data.channelId,
+          userId: socket.user.id,
+          enrollment: { role: enrollment.role },
+          userRole: socket.user.role,
         });
-        if (!member) {
+        if (!allowed) {
           ack?.({ ok: false, error: 'Not a member of this private channel' });
           return;
         }

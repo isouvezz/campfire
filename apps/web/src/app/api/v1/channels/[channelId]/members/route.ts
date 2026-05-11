@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
+import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 // 비공개 채널 멤버 목록 조회
@@ -21,6 +22,25 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   if (!channel || !channel.isPrivate) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Private channel not found' } }, { status: 404 });
+  }
+
+  // 멤버 리스트 조회 권한 — 메타 또는 콘텐츠 권한자만. 비멤버 STUDENT는 채널 ID를 알아도 차단.
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+    select: { role: true },
+  });
+  const [canMeta, canContent] = await Promise.all([
+    canManageChannelMeta({
+      channelId, userId: session.user.id, classId: channel.classId,
+      enrollment, userRole: session.user.role,
+    }),
+    canAccessChannelContent({
+      channelId, userId: session.user.id, classId: channel.classId,
+      enrollment, userRole: session.user.role,
+    }),
+  ]);
+  if (!canMeta && !canContent) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot view members' } }, { status: 403 });
   }
 
   const members = await prisma.channelMember.findMany({

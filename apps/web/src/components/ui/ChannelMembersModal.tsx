@@ -51,6 +51,12 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
   // 초기 로드: 현재 멤버·그룹 + 클래스 전체 사용자·그룹 병렬 fetch
   useEffect(() => {
     if (!isOpen || !channelId || !classId) return;
+    // re-open 시 이전 채널의 stale state 잠깐 보이는 플리커 방지
+    setCurrentMemberIds(new Set());
+    setCurrentGroupIds(new Set());
+    setUsers([]);
+    setGroups([]);
+    setFilter('');
     const controller = new AbortController();
     setLoading(true);
     async function load() {
@@ -89,48 +95,59 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ allowManagerBypass: next }),
     });
-    if (res.ok) setAllowManagerBypass(next);
+    if (res.ok) {
+      setAllowManagerBypass(next);
+      // bypass 변경 시 사이드바·헤더의 canAccessContent 즉시 갱신.
+      // 소켓 채널:access:changed가 발화되지만 본인 클라이언트는 socket loopback 없음 — 명시적으로 디스패치.
+      window.dispatchEvent(new Event('campfire:channels:refetch'));
+    } else {
+      alert('관리자 자동 접근 토글 변경 실패');
+    }
   }
 
   async function toggleUserMembership(userId: string) {
     const isMember = currentMemberIds.has(userId);
-    if (isMember) {
+    try {
       const res = await fetch(`/api/v1/channels/${channelId}/members`, {
-        method: 'DELETE',
+        method: isMember ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId }),
       });
       if (res.ok) {
-        setCurrentMemberIds((prev) => { const n = new Set(prev); n.delete(userId); return n; });
+        setCurrentMemberIds((prev) => {
+          const n = new Set(prev);
+          if (isMember) n.delete(userId); else n.add(userId);
+          return n;
+        });
+      } else {
+        alert(isMember ? '멤버 제거 실패' : '멤버 추가 실패');
       }
-    } else {
-      const res = await fetch(`/api/v1/channels/${channelId}/members`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
-      });
-      if (res.ok) {
-        setCurrentMemberIds((prev) => { const n = new Set(prev); n.add(userId); return n; });
-      }
+    } catch {
+      alert('네트워크 오류 — 잠시 후 다시 시도해주세요');
     }
   }
 
   async function toggleGroupMembership(groupId: string) {
     const isMember = currentGroupIds.has(groupId);
-    if (isMember) {
-      const res = await fetch(`/api/v1/channels/${channelId}/groups/${groupId}`, { method: 'DELETE' });
+    try {
+      const res = isMember
+        ? await fetch(`/api/v1/channels/${channelId}/groups/${groupId}`, { method: 'DELETE' })
+        : await fetch(`/api/v1/channels/${channelId}/groups`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ groupIds: [groupId] }),
+          });
       if (res.ok) {
-        setCurrentGroupIds((prev) => { const n = new Set(prev); n.delete(groupId); return n; });
+        setCurrentGroupIds((prev) => {
+          const n = new Set(prev);
+          if (isMember) n.delete(groupId); else n.add(groupId);
+          return n;
+        });
+      } else {
+        alert(isMember ? '그룹 제거 실패' : '그룹 추가 실패');
       }
-    } else {
-      const res = await fetch(`/api/v1/channels/${channelId}/groups`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ groupIds: [groupId] }),
-      });
-      if (res.ok) {
-        setCurrentGroupIds((prev) => { const n = new Set(prev); n.add(groupId); return n; });
-      }
+    } catch {
+      alert('네트워크 오류 — 잠시 후 다시 시도해주세요');
     }
   }
 
