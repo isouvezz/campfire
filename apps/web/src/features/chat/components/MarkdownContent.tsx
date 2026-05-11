@@ -19,6 +19,10 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSanitize, rehypeHighlight]}
         components={{
+          // 빈 paragraph (Shift+Enter 2회 등으로 생성)에도 시각 공간 확보 — 줄바꿈 보존
+          p({ children, ...props }) {
+            return <p {...props} className="empty:min-h-[1em]">{children}</p>;
+          },
           // 코드 블록에 복사 버튼
           pre({ children }) {
             const preRef = { current: null as HTMLPreElement | null };
