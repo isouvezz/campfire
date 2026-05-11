@@ -4,6 +4,7 @@ import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 import { fanoutGroupMentionNotifications } from './group-mention-fanout.js';
+import { fanoutAllMentionNotifications } from './fanout-all-mention.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -186,6 +187,24 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         } catch (err) {
           console.error('[chat-handler] group mention fanout failed', err);
           // 알림 실패해도 메시지는 성공 — 사용자 영향 0
+        }
+      }
+
+      // @all mention 감지 — 누구나 사용 가능, public/private 채널 모두에서 채널 가시 사용자에게 fanout.
+      // spec: docs/superpowers/specs/2026-05-11-chat-ux-fixes-design.md §3
+      const hasAllMention = /(^|\s)@all(\s|$)/.test(parsed.data.content);
+      if (hasAllMention) {
+        try {
+          await fanoutAllMentionNotifications({
+            messageId: message.id,
+            channelId: parsed.data.channelId,
+            classId: channel.classId,
+            isPrivateChannel: channel.isPrivate,
+            senderId: socket.user.id,
+          });
+        } catch (err) {
+          console.error('[chat-handler] @all fanout failed', err);
+          // 알림 실패해도 메시지는 성공
         }
       }
 
