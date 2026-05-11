@@ -83,6 +83,7 @@ if [ ! -f .env ] || grep -q "YOUR_SERVER_IP" .env; then
   AUTH_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
   LIVEKIT_API_KEY="campfire_$(openssl rand -hex 8)"
   LIVEKIT_API_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
+  GRAFANA_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
 
   cat > .env <<EOF
 APP_URL=https://$SERVER_IP
@@ -93,11 +94,19 @@ AUTH_SECRET=$AUTH_SECRET
 LIVEKIT_URL=wss://$SERVER_IP/livekit/
 LIVEKIT_API_KEY=$LIVEKIT_API_KEY
 LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET
+GRAFANA_PASSWORD=$GRAFANA_PASSWORD
 EOF
 
   echo "  ✓ 환경 변수 자동 생성 완료"
 else
   echo "  ✓ 기존 환경 변수 사용"
+  # 신규 시크릿 idempotent migration — 기존 .env에 누락된 키만 append.
+  # 추가 시점에 컨테이너가 재시작되어야 적용됨 (compose up -d --wait가 step 5/7에서 처리).
+  if ! grep -q "^GRAFANA_PASSWORD=" .env; then
+    GRAFANA_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+    echo "GRAFANA_PASSWORD=$GRAFANA_PASSWORD" >> .env
+    echo "  ✓ GRAFANA_PASSWORD 추가 (신규 32자 random)"
+  fi
 fi
 
 # LiveKit 설정 파일 placeholder를 .env 값으로 매번 치환 (rsync로 덮어쓰여진 파일 idempotent 처리).

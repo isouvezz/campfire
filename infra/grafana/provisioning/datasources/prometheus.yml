@@ -4,7 +4,9 @@ datasources:
   - name: Prometheus
     type: prometheus
     access: proxy
-    url: http://prometheus:9090
+    # 운영 Prometheus는 --web.external-url=/prometheus/로 떠 있으므로 API path도 sub-prefix.
+    # /prometheus 누락 시 모든 query가 404 → Grafana dashboard 전체 no-data.
+    url: http://prometheus:9090/prometheus
     isDefault: true
 
   - name: Loki
