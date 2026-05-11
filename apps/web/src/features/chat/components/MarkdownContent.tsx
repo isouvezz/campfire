@@ -19,10 +19,6 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSanitize, rehypeHighlight]}
         components={{
-          // 빈 paragraph (Shift+Enter 2회 등으로 생성)에도 시각 공간 확보 — 줄바꿈 보존
-          p({ children, ...props }) {
-            return <p {...props} className="empty:min-h-[1em]">{children}</p>;
-          },
           // 코드 블록에 복사 버튼
           pre({ children }) {
             const preRef = { current: null as HTMLPreElement | null };
@@ -76,9 +72,9 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             );
           },
           p({ children }) {
-            // @멘션 하이라이트 + 클릭 핸들러
+            // @멘션 하이라이트 + 클릭 핸들러 + 빈 paragraph(Shift+Enter 2회) 시각 공간 확보
             const highlighted = highlightMentions(children, onUserMentionClick, onGroupMentionClick);
-            return <p className="leading-relaxed">{highlighted}</p>;
+            return <p className="leading-relaxed empty:min-h-[1em]">{highlighted}</p>;
           },
           ul({ children }) {
             return <ul className="ml-4 list-disc">{children}</ul>;
