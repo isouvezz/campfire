@@ -30,6 +30,8 @@ export interface ChannelDto {
   isPrivate?: boolean;
   position?: number;
   createdAt: string;
+  isFavorited?: boolean;
+  favoritePosition?: number;
 }
 
 export interface ReactionGroup {
