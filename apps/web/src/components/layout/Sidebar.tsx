@@ -79,10 +79,13 @@ export const Sidebar = memo(function Sidebar({
   onClose,
 }: SidebarProps) {
   const [dmList, setDmList] = useState<DmConversation[]>([]);
-  const sortedDmList = useMemo(
-    () => [...dmList].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()),
-    [dmList],
-  );
+  // unread 우선 정렬 — unread 있는 DM이 최상단, 그 안에서 lastMessageAt desc
+  const sortedDmList = useMemo(() => [...dmList].sort((a, b) => {
+    const aUnread = (unreadCounts.get(a.channelId) ?? 0) > 0 ? 1 : 0;
+    const bUnread = (unreadCounts.get(b.channelId) ?? 0) > 0 ? 1 : 0;
+    if (aUnread !== bUnread) return bUnread - aUnread;
+    return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+  }), [dmList, unreadCounts]);
 
   // DM hide (사이드바에서 숨기기) — A 정책 — 본인만 hide
   // spec: docs/superpowers/specs/2026-05-08-dm-leave-design.md
@@ -453,7 +456,7 @@ export const Sidebar = memo(function Sidebar({
                       )}
                       <button
                         onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
-                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 pr-7 text-left transition-all duration-150 ${
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 pr-7 text-[13px] text-left transition-all duration-150 ${
                           selectedChannelId === dm.channelId
                             ? 'bg-[#3a3c42] text-white'
                             : hasDmUnread
@@ -462,12 +465,7 @@ export const Sidebar = memo(function Sidebar({
                         }`}
                       >
                         <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13px]">{dm.otherUser.name}</div>
-                          {dm.lastMessage && (
-                            <div className="truncate text-[11px] text-zinc-600">{dm.lastMessage.content}</div>
-                          )}
-                        </div>
+                        <span className="flex-1 truncate">{dm.otherUser.name}</span>
                         {hasDmUnread && (
                           <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
                             {dmUnread > 99 ? '99+' : dmUnread}
