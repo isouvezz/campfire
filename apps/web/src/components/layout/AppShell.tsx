@@ -140,6 +140,19 @@ export function AppShell() {
     document.title = total > 0 ? `(${total > 99 ? '99+' : total}) Campfire` : 'Campfire';
   }, [unreadCounts]);
 
+  // campfire:channels:refetch — favorites reorder 이후 채널 목록 갱신
+  useEffect(() => {
+    const handler = () => {
+      if (!selectedClassIdRef.current) return;
+      fetch(`/api/v1/classes/${selectedClassIdRef.current}/channels`)
+        .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
+        .then((json: { data: ChannelDto[] }) => { setChannels(json.data); })
+        .catch(() => {});
+    };
+    window.addEventListener('campfire:channels:refetch', handler);
+    return () => window.removeEventListener('campfire:channels:refetch', handler);
+  }, []); // mount 1회만 — ref로 최신 classId 참조
+
   // 다른 사용자의 채널 생성/삭제 수신
 
   useEffect(() => {
