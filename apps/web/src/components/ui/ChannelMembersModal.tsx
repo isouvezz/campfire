@@ -1,225 +1,232 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { X, UserPlus, UserMinus, Search } from 'lucide-react';
-import { Avatar } from './Avatar';
+import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 
 interface Member {
-  userId: string;
-  userName: string;
-  avatarUrl?: string | null;
-}
-
-interface ClassMember {
   id: string;
   name: string;
-  avatarUrl?: string | null;
-  role: string;
+  avatarUrl: string | null;
+}
+interface Group {
+  id: string;
+  name: string;
+  slug: string;
+  memberCount: number;
 }
 
 interface ChannelMembersModalProps {
   isOpen: boolean;
   channelId: string;
-  channelName: string;
   classId: string;
-  canManage: boolean;
+  canEdit: boolean;  // INSTRUCTOR/ASSISTANT/MANAGER/ADMIN에서만 true
   onClose: () => void;
 }
 
-export function ChannelMembersModal({ isOpen, channelId, channelName, classId, canManage, onClose }: ChannelMembersModalProps) {
+export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClose }: ChannelMembersModalProps) {
   const [members, setMembers] = useState<Member[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [allowManagerBypass, setAllowManagerBypass] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<ClassMember[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [searchResults, setSearchResults] = useState<
+    { kind: 'user' | 'group'; id: string; label: string; sublabel?: string }[]
+  >([]);
 
-  // 현재 멤버 목록 로드
-  const loadMembers = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const res = await fetch(`/api/v1/channels/${channelId}/members`);
-      if (res.ok) {
-        const json = await res.json() as { data: Member[] };
-        setMembers(json.data);
-      }
-    } catch { /* ignore */ }
-    setIsLoading(false);
-  }, [channelId]);
-
+  // 초기 로드
   useEffect(() => {
-    if (isOpen) {
-      loadMembers();
-      setSearchQuery('');
-      setSearchResults([]);
+    if (!isOpen || !channelId) return;
+    async function load() {
+      const res = await fetch(`/api/v1/channels/${channelId}/access`);
+      if (!res.ok) return;
+      const json = await res.json() as { data: { members: Member[]; groups: Group[]; allowManagerBypass: boolean } };
+      setMembers(json.data.members);
+      setGroups(json.data.groups);
+      setAllowManagerBypass(json.data.allowManagerBypass);
     }
-  }, [isOpen, loadMembers]);
+    void load();
+  }, [isOpen, channelId]);
 
-  // 클래스 멤버 검색
+  // 통합 검색
   useEffect(() => {
-    if (!searchQuery.trim() || !isOpen) {
+    if (!canEdit || searchQuery.trim() === '') {
       setSearchResults([]);
       return;
     }
-
-    const timer = setTimeout(async () => {
-      setIsSearching(true);
+    const controller = new AbortController();
+    async function run() {
       try {
-        const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(searchQuery)}&classId=${classId}`);
-        if (res.ok) {
-          const json = await res.json() as { data: ClassMember[] };
-          // 이미 멤버인 사용자 제외
-          const memberIds = new Set(members.map((m) => m.userId));
-          setSearchResults(json.data.filter((u) => !memberIds.has(u.id)));
-        }
-      } catch { /* ignore */ }
-      setIsSearching(false);
-    }, 300);
+        const [usersRes, groupsRes] = await Promise.all([
+          fetch(`/api/v1/users/search?q=${encodeURIComponent(searchQuery)}&classId=${classId}`, { signal: controller.signal }),
+          fetch(`/api/v1/classes/${classId}/groups/suggestions?q=${encodeURIComponent(searchQuery)}`, { signal: controller.signal }),
+        ]);
+        const users = usersRes.ok ? (await usersRes.json() as { data: { id: string; name: string; emailPrefix?: string }[] }).data : [];
+        const groupResults = groupsRes.ok ? (await groupsRes.json() as { data: { id: string; name: string; slug: string; memberCount: number }[] }).data : [];
+        setSearchResults([
+          ...groupResults.map((g) => ({
+            kind: 'group' as const, id: g.id, label: g.name,
+            sublabel: `@@${g.slug} · 멤버 ${g.memberCount}명`,
+          })),
+          ...users.map((u) => ({
+            kind: 'user' as const, id: u.id, label: u.name,
+            sublabel: u.emailPrefix,
+          })),
+        ]);
+      } catch { /* aborted */ }
+    }
+    void run();
+    return () => controller.abort();
+  }, [canEdit, searchQuery, classId]);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery, isOpen, classId, members]);
+  async function toggleBypass(next: boolean) {
+    const res = await fetch(`/api/v1/channels/${channelId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ allowManagerBypass: next }),
+    });
+    if (res.ok) setAllowManagerBypass(next);
+  }
 
-  async function addMember(userId: string) {
+  async function addMember(userId: string, name: string) {
     const res = await fetch(`/api/v1/channels/${channelId}/members`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId }),
     });
     if (res.ok) {
-      await loadMembers();
-      setSearchQuery('');
-      setSearchResults([]);
-      // 초대된 사용자에게 소켓 알림
-      window.dispatchEvent(new CustomEvent('channel-member-added', {
-        detail: { classId, channelId, userId, channelName },
-      }));
+      setMembers((prev) => [...prev, { id: userId, name, avatarUrl: null }]);
     }
   }
 
   async function removeMember(userId: string) {
     const res = await fetch(`/api/v1/channels/${channelId}/members`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId }),
     });
+    if (res.ok) setMembers((prev) => prev.filter((m) => m.id !== userId));
+  }
+
+  async function addGroup(groupId: string) {
+    const res = await fetch(`/api/v1/channels/${channelId}/groups`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ groupIds: [groupId] }),
+    });
     if (res.ok) {
-      await loadMembers();
+      // /access 재조회로 그룹 메타 보강
+      const r = await fetch(`/api/v1/channels/${channelId}/access`);
+      if (r.ok) {
+        const j = await r.json() as { data: { members: Member[]; groups: Group[]; allowManagerBypass: boolean } };
+        setGroups(j.data.groups);
+      }
     }
   }
 
-  // Escape로 닫기
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  async function removeGroup(groupId: string) {
+    const res = await fetch(`/api/v1/channels/${channelId}/groups/${groupId}`, { method: 'DELETE' });
+    if (res.ok) setGroups((prev) => prev.filter((g) => g.id !== groupId));
+  }
 
   if (!isOpen) return null;
 
   return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="w-full max-w-md rounded-lg bg-[#36393f] p-5 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-white">채널 멤버 관리</h2>
+          <button onClick={onClose} className="text-zinc-400 hover:text-white"><X size={16} /></button>
+        </div>
 
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-          {/* 헤더 */}
-          <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-            <div>
-              <h2 className="text-lg font-semibold text-white">채널 멤버</h2>
-              <p className="text-xs text-zinc-500"># {channelName}</p>
+        <div className="space-y-3">
+          {/* 자동 우회 토글 */}
+          <div className="flex items-start justify-between rounded-lg bg-[#2c2e35] px-3 py-2.5">
+            <div className="flex-1 pr-3">
+              <div className="text-sm text-zinc-200">관리자 자동 접근 허용</div>
+              <div className="mt-0.5 text-[11px] text-zinc-500">
+                강사·조교·매니저가 멤버 추가 없이 이 채널을 볼 수 있습니다
+              </div>
+              {!allowManagerBypass && (
+                <div className="mt-1.5 rounded border border-orange-700/30 bg-orange-900/20 px-2 py-1 text-[11px] text-orange-300">
+                  이 채널의 메시지는 다른 관리자도 볼 수 없습니다. 다만 채널 자체는 다른 관리자가 삭제·통제하거나 자동 접근을 다시 켤 수 있습니다.
+                </div>
+              )}
             </div>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
-              <X size={18} />
+            <button
+              type="button"
+              onClick={() => canEdit && void toggleBypass(!allowManagerBypass)}
+              disabled={!canEdit}
+              className={`relative mt-1 inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                allowManagerBypass ? 'bg-orange-500' : 'bg-zinc-600'
+              } ${!canEdit ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition ${
+                allowManagerBypass ? 'translate-x-5' : 'translate-x-1'
+              }`} />
             </button>
           </div>
 
-          <div className="px-5 py-4 space-y-4">
-            {/* 멤버 초대 검색 (관리 권한 있을 때만) */}
-            {canManage && (
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  멤버 초대
-                </label>
-                <div className="flex items-center gap-2 rounded-lg bg-[#2c2e35] px-3 py-2">
-                  <Search size={14} className="flex-shrink-0 text-zinc-500" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="이름으로 검색..."
-                    className="flex-1 bg-transparent text-sm text-white placeholder-zinc-600 focus:outline-none"
-                  />
-                </div>
-
-                {/* 검색 결과 */}
-                {searchResults.length > 0 && (
-                  <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-zinc-700 bg-[#2c2e35]">
-                    {searchResults.map((user) => (
+          {/* 통합 검색 */}
+          {canEdit && (
+            <>
+              <input
+                type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="@사용자 또는 @@그룹 검색..."
+                className="w-full rounded-md bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 outline-none focus:ring-1 focus:ring-orange-500"
+              />
+              {searchResults.length > 0 && (
+                <ul className="max-h-40 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800">
+                  {searchResults.map((r) => (
+                    <li key={`${r.kind}-${r.id}`}>
                       <button
-                        key={user.id}
-                        onClick={() => addMember(user.id)}
-                        className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-zinc-800 transition-colors"
+                        type="button"
+                        onClick={() => {
+                          if (r.kind === 'group') {
+                            if (!groups.find((g) => g.id === r.id)) void addGroup(r.id);
+                          } else {
+                            if (!members.find((m) => m.id === r.id)) void addMember(r.id, r.label);
+                          }
+                          setSearchQuery('');
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-700"
                       >
-                        <Avatar userId={user.id} name={user.name} avatarUrl={user.avatarUrl} size="sm" />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm text-zinc-200">{user.name}</div>
-                          <div className="text-[10px] text-zinc-500">{user.role}</div>
+                        <span className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white ${
+                          r.kind === 'group' ? 'bg-orange-700/60' : 'bg-zinc-600'
+                        }`}>{r.kind === 'group' ? '@@' : r.label.charAt(0)}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate">{r.label}</div>
+                          {r.sublabel && <div className="truncate text-[10px] text-zinc-500">{r.sublabel}</div>}
                         </div>
-                        <UserPlus size={14} className="flex-shrink-0 text-green-400" />
                       </button>
-                    ))}
-                  </div>
-                )}
-                {isSearching && (
-                  <div className="mt-2 text-center text-xs text-zinc-500">검색 중...</div>
-                )}
-                {searchQuery.trim() && !isSearching && searchResults.length === 0 && (
-                  <div className="mt-2 text-center text-xs text-zinc-500">검색 결과 없음</div>
-                )}
-              </div>
-            )}
-
-            {/* 현재 멤버 목록 */}
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                멤버 ({members.length}명)
-              </label>
-              {isLoading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex items-center gap-3 px-1 py-1.5">
-                      <div className="h-8 w-8 animate-pulse rounded-full bg-zinc-700" />
-                      <div className="h-3 w-24 animate-pulse rounded bg-zinc-700" />
-                    </div>
+                    </li>
                   ))}
-                </div>
-              ) : members.length === 0 ? (
-                <div className="py-4 text-center text-xs text-zinc-500">멤버가 없습니다</div>
-              ) : (
-                <div className="max-h-60 overflow-y-auto space-y-0.5">
-                  {members.map((m) => (
-                    <div key={m.userId} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-zinc-700/30">
-                      <Avatar userId={m.userId} name={m.userName} avatarUrl={m.avatarUrl} size="sm" />
-                      <span className="flex-1 text-sm text-zinc-200">{m.userName}</span>
-                      {canManage && (
-                        <button
-                          onClick={() => removeMember(m.userId)}
-                          className="rounded p-1 text-zinc-600 hover:bg-red-600/20 hover:text-red-400"
-                          title="멤버 제거"
-                        >
-                          <UserMinus size={14} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                </ul>
               )}
+            </>
+          )}
+
+          {/* 현재 접근자 */}
+          <div>
+            <div className="mb-1 text-xs text-zinc-400">현재 접근자</div>
+            <div className="flex flex-wrap gap-1.5">
+              {groups.length === 0 && members.length === 0 && (
+                <div className="text-[11px] text-zinc-500">아직 추가된 멤버나 그룹이 없습니다.</div>
+              )}
+              {groups.map((g) => (
+                <span key={g.id} className="flex items-center gap-1 rounded bg-orange-500/20 px-2 py-0.5 text-xs text-orange-300">
+                  @@{g.slug}
+                  {canEdit && (
+                    <button type="button" onClick={() => void removeGroup(g.id)} className="ml-0.5 text-orange-300 hover:text-white">×</button>
+                  )}
+                </span>
+              ))}
+              {members.map((m) => (
+                <span key={m.id} className="flex items-center gap-1 rounded bg-blue-500/20 px-2 py-0.5 text-xs text-blue-300">
+                  @{m.name}
+                  {canEdit && (
+                    <button type="button" onClick={() => void removeMember(m.id)} className="ml-0.5 text-blue-300 hover:text-white">×</button>
+                  )}
+                </span>
+              ))}
             </div>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

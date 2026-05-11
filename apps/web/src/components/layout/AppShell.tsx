@@ -334,20 +334,27 @@ export function AppShell() {
   }, [router]);
 
   const creatingRef = useRef(false);
-  const handleCreateChannel = useCallback(async (name: string, type: string, isPrivate: boolean = false) => {
+  const handleCreateChannel = useCallback(async (input: {
+    name: string;
+    type: 'TEXT' | 'ANNOUNCEMENT' | 'VOICE';
+    isPrivate: boolean;
+    allowManagerBypass: boolean;
+    initialMemberIds: string[];
+    initialGroupIds: string[];
+  }) => {
     if (!selectedClassId || creatingRef.current) return;
     creatingRef.current = true;
     try {
       const res = await fetch(`/api/v1/classes/${selectedClassId}/channels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, type, isPrivate }),
+        body: JSON.stringify(input),
       });
       if (res.ok) {
         const json = await res.json() as { data: ChannelDto };
         setChannels((prev) => [...prev, json.data]);
         handleChannelSelect(json.data);
-        toast(`#${name} 채널이 생성되었습니다`, 'success');
+        toast(`#${input.name} 채널이 생성되었습니다`, 'success');
         // 새 채널 소켓 룸 join + 다른 사용자에게 알림
         window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: [json.data.id] }));
         socketRef.current?.emit('channel:created', { classId: selectedClassId, channel: json.data });

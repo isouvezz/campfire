@@ -40,7 +40,14 @@ interface SidebarProps {
   onClassSelect: (classId: string) => void;
   onChannelSelect: (channel: ChannelDto) => void;
   onDmSelect?: (channelId: string, userName: string) => void;
-  onCreateChannel?: (name: string, type: string, isPrivate: boolean) => void;
+  onCreateChannel?: (input: {
+    name: string;
+    type: 'TEXT' | 'ANNOUNCEMENT' | 'VOICE';
+    isPrivate: boolean;
+    allowManagerBypass: boolean;
+    initialMemberIds: string[];
+    initialGroupIds: string[];
+  }) => void;
   onUpdateChannel?: (channelId: string, name: string, description?: string | null) => void;
   onDeleteChannel?: (channelId: string) => void;
   onReorderChannels?: (reorderedChannels: ChannelDto[]) => void;
@@ -534,8 +541,12 @@ export const Sidebar = memo(function Sidebar({
       {/* 채널 생성 모달 */}
       <CreateChannelModal
         isOpen={showCreateModal}
+        classId={selectedClassId ?? ''}
         onClose={() => setShowCreateModal(false)}
-        onCreate={(name, type, isPrivate) => onCreateChannel?.(name, type, isPrivate)}
+        onCreate={(input) => {
+          onCreateChannel?.(input);
+          setShowCreateModal(false);
+        }}
       />
 
       {/* 채널 설정 모달 */}

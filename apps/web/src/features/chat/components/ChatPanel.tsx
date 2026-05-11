@@ -411,9 +411,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         <ChannelMembersModal
           isOpen={isMemberModalOpen}
           channelId={channelId}
-          channelName={channelName ?? ''}
           classId={classId}
-          canManage={session?.user?.role === 'ADMIN' || isManagementRole(classRole)}
+          canEdit={session?.user?.role === 'ADMIN' || isManagementRole(classRole)}
           onClose={() => setIsMemberModalOpen(false)}
         />
       )}
