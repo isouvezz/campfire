@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
 import { canManageChannelMeta } from '@/lib/permissions/channel-access';
+import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 const PatchChannelSchema = z.object({
   name: z.string().min(1).optional(),
@@ -74,6 +75,19 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     where: { id: channelId },
     data: updateData,
   });
+
+  // allowManagerBypass 변경 시 — 강사·보조강사·매니저 전체에게 채널 접근 변경 알림
+  if (parsed.data.allowManagerBypass !== undefined) {
+    try {
+      const managers = await prisma.enrollment.findMany({
+        where: { classId: channel.classId, role: { in: ['INSTRUCTOR', 'ASSISTANT', 'MANAGER'] } },
+        select: { userId: true },
+      });
+      await emitChannelAccessChanged(managers.map((m) => m.userId));
+    } catch (err) {
+      console.error('[channel PATCH] socket emit failed:', err);
+    }
+  }
 
   return NextResponse.json({
     data: {

@@ -139,6 +139,16 @@ export function AppShell() {
     };
   }, [socket]);
 
+  // 채널 접근 권한 변경 실시간 수신 → 채널 목록 re-fetch
+  useEffect(() => {
+    if (!socket) return;
+    function onAccessChanged() {
+      window.dispatchEvent(new Event('campfire:channels:refetch'));
+    }
+    socket.on('channel:access:changed', onAccessChanged);
+    return () => { socket.off('channel:access:changed', onAccessChanged); };
+  }, [socket]);
+
   // 전역 키보드 단축키
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {

@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
+import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 // 비공개 채널 멤버 목록 조회
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
@@ -80,6 +81,13 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     create: { channelId, userId: body.userId },
   });
 
+  // 추가된 멤버에게 채널 접근 변경 알림
+  try {
+    await emitChannelAccessChanged([body.userId]);
+  } catch (err) {
+    console.error('[channel members POST] socket emit failed:', err);
+  }
+
   return NextResponse.json({ data: { ok: true } }, { status: 201 });
 });
 
@@ -117,6 +125,13 @@ export const DELETE = withErrorHandler(async (req: Request, { params }: { params
   await prisma.channelMember.deleteMany({
     where: { channelId, userId: body.userId },
   });
+
+  // 제거된 멤버에게 채널 접근 변경 알림
+  try {
+    await emitChannelAccessChanged([body.userId]);
+  } catch (err) {
+    console.error('[channel members DELETE] socket emit failed:', err);
+  }
 
   return NextResponse.json({ data: { ok: true } });
 });

@@ -39,3 +39,15 @@ export async function getEmitter(): Promise<Emitter> {
   }
   return cached;
 }
+
+/**
+ * 영향받는 사용자들에게 channel:access:changed 이벤트 발화.
+ * 클라이언트는 수신 시 채널 목록을 re-fetch하여 접근 가능 채널 반영.
+ */
+export async function emitChannelAccessChanged(userIds: string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  const emitter = await getEmitter();
+  for (const userId of userIds) {
+    emitter.to(`user:${userId}`).emit('channel:access:changed');
+  }
+}

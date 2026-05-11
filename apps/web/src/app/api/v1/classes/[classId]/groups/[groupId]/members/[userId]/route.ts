@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canManageGroups } from '@/lib/group-permissions';
 import { logAudit } from '@/lib/audit';
+import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 type Ctx = { params: Promise<{ classId: string; groupId: string; userId: string }> };
 
@@ -34,6 +35,13 @@ export const DELETE = withErrorHandler(async (_req: NextRequest, ctx: Ctx) => {
     target: groupId,
     details: { classId, userId, removed: result.count > 0 },
   });
+
+  // 제거된 멤버에게 채널 접근 변경 알림
+  try {
+    await emitChannelAccessChanged([userId]);
+  } catch (err) {
+    console.error('[group members DELETE] socket emit failed:', err);
+  }
 
   return NextResponse.json({ data: { removed: result.count } });
 });

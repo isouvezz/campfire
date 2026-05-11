@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canManageGroups } from '@/lib/group-permissions';
 import { logAudit } from '@/lib/audit';
+import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 type Ctx = { params: Promise<{ classId: string; groupId: string }> };
 
@@ -100,6 +101,13 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
     target: groupId,
     details: { classId, addedCount: result.count, rejectedIds },
   });
+
+  // 추가된 멤버들에게 채널 접근 변경 알림
+  try {
+    await emitChannelAccessChanged(validIds);
+  } catch (err) {
+    console.error('[group members POST] socket emit failed:', err);
+  }
 
   return NextResponse.json({ data: { added: result.count, rejectedIds } });
 });

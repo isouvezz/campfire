@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canManageChannelMeta } from '@/lib/permissions/channel-access';
+import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 const AddGroupsSchema = z.object({
   groupIds: z.array(z.string().min(1)).min(1).max(20),
@@ -56,6 +57,17 @@ export const POST = withErrorHandler(async (
     data: validGroups.map((g) => ({ channelId, groupId: g.id })),
     skipDuplicates: true,
   });
+
+  // 추가된 그룹의 멤버 전체에게 채널 접근 변경 알림
+  try {
+    const groupMembers = await prisma.groupMember.findMany({
+      where: { groupId: { in: validGroups.map((g) => g.id) } },
+      select: { userId: true },
+    });
+    await emitChannelAccessChanged(groupMembers.map((m) => m.userId));
+  } catch (err) {
+    console.error('[channel groups POST] socket emit failed:', err);
+  }
 
   return NextResponse.json({ data: { added: validGroups.map((g) => g.id) } });
 });

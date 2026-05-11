@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canManageChannelMeta } from '@/lib/permissions/channel-access';
+import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 export const DELETE = withErrorHandler(async (
   _req: Request, { params }: { params: Promise<{ channelId: string; groupId: string }> },
@@ -33,6 +34,20 @@ export const DELETE = withErrorHandler(async (
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot manage groups' } }, { status: 403 });
   }
 
+  // 제거 전 그룹 멤버 조회 (삭제 후에는 접근 불가)
+  const groupMembers = await prisma.groupMember.findMany({
+    where: { groupId },
+    select: { userId: true },
+  });
+
   await prisma.channelGroup.deleteMany({ where: { channelId, groupId } });
+
+  // 제거된 그룹의 멤버 전체에게 채널 접근 변경 알림
+  try {
+    await emitChannelAccessChanged(groupMembers.map((m) => m.userId));
+  } catch (err) {
+    console.error('[channel groups DELETE] socket emit failed:', err);
+  }
+
   return NextResponse.json({ data: { removed: groupId } });
 });
