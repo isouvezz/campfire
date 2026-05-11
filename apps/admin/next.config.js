@@ -10,6 +10,7 @@ const nextConfig = {
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
+      "media-src 'self' https:", // S3 presigned URLs (OCI Object Storage)
       "font-src 'self' data:",
       "connect-src 'self' wss: https:",
       "frame-ancestors 'self'",

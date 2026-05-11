@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -51,6 +51,10 @@ export default function RecordingsPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+  const masterCheckboxRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const loadRecordings = useCallback(async () => {
@@ -134,7 +138,78 @@ export default function RecordingsPage() {
     setPreviewLoading(false);
   };
 
+  const filteredRecordings = recordings; // currently all recordings (filter is server-side via classId param)
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredRecordings.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredRecordings.map((r) => r.id)));
+    }
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setBulkDeleting(true);
+    setBulkDeleteConfirm(false);
+    try {
+      const res = await fetch('/admin/api/v1/admin/recordings/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
+      });
+      const json = await res.json() as { data?: { success: number; failed: number }; error?: { message?: string } };
+      if (res.ok) {
+        const { success, failed } = json.data!;
+        if (failed > 0) {
+          toast(`${success}개 삭제 완료, ${failed}개 실패`, 'error');
+        } else {
+          toast(`${success}개 녹화를 삭제했습니다`, 'success');
+        }
+        clearSelection();
+        await loadRecordings();
+      } else {
+        toast(json.error?.message ?? '일괄 삭제 실패', 'error');
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '네트워크 오류', 'error');
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
+  // Sync master checkbox indeterminate state
+  if (masterCheckboxRef.current) {
+    masterCheckboxRef.current.indeterminate =
+      selectedIds.size > 0 && selectedIds.size < filteredRecordings.length;
+  }
+
   const columns: Column<Recording>[] = [
+    {
+      key: 'select',
+      label: '선택',
+      sortable: false,
+      render: (r) => (
+        <input
+          type="checkbox"
+          checked={selectedIds.has(r.id)}
+          onChange={() => toggleSelect(r.id)}
+          onClick={(e) => e.stopPropagation()}
+          className="h-4 w-4 cursor-pointer accent-orange-500"
+          aria-label={`${r.className} 선택`}
+        />
+      ),
+    },
     {
       key: 'class', label: '강의',
       render: (r) => {
@@ -220,10 +295,10 @@ export default function RecordingsPage() {
           <p className="mt-1 text-sm text-zinc-500">화상 강의 자동 녹화 — 진행 중 녹화는 응급 정지 가능</p>
         </div>
 
-        <div className="mb-4">
+        <div className="mb-4 flex items-center gap-3">
           <select
             value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
+            onChange={(e) => { setClassFilter(e.target.value); clearSelection(); }}
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
             <option value="all">전체 클래스</option>
@@ -231,7 +306,43 @@ export default function RecordingsPage() {
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
+          {filteredRecordings.length > 0 && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-400 select-none">
+              <input
+                type="checkbox"
+                ref={masterCheckboxRef}
+                checked={selectedIds.size === filteredRecordings.length && filteredRecordings.length > 0}
+                onChange={toggleSelectAll}
+                className="h-4 w-4 cursor-pointer accent-orange-500"
+                aria-label="전체 선택"
+              />
+              전체 선택
+            </label>
+          )}
         </div>
+
+        {selectedIds.size > 0 && (
+          <div className="mb-4 flex items-center justify-between rounded-lg border border-orange-700/50 bg-orange-950/30 px-4 py-3">
+            <span className="text-sm text-orange-200">
+              {selectedIds.size}개 선택됨
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={clearSelection}
+                className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
+              >
+                선택 해제
+              </button>
+              <button
+                onClick={() => setBulkDeleteConfirm(true)}
+                disabled={bulkDeleting}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {bulkDeleting ? '삭제 중...' : `${selectedIds.size}개 삭제`}
+              </button>
+            </div>
+          </div>
+        )}
 
         <DataTable
           columns={columns}
@@ -250,6 +361,16 @@ export default function RecordingsPage() {
           danger
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
+        />
+
+        <ConfirmDialog
+          isOpen={bulkDeleteConfirm}
+          title="일괄 삭제 확인"
+          message={`선택한 ${selectedIds.size}개 녹화를 영구 삭제합니다. S3 파일과 DB 기록 모두 제거되며 복구할 수 없습니다.`}
+          confirmText="삭제"
+          danger
+          onConfirm={handleBulkDelete}
+          onCancel={() => setBulkDeleteConfirm(false)}
         />
 
         <ConfirmDialog
