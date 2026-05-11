@@ -534,7 +534,6 @@ function FullRoomBody({
         birdsEye={birdsEye}
         onToggleBirdsEye={toggleBirdsEye}
       />
-      <RoomAudioRenderer />
       {permissionError && (
         <PermissionErrorOverlay error={permissionError} onClose={onClearPermissionError} />
       )}
@@ -1240,6 +1239,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       video={false}
       className={mode === 'full' ? 'relative flex h-full flex-col' : ''}
     >
+      {/* RoomAudioRenderer는 mode와 무관하게 항상 mount — 채팅 탭으로 전환해도 오디오 재생 유지 */}
+      <RoomAudioRenderer />
       {mode === 'full' && (
         <FullRoomBody
           onDisconnect={onDisconnect}
