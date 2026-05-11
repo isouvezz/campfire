@@ -117,6 +117,55 @@
 .tiptap em { font-style: italic; }
 .tiptap s { text-decoration: line-through; color: rgb(113 113 122); }
 
+/* ── 데일리 팝업 에디터 — chat input과 다른 사이즈/타이포 ── */
+.daily-popup-editor.tiptap {
+  min-height: 320px;
+  max-height: 480px;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background-color: rgb(39 39 42); /* zinc-800 */
+  border: 1px solid rgb(63 63 70); /* zinc-700 */
+  color: white;
+  font-size: 14px;
+  line-height: 1.55;
+  transition: border-color 0.15s;
+}
+.daily-popup-editor.tiptap:focus-within {
+  border-color: rgb(96 165 250); /* blue-400 */
+}
+.daily-popup-editor.tiptap p { margin: 6px 0; }
+.daily-popup-editor.tiptap h1 { font-size: 22px; font-weight: 700; margin: 14px 0 6px; line-height: 1.3; }
+.daily-popup-editor.tiptap h2 { font-size: 18px; font-weight: 700; margin: 12px 0 4px; line-height: 1.3; }
+.daily-popup-editor.tiptap h3 { font-size: 16px; font-weight: 600; margin: 10px 0 3px; line-height: 1.3; }
+.daily-popup-editor.tiptap img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 8px 0;
+  display: block;
+}
+.daily-popup-editor.tiptap ul,
+.daily-popup-editor.tiptap ol { margin: 6px 0; padding-left: 22px; }
+.daily-popup-editor.tiptap li { margin: 2px 0; }
+.daily-popup-editor.tiptap li > p { margin: 0; }
+.daily-popup-editor.tiptap blockquote {
+  border-left: 3px solid rgb(96 165 250); /* blue-400 */
+  padding: 4px 12px;
+  margin: 8px 0;
+  color: rgb(212 212 216); /* zinc-300 */
+  background-color: rgba(63, 63, 70, 0.3);
+  border-radius: 0 4px 4px 0;
+}
+.daily-popup-editor.tiptap pre {
+  background-color: rgb(30 31 34);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  font-size: 13px;
+  overflow-x: auto;
+}
+
 /* 조감(7×7) 모드 타일 — LiveKit이 자체적으로 그리는 이름·메타 라벨 축소 */
 .lk-tile-compact .lk-participant-name,
 .lk-tile-compact .lk-participant-metadata,

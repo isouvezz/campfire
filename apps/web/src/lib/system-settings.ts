@@ -150,3 +150,22 @@ export async function isMaintenanceMode(): Promise<boolean> {
     return false;
   }
 }
+
+export interface PlatformLogo {
+  mode: 'text' | 'image';
+  text: string;
+  image: string | null;
+}
+
+export async function getPlatformLogo(): Promise<PlatformLogo> {
+  try {
+    const map = await loadAll();
+    const text = readString(map.get('site.name')) ?? 'Campfire';
+    const modeRaw = readString(map.get('site.logoMode'));
+    const mode: 'text' | 'image' = modeRaw === 'image' ? 'image' : 'text';
+    const image = readString(map.get('site.logoImage'));
+    return { mode, text: text.trim() || 'Campfire', image };
+  } catch {
+    return { mode: 'text', text: 'Campfire', image: null };
+  }
+}

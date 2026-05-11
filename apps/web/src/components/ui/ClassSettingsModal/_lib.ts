@@ -1,0 +1,28 @@
+import { isManagementRole } from '@campfire/shared';
+
+export function canEditClassSettings(role: string | undefined, isAdmin: boolean): boolean {
+  if (isAdmin) return true;
+  return isManagementRole(role);
+}
+
+export function canManageMember(
+  actorRole: string | undefined,
+  targetRole: string | undefined,
+  isAdmin: boolean,
+): boolean {
+  if (isManagementRole(targetRole)) return false;
+  if (isAdmin) return true;
+  return isManagementRole(actorRole);
+}
+
+export const TAB_IDS = ['general', 'members', 'groups', 'announcements', 'daily-popup', 'color'] as const;
+export type TabId = typeof TAB_IDS[number];
+
+export const TAB_LABELS: Record<TabId, string> = {
+  general: '일반',
+  members: '멤버',
+  groups: '그룹',
+  announcements: '공지 채널',
+  'daily-popup': '데일리 팝업',
+  color: '클래스 색상',
+};

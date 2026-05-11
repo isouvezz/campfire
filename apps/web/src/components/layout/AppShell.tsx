@@ -18,10 +18,12 @@ import { VoicePanel } from '@/features/voice/components/VoicePanel';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
+import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
+import { useClassBranding } from '@/hooks/useClassBranding';
 
 export function AppShell() {
   const router = useRouter();
@@ -68,6 +70,7 @@ export function AppShell() {
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
   const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
   const favoriteMutation = useChannelFavorite(selectedClassId);
+  const branding = useClassBranding(selectedClassId);
 
   // 브라우저 알림 권한 요청
   useEffect(() => {
@@ -114,6 +117,28 @@ export function AppShell() {
     return () => { socket.off('chat:message:received', handleNotification); };
   }, [socket]);
 
+  // 클래스 설정/채널 type 변경 실시간 수신 → 브랜딩/채널 목록 갱신
+  useEffect(() => {
+    if (!socket) return;
+    function handleSettingsUpdated() {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('campfire:class-branding:refresh'));
+        window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
+      }
+    }
+    function handleChannelTypeChanged() {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
+      }
+    }
+    socket.on('class:settingsUpdated', handleSettingsUpdated);
+    socket.on('channel:typeChanged', handleChannelTypeChanged);
+    return () => {
+      socket.off('class:settingsUpdated', handleSettingsUpdated);
+      socket.off('channel:typeChanged', handleChannelTypeChanged);
+    };
+  }, [socket]);
+
   // 전역 키보드 단축키
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -135,12 +160,13 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // 문서 타이틀에 총 안읽은 수 표시
+  // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반)
   useEffect(() => {
     let total = 0;
     for (const count of unreadCounts.values()) total += count;
-    document.title = total > 0 ? `(${total > 99 ? '99+' : total}) Campfire` : 'Campfire';
-  }, [unreadCounts]);
+    const base = branding.text;
+    document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${base}` : base;
+  }, [unreadCounts, branding.text]);
 
   // campfire:channels:refetch — favorites reorder 이후 채널 목록 갱신
   useEffect(() => {
@@ -457,7 +483,7 @@ export function AppShell() {
               ? selectedChannel?.type === 'DM'
                 ? `@ ${selectedChannelName}`
                 : `# ${selectedChannelName}`
-              : 'Campfire'}
+              : branding.text}
           </span>
           <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
             <Search size={18} />
@@ -614,6 +640,7 @@ export function AppShell() {
         }}
       />
       <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
+      <DailyPopupViewer classId={selectedClassId} />
     </div>
   );
 }

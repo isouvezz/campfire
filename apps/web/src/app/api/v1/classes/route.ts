@@ -19,6 +19,7 @@ export const GET = withErrorHandler(async () => {
     role: e.role,
     className: e.class.name,
     description: e.class.description,
+    colorPreset: e.class.colorPreset,
   }));
 
   return NextResponse.json({ data });

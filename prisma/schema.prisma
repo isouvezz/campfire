@@ -90,6 +90,8 @@ model User {
   groupMemberships GroupMember[]
   dmHides          DmHide[]
   favorites        UserChannelFavorite[]
+  dailyPopupsUpdated DailyPopup[]      @relation("DailyPopupUpdatedBy")
+  dailyPopupViews    DailyPopupView[]
 
   @@map("users")
 }
@@ -99,14 +101,20 @@ model Class {
   name        String
   description String?
   isArchived  Boolean  @default(false) @map("is_archived")
+  brandingMode  String  @default("inherit") @map("branding_mode")
+  brandingText  String? @db.VarChar(40) @map("branding_text")
+  brandingImage String? @db.VarChar(500) @map("branding_image")
+  colorPreset   String? @db.VarChar(16) @map("color_preset")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  enrollments Enrollment[]
-  channels    Channel[]
-  attendance  Attendance[]
-  recordings  Recording[]
-  groups      Group[]
+  enrollments      Enrollment[]
+  channels         Channel[]
+  attendance       Attendance[]
+  recordings       Recording[]
+  groups           Group[]
+  dailyPopup       DailyPopup?
+  dailyPopupViews  DailyPopupView[]
 
   @@map("classes")
 }
@@ -244,6 +252,33 @@ model UserChannelFavorite {
   @@unique([userId, channelId])
   @@index([userId, position])
   @@map("user_channel_favorites")
+}
+
+model DailyPopup {
+  id          String   @id @default(uuid())
+  classId     String   @unique @map("class_id")
+  enabled     Boolean  @default(true)
+  contentJson Json     @map("content_json")
+  updatedBy   String   @map("updated_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation("DailyPopupUpdatedBy", fields: [updatedBy], references: [id])
+
+  @@map("daily_popups")
+}
+
+model DailyPopupView {
+  userId       String   @map("user_id")
+  classId      String   @map("class_id")
+  lastSeenDate DateTime @db.Date @map("last_seen_date")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([userId, classId])
+  @@map("daily_popup_views")
 }
 
 model Message {

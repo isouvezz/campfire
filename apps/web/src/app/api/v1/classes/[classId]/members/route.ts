@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { RoleSchema, isManagementRole, type ClassRole } from '@campfire/shared';
 
 // 멤버 목록 조회
-export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
+export const GET = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -23,8 +24,30 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     }
   }
 
+  // Optional filters: ?search=foo&role=STUDENT
+  const url = new URL(req.url);
+  const search = url.searchParams.get('search')?.trim() ?? '';
+  const roleFilter = url.searchParams.get('role') ?? '';
+  const parsedRoleFilter = roleFilter ? RoleSchema.safeParse(roleFilter) : null;
+
+  const where: Prisma.EnrollmentWhereInput = {
+    classId,
+    ...(parsedRoleFilter && parsedRoleFilter.success ? { role: parsedRoleFilter.data } : {}),
+    ...(search
+      ? {
+          user: {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              { email: { contains: search, mode: 'insensitive' as const } },
+            ],
+          },
+        }
+      : {}),
+  };
+
   const enrollments = await prisma.enrollment.findMany({
-    where: { classId }, take: 200,
+    where,
+    take: 200,
     include: { user: { select: { id: true, name: true, email: true, avatarUrl: true, status: true, statusMessage: true, statusEmoji: true } } },
     orderBy: [{ role: 'asc' }, { enrolledAt: 'asc' }],
   });
@@ -39,6 +62,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     statusMessage: e.user.statusMessage,
     statusEmoji: e.user.statusEmoji,
     enrolledAt: e.enrolledAt.toISOString(),
+    joinedAt: e.enrolledAt.toISOString(),
   }));
 
   return NextResponse.json({ data });

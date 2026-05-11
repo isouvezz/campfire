@@ -70,12 +70,32 @@ export interface ClassDto {
   id: string;
   name: string;
   description: string | null;
+  isArchived: boolean;
+  brandingMode: 'inherit' | 'text' | 'image';
+  brandingText: string | null;
+  brandingImage: string | null;
+  colorPreset: string | null;
   createdAt: string;
+  updatedAt: string;
 }
+
+export interface DailyPopupDto {
+  id: string;
+  classId: string;
+  enabled: boolean;
+  contentJson: unknown;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const COLOR_PRESETS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as const;
+export type ColorPreset = typeof COLOR_PRESETS[number];
 
 export interface EnrollmentDto {
   classId: string;
   role: ClassRole;
   className: string;
   description: string | null;
+  colorPreset?: string | null;
 }

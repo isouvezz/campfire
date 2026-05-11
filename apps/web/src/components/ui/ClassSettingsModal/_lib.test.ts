@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest';
+import { canEditClassSettings, canManageMember } from './_lib';
+
+describe('canEditClassSettings', () => {
+  it.each([
+    ['INSTRUCTOR', false, true],
+    ['ASSISTANT', false, true],
+    ['MANAGER', false, true],
+    ['MENTOR', false, false],
+    ['STUDENT', false, false],
+    ['STUDENT', true, true],     // ADMIN bypass
+    [undefined, true, true],
+    [undefined, false, false],
+  ])('role=%s isAdmin=%s → %s', (role, isAdmin, expected) => {
+    expect(canEditClassSettings(role, isAdmin)).toBe(expected);
+  });
+});
+
+describe('canManageMember', () => {
+  it.each([
+    // 매니지먼트가 학생 변경/강퇴 → 허용
+    ['INSTRUCTOR', 'STUDENT', false, true],
+    ['ASSISTANT', 'STUDENT', false, true],
+    ['MANAGER', 'MENTOR', false, true],
+    // 매니지먼트 ↔ 매니지먼트 → 불가
+    ['INSTRUCTOR', 'INSTRUCTOR', false, false],
+    ['INSTRUCTOR', 'ASSISTANT', false, false],
+    ['MANAGER', 'MANAGER', false, false],
+    // 학생이 변경 시도 → 불가
+    ['STUDENT', 'STUDENT', false, false],
+    // ADMIN도 매니지먼트는 admin 페이지로 안내
+    ['STUDENT', 'INSTRUCTOR', true, false],
+    ['STUDENT', 'STUDENT', true, true],
+  ])('actor=%s target=%s isAdmin=%s → %s', (a, t, isAdmin, expected) => {
+    expect(canManageMember(a, t, isAdmin)).toBe(expected);
+  });
+});

@@ -1,16 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { useToast } from '@/components/Toast';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { Save, RefreshCw, Minus, Plus, Trash2, Video } from 'lucide-react';
+import { Save, RefreshCw, Minus, Plus, Trash2, Video, Upload } from 'lucide-react';
 
 interface SettingDef {
   key: string;
   label: string;
   description: string;
-  type: 'text' | 'number' | 'boolean';
+  type: 'text' | 'number' | 'boolean' | 'logo-mode' | 'logo-image';
   unwired?: boolean;
   // helper의 default fallback 값 — DB가 비어 있을 때 실제 적용되는 값을 사용자에게 안내한다.
   // (web/src/lib/system-settings.ts와 일치 유지)
@@ -58,6 +59,8 @@ const SECTIONS: SettingSection[] = [
     title: '시스템',
     settings: [
       { key: 'site.name', label: '사이트 이름', description: '플랫폼에 표시되는 이름입니다.', type: 'text', defaultDisplay: 'Campfire' },
+      { key: 'site.logoMode', label: '로고 표시 모드', description: '플랫폼 기본 로고를 텍스트(사이트 이름)로 표시할지 이미지로 표시할지 선택합니다. 클래스가 자체 브랜딩을 설정하지 않은 경우 이 값이 사용됩니다.', type: 'logo-mode', defaultDisplay: '텍스트 모드 (사이트 이름)' },
+      { key: 'site.logoImage', label: '로고 이미지', description: '이미지 모드에서 사용할 로고 이미지를 업로드합니다 (jpg/png/webp, 최대 2MB).', type: 'logo-image' },
       { key: 'auth.sessionTimeout', label: '세션 타임아웃 (분)', description: '비활동 시 자동 로그아웃되는 시간 (분 단위)입니다.', type: 'number', unwired: true },
       { key: 'auth.maxLoginAttempts', label: '최대 로그인 시도', description: '계정 잠금 전 허용되는 로그인 시도 횟수입니다. 비워두거나 0/음수면 기본값이 적용됩니다 (1분 슬라이딩 윈도우).', type: 'number', defaultDisplay: '5회 / 1분 윈도우' },
       { key: 'notification.emailEnabled', label: '이메일 알림', description: '이메일 알림 발송 기능을 활성화합니다.', type: 'boolean', unwired: true },
@@ -78,6 +81,10 @@ function isUsingDefault(def: SettingDef, raw: string | undefined): boolean {
   if (def.type === 'boolean') {
     const v = trimmed.toLowerCase();
     if (v !== 'true' && v !== 'false' && v !== '1' && v !== '0' && v !== 'yes' && v !== 'no') return true;
+  }
+  if (def.type === 'logo-mode') {
+    // getPlatformLogo()는 'image'가 아니면 'text'로 fallback — 즉 'image' 또는 'text' 외 값은 모두 default.
+    if (trimmed !== 'image' && trimmed !== 'text') return true;
   }
   return false;
 }
@@ -137,6 +144,10 @@ export default function SettingsPage() {
   // LiveKit nodes array (separate from key-value settings)
   const [lkNodes, setLkNodes] = useState<{ id: string; label: string; url: string }[]>([]);
   const [savingNodes, setSavingNodes] = useState(false);
+
+  // 로고 이미지 업로드 상태
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadSettings = useCallback(async () => {
     setIsLoading(true);
@@ -233,6 +244,37 @@ export default function SettingsPage() {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
+  const handleLogoUpload = async (file: File) => {
+    setUploadingLogo(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/admin/api/v1/admin/branding/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = (json?.error?.message as string | undefined) ?? '업로드 실패';
+        toast(msg, 'error');
+        return;
+      }
+      const url = json?.data?.url as string | undefined;
+      if (!url) {
+        toast('응답에서 URL을 찾을 수 없습니다', 'error');
+        return;
+      }
+      updateSetting('site.logoImage', url);
+      toast('로고 이미지가 업로드되었습니다. "저장" 버튼을 눌러 적용하세요.', 'success');
+    } catch (err) {
+      console.warn('[settings] logo upload 실패', err);
+      toast('업로드 실패', 'error');
+    } finally {
+      setUploadingLogo(false);
+      if (logoFileInputRef.current) logoFileInputRef.current.value = '';
+    }
+  };
+
   const isBoolTrue = (key: string): boolean => {
     const v = settings[key]?.toLowerCase();
     return v === 'true' || v === '1' || v === 'yes';
@@ -259,6 +301,78 @@ export default function SettingsPage() {
             onChange={(v) => updateSetting(def.key, v)}
           />
         );
+      case 'logo-mode': {
+        const current = settings[def.key] === 'image' ? 'image' : 'text';
+        return (
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <input
+                type="radio"
+                name="site.logoMode"
+                value="text"
+                checked={current === 'text'}
+                onChange={() => updateSetting(def.key, 'text')}
+                className="accent-orange-600"
+              />
+              텍스트
+            </label>
+            <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <input
+                type="radio"
+                name="site.logoMode"
+                value="image"
+                checked={current === 'image'}
+                onChange={() => updateSetting(def.key, 'image')}
+                className="accent-orange-600"
+              />
+              이미지
+            </label>
+          </div>
+        );
+      }
+      case 'logo-image': {
+        const mode = settings['site.logoMode'] === 'image' ? 'image' : 'text';
+        if (mode !== 'image') {
+          return <span className="text-xs text-zinc-500">로고 표시 모드를 &quot;이미지&quot;로 선택하면 업로드할 수 있습니다.</span>;
+        }
+        const currentUrl = settings[def.key]?.trim() ?? '';
+        return (
+          <div className="flex flex-col items-end gap-2">
+            {currentUrl ? (
+              <div className="relative h-12 w-32 overflow-hidden rounded border border-zinc-700 bg-zinc-900">
+                <Image
+                  src={currentUrl}
+                  alt="현재 로고"
+                  fill
+                  unoptimized
+                  className="object-contain"
+                />
+              </div>
+            ) : (
+              <span className="text-xs text-zinc-500">아직 업로드된 이미지가 없습니다.</span>
+            )}
+            <input
+              ref={logoFileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleLogoUpload(f);
+              }}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => logoFileInputRef.current?.click()}
+              disabled={uploadingLogo}
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white disabled:opacity-40"
+            >
+              <Upload size={13} />
+              {uploadingLogo ? '업로드 중...' : currentUrl ? '이미지 교체' : '이미지 업로드'}
+            </button>
+          </div>
+        );
+      }
       default:
         return (
           <input

@@ -210,11 +210,11 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
                   </button>
                 </Tooltip>
               )}
-              <Tooltip text="받은 편지함">
+              <Tooltip text="알림">
                 <button
                   onClick={() => { setIsMentionInboxOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMemberPanelOpen(false); } return !v; }); }}
                   className={`rounded-lg p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  aria-label="받은 편지함"
+                  aria-label="알림"
                 >
                   <Inbox size={16} />
                 </button>
@@ -259,19 +259,7 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
                   </button>
                 </Tooltip>
               )}
-              {/* 그룹 관리 — 관리 역할(강사·보조강사·매니저)·ADMIN만 (학생은 url 직접 입력 시도해도 페이지 자체가 403 분기로 안내) */}
-              {classId && (session?.user?.role === 'ADMIN' || isManagementRole(classRole)) && (
-                <Tooltip text="그룹 관리">
-                  <a
-                    href={`/classes/${classId}/groups`}
-                    className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:text-orange-300"
-                    aria-label="그룹 관리"
-                  >
-                    {/* @@ 아이콘 (mention 분위기) */}
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 6a5 5 0 0 0-5-5"/><path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 12v3a3 3 0 0 1-6 0v-3"/></svg>
-                  </a>
-                </Tooltip>
-              )}
+              {/* 그룹 관리는 클래스 설정 모달의 '그룹' 탭으로 이동됨 */}
             </div>
           )}
         </div>

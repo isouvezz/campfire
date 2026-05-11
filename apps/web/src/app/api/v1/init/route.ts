@@ -26,6 +26,7 @@ export const GET = withErrorHandler(async () => {
     role: e.role,
     className: e.class.name,
     description: e.class.description,
+    colorPreset: e.class.colorPreset,
   }));
 
   // 첫 클래스의 채널 목록도 같이 가져옴

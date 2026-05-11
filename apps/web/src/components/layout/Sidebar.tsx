@@ -6,13 +6,19 @@ import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings
 import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useSearchParams } from 'next/navigation';
 import { FavoritesSection } from './FavoritesSection';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
+import { ClassSettingsModal } from '@/components/ui/ClassSettingsModal';
+import { canEditClassSettings, TAB_IDS, type TabId } from '@/components/ui/ClassSettingsModal/_lib';
 import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
 import { ProfileSettingsModal } from '@/components/ui/ProfileSettingsModal';
 import { useSession } from 'next-auth/react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
+import { LogoRenderer } from '@/components/ui/LogoRenderer';
+import { ColorDot } from '@/components/ui/ColorDot';
+import { useClassBranding } from '@/hooks/useClassBranding';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 
@@ -126,10 +132,27 @@ export const Sidebar = memo(function Sidebar({
   }, [selectedClassId]);
 
   const visualSelectedClassId = selectedClassId ?? lastClassId;
+  const branding = useClassBranding(visualSelectedClassId);
   const [channelsCollapsed, setChannelsCollapsed] = useState(false);
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
+  const [showClassSettings, setShowClassSettings] = useState(false);
+
+  const searchParams = useSearchParams();
+  const [initialSettingsTab, setInitialSettingsTab] = useState<TabId | undefined>(undefined);
+
+  useEffect(() => {
+    const tab = searchParams?.get('settings');
+    if (tab && (TAB_IDS as readonly string[]).includes(tab) && selectedClassId) {
+      setInitialSettingsTab(tab as TabId);
+      setShowClassSettings(true);
+      // Clean URL — remove query param after capturing
+      const url = new URL(window.location.href);
+      url.searchParams.delete('settings');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  }, [searchParams, selectedClassId]);
 
   const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
@@ -216,7 +239,7 @@ export const Sidebar = memo(function Sidebar({
 
         {/* 헤더 */}
         <div className="border-b border-[#202225] px-4 py-3">
-          <h1 className="text-sm font-bold text-white">🔥 Campfire</h1>
+          <LogoRenderer branding={branding} />
         </div>
 
         {/* 클래스 */}
@@ -233,13 +256,14 @@ export const Sidebar = memo(function Sidebar({
               <li key={cls.classId}>
                 <button
                   onClick={() => onClassSelect(cls.classId)}
-                  className={`w-full rounded px-2 py-1.5 text-left text-[13px] transition-colors ${
+                  className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] transition-colors ${
                     visualSelectedClassId === cls.classId
                       ? 'bg-zinc-700/60 text-white'
                       : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
                   }`}
                 >
-                  {cls.className}
+                  <ColorDot color={cls.colorPreset ?? null} />
+                  <span className="truncate">{cls.className}</span>
                 </button>
               </li>
             ))}
@@ -491,8 +515,21 @@ export const Sidebar = memo(function Sidebar({
         </div>
 
         {/* 사용자 영역 */}
-        <UserPanel />
+        <UserPanel
+          selectedClassId={selectedClassId}
+          enrollmentRole={classes.find((c) => c.classId === selectedClassId)?.role}
+          onOpenClassSettings={() => setShowClassSettings(true)}
+        />
       </aside>
+
+      {/* 클래스 설정 모달 */}
+      {showClassSettings && selectedClassId && (
+        <ClassSettingsModal
+          classId={selectedClassId}
+          initialTab={initialSettingsTab}
+          onClose={() => { setShowClassSettings(false); setInitialSettingsTab(undefined); }}
+        />
+      )}
 
       {/* 채널 생성 모달 */}
       <CreateChannelModal
@@ -556,7 +593,15 @@ export const Sidebar = memo(function Sidebar({
   );
 });
 
-function UserPanel() {
+function UserPanel({
+  selectedClassId,
+  enrollmentRole,
+  onOpenClassSettings,
+}: {
+  selectedClassId: string | null;
+  enrollmentRole: string | undefined;
+  onOpenClassSettings: () => void;
+}) {
   const { data: session, status: sessionStatus } = useSession();
   const [resolvedName, setResolvedName] = useState<string | null>(null);
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(null);
@@ -637,22 +682,34 @@ function UserPanel() {
 
   return (
     <div ref={panelRef} className="border-t border-[#202225] bg-[#232428] p-3">
-      <button
-        onClick={handleTogglePopup}
-        className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 hover:bg-[#35373c]"
-      >
-        <AvatarWithStatus userId={userId || undefined} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
-        <div className="flex-1 min-w-0 text-left">
-          <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
-          <div className="truncate text-[10px] text-zinc-500">
-            {statusMessage ? (
-              <>{statusEmoji && <span className="mr-0.5">{statusEmoji}</span>}{statusMessage}</>
-            ) : (
-              userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : userStatus === 'invisible' ? '오프라인으로 표시' : '온라인'
-            )}
+      <div className="flex items-center">
+        <button
+          onClick={handleTogglePopup}
+          className="flex flex-1 min-w-0 items-center gap-2 rounded-md px-1 py-0.5 hover:bg-[#35373c]"
+        >
+          <AvatarWithStatus userId={userId || undefined} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
+          <div className="flex-1 min-w-0 text-left">
+            <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
+            <div className="truncate text-[10px] text-zinc-500">
+              {statusMessage ? (
+                <>{statusEmoji && <span className="mr-0.5">{statusEmoji}</span>}{statusMessage}</>
+              ) : (
+                userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : userStatus === 'invisible' ? '오프라인으로 표시' : '온라인'
+              )}
+            </div>
           </div>
-        </div>
-      </button>
+        </button>
+        {selectedClassId && canEditClassSettings(enrollmentRole, session?.user?.role === 'ADMIN') && (
+          <button
+            onClick={onOpenClassSettings}
+            className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            title="클래스 설정"
+            aria-label="클래스 설정 열기"
+          >
+            <Settings size={16} />
+          </button>
+        )}
+      </div>
 
       {showPopup && (
         <UserStatusPopup

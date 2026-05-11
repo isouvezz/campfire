@@ -140,25 +140,21 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                   onNavigate?.(m.channelId, m.id);
                   onClose();
                 }}
-                className={`relative w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
+                className={`relative w-full border-b border-[#202225]/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
               >
                 {isUnread && (
-                  <span className="absolute left-1.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-orange-500" />
+                  <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-orange-500" />
                 )}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <Avatar userId={m.userId} name={m.userName} avatarUrl={m.userAvatarUrl} size="sm" />
-                    <span className={`text-sm font-medium ${isUnread ? 'text-white' : 'text-zinc-200'}`}>{m.userName}</span>
-                    {isGroup ? (
-                      <div className="flex items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
-                        <Users size={8} />
-                        <span>그룹</span>
-                      </div>
-                    ) : (
-                      <span className="rounded bg-blue-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-blue-400">멘션</span>
-                    )}
+                    <span className={`truncate text-sm font-medium ${isUnread ? 'text-white' : 'text-zinc-200'}`}>{m.userName}</span>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
+                      {isGroup ? <Users size={8} /> : null}
+                      <span>멘션</span>
+                    </span>
                   </div>
-                  <span className="text-[10px] text-zinc-600">{formatRelative(m.createdAt)}</span>
+                  <span className="shrink-0 text-[10px] text-zinc-600">{formatRelative(m.createdAt)}</span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
                   <span>#</span>
@@ -184,10 +180,10 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                 onNavigate?.(n.channelId, n.messageId, n.parentMessageId);
                 onClose();
               }}
-              className={`relative w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
+              className={`relative w-full border-b border-[#202225]/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
             >
               {isUnread && (
-                <span className="absolute left-1.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-orange-500" />
+                <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-orange-500" />
               )}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
