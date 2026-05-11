@@ -476,7 +476,7 @@ export const Sidebar = memo(function Sidebar({
               </button>
 
               {!dmCollapsed && (
-                <ul className="mt-1 space-y-px">
+                <ul className="mt-1 space-y-1.5">
                   {sortedDmList.map((dm) => {
                     const dmUnread = unreadCounts.get(dm.channelId) ?? 0;
                     const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
@@ -487,7 +487,7 @@ export const Sidebar = memo(function Sidebar({
                       )}
                       <button
                         onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
-                        className={`flex w-full items-center gap-2 rounded px-2 py-1 pr-7 text-[13px] text-left transition-all duration-150 ${
+                        className={`flex w-full items-center gap-2 rounded px-2 py-1 text-[13px] text-left transition-all duration-150 ${
                           selectedChannelId === dm.channelId
                             ? 'bg-[#3a3c42] text-white'
                             : hasDmUnread
@@ -498,7 +498,7 @@ export const Sidebar = memo(function Sidebar({
                         <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="xs" />
                         <span className="flex-1 truncate">{dm.otherUser.name}</span>
                         {hasDmUnread && (
-                          <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
+                          <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f04747] px-1.5 text-[10px] font-bold leading-none text-white group-hover/dm:invisible">
                             {dmUnread > 99 ? '99+' : dmUnread}
                           </span>
                         )}
@@ -506,7 +506,7 @@ export const Sidebar = memo(function Sidebar({
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); setHideDmTarget({ channelId: dm.channelId, userName: dm.otherUser.name }); }}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/dm:opacity-100"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/dm:opacity-100"
                         title="대화 숨기기"
                         aria-label="대화 숨기기"
                       >
@@ -798,15 +798,15 @@ const SortableChannelItem = memo(function SortableChannelItem({
               : hasUnread
                 ? 'font-semibold text-white hover:bg-[#35373c]'
                 : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
-          } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''} ${canManage ? 'pr-7' : ''}`}
+          } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         >
           <Icon size={15} className="flex-shrink-0 opacity-60" />
           <span className="flex-1 truncate text-left">{ch.name}</span>
           {threadReplyUnread > 0 && !isActive && (
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0" title={`스레드 답글 ${threadReplyUnread}개`} />
+            <span className={`h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0 ${canManage ? 'group-hover/ch:invisible' : ''}`} title={`스레드 답글 ${threadReplyUnread}개`} />
           )}
           {hasUnread && (
-            <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
+            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f04747] px-1.5 text-[10px] font-bold leading-none text-white ${canManage ? 'group-hover/ch:invisible' : ''}`}>
               {unread > 99 ? '99+' : unread}
             </span>
           )}
@@ -815,7 +815,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onSettings(); }}
-            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/ch:opacity-100"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/ch:opacity-100"
             title="채널 설정"
             aria-label="채널 설정"
           >
