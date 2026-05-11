@@ -16,6 +16,8 @@ import {
   getMaxMessageLength,
   isRecordingEnabled,
   getMaxLoginAttempts,
+  getSiteName,
+  isMaintenanceMode,
   DEFAULT_ALLOWED_MIME_TYPES,
 } from '../system-settings';
 
@@ -100,5 +102,64 @@ describe('system-settings helper', () => {
     invalidateSystemSettings();
     await getMaxUploadSizeBytes();
     expect(findManyMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getSiteName', () => {
+  beforeEach(() => {
+    invalidateSystemSettings();
+    findManyMock.mockReset();
+  });
+
+  it('returns Campfire when not set', async () => {
+    findManyMock.mockResolvedValue([]);
+    expect(await getSiteName()).toBe('Campfire');
+  });
+
+  it('returns custom value when set', async () => {
+    findManyMock.mockResolvedValue([
+      { key: 'site.name', value: '사내 학습 플랫폼' },
+    ]);
+    expect(await getSiteName()).toBe('사내 학습 플랫폼');
+  });
+
+  it('falls back to Campfire when value is empty string', async () => {
+    findManyMock.mockResolvedValue([
+      { key: 'site.name', value: '   ' },
+    ]);
+    expect(await getSiteName()).toBe('Campfire');
+  });
+});
+
+describe('isMaintenanceMode', () => {
+  beforeEach(() => {
+    invalidateSystemSettings();
+    findManyMock.mockReset();
+  });
+
+  it('returns false when not set', async () => {
+    findManyMock.mockResolvedValue([]);
+    expect(await isMaintenanceMode()).toBe(false);
+  });
+
+  it('returns true when set to true (boolean)', async () => {
+    findManyMock.mockResolvedValue([
+      { key: 'maintenance.mode', value: true },
+    ]);
+    expect(await isMaintenanceMode()).toBe(true);
+  });
+
+  it('returns true when set to "true" string', async () => {
+    findManyMock.mockResolvedValue([
+      { key: 'maintenance.mode', value: 'true' },
+    ]);
+    expect(await isMaintenanceMode()).toBe(true);
+  });
+
+  it('returns false when set to false (boolean)', async () => {
+    findManyMock.mockResolvedValue([
+      { key: 'maintenance.mode', value: false },
+    ]);
+    expect(await isMaintenanceMode()).toBe(false);
   });
 });

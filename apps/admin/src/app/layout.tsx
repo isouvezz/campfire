@@ -1,13 +1,17 @@
 import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from 'next-auth/react';
 import { ToastProvider } from '@/components/Toast';
+import { getSiteName } from '@/lib/system-settings';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: { default: 'Campfire Admin', template: '%s | Campfire Admin' },
-  description: 'Campfire 교육 플랫폼 관리자 대시보드',
-  robots: 'noindex, nofollow',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await getSiteName();
+  return {
+    title: { default: `${siteName} Admin`, template: `%s | ${siteName} Admin` },
+    description: `${siteName} 교육 플랫폼 관리자 대시보드`,
+    robots: 'noindex, nofollow',
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',

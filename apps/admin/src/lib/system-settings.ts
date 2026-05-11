@@ -125,3 +125,17 @@ export async function getMaxLoginAttempts(): Promise<number> {
   if (n === null || n <= 0) return 5;
   return n;
 }
+
+export async function getSiteName(): Promise<string> {
+  const map = await loadAll();
+  const raw = map.get('site.name');
+  const v = readString(raw);
+  if (v && v.trim().length > 0) return v.trim();
+  return 'Campfire'; // 기본값
+}
+
+export async function isMaintenanceMode(): Promise<boolean> {
+  const map = await loadAll();
+  const raw = map.get('maintenance.mode');
+  return readBoolean(raw) === true;
+}

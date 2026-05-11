@@ -57,11 +57,11 @@ const SECTIONS: SettingSection[] = [
     icon: '⚙️',
     title: '시스템',
     settings: [
-      { key: 'site.name', label: '사이트 이름', description: '플랫폼에 표시되는 이름입니다.', type: 'text', unwired: true },
+      { key: 'site.name', label: '사이트 이름', description: '플랫폼에 표시되는 이름입니다.', type: 'text', defaultDisplay: 'Campfire' },
       { key: 'auth.sessionTimeout', label: '세션 타임아웃 (분)', description: '비활동 시 자동 로그아웃되는 시간 (분 단위)입니다.', type: 'number', unwired: true },
       { key: 'auth.maxLoginAttempts', label: '최대 로그인 시도', description: '계정 잠금 전 허용되는 로그인 시도 횟수입니다. 비워두거나 0/음수면 기본값이 적용됩니다 (1분 슬라이딩 윈도우).', type: 'number', defaultDisplay: '5회 / 1분 윈도우' },
       { key: 'notification.emailEnabled', label: '이메일 알림', description: '이메일 알림 발송 기능을 활성화합니다.', type: 'boolean', unwired: true },
-      { key: 'maintenance.mode', label: '유지보수 모드', description: '활성화 시 관리자 외 접근이 차단됩니다.', type: 'boolean', unwired: true },
+      { key: 'maintenance.mode', label: '유지보수 모드', description: '활성화 시 관리자 외 접근이 차단됩니다.', type: 'boolean' },
     ],
   },
 ];
