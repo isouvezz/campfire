@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, useCallback } from 'react';
 
 export type ToggleFavoriteResult = {
   favorited: boolean;
@@ -19,17 +19,32 @@ export async function toggleFavorite(channelId: string): Promise<ToggleFavoriteR
 }
 
 /**
- * Channel favorite toggle mutation with optimistic UI.
- * On success, invalidates the channels query for the class so the sidebar updates.
+ * Channel favorite toggle. On success dispatches `campfire:channels:refetch`
+ * window event so the sidebar (AppShell) re-fetches the channels list and reflects
+ * the new isFavorited state. Project does not use TanStack Query for channels —
+ * AppShell manages channels via useState + raw fetch with this event-based refetch.
+ *
+ * Returns `{mutate, isPending, error}` for compatibility with existing call sites
+ * that previously used useMutation.
  */
-export function useChannelFavorite(classId: string | null) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (channelId: string) => toggleFavorite(channelId),
-    onSuccess: () => {
-      if (classId) {
-        void queryClient.invalidateQueries({ queryKey: ['channels', classId] });
+export function useChannelFavorite(_classId: string | null) {
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  const mutate = useCallback(async (channelId: string) => {
+    setIsPending(true);
+    setError(null);
+    try {
+      await toggleFavorite(channelId);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
       }
-    },
-  });
+    } catch (e) {
+      setError(e instanceof Error ? e : new Error(String(e)));
+    } finally {
+      setIsPending(false);
+    }
+  }, []);
+
+  return { mutate, isPending, error };
 }
