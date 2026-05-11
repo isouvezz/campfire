@@ -32,7 +32,7 @@ interface RightSidebarShellProps {
  *
  * 통일 규칙:
  * - container: `bg-[#2c2e35]` body, `border-l border-[#202225]`, full height flex column
- * - header: `border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3`, icon(14) + title + count + close
+ * - header: `border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2`, icon(14) + title + count + close
  * - close 버튼: `rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white`
  */
 export function RightSidebarShell({
@@ -48,7 +48,7 @@ export function RightSidebarShell({
 }: RightSidebarShellProps) {
   return (
     <div className={`flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] ${widthClassName}`}>
-      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3">
+      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2">
         <div className="flex min-w-0 items-center gap-2">
           {icon && <span className="text-zinc-400">{icon}</span>}
           <h3 className="truncate text-sm font-semibold text-white">{title}</h3>

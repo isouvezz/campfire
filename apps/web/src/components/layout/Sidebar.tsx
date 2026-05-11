@@ -456,12 +456,12 @@ export const Sidebar = memo(function Sidebar({
                       )}
                       <button
                         onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
-                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 pr-7 text-[13px] text-left transition-all duration-150 ${
+                        className={`flex w-full items-center gap-2 rounded px-2 py-1 pr-7 text-[13px] text-left transition-all duration-150 ${
                           selectedChannelId === dm.channelId
                             ? 'bg-[#3a3c42] text-white'
                             : hasDmUnread
                               ? 'font-semibold text-white hover:bg-[#35373c]'
-                              : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
+                              : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
                         }`}
                       >
                         <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="xs" />
