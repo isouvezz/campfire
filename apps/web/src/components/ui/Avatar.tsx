@@ -8,12 +8,13 @@ interface AvatarProps {
   userId?: string | null;
   name: string;
   avatarUrl?: string | null;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
   onClick?: (e: React.MouseEvent) => void;
 }
 
 const sizeClasses = {
+  xs: 'h-4 w-4 text-[8px]',
   sm: 'h-7 w-7 text-[10px]',
   md: 'h-10 w-10 text-sm',
   lg: 'h-16 w-16 text-xl',

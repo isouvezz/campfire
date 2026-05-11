@@ -72,9 +72,13 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             );
           },
           p({ children }) {
-            // @멘션 하이라이트 + 클릭 핸들러 + 빈 paragraph(Shift+Enter 2회) 시각 공간 확보
+            // @멘션 하이라이트 + 클릭 핸들러 + 빈 paragraph(Shift+Enter 2회) 시각 공간 확보.
+            // Tailwind empty: selector가 react-markdown 자식 구조에서 일관 X → inline style fallback.
             const highlighted = highlightMentions(children, onUserMentionClick, onGroupMentionClick);
-            return <p className="leading-relaxed empty:min-h-[1em]">{highlighted}</p>;
+            const arr = Array.isArray(children) ? children : [children];
+            const isEmpty = arr.every((c) => c === null || c === undefined ||
+              (typeof c === 'string' && c.trim() === ''));
+            return <p className="leading-relaxed" style={isEmpty ? { minHeight: '1em' } : undefined}>{highlighted}</p>;
           },
           ul({ children }) {
             return <ul className="ml-4 list-disc">{children}</ul>;

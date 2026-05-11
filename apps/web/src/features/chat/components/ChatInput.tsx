@@ -673,39 +673,45 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
     return () => controller.abort();
   }, [query, classId]);
 
-  useImperativeHandle(ref, () => ({
-    selectNext: () => setSelectedIndex((i) => (users.length === 0 ? 0 : Math.min(i + 1, users.length - 1))),
-    selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
-    getSelected: () => users[selectedIndex] ?? null,
-  }), [users, selectedIndex]);
+  // @all 가상 항목 — query가 'all'의 prefix일 때 상단에 노출. 선택 시 id='all', name='all'.
+  const showAll = 'all'.startsWith(query.toLowerCase());
+  const items: { id: string; name: string; role: string; emailPrefix?: string; isAll?: boolean }[] = showAll
+    ? [{ id: 'all', name: 'all', role: '채널 전원', isAll: true }, ...users]
+    : users;
 
-  if (users.length === 0) return null;
+  useImperativeHandle(ref, () => ({
+    selectNext: () => setSelectedIndex((i) => (items.length === 0 ? 0 : Math.min(i + 1, items.length - 1))),
+    selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
+    getSelected: () => items[selectedIndex] ?? null,
+  }), [items, selectedIndex]);
+
+  if (items.length === 0) return null;
 
   return (
     <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
-      {users.map((user, i) => (
+      {items.map((item, i) => (
         <button
-          key={user.id}
+          key={item.id}
           type="button"
           onMouseEnter={() => setSelectedIndex(i)}
-          onClick={() => onSelect(user)}
+          onClick={() => onSelect(item)}
           className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${
             i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
           }`}
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700 text-[10px] font-bold text-white">
-            {user.name.charAt(0)}
+          <div className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white ${item.isAll ? 'bg-rose-700' : 'bg-orange-700'}`}>
+            {item.isAll ? '@' : item.name.charAt(0)}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1 truncate text-sm">
-              <span className="truncate">{user.name}</span>
-              {user.emailPrefix && (
-                <span className="truncate font-mono text-[10px] text-zinc-500" title={`${user.emailPrefix}@…`}>
-                  {user.emailPrefix}
+              <span className="truncate">{item.isAll ? '@all' : item.name}</span>
+              {item.emailPrefix && (
+                <span className="truncate font-mono text-[10px] text-zinc-500" title={`${item.emailPrefix}@…`}>
+                  {item.emailPrefix}
                 </span>
               )}
             </div>
-            <div className="text-[10px] text-zinc-500">{user.role}</div>
+            <div className="text-[10px] text-zinc-500">{item.role}</div>
           </div>
         </button>
       ))}

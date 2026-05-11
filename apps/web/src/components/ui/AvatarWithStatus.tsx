@@ -16,7 +16,7 @@ interface AvatarWithStatusProps {
   name: string;
   avatarUrl?: string | null;
   status?: string; // online, idle, dnd, invisible, offline
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   showStatus?: boolean;
 }
 
@@ -27,7 +27,13 @@ interface AvatarWithStatusProps {
 export function AvatarWithStatus({ userId, name, avatarUrl, status, size = 'sm', showStatus = true }: AvatarWithStatusProps) {
   const s = status?.toLowerCase() ?? 'offline';
   const dotColor = STATUS_COLORS[s] ?? STATUS_COLORS['offline'];
-  const dotSize = size === 'lg' ? 'h-4 w-4 border-[3px]' : size === 'md' ? 'h-3 w-3 border-2' : 'h-2.5 w-2.5 border-2';
+  const dotSize = size === 'lg'
+    ? 'h-4 w-4 border-[3px]'
+    : size === 'md'
+      ? 'h-3 w-3 border-2'
+      : size === 'xs'
+        ? 'h-1.5 w-1.5 border'
+        : 'h-2.5 w-2.5 border-2';
 
   return (
     <div className="relative flex-shrink-0">

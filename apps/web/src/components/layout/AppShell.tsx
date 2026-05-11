@@ -107,6 +107,8 @@ export function AppShell() {
           () => { window.focus(); routerRef.current.push(url); },
         );
       });
+      // 사이드바 DM 목록 즉시 갱신 — lastMessageAt 반영해 unread 우선 정렬이 즉시 동작
+      window.dispatchEvent(new Event('dm-list-refresh'));
     }
     socket.on('chat:message:received', handleNotification);
     return () => { socket.off('chat:message:received', handleNotification); };

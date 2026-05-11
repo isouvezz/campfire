@@ -456,7 +456,7 @@ export const Sidebar = memo(function Sidebar({
                       )}
                       <button
                         onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
-                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 pr-7 text-[13px] text-left transition-all duration-150 ${
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 pr-7 text-[13px] text-left transition-all duration-150 ${
                           selectedChannelId === dm.channelId
                             ? 'bg-[#3a3c42] text-white'
                             : hasDmUnread
@@ -464,7 +464,7 @@ export const Sidebar = memo(function Sidebar({
                               : 'text-zinc-400 hover:bg-[#35373c] hover:text-zinc-200'
                         }`}
                       >
-                        <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="sm" />
+                        <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="xs" />
                         <span className="flex-1 truncate">{dm.otherUser.name}</span>
                         {hasDmUnread && (
                           <span className="min-w-[18px] rounded-full bg-[#f04747] px-1.5 text-center text-[10px] font-bold text-white">
