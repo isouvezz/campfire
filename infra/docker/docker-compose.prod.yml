@@ -286,7 +286,9 @@ services:
     restart: unless-stopped
     logging: *default-logging
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-campfire2026}
+      # GRAFANA_PASSWORD는 .env에서 반드시 주입 (default 제거 — campfire2026 같은 약한 값 차단).
+      # 누락 시 docker compose 시작 실패. .env는 deploy.sh가 random 32자로 자동 생성.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?GRAFANA_PASSWORD must be set in .env}
       GF_SERVER_ROOT_URL: ${APP_URL}/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_AUTH_ANONYMOUS_ENABLED: "true"
