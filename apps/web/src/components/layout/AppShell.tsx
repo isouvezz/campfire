@@ -525,6 +525,7 @@ export function AppShell() {
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             {selectedClassId && !selectedChannel ? (
               <ClassEmptyPlaceholder
+                classId={selectedClassId}
                 className={classes.find((c) => c.classId === selectedClassId)?.className}
                 classDescription={classes.find((c) => c.classId === selectedClassId)?.description}
                 channelCount={channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE').length}

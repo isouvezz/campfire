@@ -1,40 +1,101 @@
 'use client';
 
-import { Hash, Users, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Hash, Plus } from 'lucide-react';
+import { generateHTML } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
+import { isContentNonEmpty } from '@/lib/tiptap-validation';
 
 interface Props {
+  classId: string;
   className?: string;
   classDescription?: string | null;
   channelCount: number;
-  memberCount?: number;
   canManage: boolean;
   onCreateChannel?: () => void;
 }
 
-export function ClassEmptyPlaceholder({ className, classDescription, channelCount, memberCount, canManage, onCreateChannel }: Props) {
+interface PopupApiResponse {
+  data: {
+    popup: { enabled: boolean; contentJson: unknown } | null;
+  };
+}
+
+export function ClassEmptyPlaceholder({ classId, className, classDescription, channelCount, canManage, onCreateChannel }: Props) {
+  const [popupJson, setPopupJson] = useState<unknown>(null);
+  const [popupEnabled, setPopupEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetch(`/api/v1/classes/${classId}/daily-popup`)
+      .then((r) => (r.ok ? (r.json() as Promise<PopupApiResponse>) : null))
+      .then((j) => {
+        if (cancelled) return;
+        const popup = j?.data?.popup ?? null;
+        setPopupJson(popup?.contentJson ?? null);
+        setPopupEnabled(popup?.enabled ?? false);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classId]);
+
+  const popupHTML = useMemo(() => {
+    if (!popupJson) return '';
+    if (!isContentNonEmpty(popupJson)) return '';
+    try {
+      return generateHTML(popupJson as never, [StarterKit, Image]);
+    } catch {
+      return '';
+    }
+  }, [popupJson]);
+
+  const showPopup = popupEnabled && popupHTML.length > 0;
+
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-[#313338] p-8 text-center">
-      <div className="mb-4 rounded-full bg-zinc-800 p-4">
-        <Hash size={32} className="text-zinc-500" />
+    <div className="flex h-full flex-col items-center overflow-y-auto bg-[#313338] px-6 py-12">
+      <div className="w-full max-w-2xl">
+        <header className="text-center">
+          <h2 className="text-2xl font-semibold text-white">{className ?? '클래스'}</h2>
+          {classDescription && <p className="mt-2 text-sm text-zinc-400">{classDescription}</p>}
+        </header>
+
+        {!loading && showPopup && (
+          <article
+            className="daily-popup-viewer mt-8 rounded-xl border border-[#202225] bg-[#2c2e35] p-6 text-left text-sm leading-relaxed text-zinc-100"
+            dangerouslySetInnerHTML={{ __html: popupHTML }}
+          />
+        )}
+
+        {!loading && !showPopup && channelCount > 0 && (
+          <p className="mt-8 text-center text-xs text-zinc-600">데일리 팝업이 아직 설정되지 않았습니다.</p>
+        )}
+
+        {!loading && channelCount === 0 && (
+          <div className="mt-8 flex flex-col items-center gap-3 rounded-xl border border-[#202225] bg-[#2c2e35] p-6">
+            <div className="rounded-full bg-zinc-800 p-3">
+              <Hash size={24} className="text-zinc-500" />
+            </div>
+            <p className="text-sm text-zinc-400">아직 채널이 없습니다.</p>
+            {canManage && (
+              <button
+                type="button"
+                onClick={onCreateChannel}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500"
+              >
+                <Plus size={14} /> 채널 만들기
+              </button>
+            )}
+          </div>
+        )}
       </div>
-      <h2 className="text-xl font-semibold text-white">{className ?? '클래스'}</h2>
-      {classDescription && <p className="mt-2 text-sm text-zinc-400">{classDescription}</p>}
-      <div className="mt-6 flex gap-6 text-xs text-zinc-500">
-        <span><Hash size={12} className="mr-1 inline" />{channelCount} 채널</span>
-        {memberCount !== undefined && <span><Users size={12} className="mr-1 inline" />{memberCount} 멤버</span>}
-      </div>
-      <p className="mt-6 text-sm text-zinc-400">
-        {channelCount === 0 ? '아직 채널이 없습니다.' : '왼쪽에서 채널을 선택하세요.'}
-      </p>
-      {canManage && channelCount === 0 && (
-        <button
-          type="button"
-          onClick={onCreateChannel}
-          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus size={16} /> 채널 만들기
-        </button>
-      )}
     </div>
   );
 }

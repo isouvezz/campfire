@@ -166,6 +166,45 @@
   overflow-x: auto;
 }
 
+/* ── 데일리 팝업 viewer (생성된 html 렌더) ── */
+.daily-popup-viewer p { margin: 6px 0; }
+.daily-popup-viewer h1 { font-size: 22px; font-weight: 700; margin: 14px 0 6px; line-height: 1.3; }
+.daily-popup-viewer h2 { font-size: 18px; font-weight: 700; margin: 12px 0 4px; line-height: 1.3; }
+.daily-popup-viewer h3 { font-size: 16px; font-weight: 600; margin: 10px 0 3px; line-height: 1.3; }
+.daily-popup-viewer img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 8px 0;
+  display: block;
+}
+.daily-popup-viewer ul,
+.daily-popup-viewer ol { margin: 6px 0; padding-left: 22px; }
+.daily-popup-viewer ul { list-style: disc; }
+.daily-popup-viewer ol { list-style: decimal; }
+.daily-popup-viewer li { margin: 2px 0; }
+.daily-popup-viewer li > p { margin: 0; }
+.daily-popup-viewer strong { font-weight: 700; color: white; }
+.daily-popup-viewer em { font-style: italic; }
+.daily-popup-viewer s { text-decoration: line-through; color: rgb(113 113 122); }
+.daily-popup-viewer blockquote {
+  border-left: 3px solid rgb(96 165 250);
+  padding: 4px 12px;
+  margin: 8px 0;
+  color: rgb(212 212 216);
+  background-color: rgba(63, 63, 70, 0.3);
+  border-radius: 0 4px 4px 0;
+}
+.daily-popup-viewer pre {
+  background-color: rgb(30 31 34);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  font-size: 13px;
+  overflow-x: auto;
+}
+.daily-popup-viewer a { color: rgb(96 165 250); text-decoration: underline; }
+
 /* 조감(7×7) 모드 타일 — LiveKit이 자체적으로 그리는 이름·메타 라벨 축소 */
 .lk-tile-compact .lk-participant-name,
 .lk-tile-compact .lk-participant-metadata,
