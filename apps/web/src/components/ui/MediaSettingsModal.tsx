@@ -572,6 +572,16 @@ function MicrophoneTab({
         onChange={toggleNoiseSuppression}
       />
 
+      <ToggleRow
+        label="자동 마이크 게인"
+        description="신호가 약한 마이크를 자동 증폭. 노트북 내장 마이크에서는 화이트 노이즈도 같이 증폭되어 default OFF — 음량이 너무 작을 때만 켜기"
+        checked={settings.autoGainControl}
+        onChange={(enabled) => {
+          onChange({ autoGainControl: enabled });
+          toast('변경된 자동 게인 설정은 다음 회의실 입장부터 적용됩니다', 'info');
+        }}
+      />
+
       <div>
         <div className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-400">입력 레벨</div>
         <div className="flex h-3 gap-0.5 rounded-md bg-zinc-900 p-1">

@@ -38,6 +38,9 @@ export interface MediaSettings {
   backgroundEffect: BackgroundEffect;
   customBackgrounds: string[];
   noiseSuppression: boolean;
+  /** WebRTC 자동 게인 제어. 노트북 내장 마이크에서 약한 신호 증폭 시 화이트 노이즈도 같이 증폭 → default OFF.
+   *  desktop 사용자가 음량 부족하면 토글로 켤 수 있음. */
+  autoGainControl: boolean;
   videoLayout: VideoLayout;
   /** 화상 PiP 좌상단 좌표(px) — 사용자가 드래그로 마지막에 둔 위치. 없으면 우측 하단 default */
   pipPosition?: PipPosition;
@@ -47,6 +50,7 @@ const DEFAULT_SETTINGS: MediaSettings = {
   backgroundEffect: { mode: 'none' },
   customBackgrounds: [],
   noiseSuppression: true,
+  autoGainControl: false,
   videoLayout: 'grid',
 };
 

@@ -1227,12 +1227,17 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
         if (message) setPermissionError(message);
       }}
       options={{
-        // 브라우저 내장 노이즈 억제·에코 캔슬·자동 게인은 항상 적용 (Krisp는 별도 토글)
-        audioCaptureDefaults: { autoGainControl: true, echoCancellation: true, noiseSuppression: true },
+        // echoCancellation·noiseSuppression은 항상 ON. AGC는 노트북 마이크 화이트 노이즈 증폭 원인이라
+        // 사용자 설정 default OFF — 음량 부족 시 MediaSettings에서 켜기.
+        audioCaptureDefaults: {
+          autoGainControl: getMediaSettings().autoGainControl,
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
       }}
       data-lk-theme="default"
-      audio={true}
-      video={true}
+      audio={false}
+      video={false}
       className={mode === 'full' ? 'relative flex h-full flex-col' : ''}
     >
       {mode === 'full' && (

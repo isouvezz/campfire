@@ -232,10 +232,15 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       connect={true}
       onDisconnected={onLeave}
       options={{
-        audioCaptureDefaults: { autoGainControl: true, echoCancellation: true, noiseSuppression: true },
+        // AGC는 노트북 화이트 노이즈 원인이라 사용자 설정 default OFF (MediaSettings에서 켤 수 있음).
+        audioCaptureDefaults: {
+          autoGainControl: getMediaSettings().autoGainControl,
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
       }}
       data-lk-theme="default"
-      audio={true}
+      audio={false}
       video={false}
       className="flex h-full flex-col"
     >
