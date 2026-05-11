@@ -168,6 +168,25 @@ export function AppShell() {
     document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${base}` : base;
   }, [unreadCounts, branding.text]);
 
+  // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
+  // canAccessContent=false인 경우 plate가 처리하므로 skip.
+  useEffect(() => {
+    if (!selectedChannel || !selectedChannel.isPrivate) return;
+    if (selectedChannel.canAccessContent === false) return;
+    let cancelled = false;
+    async function probe() {
+      if (!selectedChannel) return;
+      const res = await fetch(`/api/v1/channels/${selectedChannel.id}/messages?limit=1`);
+      if (cancelled) return;
+      if (res.status === 403) {
+        toast('접근 권한이 없는 채널입니다', 'error');
+        router.replace('/');
+      }
+    }
+    void probe();
+    return () => { cancelled = true; };
+  }, [selectedChannel, router, toast]);
+
   // campfire:channels:refetch — favorites reorder 이후 채널 목록 갱신
   useEffect(() => {
     const handler = () => {
@@ -548,6 +567,7 @@ export function AppShell() {
                 classId={selectedClassId}
                 classRole={currentClassRole}
                 isPrivateChannel={selectedChannel?.isPrivate ?? false}
+                canAccessContent={selectedChannel?.canAccessContent ?? true}
                 socket={socket}
                 getUserStatus={getUserStatus}
                 isFavorited={selectedChannel?.isFavorited ?? false}

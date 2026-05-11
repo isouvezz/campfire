@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
@@ -21,6 +22,7 @@ import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 import { NotificationInbox } from './NotificationInbox';
+import { ChannelLockedPlate } from './ChannelLockedPlate';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 
 interface ChatPanelProps {
@@ -31,6 +33,7 @@ interface ChatPanelProps {
   classId: string | null;
   classRole?: string;
   isPrivateChannel?: boolean;
+  canAccessContent?: boolean;
   socket: Socket | null;
   getUserStatus?: (userId: string) => string;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
@@ -45,7 +48,8 @@ interface ChatPanelProps {
   onToggleFavorite?: () => void;
 }
 
-export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead, isFavorited = false, onToggleFavorite }: ChatPanelProps) {
+export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, canAccessContent = true, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead, isFavorited = false, onToggleFavorite }: ChatPanelProps) {
+  const router = useRouter();
   const { data: session } = useSession();
   // 메시지에 표시할 역할은 클래스 단위(classRole) — 강사 태그/노란 이름은 enrollment.role 기준
   // session.user.name 채움은 PR #55(jwt/session callback)와 PR #59(jwt 백워드 호환)에서 보장됨.
@@ -151,6 +155,60 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
     setGroupPopup({ slug, position: { x: e.clientX, y: e.clientY } });
     setProfilePopup(null);
   }, [classId]);
+
+  // 비밀 채널 + canAccessContent=false 시 잠금 plate 표시
+  const isContentBlocked = isPrivateChannel === true && canAccessContent === false;
+  const canManage = session?.user?.role === 'ADMIN' || isManagementRole(classRole);
+
+  if (isContentBlocked) {
+    return (
+      <div className="flex h-full">
+        <div className="flex flex-1 flex-col min-w-0">
+          {/* 채널 헤더 — plate 모드에서도 헤더 유지 */}
+          <div className="hidden md:flex items-center justify-between border-b border-[#202225] px-4 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span>{channelName ? `# ${channelName}` : '채널을 선택하세요'}</span>
+              </div>
+            </div>
+            {channelId && isPrivateChannel && (
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setIsMemberModalOpen(true)}
+                  className="rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+                  aria-label="멤버 관리"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </button>
+              </div>
+            )}
+          </div>
+          <ChannelLockedPlate
+            canManage={canManage}
+            onOpenSettings={() => setIsMemberModalOpen(true)}
+            onDelete={async () => {
+              if (!confirm('정말 삭제하시겠습니까?')) return;
+              const res = await fetch(`/api/v1/channels/${channelId}`, { method: 'DELETE' });
+              if (res.ok) {
+                window.dispatchEvent(new Event('campfire:channels:refetch'));
+                router.push('/');
+              }
+            }}
+          />
+        </div>
+        {channelId && classId && isPrivateChannel && (
+          <ChannelMembersModal
+            isOpen={isMemberModalOpen}
+            channelId={channelId}
+            classId={classId}
+            canEdit={canManage}
+            onClose={() => setIsMemberModalOpen(false)}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full">
