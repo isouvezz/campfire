@@ -24,6 +24,8 @@ interface UseThreadReplyNotificationsResult {
   notifications: ThreadReplyNotification[];
   unreadCount: number;
   unreadByChannel: Map<string, number>;
+  /** 첫 fetch 완료 여부. false면 호출처가 badge 미렌더로 0→N flash 차단. */
+  loaded: boolean;
   navigateToReply: (n: ThreadReplyNotification) => Promise<void>;
   markRead: (notificationId: string) => Promise<void>;
   markChannelRead: (channelId: string) => Promise<void>;
@@ -36,13 +38,14 @@ export function useThreadReplyNotifications(
   currentUserId: string | undefined,
 ): UseThreadReplyNotificationsResult {
   const [notifications, setNotifications] = useState<ThreadReplyNotification[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
   const fetchedRef = useRef(false);
 
   const fetchNotifications = useCallback(async () => {
     const res = await fetch('/api/v1/notifications?limit=50');
-    if (!res.ok) return;
+    if (!res.ok) { setLoaded(true); return; }
     const json = await res.json() as {
       data: Array<{
         id: string;
@@ -78,6 +81,7 @@ export function useThreadReplyNotifications(
           isRead: n.isRead,
         })),
     );
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -156,6 +160,7 @@ export function useThreadReplyNotifications(
     notifications,
     unreadCount,
     unreadByChannel,
+    loaded,
     navigateToReply,
     markRead,
     markChannelRead,

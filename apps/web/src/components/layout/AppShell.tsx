@@ -52,15 +52,18 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
-  const { unreadCounts, markAsRead } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
+  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { isOnline, getUserStatus } = usePresence(socket, session?.user?.id);
   const {
     notifications: threadNotifications,
     unreadByChannel: threadUnreadByChannel,
+    loaded: threadNotifLoaded,
     markRead: markThreadRead,
     markChannelRead: markThreadChannelRead,
     markAllRead: markAllThreadRead,
   } = useThreadReplyNotifications(socket, session?.user?.id);
+  // 두 fetch가 모두 완료되어야 badge 렌더 — 0→N flash 방지.
+  const notificationsLoaded = unreadLoaded && threadNotifLoaded;
   const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -171,12 +174,14 @@ export function AppShell() {
   }, []);
 
   // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반). branding loaded 전엔 default Campfire.
+  // unreadLoaded 전엔 base만 — 0→N flash로 title이 깜빡이는 것 방지.
   useEffect(() => {
+    const base = branding.text || 'Campfire';
+    if (!unreadLoaded) { document.title = base; return; }
     let total = 0;
     for (const count of unreadCounts.values()) total += count;
-    const base = branding.text || 'Campfire';
     document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${base}` : base;
-  }, [unreadCounts, branding.text]);
+  }, [unreadCounts, branding.text, unreadLoaded]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
@@ -486,6 +491,7 @@ export function AppShell() {
         selectedChannelId={selectedChannel?.id ?? null}
         unreadCounts={unreadCounts}
         threadReplyUnreadByChannel={threadUnreadByChannel}
+        notificationsLoaded={notificationsLoaded}
         isLoading={isLoadingData}
         onClassSelect={handleClassSelect}
         onChannelSelect={(ch) => { void markThreadChannelRead(ch.id); handleChannelSelect(ch); }}

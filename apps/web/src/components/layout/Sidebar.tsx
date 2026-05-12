@@ -22,6 +22,9 @@ import { useClassBranding } from '@/hooks/useClassBranding';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 
+// notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
+const EMPTY_UNREAD_MAP = new Map<string, number>();
+
 interface DmConversation {
   channelId: string;
   otherUser: { id: string; name: string; avatarUrl?: string | null };
@@ -36,6 +39,8 @@ interface SidebarProps {
   selectedChannelId: string | null;
   unreadCounts: Map<string, number>;
   threadReplyUnreadByChannel?: Map<string, number>;
+  /** unread + thread notification fetch 완료 여부. false면 badge 미렌더로 0→N flash 차단. */
+  notificationsLoaded?: boolean;
   userRole?: string;
   onClassSelect: (classId: string) => void;
   onChannelSelect: (channel: ChannelDto) => void;
@@ -71,6 +76,7 @@ export const Sidebar = memo(function Sidebar({
   selectedChannelId,
   unreadCounts,
   threadReplyUnreadByChannel,
+  notificationsLoaded,
   userRole,
   onClassSelect,
   onChannelSelect,
@@ -92,13 +98,18 @@ export const Sidebar = memo(function Sidebar({
   onClose,
 }: SidebarProps) {
   const [dmList, setDmList] = useState<DmConversation[]>([]);
+  // notificationsLoaded 전엔 empty Map 취급 — badge 미렌더로 0→N flash 차단.
+  // notificationsLoaded는 default true (다른 callsite의 위치적 회귀 없게).
+  const ready = notificationsLoaded !== false;
+  const effectiveUnread = ready ? unreadCounts : EMPTY_UNREAD_MAP;
+  const effectiveThreadUnread = ready ? threadReplyUnreadByChannel : undefined;
   // unread 우선 정렬 — unread 있는 DM이 최상단, 그 안에서 lastMessageAt desc
   const sortedDmList = useMemo(() => [...dmList].sort((a, b) => {
-    const aUnread = (unreadCounts.get(a.channelId) ?? 0) > 0 ? 1 : 0;
-    const bUnread = (unreadCounts.get(b.channelId) ?? 0) > 0 ? 1 : 0;
+    const aUnread = (effectiveUnread.get(a.channelId) ?? 0) > 0 ? 1 : 0;
+    const bUnread = (effectiveUnread.get(b.channelId) ?? 0) > 0 ? 1 : 0;
     if (aUnread !== bUnread) return bUnread - aUnread;
     return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
-  }), [dmList, unreadCounts]);
+  }), [dmList, effectiveUnread]);
 
   // DM hide (사이드바에서 숨기기) — A 정책 — 본인만 hide
   // spec: docs/superpowers/specs/2026-05-08-dm-leave-design.md
@@ -293,8 +304,8 @@ export const Sidebar = memo(function Sidebar({
                 <SortableChannelItem
                   ch={ch}
                   isActive={selectedChannelId === ch.id}
-                  unread={unreadCounts.get(ch.id) ?? 0}
-                  threadReplyUnread={threadReplyUnreadByChannel?.get(ch.id) ?? 0}
+                  unread={effectiveUnread.get(ch.id) ?? 0}
+                  threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
                   canManage={canCreateChannel}
                   isDraggable={true}
                   onSelect={() => onChannelSelect(ch)}
@@ -360,8 +371,8 @@ export const Sidebar = memo(function Sidebar({
                         key={ch.id}
                         ch={ch}
                         isActive={selectedChannelId === ch.id}
-                        unread={unreadCounts.get(ch.id) ?? 0}
-                        threadReplyUnread={threadReplyUnreadByChannel?.get(ch.id) ?? 0}
+                        unread={effectiveUnread.get(ch.id) ?? 0}
+                        threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
                         canManage={canCreateChannel}
                         isDraggable={canCreateChannel}
                         onSelect={() => onChannelSelect(ch)}
@@ -478,7 +489,7 @@ export const Sidebar = memo(function Sidebar({
               {!dmCollapsed && (
                 <ul className="mt-1 space-y-1.5">
                   {sortedDmList.map((dm) => {
-                    const dmUnread = unreadCounts.get(dm.channelId) ?? 0;
+                    const dmUnread = effectiveUnread.get(dm.channelId) ?? 0;
                     const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
                     return (
                     <li key={dm.channelId} className="group/dm relative">

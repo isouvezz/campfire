@@ -10,22 +10,26 @@ interface UnreadCount {
 
 export function useUnreadCounts(classId: string | null, activeChannelId: string | null, socket: Socket | null) {
   const [counts, setCounts] = useState<Map<string, number>>(new Map());
+  // 첫 fetch 완료 여부. false면 호출처가 badge 미렌더로 0→N flash 차단.
+  const [loaded, setLoaded] = useState(false);
   const lastReadRef = useRef<Map<string, string>>(new Map());
 
   // 안읽은 수 조회
   const fetchUnread = useCallback(async () => {
-    if (!classId) return;
+    if (!classId) { setLoaded(true); return; }
     const res = await fetch(`/api/v1/classes/${classId}/unread`);
-    if (!res.ok) return;
+    if (!res.ok) { setLoaded(true); return; }
     const json = await res.json() as { data: UnreadCount[] };
     const map = new Map<string, number>();
     for (const item of json.data) {
       map.set(item.channelId, item.unreadCount);
     }
     setCounts(map);
+    setLoaded(true);
   }, [classId]);
 
   useEffect(() => {
+    setLoaded(false);
     fetchUnread();
   }, [fetchUnread]);
 
@@ -64,5 +68,5 @@ export function useUnreadCounts(classId: string | null, activeChannelId: string 
     }).catch(() => { /* read mark fail - non-critical */ });
   }, []);
 
-  return { unreadCounts: counts, markAsRead };
+  return { unreadCounts: counts, markAsRead, loaded };
 }
