@@ -1,0 +1,231 @@
+import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+import { isManagementRole } from '@campfire/shared';
+
+type Ctx = { params: Promise<{ classId: string }> };
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const MAX_RANGE_DAYS = 370;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+const ROLE_PRIORITY: Record<string, number> = {
+  INSTRUCTOR: 0, ASSISTANT: 1, MANAGER: 2, MENTOR: 3, STUDENT: 4,
+};
+
+/** YYYY-MM-DD (KST) → UTC Date (KST 00:00 시점). */
+function kstDateToUtc(dateStr: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const utc = Date.UTC(y, m - 1, d);
+  return new Date(utc - KST_OFFSET_MS);
+}
+
+function toKstDateString(d: Date): string {
+  const kst = new Date(d.getTime() + KST_OFFSET_MS);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(kst.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { classId } = await params;
+  const isAdmin = session.user.role === 'ADMIN';
+
+  if (!isAdmin) {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId } },
+    });
+    if (!enrollment || !isManagementRole(enrollment.role)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'management+ 권한 필요' } }, { status: 403 });
+    }
+  }
+
+  const url = new URL(req.url);
+  const startParam = url.searchParams.get('start');
+  const endParam = url.searchParams.get('end');
+
+  const nowUtc = new Date();
+  const defaultEnd = new Date(nowUtc.getTime() + ONE_DAY_MS);
+  const defaultStart = new Date(defaultEnd.getTime() - 7 * ONE_DAY_MS);
+
+  const startUtc = startParam ? kstDateToUtc(startParam) : defaultStart;
+  const endUtc = endParam ? kstDateToUtc(endParam) : defaultEnd;
+
+  if (!startUtc || !endUtc) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'start/end는 YYYY-MM-DD 형식' } }, { status: 400 });
+  }
+  if (startUtc.getTime() >= endUtc.getTime()) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'start는 end보다 이전이어야 함' } }, { status: 400 });
+  }
+  const totalDays = Math.round((endUtc.getTime() - startUtc.getTime()) / ONE_DAY_MS);
+  if (totalDays > MAX_RANGE_DAYS) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: `최대 ${MAX_RANGE_DAYS}일까지 조회 가능` } }, { status: 400 });
+  }
+  if (endUtc.getTime() > nowUtc.getTime() + 2 * ONE_DAY_MS) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'end는 미래일 수 없음' } }, { status: 400 });
+  }
+
+  const enrollments = await prisma.enrollment.findMany({
+    where: { classId },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+  });
+
+  const memberMap = new Map<string, { name: string; avatarUrl: string | null; role: typeof enrollments[number]['role'] }>();
+  for (const e of enrollments) {
+    memberMap.set(e.user.id, { name: e.user.name, avatarUrl: e.user.avatarUrl, role: e.role });
+  }
+  const userIds = enrollments.map((e) => e.user.id);
+
+  if (userIds.length === 0) {
+    return NextResponse.json({
+      data: {
+        range: { start: toKstDateString(startUtc), end: toKstDateString(endUtc), totalDays },
+        members: [],
+      },
+    });
+  }
+
+  const videoTarget = `class-${classId}`;
+
+  const [activityRows, messageRows, videoRows, channelRows, attendanceRows, channelNames] = await Promise.all([
+    prisma.$queryRaw<Array<{ user_id: string; active_ms: bigint }>>(Prisma.sql`
+      SELECT user_id, SUM(
+        CASE WHEN ended_at IS NULL
+          THEN (EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000)::bigint
+          ELSE duration_ms::bigint
+        END
+      )::bigint AS active_ms
+      FROM activity_sessions
+      WHERE class_id = ${classId}
+        AND started_at >= ${startUtc}
+        AND started_at < ${endUtc}
+        AND user_id = ANY(${userIds}::text[])
+      GROUP BY user_id
+    `),
+
+    prisma.$queryRaw<Array<{ user_id: string; message_count: bigint }>>(Prisma.sql`
+      SELECT m.user_id, COUNT(*)::bigint AS message_count
+      FROM messages m
+      JOIN channels c ON c.id = m.channel_id
+      WHERE c.class_id = ${classId}
+        AND m.user_id = ANY(${userIds}::text[])
+        AND m.created_at >= ${startUtc}
+        AND m.created_at < ${endUtc}
+        AND m.deleted_at IS NULL
+      GROUP BY m.user_id
+    `),
+
+    prisma.$queryRaw<Array<{ user_id: string; video_ms: bigint }>>(Prisma.sql`
+      WITH events AS (
+        SELECT user_id, action, created_at,
+               LAG(action) OVER (PARTITION BY user_id ORDER BY created_at) AS prev_action,
+               LAG(created_at) OVER (PARTITION BY user_id ORDER BY created_at) AS prev_at
+        FROM audit_logs
+        WHERE target = ${videoTarget}
+          AND action IN ('VIDEO_JOIN', 'VIDEO_LEAVE')
+          AND user_id IS NOT NULL
+          AND user_id = ANY(${userIds}::text[])
+          AND created_at >= ${startUtc}
+          AND created_at < ${endUtc}
+      )
+      SELECT user_id, SUM((EXTRACT(EPOCH FROM (created_at - prev_at)) * 1000)::bigint)::bigint AS video_ms
+      FROM events
+      WHERE action = 'VIDEO_LEAVE' AND prev_action = 'VIDEO_JOIN'
+      GROUP BY user_id
+    `),
+
+    prisma.$queryRaw<Array<{ user_id: string; channel_id: string; dwell_ms: bigint }>>(Prisma.sql`
+      WITH per_user_channel AS (
+        SELECT user_id, channel_id, SUM(duration_ms)::bigint AS dwell_ms
+        FROM channel_dwell_sessions
+        WHERE class_id = ${classId}
+          AND user_id = ANY(${userIds}::text[])
+          AND started_at >= ${startUtc}
+          AND started_at < ${endUtc}
+          AND ended_at IS NOT NULL
+        GROUP BY user_id, channel_id
+      ),
+      ranked AS (
+        SELECT user_id, channel_id, dwell_ms,
+               ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY dwell_ms DESC) AS rn
+        FROM per_user_channel
+      )
+      SELECT user_id, channel_id, dwell_ms
+      FROM ranked
+      WHERE rn <= 3
+    `),
+
+    prisma.$queryRaw<Array<{ user_id: string; attended_days: bigint }>>(Prisma.sql`
+      SELECT user_id, COUNT(DISTINCT DATE(joined_at AT TIME ZONE 'Asia/Seoul'))::bigint AS attended_days
+      FROM attendance
+      WHERE class_id = ${classId}
+        AND user_id = ANY(${userIds}::text[])
+        AND joined_at >= ${startUtc}
+        AND joined_at < ${endUtc}
+      GROUP BY user_id
+    `),
+
+    prisma.channel.findMany({
+      where: { classId },
+      select: { id: true, name: true },
+    }),
+  ]);
+
+  const activityMap = new Map(activityRows.map((r) => [r.user_id, Number(r.active_ms)]));
+  const messageMap = new Map(messageRows.map((r) => [r.user_id, Number(r.message_count)]));
+  const videoMap = new Map(videoRows.map((r) => [r.user_id, Number(r.video_ms)]));
+  const attendanceMap = new Map(attendanceRows.map((r) => [r.user_id, Number(r.attended_days)]));
+  const channelNameMap = new Map(channelNames.map((c) => [c.id, c.name]));
+
+  const topChannelMap = new Map<string, { channelId: string; channelName: string; dwellMs: number }[]>();
+  for (const r of channelRows) {
+    const list = topChannelMap.get(r.user_id) ?? [];
+    list.push({
+      channelId: r.channel_id,
+      channelName: channelNameMap.get(r.channel_id) ?? '(삭제됨)',
+      dwellMs: Number(r.dwell_ms),
+    });
+    topChannelMap.set(r.user_id, list);
+  }
+
+  const members = userIds.map((uid) => {
+    const m = memberMap.get(uid)!;
+    return {
+      userId: uid,
+      name: m.name,
+      avatarUrl: m.avatarUrl,
+      role: m.role,
+      activityMs: activityMap.get(uid) ?? 0,
+      messageCount: messageMap.get(uid) ?? 0,
+      videoMs: videoMap.get(uid) ?? 0,
+      topChannels: topChannelMap.get(uid) ?? [],
+      attendedDays: attendanceMap.get(uid) ?? 0,
+    };
+  });
+
+  members.sort((a, b) => {
+    const pa = ROLE_PRIORITY[a.role] ?? 99;
+    const pb = ROLE_PRIORITY[b.role] ?? 99;
+    if (pa !== pb) return pa - pb;
+    return a.name.localeCompare(b.name, 'ko');
+  });
+
+  return NextResponse.json({
+    data: {
+      range: { start: toKstDateString(startUtc), end: toKstDateString(endUtc), totalDays },
+      members,
+    },
+  });
+});

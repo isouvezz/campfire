@@ -164,3 +164,40 @@ export interface ChannelDwellDto {
 export interface MemberChannelDwellResponseDto {
   data: { channels: ChannelDwellDto[] };
 }
+
+// ── Activity report (Phase 3) ────────────────────────────
+// spec: 2026-05-12-activity-report-phase3-design.md
+
+export interface ActivityReportTopChannel {
+  channelId: string;
+  channelName: string;
+  dwellMs: number;
+}
+
+export interface ActivityReportMemberDto {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  role: 'INSTRUCTOR' | 'ASSISTANT' | 'MANAGER' | 'MENTOR' | 'STUDENT';
+  /** 기간 내 누적 활동 시간 (ms). open 세션은 NOW까지로 보간. */
+  activityMs: number;
+  /** 기간 내 작성 메시지 수 (soft-deleted 제외). */
+  messageCount: number;
+  /** 기간 내 비디오 세션 시간 (ms). VIDEO_JOIN ↔ VIDEO_LEAVE 페어 SUM. */
+  videoMs: number;
+  /** 기간 내 dwell 시간 내림차순 top 3 채널. dwellMs는 닫힌 세션만 집계. */
+  topChannels: ActivityReportTopChannel[];
+  /** 기간 내 출석한 일 수 (DISTINCT date of attendance.joined_at, KST). */
+  attendedDays: number;
+}
+
+export interface ActivityReportResponseDto {
+  data: {
+    range: {
+      start: string;        // YYYY-MM-DD, KST 기준 시작일 (inclusive)
+      end: string;          // YYYY-MM-DD, KST 기준 종료일 (exclusive)
+      totalDays: number;    // end - start
+    };
+    members: ActivityReportMemberDto[];
+  };
+}

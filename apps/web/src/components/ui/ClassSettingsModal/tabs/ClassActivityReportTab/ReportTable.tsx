@@ -1,0 +1,157 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import type { ActivityReportMemberDto } from '@campfire/shared';
+import { Avatar } from '@/components/ui/Avatar';
+import { formatMinutes, computeAttendanceRate } from './_lib';
+
+type SortKey = 'role' | 'activity' | 'message' | 'video' | 'attendance';
+type SortDir = 'asc' | 'desc';
+
+const ROLE_LABEL: Record<ActivityReportMemberDto['role'], string> = {
+  INSTRUCTOR: '강사',
+  ASSISTANT: '보조강사',
+  MANAGER: '매니저',
+  MENTOR: '멘토',
+  STUDENT: '학생',
+};
+
+const ROLE_PRIORITY: Record<ActivityReportMemberDto['role'], number> = {
+  INSTRUCTOR: 0,
+  ASSISTANT: 1,
+  MANAGER: 2,
+  MENTOR: 3,
+  STUDENT: 4,
+};
+
+interface Props {
+  members: ActivityReportMemberDto[];
+  totalDays: number;
+}
+
+export function ReportTable({ members, totalDays }: Props) {
+  const [sortKey, setSortKey] = useState<SortKey>('role');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
+
+  const sortedMembers = useMemo(() => {
+    const arr = [...members];
+    arr.sort((a, b) => {
+      let diff = 0;
+      if (sortKey === 'role') {
+        diff = ROLE_PRIORITY[a.role] - ROLE_PRIORITY[b.role];
+        if (diff === 0) diff = a.name.localeCompare(b.name, 'ko');
+      } else if (sortKey === 'activity') {
+        diff = a.activityMs - b.activityMs;
+      } else if (sortKey === 'message') {
+        diff = a.messageCount - b.messageCount;
+      } else if (sortKey === 'video') {
+        diff = a.videoMs - b.videoMs;
+      } else if (sortKey === 'attendance') {
+        diff = a.attendedDays - b.attendedDays;
+      }
+      return sortDir === 'asc' ? diff : -diff;
+    });
+    return arr;
+  }, [members, sortKey, sortDir]);
+
+  function handleSort(key: SortKey) {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'role' ? 'asc' : 'desc');
+    }
+  }
+
+  function SortIcon({ active, dir }: { active: boolean; dir: SortDir }) {
+    if (!active) return null;
+    return dir === 'asc' ? (
+      <ChevronUp size={10} className="inline" />
+    ) : (
+      <ChevronDown size={10} className="inline" />
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-[#202225]">
+      <table className="w-full text-xs">
+        <thead className="bg-[#2c2e35] text-zinc-400">
+          <tr>
+            <th
+              className="cursor-pointer px-2 py-2 text-left font-semibold hover:text-white"
+              onClick={() => handleSort('role')}
+            >
+              이름 <SortIcon active={sortKey === 'role'} dir={sortDir} />
+            </th>
+            <th
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              onClick={() => handleSort('activity')}
+            >
+              활동 <SortIcon active={sortKey === 'activity'} dir={sortDir} />
+            </th>
+            <th
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              onClick={() => handleSort('message')}
+            >
+              메시지 <SortIcon active={sortKey === 'message'} dir={sortDir} />
+            </th>
+            <th
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              onClick={() => handleSort('video')}
+            >
+              비디오 <SortIcon active={sortKey === 'video'} dir={sortDir} />
+            </th>
+            <th className="px-2 py-2 text-left font-semibold">주요 채널</th>
+            <th
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              onClick={() => handleSort('attendance')}
+            >
+              출석 <SortIcon active={sortKey === 'attendance'} dir={sortDir} />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {sortedMembers.map((m) => (
+            <tr key={m.userId} className="border-t border-[#202225] hover:bg-[#2c2e35]/50">
+              <td className="px-2 py-2">
+                <div className="flex items-center gap-2">
+                  <Avatar userId={m.userId} name={m.name} avatarUrl={m.avatarUrl} size="xs" />
+                  <span className="truncate text-white">{m.name}</span>
+                  <span className="rounded bg-zinc-700 px-1 py-0.5 text-[9px] text-zinc-400">
+                    {ROLE_LABEL[m.role]}
+                  </span>
+                </div>
+              </td>
+              <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.activityMs)}</td>
+              <td className="px-2 py-2 text-right text-zinc-300">{m.messageCount}</td>
+              <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.videoMs)}</td>
+              <td className="px-2 py-2 text-zinc-400">
+                {m.topChannels.length === 0 ? (
+                  <span className="text-zinc-600">-</span>
+                ) : (
+                  <div className="flex flex-wrap gap-1">
+                    {m.topChannels.map((c) => (
+                      <span
+                        key={c.channelId}
+                        className="rounded bg-zinc-700/50 px-1 text-[10px]"
+                      >
+                        #{c.channelName} {formatMinutes(c.dwellMs)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </td>
+              <td className="px-2 py-2 text-right text-zinc-300">
+                {m.attendedDays}/{totalDays}
+                <span className="ml-1 text-[10px] text-zinc-500">
+                  ({computeAttendanceRate(m.attendedDays, totalDays)})
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
