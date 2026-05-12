@@ -304,45 +304,51 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   />
                 </button>
               </div>
+            </div>
 
-              {isPrivate && (
-                <div className="space-y-3 rounded-lg border border-zinc-700 bg-[#2c2e35]/50 p-3 mt-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-sm text-zinc-200">관리자 자동 접근 허용</div>
-                      <div className="mt-0.5 text-[11px] text-zinc-500">
-                        강사·조교·매니저가 멤버 추가 없이 이 채널을 볼 수 있습니다
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setAllowManagerBypass((v) => !v)}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                        allowManagerBypass ? 'bg-orange-500' : 'bg-zinc-600'
-                      }`}
-                    >
-                      <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition ${
-                        allowManagerBypass ? 'translate-x-5' : 'translate-x-1'
-                      }`} />
-                    </button>
+            {/* 비공개일 때만 노출 — 비공개 토글과 같은 뎁스로 분리해 가독성 ↑ */}
+            {isPrivate && (
+              <div className="rounded-lg bg-[#2c2e35] px-4 py-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">관리자 자동 접근 허용</div>
+                    <div className="text-xs text-zinc-500">강사·조교·매니저가 멤버 추가 없이 이 채널을 볼 수 있습니다</div>
                   </div>
-
-                  {/* 멤버·그룹 직접 선택 */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs text-zinc-400">멤버·그룹 초대</label>
-                      <div className="text-[11px] text-zinc-500">
-                        선택 {selectedGroupIds.size + selectedMemberIds.size}개
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                      placeholder="이름으로 좁히기 (선택)"
-                      className="w-full rounded-md bg-zinc-800 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:ring-1 focus:ring-orange-500"
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={allowManagerBypass}
+                    onClick={() => setAllowManagerBypass((v) => !v)}
+                    className={`relative h-6 w-11 rounded-full transition-colors ${
+                      allowManagerBypass ? 'bg-orange-500' : 'bg-zinc-600'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        allowManagerBypass ? 'translate-x-5' : 'translate-x-0'
+                      }`}
                     />
-                    <div className="max-h-72 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800">
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isPrivate && (
+              <div className="rounded-lg bg-[#2c2e35] px-4 py-3">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm font-medium text-zinc-200">멤버·그룹 초대</div>
+                  <div className="text-xs text-zinc-500">
+                    선택 {selectedGroupIds.size + selectedMemberIds.size}개
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  placeholder="이름으로 좁히기 (선택)"
+                  className="w-full rounded-md bg-zinc-800 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:ring-1 focus:ring-orange-500 mb-2"
+                />
+                <div className="max-h-72 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800">
                       {loading && (
                         <div className="px-3 py-4 text-center text-xs text-zinc-500">불러오는 중...</div>
                       )}
@@ -422,10 +428,8 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                         </>
                       )}
                     </div>
-                  </div>
                 </div>
               )}
-            </div>
 
             {/* 하단 버튼 */}
             <div className="flex justify-end gap-3 pt-1">
