@@ -123,16 +123,22 @@ fi
 # 6. Migration drift — 파일시스템 마이그레이션 수와 DB _prisma_migrations 적용 수 비교.
 #    이전 사고(2026-05-07): step 5에서 cadvisor unpullable로 죽고 step 6 migration이 누락되어
 #    schema-app drift가 30분간 방치됨. 이 가드는 배포 끝에 한 번 더 잡아주는 안전망.
+#    SKIP_MIGRATION_DRIFT_CHECK=1: 외부 branch가 prod DB에 먼저 migration 적용한 상태에서 다른
+#    branch의 무관한 UI/string 변경을 긴급 배포할 때만 일회용으로 사용. 평소엔 항상 검증.
 echo "[health] migration drift 검사"
-LOCAL_COUNT="$(find /opt/campfire/prisma/migrations -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d '[:space:]')"
-DB_COUNT="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T postgres \
-    psql -U "${DB_USER:-campfire}" -d "${DB_NAME:-campfire}" -tAc \
-    "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null | tr -d '[:space:]')"
-if [ "$LOCAL_COUNT" = "$DB_COUNT" ] && [ -n "$DB_COUNT" ]; then
-  echo "  ✓ migration drift 없음 (적용=$DB_COUNT)"
+if [ "${SKIP_MIGRATION_DRIFT_CHECK:-0}" = "1" ]; then
+  echo "  ⚠ SKIP_MIGRATION_DRIFT_CHECK=1 — drift 검사 건너뜀 (일회용)"
 else
-  echo "  ✗ migration drift: 파일=$LOCAL_COUNT, DB=$DB_COUNT — prisma migrate deploy 누락 의심"
-  exit 1
+  LOCAL_COUNT="$(find /opt/campfire/prisma/migrations -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d '[:space:]')"
+  DB_COUNT="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T postgres \
+      psql -U "${DB_USER:-campfire}" -d "${DB_NAME:-campfire}" -tAc \
+      "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null | tr -d '[:space:]')"
+  if [ "$LOCAL_COUNT" = "$DB_COUNT" ] && [ -n "$DB_COUNT" ]; then
+    echo "  ✓ migration drift 없음 (적용=$DB_COUNT)"
+  else
+    echo "  ✗ migration drift: 파일=$LOCAL_COUNT, DB=$DB_COUNT — prisma migrate deploy 누락 의심"
+    exit 1
+  fi
 fi
 
 echo "[health] 모든 검사 통과"

@@ -227,8 +227,10 @@ fi
 REMOTE_SCRIPT
 
 # --- 9. health 검사 + 실패 시 자동 롤백 ---
+# SKIP_MIGRATION_DRIFT_CHECK=1 환경변수를 서버 쉘에 전달 (외부 branch 작업이 prod DB에
+# migration 먼저 적용한 상태에서 무관한 UI fix 긴급 배포할 때만 일회용).
 echo "[9/9] health 검사..."
-if ssh "$SSH_USER@$SERVER_IP" bash /opt/campfire/infra/scripts/health-check.sh; then
+if ssh "$SSH_USER@$SERVER_IP" "SKIP_MIGRATION_DRIFT_CHECK=${SKIP_MIGRATION_DRIFT_CHECK:-0} bash /opt/campfire/infra/scripts/health-check.sh"; then
   echo "  ✓ health 통과"
 else
   echo "  ✗ health 실패 → 자동 롤백 시도"
