@@ -28,15 +28,30 @@ interface UseMessagesResult {
   dismissFailedMessage: (failedId: string) => void;
 }
 
+// 채널 재진입 시 stale-while-revalidate. 모듈 스코프라 hook mount/unmount를 넘어 살아남고,
+// 캐시 만료 정책 없음 — refetch가 항상 백그라운드에서 canonical 데이터로 교체하므로 staleness 자기치유.
+const messageCache = new Map<string, { messages: MessageDto[]; hasMore: boolean; cursor: string | null }>();
+
 export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null): UseMessagesResult {
-  const [messages, setMessages] = useState<MessageDto[]>([]);
+  const [messages, setMessages] = useState<MessageDto[]>(() => {
+    if (!channelId) return [];
+    return messageCache.get(channelId)?.messages ?? [];
+  });
   const messagesRef = useRef<MessageDto[]>([]);
   messagesRef.current = messages;
   // channelId가 있으면 useEffect의 fetch 시작 전 한 프레임 동안 empty placeholder가 잠깐 보이던 회귀 방지.
-  // 첫 paint에서 곧 fetch가 시작될 것을 알면 skeleton 유지가 정상.
-  const [isLoading, setIsLoading] = useState<boolean>(!!channelId);
-  const [hasMore, setHasMore] = useState(false);
-  const cursorRef = useRef<string | null>(null);
+  // 캐시 히트면 즉시 표시 가능하니 false로 시작 → skeleton flash 0.
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    if (!channelId) return false;
+    return !messageCache.has(channelId);
+  });
+  const [hasMore, setHasMore] = useState<boolean>(() => {
+    if (!channelId) return false;
+    return messageCache.get(channelId)?.hasMore ?? false;
+  });
+  const cursorRef = useRef<string | null>(
+    channelId ? messageCache.get(channelId)?.cursor ?? null : null,
+  );
   const lastLoadedChannelRef = useRef<string | null>(null);
   const socketRef = useRef(socket);
   socketRef.current = socket;
@@ -47,21 +62,35 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   // 1초·1분 양쪽 슬라이딩 창에서 cap 초과면 차단.
   const sendTimestampsRef = useRef<number[]>([]);
 
-  // 채널 변경 시에만 히스토리 로드
+  // 채널 변경 시 stale-while-revalidate: 캐시 있으면 즉시 표시 + 백그라운드 refetch, 없으면 일반 fetch.
   useEffect(() => {
     if (channelId === lastLoadedChannelRef.current) return;
     lastLoadedChannelRef.current = channelId;
 
-    cursorRef.current = null;
-    setMessages([]);
-    setHasMore(false);
+    if (!channelId) {
+      cursorRef.current = null;
+      setMessages([]);
+      setHasMore(false);
+      setIsLoading(false);
+      return;
+    }
 
-    if (!channelId) return;
+    const cached = messageCache.get(channelId);
+    if (cached) {
+      setMessages(cached.messages);
+      setHasMore(cached.hasMore);
+      cursorRef.current = cached.cursor;
+      setIsLoading(false);
+    } else {
+      cursorRef.current = null;
+      setMessages([]);
+      setHasMore(false);
+      setIsLoading(true);
+    }
 
     const controller = new AbortController();
 
     async function load() {
-      setIsLoading(true);
       try {
         const res = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`, { signal: controller.signal });
         if (controller.signal.aborted) return;
@@ -85,6 +114,14 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     load();
     return () => controller.abort();
   }, [channelId]);
+
+  // 메시지 상태 변경 시 캐시 동기화. 다음 채널 재진입의 instant paint 재료.
+  // isLoading guard: 초기 fetch 진행 중인 빈 배열을 캐시에 쓰는 것 방지.
+  useEffect(() => {
+    const ch = lastLoadedChannelRef.current;
+    if (!ch || isLoading) return;
+    messageCache.set(ch, { messages, hasMore, cursor: cursorRef.current });
+  }, [messages, hasMore, isLoading]);
 
   // targetMessageId가 설정되면 context API로 대상 메시지 중심 로드
   useEffect(() => {
