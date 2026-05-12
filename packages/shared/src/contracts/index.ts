@@ -147,3 +147,20 @@ export interface ActivityMemberDto {
 export interface ClassActivityResponseDto {
   data: { members: ActivityMemberDto[] };
 }
+
+// ── Channel dwell tracking (Phase 2) ─────────────────────
+// spec: 2026-05-12-channel-dwell-tracking-phase2-design.md
+
+export interface ChannelDwellDto {
+  channelId: string;
+  channelName: string;
+  channelType: 'TEXT' | 'ANNOUNCEMENT';
+  /** 오늘 (KST) 누적 dwell ms. 현재 열린 세션은 (now - startedAt) 포함. */
+  durationMs: number;
+  /** 가장 최근 startedAt. null = 오늘 활동 없음 (이 경우 응답에 미포함됨). */
+  lastSeenAt: string | null;
+}
+
+export interface MemberChannelDwellResponseDto {
+  data: { channels: ChannelDwellDto[] };
+}

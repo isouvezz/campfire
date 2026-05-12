@@ -1,7 +1,8 @@
 import type { Server } from 'socket.io';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
-import { closeAllForUser } from '../lib/activity-session.js';
+import { closeAllForUser as closeAllActivitySessions } from '../lib/activity-session.js';
+import { closeAllForUser as closeAllChannelDwellSessions } from '../lib/channel-dwell-session.js';
 
 // In-memory presence (userId → status info)
 interface UserPresence {
@@ -65,13 +66,14 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
 
     onlineUsers.set(socket.user.id, presence);
 
-    // IDLE/DND/INVISIBLE로 전환되면 모든 열린 활동 세션 종료
+    // IDLE/DND/INVISIBLE로 전환되면 모든 열린 활동/채널 세션 종료
     try {
       if (presence.status === 'IDLE' || presence.status === 'DND' || presence.status === 'INVISIBLE') {
-        await closeAllForUser(socket.user.id);
+        await closeAllActivitySessions(socket.user.id);
+        await closeAllChannelDwellSessions(socket.user.id);
       }
     } catch (err) {
-      console.error('[activity-session] status transition close failed:', err);
+      console.error('[activity-session/channel-dwell] status transition close failed:', err);
     }
 
     // INVISIBLE이면 오프라인으로 브로드캐스트
@@ -95,9 +97,12 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     if (userSockets.length === 0) {
       onlineUsers.delete(userId);
       io.emit('presence:update', { userId, status: 'offline', statusMessage: null, statusEmoji: null });
-      // 마지막 소켓 disconnect — 모든 활동 세션 close
-      void closeAllForUser(userId).catch((err) => {
+      // 마지막 소켓 disconnect — 모든 활동/채널 dwell 세션 close
+      void closeAllActivitySessions(userId).catch((err) => {
         console.error('[activity-session] disconnect close failed:', err);
+      });
+      void closeAllChannelDwellSessions(userId).catch((err) => {
+        console.error('[channel-dwell-session] disconnect close failed:', err);
       });
     }
   });

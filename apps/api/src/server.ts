@@ -14,7 +14,8 @@ import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
 import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js';
-import { cleanupOrphans } from './lib/activity-session.js';
+import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
+import { cleanupOrphans as cleanupChannelDwellOrphans } from './lib/channel-dwell-session.js';
 
 const app = express();
 app.use(cors({ origin: config.cors.origin, credentials: true }));
@@ -126,12 +127,18 @@ async function start(): Promise<void> {
     // 스케줄러 실패해도 서버 자체는 가동 — 채팅·화상은 정상 동작
   }
 
-  // 활동 세션 orphan cleanup — 직전 startup 이후 close되지 않은 row 닫기
+  // 활동 세션 orphan cleanup — Phase 1 (class 단위)
   try {
-    await cleanupOrphans();
+    await cleanupActivityOrphans();
   } catch (err) {
     console.error('[activity-session] cleanupOrphans failed:', err);
-    // 실패해도 서버는 가동 — 다음 startup 시 다시 시도
+  }
+
+  // 채널 dwell orphan cleanup — Phase 2 (channel 단위)
+  try {
+    await cleanupChannelDwellOrphans();
+  } catch (err) {
+    console.error('[channel-dwell-session] cleanupOrphans failed:', err);
   }
 
   httpServer.listen(config.port, () => {

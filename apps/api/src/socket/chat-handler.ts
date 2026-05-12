@@ -5,7 +5,8 @@ import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 import { fanoutGroupMentionNotifications } from './group-mention-fanout.js';
 import { fanoutAllMentionNotifications } from './fanout-all-mention.js';
-import { recordChannelEnter } from '../lib/activity-session.js';
+import { recordChannelEnter as recordActivityEnter } from '../lib/activity-session.js';
+import { recordChannelEnter as recordChannelDwellEnter } from '../lib/channel-dwell-session.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -46,10 +47,20 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     // 활동 세션 라이프사이클 — 클래스 채널 진입 시 (DM 제외).
     // 같은 사용자가 다른 클래스로 이동하면 lib가 이전 세션을 close.
     try {
-      await recordChannelEnter(socket.user.id, channel.classId);
+      await recordActivityEnter(socket.user.id, channel.classId);
     } catch (err) {
       console.error('[activity-session] recordChannelEnter failed:', err);
       // 활동 추적 실패는 채팅 동작에 영향 주지 않음
+    }
+
+    // 채널 dwell 세션 — TEXT/ANNOUNCEMENT만 (VOICE/DM 제외).
+    // DM은 위 early return으로 처리됨. VOICE는 type 체크로 제외.
+    if (channel.type === 'TEXT' || channel.type === 'ANNOUNCEMENT') {
+      try {
+        await recordChannelDwellEnter(socket.user.id, channelId, channel.classId);
+      } catch (err) {
+        console.error('[channel-dwell-session] recordChannelEnter failed:', err);
+      }
     }
   });
 

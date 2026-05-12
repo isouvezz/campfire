@@ -77,24 +77,25 @@ model User {
   isActive        Boolean    @default(true) @map("is_active")
   updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  enrollments         Enrollment[]
-  messages            Message[]
-  readStates          ChannelReadState[]
-  reactions           Reaction[]
-  voiceParticipants   VoiceParticipant[]
-  attendance          Attendance[]
-  auditLogs           AuditLog[]
-  clientLogs          ClientLog[]
-  channelMembers      ChannelMember[]
-  notifications       Notification[]        @relation("UserNotifications")
-  groupMemberships    GroupMember[]
-  dmHides             DmHide[]
-  favorites           UserChannelFavorite[]
-  dailyPopupsUpdated  DailyPopup[]          @relation("DailyPopupUpdatedBy")
-  dailyPopupViews     DailyPopupView[]
-  classBot            ClassBot?
-  createdAutoMessages AutoMessage[]         @relation("CreatedAutoMessages")
-  activitySessions    ActivitySession[]
+  enrollments          Enrollment[]
+  messages             Message[]
+  readStates           ChannelReadState[]
+  reactions            Reaction[]
+  voiceParticipants    VoiceParticipant[]
+  attendance           Attendance[]
+  auditLogs            AuditLog[]
+  clientLogs           ClientLog[]
+  channelMembers       ChannelMember[]
+  notifications        Notification[]        @relation("UserNotifications")
+  groupMemberships     GroupMember[]
+  dmHides              DmHide[]
+  favorites            UserChannelFavorite[]
+  dailyPopupsUpdated   DailyPopup[]          @relation("DailyPopupUpdatedBy")
+  dailyPopupViews      DailyPopupView[]
+  classBot             ClassBot?
+  createdAutoMessages  AutoMessage[]         @relation("CreatedAutoMessages")
+  activitySessions     ActivitySession[]
+  channelDwellSessions ChannelDwellSession[]
 
   @@map("users")
 }
@@ -111,16 +112,17 @@ model Class {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  enrollments      Enrollment[]
-  channels         Channel[]
-  attendance       Attendance[]
-  recordings       Recording[]
-  groups           Group[]
-  dailyPopup       DailyPopup?
-  dailyPopupViews  DailyPopupView[]
-  bot              ClassBot?
-  autoMessages     AutoMessage[]
-  activitySessions ActivitySession[]
+  enrollments          Enrollment[]
+  channels             Channel[]
+  attendance           Attendance[]
+  recordings           Recording[]
+  groups               Group[]
+  dailyPopup           DailyPopup?
+  dailyPopupViews      DailyPopupView[]
+  bot                  ClassBot?
+  autoMessages         AutoMessage[]
+  activitySessions     ActivitySession[]
+  channelDwellSessions ChannelDwellSession[]
 
   @@map("classes")
 }
@@ -221,15 +223,16 @@ model Channel {
   allowManagerBypass Boolean     @default(true) @map("allow_manager_bypass")
   createdAt          DateTime    @default(now()) @map("created_at")
 
-  class             Class                 @relation(fields: [classId], references: [id])
-  messages          Message[]
-  readStates        ChannelReadState[]
-  voiceParticipants VoiceParticipant[]
-  members           ChannelMember[]
-  dmHides           DmHide[]
-  favorites         UserChannelFavorite[]
-  channelGroups     ChannelGroup[]
-  autoMessages      AutoMessage[]
+  class                Class                 @relation(fields: [classId], references: [id])
+  messages             Message[]
+  readStates           ChannelReadState[]
+  voiceParticipants    VoiceParticipant[]
+  members              ChannelMember[]
+  dmHides              DmHide[]
+  favorites            UserChannelFavorite[]
+  channelGroups        ChannelGroup[]
+  autoMessages         AutoMessage[]
+  channelDwellSessions ChannelDwellSession[]
 
   @@index([classId])
   @@map("channels")
@@ -526,4 +529,25 @@ model ActivitySession {
   @@index([classId, startedAt])
   @@index([endedAt])
   @@map("activity_sessions")
+}
+
+model ChannelDwellSession {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  channelId  String    @map("channel_id")
+  classId    String    @map("class_id")
+  startedAt  DateTime  @map("started_at")
+  endedAt    DateTime? @map("ended_at")
+  durationMs Int?      @map("duration_ms")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([userId, channelId, startedAt])
+  @@index([userId, classId, startedAt])
+  @@index([classId, startedAt])
+  @@index([endedAt])
+  @@map("channel_dwell_sessions")
 }
