@@ -94,8 +94,9 @@ export function ReportTable({ members, totalDays, detailMap, expandedUserId, onR
             <th
               className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
               onClick={() => handleSort('activity')}
+              title="채팅 채널에 머문 시간 (비디오 강의 참여는 별도 컬럼)"
             >
-              활동 <SortIcon active={sortKey === 'activity'} dir={sortDir} />
+              채팅 <SortIcon active={sortKey === 'activity'} dir={sortDir} />
             </th>
             <th
               className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"

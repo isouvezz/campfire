@@ -122,7 +122,7 @@ export function ClassActivityReportTab({ classId }: Props) {
       <div>
         <h3 className="text-base font-semibold text-white">활동 리포트</h3>
         <p className="mt-1 text-xs text-zinc-400">
-          기간별 멤버 활동 통계. 메트릭: 활동 시간 / 메시지 / 비디오 / 채널 dwell / 출석.
+          기간별 멤버 활동 통계. 메트릭: 채팅 시간 / 메시지 / 비디오 / 채널 dwell / 출석. 채팅과 비디오는 별도 집계 (채팅 페이지에 머문 시간 vs 비디오 강의 참여 시간).
         </p>
       </div>
 

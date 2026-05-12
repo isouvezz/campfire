@@ -32,7 +32,7 @@ export function MemberDetailPanel({ state }: Props) {
     <div className="space-y-3 border-t border-[#202225] bg-[#1f2024] px-3 py-3">
       <div>
         <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-          일별 활동 ({state.range.totalDays}일)
+          일별 채팅 ({state.range.totalDays}일)
         </div>
         <ul className="space-y-0.5">
           {state.daily.map((d) => (
