@@ -255,8 +255,9 @@ export const Sidebar = memo(function Sidebar({
           </button>
         )}
 
-        {/* 헤더 — branding fetch 완료 전엔 미렌더 (default "Campfire" → 실제 로고 flash 방지) */}
-        <div className="border-b border-[#202225] px-4 py-3 min-h-[48px]">
+        {/* 헤더 — branding fetch 완료 전엔 미렌더 (default "Campfire" → 실제 로고 flash 방지).
+            h-12 고정 + items-center로 상단 탭 높이와 정확히 맞춤. */}
+        <div className="flex h-12 items-center border-b border-[#202225] px-4">
           {branding.loaded && <LogoRenderer branding={branding} />}
         </div>
 

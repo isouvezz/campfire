@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
       default: siteName,
       template: `%s | ${siteName}`,
     },
-    description: '멋쟁이사자처럼 내부 교육 플랫폼 — 채팅, 화상, 음성을 하나로',
+    description: '멋쟁이사자처럼 내부 교육 플랫폼 — 채팅, 강의, 음성을 하나로',
     icons: {
       icon: '/favicon.svg',
     },

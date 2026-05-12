@@ -18,13 +18,14 @@ interface TabBarProps {
 
 const TABS = [
   { id: 'chat' as const, label: '채팅', icon: MessageSquare },
-  { id: 'video' as const, label: '화상', icon: Video },
+  { id: 'video' as const, label: '강의', icon: Video },
 ] as const;
 
 export function TabBar({ activeTab, onTabChange, variant = 'inline' }: TabBarProps) {
   const isBottomBar = variant === 'bottom-bar';
   return (
-    <nav role="tablist" aria-label="콘텐츠 탭" className={`flex border-b border-[#202225] bg-[#2c2e35] ${isBottomBar ? 'justify-around' : ''}`}>
+    // h-12로 사이드바 로고 영역과 정확히 같은 높이.
+    <nav role="tablist" aria-label="콘텐츠 탭" className={`flex h-12 border-b border-[#202225] bg-[#2c2e35] ${isBottomBar ? 'justify-around' : ''}`}>
       {TABS.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
@@ -35,7 +36,7 @@ export function TabBar({ activeTab, onTabChange, variant = 'inline' }: TabBarPro
             role="tab"
             aria-selected={isActive}
             onClick={() => onTabChange(tab.id)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition-colors ${isBottomBar ? 'flex-1 justify-center' : ''} ${
+            className={`flex h-full items-center gap-1.5 px-4 text-sm font-medium transition-colors ${isBottomBar ? 'flex-1 justify-center' : ''} ${
               isActive
                 ? 'border-b-2 border-white text-white bg-white/5'
                 : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.02]'
