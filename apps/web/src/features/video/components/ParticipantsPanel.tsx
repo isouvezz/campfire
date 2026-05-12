@@ -114,7 +114,10 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
   }
 
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-l border-[#202225] bg-[#232428]">
+    <>
+      {/* 모바일 backdrop — md+에서는 비활성 */}
+      <div className="md:hidden fixed inset-0 z-[80] bg-black/50" onClick={onClose} aria-hidden="true" />
+      <aside className="flex flex-col bg-[#232428] border-l border-[#202225] h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-xs md:relative md:w-72 md:shrink-0 md:z-auto md:inset-auto">
       <header className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
         <h3 className="text-sm font-semibold text-white">참가자 ({participants.length})</h3>
         <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="패널 닫기">
@@ -149,7 +152,8 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
           onMention={() => setPopup(null)}
         />
       )}
-    </aside>
+      </aside>
+    </>
   );
 }
 

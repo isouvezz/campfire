@@ -384,7 +384,7 @@ function RaisedHandsPanel() {
   if (raised.length === 0) return null;
 
   return (
-    <div className="absolute right-3 top-3 z-30 w-56 max-w-[80vw] rounded-lg border border-amber-400/40 bg-[#232428]/95 shadow-xl backdrop-blur-sm">
+    <div className="absolute left-3 right-3 top-3 max-h-32 sm:left-auto sm:max-h-none sm:w-56 sm:max-w-[80vw] z-30 rounded-lg border border-amber-400/40 bg-[#232428]/95 shadow-xl backdrop-blur-sm overflow-hidden">
       <div className="flex items-center gap-1.5 border-b border-amber-400/20 px-3 py-2 text-[12px] font-semibold text-amber-300">
         <Hand size={13} className="animate-pulse" />
         손 든 참가자 ({raised.length})
@@ -848,31 +848,33 @@ function VideoControlBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-4 py-2.5">
-      {/* 마이크 */}
-      <div className={`flex items-center rounded-full transition-colors ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
+    <div className="flex items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))] overflow-x-auto">
+      {/* 마이크 — 모바일은 아이콘만, sm+에서 텍스트·디바이스 드롭다운 */}
+      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
-          className="flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium text-white"
+          className="flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
+          aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
           <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
         </button>
-        <div className="h-4 w-px bg-zinc-600/40" />
-        <DeviceDropdown kind="audioinput" participant={localParticipant} />
+        <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
+        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" participant={localParticipant} /></div>
       </div>
 
       {/* 카메라 */}
-      <div className={`flex items-center rounded-full transition-colors ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
+      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
         <button
           onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
-          className={`flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+          className={`flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+          aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
           <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
-        <div className="h-4 w-px bg-zinc-600/40" />
-        <DeviceDropdown kind="videoinput" participant={localParticipant} />
+        <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
+        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" participant={localParticipant} /></div>
       </div>
 
       {/* 화면 공유 — audio: true로 시스템/탭 오디오 함께 캡처 (Chrome/Edge 탭 공유 시 사용자가 "탭 오디오 공유" 체크 필요). */}
@@ -889,23 +891,25 @@ function VideoControlBar({
           }
           void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
         }}
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
+        className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
             : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
         }`}
         title={isScreenOn ? '공유 중지' : '화면 공유 (소리를 같이 송출하려면 "탭" + "탭 오디오 공유" 체크)'}
+        aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
       >
         {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
         <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
-      <div className="mx-1 h-6 w-px bg-zinc-700" />
-      <ReactionPicker />
+      <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
+      {/* 리액션은 모바일에서 숨김 — 폭 우선순위 낮음 (MoreActionsMenu에서 향후 통합 가능) */}
+      <div className="hidden sm:block shrink-0"><ReactionPicker /></div>
       <button
         onClick={toggleHand}
         aria-label={handRaised ? '손 내리기' : '손 들기'}
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
+        className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           handRaised
             ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
             : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
@@ -916,24 +920,27 @@ function VideoControlBar({
       </button>
 
       {/* 보조 액션 — ⋯ 더보기 메뉴로 묶음 (강사·수강생 모두 동일 위치) */}
-      <MoreActionsMenu
-        isModerator={!!showRecording}
-        layout={layout}
-        onToggleLayout={onToggleLayout}
-        birdsEye={birdsEye}
-        onToggleBirdsEye={onToggleBirdsEye}
-        participantsOpen={participantsOpen}
-        onToggleParticipants={onToggleParticipants}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onMuteAll={muteAll}
-        muteAllLoading={muteAllLoading}
-      />
+      <div className="shrink-0">
+        <MoreActionsMenu
+          isModerator={!!showRecording}
+          layout={layout}
+          onToggleLayout={onToggleLayout}
+          birdsEye={birdsEye}
+          onToggleBirdsEye={onToggleBirdsEye}
+          participantsOpen={participantsOpen}
+          onToggleParticipants={onToggleParticipants}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onMuteAll={muteAll}
+          muteAllLoading={muteAllLoading}
+        />
+      </div>
 
       {/* 퇴장 */}
-      <div className="mx-1 h-6 w-px bg-zinc-700" />
+      <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
       <button
         onClick={onDisconnect}
-        className="flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors"
+        className="flex items-center gap-1.5 rounded-full bg-red-600 px-3 sm:px-4 py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
+        aria-label="퇴장"
       >
         <PhoneOff size={15} />
         <span className="hidden sm:inline">퇴장</span>
@@ -1118,15 +1125,16 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     }
   }
 
-  // 위치 결정 — 초기 측정 전엔 우측 하단 default 클래스로 그려서 깜빡임 최소화
+  // 위치 결정 — 초기 측정 전엔 우측 하단 default. 모바일은 하단 탭바(md:hidden) + safe-area-inset 회피용으로
+  // bottom을 더 올린 calc 값 사용.
   const positioned = position
     ? { left: position.x, top: position.y }
-    : { right: 16, bottom: 16 };
+    : { right: 16, bottom: 'max(80px, calc(env(safe-area-inset-bottom) + 64px))' };
 
   return (
     <div
       ref={containerRef}
-      className={`fixed z-[90] w-64 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
+      className={`fixed z-[90] w-48 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
       style={positioned}
@@ -1135,7 +1143,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
       <div
         role="button"
         aria-label="PiP 드래그 핸들"
-        className={`relative h-40 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`relative h-28 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
