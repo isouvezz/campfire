@@ -1,9 +1,19 @@
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import { SessionProvider } from '@/components/providers/SessionProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import { auth } from '@/lib/auth';
 import { getSiteName } from '@/lib/system-settings';
 import './globals.css';
+
+const pretendard = localFont({
+  src: './fonts/PretendardStdVariable.woff2',
+  display: 'swap',
+  weight: '100 900',
+  variable: '--font-pretendard',
+  fallback: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+  adjustFontFallback: 'Arial',
+});
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -40,8 +50,8 @@ export default async function RootLayout({
   // 이렇게 하면 client useSession()이 hydration 시점부터 정상 status로 시작 (race 없음).
   const session = await auth();
   return (
-    <html lang="ko">
-      <body>
+    <html lang="ko" className={pretendard.variable}>
+      <body className="font-sans">
         {/* 스킵 네비게이션 */}
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[200] focus:rounded focus:bg-orange-600 focus:px-4 focus:py-2 focus:text-white">
           본문으로 건너뛰기
