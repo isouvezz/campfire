@@ -101,3 +101,25 @@ export interface EnrollmentDto {
   description: string | null;
   colorPreset?: string | null;
 }
+
+export interface ClassBotDto {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+export interface AutoMessageDto {
+  id: string;
+  classId: string;
+  channelId: string;
+  channelName: string;
+  cron: string;
+  content: string;
+  enabled: boolean;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  createdAt: string;
+}
+
+export const AUTO_MESSAGE_MAX_PER_CLASS = 10;
+export const AUTO_MESSAGE_MAX_CONTENT_LENGTH = 2000;

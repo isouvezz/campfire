@@ -13,6 +13,7 @@ import { registerVideoHandlers } from './socket/video-handler.js';
 import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
+import { initAutoMessageScheduler } from './scheduler/auto-messages.js';
 
 const app = express();
 app.use(cors({ origin: config.cors.origin, credentials: true }));
@@ -90,6 +91,14 @@ async function start(): Promise<void> {
       console.log(`[socket] disconnected: ${authedSocket.user.name} (${reason})`);
     });
   });
+
+  // 자동 메시지 cron 스케줄러 초기화 — DB의 enabled=true AutoMessage를 모두 등록
+  try {
+    await initAutoMessageScheduler(io);
+  } catch (err) {
+    console.error('[scheduler] init failed:', err);
+    // 스케줄러 실패해도 서버 자체는 가동 — 채팅·화상은 정상 동작
+  }
 
   httpServer.listen(config.port, () => {
     // eslint-disable-next-line no-console

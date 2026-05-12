@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { canEditClassSettings, canManageMember } from './_lib';
+import { canEditClassSettings, canManageMember, TAB_IDS } from './_lib';
+
+describe('TAB_IDS', () => {
+  it('TAB_IDS includes auto-messages and has 7 tabs', () => {
+    expect(TAB_IDS).toContain('auto-messages');
+    expect(TAB_IDS).toHaveLength(7);
+  });
+});
 
 describe('canEditClassSettings', () => {
   it.each([

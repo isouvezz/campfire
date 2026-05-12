@@ -92,6 +92,8 @@ model User {
   favorites        UserChannelFavorite[]
   dailyPopupsUpdated DailyPopup[]      @relation("DailyPopupUpdatedBy")
   dailyPopupViews    DailyPopupView[]
+  classBot            ClassBot?
+  createdAutoMessages AutoMessage[] @relation("CreatedAutoMessages")
 
   @@map("users")
 }
@@ -115,6 +117,8 @@ model Class {
   groups           Group[]
   dailyPopup       DailyPopup?
   dailyPopupViews  DailyPopupView[]
+  bot          ClassBot?
+  autoMessages AutoMessage[]
 
   @@map("classes")
 }
@@ -223,6 +227,7 @@ model Channel {
   dmHides           DmHide[]
   favorites         UserChannelFavorite[]
   channelGroups     ChannelGroup[]
+  autoMessages AutoMessage[]
 
   @@index([classId])
   @@map("channels")
@@ -462,4 +467,43 @@ model DmHide {
   @@id([userId, channelId])
   @@index([userId])
   @@map("dm_hides")
+}
+
+/// 클래스별 봇 계정 — 자동 메시지 발신자 (1 class : 1 bot).
+/// spec: docs/superpowers/specs/2026-05-12-auto-messages-design.md
+model ClassBot {
+  id        String   @id @default(uuid())
+  classId   String   @unique @map("class_id")
+  userId    String   @unique @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt       @map("updated_at")
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("class_bots")
+}
+
+/// 채널 단위 자동 메시지 — cron 스케줄 기반 발송.
+/// spec: docs/superpowers/specs/2026-05-12-auto-messages-design.md
+model AutoMessage {
+  id        String   @id @default(uuid())
+  classId   String   @map("class_id")
+  channelId String   @map("channel_id")
+  cron      String   @db.VarChar(64)
+  content   String   @db.Text
+  enabled   Boolean  @default(true)
+  nextRunAt DateTime? @map("next_run_at")
+  lastRunAt DateTime? @map("last_run_at")
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt       @map("updated_at")
+
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User    @relation("CreatedAutoMessages", fields: [createdBy], references: [id])
+
+  @@index([classId, enabled])
+  @@index([nextRunAt])
+  @@map("auto_messages")
 }

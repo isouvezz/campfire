@@ -9,6 +9,7 @@ import { MembersTab } from './ClassSettingsModal/tabs/MembersTab';
 import { AnnouncementChannelsTab } from './ClassSettingsModal/tabs/AnnouncementChannelsTab';
 import { GroupsTab } from './ClassSettingsModal/tabs/GroupsTab';
 import { DailyPopupTab } from './ClassSettingsModal/tabs/DailyPopupTab';
+import { AutoMessagesTab } from './ClassSettingsModal/tabs/AutoMessagesTab';
 
 interface ClassSettingsModalProps {
   classId: string;
@@ -71,6 +72,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', onClose }:
             {tab === 'groups' && <GroupsTab classId={classId} />}
             {tab === 'announcements' && <AnnouncementChannelsTab classId={classId} />}
             {tab === 'daily-popup' && <DailyPopupTab classId={classId} />}
+            {tab === 'auto-messages' && <AutoMessagesTab classId={classId} />}
             {tab === 'color' && <ColorTab classId={classId} />}
           </main>
         </div>
