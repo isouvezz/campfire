@@ -848,7 +848,7 @@ function VideoControlBar({
   }
 
   return (
-    <div className="flex items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))] overflow-x-auto">
+    <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
       {/* 마이크 — 모바일은 아이콘만, sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
@@ -958,8 +958,18 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   onTogglePin?: (identity: string, source: Track.Source) => void;
 }) {
   const [currentPage, setCurrentPage] = useState(0);
-  const ITEMS_PER_PAGE = birdsEye ? 49 : 25;
-  const cols = birdsEye ? 7 : 4;
+  // 모바일(<640px)은 2열, sm+ 4열. birdsEye(관리자 조감)는 모바일 무관 7열 유지.
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  const cols = birdsEye ? 7 : (isMobile ? 2 : 4);
+  const ITEMS_PER_PAGE = birdsEye ? 49 : (isMobile ? 8 : 25);
 
   // 그리드에는 영상 트랙만 — 마이크는 RoomAudioRenderer가 별도로 처리한다.
   // (마이크를 포함하면 비디오 없는 빈 타일이 'xxx\'s screen'으로 잘못 라벨링되어 그려짐)
