@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ActivityReportMemberDto } from '@campfire/shared';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatMinutes, computeAttendanceRate } from './_lib';
+import { MemberDetailPanel, type MemberDetailState } from './MemberDetailPanel';
 
 type SortKey = 'role' | 'activity' | 'message' | 'video' | 'attendance';
 type SortDir = 'asc' | 'desc';
@@ -28,9 +29,15 @@ const ROLE_PRIORITY: Record<ActivityReportMemberDto['role'], number> = {
 interface Props {
   members: ActivityReportMemberDto[];
   totalDays: number;
+  /** userId → detail state map (undefined = 미fetch) */
+  detailMap: Map<string, MemberDetailState>;
+  /** 현재 펼친 사용자 (null = 모두 collapse) */
+  expandedUserId: string | null;
+  /** 행 click handler — toggle expand */
+  onRowClick: (userId: string) => void;
 }
 
-export function ReportTable({ members, totalDays }: Props) {
+export function ReportTable({ members, totalDays, detailMap, expandedUserId, onRowClick }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('role');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
 
@@ -112,44 +119,60 @@ export function ReportTable({ members, totalDays }: Props) {
           </tr>
         </thead>
         <tbody>
-          {sortedMembers.map((m) => (
-            <tr key={m.userId} className="border-t border-[#202225] hover:bg-[#2c2e35]/50">
-              <td className="px-2 py-2">
-                <div className="flex items-center gap-2">
-                  <Avatar userId={m.userId} name={m.name} avatarUrl={m.avatarUrl} size="xs" />
-                  <span className="truncate text-white">{m.name}</span>
-                  <span className="rounded bg-zinc-700 px-1 py-0.5 text-[9px] text-zinc-400">
-                    {ROLE_LABEL[m.role]}
-                  </span>
-                </div>
-              </td>
-              <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.activityMs)}</td>
-              <td className="px-2 py-2 text-right text-zinc-300">{m.messageCount}</td>
-              <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.videoMs)}</td>
-              <td className="px-2 py-2 text-zinc-400">
-                {m.topChannels.length === 0 ? (
-                  <span className="text-zinc-600">-</span>
-                ) : (
-                  <div className="flex flex-wrap gap-1">
-                    {m.topChannels.map((c) => (
-                      <span
-                        key={c.channelId}
-                        className="rounded bg-zinc-700/50 px-1 text-[10px]"
-                      >
-                        #{c.channelName} {formatMinutes(c.dwellMs)}
+          {sortedMembers.map((m) => {
+            const isExpanded = expandedUserId === m.userId;
+            return (
+              <Fragment key={m.userId}>
+                <tr
+                  className="cursor-pointer border-t border-[#202225] hover:bg-[#2c2e35]/50"
+                  onClick={() => onRowClick(m.userId)}
+                  aria-expanded={isExpanded}
+                >
+                  <td className="px-2 py-2">
+                    <div className="flex items-center gap-2">
+                      <Avatar userId={m.userId} name={m.name} avatarUrl={m.avatarUrl} size="xs" />
+                      <span className="truncate text-white">{m.name}</span>
+                      <span className="rounded bg-zinc-700 px-1 py-0.5 text-[9px] text-zinc-400">
+                        {ROLE_LABEL[m.role]}
                       </span>
-                    ))}
-                  </div>
+                    </div>
+                  </td>
+                  <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.activityMs)}</td>
+                  <td className="px-2 py-2 text-right text-zinc-300">{m.messageCount}</td>
+                  <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.videoMs)}</td>
+                  <td className="px-2 py-2 text-zinc-400">
+                    {m.topChannels.length === 0 ? (
+                      <span className="text-zinc-600">-</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {m.topChannels.map((c) => (
+                          <span
+                            key={c.channelId}
+                            className="rounded bg-zinc-700/50 px-1 text-[10px]"
+                          >
+                            #{c.channelName} {formatMinutes(c.dwellMs)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-2 py-2 text-right text-zinc-300">
+                    {m.attendedDays}/{totalDays}
+                    <span className="ml-1 text-[10px] text-zinc-500">
+                      ({computeAttendanceRate(m.attendedDays, totalDays)})
+                    </span>
+                  </td>
+                </tr>
+                {isExpanded && (
+                  <tr>
+                    <td colSpan={6} className="p-0">
+                      <MemberDetailPanel state={detailMap.get(m.userId)} />
+                    </td>
+                  </tr>
                 )}
-              </td>
-              <td className="px-2 py-2 text-right text-zinc-300">
-                {m.attendedDays}/{totalDays}
-                <span className="ml-1 text-[10px] text-zinc-500">
-                  ({computeAttendanceRate(m.attendedDays, totalDays)})
-                </span>
-              </td>
-            </tr>
-          ))}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>

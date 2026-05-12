@@ -5,6 +5,8 @@ import {
   computeAttendanceRate,
   toCsv,
   sanitizeFilename,
+  barWidthPercent,
+  formatKstDateTime,
 } from './_lib';
 import type { ActivityReportResponseDto } from '@campfire/shared';
 
@@ -136,5 +138,33 @@ describe('toCsv', () => {
     };
     const { content } = toCsv(reportWithQuote, 'cls');
     expect(content).toContain('"김 ""강사"""');
+  });
+});
+
+describe('barWidthPercent', () => {
+  it('max=0이면 0%', () => {
+    expect(barWidthPercent(0, 0)).toBe(0);
+    expect(barWidthPercent(100, 0)).toBe(0);
+  });
+  it('value=0이면 0%', () => {
+    expect(barWidthPercent(0, 1000)).toBe(0);
+  });
+  it('value < max', () => {
+    expect(barWidthPercent(300, 1000)).toBe(30);
+  });
+  it('value === max', () => {
+    expect(barWidthPercent(1000, 1000)).toBe(100);
+  });
+  it('value > max → 100%로 cap', () => {
+    expect(barWidthPercent(1500, 1000)).toBe(100);
+  });
+});
+
+describe('formatKstDateTime', () => {
+  it('UTC 02:42 → "05-12 11:42"', () => {
+    expect(formatKstDateTime('2026-05-12T02:42:00Z')).toBe('05-12 11:42');
+  });
+  it('null → "-"', () => {
+    expect(formatKstDateTime(null)).toBe('-');
   });
 });

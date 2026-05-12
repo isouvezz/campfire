@@ -201,3 +201,42 @@ export interface ActivityReportResponseDto {
     members: ActivityReportMemberDto[];
   };
 }
+
+// ── Activity report member detail (Phase 3.1) ────────────
+// spec: 2026-05-12-activity-report-member-detail-design.md
+
+export interface MemberDailyActivity {
+  /** KST YYYY-MM-DD */
+  date: string;
+  activityMs: number;
+  messageCount: number;
+  videoMs: number;
+  attended: boolean;
+}
+
+export interface MemberChannelActivity {
+  channelId: string;
+  channelName: string;
+  /** 기간 내 channel dwell 누적 ms (닫힌 세션만). */
+  dwellMs: number;
+  /** 기간 내 해당 채널에 작성한 메시지 수. */
+  messageCount: number;
+}
+
+export interface MemberVideoSession {
+  /** VIDEO_JOIN created_at (ISO) */
+  startedAt: string;
+  /** join → leave 차이 (ms) */
+  durationMs: number;
+}
+
+export interface MemberActivityDetailDto {
+  range: { start: string; end: string; totalDays: number };
+  daily: MemberDailyActivity[];
+  channels: MemberChannelActivity[];
+  videoSessions: MemberVideoSession[];
+}
+
+export interface MemberActivityDetailResponseDto {
+  data: MemberActivityDetailDto;
+}

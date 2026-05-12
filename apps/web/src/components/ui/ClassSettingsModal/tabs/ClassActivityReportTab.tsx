@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Loader2, Download } from 'lucide-react';
 import type { ActivityReportResponseDto } from '@campfire/shared';
+import type { MemberActivityDetailResponseDto } from '@campfire/shared';
+import type { MemberDetailState } from './ClassActivityReportTab/MemberDetailPanel';
 import { RangeSelector } from './ClassActivityReportTab/RangeSelector';
 import { ReportTable } from './ClassActivityReportTab/ReportTable';
 import { presetToRange, toCsv, type Preset } from './ClassActivityReportTab/_lib';
@@ -20,6 +22,8 @@ export function ClassActivityReportTab({ classId }: Props) {
   const [customEnd, setCustomEnd] = useState<string>(initial.end);
   const [report, setReport] = useState<ReportState>(null);
   const [className, setClassName] = useState<string>('');
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+  const [detailMap, setDetailMap] = useState<Map<string, MemberDetailState>>(new Map());
 
   // className 로드 (CSV 파일명용)
   useEffect(() => {
@@ -53,6 +57,38 @@ export function ClassActivityReportTab({ classId }: Props) {
     }
   }, [classId, preset, customStart, customEnd]);
 
+  const fetchMemberDetail = useCallback(async (userId: string) => {
+    const range = preset === 'custom'
+      ? { start: customStart, end: customEnd }
+      : presetToRange(preset);
+
+    setDetailMap((prev) => new Map(prev).set(userId, 'loading'));
+    try {
+      const res = await fetch(
+        `/api/v1/classes/${classId}/activity/report/members/${userId}/detail?start=${range.start}&end=${range.end}`
+      );
+      if (!res.ok) {
+        setDetailMap((prev) => new Map(prev).set(userId, 'error'));
+        return;
+      }
+      const json = (await res.json()) as MemberActivityDetailResponseDto;
+      setDetailMap((prev) => new Map(prev).set(userId, json.data));
+    } catch {
+      setDetailMap((prev) => new Map(prev).set(userId, 'error'));
+    }
+  }, [classId, preset, customStart, customEnd]);
+
+  const handleRowClick = useCallback((userId: string) => {
+    if (expandedUserId === userId) {
+      setExpandedUserId(null);
+      return;
+    }
+    setExpandedUserId(userId);
+    if (!detailMap.has(userId)) {
+      void fetchMemberDetail(userId);
+    }
+  }, [expandedUserId, detailMap, fetchMemberDetail]);
+
   useEffect(() => {
     void fetchReport();
   }, [fetchReport]);
@@ -61,6 +97,8 @@ export function ClassActivityReportTab({ classId }: Props) {
     setPreset(next.preset);
     setCustomStart(next.customStart);
     setCustomEnd(next.customEnd);
+    setDetailMap(new Map());
+    setExpandedUserId(null);
   }
 
   function handleDownloadCsv() {
@@ -121,7 +159,13 @@ export function ClassActivityReportTab({ classId }: Props) {
           {report.data.members.length === 0 ? (
             <div className="p-4 text-sm text-zinc-400">수강생이 없습니다.</div>
           ) : (
-            <ReportTable members={report.data.members} totalDays={report.data.range.totalDays} />
+            <ReportTable
+              members={report.data.members}
+              totalDays={report.data.range.totalDays}
+              detailMap={detailMap}
+              expandedUserId={expandedUserId}
+              onRowClick={handleRowClick}
+            />
           )}
         </>
       )}

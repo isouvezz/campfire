@@ -104,3 +104,21 @@ export function toCsv(
 
   return { content, filename };
 }
+
+/** 막대 width % (0~100). value/max 비율. max=0이거나 value<=0이면 0. */
+export function barWidthPercent(value: number, max: number): number {
+  if (max <= 0 || value <= 0) return 0;
+  return Math.min(100, Math.round((value / max) * 100));
+}
+
+/** ISO 시각 → KST "MM-DD HH:mm" 표현. null → "-". */
+export function formatKstDateTime(iso: string | null): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+  const mm = String(kst.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(kst.getUTCDate()).padStart(2, '0');
+  const hh = String(kst.getUTCHours()).padStart(2, '0');
+  const mi = String(kst.getUTCMinutes()).padStart(2, '0');
+  return `${mm}-${dd} ${hh}:${mi}`;
+}
