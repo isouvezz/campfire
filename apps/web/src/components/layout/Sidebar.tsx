@@ -653,6 +653,26 @@ function UserPanel({
       .catch(() => {});
   }, []);
 
+  // user-status-change CustomEvent 구독 — auto-IDLE / 다른 컴포넌트의 status 변경을 본인 프로필 영역에 즉시 반영.
+  // AppShell의 useAutoIdle이 5분 무활동 시 dispatch하는 이벤트를 잡아 본인 dot 색을 갱신한다.
+  // 없으면 본인 화면에선 자기 IDLE 전환이 보이지 않음 (Phase 1 도입 후 발견된 버그).
+  useEffect(() => {
+    function handleStatusEvent(e: Event) {
+      const detail = (e as CustomEvent).detail as { status?: string; statusMessage?: string | null; statusEmoji?: string | null } | undefined;
+      if (typeof detail?.status === 'string') {
+        setUserStatus(detail.status.toLowerCase());
+      }
+      if (detail && 'statusMessage' in detail) {
+        setStatusMessage(detail.statusMessage ?? null);
+      }
+      if (detail && 'statusEmoji' in detail) {
+        setStatusEmoji(detail.statusEmoji ?? null);
+      }
+    }
+    window.addEventListener('user-status-change', handleStatusEvent);
+    return () => window.removeEventListener('user-status-change', handleStatusEvent);
+  }, []);
+
   function handleStatusChange(status: string) {
     const s = status.toLowerCase();
     setUserStatus(s);

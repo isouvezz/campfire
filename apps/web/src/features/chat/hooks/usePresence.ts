@@ -52,12 +52,37 @@ export function usePresence(socket: Socket | null, currentUserId?: string) {
     };
   }, [socket]);
 
+  // user-status-change CustomEvent 구독 — 본인 status를 socket broadcast 도착 전이라도 즉시 갱신.
+  // 본인의 useAutoIdle/manual change → CustomEvent → 즉시 self 반영 → 멤버 패널/사이드바 즉시 동기화.
+  // socket presence:update가 같은 값으로 도착하면 idempotent.
+  useEffect(() => {
+    if (!currentUserId) return;
+    function handleStatusEvent(e: Event) {
+      const detail = (e as CustomEvent).detail as { status?: string; statusMessage?: string | null; statusEmoji?: string | null } | undefined;
+      setPresenceMap((prev) => {
+        const next = new Map(prev);
+        const existing = next.get(currentUserId!) ?? { status: 'online', statusMessage: null, statusEmoji: null };
+        const nextStatus = typeof detail?.status === 'string' ? detail.status.toLowerCase() : existing.status;
+        // INVISIBLE은 broadcast 단계에서 offline으로 보이지만 self UI에선 사용자 의도 그대로 보임 (자기는 자기 invisible 알아야 함).
+        const merged: UserPresenceInfo = {
+          status: nextStatus,
+          statusMessage: detail && 'statusMessage' in detail ? (detail.statusMessage ?? null) : existing.statusMessage,
+          statusEmoji: detail && 'statusEmoji' in detail ? (detail.statusEmoji ?? null) : existing.statusEmoji,
+        };
+        next.set(currentUserId!, merged);
+        return next;
+      });
+    }
+    window.addEventListener('user-status-change', handleStatusEvent);
+    return () => window.removeEventListener('user-status-change', handleStatusEvent);
+  }, [currentUserId]);
+
   const isOnline = useCallback((userId: string): boolean => {
     return presenceMap.has(userId);
   }, [presenceMap]);
 
   const getUserStatus = useCallback((userId: string): string => {
-    // 본인은 항상 온라인 (presence:initial에 자기 자신이 포함 안 될 수 있음)
+    // self는 presenceMap에 있어야 정확. 없으면 socket race로 잠깐 'online' fallback (Phase 1 도입 시 hardcoded됐던 부분 — Phase 1 후속 fix에서 user-status-change listener로 보강됨).
     if (currentUserId && userId === currentUserId && !presenceMap.has(userId)) {
       return 'online';
     }
