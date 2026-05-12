@@ -63,7 +63,7 @@ export function ClassEmptyPlaceholder({ classId, className, classDescription, ch
     <div className="flex h-full flex-col items-center overflow-y-auto bg-[#313338] px-6 py-12">
       <div className="w-full max-w-2xl">
         <header className="text-center">
-          <h2 className="text-2xl font-semibold text-white">{className ?? '클래스'}</h2>
+          <h2 className="text-2xl font-semibold text-white">{className ?? ''}</h2>
           {classDescription && <p className="mt-2 text-sm text-zinc-400">{classDescription}</p>}
         </header>
 
