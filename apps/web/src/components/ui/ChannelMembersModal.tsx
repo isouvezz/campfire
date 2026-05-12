@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
 
 interface ClassUser {
   id: string;
@@ -37,6 +38,10 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
 
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(false);
+  // 진행 중 mutation — 같은 항목 빠른 중복 클릭 방지 + 사용자에게 spinner 의도 표시
+  const [pendingUserIds, setPendingUserIds] = useState<Set<string>>(new Set());
+  const [pendingGroupIds, setPendingGroupIds] = useState<Set<string>>(new Set());
+  const { toast } = useToast();
 
   // Escape로 닫기
   useEffect(() => {
@@ -90,45 +95,77 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
   }, [isOpen, channelId, classId]);
 
   async function toggleBypass(next: boolean) {
-    const res = await fetch(`/api/v1/channels/${channelId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ allowManagerBypass: next }),
-    });
-    if (res.ok) {
-      setAllowManagerBypass(next);
-      // bypass 변경 시 사이드바·헤더의 canAccessContent 즉시 갱신.
-      // 소켓 채널:access:changed가 발화되지만 본인 클라이언트는 socket loopback 없음 — 명시적으로 디스패치.
-      window.dispatchEvent(new Event('campfire:channels:refetch'));
-    } else {
-      alert('관리자 자동 접근 토글 변경 실패');
+    // 낙관적 업데이트
+    const prev = allowManagerBypass;
+    setAllowManagerBypass(next);
+    try {
+      const res = await fetch(`/api/v1/channels/${channelId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allowManagerBypass: next }),
+      });
+      if (res.ok) {
+        // bypass 변경 시 사이드바·헤더의 canAccessContent 즉시 갱신 — socket loopback 없는 본인 클라이언트 보완.
+        window.dispatchEvent(new Event('campfire:channels:refetch'));
+        if (!next) {
+          toast('이제 일반 관리자도 이 채널 메시지를 볼 수 없습니다', 'info');
+        }
+      } else {
+        setAllowManagerBypass(prev);
+        toast('관리자 자동 접근 토글 변경 실패', 'error');
+      }
+    } catch {
+      setAllowManagerBypass(prev);
+      toast('네트워크 오류 — 잠시 후 다시 시도', 'error');
     }
   }
 
   async function toggleUserMembership(userId: string) {
+    if (pendingUserIds.has(userId)) return;
     const isMember = currentMemberIds.has(userId);
+    // 낙관적 업데이트 + inFlight 표시
+    setPendingUserIds((p) => { const n = new Set(p); n.add(userId); return n; });
+    setCurrentMemberIds((prev) => {
+      const n = new Set(prev);
+      if (isMember) n.delete(userId); else n.add(userId);
+      return n;
+    });
     try {
       const res = await fetch(`/api/v1/channels/${channelId}/members`, {
         method: isMember ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId }),
       });
-      if (res.ok) {
+      if (!res.ok) {
+        // rollback
         setCurrentMemberIds((prev) => {
           const n = new Set(prev);
-          if (isMember) n.delete(userId); else n.add(userId);
+          if (isMember) n.add(userId); else n.delete(userId);
           return n;
         });
-      } else {
-        alert(isMember ? '멤버 제거 실패' : '멤버 추가 실패');
+        toast(isMember ? '멤버 제거 실패' : '멤버 추가 실패', 'error');
       }
     } catch {
-      alert('네트워크 오류 — 잠시 후 다시 시도해주세요');
+      setCurrentMemberIds((prev) => {
+        const n = new Set(prev);
+        if (isMember) n.add(userId); else n.delete(userId);
+        return n;
+      });
+      toast('네트워크 오류', 'error');
+    } finally {
+      setPendingUserIds((p) => { const n = new Set(p); n.delete(userId); return n; });
     }
   }
 
   async function toggleGroupMembership(groupId: string) {
+    if (pendingGroupIds.has(groupId)) return;
     const isMember = currentGroupIds.has(groupId);
+    setPendingGroupIds((p) => { const n = new Set(p); n.add(groupId); return n; });
+    setCurrentGroupIds((prev) => {
+      const n = new Set(prev);
+      if (isMember) n.delete(groupId); else n.add(groupId);
+      return n;
+    });
     try {
       const res = isMember
         ? await fetch(`/api/v1/channels/${channelId}/groups/${groupId}`, { method: 'DELETE' })
@@ -137,17 +174,23 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ groupIds: [groupId] }),
           });
-      if (res.ok) {
+      if (!res.ok) {
         setCurrentGroupIds((prev) => {
           const n = new Set(prev);
-          if (isMember) n.delete(groupId); else n.add(groupId);
+          if (isMember) n.add(groupId); else n.delete(groupId);
           return n;
         });
-      } else {
-        alert(isMember ? '그룹 제거 실패' : '그룹 추가 실패');
+        toast(isMember ? '그룹 제거 실패' : '그룹 추가 실패', 'error');
       }
     } catch {
-      alert('네트워크 오류 — 잠시 후 다시 시도해주세요');
+      setCurrentGroupIds((prev) => {
+        const n = new Set(prev);
+        if (isMember) n.add(groupId); else n.delete(groupId);
+        return n;
+      });
+      toast('네트워크 오류', 'error');
+    } finally {
+      setPendingGroupIds((p) => { const n = new Set(p); n.delete(groupId); return n; });
     }
   }
 
@@ -241,17 +284,18 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                     </div>
                     {filteredGroups.map((g) => {
                       const checked = currentGroupIds.has(g.id);
+                      const pending = pendingGroupIds.has(g.id);
                       return (
                         <label
                           key={`group-${g.id}`}
                           className={`flex items-center gap-2 px-3 py-2 text-sm text-zinc-300 ${
-                            canEdit ? 'cursor-pointer hover:bg-zinc-700' : 'cursor-default'
-                          } ${checked ? 'bg-orange-500/10' : ''}`}
+                            canEdit && !pending ? 'cursor-pointer hover:bg-zinc-700' : 'cursor-default'
+                          } ${checked ? 'bg-orange-500/10' : ''} ${pending ? 'opacity-60' : ''}`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
-                            disabled={!canEdit}
+                            disabled={!canEdit || pending}
                             onChange={() => void toggleGroupMembership(g.id)}
                             className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-orange-500 focus:ring-orange-500 focus:ring-offset-0 disabled:opacity-50"
                           />
@@ -272,17 +316,18 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                     </div>
                     {filteredUsers.map((u) => {
                       const checked = currentMemberIds.has(u.id);
+                      const pending = pendingUserIds.has(u.id);
                       return (
                         <label
                           key={`user-${u.id}`}
                           className={`flex items-center gap-2 px-3 py-2 text-sm text-zinc-300 ${
-                            canEdit ? 'cursor-pointer hover:bg-zinc-700' : 'cursor-default'
-                          } ${checked ? 'bg-blue-500/10' : ''}`}
+                            canEdit && !pending ? 'cursor-pointer hover:bg-zinc-700' : 'cursor-default'
+                          } ${checked ? 'bg-blue-500/10' : ''} ${pending ? 'opacity-60' : ''}`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
-                            disabled={!canEdit}
+                            disabled={!canEdit || pending}
                             onChange={() => void toggleUserMembership(u.id)}
                             className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 disabled:opacity-50"
                           />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   LiveKitRoom,
   ParticipantTile,
@@ -14,6 +14,7 @@ import type { LocalAudioTrack } from 'livekit-client';
 import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, ChevronDown, Settings } from 'lucide-react';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { useToast } from '@/components/ui/Toast';
 import { applyNoiseSuppression, getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 import {
   filterVoiceGridTracks,
@@ -139,12 +140,24 @@ function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; particip
  *  자동 녹화는 화상 탭(class-{classId}) 룸에서만 적용되며, 음성 채널은 미녹화 정책. */
 function CustomControlBar() {
   const { localParticipant } = useLocalParticipant();
+  const { toast } = useToast();
 
   const isMicOn = localParticipant.isMicrophoneEnabled;
   const isCamOn = localParticipant.isCameraEnabled;
   const isScreenOn = localParticipant.isScreenShareEnabled;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // 입장 시 마이크 default OFF — 사용자가 모르고 못 들리는 채 발언 방지용 hint (세션 1회).
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('campfire:mic-off-hint')) return;
+      toastRef.current('마이크가 꺼진 채로 입장했습니다. 발언하려면 마이크 버튼을 켜주세요.', 'info');
+      sessionStorage.setItem('campfire:mic-off-hint', '1');
+    } catch { /* private mode */ }
+  }, []);
 
   // 마이크 트랙 publish 시 노이즈 캔슬레이션 자동 적용 (실패 시 영속 OFF)
   useEffect(() => {

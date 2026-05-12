@@ -780,6 +780,18 @@ function VideoControlBar({
     return () => { localParticipant.off(ParticipantEvent.AttributesChanged, sync); };
   }, [localParticipant]);
 
+  // 입장 시 마이크 default OFF — 사용자가 못 들리는 거 모르고 발언하는 케이스 방지용 1회 hint.
+  // mount 1회만 의도 — toast는 useToast의 안정된 함수 reference.
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('campfire:mic-off-hint')) return;
+      toastRef.current('마이크가 꺼진 채로 입장했습니다. 발언하려면 마이크 버튼을 켜주세요.', 'info');
+      sessionStorage.setItem('campfire:mic-off-hint', '1');
+    } catch { /* private mode */ }
+  }, []);
+
   // 마이크 트랙이 publish되면 저장된 노이즈 캔슬레이션 설정을 자동 적용 (실패 시 영속 OFF)
   useEffect(() => {
     const apply = async () => {
@@ -865,7 +877,18 @@ function VideoControlBar({
 
       {/* 화면 공유 — audio: true로 시스템/탭 오디오 함께 캡처 (Chrome/Edge 탭 공유 시 사용자가 "탭 오디오 공유" 체크 필요). */}
       <button
-        onClick={() => localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true })}
+        onClick={() => {
+          if (!isScreenOn) {
+            // 첫 클릭 시 소리 공유 안내 — sessionStorage로 세션당 1회만 표시.
+            try {
+              if (!sessionStorage.getItem('campfire:screenshare-audio-hint')) {
+                toast('소리를 같이 송출하려면 "탭" 선택 + "탭 오디오 공유" 체크 (Chrome/Edge만)', 'info');
+                sessionStorage.setItem('campfire:screenshare-audio-hint', '1');
+              }
+            } catch { /* private mode 등 */ }
+          }
+          void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
+        }}
         className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'

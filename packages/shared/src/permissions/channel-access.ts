@@ -1,12 +1,39 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { isManagementRole } from '../role-presentation';
 
+/** 호출자가 이미 channel을 조회해 두었으면 그대로 넘겨 중복 fetch 회피.
+ *  필드 부족 시 라이브러리가 자체적으로 다시 fetch. */
+export interface ChannelMetaInput {
+  isPrivate: boolean;
+  allowManagerBypass?: boolean;
+}
+
 export interface ChannelAccessContext {
   prisma: PrismaClient | Prisma.TransactionClient;
   channelId: string;
   userId: string;
   enrollment?: { role: string } | null;
   userRole?: string;
+  /** 호출자가 이미 조회한 channel meta — 라이브러리 안에서의 중복 fetch 방지. */
+  channel?: ChannelMetaInput | null;
+}
+
+async function getChannelMeta(ctx: ChannelAccessContext, needBypass: boolean): Promise<ChannelMetaInput | null> {
+  if (ctx.channel) {
+    if (needBypass && ctx.channel.allowManagerBypass === undefined) {
+      // 호출자가 bypass 안 줬으면 안전하게 다시 fetch
+      const ch = await ctx.prisma.channel.findUnique({
+        where: { id: ctx.channelId },
+        select: { isPrivate: true, allowManagerBypass: true },
+      });
+      return ch;
+    }
+    return ctx.channel;
+  }
+  return await ctx.prisma.channel.findUnique({
+    where: { id: ctx.channelId },
+    select: { isPrivate: true, allowManagerBypass: true },
+  });
 }
 
 /**
@@ -14,10 +41,7 @@ export interface ChannelAccessContext {
  * 토글 OFF여도 운영 역할(INSTRUCTOR/ASSISTANT/MANAGER)은 메타 통제 가능.
  */
 export async function canManageChannelMeta(ctx: ChannelAccessContext): Promise<boolean> {
-  const channel = await ctx.prisma.channel.findUnique({
-    where: { id: ctx.channelId },
-    select: { id: true, isPrivate: true },
-  });
+  const channel = await getChannelMeta(ctx, false);
   if (!channel) return false;
   if (!channel.isPrivate) return true;
   if (ctx.userRole === 'ADMIN') return true;
@@ -29,10 +53,7 @@ export async function canManageChannelMeta(ctx: ChannelAccessContext): Promise<b
  * 콘텐츠: 메시지 조회·전송·핀·읽음·unread 등. 토글 OFF면 운영 역할도 차단.
  */
 export async function canAccessChannelContent(ctx: ChannelAccessContext): Promise<boolean> {
-  const channel = await ctx.prisma.channel.findUnique({
-    where: { id: ctx.channelId },
-    select: { id: true, isPrivate: true, allowManagerBypass: true },
-  });
+  const channel = await getChannelMeta(ctx, true);
   if (!channel) return false;
   if (!channel.isPrivate) return true;
   if (ctx.userRole === 'ADMIN') return true;

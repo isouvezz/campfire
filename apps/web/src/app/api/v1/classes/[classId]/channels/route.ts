@@ -51,13 +51,15 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     },
   });
 
-  // 메타 권한으로 필터링 후 콘텐츠 접근 권한 계산
+  // 메타 권한으로 필터링 후 콘텐츠 접근 권한 계산.
+  // rawChannels에서 이미 isPrivate·allowManagerBypass select했으므로 각 채널 ch를 라이브러리에 직접 전달 — 중복 channel.findUnique 회피.
   const accessCtxBase = { userId: session.user.id, classId, enrollment, userRole: session.user.role };
   const filtered: Array<typeof rawChannels[number] & { canAccessContent: boolean }> = [];
   for (const ch of rawChannels) {
-    const canMeta = await canManageChannelMeta({ ...accessCtxBase, channelId: ch.id });
+    const channelMeta = { isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass };
+    const canMeta = await canManageChannelMeta({ ...accessCtxBase, channelId: ch.id, channel: channelMeta });
     if (!canMeta) continue;
-    const canContent = await canAccessChannelContent({ ...accessCtxBase, channelId: ch.id });
+    const canContent = await canAccessChannelContent({ ...accessCtxBase, channelId: ch.id, channel: channelMeta });
     filtered.push({ ...ch, canAccessContent: canContent });
   }
 

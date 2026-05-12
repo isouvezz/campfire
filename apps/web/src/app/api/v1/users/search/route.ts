@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { canViewClass } from '@/lib/group-permissions';
 
 export const GET = withErrorHandler(async (req: NextRequest) => {
   const session = await auth();
@@ -16,14 +17,9 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId required' } }, { status: 400 });
   }
 
-  // 요청자가 해당 클래스에 등록되어 있는지 확인 (ADMIN은 예외)
-  if (session.user.role !== 'ADMIN') {
-    const myEnrollment = await prisma.enrollment.findUnique({
-      where: { userId_classId: { userId: session.user.id, classId } },
-    });
-    if (!myEnrollment) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
-    }
+  // 클래스 가시 권한 — groups/suggestions와 동일 helper로 일관성 유지.
+  if (!(await canViewClass(session.user.id, session.user.role, classId))) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
   }
 
   // 같은 클래스의 유저만 조회. 빈 q면 전체 — 채널 멤버 선택 모달 등에서 직접 리스트 노출용.

@@ -33,11 +33,14 @@ export default function PrivateChannelsAuditPage() {
     load();
   }, [onlyBypassOff]);
 
-  async function forceDelete(channelId: string, name: string) {
-    if (!confirm(`정말 채널 "${name}"을(를) 삭제하시겠습니까?`)) return;
-    const res = await fetch(`/admin/api/v1/admin/private-channels/${channelId}`, { method: 'DELETE' });
+  async function forceDelete(c: PrivateChannel) {
+    // 영향 범위(클래스, 사용자/그룹 수)를 모두 표시한 두 단계 confirm — 오삭제 방지.
+    const totalAffected = c.memberCount + c.groupCount;
+    const msg = `채널 "${c.name}" 삭제\n클래스: ${c.className}\n자동 우회: ${c.allowManagerBypass ? 'ON' : 'OFF'}\n영향: 사용자 ${c.memberCount}명 + 그룹 ${c.groupCount}개 (총 ${totalAffected})\n\n계속하시겠습니까? 메시지 전부 함께 삭제됩니다.`;
+    if (!confirm(msg)) return;
+    const res = await fetch(`/admin/api/v1/admin/private-channels/${c.id}`, { method: 'DELETE' });
     if (res.ok) {
-      setChannels((prev) => prev.filter((c) => c.id !== channelId));
+      setChannels((prev) => prev.filter((x) => x.id !== c.id));
     } else {
       alert('삭제 실패');
     }
@@ -47,7 +50,10 @@ export default function PrivateChannelsAuditPage() {
     <div className="flex h-screen bg-[#313338]">
       <AdminSidebar active="private-channels" />
       <main className="flex-1 overflow-y-auto p-6">
-        <h1 className="mb-4 text-2xl font-bold text-white">비밀 채널 audit</h1>
+        <h1 className="mb-2 text-2xl font-bold text-white">비밀 채널 audit</h1>
+        <p className="mb-4 text-[12px] text-zinc-500">
+          강제 삭제 기록은 <code className="rounded bg-zinc-800 px-1 py-0.5">/audit</code> 페이지 또는 Grafana Explore (Loki audit_log)에서 확인.
+        </p>
         <label className="mb-4 flex items-center gap-2 text-sm text-zinc-300">
           <input
             type="checkbox"
@@ -57,9 +63,17 @@ export default function PrivateChannelsAuditPage() {
           관리자 자동 접근 OFF 채널만 보기
         </label>
         {loading ? (
-          <div className="text-zinc-400">Loading…</div>
+          <div className="flex items-center gap-2 text-zinc-400">
+            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
+              <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+            불러오는 중...
+          </div>
         ) : channels.length === 0 ? (
-          <div className="text-zinc-400">비밀 채널이 없습니다.</div>
+          <div className="text-zinc-400">
+            {onlyBypassOff ? '관리자 자동 접근 OFF인 채널이 없습니다.' : '비밀 채널이 없습니다.'}
+          </div>
         ) : (
           <table className="w-full text-sm text-zinc-200">
             <thead className="border-b border-zinc-700 text-left text-zinc-500">
@@ -88,7 +102,7 @@ export default function PrivateChannelsAuditPage() {
                   <td>{new Date(c.createdAt).toLocaleDateString('ko-KR')}</td>
                   <td>
                     <button
-                      onClick={() => forceDelete(c.id, c.name)}
+                      onClick={() => forceDelete(c)}
                       className="rounded bg-red-500 px-2 py-1 text-xs text-white hover:bg-red-600"
                     >
                       강제 삭제

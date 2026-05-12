@@ -623,10 +623,13 @@ const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
 
   if (groups.length === 0) return null;
 
+  // 멘션 popup은 8건 cap + max-h로 viewport 초과 방지 (groups/suggestions take=50 전체 노출 X).
+  const visibleGroups = groups.slice(0, 8);
+
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
       <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">그룹 멘션</div>
-      {groups.map((group, i) => (
+      {visibleGroups.map((group, i) => (
         <button
           key={group.id}
           type="button"
@@ -643,6 +646,11 @@ const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
           </div>
         </button>
       ))}
+      {groups.length > visibleGroups.length && (
+        <div className="px-3 py-1 text-[10px] text-zinc-500">
+          + {groups.length - visibleGroups.length}건 — 더 좁히려면 입력
+        </div>
+      )}
     </div>
   );
 });
@@ -687,9 +695,13 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
 
   if (items.length === 0) return null;
 
+  // 멘션 popup은 빠른 선택용 — users/search take=100을 모두 보여줄 필요 X.
+  // 8건으로 cap + 최대 높이 제한해서 viewport 초과 방지.
+  const visibleItems = items.slice(0, 8);
+
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
-      {items.map((item, i) => (
+    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+      {visibleItems.map((item, i) => (
         <button
           key={item.id}
           type="button"
@@ -715,6 +727,11 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
           </div>
         </button>
       ))}
+      {items.length > visibleItems.length && (
+        <div className="px-3 py-1 text-[10px] text-zinc-500">
+          + {items.length - visibleItems.length}건 — 더 좁히려면 입력
+        </div>
+      )}
     </div>
   );
 });

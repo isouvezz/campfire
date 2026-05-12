@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Hash, Mic, X } from 'lucide-react';
+import { Hash, Megaphone, Mic, X } from 'lucide-react';
 
 interface CreateChannelModalProps {
   isOpen: boolean;
@@ -41,6 +41,9 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
   const [groups, setGroups] = useState<ClassGroup[]>([]);
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(false);
+  // 사용자 섹션은 default collapse — 클래스에 50~100명일 때 그룹 영역이 가려지는 문제 방지.
+  // filter 입력 시 자동 expand로 검색 결과 노출.
+  const [usersExpanded, setUsersExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -110,6 +113,10 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    // 비공개 채널인데 멤버·그룹 0개면 본인만 보이는 고립 채널이 됨 — 사용자 실수 방지 confirm.
+    if (isPrivate && selectedMemberIds.size === 0 && selectedGroupIds.size === 0) {
+      if (!confirm('선택된 멤버·그룹이 없습니다. 본인만 접근 가능한 채널이 생성됩니다. 계속하시겠습니까?')) return;
+    }
     onCreate({
       name: trimmed,
       type,
@@ -189,6 +196,34 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                       텍스트
                     </div>
                     <div className="text-xs text-zinc-500">메시지, 이미지, 파일을 공유할 수 있습니다</div>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+                    type === 'ANNOUNCEMENT'
+                      ? 'border-orange-500 bg-orange-500/10'
+                      : 'border-zinc-700 hover:border-zinc-600 hover:bg-zinc-700/30'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="channelType"
+                    value="ANNOUNCEMENT"
+                    checked={type === 'ANNOUNCEMENT'}
+                    onChange={() => setType('ANNOUNCEMENT')}
+                    className="sr-only"
+                  />
+                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                    type === 'ANNOUNCEMENT' ? 'bg-orange-500/20 text-orange-400' : 'bg-zinc-700 text-zinc-400'
+                  }`}>
+                    <Megaphone size={18} />
+                  </div>
+                  <div>
+                    <div className={`text-sm font-medium ${type === 'ANNOUNCEMENT' ? 'text-white' : 'text-zinc-300'}`}>
+                      공지
+                    </div>
+                    <div className="text-xs text-zinc-500">강사·조교·매니저만 게시할 수 있는 공지 채널</div>
                   </div>
                 </label>
 
@@ -348,10 +383,15 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                       )}
                       {filteredUsers.length > 0 && (
                         <>
-                          <div className="sticky top-0 bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-t border-zinc-700">
-                            사용자 {filteredUsers.length}
-                          </div>
-                          {filteredUsers.map((u) => {
+                          <button
+                            type="button"
+                            onClick={() => setUsersExpanded((v) => !v)}
+                            className="sticky top-0 z-10 flex w-full items-center justify-between bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-t border-zinc-700 hover:text-zinc-300"
+                          >
+                            <span>사용자 {filteredUsers.length} {filter && '(filtered)'}</span>
+                            <span>{(usersExpanded || filter.trim()) ? '▾' : '▸'}</span>
+                          </button>
+                          {(usersExpanded || filter.trim()) && filteredUsers.map((u) => {
                             const checked = selectedMemberIds.has(u.id);
                             return (
                               <label

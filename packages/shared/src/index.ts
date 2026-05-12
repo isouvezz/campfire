@@ -8,4 +8,5 @@ export {
   canManageChannelMeta,
   canAccessChannelContent,
   type ChannelAccessContext,
+  type ChannelMetaInput,
 } from './permissions/channel-access';
