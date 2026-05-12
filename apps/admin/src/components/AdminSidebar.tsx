@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signOut, useSession } from 'next-auth/react';
 import {
@@ -34,8 +34,23 @@ const NAV_ITEMS = [
 ] as const;
 
 export function AdminSidebar({ active }: { active: string }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsedManual, setCollapsedManual] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const { data: session } = useSession();
+
+  // 모바일(<768px)에서는 자동 collapsed — main 영역을 더 확보. 데스크탑에서만 사용자 토글 가능.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  const collapsed = isMobile || collapsedManual;
+  const setCollapsed = (next: boolean) => {
+    if (!isMobile) setCollapsedManual(next);
+  };
 
   return (
     <aside
@@ -56,15 +71,17 @@ export function AdminSidebar({ active }: { active: string }) {
             </div>
           </div>
         )}
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className={`rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300 ${
-            collapsed ? 'mx-auto' : ''
-          }`}
-          title={collapsed ? '사이드바 열기' : '사이드바 닫기'}
-        >
-          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-        </button>
+        {!isMobile && (
+          <button
+            onClick={() => setCollapsed(!collapsed)}
+            className={`rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300 ${
+              collapsed ? 'mx-auto' : ''
+            }`}
+            title={collapsed ? '사이드바 열기' : '사이드바 닫기'}
+          >
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+        )}
       </div>
 
       {/* Navigation */}

@@ -242,9 +242,9 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   return (
     <div className="flex h-full">
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 채널 헤더 — 모바일에서는 AppShell 모바일 헤더가 대체 */}
-        <div className="hidden md:flex items-center justify-between border-b border-[#202225] px-4 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* 채널 헤더 — 모바일에서는 좌측(채널명·설명)은 AppShell 모바일 헤더가 대체, 우측 액션만 노출 */}
+        <div className="flex items-center justify-between border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
+          <div className="hidden md:flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
               {channelType === 'DM' ? (
                 <span>@ {channelName}</span>

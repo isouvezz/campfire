@@ -478,7 +478,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
       {/* 파일 미리보기 */}
       {files.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2 max-h-[100px] overflow-y-auto">
+        <div className="mb-2 flex flex-wrap gap-2 max-h-[60px] sm:max-h-[100px] overflow-y-auto">
           {files.map((pf, i) => (
             <div key={pf.file.name + pf.file.size} className="relative flex items-center gap-1.5 overflow-hidden rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs">
               {pf.uploading && pf.progress !== undefined && (
@@ -534,7 +534,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             {showEmoji && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowEmoji(false)} />
-                <div className="absolute bottom-10 right-0 z-50">
+                {/* 모바일: 화면 하단 중앙 시트, 데스크탑: 버튼 위 우측 absolute */}
+                <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-50 sm:absolute sm:left-auto sm:translate-x-0 sm:bottom-10 sm:right-0">
                   <Suspense fallback={<div className="rounded bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
                     <EmojiPicker
                       theme="dark"

@@ -47,30 +47,34 @@ export function RightSidebarShell({
   closeLabel,
 }: RightSidebarShellProps) {
   return (
-    <div className={`flex h-full w-full flex-col border-l border-[#202225] bg-[#2c2e35] ${widthClassName}`}>
-      <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {icon && <span className="text-zinc-400">{icon}</span>}
-          <h3 className="truncate text-sm font-semibold text-white">{title}</h3>
-          {count !== undefined && (
-            <span className="rounded-full bg-zinc-700/50 px-1.5 text-[10px] font-bold text-zinc-400">{count}</span>
-          )}
+    <>
+      {/* 모바일 backdrop — md+에서는 비활성 */}
+      <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
+      <div className={`flex flex-col border-l border-[#202225] bg-[#2c2e35] h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}>
+        <div className="flex items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {icon && <span className="text-zinc-400">{icon}</span>}
+            <h3 className="truncate text-sm font-semibold text-white">{title}</h3>
+            {count !== undefined && (
+              <span className="rounded-full bg-zinc-700/50 px-1.5 text-[10px] font-bold text-zinc-400">{count}</span>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            {headerActions}
+            <button
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+              aria-label={closeLabel ?? '패널 닫기'}
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {headerActions}
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
-            aria-label={closeLabel ?? '패널 닫기'}
-          >
-            <X size={16} />
-          </button>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto">{children}</div>
+          {footer}
         </div>
       </div>
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <div className="flex-1 overflow-y-auto">{children}</div>
-        {footer}
-      </div>
-    </div>
+    </>
   );
 }

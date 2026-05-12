@@ -427,7 +427,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="divide-y divide-zinc-800/60 px-6">
                   {section.settings.map((def) => (
-                    <div key={def.key} className="flex items-start justify-between gap-8 py-5">
+                    <div key={def.key} className="flex flex-col gap-3 py-5 md:flex-row md:items-start md:justify-between md:gap-8">
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <label className="text-sm font-medium text-white">{def.label}</label>

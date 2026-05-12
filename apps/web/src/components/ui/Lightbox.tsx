@@ -48,7 +48,7 @@ export function Lightbox({ src, alt, onClose }: LightboxProps) {
   return (
     <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-black/95 animate-fade-in" onClick={onClose}>
       {/* 상단 바 */}
-      <div className="absolute left-0 right-0 top-0 flex items-center justify-between px-4 py-3" onClick={(e) => e.stopPropagation()}>
+      <div className="absolute left-0 right-0 top-0 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3" onClick={(e) => e.stopPropagation()}>
         <span className="truncate text-sm text-zinc-400 max-w-[50vw]">{alt}</span>
         <div className="flex items-center gap-1">
           <button
