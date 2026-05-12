@@ -616,9 +616,11 @@ export function AppShell() {
           ) : (
           <>
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
-            {/* routeChannelId가 '_' (= undefined로 변환된 placeholder)일 때는 ClassEmptyPlaceholder를 즉시 렌더하지 않음.
-                채널 클릭 → router.push 사이의 짧은 윈도우에서 placeholder가 깜빡이는 회귀를 막기 위한 가드. */}
-            {selectedClassId && !selectedChannel && routeChannelId !== undefined ? (
+            {/* 채널 클릭 → router.push 사이의 짧은 윈도우에서 placeholder가 깜빡이는 회귀 방지.
+                - 클래스만 클릭 (URL `/_`): params.channelId === '_' → placeholder 표시 (데일리팝업/타이틀/설명)
+                - 채널 클릭 직후 (URL `/{channelId}`): params.channelId === channelId, selectedChannel은 잠깐 null → ChatPanel 렌더 (placeholder 깜빡임 막음)
+                - URL channelId 없음 (params.channelId === undefined): placeholder 표시 */}
+            {selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined) ? (
               <ClassEmptyPlaceholder
                 classId={selectedClassId}
                 className={classes.find((c) => c.classId === selectedClassId)?.className}
