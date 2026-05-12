@@ -108,11 +108,13 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       GROUP BY date
     `),
 
+    // 출석 = 해당 클래스에 ActivitySession이 있는 날 (KST 기준 DISTINCT date).
+    // attendance 테이블은 미사용 상태 — ActivitySession 기반으로 derive.
     prisma.$queryRaw<Array<{ date: string }>>(Prisma.sql`
-      SELECT DISTINCT TO_CHAR((joined_at AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS date
-      FROM attendance
+      SELECT DISTINCT TO_CHAR((started_at AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS date
+      FROM activity_sessions
       WHERE class_id = ${classId} AND user_id = ${userId}
-        AND joined_at >= ${startUtc} AND joined_at < ${endUtc}
+        AND started_at >= ${startUtc} AND started_at < ${endUtc}
     `),
 
     prisma.$queryRaw<Array<{ channel_id: string; dwell_ms: bigint; message_count: bigint }>>(Prisma.sql`

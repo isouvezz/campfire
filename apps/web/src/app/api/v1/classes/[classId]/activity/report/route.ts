@@ -167,13 +167,15 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       WHERE rn <= 3
     `),
 
+    // 출석 = 해당 클래스에 ActivitySession이 있는 날 (KST 기준 DISTINCT date).
+    // attendance 테이블은 미사용 상태 (frontend 호출 없음) — ActivitySession 기반으로 derive.
     prisma.$queryRaw<Array<{ user_id: string; attended_days: bigint }>>(Prisma.sql`
-      SELECT user_id, COUNT(DISTINCT DATE(joined_at AT TIME ZONE 'Asia/Seoul'))::bigint AS attended_days
-      FROM attendance
+      SELECT user_id, COUNT(DISTINCT (started_at AT TIME ZONE 'Asia/Seoul')::date)::bigint AS attended_days
+      FROM activity_sessions
       WHERE class_id = ${classId}
         AND user_id = ANY(${userIds}::text[])
-        AND joined_at >= ${startUtc}
-        AND joined_at < ${endUtc}
+        AND started_at >= ${startUtc}
+        AND started_at < ${endUtc}
       GROUP BY user_id
     `),
 
