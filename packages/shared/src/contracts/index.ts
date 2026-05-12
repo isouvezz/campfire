@@ -123,3 +123,27 @@ export interface AutoMessageDto {
 
 export const AUTO_MESSAGE_MAX_PER_CLASS = 10;
 export const AUTO_MESSAGE_MAX_CONTENT_LENGTH = 2000;
+
+// ── Activity tracking ────────────────────────────────────
+// Phase 1: 클래스별 멤버 활동 통계.
+// spec: 2026-05-12-activity-tracking-phase1-design.md
+
+export interface ActivityMemberDto {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  role: 'INSTRUCTOR' | 'ASSISTANT' | 'MANAGER' | 'MENTOR' | 'STUDENT';
+  status: 'online' | 'idle' | 'dnd' | 'offline';
+  statusMessage: string | null;
+  statusEmoji: string | null;
+  /** 오늘 첫 ActivitySession.startedAt (KST 기준 오늘 첫 진입). null = 오늘 미진입. */
+  firstEnteredAt: string | null;
+  /** 오늘 누적 활동 ms. 현재 열린 세션은 (now - startedAt) 포함. */
+  activeMs: number;
+  /** 가장 최근 ActivitySession.startedAt — "마지막 활동" 표시용. null = 오늘 활동 없음. */
+  lastActivityAt: string | null;
+}
+
+export interface ClassActivityResponseDto {
+  data: { members: ActivityMemberDto[] };
+}

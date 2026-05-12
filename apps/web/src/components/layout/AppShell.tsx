@@ -24,6 +24,7 @@ import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useClassBranding } from '@/hooks/useClassBranding';
+import { useAutoIdle } from '@/hooks/useAutoIdle';
 
 export function AppShell() {
   const router = useRouter();
@@ -89,6 +90,52 @@ export function AppShell() {
     window.addEventListener('user-status-change', handleStatusChange);
     return () => window.removeEventListener('user-status-change', handleStatusChange);
   }, []);
+
+  // 자동 IDLE 전환 (5분 무활동) — Phase 1 activity tracking spec §5
+  // useAutoIdle hook은 lowercase status ('online'|'idle'|'dnd'|'invisible')를 받음.
+  // Sidebar.tsx에 이미 userStatus state가 있고 'user-status-change' CustomEvent로 동기화되지만,
+  // AppShell에선 별도 state로 hook에 전달.
+  const [currentUserStatus, setCurrentUserStatus] = useState<string>('online');
+
+  useEffect(() => {
+    function syncStatus(e: Event): void {
+      const detail = (e as CustomEvent).detail;
+      if (typeof detail?.status === 'string') {
+        setCurrentUserStatus(detail.status.toLowerCase());
+      }
+    }
+    window.addEventListener('user-status-change', syncStatus);
+    return () => window.removeEventListener('user-status-change', syncStatus);
+  }, []);
+
+  // 초기 status 로드 — /api/v1/users/me 응답에서 status 가져옴 (응답 구조: { data: { status, ... } })
+  useEffect(() => {
+    fetch('/api/v1/users/me').then((r) => r.json()).then((data) => {
+      if (data?.data?.status) {
+        setCurrentUserStatus(String(data.data.status).toLowerCase());
+      }
+    }).catch(() => {});
+  }, []);
+
+  useAutoIdle({
+    currentStatus: currentUserStatus,
+    onIdle: () => {
+      window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: 'IDLE' } }));
+      fetch('/api/v1/users/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'IDLE' }),
+      }).catch(() => {});
+    },
+    onActive: () => {
+      window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: 'ONLINE' } }));
+      fetch('/api/v1/users/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'ONLINE' }),
+      }).catch(() => {});
+    },
+  });
 
   // ref로 최신값 참조 (stale closure 방지용)
   const channelsRef = useRef(channels);

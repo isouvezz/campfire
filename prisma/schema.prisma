@@ -62,11 +62,11 @@ enum RecordingTrigger {
 // ─── Models ──────────────────────────────────────────
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  name         String
-  passwordHash String   @map("password_hash")
-  globalRole   GlobalRole @default(USER) @map("global_role")
+  id              String     @id @default(uuid())
+  email           String     @unique
+  name            String
+  passwordHash    String     @map("password_hash")
+  globalRole      GlobalRole @default(USER) @map("global_role")
   apiKey          String?    @unique @map("api_key")
   avatarUrl       String?    @map("avatar_url")
   status          UserStatus @default(ONLINE)
@@ -77,38 +77,39 @@ model User {
   isActive        Boolean    @default(true) @map("is_active")
   updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  enrollments      Enrollment[]
-  messages         Message[]
-  readStates       ChannelReadState[]
-  reactions        Reaction[]
-  voiceParticipants VoiceParticipant[]
-  attendance       Attendance[]
-  auditLogs        AuditLog[]
-  clientLogs       ClientLog[]
-  channelMembers   ChannelMember[]
-  notifications    Notification[]     @relation("UserNotifications")
-  groupMemberships GroupMember[]
-  dmHides          DmHide[]
-  favorites        UserChannelFavorite[]
-  dailyPopupsUpdated DailyPopup[]      @relation("DailyPopupUpdatedBy")
-  dailyPopupViews    DailyPopupView[]
+  enrollments         Enrollment[]
+  messages            Message[]
+  readStates          ChannelReadState[]
+  reactions           Reaction[]
+  voiceParticipants   VoiceParticipant[]
+  attendance          Attendance[]
+  auditLogs           AuditLog[]
+  clientLogs          ClientLog[]
+  channelMembers      ChannelMember[]
+  notifications       Notification[]        @relation("UserNotifications")
+  groupMemberships    GroupMember[]
+  dmHides             DmHide[]
+  favorites           UserChannelFavorite[]
+  dailyPopupsUpdated  DailyPopup[]          @relation("DailyPopupUpdatedBy")
+  dailyPopupViews     DailyPopupView[]
   classBot            ClassBot?
-  createdAutoMessages AutoMessage[] @relation("CreatedAutoMessages")
+  createdAutoMessages AutoMessage[]         @relation("CreatedAutoMessages")
+  activitySessions    ActivitySession[]
 
   @@map("users")
 }
 
 model Class {
-  id          String   @id @default(uuid())
-  name        String
-  description String?
-  isArchived  Boolean  @default(false) @map("is_archived")
-  brandingMode  String  @default("inherit") @map("branding_mode")
-  brandingText  String? @db.VarChar(40) @map("branding_text")
-  brandingImage String? @db.VarChar(500) @map("branding_image")
-  colorPreset   String? @db.VarChar(16) @map("color_preset")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid())
+  name          String
+  description   String?
+  isArchived    Boolean  @default(false) @map("is_archived")
+  brandingMode  String   @default("inherit") @map("branding_mode")
+  brandingText  String?  @map("branding_text") @db.VarChar(40)
+  brandingImage String?  @map("branding_image") @db.VarChar(500)
+  colorPreset   String?  @map("color_preset") @db.VarChar(16)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   enrollments      Enrollment[]
   channels         Channel[]
@@ -117,8 +118,9 @@ model Class {
   groups           Group[]
   dailyPopup       DailyPopup?
   dailyPopupViews  DailyPopupView[]
-  bot          ClassBot?
-  autoMessages AutoMessage[]
+  bot              ClassBot?
+  autoMessages     AutoMessage[]
+  activitySessions ActivitySession[]
 
   @@map("classes")
 }
@@ -178,7 +180,7 @@ model Recording {
   createdAt   DateTime         @default(now()) @map("created_at")
   updatedAt   DateTime         @updatedAt @map("updated_at")
 
-  class       Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
 
   @@index([classId, startedAt(sort: Desc)])
   @@index([status])
@@ -219,7 +221,7 @@ model Channel {
   allowManagerBypass Boolean     @default(true) @map("allow_manager_bypass")
   createdAt          DateTime    @default(now()) @map("created_at")
 
-  class             Class              @relation(fields: [classId], references: [id])
+  class             Class                 @relation(fields: [classId], references: [id])
   messages          Message[]
   readStates        ChannelReadState[]
   voiceParticipants VoiceParticipant[]
@@ -227,7 +229,7 @@ model Channel {
   dmHides           DmHide[]
   favorites         UserChannelFavorite[]
   channelGroups     ChannelGroup[]
-  autoMessages AutoMessage[]
+  autoMessages      AutoMessage[]
 
   @@index([classId])
   @@map("channels")
@@ -247,12 +249,12 @@ model ChannelMember {
 }
 
 model ChannelGroup {
-  channelId  String   @map("channel_id")
-  groupId    String   @map("group_id")
-  addedAt    DateTime @default(now()) @map("added_at")
+  channelId String   @map("channel_id")
+  groupId   String   @map("group_id")
+  addedAt   DateTime @default(now()) @map("added_at")
 
-  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  group      Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@id([channelId, groupId])
   @@index([groupId])
@@ -293,7 +295,7 @@ model DailyPopup {
 model DailyPopupView {
   userId       String   @map("user_id")
   classId      String   @map("class_id")
-  lastSeenDate DateTime @db.Date @map("last_seen_date")
+  lastSeenDate DateTime @map("last_seen_date") @db.Date
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -330,11 +332,11 @@ model Message {
 }
 
 model ChannelReadState {
-  id               String   @id @default(uuid())
-  userId           String   @map("user_id")
-  channelId        String   @map("channel_id")
-  lastReadMessageId String? @map("last_read_message_id")
-  lastReadAt       DateTime @default(now()) @map("last_read_at")
+  id                String   @id @default(uuid())
+  userId            String   @map("user_id")
+  channelId         String   @map("channel_id")
+  lastReadMessageId String?  @map("last_read_message_id")
+  lastReadAt        DateTime @default(now()) @map("last_read_at")
 
   user    User    @relation(fields: [userId], references: [id])
   channel Channel @relation(fields: [channelId], references: [id])
@@ -387,12 +389,12 @@ model VoiceParticipant {
 }
 
 model Attendance {
-  id        String   @id @default(uuid())
-  classId   String   @map("class_id")
-  userId    String   @map("user_id")
-  joinedAt  DateTime @default(now()) @map("joined_at")
-  leftAt    DateTime? @map("left_at")
-  duration  Int?     @map("duration_seconds")
+  id       String    @id @default(uuid())
+  classId  String    @map("class_id")
+  userId   String    @map("user_id")
+  joinedAt DateTime  @default(now()) @map("joined_at")
+  leftAt   DateTime? @map("left_at")
+  duration Int?      @map("duration_seconds")
 
   class Class @relation(fields: [classId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
@@ -421,8 +423,8 @@ model AuditLog {
 model ClientLog {
   id        String   @id @default(uuid())
   userId    String?  @map("user_id")
-  level     String   // 'error' | 'warn' | 'info'
-  source    String   // 'video' | 'voice' | 'socket' | 'media'
+  level     String // 'error' | 'warn' | 'info'
+  source    String // 'video' | 'voice' | 'socket' | 'media'
   message   String   @db.VarChar(500)
   context   Json?
   createdAt DateTime @default(now()) @map("created_at")
@@ -476,7 +478,7 @@ model ClassBot {
   classId   String   @unique @map("class_id")
   userId    String   @unique @map("user_id")
   createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt       @map("updated_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -487,17 +489,17 @@ model ClassBot {
 /// 채널 단위 자동 메시지 — cron 스케줄 기반 발송.
 /// spec: docs/superpowers/specs/2026-05-12-auto-messages-design.md
 model AutoMessage {
-  id        String   @id @default(uuid())
-  classId   String   @map("class_id")
-  channelId String   @map("channel_id")
-  cron      String   @db.VarChar(64)
-  content   String   @db.Text
-  enabled   Boolean  @default(true)
+  id        String    @id @default(uuid())
+  classId   String    @map("class_id")
+  channelId String    @map("channel_id")
+  cron      String    @db.VarChar(64)
+  content   String    @db.Text
+  enabled   Boolean   @default(true)
   nextRunAt DateTime? @map("next_run_at")
   lastRunAt DateTime? @map("last_run_at")
-  createdBy String   @map("created_by")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt       @map("updated_at")
+  createdBy String    @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
   class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
   channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
@@ -506,4 +508,22 @@ model AutoMessage {
   @@index([classId, enabled])
   @@index([nextRunAt])
   @@map("auto_messages")
+}
+
+model ActivitySession {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  classId    String    @map("class_id")
+  startedAt  DateTime  @map("started_at")
+  endedAt    DateTime? @map("ended_at")
+  durationMs Int?      @map("duration_ms")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([userId, classId, startedAt])
+  @@index([classId, startedAt])
+  @@index([endedAt])
+  @@map("activity_sessions")
 }

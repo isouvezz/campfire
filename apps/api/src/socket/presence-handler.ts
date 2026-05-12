@@ -1,6 +1,7 @@
 import type { Server } from 'socket.io';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
+import { closeAllForUser } from '../lib/activity-session.js';
 
 // In-memory presence (userId → status info)
 interface UserPresence {
@@ -64,6 +65,15 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
 
     onlineUsers.set(socket.user.id, presence);
 
+    // IDLE/DND/INVISIBLE로 전환되면 모든 열린 활동 세션 종료
+    try {
+      if (presence.status === 'IDLE' || presence.status === 'DND' || presence.status === 'INVISIBLE') {
+        await closeAllForUser(socket.user.id);
+      }
+    } catch (err) {
+      console.error('[activity-session] status transition close failed:', err);
+    }
+
     // INVISIBLE이면 오프라인으로 브로드캐스트
     const broadcastStatus = presence.status === 'INVISIBLE' ? 'offline' : presence.status.toLowerCase();
     io.emit('presence:update', {
@@ -85,6 +95,10 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     if (userSockets.length === 0) {
       onlineUsers.delete(userId);
       io.emit('presence:update', { userId, status: 'offline', statusMessage: null, statusEmoji: null });
+      // 마지막 소켓 disconnect — 모든 활동 세션 close
+      void closeAllForUser(userId).catch((err) => {
+        console.error('[activity-session] disconnect close failed:', err);
+      });
     }
   });
 }

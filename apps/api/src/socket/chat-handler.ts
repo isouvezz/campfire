@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 import { fanoutGroupMentionNotifications } from './group-mention-fanout.js';
 import { fanoutAllMentionNotifications } from './fanout-all-mention.js';
+import { recordChannelEnter } from '../lib/activity-session.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -41,6 +42,15 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     }
 
     socket.join(`channel:${channelId}`);
+
+    // 활동 세션 라이프사이클 — 클래스 채널 진입 시 (DM 제외).
+    // 같은 사용자가 다른 클래스로 이동하면 lib가 이전 세션을 close.
+    try {
+      await recordChannelEnter(socket.user.id, channel.classId);
+    } catch (err) {
+      console.error('[activity-session] recordChannelEnter failed:', err);
+      // 활동 추적 실패는 채팅 동작에 영향 주지 않음
+    }
   });
 
   // 배치 채널 입장 — 여러 채널을 한 번에 join (초기 로딩 최적화)

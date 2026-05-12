@@ -14,6 +14,7 @@ import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
 import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js';
+import { cleanupOrphans } from './lib/activity-session.js';
 
 const app = express();
 app.use(cors({ origin: config.cors.origin, credentials: true }));
@@ -123,6 +124,14 @@ async function start(): Promise<void> {
   } catch (err) {
     console.error('[scheduler] init failed:', err);
     // 스케줄러 실패해도 서버 자체는 가동 — 채팅·화상은 정상 동작
+  }
+
+  // 활동 세션 orphan cleanup — 직전 startup 이후 close되지 않은 row 닫기
+  try {
+    await cleanupOrphans();
+  } catch (err) {
+    console.error('[activity-session] cleanupOrphans failed:', err);
+    // 실패해도 서버는 가동 — 다음 startup 시 다시 시도
   }
 
   httpServer.listen(config.port, () => {

@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { useAutoIdle } from './useAutoIdle';
+
+describe('useAutoIdle', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('5분 무활동 시 onIdle 호출', () => {
+    const onIdle = vi.fn();
+    const onActive = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'online', onIdle, onActive }));
+
+    act(() => {
+      vi.advanceTimersByTime(5 * 60 * 1000 + 100);
+    });
+    expect(onIdle).toHaveBeenCalledOnce();
+    expect(onActive).not.toHaveBeenCalled();
+  });
+
+  it('5분 내 활동 발생하면 onIdle 호출 안 함', () => {
+    const onIdle = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'online', onIdle, onActive: vi.fn() }));
+
+    act(() => {
+      vi.advanceTimersByTime(4 * 60 * 1000);
+      window.dispatchEvent(new MouseEvent('mousemove'));
+      vi.advanceTimersByTime(60 * 1000);
+    });
+    expect(onIdle).not.toHaveBeenCalled();
+  });
+
+  it('IDLE 상태에서 활동 발생 시 onActive 호출', () => {
+    const onIdle = vi.fn();
+    const onActive = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'idle', onIdle, onActive }));
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    });
+    expect(onActive).toHaveBeenCalledOnce();
+  });
+
+  it('throttle: 1초 내 여러 mousemove → onActive 1회', () => {
+    const onActive = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'idle', onIdle: vi.fn(), onActive }));
+
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove'));
+      vi.advanceTimersByTime(100);
+      window.dispatchEvent(new MouseEvent('mousemove'));
+      vi.advanceTimersByTime(100);
+      window.dispatchEvent(new MouseEvent('mousemove'));
+    });
+    expect(onActive).toHaveBeenCalledOnce();
+  });
+
+  it('DND 상태면 onIdle 호출 안 함', () => {
+    const onIdle = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'dnd', onIdle, onActive: vi.fn() }));
+
+    act(() => {
+      vi.advanceTimersByTime(10 * 60 * 1000);
+    });
+    expect(onIdle).not.toHaveBeenCalled();
+  });
+
+  it('INVISIBLE 상태면 onIdle 호출 안 함', () => {
+    const onIdle = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'invisible', onIdle, onActive: vi.fn() }));
+
+    act(() => {
+      vi.advanceTimersByTime(10 * 60 * 1000);
+    });
+    expect(onIdle).not.toHaveBeenCalled();
+  });
+
+  it('visibilitychange hidden → 5분 후 onIdle 호출', () => {
+    const onIdle = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'online', onIdle, onActive: vi.fn() }));
+
+    act(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.advanceTimersByTime(5 * 60 * 1000 + 100);
+    });
+    expect(onIdle).toHaveBeenCalledOnce();
+  });
+
+  it('visibilitychange visible 시 lastActivityAt 갱신', () => {
+    const onIdle = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'online', onIdle, onActive: vi.fn() }));
+
+    act(() => {
+      vi.advanceTimersByTime(4 * 60 * 1000);
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.advanceTimersByTime(4 * 60 * 1000);
+    });
+    expect(onIdle).not.toHaveBeenCalled();
+  });
+});

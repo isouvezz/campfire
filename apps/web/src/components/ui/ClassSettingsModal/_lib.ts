@@ -15,7 +15,7 @@ export function canManageMember(
   return isManagementRole(actorRole);
 }
 
-export const TAB_IDS = ['general', 'members', 'groups', 'announcements', 'daily-popup', 'auto-messages', 'color'] as const;
+export const TAB_IDS = ['general', 'members', 'groups', 'announcements', 'daily-popup', 'auto-messages', 'activity', 'color'] as const;
 export type TabId = typeof TAB_IDS[number];
 
 export const TAB_LABELS: Record<TabId, string> = {
@@ -25,5 +25,6 @@ export const TAB_LABELS: Record<TabId, string> = {
   announcements: '공지 채널',
   'daily-popup': '데일리 팝업',
   'auto-messages': '자동 메시지',
+  activity: '수강생 현황',
   color: '클래스 색상',
 };

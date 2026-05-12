@@ -1,0 +1,70 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+
+const IDLE_THRESHOLD_MS = 5 * 60 * 1000; // 5분
+const THROTTLE_MS = 1000; // 활동 이벤트 throttle
+
+interface UseAutoIdleOptions {
+  /** 현재 사용자 status — 'online'/'idle'/'dnd'/'invisible' (lowercase) */
+  currentStatus: string;
+  /** 5분 무활동 시 호출 (ONLINE → IDLE 전환) */
+  onIdle: () => void;
+  /** 활동 감지 시 호출 (IDLE → ONLINE 전환). IDLE 상태일 때만 실제 emit해야 함 */
+  onActive: () => void;
+}
+
+/**
+ * 자동 IDLE 전환 hook.
+ * - mouse/keyboard/touch/scroll throttled 1초 + visibilitychange listener
+ * - 5분 무활동 시 onIdle
+ * - 활동 시 onActive (status가 idle인 경우에만 실제 effect)
+ * - DND/INVISIBLE은 사용자 명시 설정 — 자동 전환 차단
+ */
+export function useAutoIdle({ currentStatus, onIdle, onActive }: UseAutoIdleOptions): void {
+  const lastActivityAtRef = useRef<number>(Date.now());
+  const lastEmitAtRef = useRef<number>(0);
+  const statusRef = useRef(currentStatus);
+  statusRef.current = currentStatus;
+  const onIdleRef = useRef(onIdle);
+  onIdleRef.current = onIdle;
+  const onActiveRef = useRef(onActive);
+  onActiveRef.current = onActive;
+
+  useEffect(() => {
+    function handleActivity(): void {
+      const now = Date.now();
+      lastActivityAtRef.current = now;
+
+      if (statusRef.current === 'idle' && now - lastEmitAtRef.current >= THROTTLE_MS) {
+        lastEmitAtRef.current = now;
+        onActiveRef.current();
+      }
+    }
+
+    function handleVisibility(): void {
+      if (!document.hidden) {
+        lastActivityAtRef.current = Date.now();
+      }
+    }
+
+    const events = ['mousemove', 'keydown', 'touchstart', 'scroll'] as const;
+    for (const e of events) window.addEventListener(e, handleActivity, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    const interval = setInterval(() => {
+      const status = statusRef.current;
+      if (status === 'dnd' || status === 'invisible') return;
+      if (status === 'idle') return;
+      if (Date.now() - lastActivityAtRef.current >= IDLE_THRESHOLD_MS) {
+        onIdleRef.current();
+      }
+    }, 30 * 1000);
+
+    return () => {
+      for (const e of events) window.removeEventListener(e, handleActivity);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearInterval(interval);
+    };
+  }, []);
+}
