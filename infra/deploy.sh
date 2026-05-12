@@ -84,6 +84,7 @@ if [ ! -f .env ] || grep -q "YOUR_SERVER_IP" .env; then
   LIVEKIT_API_KEY="campfire_$(openssl rand -hex 8)"
   LIVEKIT_API_SECRET=$(openssl rand -base64 32 | tr -d '/+=')
   GRAFANA_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+  INTERNAL_SCHEDULER_TOKEN=$(openssl rand -hex 32)
 
   cat > .env <<EOF
 APP_URL=https://$SERVER_IP
@@ -95,6 +96,7 @@ LIVEKIT_URL=wss://$SERVER_IP/livekit/
 LIVEKIT_API_KEY=$LIVEKIT_API_KEY
 LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET
 GRAFANA_PASSWORD=$GRAFANA_PASSWORD
+INTERNAL_SCHEDULER_TOKEN=$INTERNAL_SCHEDULER_TOKEN
 EOF
 
   echo "  ✓ 환경 변수 자동 생성 완료"
@@ -106,6 +108,11 @@ else
     GRAFANA_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
     echo "GRAFANA_PASSWORD=$GRAFANA_PASSWORD" >> .env
     echo "  ✓ GRAFANA_PASSWORD 추가 (신규 32자 random)"
+  fi
+  if ! grep -q "^INTERNAL_SCHEDULER_TOKEN=" .env; then
+    INTERNAL_SCHEDULER_TOKEN=$(openssl rand -hex 32)
+    echo "INTERNAL_SCHEDULER_TOKEN=$INTERNAL_SCHEDULER_TOKEN" >> .env
+    echo "  ✓ INTERNAL_SCHEDULER_TOKEN 추가 (신규 64자 hex random)"
   fi
 fi
 

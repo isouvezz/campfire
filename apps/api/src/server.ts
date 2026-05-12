@@ -13,7 +13,7 @@ import { registerVideoHandlers } from './socket/video-handler.js';
 import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
-import { initAutoMessageScheduler } from './scheduler/auto-messages.js';
+import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js';
 
 const app = express();
 app.use(cors({ origin: config.cors.origin, credentials: true }));
@@ -43,6 +43,31 @@ app.get('/health', async (_req, res) => {
 app.get('/metrics', async (_req, res) => {
   res.set('Content-Type', registry.contentType);
   res.end(await registry.metrics());
+});
+
+// Internal scheduler sync — web에서 AutoMessage CRUD 후 호출
+// x-internal-token 헤더로 인증. token 미설정 시 endpoint 비활성화 (배포 안전장치).
+app.post('/internal/scheduler/sync', express.json(), async (req, res) => {
+  if (!config.internalToken) {
+    res.status(503).json({ error: 'internal-token-not-configured' });
+    return;
+  }
+  if (req.headers['x-internal-token'] !== config.internalToken) {
+    res.status(401).json({ error: 'invalid-token' });
+    return;
+  }
+  const id = (req.body as { autoMessageId?: unknown })?.autoMessageId;
+  if (typeof id !== 'string') {
+    res.status(400).json({ error: 'autoMessageId required' });
+    return;
+  }
+  try {
+    const result = await syncJob(id, io);
+    res.json({ autoMessageId: id, status: result });
+  } catch (err) {
+    console.error('[scheduler] sync failed:', err);
+    res.status(500).json({ error: 'sync-failed' });
+  }
 });
 
 const httpServer = createServer(app);

@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import { hash } from 'bcryptjs';
 import cronParser from 'cron-parser';
 import { withErrorHandler } from '@/lib/api-error';
+import { notifyScheduler } from '@/lib/scheduler-sync';
 import { isManagementRole, AUTO_MESSAGE_MAX_PER_CLASS, AUTO_MESSAGE_MAX_CONTENT_LENGTH } from '@campfire/shared';
 
 type Ctx = { params: Promise<{ classId: string }> };
@@ -120,6 +121,8 @@ export const POST = withErrorHandler(async (req: Request, { params }: Ctx) => {
     },
     include: { channel: { select: { name: true } } },
   });
+
+  await notifyScheduler(created.id);
 
   return NextResponse.json({
     data: {

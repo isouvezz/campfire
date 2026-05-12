@@ -100,6 +100,9 @@ services:
       OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-chuncheon-1}
       OCI_STORAGE_ACCESS_KEY: ${OCI_STORAGE_ACCESS_KEY:-}
       OCI_STORAGE_SECRET_KEY: ${OCI_STORAGE_SECRET_KEY:-}
+      # AutoMessage CRUD 직후 api 스케줄러에 in-memory 동기화 요청 (docker network 내부).
+      INTERNAL_SCHEDULER_URL: http://api:3001
+      INTERNAL_SCHEDULER_TOKEN: ${INTERNAL_SCHEDULER_TOKEN:?INTERNAL_SCHEDULER_TOKEN 필수}
     # Sprint 2: livekit-1에서 webhook을 web의 /api/v1/livekit/webhook으로 호출.
     # 별 호스트라 docker network 내부 통신 불가 — private IP binding.
     # WEB_PRIVATE_BIND 미설정 시 127.0.0.1 fallback (로컬 dev/테스트 안전).
@@ -131,6 +134,8 @@ services:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
       LIVEKIT_URL: ${LIVEKIT_HOST:-http://livekit:7880}
+      # web에서 /internal/scheduler/sync 호출 시 x-internal-token 검증.
+      INTERNAL_SCHEDULER_TOKEN: ${INTERNAL_SCHEDULER_TOKEN:?INTERNAL_SCHEDULER_TOKEN 필수}
     depends_on:
       postgres:
         condition: service_healthy

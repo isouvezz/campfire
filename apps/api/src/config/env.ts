@@ -29,4 +29,5 @@ export const config = {
   auth: {
     secret: required('AUTH_SECRET'),
   },
+  internalToken: optional('INTERNAL_SCHEDULER_TOKEN', ''),
 } as const;

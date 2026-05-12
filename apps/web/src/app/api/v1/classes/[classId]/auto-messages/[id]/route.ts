@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import cronParser from 'cron-parser';
 import { withErrorHandler } from '@/lib/api-error';
+import { notifyScheduler } from '@/lib/scheduler-sync';
 import { isManagementRole, AUTO_MESSAGE_MAX_CONTENT_LENGTH } from '@campfire/shared';
 
 type Ctx = { params: Promise<{ classId: string; id: string }> };
@@ -83,6 +84,8 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: Ctx) => {
     include: { channel: { select: { name: true } } },
   });
 
+  await notifyScheduler(updated.id);
+
   return NextResponse.json({
     data: {
       autoMessage: {
@@ -113,5 +116,6 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: Ctx) =>
     return new NextResponse(null, { status: 204 });
   }
   await prisma.autoMessage.delete({ where: { id } });
+  await notifyScheduler(id);
   return new NextResponse(null, { status: 204 });
 });

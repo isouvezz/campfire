@@ -55,4 +55,10 @@ export const env = {
   api: {
     publicUrl: optional('NEXT_PUBLIC_API_URL', 'http://localhost:3001'),
   },
+
+  /** web → api 내부 호출 (AutoMessage 스케줄러 동기화) */
+  internalScheduler: {
+    url: optional('INTERNAL_SCHEDULER_URL', 'http://localhost:3001'),
+    token: optional('INTERNAL_SCHEDULER_TOKEN', ''),
+  },
 } as const;

@@ -32,6 +32,21 @@ export function isRegistered(autoMessageId: string): boolean {
   return jobs.has(autoMessageId);
 }
 
+/**
+ * web → api 통지로 호출됨. DB 현재 상태에 맞춰 in-memory 등록/해제.
+ * - row 없거나 enabled=false → unregister
+ * - row 있고 enabled=true → register (기존 등록 있으면 stop 후 재등록)
+ */
+export async function syncJob(autoMessageId: string, io: Server): Promise<'registered' | 'unregistered'> {
+  const msg = await prisma.autoMessage.findUnique({ where: { id: autoMessageId } });
+  if (!msg || !msg.enabled) {
+    unregisterJob(autoMessageId);
+    return 'unregistered';
+  }
+  registerJob(msg.id, msg.cron, io);
+  return 'registered';
+}
+
 async function execute(autoMessageId: string, io: Server): Promise<void> {
   try {
     const msg = await prisma.autoMessage.findUnique({
