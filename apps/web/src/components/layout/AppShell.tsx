@@ -170,11 +170,11 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반)
+  // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반). branding loaded 전엔 default Campfire.
   useEffect(() => {
     let total = 0;
     for (const count of unreadCounts.values()) total += count;
-    const base = branding.text;
+    const base = branding.text || 'Campfire';
     document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${base}` : base;
   }, [unreadCounts, branding.text]);
 
@@ -523,7 +523,7 @@ export function AppShell() {
               ? selectedChannel?.type === 'DM'
                 ? `@ ${selectedChannelName}`
                 : `# ${selectedChannelName}`
-              : branding.text}
+              : branding.loaded ? branding.text : ''}
           </span>
           <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
             <Search size={18} />
@@ -563,7 +563,9 @@ export function AppShell() {
           ) : (
           <>
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
-            {selectedClassId && !selectedChannel ? (
+            {/* routeChannelId가 '_' (= undefined로 변환된 placeholder)일 때는 ClassEmptyPlaceholder를 즉시 렌더하지 않음.
+                채널 클릭 → router.push 사이의 짧은 윈도우에서 placeholder가 깜빡이는 회귀를 막기 위한 가드. */}
+            {selectedClassId && !selectedChannel && routeChannelId !== undefined ? (
               <ClassEmptyPlaceholder
                 classId={selectedClassId}
                 className={classes.find((c) => c.classId === selectedClassId)?.className}

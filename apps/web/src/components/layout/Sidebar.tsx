@@ -244,9 +244,9 @@ export const Sidebar = memo(function Sidebar({
           </button>
         )}
 
-        {/* 헤더 */}
-        <div className="border-b border-[#202225] px-4 py-3">
-          <LogoRenderer branding={branding} />
+        {/* 헤더 — branding fetch 완료 전엔 미렌더 (default "Campfire" → 실제 로고 flash 방지) */}
+        <div className="border-b border-[#202225] px-4 py-3 min-h-[48px]">
+          {branding.loaded && <LogoRenderer branding={branding} />}
         </div>
 
         {/* 클래스 */}

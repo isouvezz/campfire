@@ -32,7 +32,9 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const messagesRef = useRef<MessageDto[]>([]);
   messagesRef.current = messages;
-  const [isLoading, setIsLoading] = useState(false);
+  // channelId가 있으면 useEffect의 fetch 시작 전 한 프레임 동안 empty placeholder가 잠깐 보이던 회귀 방지.
+  // 첫 paint에서 곧 fetch가 시작될 것을 알면 skeleton 유지가 정상.
+  const [isLoading, setIsLoading] = useState<boolean>(!!channelId);
   const [hasMore, setHasMore] = useState(false);
   const cursorRef = useRef<string | null>(null);
   const lastLoadedChannelRef = useRef<string | null>(null);

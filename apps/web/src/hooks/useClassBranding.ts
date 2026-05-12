@@ -16,9 +16,15 @@ export function dispatchClassBrandingRefresh(): void {
   }
 }
 
-export function useClassBranding(classId: string | null): BrandingResolution {
-  const [resolution, setResolution] = useState<BrandingResolution>({
-    mode: 'text', text: '🔥 Campfire', image: null,
+export interface BrandingState extends BrandingResolution {
+  /** API fetch 완료 여부. false면 호출처가 placeholder/skeleton 또는 미렌더 선택. */
+  loaded: boolean;
+}
+
+export function useClassBranding(classId: string | null): BrandingState {
+  // 초기값에 default text를 두면 fetch 전 "Campfire"가 깜빡임. loaded=false로 호출처가 미렌더 처리할 수 있게 함.
+  const [state, setState] = useState<BrandingState>({
+    mode: 'text', text: '', image: null, loaded: false,
   });
 
   useEffect(() => {
@@ -33,7 +39,7 @@ export function useClassBranding(classId: string | null): BrandingResolution {
         cls = r?.data ?? null;
       }
       if (cancelled) return;
-      setResolution(resolveBranding(cls, platform));
+      setState({ ...resolveBranding(cls, platform), loaded: true });
     }
     void load();
     const handler = () => { void load(); };
@@ -48,5 +54,5 @@ export function useClassBranding(classId: string | null): BrandingResolution {
     };
   }, [classId]);
 
-  return resolution;
+  return state;
 }
