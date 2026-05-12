@@ -127,6 +127,9 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       GROUP BY m.user_id
     `),
 
+    // 비디오 시간: VIDEO_JOIN ↔ VIDEO_LEAVE 페어 SUM.
+    // 단일 페어 최대 4시간 cap — LiveKit participant_left webhook 누락/지연 방어
+    // (브라우저 종료 후 webhook 늦게 도착하면 9시간+ 페어가 생기는 케이스 관찰됨).
     prisma.$queryRaw<Array<{ user_id: string; video_ms: bigint }>>(Prisma.sql`
       WITH events AS (
         SELECT user_id, action, created_at,
@@ -140,7 +143,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
           AND created_at >= ${startUtc}
           AND created_at < ${endUtc}
       )
-      SELECT user_id, SUM((EXTRACT(EPOCH FROM (created_at - prev_at)) * 1000)::bigint)::bigint AS video_ms
+      SELECT user_id, SUM(LEAST((EXTRACT(EPOCH FROM (created_at - prev_at)) * 1000)::bigint, 14400000::bigint))::bigint AS video_ms
       FROM events
       WHERE action = 'VIDEO_LEAVE' AND prev_action = 'VIDEO_JOIN'
       GROUP BY user_id

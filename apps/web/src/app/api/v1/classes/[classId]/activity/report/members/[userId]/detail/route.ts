@@ -91,6 +91,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       GROUP BY date
     `),
 
+    // 일별 비디오 시간 — 단일 페어 최대 4시간 cap (LiveKit webhook 누락 방어).
     prisma.$queryRaw<Array<{ date: string; video_ms: bigint }>>(Prisma.sql`
       WITH events AS (
         SELECT action, created_at,
@@ -102,7 +103,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
           AND created_at >= ${startUtc} AND created_at < ${endUtc}
       )
       SELECT TO_CHAR((prev_at AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS date,
-             SUM((EXTRACT(EPOCH FROM (created_at - prev_at)) * 1000)::bigint)::bigint AS video_ms
+             SUM(LEAST((EXTRACT(EPOCH FROM (created_at - prev_at)) * 1000)::bigint, 14400000::bigint))::bigint AS video_ms
       FROM events
       WHERE action = 'VIDEO_LEAVE' AND prev_action = 'VIDEO_JOIN'
       GROUP BY date
@@ -142,6 +143,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       FULL OUTER JOIN msgs m ON m.channel_id = d.channel_id
     `),
 
+    // 최근 비디오 세션 list — 단일 페어 최대 4시간 cap.
     prisma.$queryRaw<Array<{ started_at: Date; duration_ms: bigint }>>(Prisma.sql`
       WITH events AS (
         SELECT action, created_at,
@@ -153,7 +155,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
           AND created_at >= ${startUtc} AND created_at < ${endUtc}
       )
       SELECT prev_at AS started_at,
-             (EXTRACT(EPOCH FROM (created_at - prev_at)) * 1000)::bigint AS duration_ms
+             LEAST((EXTRACT(EPOCH FROM (created_at - prev_at)) * 1000)::bigint, 14400000::bigint) AS duration_ms
       FROM events
       WHERE action = 'VIDEO_LEAVE' AND prev_action = 'VIDEO_JOIN'
       ORDER BY prev_at DESC
