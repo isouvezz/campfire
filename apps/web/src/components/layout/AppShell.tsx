@@ -736,6 +736,19 @@ export function AppShell() {
                 initialColorHue={loungeConn.loungeColorHue}
                 mode={activeTab === 'lounge' ? 'full' : 'pip'}
                 onExpand={() => setActiveTab('lounge')}
+                onNavigateDm={async (targetUserId) => {
+                  const res = await fetch('/api/v1/dm', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ targetUserId }),
+                  });
+                  if (res.ok) {
+                    const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
+                    handleDmSelect(json.data.channelId, json.data.otherUser.name);
+                    window.dispatchEvent(new Event('dm-list-refresh'));
+                    socketRef.current?.emit('dm:created', { targetUserId, channelId: json.data.channelId });
+                  }
+                }}
               />
             </div>
           ) : (

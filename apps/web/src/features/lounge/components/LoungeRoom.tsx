@@ -1,5 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
+import { useToast } from '@/components/ui/Toast';
 import { LiveKitRoom, RoomAudioRenderer, useLocalParticipant, useRemoteParticipants } from '@livekit/components-react';
 import { Track, VideoPresets } from 'livekit-client';
 import { LoungeViewport } from './LoungeViewport';
@@ -51,9 +53,11 @@ interface Props {
   mode?: 'full' | 'pip';
   /** Called when the user clicks the PiP pill to return to the lounge tab */
   onExpand?: () => void;
+  /** Navigate to chat tab and open a DM channel with the target user */
+  onNavigateDm?: (targetUserId: string) => Promise<void> | void;
 }
 
-export function LoungeRoom({ token, serverUrl, onLeave, initialCharacter = 'doux', initialColorHue = 0, classId, mode = 'full', onExpand }: Props) {
+export function LoungeRoom({ token, serverUrl, onLeave, initialCharacter = 'doux', initialColorHue = 0, classId, mode = 'full', onExpand, onNavigateDm }: Props) {
   // C2 cleanup 제거 (2026-05-13): unmount 시 onLeave 자동 호출은 React tree 재구성 (RSC fetch 후
   // 일시적 LoungeRoom 재마운트) 발생 시 사용자가 의도치 않게 라운지에서 나가지는 버그를 유발.
   // disconnect 추적은 LiveKitRoom의 onDisconnected에만 의존 — 사용자가 명시적으로 leave 또는
@@ -91,6 +95,7 @@ export function LoungeRoom({ token, serverUrl, onLeave, initialCharacter = 'doux
         classId={classId}
         mode={mode}
         onExpand={onExpand}
+        onNavigateDm={onNavigateDm}
       />
     </LiveKitRoom>
   );
@@ -118,6 +123,7 @@ function LoungeRoomBody({
   classId,
   mode = 'full',
   onExpand,
+  onNavigateDm,
 }: {
   onLeave: () => void;
   initialCharacter: string;
@@ -125,6 +131,7 @@ function LoungeRoomBody({
   classId?: string;
   mode?: 'full' | 'pip';
   onExpand?: () => void;
+  onNavigateDm?: (targetUserId: string) => Promise<void> | void;
 }) {
   // T5: fetch map config from class data
   const [classMapData, setClassMapData] = useState<ClassMapData>({});
@@ -393,6 +400,45 @@ function LoungeRoomBody({
 
   // Derive local user info from participant metadata
   const localUserId = (localParticipant as { identity?: string })?.identity ?? '';
+
+  // Profile popup state for NearbyVideoPanel member clicks
+  const [profilePopup, setProfilePopup] = useState<{
+    userId: string;
+    userName: string;
+    userAvatarUrl: string | null;
+    userRole: string;
+    position: { x: number; y: number };
+  } | null>(null);
+
+  const { toast } = useToast();
+
+  const handleMemberOpenProfile = useCallback(
+    (uid: string, name: string, role: string, avatarUrl: string | null, e: React.MouseEvent) => {
+      setProfilePopup({ userId: uid, userName: name, userAvatarUrl: avatarUrl, userRole: role, position: { x: e.clientX, y: e.clientY } });
+    },
+    [],
+  );
+
+  const handleSendDmFromLounge = useCallback(
+    async (targetUserId: string) => {
+      if (onNavigateDm) {
+        await onNavigateDm(targetUserId);
+      } else {
+        toast('DM은 채팅 탭에서 사용할 수 있습니다', 'info');
+      }
+      setProfilePopup(null);
+    },
+    [onNavigateDm, toast],
+  );
+
+  const handleMentionFromLounge = useCallback(
+    (_userName: string) => {
+      toast('멘션은 채팅 탭에서 사용할 수 있습니다', 'info');
+      setProfilePopup(null);
+    },
+    [toast],
+  );
+
   const localUserName = useMemo(() => {
     if (!localParticipant?.metadata) return localUserId;
     try {
@@ -609,6 +655,7 @@ function LoungeRoomBody({
                         loungeRole={loungeRole}
                         classId={classId}
                         onTeleportToUser={walkToUser}
+                        onMemberOpenProfile={handleMemberOpenProfile}
                       />
                     </div>
                   </div>
@@ -623,6 +670,7 @@ function LoungeRoomBody({
                   loungeRole={loungeRole}
                   classId={classId}
                   onTeleportToUser={walkToUser}
+                  onMemberOpenProfile={handleMemberOpenProfile}
                 />
               )}
             </div>
@@ -688,6 +736,20 @@ function LoungeRoomBody({
         )
       )}
       <ProfileMetadataSync profile={profile} />
+      {profilePopup && (
+        <UserProfilePopup
+          userId={profilePopup.userId}
+          userName={profilePopup.userName}
+          userAvatarUrl={profilePopup.userAvatarUrl}
+          userRole={profilePopup.userRole}
+          userStatus="online"
+          currentUserId={localUserId}
+          position={profilePopup.position}
+          onClose={() => setProfilePopup(null)}
+          onSendDM={(uid) => { handleSendDmFromLounge(uid).catch(() => {}); }}
+          onMention={handleMentionFromLounge}
+        />
+      )}
     </div>
   );
 }

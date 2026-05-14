@@ -41,9 +41,16 @@ interface Props {
   loungeRole: string;
   classId?: string;
   onTeleportToUser?: (identity: string) => void;
+  onMemberOpenProfile?: (
+    userId: string,
+    userName: string,
+    userRole: string,
+    avatarUrl: string | null,
+    e: React.MouseEvent,
+  ) => void;
 }
 
-export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaphoneOn: _megaphoneOn, loungeRole, classId, onTeleportToUser }: Props) {
+export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaphoneOn: _megaphoneOn, loungeRole, classId, onTeleportToUser, onMemberOpenProfile }: Props) {
   const [view, setView] = useState<'nearby' | 'all'>('nearby');
   const remoteParticipants = useRemoteParticipants({});
   const { localParticipant } = useLocalParticipant() as { localParticipant: LocalParticipant | undefined };
@@ -200,11 +207,42 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
             </div>
             {sorted.map(({ participant }) => {
               const pub = participant.getTrackPublication(Track.Source.Camera);
-              if (!pub) return null;
+              const cameraOn = pub !== undefined && !pub.isMuted;
+              const member = memberMap.get(participant.identity);
+              const displayName = member?.name ?? participant.name ?? participant.identity;
+              const handleClick = onMemberOpenProfile
+                ? (e: React.MouseEvent) => onMemberOpenProfile(participant.identity, displayName, member?.role ?? 'STUDENT', member?.avatarUrl ?? null, e)
+                : undefined;
+
+              if (cameraOn && pub) {
+                return (
+                  <button
+                    type="button"
+                    key={participant.identity}
+                    onClick={handleClick}
+                    className="aspect-video overflow-hidden rounded-lg bg-zinc-900 text-left w-full"
+                  >
+                    <ParticipantTile trackRef={{ participant, publication: pub, source: Track.Source.Camera }} />
+                  </button>
+                );
+              }
+
               return (
-                <div key={participant.identity} className="aspect-video overflow-hidden rounded-lg bg-zinc-900">
-                  <ParticipantTile trackRef={{ participant, publication: pub, source: Track.Source.Camera }} />
-                </div>
+                <button
+                  type="button"
+                  key={participant.identity}
+                  onClick={handleClick}
+                  className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-zinc-900 text-xs text-zinc-400"
+                >
+                  <AvatarWithStatus
+                    userId={participant.identity}
+                    name={displayName}
+                    avatarUrl={member?.avatarUrl ?? null}
+                    status="online"
+                    size="md"
+                  />
+                  <span className="truncate max-w-full px-2">{displayName}</span>
+                </button>
               );
             })}
             {sorted.length === 0 && (
@@ -242,6 +280,11 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
                         isSpeaking={isSpeaking}
                         canTeleport={canTeleport}
                         onTeleport={onTeleportToUser}
+                        onOpenProfile={
+                          onMemberOpenProfile
+                            ? (e) => onMemberOpenProfile(row.identity, row.name, memberRole, row.member?.avatarUrl ?? null, e)
+                            : undefined
+                        }
                       />
                     );
                   })}
@@ -266,6 +309,7 @@ interface LoungeMemberRowProps {
   isSpeaking: boolean;
   canTeleport: boolean;
   onTeleport: ((identity: string) => void) | undefined;
+  onOpenProfile?: (e: React.MouseEvent) => void;
 }
 
 function LoungeMemberRow({
@@ -279,9 +323,16 @@ function LoungeMemberRow({
   isSpeaking,
   canTeleport,
   onTeleport,
+  onOpenProfile,
 }: LoungeMemberRowProps) {
   return (
-    <div className="group flex items-center gap-2 rounded px-1 py-1 hover:bg-zinc-800/60 cursor-default">
+    <div
+      className={`group flex items-center gap-2 rounded px-1 py-1 hover:bg-zinc-800/60 ${onOpenProfile ? 'cursor-pointer' : 'cursor-default'}`}
+      onClick={onOpenProfile}
+      role={onOpenProfile ? 'button' : undefined}
+      tabIndex={onOpenProfile ? 0 : undefined}
+      onKeyDown={onOpenProfile ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenProfile(e as unknown as React.MouseEvent); } } : undefined}
+    >
       <AvatarWithStatus
         userId={identity}
         name={name}
@@ -308,7 +359,7 @@ function LoungeMemberRow({
       </div>
       {canTeleport && (
         <button
-          onClick={() => onTeleport?.(identity)}
+          onClick={(e) => { e.stopPropagation(); onTeleport?.(identity); }}
           title="이 사용자 위치로 텔레포트"
           className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-orange-400 group-hover:block"
         >
