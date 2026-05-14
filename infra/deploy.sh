@@ -126,16 +126,23 @@ if [ -f livekit.yml ] && grep -q "LIVEKIT_API_SECRET_PLACEHOLDER" livekit.yml; t
   echo "  ✓ livekit.yml placeholder 치환 완료"
 fi
 
-# nginx upstream livekit IP placeholder 치환 (Sprint 2: livekit-1 별 호스트).
-# .env에 LIVEKIT_PRIVATE_IP가 있으면 nginx.conf의 __LIVEKIT_PRIVATE_IP__를 치환.
-# 없으면 미치환 — nginx 시작 실패 (의도적 fail-fast로 운영 누락 방지).
+# nginx upstream livekit IP placeholder 치환 (Sprint 2+: livekit 별 호스트).
+# LIVEKIT_PRIVATE_IPS (콤마 구분, multi-node) 우선. 없으면 LIVEKIT_PRIVATE_IP (단일 IP) fallback.
+# upstream livekit_backend 블록의 `server __LIVEKIT_PRIVATE_IP__:7880;` 라인을 치환.
+# 미설정 시 nginx 시작 실패 — 의도적 fail-fast으로 운영 누락 방지.
 set -a; . ./.env; set +a
 if grep -q "__LIVEKIT_PRIVATE_IP__" /opt/campfire/infra/nginx/nginx.conf; then
-  if [ -n "${LIVEKIT_PRIVATE_IP:-}" ]; then
+  if [ -n "${LIVEKIT_PRIVATE_IPS:-}" ]; then
+    # 멀티 노드: "10.0.1.188,10.0.1.189" → "    server 10.0.1.188:7880;\n    server 10.0.1.189:7880;"
+    UPSTREAM_LINES=$(echo "$LIVEKIT_PRIVATE_IPS" | tr ',' '\n' | awk 'NF{print "    server " $1 ":7880;"}')
+    # placeholder 한 줄짜리를 multi-line upstream server 라인으로 교체
+    awk -v r="$UPSTREAM_LINES" '/__LIVEKIT_PRIVATE_IP__/{print r; next}1' /opt/campfire/infra/nginx/nginx.conf > /tmp/nginx.conf.new && mv /tmp/nginx.conf.new /opt/campfire/infra/nginx/nginx.conf
+    echo "  ✓ nginx.conf LIVEKIT_PRIVATE_IPS 치환 완료 ($LIVEKIT_PRIVATE_IPS)"
+  elif [ -n "${LIVEKIT_PRIVATE_IP:-}" ]; then
     sed -i "s/__LIVEKIT_PRIVATE_IP__/$LIVEKIT_PRIVATE_IP/g" /opt/campfire/infra/nginx/nginx.conf
     echo "  ✓ nginx.conf LIVEKIT_PRIVATE_IP 치환 완료 ($LIVEKIT_PRIVATE_IP)"
   else
-    echo "  ✗ .env에 LIVEKIT_PRIVATE_IP 미설정 — nginx /livekit/ proxy 실패 예상" >&2
+    echo "  ✗ .env에 LIVEKIT_PRIVATE_IP 또는 LIVEKIT_PRIVATE_IPS 미설정 — nginx /livekit/ proxy 실패 예상" >&2
     exit 1
   fi
 fi

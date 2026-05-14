@@ -1,0 +1,209 @@
+'use client';
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useLocalParticipant, useRemoteParticipants, useRoomContext } from '@livekit/components-react';
+import { RoomEvent, type RemoteParticipant } from 'livekit-client';
+import { SPATIAL_DEFAULTS } from '../lib/spatial-defaults';
+import type { AnimationState } from '../lib/animation-state';
+import type { LoungeChatMessage } from '../lib/lounge-chat';
+import { isPowerUserLounge } from '../lib/role-utils';
+
+interface Props {
+  myPosition: { x: number; y: number };
+  myAnimation: AnimationState;
+  setRemotePositions: Dispatch<SetStateAction<Map<string, { x: number; y: number }>>>;
+  setRemoteAnimations: Dispatch<SetStateAction<Map<string, AnimationState>>>;
+  megaphoneOn?: boolean;
+  setRemoteMegaphones?: Dispatch<SetStateAction<Map<string, boolean>>>;
+  /** Called when a remote lounge:chat message is received (full message object) */
+  onRemoteChatMessage?: (message: LoungeChatMessage) => void;
+  /**
+   * Called when a remote lounge:chat-delete is received.
+   * @param id - message id to delete
+   * @param senderIdentity - participant.identity of the sender (for ownership check)
+   * @param senderIsPower - whether the sender has power-user lounge role
+   */
+  onRemoteChatDelete?: (id: string, senderIdentity: string, senderIsPower: boolean) => void;
+}
+
+/**
+ * 내 좌표·애니메이션을 100ms 간격으로 LOSSY broadcast.
+ * 원격 데이터 수신 시 setRemotePositions / setRemoteAnimations 로 부모에 알림.
+ * 본인 좌표는 ref로 추적 (state로 매 100ms re-render 방지).
+ */
+export function PositionSyncController({ myPosition, myAnimation, setRemotePositions, setRemoteAnimations, megaphoneOn, setRemoteMegaphones, onRemoteChatMessage, onRemoteChatDelete }: Props) {
+  const roomCtx = useRoomContext();
+  const { localParticipant } = useLocalParticipant();
+  const remoteParticipants = useRemoteParticipants({});
+  const myPosRef = useRef(myPosition);
+  myPosRef.current = myPosition;
+  const myAnimRef = useRef(myAnimation);
+  myAnimRef.current = myAnimation;
+  const megaphoneOnRef = useRef(megaphoneOn ?? false);
+  megaphoneOnRef.current = megaphoneOn ?? false;
+  const onRemoteChatMessageRef = useRef(onRemoteChatMessage);
+  onRemoteChatMessageRef.current = onRemoteChatMessage;
+  const onRemoteChatDeleteRef = useRef(onRemoteChatDelete);
+  onRemoteChatDeleteRef.current = onRemoteChatDelete;
+  const sendLockRef = useRef(false);
+  const sendAnimLockRef = useRef(false);
+  const sendMegaphoneLockRef = useRef(false);
+  const remoteMapRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const animMapRef = useRef<Map<string, AnimationState>>(new Map());
+  const megaphoneMapRef = useRef<Map<string, boolean>>(new Map());
+  const encoder = useRef(new TextEncoder());
+  const decoder = useRef(new TextDecoder());
+
+  useEffect(() => {
+    function onData(payload: Uint8Array, participant?: RemoteParticipant) {
+      if (!participant) return;
+      try {
+        const data = JSON.parse(decoder.current.decode(payload)) as {
+          channelId?: string;
+          payload?: unknown;
+        };
+        if (data.channelId === 'lounge:position') {
+          const pos = data.payload as { x: number; y: number } | undefined;
+          if (pos) {
+            remoteMapRef.current.set(participant.identity, { x: pos.x, y: pos.y });
+          }
+        } else if (data.channelId === 'lounge:animation') {
+          const anim = data.payload as AnimationState | undefined;
+          if (anim) {
+            animMapRef.current.set(participant.identity, anim);
+          }
+        } else if (data.channelId === 'lounge:megaphone') {
+          // F2a: 권한자(instructor/assistant/admin)만 megaphone 표시. participant metadata 기준.
+          const msg = data.payload as { on: boolean } | undefined;
+          if (msg !== undefined) {
+            let senderRole: string | null = null;
+            try {
+              const meta = JSON.parse(participant.metadata ?? '{}') as { loungeRole?: string };
+              senderRole = meta.loungeRole ?? null;
+            } catch {}
+            if (isPowerUserLounge(senderRole)) {
+              megaphoneMapRef.current.set(participant.identity, msg.on);
+            }
+            // 학생 role이면 payload 무시
+          }
+        } else if (data.channelId === 'lounge:chat') {
+          // F2b: payload의 userId/userName 신뢰하지 않고 participant에서 강제 override.
+          const msg = data.payload as { id?: string; userId?: string; userName?: string; userRole?: string; text: string; createdAt?: string } | undefined;
+          if (msg?.text) {
+            let senderName = participant.identity;
+            let senderRole = 'STUDENT';
+            try {
+              const meta = JSON.parse(participant.metadata ?? '{}') as { loungeName?: string; loungeRole?: string };
+              senderName = meta.loungeName ?? participant.name ?? participant.identity;
+              senderRole = (meta.loungeRole ?? 'student').toUpperCase();
+            } catch {}
+            onRemoteChatMessageRef.current?.({
+              id: msg.id ?? `remote-${Date.now()}`,
+              userId: participant.identity,     // 강제 override
+              userName: senderName,             // metadata 기반
+              userRole: senderRole,             // metadata 기반
+              text: msg.text,
+              createdAt: msg.createdAt ?? new Date().toISOString(),
+            });
+          }
+        } else if (data.channelId === 'lounge:chat-delete') {
+          // F2c: 권한자 또는 메시지 본인만 delete 수행. participant.identity 기준.
+          const msg = data.payload as { id: string; messageUserId?: string } | undefined;
+          if (msg?.id) {
+            let senderRole: string | null = null;
+            try {
+              const meta = JSON.parse(participant.metadata ?? '{}') as { loungeRole?: string };
+              senderRole = meta.loungeRole ?? null;
+            } catch {}
+            // onRemoteChatDelete 콜백에 발신자 identity 함께 전달해 권한 검증
+            onRemoteChatDeleteRef.current?.(msg.id, participant.identity, isPowerUserLounge(senderRole));
+          }
+        }
+      } catch {}
+    }
+    roomCtx.on(RoomEvent.DataReceived, onData);
+    return () => {
+      roomCtx.off(RoomEvent.DataReceived, onData);
+    };
+  }, [roomCtx]);
+
+  // Clean up departed participants from all maps
+  useEffect(() => {
+    const liveIds = new Set(remoteParticipants.map((p) => p.identity));
+    for (const id of remoteMapRef.current.keys()) {
+      if (!liveIds.has(id)) remoteMapRef.current.delete(id);
+    }
+    for (const id of animMapRef.current.keys()) {
+      if (!liveIds.has(id)) animMapRef.current.delete(id);
+    }
+    for (const id of megaphoneMapRef.current.keys()) {
+      if (!liveIds.has(id)) megaphoneMapRef.current.delete(id);
+    }
+  }, [remoteParticipants]);
+
+  const sendPosition = useCallback(async () => {
+    if (sendLockRef.current) return;
+    sendLockRef.current = true;
+    try {
+      const payload = encoder.current.encode(
+        JSON.stringify({ channelId: 'lounge:position', payload: myPosRef.current }),
+      );
+      await localParticipant.publishData(payload, { reliable: false });
+    } catch {}
+    finally {
+      sendLockRef.current = false;
+    }
+  }, [localParticipant]);
+
+  const sendAnimation = useCallback(async () => {
+    if (sendAnimLockRef.current) return;
+    sendAnimLockRef.current = true;
+    try {
+      const payload = encoder.current.encode(
+        JSON.stringify({ channelId: 'lounge:animation', payload: myAnimRef.current }),
+      );
+      await localParticipant.publishData(payload, { reliable: false });
+    } catch {}
+    finally {
+      sendAnimLockRef.current = false;
+    }
+  }, [localParticipant]);
+
+  const sendMegaphone = useCallback(async () => {
+    if (sendMegaphoneLockRef.current) return;
+    sendMegaphoneLockRef.current = true;
+    try {
+      const payload = encoder.current.encode(
+        JSON.stringify({ channelId: 'lounge:megaphone', payload: { on: megaphoneOnRef.current } }),
+      );
+      await localParticipant.publishData(payload, { reliable: true });
+    } catch {}
+    finally {
+      sendMegaphoneLockRef.current = false;
+    }
+  }, [localParticipant]);
+
+  // I2: megaphone is event-driven — send once on change, not every 100ms tick
+  const isMegaphoneMountRef = useRef(true);
+  useEffect(() => {
+    if (isMegaphoneMountRef.current) {
+      isMegaphoneMountRef.current = false;
+      return;
+    }
+    sendMegaphone();
+  }, [megaphoneOn, sendMegaphone]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      sendPosition();
+      sendAnimation();
+      setRemotePositions(new Map(remoteMapRef.current));
+      setRemoteAnimations(new Map(animMapRef.current));
+      if (setRemoteMegaphones) {
+        setRemoteMegaphones(new Map(megaphoneMapRef.current));
+      }
+    }, SPATIAL_DEFAULTS.positionBroadcastIntervalMs);
+    return () => clearInterval(interval);
+  }, [sendPosition, sendAnimation, setRemotePositions, setRemoteAnimations, setRemoteMegaphones]);
+
+  return null;
+}

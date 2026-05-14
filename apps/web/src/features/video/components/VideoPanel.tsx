@@ -19,11 +19,13 @@ interface VideoPanelProps {
   onConnect: (classId: string) => void;
   onDisconnect: () => void;
   onSwitchToVideoTab: () => void;
+  isLoungeConnected?: boolean;
 }
 
 export function VideoPanel({
   classId, connection, isConnecting, error, isActiveTab, socket,
   currentUserId, currentClassRole, onConnect, onDisconnect, onSwitchToVideoTab,
+  isLoungeConnected,
 }: VideoPanelProps) {
   // 브레이크아웃 룸은 음성 채널로 대체 — UI 숨김 (코드는 보존)
   const breakout = useBreakoutRooms(socket, classId, currentUserId);
@@ -113,9 +115,10 @@ export function VideoPanel({
       <p className="text-zinc-400">전체 강의실 강의 세션에 참여하시겠습니까?</p>
       <p className="text-xs text-zinc-600">조별 활동은 사이드바의 음성 채널을 이용하세요</p>
       {error && <p className="text-sm text-red-400">{error}</p>}
+      {isLoungeConnected && <p className="text-sm text-yellow-400">라운지에서 먼저 나가주세요</p>}
       <button
         onClick={() => onConnect(classId)}
-        disabled={isConnecting}
+        disabled={isConnecting || isLoungeConnected}
         className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isConnecting ? '연결 중...' : '강의 참여'}

@@ -1,0 +1,320 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { Crosshair, Mic } from 'lucide-react';
+import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants } from '@livekit/components-react';
+import { RemoteTrackPublication, Track } from 'livekit-client';
+import type { LocalParticipant, RemoteParticipant } from 'livekit-client';
+import { ROLE_LABELS, ROLE_ORDER } from '@campfire/shared';
+import type { ClassRole } from '@campfire/shared';
+import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
+import { getMemberRoleNameColorClass, sortRoleKeysByOrder } from '@/features/chat/components/_lib';
+import { SPATIAL_DEFAULTS } from '../lib/spatial-defaults';
+import { distance } from '../lib/geometry';
+import type { RemotePositions } from '../controllers/RemoteCharactersController';
+import { isPowerUserLounge } from '../lib/role-utils';
+
+interface ParticipantMeta {
+  loungeRole?: string;
+  loungeCharacter?: string;
+}
+
+function parseMeta(raw: string | undefined): ParticipantMeta {
+  if (!raw) return {};
+  try { return JSON.parse(raw) as ParticipantMeta; } catch { return {}; }
+}
+
+/** Member record fetched from /api/v1/classes/{classId}/members */
+interface MemberRecord {
+  userId: string;
+  name: string;
+  avatarUrl?: string | null;
+  role: string;
+  statusMessage: string | null;
+  statusEmoji: string | null;
+}
+
+interface Props {
+  myPosition: { x: number; y: number };
+  remotePositions: RemotePositions;
+  isMobile: boolean;
+  megaphoneOn: Map<string, boolean>;
+  loungeRole: string;
+  classId?: string;
+  onTeleportToUser?: (identity: string) => void;
+}
+
+export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaphoneOn: _megaphoneOn, loungeRole, classId, onTeleportToUser }: Props) {
+  const [view, setView] = useState<'nearby' | 'all'>('nearby');
+  const remoteParticipants = useRemoteParticipants({});
+  const { localParticipant } = useLocalParticipant() as { localParticipant: LocalParticipant | undefined };
+  const speakingList = useSpeakingParticipants();
+  const speakingSet = useMemo(() => new Set(speakingList.map((p) => p.identity)), [speakingList]);
+  const cap = isMobile ? SPATIAL_DEFAULTS.nearbyVideoCapMobile : SPATIAL_DEFAULTS.nearbyVideoCapDesktop;
+  const isPowerUser = isPowerUserLounge(loungeRole);
+
+  // Fetch class member records to fill avatar/role/statusMessage
+  const [memberMap, setMemberMap] = useState<Map<string, MemberRecord>>(new Map());
+  useEffect(() => {
+    if (!classId) return;
+    let cancelled = false;
+    fetch(`/api/v1/classes/${classId}/members`)
+      .then((r) => r.ok ? r.json() as Promise<{ data: MemberRecord[] }> : Promise.reject())
+      .then((json) => {
+        if (cancelled) return;
+        const map = new Map<string, MemberRecord>();
+        for (const m of json.data) map.set(m.userId, m);
+        setMemberMap(map);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [classId]);
+
+  /** Nearby: only inside earshot radius, sorted by distance, capped */
+  const sorted = useMemo(() => {
+    return remoteParticipants
+      .map((p) => {
+        const pos = remotePositions.get(p.identity);
+        if (!pos) return null;
+        return { participant: p, dist: distance(myPosition, pos) };
+      })
+      .filter(
+        (x): x is { participant: RemoteParticipant; dist: number } =>
+          x !== null && x.dist <= SPATIAL_DEFAULTS.maxHearableDistance,
+      )
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, cap);
+  }, [remoteParticipants, remotePositions, myPosition.x, myPosition.y, cap]);
+
+  const visibleIds = useMemo(() => new Set(sorted.map((s) => s.participant.identity)), [sorted]);
+
+  useEffect(() => {
+    for (const p of remoteParticipants) {
+      const pub = p.getTrackPublication(Track.Source.Camera);
+      if (pub instanceof RemoteTrackPublication) {
+        pub.setSubscribed(visibleIds.has(p.identity));
+      }
+    }
+  }, [remoteParticipants, visibleIds]);
+
+  const localCamPub = localParticipant?.getTrackPublication(Track.Source.Camera);
+
+  // Build "전체" tab member list ordered by role group then self-first within group
+  const allTabRows = useMemo(() => {
+    const localId = localParticipant?.identity;
+    // Combine local + remote into a uniform shape
+    type Row = {
+      identity: string;
+      name: string;
+      member: MemberRecord | undefined;
+      isSelf: boolean;
+      participant: LocalParticipant | RemoteParticipant;
+    };
+
+    const rows: Row[] = [];
+    if (localParticipant) {
+      rows.push({
+        identity: localParticipant.identity,
+        name: localParticipant.name ?? '나',
+        member: memberMap.get(localParticipant.identity),
+        isSelf: true,
+        participant: localParticipant,
+      });
+    }
+    for (const p of remoteParticipants) {
+      rows.push({
+        identity: p.identity,
+        name: p.name ?? p.identity,
+        member: memberMap.get(p.identity),
+        isSelf: false,
+        participant: p,
+      });
+    }
+
+    // Determine role for grouping: use member record role (UPPERCASE) first, fall back to meta loungeRole (uppercase)
+    function resolveRole(row: Row): string {
+      if (row.member?.role) return row.member.role;
+      const meta = parseMeta(row.participant.metadata);
+      return meta.loungeRole ? meta.loungeRole.toUpperCase() : 'STUDENT';
+    }
+
+    // Group by role
+    const grouped: Record<string, Row[]> = {};
+    for (const row of rows) {
+      const role = resolveRole(row);
+      if (!grouped[role]) grouped[role] = [];
+      grouped[role].push(row);
+    }
+
+    // Within each group, self first
+    for (const role of Object.keys(grouped)) {
+      grouped[role]?.sort((a, b) => {
+        if (a.isSelf && !b.isSelf) return -1;
+        if (!a.isSelf && b.isSelf) return 1;
+        return 0;
+      });
+    }
+
+    const sortedRoles = sortRoleKeysByOrder(Object.keys(grouped), ROLE_ORDER);
+
+    return { grouped, sortedRoles, resolveRole, localId };
+  }, [localParticipant, remoteParticipants, memberMap]);
+
+  return (
+    <aside className="flex h-full w-72 flex-col overflow-hidden border-l border-[#202225] bg-[#2a2c33]">
+      {/* Tab switcher */}
+      <div className="flex border-b border-[#202225]">
+        {(['nearby', 'all'] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setView(t)}
+            className={`flex-1 py-2 text-xs font-medium transition-colors ${
+              view === t
+                ? 'border-b-2 border-orange-500 text-white'
+                : 'border-b-2 border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            {t === 'nearby' ? '근접' : '전체'}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
+        {view === 'nearby' ? (
+          <>
+            {/* Self tile — always pinned at top of 근접 tab */}
+            <div className="text-[10px] uppercase tracking-wide text-zinc-500">나</div>
+            {localParticipant && localCamPub ? (
+              <div className="aspect-video overflow-hidden rounded-lg bg-zinc-900">
+                <ParticipantTile
+                  trackRef={{ participant: localParticipant, publication: localCamPub, source: Track.Source.Camera }}
+                />
+              </div>
+            ) : (
+              <div className="flex aspect-video items-center justify-center rounded-lg bg-zinc-900 text-xs text-zinc-500">
+                내 카메라 (꺼짐)
+              </div>
+            )}
+
+            <div className="text-[10px] uppercase tracking-wide text-zinc-500">
+              근접 사용자 ({sorted.length}/{cap})
+            </div>
+            {sorted.map(({ participant }) => {
+              const pub = participant.getTrackPublication(Track.Source.Camera);
+              if (!pub) return null;
+              return (
+                <div key={participant.identity} className="aspect-video overflow-hidden rounded-lg bg-zinc-900">
+                  <ParticipantTile trackRef={{ participant, publication: pub, source: Track.Source.Camera }} />
+                </div>
+              );
+            })}
+            {sorted.length === 0 && (
+              <div className="text-xs text-zinc-500">청취 범위 안에 사용자가 없습니다</div>
+            )}
+          </>
+        ) : (
+          /* 전체 tab — chat MemberPanel UI 차용 */
+          <div className="px-0 py-1">
+            {allTabRows.sortedRoles.length === 0 && (
+              <div className="text-xs text-zinc-500">라운지에 입장한 사용자가 없습니다</div>
+            )}
+            {allTabRows.sortedRoles.map((role) => {
+              const rowsInGroup = allTabRows.grouped[role] ?? [];
+              const roleLabel = ROLE_LABELS[role as ClassRole] ?? role;
+              return (
+                <div key={role} className="mb-3">
+                  <div className="flex items-center gap-1 px-1 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <span>{roleLabel} — {rowsInGroup.length}</span>
+                  </div>
+                  {rowsInGroup.map((row) => {
+                    const isSpeaking = speakingSet.has(row.identity);
+                    const memberRole = row.member?.role ?? allTabRows.resolveRole(row);
+                    const canTeleport = isPowerUser && !row.isSelf && !!onTeleportToUser;
+                    return (
+                      <LoungeMemberRow
+                        key={row.identity}
+                        identity={row.identity}
+                        name={row.name}
+                        avatarUrl={row.member?.avatarUrl ?? null}
+                        role={memberRole}
+                        statusMessage={row.member?.statusMessage ?? null}
+                        statusEmoji={row.member?.statusEmoji ?? null}
+                        isSelf={row.isSelf}
+                        isSpeaking={isSpeaking}
+                        canTeleport={canTeleport}
+                        onTeleport={onTeleportToUser}
+                      />
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+interface LoungeMemberRowProps {
+  identity: string;
+  name: string;
+  avatarUrl: string | null;
+  role: string;
+  statusMessage: string | null;
+  statusEmoji: string | null;
+  isSelf: boolean;
+  isSpeaking: boolean;
+  canTeleport: boolean;
+  onTeleport: ((identity: string) => void) | undefined;
+}
+
+function LoungeMemberRow({
+  identity,
+  name,
+  avatarUrl,
+  role,
+  statusMessage,
+  statusEmoji,
+  isSelf,
+  isSpeaking,
+  canTeleport,
+  onTeleport,
+}: LoungeMemberRowProps) {
+  return (
+    <div className="group flex items-center gap-2 rounded px-1 py-1 hover:bg-zinc-800/60 cursor-default">
+      <AvatarWithStatus
+        userId={identity}
+        name={name}
+        avatarUrl={avatarUrl}
+        status="online"
+        size="sm"
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1">
+          <span className={`truncate text-[13px] ${getMemberRoleNameColorClass(role)}`}>
+            {name}
+          </span>
+          {isSelf && <span className="text-[9px] text-zinc-600">(나)</span>}
+          {isSpeaking && (
+            <Mic size={10} className="shrink-0 text-green-400" aria-label="말하는 중" />
+          )}
+        </div>
+        {statusMessage && (
+          <div className="truncate text-[10px] text-zinc-600">
+            {statusEmoji && <span className="mr-0.5">{statusEmoji}</span>}
+            {statusMessage}
+          </div>
+        )}
+      </div>
+      {canTeleport && (
+        <button
+          onClick={() => onTeleport?.(identity)}
+          title="이 사용자 위치로 텔레포트"
+          className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-orange-400 group-hover:block"
+        >
+          <Crosshair size={12} />
+        </button>
+      )}
+    </div>
+  );
+}

@@ -157,3 +157,37 @@ groups:
         annotations:
           summary: "Egress capacity 75% 초과"
           description: "동시 녹화 {{ $value | humanizePercentage }} 사용 중. Phase 2 추가 워커 (egress_worker_count 증가) 검토."
+
+      # --- 라운지 active rooms 임계 (PROJECT_CONTEXT §2.2: 동시 10클래스 피크) ---
+      # 8개 동시 라운지 = 피크 80% 도달. 12개 = 임계 초과 → multi-node 가동 권장.
+      - alert: LoungeActiveRoomsHigh
+        expr: campfire_lounge_active_rooms > 8
+        for: 5m
+        labels:
+          severity: warning
+          component: lounge
+        annotations:
+          summary: "동시 active 라운지 > 8 (피크 80% 도달)"
+          description: "현재 {{ $value }}개 라운지 활성. multi-node 가동 검토 (docs/runbook/livekit-add-node.md)."
+
+      - alert: LoungeActiveRoomsCritical
+        expr: campfire_lounge_active_rooms > 12
+        for: 3m
+        labels:
+          severity: critical
+          component: lounge
+        annotations:
+          summary: "동시 active 라운지 > 12 (피크 초과)"
+          description: "spec 가정 10클래스 초과 — SFU 부담 임박. livekit_host_count 즉시 상향."
+
+      # --- 라운지 채팅 폭주 ---
+      # 분당 1000 메시지 초과 = 봇/스팸 의심 또는 비정상 트래픽.
+      - alert: LoungeChatRateSpike
+        expr: campfire_lounge_messages_per_minute > 1000
+        for: 3m
+        labels:
+          severity: warning
+          component: lounge
+        annotations:
+          summary: "라운지 채팅 분당 > 1000 메시지"
+          description: "현재 {{ $value }} msg/min. admin/lounge-chat 페이지에서 패턴 확인."

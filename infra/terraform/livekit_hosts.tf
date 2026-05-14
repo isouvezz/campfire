@@ -39,6 +39,7 @@ resource "oci_core_instance" "livekit" {
       livekit_api_key    = var.livekit_api_key
       livekit_api_secret = var.livekit_api_secret
       app_url            = var.app_url
+      node_index         = count.index + 1
     }))
   }
 

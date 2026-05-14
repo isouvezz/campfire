@@ -165,9 +165,9 @@ variable "oci_secret_key" {
 # LiveKit (SFU) 호스트 (ADR-005 Phase 2.0, Sprint 2)
 # ============================================
 variable "livekit_host_count" {
-  description = "LiveKit SFU 호스트 수. Phase 2.0: 1, Phase 3 multi-node: 2+"
   type        = number
-  default     = 0
+  default     = 1
+  description = "LiveKit SFU 호스트 수. 현재 1대 운영. 부하 증가 시 2-3으로 상향 → terraform apply → docs/runbook/livekit-add-node.md 절차 진행."
 }
 
 variable "livekit_instance_shape" {

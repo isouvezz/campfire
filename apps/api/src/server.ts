@@ -14,6 +14,8 @@ import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
 import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js';
+import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.js';
+import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
 import { cleanupOrphans as cleanupChannelDwellOrphans } from './lib/channel-dwell-session.js';
 
@@ -125,6 +127,20 @@ async function start(): Promise<void> {
   } catch (err) {
     console.error('[scheduler] init failed:', err);
     // 스케줄러 실패해도 서버 자체는 가동 — 채팅·화상은 정상 동작
+  }
+
+  // 라운지 채팅 30일 cleanup cron — 매일 03:00 KST
+  try {
+    initLoungeChatCleanupScheduler();
+  } catch (err) {
+    console.error('[lounge-cleanup] init failed:', err);
+  }
+
+  // 라운지 Prometheus 메트릭 poller — 1분마다 DB 집계
+  try {
+    initLoungeMetricsPoller();
+  } catch (err) {
+    console.error('[lounge-metrics] init failed:', err);
   }
 
   // 활동 세션 orphan cleanup — Phase 1 (class 단위)

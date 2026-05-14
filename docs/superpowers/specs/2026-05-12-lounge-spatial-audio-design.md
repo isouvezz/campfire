@@ -111,7 +111,7 @@ apps/web/src/features/lounge/
 │   ├── LoungeRoom.tsx           (LiveKitRoom + 컨트롤러들 wrapping)
 │   ├── LoungeViewport.tsx       (Canvas 2D, 맵 + 캐릭터 렌더링, 입력 처리)
 │   ├── LoungeCharacterPicker.tsx (캐릭터 선택 + 색상 hue-rotate 슬라이더 모달)
-│   ├── NearbyVideoPanel.tsx     (우측 패널, 거리순 6-8명)
+│   ├── NearbyVideoPanel.tsx     (우측 패널, "근접/전체" 탭 — 근접 탭: 거리순 6-8명 비디오, 전체 탭: 라운지 입장자 전체 list)
 │   ├── BirdsEyeGrid.tsx         (조감 모드 grid, 강의 탭의 grid 컴포넌트 재사용/포팅)
 │   ├── LoungeControlBar.tsx     (마이크/카메라 + 캐릭터 변경 + 권한자 도구 토글)
 │   └── PowerToolBar.tsx         (메가폰·조감·zoom out·영역 청취·텔레포트 UI — 권한자만)
@@ -198,12 +198,13 @@ export function canUseLoungePowerTools(role: ClassRole | 'ADMIN'): boolean {
 }
 ```
 
-| 권한 | 입장 | 일반 view | 메가폰 | 조감 grid | zoom out | 영역 청취 | 텔레포트 |
-|---|---|---|---|---|---|---|---|
-| STUDENT | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| ASSISTANT / MANAGER / INSTRUCTOR / ADMIN | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 권한 | 입장 | 일반 view | 클릭 walk | 메가폰 | 조감 grid | zoom out | 영역 청취 | 타인 walk-to |
+|---|---|---|---|---|---|---|---|---|
+| STUDENT | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| ASSISTANT / MANAGER / INSTRUCTOR / ADMIN | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 UI: 권한자만 PowerToolBar 표시. API token grant 시 metadata에 `loungeRole` 포함, 클라이언트 가드도 metadata 기반.
+"클릭 walk"는 캔버스 클릭/탭 시 해당 좌표까지 캐릭터가 걸어가는 기능으로 **모든 권한 동일**. "타인 walk-to"는 NearbyVideoPanel 전체 탭에서 다른 사용자 행을 클릭해 그 위치로 walk-to하는 기능 (권한자 전용).
 
 ## 7. 데이터 모델 변경
 
@@ -262,19 +263,23 @@ model User {
 
 ```
 ┌──────────────────────────────────────────────────┬──────────────┐
-│ (x: 420, y: 380)                                 │              │
-│                                                  │  NearbyVideo │
-│  - map 배경                                       │  Panel       │
-│  - 본인 캐릭터 (중앙 강조)                          │  6-8명 거리순 │
-│  - 원격 캐릭터들 + 닉네임                          │              │
-│  - 강사 메가폰 ON 시 본인 위에 메가폰 아이콘         │              │
-│  - 말하는 중 캐릭터에 ring pulse                    │              │
+│ (x: 420, y: 380)                                 │ [근접][전체]  │ ← Phase 2: 탭 분리
 │                                                  │              │
+│  - map 배경                                       │  나 (본인 cam)│
+│  - 본인 캐릭터 (중앙 강조)                          │  ─────────── │
+│  - 원격 캐릭터들 + 닉네임                          │  근접: 거리순 │
+│  - 강사 메가폰 ON 시 본인 위에 메가폰 아이콘         │   6-8명 비디오│
+│  - 말하는 중 캐릭터에 ring pulse                    │  전체: 입장자 │
+│                                                  │   list (이름+ │
+│                                                  │   상태배지)  │
 ├──────────────────────────────────────────────────┼──────────────┤
 │ LoungeControlBar (마이크 / 카메라 / 나가기)         │  PowerTool   │
 │                                                  │  (권한자만)   │
 └──────────────────────────────────────────────────┴──────────────┘
 ```
+
+- Phase 1: NearbyVideoPanel = 근접 탭 단일 (본인 카메라 최상단 + 거리순 6-8명 비디오)
+- Phase 2: 상단에 `[근접][전체]` 탭 추가. 전체 탭은 라운지 전 사용자 list, 권한자가 클릭 시 텔레포트/영역 청취 진입점.
 
 ### 8.3 조감 grid 모드 ON
 - LoungeViewport 자리에 7열 비디오 grid (강의 탭과 동일 컴포넌트 재사용 검토)
@@ -288,16 +293,24 @@ model User {
 
 ### 8.5 viewport zoom out (권한자)
 - Canvas transform scale 0.4 등. 미니맵 느낌
-- 클릭/탭으로 텔레포트 가능
+- 클릭/탭으로 클릭 walk 가능 (§8.7과 동일 — 모든 권한 동일)
 
 ### 8.6 영역 청취 (권한자)
 - 캔버스에서 직사각형 drag → 그 안 사람들만 임시 subscribe
 - 메가폰과 별개 (메가폰은 본인 발화 broadcast, 영역 청취는 본인 청취 영역 무시)
 - 최대 12명 cap
 
-### 8.7 텔레포트 (권한자)
-- 본인 좌표를 클릭 좌표로 set → 다음 broadcast에 반영
-- 학생은 캐릭터 방향키/touch drag만 (텔레포트 X)
+### 8.7 클릭 walk — 모든 권한 동일
+
+- 캔버스 클릭(또는 모바일 탭) 시 해당 위치까지 캐릭터가 350 px/sec 속도로 걸어간다.
+- 키보드(WASD/방향키) 또는 D-pad 입력이 들어오면 walkTarget 즉시 cancel → 수동 조작으로 전환.
+- 목표 지점 도달(4 px 이내) 시 snap 후 idle 상태 복귀.
+- 모든 권한 동일 (STUDENT 포함). 권한자 전용 즉시 텔레포트 없음.
+- `areaListenMode` 활성 중에는 클릭 walk 비활성 — 드래그 선택이 우선 (권한자 전용 모드이므로 학생은 영향 없음).
+- 모바일 학생의 주요 이동 수단으로 활용됨 (D-pad 보조).
+- AuditLog action: `LOUNGE_WALK_SELF` (캔버스 클릭), `LOUNGE_WALK_TO_USER` (NearbyVideoPanel 권한자 전용).
+
+> NearbyVideoPanel 전체 탭의 타인 행 클릭 walk-to는 **권한자 전용** 유지 (spec §6 "타인 walk-to" 참조).
 
 ### 8.8 모바일
 - 좌측 viewport 풀폭, 우측 NearbyVideoPanel은 하단 swipe-up sheet 또는 collapsed 상태
@@ -315,8 +328,11 @@ model User {
 | 비디오 grid (권한자 조감) | client당 100 × 100 kbps lowest = 10 Mbps | 권한자 한정 OK |
 | SFU CPU (16 OCPU) | 100% publisher + selective sub | 80% 이하 유지 목표 |
 
-### 동시 5개 active 라운지
-- 약 1.5 Gbps egress, 16 OCPU 80% — Grafana 알람 임계값 설정 필요
+### 동시 10개 active 라운지 (2026-05-13 scale 갱신)
+- 50~100명 × 10클래스 = 500~1000명 동시 — PROJECT_CONTEXT.md §2.2 갱신 반영
+- 추정 egress: 약 3~4.5 Gbps, 16 OCPU 60~80% 사용 예상
+- 부하 테스트 100명 SFU CPU ~2% (2026-05-13 시나리오 E 측정) → 단일 노드 1000명 capacity는 SFU 측 여유. 다만 DataChannel packet rate (1000명 worst case ~10M pps)·네트워크 packet rate 한도는 실측 필요.
+- 다음 단계: 500명·1000명 부하 테스트 시나리오 추가 + 단일 노드 한계 도달 시 multi-node 구성 검토
 
 ### 모니터링
 - 기존 LiveKit prometheus exporter (port 6789) 활용
@@ -352,11 +368,15 @@ model User {
 - **캐릭터 프리셋 6-12종 + 색상 hue-rotate**
 - **랜덤 스폰 + 본인 좌표 floating 표시**
 
-### Phase 2 — 권한자 도구 확장
+### Phase 2 — 권한자 도구 확장 + UX 보강
 - viewport zoom out
 - 영역 청취 (drag로 영역 선택)
 - 텔레포트 (클릭 이동)
 - 맵 커스텀 이미지 업로드 (OCI Object Storage)
+- **전체 라운지 입장자 목록 사이드바** — 우측 NearbyVideoPanel 상단에 "근접 / 전체" 탭 분리.
+  - 근접 탭: 기존 거리순 6-8명 비디오 + 본인 카메라 최상단 고정 (Phase 1 완성분)
+  - 전체 탭: 현재 라운지에 입장한 모든 사용자 list. 각 행 = 캐릭터 작은 sprite + 닉네임 + 상태 배지(말하는 중·메가폰·카메라 ON/OFF). 거리·EarshotRadius 무관.
+  - 권한자: 전체 탭의 행 클릭 시 텔레포트(본인 좌표를 그 사용자 좌표로 set) 또는 영역 청취 대상 선택 등 후속 액션 진입점으로 활용 가능
 
 ### Phase 3 — 향후 (별도 spec)
 - 캐릭터 풀 커스터마이즈 (avatar maker — 모자/옷/표정 파츠)

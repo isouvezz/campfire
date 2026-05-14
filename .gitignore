@@ -55,6 +55,7 @@ infra/docker/.env.production
 # SSL certs
 infra/nginx/ssl/selfsigned.*
 *.png
+!apps/web/public/lounge/**/*.png
 
 # user uploads (runtime data, not source)
 apps/web/public/uploads/*

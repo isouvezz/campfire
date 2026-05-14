@@ -121,6 +121,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ data: { ok: true } });
 }
 
+// 라운지 룸은 자동 녹화 대상이 아님 (class-{classId}-lounge 형식).
+function isLoungeRoom(roomName: string): boolean {
+  return roomName.endsWith('-lounge');
+}
+
 // egress webhook → Recording 테이블 정합. egressId 단위로 upsert.
 // roomName 형식 'class-{classId}'에서 classId 추출. 다른 형식이면 skip
 // (auto-egress는 token route에서 'class-{classId}' 룸에만 설정하므로 유효한 케이스).
@@ -128,6 +133,7 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
   const info = event.egressInfo;
   if (!info?.egressId) return;
   const roomName = info.roomName ?? '';
+  if (isLoungeRoom(roomName)) return; // 라운지 룸은 자동 녹화 대상 아님
   const classMatch = roomName.match(/^class-(.+)$/);
   if (!classMatch?.[1]) return; // 화상 강의 룸이 아님
   const classId = classMatch[1];

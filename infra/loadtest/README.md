@@ -43,12 +43,26 @@ source .env.loadtest
 # D. 8건 동시 녹화 (10분)
 ./livekit-load-d-8recording.sh
 
+# E. 라운지 100명 (lounge spatial, 5분)
+./livekit-load-lounge-100p.sh
+
 # F. 1000 동접 web (5분, 선택)
 k6 run k6-web-1000ccu.js
 
-# E. 24h soak (background)
+# Soak. 24h soak (background)
 nohup ./soak-24h.sh > soak.log 2>&1 &
 ```
+
+### E. 라운지 100명 (lounge spatial)
+
+`./livekit-load-lounge-100p.sh`
+
+- 100 publishers + 100 subscribers
+- 5분 지속, audio-only (video 없음, `--video-publish-fps 0`)
+- 라운지는 모든 참여자가 양방향 audio publisher — 강의(1 publisher)와 다른 audio mesh 부담
+- 합격 기준: SFU CPU < 70%, 평균 latency < 200ms, 패킷 손실 < 1%
+- 시나리오 B(200p 강의) 대비 비교: 라운지는 DataChannel 위치 브로드캐스트 +α 부담
+  - DataChannel load는 lk perf로 직접 측정 불가 — 실제 클라이언트 시나리오 후속 검토
 
 ## 모니터링
 

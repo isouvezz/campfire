@@ -32,6 +32,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
       brandingText: cls.brandingText,
       brandingImage: cls.brandingImage,
       colorPreset: cls.colorPreset,
+      loungeMapPreset: cls.loungeMapPreset,
+      loungeMapCustom: cls.loungeMapCustom ?? null,
       createdAt: cls.createdAt.toISOString(),
       updatedAt: cls.updatedAt.toISOString(),
     },

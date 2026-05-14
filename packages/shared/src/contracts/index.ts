@@ -77,6 +77,8 @@ export interface ClassDto {
   brandingText: string | null;
   brandingImage: string | null;
   colorPreset: string | null;
+  loungeMapPreset: string;
+  loungeMapCustom?: string | null;
   createdAt: string;
   updatedAt: string;
 }

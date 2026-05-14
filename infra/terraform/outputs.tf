@@ -60,12 +60,12 @@ output "egress_ssh_commands" {
 # LiveKit 호스트 (Phase 2.0+)
 # ============================================
 output "livekit_public_ips" {
-  description = "LiveKit 호스트 public IP 목록 (count 순)"
+  description = "LiveKit 호스트 public IP 목록 (SSH 접속용)"
   value       = oci_core_instance.livekit[*].public_ip
 }
 
 output "livekit_private_ips" {
-  description = "LiveKit 호스트 private IP 목록 (nginx upstream / prometheus targets용)"
+  description = "LiveKit 호스트 private IP 목록 (deploy.sh의 LIVEKIT_PRIVATE_IPS 환경 변수로 사용)"
   value       = oci_core_instance.livekit[*].private_ip
 }
 

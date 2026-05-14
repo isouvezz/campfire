@@ -72,10 +72,12 @@ model User {
   status          UserStatus @default(ONLINE)
   statusMessage   String?    @map("status_message") @db.VarChar(50)
   statusEmoji     String?    @map("status_emoji") @db.VarChar(10)
-  statusExpiresAt DateTime?  @map("status_expires_at")
-  createdAt       DateTime   @default(now()) @map("created_at")
-  isActive        Boolean    @default(true) @map("is_active")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
+  statusExpiresAt  DateTime?  @map("status_expires_at")
+  loungeCharacter  String     @default("doux") @map("lounge_character") @db.VarChar(16)
+  loungeColorHue   Int        @default(0) @map("lounge_color_hue")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  isActive         Boolean    @default(true) @map("is_active")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
 
   enrollments          Enrollment[]
   messages             Message[]
@@ -96,6 +98,7 @@ model User {
   createdAutoMessages  AutoMessage[]         @relation("CreatedAutoMessages")
   activitySessions     ActivitySession[]
   channelDwellSessions ChannelDwellSession[]
+  loungeMessages       LoungeMessage[]
 
   @@map("users")
 }
@@ -109,6 +112,8 @@ model Class {
   brandingText  String?  @map("branding_text") @db.VarChar(40)
   brandingImage String?  @map("branding_image") @db.VarChar(500)
   colorPreset   String?  @map("color_preset") @db.VarChar(16)
+  loungeMapPreset  String   @default("garden") @map("lounge_map_preset") @db.VarChar(16)
+  loungeMapCustom  String?  @map("lounge_map_custom") @db.VarChar(64)
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -123,6 +128,7 @@ model Class {
   autoMessages         AutoMessage[]
   activitySessions     ActivitySession[]
   channelDwellSessions ChannelDwellSession[]
+  loungeMessages       LoungeMessage[]
 
   @@map("classes")
 }
@@ -550,4 +556,22 @@ model ChannelDwellSession {
   @@index([classId, startedAt])
   @@index([endedAt])
   @@map("channel_dwell_sessions")
+}
+
+/// 라운지 채팅 메시지 — MMORPG 스타일 말풍선 + 로그 박스용. 30일 보존 정책.
+/// spec: docs/superpowers/specs/2026-05-12-lounge-spatial-audio-design.md
+model LoungeMessage {
+  id        String    @id @default(cuid())
+  classId   String    @map("class_id")
+  userId    String    @map("user_id")
+  text      String    @db.VarChar(100)
+  createdAt DateTime  @default(now()) @map("created_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([classId, createdAt(sort: Desc)])
+  @@index([classId, deletedAt])
+  @@map("lounge_messages")
 }

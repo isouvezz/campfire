@@ -79,6 +79,15 @@ describe('webhook recording sync', () => {
     expect(mockPrisma.recording.upsert).not.toHaveBeenCalled();
   });
 
+  it('lounge 룸(class-c1-lounge) egress_started → Recording.upsert 호출 안 함', async () => {
+    const req = makeReq({
+      event: 'egress_started',
+      egressInfo: { egressId: 'eg-lounge', roomName: 'class-c1-lounge', startedAt: '1714900000000000000' },
+    });
+    await POST(req as unknown as Parameters<typeof POST>[0]);
+    expect(mockPrisma.recording.upsert).not.toHaveBeenCalled();
+  });
+
   it('egress_updated EGRESS_ACTIVE → updateMany ACTIVE (ABORTED 보호)', async () => {
     const req = makeReq({
       event: 'egress_updated',

@@ -10,3 +10,4 @@ export {
   type ChannelAccessContext,
   type ChannelMetaInput,
 } from './permissions/channel-access';
+export { canUseLoungePowerTools } from './permissions/lounge-powers';

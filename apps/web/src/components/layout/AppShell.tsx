@@ -8,6 +8,9 @@ import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
 import { TabBar, type TabId } from './TabBar';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
+import { useLoungeConnection } from '@/features/lounge/hooks/useLoungeConnection';
+import { LoungePanel } from '@/features/lounge/components/LoungePanel';
+import { LoungeRoom } from '@/features/lounge/components/LoungeRoom';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
@@ -67,6 +70,15 @@ export function AppShell() {
   const notificationsLoaded = unreadLoaded && threadNotifLoaded;
   const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
+  const {
+    connection: loungeConn,
+    error: loungeError,
+    isConnecting: loungeConnecting,
+    connect: loungeConnect,
+    disconnect: loungeDisconnect,
+  } = useLoungeConnection(selectedClassId);
+  // 강의 탭과 라운지 탭은 상호 배타 — 강의 LiveKitRoom이 활성이면 라운지 입장 차단
+  const isVideoTabConnected = livekit.connection !== null;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
@@ -693,8 +705,39 @@ export function AppShell() {
               onConnect={livekit.connect}
               onDisconnect={livekit.disconnect}
               onSwitchToVideoTab={() => setActiveTab('video')}
+              isLoungeConnected={loungeConn !== null}
             />
           </div>
+          {/* Lounge — persistent slot mirrors video tab pattern:
+              connected room stays mounted across tab switches (audio+position continues);
+              when not on lounge tab a floating pill is shown via LoungeRoom pip mode.
+              Pre-entry panel only renders when on the lounge tab and not yet connected. */}
+          {loungeConn && selectedClassId ? (
+            <div className={activeTab === 'lounge' ? 'h-full' : 'h-0 overflow-hidden'}>
+              <LoungeRoom
+                token={loungeConn.token}
+                serverUrl={loungeConn.serverUrl}
+                onLeave={loungeDisconnect}
+                classId={selectedClassId}
+                initialCharacter={loungeConn.loungeCharacter}
+                initialColorHue={loungeConn.loungeColorHue}
+                mode={activeTab === 'lounge' ? 'full' : 'pip'}
+                onExpand={() => setActiveTab('lounge')}
+              />
+            </div>
+          ) : (
+            activeTab === 'lounge' && selectedClassId && (
+              <div className="h-full">
+                <LoungePanel
+                  classId={selectedClassId}
+                  onEnter={loungeConnect}
+                  isVideoTabConnected={isVideoTabConnected}
+                  isConnecting={loungeConnecting}
+                  error={loungeError}
+                />
+              </div>
+            )
+          )}
           </>
           )}
         </main>

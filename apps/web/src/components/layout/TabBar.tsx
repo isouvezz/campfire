@@ -1,8 +1,8 @@
 'use client';
 
-import { MessageSquare, Video } from 'lucide-react';
+import { MessageSquare, Video, Coffee } from 'lucide-react';
 
-export type TabId = 'chat' | 'video';
+export type TabId = 'chat' | 'video' | 'lounge';
 
 interface TabBarProps {
   activeTab: TabId;
@@ -19,6 +19,7 @@ interface TabBarProps {
 const TABS = [
   { id: 'chat' as const, label: '채팅', icon: MessageSquare },
   { id: 'video' as const, label: '강의', icon: Video },
+  { id: 'lounge' as const, label: '라운지', icon: Coffee },
 ] as const;
 
 export function TabBar({ activeTab, onTabChange, variant = 'inline' }: TabBarProps) {
