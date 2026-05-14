@@ -356,7 +356,13 @@ function FullRoomBody({
   permissionError: string | null;
   onClearPermissionError: () => void;
 }) {
+  // 데스크톱(md+)은 사이드바 기본 열림, 모바일은 닫힘.
+  // SSR 안전: 첫 렌더는 false, 마운트 후 matchMedia로 결정 (hydration 불일치 방지).
   const [participantsOpen, setParticipantsOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setParticipantsOpen(window.matchMedia('(min-width: 768px)').matches);
+  }, []);
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
   const [birdsEye, setBirdsEye] = useState(false);
 
