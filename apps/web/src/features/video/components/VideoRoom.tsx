@@ -16,7 +16,6 @@ import {
   useConnectionState,
   useConnectionQualityIndicator,
   useRoomContext,
-  CarouselLayout,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
@@ -496,7 +495,8 @@ function FullRoomBody({
 }
 
 /** 활성 화자 강조 레이아웃 — 사용자 pin 우선, 그 다음 화면 공유, 그 다음 마지막으로 말한 사람의 카메라.
- *  나머지 트랙들은 하단 캐러셀로. */
+ *  데스크탑: focused(좌) + 180px 세로 사이드바(우, 세로 스크롤).
+ *  모바일: focused(상) + h-28 가로 캐러셀(하, 가로 스크롤). */
 function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTogglePin: (identity: string, source: Track.Source) => void }) {
   const allTracks = useTracks(
     [
@@ -507,6 +507,16 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
   );
   const speakers = useSpeakingParticipants();
   const [lastSpeakerId, setLastSpeakerId] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   // 가장 최근 활성 화자 추적 — 잠시 멈춰도 layout이 바로 흔들리지 않도록 lastSpeakerId 유지
   useEffect(() => {
@@ -528,11 +538,10 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
     cameraTracks.find((t) => t.participant.identity === lastSpeakerId) ??
     cameraTracks[0];
 
-  // 캐러셀: focus 제외 + 화면공유는 그 자체로도 카드(클릭으로 swap 가능)로 노출.
-  const carouselTracks = [...cameraTracks, ...screenTracks].filter((t) => {
+  // 사이드 카드: focus 제외 + 화면공유는 그 자체로도 카드(더블클릭으로 swap 가능)로 노출.
+  const sideTracks = [...cameraTracks, ...screenTracks].filter((t) => {
     if (!focused) return true;
     if (t.participant.identity === focused.participant.identity && t.source === focused.source) return false;
-    // focus가 화면공유면 그 화면공유 주인의 카메라도 캐러셀에 살려둠 (기존 동작)
     return true;
   });
 
@@ -540,37 +549,74 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
     return <div className="flex flex-1 items-center justify-center text-zinc-500">참가자를 기다리는 중…</div>;
   }
 
-  return (
-    <div className="flex flex-1 flex-col overflow-hidden p-2">
-      <div className="flex flex-1 items-center justify-center overflow-hidden [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full">
+  const focusedArea = (
+    <div className="flex flex-1 items-center justify-center overflow-hidden min-h-0 min-w-0">
+      {/* 16:9 wrapper — height 100% + aspect-ratio로 video가 부모 영역 안에서 16:9 유지. */}
+      <div
+        className="h-full max-w-full max-h-full [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+        style={{ aspectRatio: '16 / 9' }}
+      >
         <ParticipantTileWithBadge
           trackRef={focused}
           isPinned={isPinnedTrack(pinned, focused)}
           onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
         />
       </div>
-      {carouselTracks.length > 0 && (
-        <div className="mt-2 h-28 shrink-0 [&_.lk-carousel]:h-full [&_.lk-participant-tile]:aspect-video [&_.lk-participant-tile]:h-full">
-          <CarouselLayout tracks={carouselTracks} orientation="horizontal">
-            <CarouselTile pinned={pinned} onTogglePin={onTogglePin} />
-          </CarouselLayout>
+    </div>
+  );
+
+  function renderSideTile(track: TrackReferenceOrPlaceholder, i: number) {
+    return (
+      <div
+        key={`${track.participant.identity}-${track.source}-${i}`}
+        className="aspect-video shrink-0 [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+      >
+        <ParticipantTileWithBadge
+          trackRef={track}
+          isPinned={isPinnedTrack(pinned, track)}
+          onTogglePin={() => onTogglePin(track.participant.identity, track.source)}
+        />
+      </div>
+    );
+  }
+
+  if (isMobile) {
+    return (
+      <div className="flex flex-1 flex-col overflow-hidden p-2 gap-2">
+        {focusedArea}
+        {sideTracks.length > 0 && (
+          <div className="h-28 shrink-0 overflow-x-auto overflow-y-hidden">
+            <div className="flex h-full gap-2">
+              {sideTracks.map((t, i) => (
+                <div
+                  key={`${t.participant.identity}-${t.source}-${i}`}
+                  className="aspect-video h-full shrink-0 [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+                >
+                  <ParticipantTileWithBadge
+                    trackRef={t}
+                    isPinned={isPinnedTrack(pinned, t)}
+                    onTogglePin={() => onTogglePin(t.participant.identity, t.source)}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 overflow-hidden p-2 gap-2">
+      {focusedArea}
+      {sideTracks.length > 0 && (
+        <div className="w-[180px] shrink-0 overflow-y-auto overflow-x-hidden">
+          <div className="flex flex-col gap-2">
+            {sideTracks.map((t, i) => renderSideTile(t, i))}
+          </div>
         </div>
       )}
     </div>
-  );
-}
-
-/** 캐러셀 안에서 ParticipantTile을 wrapping — context에서 trackRef 가져와 pin 정보를 전달.
- *  CarouselLayout이 자식 1개만 받으므로 이 컴포넌트가 매핑 역할을 함. */
-function CarouselTile({ pinned, onTogglePin }: { pinned: PinnedTrack; onTogglePin: (identity: string, source: Track.Source) => void }) {
-  const trackRef = useMaybeTrackRefContext();
-  if (!trackRef) return <ParticipantTileWithBadge />;
-  return (
-    <ParticipantTileWithBadge
-      trackRef={trackRef}
-      isPinned={isPinnedTrack(pinned, trackRef)}
-      onTogglePin={() => onTogglePin(trackRef.participant.identity, trackRef.source)}
-    />
   );
 }
 
