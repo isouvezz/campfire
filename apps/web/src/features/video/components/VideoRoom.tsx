@@ -542,16 +542,12 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden p-2">
-      <div className="flex flex-1 items-center justify-center overflow-hidden">
-        {/* 16:9 wrapper — 캐러셀이 늘어 부모 영역이 ultra-wide일 때 focused video가
-            가로로 stretch되던 회귀를 막음. aspect-video + max로 부모 안에서 비율 유지. */}
-        <div className="aspect-video max-h-full max-w-full [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full">
-          <ParticipantTileWithBadge
-            trackRef={focused}
-            isPinned={isPinnedTrack(pinned, focused)}
-            onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
-          />
-        </div>
+      <div className="flex flex-1 items-center justify-center overflow-hidden [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full">
+        <ParticipantTileWithBadge
+          trackRef={focused}
+          isPinned={isPinnedTrack(pinned, focused)}
+          onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
+        />
       </div>
       {carouselTracks.length > 0 && (
         <div className="mt-2 h-28 shrink-0 [&_.lk-carousel]:h-full [&_.lk-participant-tile]:aspect-video [&_.lk-participant-tile]:h-full">
