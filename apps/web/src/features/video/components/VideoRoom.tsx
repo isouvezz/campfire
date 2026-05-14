@@ -116,7 +116,10 @@ async function toggleScreenShareFullscreen(container: HTMLElement | null): Promi
  *  한 참가자가 카메라+화면공유를 동시에 publish하면 두 타일이 그려지므로,
  *  배지는 카메라 트랙에만 표시해 중복을 피한다.
  *  compact 모드(조감 7×7 등 작은 타일)는 오버레이 사이즈 축소.
- *  더블클릭 동작: 화면공유 트랙은 브라우저 fullscreen, 그 외(카메라 등)는 pin 토글. */
+ *  더블클릭 동작:
+ *  - 카메라: pin 토글 (작게 ↔ focus)
+ *  - 화면공유 작게(carousel): pin (focus로 승격)
+ *  - 화면공유 focus(크게): 브라우저 fullscreen */
 function ParticipantTileWithBadge(props: {
   trackRef?: TrackReferenceOrPlaceholder;
   compact?: boolean;
@@ -131,21 +134,27 @@ function ParticipantTileWithBadge(props: {
   const canPin = !compact && !!trackRef && !!onTogglePin;
   const tileRef = useRef<HTMLDivElement>(null);
 
-  // 더블클릭 분기 — 화면공유: fullscreen, 카메라(혹은 그 외): pin 토글.
-  // compact 모드는 (작은 그리드/조감 모드) 두 동작 모두 비활성.
+  // compact 모드(작은 그리드/조감)는 더블클릭 비활성.
   const dblClickEnabled = !compact && (isScreenShareTile || canPin);
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    // 화면공유: 작게 표시(focus 아님) 상태면 pin으로 focus 승격, 이미 focus면 fullscreen.
     if (isScreenShareTile) {
-      void toggleScreenShareFullscreen(tileRef.current);
-    } else if (canPin && onTogglePin) {
+      if (!isPinned && onTogglePin) {
+        onTogglePin();
+      } else {
+        void toggleScreenShareFullscreen(tileRef.current);
+      }
+      return;
+    }
+    if (canPin && onTogglePin) {
       onTogglePin();
     }
   };
   const tooltip = compact
     ? undefined
     : isScreenShareTile
-      ? '더블클릭하여 전체화면 (ESC로 해제)'
+      ? (isPinned ? '더블클릭하여 전체화면 (ESC로 해제)' : '더블클릭하여 큰 화면으로 보기')
       : canPin
         ? (isPinned ? '더블클릭하여 큰 화면 해제 (ESC)' : '더블클릭하여 큰 화면으로 보기')
         : undefined;
