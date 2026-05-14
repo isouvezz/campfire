@@ -60,41 +60,39 @@ export function ClassEmptyPlaceholder({ classId, className, classDescription, ch
   const showPopup = popupEnabled && popupHTML.length > 0;
 
   return (
-    <div className="flex h-full flex-col items-center overflow-y-auto bg-[#313338] px-6 py-12">
-      <div className="w-full max-w-2xl">
-        <header className="text-center">
-          <h2 className="text-2xl font-semibold text-white">{className ?? ''}</h2>
-          {classDescription && <p className="mt-2 text-sm text-zinc-400">{classDescription}</p>}
-        </header>
+    <div className="h-full overflow-y-auto bg-[#313338]">
+      <div className="flex min-h-full items-center justify-center px-6 py-12">
+        <div className="w-full max-w-2xl">
+          <header className="text-center">
+            <h2 className="text-2xl font-semibold text-white">{className ?? ''}</h2>
+            {classDescription && <p className="mt-2 text-sm text-zinc-400">{classDescription}</p>}
+          </header>
 
-        {!loading && showPopup && (
-          <article
-            className="daily-popup-viewer mt-8 rounded-xl border border-[#202225] bg-[#2c2e35] p-6 text-left text-sm leading-relaxed text-zinc-100"
-            dangerouslySetInnerHTML={{ __html: popupHTML }}
-          />
-        )}
+          {!loading && showPopup && (
+            <article
+              className="daily-popup-viewer mt-8 rounded-xl border border-[#202225] bg-[#2c2e35] p-6 text-left text-sm leading-relaxed text-zinc-100"
+              dangerouslySetInnerHTML={{ __html: popupHTML }}
+            />
+          )}
 
-        {!loading && !showPopup && channelCount > 0 && (
-          <p className="mt-8 text-center text-xs text-zinc-600">데일리 팝업이 아직 설정되지 않았습니다.</p>
-        )}
-
-        {!loading && channelCount === 0 && (
-          <div className="mt-8 flex flex-col items-center gap-3 rounded-xl border border-[#202225] bg-[#2c2e35] p-6">
-            <div className="rounded-full bg-zinc-800 p-3">
-              <Hash size={24} className="text-zinc-500" />
+          {!loading && channelCount === 0 && (
+            <div className="mt-8 flex flex-col items-center gap-3 rounded-xl border border-[#202225] bg-[#2c2e35] p-6">
+              <div className="rounded-full bg-zinc-800 p-3">
+                <Hash size={24} className="text-zinc-500" />
+              </div>
+              <p className="text-sm text-zinc-400">아직 채널이 없습니다.</p>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={onCreateChannel}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500"
+                >
+                  <Plus size={14} /> 채널 만들기
+                </button>
+              )}
             </div>
-            <p className="text-sm text-zinc-400">아직 채널이 없습니다.</p>
-            {canManage && (
-              <button
-                type="button"
-                onClick={onCreateChannel}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500"
-              >
-                <Plus size={14} /> 채널 만들기
-              </button>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
