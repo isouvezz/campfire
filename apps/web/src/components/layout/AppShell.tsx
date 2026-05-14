@@ -158,6 +158,14 @@ export function AppShell() {
   selectedClassIdRef.current = selectedClassId;
   const selectedChannelRef = useRef(selectedChannel);
   selectedChannelRef.current = selectedChannel;
+  // voice/toast/routeChannelId는 effect deps에서 빼고 ref로 참조 — 매 렌더마다 reference가
+  // 변하는 객체를 deps에 두면 effect가 즉시 cleanup되어 fetch가 abort되는 회귀가 생김.
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const routeChannelIdRef = useRef(routeChannelId);
+  routeChannelIdRef.current = routeChannelId;
 
   useEffect(() => {
     if (!socket) return;
@@ -306,13 +314,20 @@ export function AppShell() {
 
   // 초기 로딩 — 클래스 목록 + URL의 classId에 해당하는 채널을 가져옴
   const initialLoadedRef = useRef(false);
+  // 사이드바 클래스 클릭 시 채널 목록 재조회 가드 — init useEffect에서 첫 클래스 id를 채워두면
+  // 동일 클래스 useEffect 재실행에선 fetch가 중복되지 않고, 다른 클래스 클릭 시 fetch가 트리거됨.
+  const prevClassIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (initialLoadedRef.current) return;
     initialLoadedRef.current = true;
 
     setIsLoadingData(true);
-    fetch('/api/v1/init')
+    // URL에 classId가 있으면 해당 클래스 채널을 init에 위임 — enrollments[0]의 채널이 잠시 보이는 회귀 방지
+    const initUrl = routeClassId
+      ? `/api/v1/init?classId=${encodeURIComponent(routeClassId)}`
+      : '/api/v1/init';
+    fetch(initUrl)
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[] } }) => {
         const { classes: cls, channels: chs } = json.data;
@@ -320,6 +335,8 @@ export function AppShell() {
 
         if (chs.length > 0) {
           setChannels(chs);
+          // init이 반환한 채널의 classId를 prevClassIdRef에 기록 — 같은 클래스 useEffect 재실행 시 fetch 중복 방지
+          prevClassIdRef.current = chs[0]!.classId;
 
           const voiceIds = chs.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
           if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
@@ -344,16 +361,12 @@ export function AppShell() {
       .finally(() => setIsLoadingData(false));
   }, []);
 
-  // 클래스 전환 시 채널 목록 로드 (초기 로딩 이후에만)
-  const prevClassIdRef = useRef<string | null>(null);
-
+  // 클래스 전환 시 채널 목록 로드. init useEffect가 prevClassIdRef에 첫 클래스 id를 채워두므로
+  // 같은 클래스면 skip되고, 다른 클래스 클릭 시에는 새 채널 목록을 fetch.
+  // deps는 selectedClassId만 — voice/toast/routeChannelId가 매 렌더마다 새 reference라
+  // 같이 두면 effect가 cleanup → 진행 중 fetch abort 되는 회귀가 발생.
   useEffect(() => {
     if (!selectedClassId) return;
-    // 초기 로딩에서 이미 처리한 첫 클래스는 스킵
-    if (prevClassIdRef.current === null) {
-      prevClassIdRef.current = selectedClassId;
-      return;
-    }
     if (prevClassIdRef.current === selectedClassId) return;
     prevClassIdRef.current = selectedClassId;
 
@@ -363,19 +376,19 @@ export function AppShell() {
       .then((json: { data: ChannelDto[] }) => {
         if (controller.signal.aborted) return;
         setChannels(json.data);
-        if (routeChannelId === '_' && json.data.length > 0) {
+        if (routeChannelIdRef.current === '_' && json.data.length > 0) {
           routerRef.current.replace(`/channels/${selectedClassId}/${json.data[0]!.id}`);
         }
         const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
-        if (voiceIds.length > 0) voice.fetchParticipants(voiceIds);
+        if (voiceIds.length > 0) voiceRef.current.fetchParticipants(voiceIds);
 
         const channelIds = json.data.map((c: ChannelDto) => c.id);
         window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: channelIds }));
       })
-      .catch((e) => { if (e instanceof Error && e.name !== 'AbortError') toast('채널 목록 로드 실패', 'error'); });
+      .catch((e) => { if (e instanceof Error && e.name !== 'AbortError') toastRef.current('채널 목록 로드 실패', 'error'); });
 
     return () => controller.abort();
-  }, [selectedClassId, routeChannelId, voice, toast]);
+  }, [selectedClassId]);
 
   // selectedChannel 변경 시 channelName 자동 파생
   useEffect(() => {
