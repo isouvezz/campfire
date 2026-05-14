@@ -1,110 +1,347 @@
-# Project Docs — 사용 가이드
+<div align="center">
 
-이 디렉토리는 AI 자율 개발 에이전트 운영을 위한 거버넌스 문서 세트입니다.
-Phase 0(Week 0) 단계에서 프로젝트 오너가 먼저 갖춰야 하는 초안들입니다.
+# 🏕️ Campfire
 
-## 파일 구성
+**멋쟁이사자처럼 내부 비대면 교육 운영 통합 플랫폼**
+
+채팅 · 강의(화상) · 라운지(spatial audio) · 녹화 · 자동 메시지 · 활동 추적 — 단일 코드베이스 · 단일 데이터 모델 · 단일 인증.
+
+[![Phase](https://img.shields.io/badge/Phase-2_Beta-orange)](./ROADMAP.md)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue)](./LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)](https://nextjs.org)
+[![LiveKit](https://img.shields.io/badge/LiveKit-Selfhost-red?logo=livekit)](https://livekit.io)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)](https://postgresql.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
+
+</div>
+
+---
+
+## 한 줄 요약
+
+기존 **Jitsi + Rocket.Chat** 조합의 운영 부담(JVB 다중 인스턴스 ops·Rocket.Chat 커스터마이징 재이식 비용·라이선스 matrix)을 **자체 구축**으로 해소한 학원 교육 플랫폼.
+
+| 항목 | 값 |
+|---|---|
+| 동시 운영 클래스 (피크) | **10개** |
+| 클래스당 인원 | **50~100명** |
+| 피크 동접 | **500~1,000명** (여유 1,200) |
+| 운영 인프라 | OCI A1.Flex 3 hosts — web (2 OCPU/12 GB) + livekit (16 OCPU/64 GB) + egress (24 OCPU/32 GB) |
+| 현재 단계 | **Phase 2 Beta** (라운지 Phase 1~3 완료) |
+
+---
+
+## ✨ 핵심 기능
+
+### 💬 채팅
+Socket.io + Redis Adapter cluster, PostgreSQL 영구 보존. Discord형 채널 구조.
+- 채널 타입 5종 (TEXT / ANNOUNCEMENT / DM / VOICE / PRIVATE)
+- 멘션 (`@user`, `@role`, `@channel`) · 스레드 · 이모지 반응 · FTS 검색 · 핀 메시지
+- OCI Object Storage 첨부 (Presigned URL)
+- per-class **자동 메시지 봇** (node-cron + AutoMessage 스케줄러, in-memory 즉시 sync)
+
+### 🎥 강의 (화상)
+LiveKit 셀프호스팅 SFU + `@livekit/components-react`. `mode='pip'`로 탭 전환해도 연결 유지.
+- 화면 공유 (모든 참가자 허용 — ADR-006)
+- 손들기 · 손짓 reaction · 메가폰
+- **권한자 도구** — 메가폰 / 조감 grid (7열 전체 카메라) / 녹화
+- **녹화** — LiveKit Egress 별도 호스트, OCI Object Storage 저장
+- **Activity Tracking** Phase 1~3.1 — Auto-IDLE, ChannelDwellSession, 기간별 리포트 + CSV
+
+### 🏖️ 라운지 (spatial audio)
+조별 활동용 MMORPG형 spatial 라운지. Canvas 2D + Web Audio + Kenney CC0 자산.
+- **공간 음성/비디오** — PannerNode (desktop) / GainNode (mobile) + 거리 hysteresis + 0.5s debounce
+- **위치 동기화** — LiveKit DataChannel LOSSY 100ms broadcast, 클라이언트 linear interpolation 60fps
+- **EarshotRadius** — 본인 주변 청취 반경 반투명 원 표시
+- **권한자 도구** — 메가폰 / 조감 grid / 영역 청취 (drag) / viewport zoom out / 맵 커스텀 업로드
+- **모든 권한 클릭-walk** — 모바일 학생 주요 이동 수단 (350 px/sec 점진 이동)
+- **MMORPG 채팅** — 캐릭터 위 말풍선 5초 + 좌하단 로그 박스 + DB 영구 (30일) + Admin 페이지
+- **강의 ↔ 라운지 상호 배타** (양방향 가드 + PiP pill 탭 전환 유지)
+
+### 🛡️ 운영 안전망
+- **30일 cleanup cron** (라운지 채팅, KST 03:00 매일)
+- **DataChannel spoofing 가드** — 수신 측 `participant.identity` 강제 override
+- **권한자 도구 AuditLog** — LOUNGE_WALK_* / LOUNGE_MEGAPHONE_* / LOUNGE_AREA_LISTEN_* / RECORDING_*
+- **Prometheus metrics 9종 + Grafana 대시보드 2개** (campfire-overview, livekit-cluster)
+- **AlertManager 15개 rule** — SFU CPU 70% / packet drop 1% / 라운지 active rooms 8/12 등
+- **LoadTest 시나리오 A~E** — 500명 동시 강의 packet loss <0.2%, 100명 라운지 SFU CPU ~2% 실측
+- **LiveKit Multi-node 사전 준비** — Terraform `count` 상향 + nginx upstream + Runbook (~30분 절차)
+
+---
+
+## 🏗️ 아키텍처
+
+```mermaid
+graph TD
+    User["사용자 브라우저"] -->|HTTPS 443| nginx
+    subgraph web["web-1 (152.70.246.166) — 2 OCPU / 12 GB"]
+        nginx["nginx reverse proxy"]
+        webapp["campfire-web (Next.js) :3000"]
+        api["campfire-api (Socket.io) :3001"]
+        admin["campfire-admin :3002"]
+        postgres["PostgreSQL 16"]
+        redis["Redis 7"]
+        prom["Prometheus + Grafana + Loki"]
+    end
+    subgraph lk["livekit-1 (10.0.1.188) — 16 OCPU / 64 GB"]
+        livekit["LiveKit SFU :7880"]
+    end
+    subgraph egress["egress-1 (10.0.1.136) — 24 OCPU / 32 GB"]
+        egw["LiveKit Egress Worker"]
+    end
+    nginx --> webapp
+    nginx --> api
+    nginx --> admin
+    nginx -->|proxy /livekit/| livekit
+    webapp --- postgres
+    webapp --- redis
+    api --- redis
+    livekit -->|webhook| webapp
+    egw -->|Redis queue| redis
+    egw -->|업로드| oci[("OCI Object Storage")]
+```
+
+---
+
+## 🧱 기술 스택
+
+<table>
+<tr>
+<td><b>Frontend</b></td>
+<td>
+  Next.js 15 App Router · TypeScript strict · Zustand · Tailwind CSS · shadcn/ui
+</td>
+</tr>
+<tr>
+<td><b>Backend</b></td>
+<td>
+  Next.js API Routes (apps/web) · Fastify (apps/api: Socket.io, cron) · NextAuth v5 (JWT)
+</td>
+</tr>
+<tr>
+<td><b>Realtime</b></td>
+<td>
+  Socket.io 4.x + Redis Adapter (chat) · LiveKit selfhost SFU (video, lounge)
+</td>
+</tr>
+<tr>
+<td><b>Data</b></td>
+<td>
+  PostgreSQL 16 · Prisma 6.x · Redis 7 · OCI Object Storage
+</td>
+</tr>
+<tr>
+<td><b>Observability</b></td>
+<td>
+  Prometheus · Grafana · Loki + Promtail · AlertManager · node-exporter · cAdvisor
+</td>
+</tr>
+<tr>
+<td><b>Infrastructure</b></td>
+<td>
+  OCI A1.Flex (ARM) · Terraform · Docker Compose · nginx · cloud-init
+</td>
+</tr>
+<tr>
+<td><b>Tooling</b></td>
+<td>
+  Turborepo · pnpm workspace · ESLint · Vitest · Playwright · k6 · lk perf load-test
+</td>
+</tr>
+</table>
+
+---
+
+## 📁 디렉토리 구조
 
 ```
-project-docs/
-├── CLAUDE.md                  # AI 에이전트 진입점 (세션 시작 시 읽음)
-├── CONSTITUTION.md            # 불변 최상위 규칙 (가장 중요)
-├── CONVENTIONS.md             # 코딩 규칙
-├── ROADMAP.md                 # 전체 작업 경로
-├── WORKLOG.md                 # 일일 작업 로그 (AI가 갱신)
-├── ESCALATION.md              # 블로킹 이슈 채널
-├── .github/
-│   └── pull_request_template.md
+campfire/
+├── apps/
+│   ├── web/              Next.js 15 (frontend + API Routes)
+│   │   └── src/features/
+│   │       ├── chat/     채팅 (Socket.io 통합)
+│   │       ├── video/    강의 탭 (LiveKitRoom)
+│   │       └── lounge/   라운지 (Canvas 2D + spatial audio)
+│   ├── api/              Fastify (Socket.io + cron + Prometheus exporter)
+│   ├── admin/            Next.js Admin Dashboard (별도 nginx path)
+│   └── desktop/          Electron 데스크톱 (Phase A~I, DRAFT)
+├── packages/
+│   ├── shared/           공유 타입 · 이벤트 계약 · 권한 헬퍼
+│   ├── ui/               shadcn/ui 기반 공유 컴포넌트
+│   ├── tsconfig/         공유 tsconfig
+│   └── eslint-config/    공유 ESLint 설정
+├── prisma/
+│   ├── schema.prisma     단일 schema (모든 도메인)
+│   └── migrations/       순방향 SQL 마이그레이션
+├── infra/
+│   ├── terraform/        OCI 인스턴스 정의 (web/livekit/egress)
+│   ├── docker/           Docker Compose · LiveKit · Egress config
+│   ├── nginx/            reverse proxy + LiveKit upstream
+│   ├── prometheus/       scrape config + alert rules (15개)
+│   ├── grafana/          provisioning + dashboards (overview, livekit-cluster)
+│   ├── loadtest/         lk perf 시나리오 A~E + k6 web 시나리오
+│   ├── deploy.sh         단일 배포 스크립트
+│   └── scripts/          health-check 등
 └── docs/
-    └── adr/
-        ├── TEMPLATE.md        # ADR 템플릿
-        └── 001-monorepo-turborepo.md  # 첫 ADR 샘플
+    ├── adr/              아키텍처 결정 기록 (ADR 001~007)
+    ├── runbook/          노드 추가 절차 등
+    └── superpowers/      AI 자율 개발 — specs/, plans/
 ```
 
-## 문서 간 관계
+---
+
+## 🚀 개발 셋업
+
+### 사전 요구사항
+
+```bash
+node ≥ 20    # nvm use 권장
+pnpm ≥ 9
+docker compose  # 로컬 Postgres·Redis
+```
+
+### 로컬 부팅
+
+```bash
+# 1. 클론 + 의존성
+git clone https://github.com/likelion-simu/campfire.git
+cd campfire
+pnpm install
+
+# 2. 로컬 Postgres + Redis
+docker compose -f infra/docker/docker-compose.dev.yml up -d
+
+# 3. Prisma 마이그레이션 + seed
+pnpm prisma migrate dev
+pnpm tsx prisma/seed.ts
+
+# 4. 개발 서버
+pnpm dev                  # web + api + admin 동시 (turbo)
+
+# 5. 접속
+open http://localhost:3000
+```
+
+### 주요 명령어
+
+| 명령 | 설명 |
+|---|---|
+| `pnpm dev` | 모든 앱 dev mode |
+| `pnpm lint` | 모든 패키지 ESLint |
+| `pnpm typecheck` | 모든 패키지 `tsc --noEmit` |
+| `pnpm test` | 모든 패키지 vitest |
+| `pnpm verify` | lint + typecheck + test 일괄 |
+| `pnpm build` | 모든 패키지 build |
+| `pnpm --filter @campfire/web exec prisma studio` | DB GUI |
+
+---
+
+## 🚢 운영 / 배포
+
+### 단일 배포 스크립트
+
+```bash
+# 로컬에서 직접 실행 — rsync + docker build + migrate + health check
+bash infra/deploy.sh <SERVER_IP>
+```
+
+`deploy.sh`가 처리하는 단계:
+1. cloud-init 완료 확인
+2. 소스 rsync (`.git`/`.env`/`node_modules` 제외)
+3. `.env` 자동 생성 (없으면)
+4. nginx.conf의 `__LIVEKIT_PRIVATE_IP(S)__` 자동 치환
+5. `docker compose build` + `up -d`
+6. `prisma migrate deploy`
+7. health check (컨테이너·엔드포인트·migration drift 검사)
+8. 디스크 정리 (build cache 3일+ / dangling images)
+
+### LiveKit 노드 추가 (~30분)
+
+```bash
+# infra/terraform/terraform.tfvars
+livekit_host_count = 2  # 1 → 2
+
+terraform apply
+# .env LIVEKIT_PRIVATE_IPS=10.0.1.188,<NEW_IP>
+bash infra/deploy.sh <WEB_IP>
+```
+
+상세: [`docs/runbook/livekit-add-node.md`](./docs/runbook/livekit-add-node.md)
+
+### 부하 테스트
+
+```bash
+cd infra/loadtest
+source .env.loadtest
+./livekit-load-b-200p.sh           # 강의 200명
+./livekit-load-c-5x100p.sh         # 5 강의 × 100명
+./livekit-load-lounge-100p.sh      # 라운지 100명
+```
+
+[2026-05-08 실측 결과 →](./docs/loadtest-results-2026-05-08.md)
+
+---
+
+## 📚 문서
+
+### 거버넌스
+- [`CLAUDE.md`](./CLAUDE.md) — AI 에이전트 진입점
+- [`CONSTITUTION.md`](./CONSTITUTION.md) — 불변 최상위 규칙
+- [`CONVENTIONS.md`](./CONVENTIONS.md) — 코딩 규칙
+- [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — 프로젝트 맥락 · 결정 배경
+
+### 진행 상황
+- [`ROADMAP.md`](./ROADMAP.md) — Phase 1/2/3 항목별
+- [`WORKLOG.md`](./WORKLOG.md) — 일일 작업 로그
+- [`ESCALATION.md`](./ESCALATION.md) — 미해결 블로킹
+
+### 아키텍처 결정
+- [`docs/adr/`](./docs/adr/) — ADR 001~007
+- [`docs/superpowers/specs/`](./docs/superpowers/specs/) — 기능 spec
+- [`docs/superpowers/plans/`](./docs/superpowers/plans/) — 구현 plan
+
+### 운영
+- [`docs/runbook/`](./docs/runbook/) — LiveKit 노드 추가 절차 등
+- [`docs/loadtest-results-2026-05-08.md`](./docs/loadtest-results-2026-05-08.md) — 부하 테스트 결과
+
+---
+
+## 🗺️ Roadmap
 
 ```
-CLAUDE.md (입구)
-    ├─ CONSTITUTION.md (절대 규칙)
-    ├─ ROADMAP.md (무엇을 언제)
-    ├─ CONVENTIONS.md (어떻게)
-    ├─ docs/adr/ (왜 이렇게 결정했나)
-    ├─ WORKLOG.md (어디까지 했나)
-    └─ ESCALATION.md (뭐가 막혔나)
+┌──────────────────────────────────────────────────────────────┐
+│ Phase 0  Foundation         ━━━━━━━━━━━━━━━━━━━━━━━ ✅ 완료  │
+│ Phase 1  POC (4주)          ━━━━━━━━━━━━━━━━━━━━━━━ ✅ 완료  │
+│ Phase 2  Beta (4~6개월)     ━━━━━━━━━━━━━━━━━━░░░░░ 🔄 진행 │
+│   2.1 Chat P0 ~ 2.8 Quality                                  │
+│   라운지 Phase 1~3                                           │
+│   Activity tracking Phase 1~3.1                              │
+│   LiveKit Multi-node prep                                    │
+│ Phase 3  Production         ░░░░░░░░░░░░░░░░░░░░░░░ 🔲 TBD  │
+│   파일럿 클래스 1개 → 전체 확대                              │
+│   500/1000명 부하 검증                                       │
+│   Chaos engineering / LMS 연동                               │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-- **CLAUDE.md**: AI의 첫 진입점. 다른 문서들로 안내.
-- **CONSTITUTION.md**: 최상위 규칙. 프로젝트 오너만 수정.
-- **ROADMAP.md**: 작업 순서. 각 체크박스 = 1 PR.
-- **CONVENTIONS.md**: 코드 작성 규칙. AI 일관성 확보용.
-- **ADR**: 기술 결정 기록. 새 세션의 AI가 과거 맥락을 이해하는 수단.
-- **WORKLOG.md**: AI가 매일 갱신. 오너가 30초 만에 현황 파악.
-- **ESCALATION.md**: AI가 막히면 기록, 오너가 응답.
+---
 
-## 다음 할 일 (우선순위 순)
+## 📜 라이선스
 
-### 이번 주 (Week 0)
+본 저장소의 자체 코드는 Apache 2.0 라이선스를 따릅니다.
 
-1. **이 초안들을 리포지토리에 복사** (1시간)
-   - 새 GitHub 리포 생성
-   - 이 디렉토리 내용을 리포 루트에 복사
-   - 초기 커밋
+외부 의존성 라이선스:
+- LiveKit (Apache 2.0)
+- Kenney spatial-audio assets (Apache 2.0) — `apps/web/public/lounge/`
+- shadcn/ui (MIT)
+- 그 외 npm 의존성 각자 라이선스 준수
 
-2. **프로젝트 맥락에 맞게 수정** (2~3시간)
-   - `CLAUDE.md`의 "Project Overview" 섹션 실제 요구사항 반영
-   - `CONSTITUTION.md`의 Review Gate 경로 확정
-   - `ROADMAP.md`의 Phase 1 Week별 작업 목록 재검토
-   - `CONVENTIONS.md`의 디렉토리 구조 최종 확정
+---
 
-3. **PRD 작성** (반나절, `docs/prd.md`)
-   - 대화에서 논의된 "채팅 + 화상 탭" 구조 기반
-   - 수강생·강사 사용자 스토리
-   - 핵심 기능 우선순위
+<div align="center">
 
-4. **아키텍처 문서 작성** (반나절, `docs/architecture.md`)
-   - 시스템 구성도
-   - 데이터 흐름도
-   - 배포 아키텍처
+**Made by AXP Dev Team · 멋쟁이사자처럼**
 
-5. **핵심 ADR 3~4개 작성** (1일)
-   - ADR-001: 이미 샘플 제공됨
-   - ADR-002: 인증 방식
-   - ADR-003: 실시간 통신 스택
-   - ADR-004: 화상 미디어 서버 선택
+[GitHub](https://github.com/likelion-simu/campfire) · [Notion 문서](https://www.notion.so/likelion/36044860a4f480138c0bfade8e97264d)
 
-6. **이해관계자 인터뷰** (3~5일)
-   - 강사 2명, 수강생 3명
-   - 30분씩
-   - 결과를 `docs/research/interviews.md`에 정리
-
-### Week 1 시작 전
-
-- [ ] 리포지토리 초기화 완료
-- [ ] 위 문서 전부 작성 완료
-- [ ] 재헌님이 함께 작업할 팀원 1명 확정
-- [ ] AI 에이전트 첫 세션 투입 (CLAUDE.md 읽기부터)
-
-## 문서 유지보수 원칙
-
-- **CONSTITUTION.md**: 오너만 수정. 변경 시 모든 팀원에게 공지.
-- **CONVENTIONS.md**: 규칙 예외가 3회 이상 발생하면 갱신 검토.
-- **ADR**: 한 번 `Accepted` 되면 수정 금지. 뒤집으려면 새 ADR로 Supersede.
-- **ROADMAP.md**: Phase 단위로 크게 갱신. 작은 변경은 지양.
-- **WORKLOG.md**: AI가 일일 갱신. 오너는 읽기만.
-- **ESCALATION.md**: AI가 기록, 오너가 응답. 해결된 건은 `Resolved` 섹션으로 이동.
-
-## 주의사항
-
-이 문서들은 **초안**입니다. 실제 사용 전에:
-
-1. 프로젝트 맥락에 맞지 않는 부분을 수정
-2. 팀원들과 리뷰
-3. 첫 2주 운영 후 회고하며 갱신
-
-특히 **CONSTITUTION의 Review Gate 영역**은 프로젝트마다 다릅니다. 어떤 코드가 "사람이 반드시 봐야 하는지" 초기에 명확히 정의하는 것이 자율 에이전트 방식의 성패를 좌우합니다.
-
-## 참고
-
-- 이 문서 구조는 2026년 4월 기준 agentic coding 모범 사례를 반영
-- Claude Code에 최적화됨 (다른 AI 에이전트 도구에도 적용 가능)
-- 프로젝트 진행하며 이 가이드 자체를 개선할 수 있음
+</div>
