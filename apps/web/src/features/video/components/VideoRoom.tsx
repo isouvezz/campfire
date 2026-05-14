@@ -550,11 +550,19 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
   }
 
   const focusedArea = (
-    <div className="flex flex-1 items-center justify-center overflow-hidden min-h-0 min-w-0">
-      {/* 16:9 wrapper — height 100% + aspect-ratio로 video가 부모 영역 안에서 16:9 유지. */}
+    <div
+      className="flex flex-1 items-center justify-center overflow-hidden min-h-0 min-w-0"
+      style={{ containerType: 'size' }}
+    >
+      {/* 16:9 wrapper — container query 단위(cqi/cqb)로 부모 inline/block 측정 후
+          width = min(부모 너비, 부모 높이 * 16/9)로 결정. 양쪽 max 제약을 동시에 만족하면서
+          aspect-ratio가 깨지지 않도록 CSS spec 한계를 우회. */}
       <div
-        className="h-full max-w-full max-h-full [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
-        style={{ aspectRatio: '16 / 9' }}
+        className="[&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+        style={{
+          width: 'min(100cqi, calc(100cqb * 16 / 9))',
+          aspectRatio: '16 / 9',
+        }}
       >
         <ParticipantTileWithBadge
           trackRef={focused}
