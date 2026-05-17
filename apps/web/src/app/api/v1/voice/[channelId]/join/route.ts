@@ -48,6 +48,26 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     create: { channelId, userId: session.user.id },
   });
 
+  // VOICE_CHANNEL dwell session — Phase 4a 모니터링용. exclusive: 같은 사용자의 다른
+  // 음성 채널 활성 row close 후 신규 open. webhook과 달리 web REST에서 직접 prisma 호출.
+  try {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.dwellSession.findFirst({
+        where: { userId: session.user.id, type: 'VOICE_CHANNEL', targetId: channelId, endedAt: null },
+      });
+      if (existing) return;
+      await tx.dwellSession.updateMany({
+        where: { userId: session.user.id, type: 'VOICE_CHANNEL', endedAt: null, NOT: { targetId: channelId } },
+        data: { endedAt: new Date() },
+      });
+      await tx.dwellSession.create({
+        data: { userId: session.user.id, classId: channel.classId, type: 'VOICE_CHANNEL', targetId: channelId },
+      });
+    }, { isolationLevel: 'ReadCommitted' });
+  } catch (e) {
+    console.error('[voice-join] dwell hook failed', e);
+  }
+
   // LiveKit 토큰 생성
   let apiKey: string;
   let apiSecret: string;

@@ -46,19 +46,28 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     socket.emit('presence:initial', currentPresence);
   }
 
-  // 연결 시 DB에서 상태 로드 + 온라인 마킹
+  // 연결 시 DB에서 상태 로드 + 온라인 마킹.
+  // OFFLINE에서 재접속한 경우 ONLINE으로 자동 복귀 (heartbeat sweep / disconnect 이후 reconnect).
+  // 사용자가 명시적으로 IDLE/DND/INVISIBLE 설정한 경우는 그 상태 유지.
   prisma.user.findUnique({
     where: { id: userId },
     select: { status: true, statusMessage: true, statusEmoji: true },
-  }).then((user) => {
+  }).then(async (user) => {
+    const wasOffline = user?.status === 'OFFLINE';
+    const effectiveStatus = wasOffline ? 'ONLINE' : (user?.status ?? 'ONLINE');
+    if (wasOffline) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { status: 'ONLINE', statusUpdatedAt: new Date() },
+      }).catch((e) => { console.error('[presence] reconnect ONLINE update failed', e); });
+    }
     const presence: UserPresence = {
-      status: user?.status === 'INVISIBLE' ? 'INVISIBLE' : (user?.status ?? 'ONLINE'),
+      status: effectiveStatus === 'INVISIBLE' ? 'INVISIBLE' : effectiveStatus,
       statusMessage: user?.statusMessage ?? null,
       statusEmoji: user?.statusEmoji ?? null,
     };
     onlineUsers.set(userId, presence);
 
-    // INVISIBLE이면 오프라인으로 표시
     const broadcastStatus = presence.status === 'INVISIBLE' ? 'offline' : presence.status.toLowerCase();
     io.emit('presence:update', {
       userId,

@@ -15,5 +15,18 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     where: { channelId, userId: session.user.id },
   });
 
+  // VOICE_CHANNEL dwell close (no-op if already ended via heartbeat sweep or webhook)
+  try {
+    const row = await prisma.dwellSession.findFirst({
+      where: { userId: session.user.id, type: 'VOICE_CHANNEL', targetId: channelId },
+      orderBy: { startedAt: 'desc' },
+    });
+    if (row && !row.endedAt) {
+      await prisma.dwellSession.update({ where: { id: row.id }, data: { endedAt: new Date() } });
+    }
+  } catch (e) {
+    console.error('[voice-leave] dwell close failed', e);
+  }
+
   return NextResponse.json({ data: { ok: true } });
 });
