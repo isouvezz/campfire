@@ -9,24 +9,8 @@
  * (cls-backend-5-lounge → classId='cls-backend-5' / kind='lounge')
  */
 
-import { describe, it, expect, vi } from 'vitest';
-
-// route.ts는 import 시점에 livekit-server-sdk / prisma / env 등을 끌어들이므로
-// parseRoomName만 테스트하려면 의존성을 가볍게 mock해 둔다.
-vi.mock('@/lib/prisma', () => ({ prisma: {} }));
-vi.mock('@/lib/audit', () => ({ logAudit: vi.fn() }));
-vi.mock('@/lib/env', () => ({
-  env: { livekit: { apiKey: () => 'k', apiSecret: () => 's' } },
-}));
-vi.mock('livekit-server-sdk', () => ({
-  WebhookReceiver: class {
-    async receive(body: string) {
-      return JSON.parse(body);
-    }
-  },
-}));
-
-import { parseRoomName } from '../route';
+import { describe, it, expect } from 'vitest';
+import { parseRoomName } from '../parse-room-name';
 
 describe('parseRoomName', () => {
   it('단순 classId 화상 룸 → kind=video', () => {

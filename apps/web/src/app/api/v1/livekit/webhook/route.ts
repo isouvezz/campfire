@@ -26,29 +26,7 @@ import { logAudit } from '@/lib/audit';
 import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
-
-/**
- * LiveKit room 명명 규칙:
- *   - 화상 강의: `class-{classId}`
- *   - 라운지:    `class-{classId}-lounge`
- *
- * classId 자체가 대시를 포함할 수 있으므로 (예: `cls-backend-5`) `endsWith('-lounge')`
- * 우선 분기하여 lounge suffix를 먼저 strip한 뒤 classId를 추출한다.
- * (Phase 4a 검토 #1)
- */
-export function parseRoomName(
-  name: string,
-): { classId: string | null; kind: 'lounge' | 'video' | null } {
-  if (name.endsWith('-lounge') && name.startsWith('class-')) {
-    const classId = name.slice('class-'.length, -'-lounge'.length);
-    return classId ? { classId, kind: 'lounge' } : { classId: null, kind: null };
-  }
-  if (name.startsWith('class-')) {
-    const classId = name.slice('class-'.length);
-    return classId ? { classId, kind: 'video' } : { classId: null, kind: null };
-  }
-  return { classId: null, kind: null };
-}
+import { parseRoomName } from './parse-room-name';
 
 // 모듈 lazy init — 미설정 환경(테스트·도커 미배포)에서 import 시 throw 방지.
 let cachedReceiver: WebhookReceiver | null = null;
