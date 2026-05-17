@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import type { DwellUpdateEventDto } from '@campfire/shared';
 import { env } from '@/lib/env';
 import { clientLog } from '@/lib/client-logger';
 
@@ -109,6 +110,29 @@ export function useSocket(): UseSocketResult {
     window.addEventListener('socket-join-channels', handleJoinChannels);
     return () => window.removeEventListener('socket-join-channels', handleJoinChannels);
   }, []); // socket 의존 제거 — socketRef로 항상 최신 참조
+
+  // Phase 4a: presence heartbeat 60s emit.
+  // 서버 sweep timeout = 90s. 60s 주기 = 1회 loss 허용 + 30s 보호 margin.
+  // 모바일 배터리 영향: 작은 emit 1회/분 수준으로 무시할 수준.
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+    socket.emit('presence:heartbeat'); // 연결 직후 즉시 1회
+    const id = setInterval(() => socket.emit('presence:heartbeat'), 60_000);
+    return () => clearInterval(id);
+  }, [socket, isConnected]);
+
+  // Phase 4a: dwell:update broadcast → window CustomEvent 디스패치.
+  // UI wire (membership panel 등)는 Phase 4b에서 진행, 본 PR은 이벤트 발생만 보장.
+  useEffect(() => {
+    if (!socket) return;
+    function handler(payload: DwellUpdateEventDto) {
+      window.dispatchEvent(new CustomEvent('campfire:dwell:update', { detail: payload }));
+    }
+    socket.on('dwell:update', handler);
+    return () => {
+      socket.off('dwell:update', handler);
+    };
+  }, [socket]);
 
   return { socket, isConnected };
 }

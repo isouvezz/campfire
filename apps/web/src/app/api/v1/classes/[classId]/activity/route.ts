@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
+import { Prisma, type DwellType } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { isManagementRole } from '@campfire/shared';
+import { isManagementRole, type DerivedStatus } from '@campfire/shared';
 
 type Ctx = { params: Promise<{ classId: string }> };
 
@@ -14,6 +15,33 @@ function mapStatus(dbStatus: string): 'online' | 'idle' | 'dnd' | 'offline' {
   if (lower === 'online' || lower === 'idle' || lower === 'dnd') return lower;
   return 'offline';
 }
+
+// Phase 4a Task 14 — heartbeat sweep 보정.
+// presence-handler가 60s heartbeat을 받지만, 브라우저 종료/네트워크 단절로
+// disconnect만 잡지 못한 경우 DB status는 ONLINE/IDLE/DND 그대로일 수 있다.
+// 90s 동안 heartbeat 없으면 OFFLINE으로 derive.
+const STALE_HEARTBEAT_MS = 90_000;
+
+function deriveStatus(
+  user: { status: string; lastHeartbeatAt: Date | null },
+  nowMs: number,
+): DerivedStatus {
+  const dbStatus = user.status.toUpperCase();
+  if (dbStatus === 'OFFLINE') return 'OFFLINE';
+  if (dbStatus === 'INVISIBLE') return 'INVISIBLE';
+  const isStale =
+    !user.lastHeartbeatAt || nowMs - user.lastHeartbeatAt.getTime() > STALE_HEARTBEAT_MS;
+  if (isStale) return 'OFFLINE';
+  if (dbStatus === 'ONLINE' || dbStatus === 'IDLE' || dbStatus === 'DND') return dbStatus;
+  return 'OFFLINE';
+}
+
+type ActiveDwellRow = {
+  user_id: string;
+  type: DwellType;
+  target_id: string | null;
+  started_at: Date;
+};
 
 export const GET = withErrorHandler(async (_req: Request, { params }: Ctx) => {
   const session = await auth();
@@ -45,6 +73,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: Ctx) => {
           status: true,
           statusMessage: true,
           statusEmoji: true,
+          lastHeartbeatAt: true,
         },
       },
     },
@@ -86,8 +115,59 @@ export const GET = withErrorHandler(async (_req: Request, { params }: Ctx) => {
     byUser.set(s.userId, acc);
   }
 
+  // Phase 4a Task 14 — 활성 dwell 세션 1건/유저 (가장 최근 시작). DM은 classId=null도 포함하므로
+  // classId 필터 없이 user 기준으로만 lookup.
+  const userIds = enrollments.map((e) => e.user.id);
+  const activeDwells = userIds.length > 0
+    ? await prisma.$queryRaw<ActiveDwellRow[]>(Prisma.sql`
+        SELECT DISTINCT ON (user_id) user_id, type, target_id, started_at
+        FROM dwell_sessions
+        WHERE user_id = ANY(${userIds}::text[])
+          AND ended_at IS NULL
+        ORDER BY user_id, started_at DESC
+      `)
+    : [];
+
+  const dwellByUser = new Map<string, ActiveDwellRow>();
+  for (const d of activeDwells) {
+    dwellByUser.set(d.user_id, d);
+  }
+
+  // Batch channel label fetch (N+1 회피). CHAT_CHANNEL / VOICE_CHANNEL / DM targetId 수집.
+  const labelChannelIds = [
+    ...new Set(
+      activeDwells
+        .filter((d) => d.type === 'CHAT_CHANNEL' || d.type === 'VOICE_CHANNEL' || d.type === 'DM')
+        .map((d) => d.target_id)
+        .filter((t): t is string => Boolean(t)),
+    ),
+  ];
+  const channels = labelChannelIds.length > 0
+    ? await prisma.channel.findMany({
+        where: { id: { in: labelChannelIds } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const channelById = new Map(channels.map((c) => [c.id, c]));
+
+  function resolveLabel(d: ActiveDwellRow): string | null {
+    if (d.type === 'CHAT_CHANNEL' && d.target_id) {
+      const ch = channelById.get(d.target_id);
+      return ch ? `#${ch.name}` : null;
+    }
+    if (d.type === 'VOICE_CHANNEL' && d.target_id) {
+      const ch = channelById.get(d.target_id);
+      return ch ? `🔊 ${ch.name}` : null;
+    }
+    if (d.type === 'DM') return '@DM';
+    if (d.type === 'LOUNGE') return '라운지';
+    if (d.type === 'VIDEO_LECTURE') return '강의실';
+    return null;
+  }
+
   const members = enrollments.map((e) => {
     const stats = byUser.get(e.user.id) ?? { firstEnteredAt: null, activeMs: 0, lastActivityAt: null };
+    const dwell = dwellByUser.get(e.user.id);
     return {
       userId: e.user.id,
       name: e.user.name,
@@ -99,6 +179,20 @@ export const GET = withErrorHandler(async (_req: Request, { params }: Ctx) => {
       firstEnteredAt: stats.firstEnteredAt?.toISOString() ?? null,
       activeMs: stats.activeMs,
       lastActivityAt: stats.lastActivityAt?.toISOString() ?? null,
+      derivedStatus: deriveStatus(e.user, nowMs),
+      currentLocation: dwell
+        ? {
+            type: dwell.type,
+            targetId: dwell.target_id,
+            targetLabel: resolveLabel(dwell),
+            startedAt: dwell.started_at.toISOString(),
+          }
+        : {
+            type: null,
+            targetId: null,
+            targetLabel: null,
+            startedAt: null,
+          },
     };
   });
 

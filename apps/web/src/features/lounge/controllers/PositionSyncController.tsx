@@ -6,6 +6,7 @@ import { SPATIAL_DEFAULTS } from '../lib/spatial-defaults';
 import type { AnimationState } from '../lib/animation-state';
 import type { LoungeChatMessage } from '../lib/lounge-chat';
 import { isPowerUserLounge } from '../lib/role-utils';
+import { useLoungePositionSync } from '../hooks/useLoungePositionSync';
 
 interface Props {
   myPosition: { x: number; y: number };
@@ -23,6 +24,12 @@ interface Props {
    * @param senderIsPower - whether the sender has power-user lounge role
    */
   onRemoteChatDelete?: (id: string, senderIdentity: string, senderIsPower: boolean) => void;
+  /**
+   * Phase 4a Task 12: 활동 추적용 라운지 좌표 동기화 대상 classId.
+   * 전달 시 1초 후 SPAWN 1회 + 30s 주기 SAMPLE을 best-effort REST upsert.
+   * 미전달 시 sync 비활성 (broadcast 로직에는 영향 없음).
+   */
+  classId?: string | null;
 }
 
 /**
@@ -30,7 +37,7 @@ interface Props {
  * 원격 데이터 수신 시 setRemotePositions / setRemoteAnimations 로 부모에 알림.
  * 본인 좌표는 ref로 추적 (state로 매 100ms re-render 방지).
  */
-export function PositionSyncController({ myPosition, myAnimation, setRemotePositions, setRemoteAnimations, megaphoneOn, setRemoteMegaphones, onRemoteChatMessage, onRemoteChatDelete }: Props) {
+export function PositionSyncController({ myPosition, myAnimation, setRemotePositions, setRemoteAnimations, megaphoneOn, setRemoteMegaphones, onRemoteChatMessage, onRemoteChatDelete, classId }: Props) {
   const roomCtx = useRoomContext();
   const { localParticipant } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants({});
@@ -204,6 +211,15 @@ export function PositionSyncController({ myPosition, myAnimation, setRemotePosit
     }, SPATIAL_DEFAULTS.positionBroadcastIntervalMs);
     return () => clearInterval(interval);
   }, [sendPosition, sendAnimation, setRemotePositions, setRemoteAnimations, setRemoteMegaphones]);
+
+  // Phase 4a Task 12: 활동 추적용 좌표 REST upsert.
+  // 기존 myPosRef (매 render마다 .current = myPosition 갱신) 재사용 — 별도 ref 추가 불필요.
+  // myPosRef 자체 identity가 stable하므로 빈 deps useCallback이 안전 (getCurrentPos가 매 호출 시 최신 좌표 반환).
+  const getCurrentPos = useCallback(
+    () => ({ x: myPosRef.current.x, y: myPosRef.current.y }),
+    [],
+  );
+  useLoungePositionSync(classId ?? null, getCurrentPos);
 
   return null;
 }

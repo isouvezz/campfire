@@ -25,7 +25,30 @@ import { WebhookReceiver, type WebhookEvent } from 'livekit-server-sdk';
 import { logAudit } from '@/lib/audit';
 import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
-import { RecordingStatus } from '@prisma/client';
+import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
+
+/**
+ * LiveKit room 명명 규칙:
+ *   - 화상 강의: `class-{classId}`
+ *   - 라운지:    `class-{classId}-lounge`
+ *
+ * classId 자체가 대시를 포함할 수 있으므로 (예: `cls-backend-5`) `endsWith('-lounge')`
+ * 우선 분기하여 lounge suffix를 먼저 strip한 뒤 classId를 추출한다.
+ * (Phase 4a 검토 #1)
+ */
+export function parseRoomName(
+  name: string,
+): { classId: string | null; kind: 'lounge' | 'video' | null } {
+  if (name.endsWith('-lounge') && name.startsWith('class-')) {
+    const classId = name.slice('class-'.length, -'-lounge'.length);
+    return classId ? { classId, kind: 'lounge' } : { classId: null, kind: null };
+  }
+  if (name.startsWith('class-')) {
+    const classId = name.slice('class-'.length);
+    return classId ? { classId, kind: 'video' } : { classId: null, kind: null };
+  }
+  return { classId: null, kind: null };
+}
 
 // 모듈 lazy init — 미설정 환경(테스트·도커 미배포)에서 import 시 throw 방지.
 let cachedReceiver: WebhookReceiver | null = null;
@@ -115,6 +138,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       await syncRecording(event);
     } catch (err) {
       console.error('[livekit-webhook] recording sync failed', err);
+    }
+  }
+
+  // Phase 4a Task 10 — LOUNGE / VIDEO_LECTURE DwellSession lifecycle.
+  // participant_joined/left에서만 dwell 처리. room_started/finished는 무관 (room 전체 종료
+  // 시 LiveKit이 각 참가자에 대해 participant_left를 emit).
+  if (event.event === 'participant_joined' || event.event === 'participant_left') {
+    try {
+      await syncParticipantDwell(event);
+    } catch (err) {
+      console.error('[livekit-webhook] dwell sync failed', err);
     }
   }
 
@@ -215,6 +249,75 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
     });
     return;
   }
+}
+
+/**
+ * LiveKit participant_joined / participant_left → DwellSession open/close.
+ *
+ * - 화상 강의 룸 (`class-{classId}`) → type=VIDEO_LECTURE
+ * - 라운지 룸 (`class-{classId}-lounge`) → type=LOUNGE
+ * - targetId = roomName (unique identifier, classId 대시 충돌 무관)
+ * - userId = participant.identity (token route에서 session.user.id로 설정)
+ *
+ * 같은 type의 다른 targetId 활성 row는 join 시 모두 close (exclusive — 사용자가 동시에
+ * 여러 강의/라운지에 있을 수 없음). apps/api의 dwell-session.ts와 동일 로직을 inline.
+ * apps/web ↔ apps/api는 별도 런타임이라 import 공유 불가 (둘 다 같은 Postgres에 prisma로 접근).
+ *
+ * Socket emit (dwell:update broadcast)은 Phase 4b — webhook은 apps/web에서 실행되고
+ * io 인스턴스는 apps/api 프로세스에 있어 직접 emit 불가. Phase 4b에서 redis pub/sub 또는
+ * internal HTTP forwarder로 wire 예정. 현 Phase 4a 목표는 DB 정합성 (DwellSession row 정확
+ * 기록)이므로 DB write가 source of truth.
+ */
+async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
+  const roomName = event.room?.name ?? '';
+  const userId = event.participant?.identity ?? '';
+  if (!roomName || !userId) return;
+
+  const { classId, kind } = parseRoomName(roomName);
+  if (!kind || !classId) return; // class room이 아닌 경우 (ingress, dm 등) skip
+
+  const type: DwellType = kind === 'lounge' ? DwellType.LOUNGE : DwellType.VIDEO_LECTURE;
+
+  if (event.event === 'participant_joined') {
+    // idempotent open + exclusive: 같은 type의 다른 targetId 활성 row close 후 새 row open.
+    // apps/api/src/lib/dwell-session.ts openDwellSession과 동일 로직.
+    await prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.dwellSession.findFirst({
+          where: { userId, type, targetId: roomName, endedAt: null },
+        });
+        if (existing) return existing;
+        // 같은 type의 다른 targetId 활성 row 정리 (exclusive)
+        await tx.dwellSession.updateMany({
+          where: { userId, type, endedAt: null, NOT: { targetId: roomName } },
+          data: { endedAt: new Date() },
+        });
+        return tx.dwellSession.create({
+          data: {
+            userId,
+            classId,
+            type,
+            targetId: roomName,
+            metaJson: Prisma.JsonNull,
+          },
+        });
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return;
+  }
+
+  // participant_left — 멱등 close. 이미 endedAt 채워진 row면 no-op (orphan cleanup이 먼저
+  // cap한 경우 등). row 자체가 없으면 webhook 순서 꼬임이라 그대로 무시.
+  const row = await prisma.dwellSession.findFirst({
+    where: { userId, type, targetId: roomName },
+    orderBy: { startedAt: 'desc' },
+  });
+  if (!row || row.endedAt !== null) return;
+  await prisma.dwellSession.update({
+    where: { id: row.id },
+    data: { endedAt: new Date() },
+  });
 }
 
 // protobuf-es는 enum을 number로 저장 (예: EGRESS_COMPLETE = 3). JSON 직렬화 시 string으로

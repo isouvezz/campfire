@@ -716,6 +716,7 @@ function LoungeRoomBody({
         setRemoteMegaphones={setRemoteMegaphones}
         onRemoteChatMessage={handleRemoteChatMessage}
         onRemoteChatDelete={handleRemoteChatDelete}
+        classId={classId}
       />
       <LoungeChatBroadcaster
         pendingBroadcast={pendingChatBroadcast}

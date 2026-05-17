@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
+import { Prisma, type DwellType } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
@@ -99,7 +99,15 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
 
   const videoTarget = `class-${classId}`;
 
-  const [activityRows, messageRows, videoRows, channelRows, attendanceRows, channelNames] = await Promise.all([
+  const [
+    activityRows,
+    messageRows,
+    videoRows,
+    dwellRows,
+    dwellTopChannelRows,
+    attendanceRows,
+    classChannels,
+  ] = await Promise.all([
     prisma.$queryRaw<Array<{ user_id: string; active_ms: bigint }>>(Prisma.sql`
       SELECT user_id, SUM(
         CASE WHEN ended_at IS NULL
@@ -149,16 +157,39 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       GROUP BY user_id
     `),
 
+    // Phase 4a Task 15 — DwellSession 기반 type별 시간.
+    // DM은 classId IS NULL로 저장되므로 OR clause 필요. open 세션은 NOW까지 보간.
+    prisma.$queryRaw<Array<{ user_id: string; type: DwellType; duration_sec: bigint }>>(Prisma.sql`
+      SELECT
+        user_id,
+        type,
+        SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)))::bigint AS duration_sec
+      FROM dwell_sessions
+      WHERE user_id = ANY(${userIds}::text[])
+        AND started_at >= ${startUtc}
+        AND started_at < ${endUtc}
+        AND (
+          class_id = ${classId}
+          OR (class_id IS NULL AND type = 'DM')
+        )
+      GROUP BY user_id, type
+    `),
+
+    // Phase 4a Task 15 — topChannels: DwellSession 기반 CHAT_CHANNEL + VOICE_CHANNEL top 3/user.
     prisma.$queryRaw<Array<{ user_id: string; channel_id: string; dwell_ms: bigint }>>(Prisma.sql`
       WITH per_user_channel AS (
-        SELECT user_id, channel_id, SUM(duration_ms)::bigint AS dwell_ms
-        FROM channel_dwell_sessions
+        SELECT
+          user_id,
+          target_id AS channel_id,
+          SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)) * 1000)::bigint AS dwell_ms
+        FROM dwell_sessions
         WHERE class_id = ${classId}
           AND user_id = ANY(${userIds}::text[])
           AND started_at >= ${startUtc}
           AND started_at < ${endUtc}
-          AND ended_at IS NOT NULL
-        GROUP BY user_id, channel_id
+          AND type IN ('CHAT_CHANNEL', 'VOICE_CHANNEL')
+          AND target_id IS NOT NULL
+        GROUP BY user_id, target_id
       ),
       ranked AS (
         SELECT user_id, channel_id, dwell_ms,
@@ -188,14 +219,55 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
     }),
   ]);
 
+  // Batch additional channel-name fetch — topChannels target_id 중 class 채널에 없는 것 (cross-class
+  // 안전망) 보강. 일반적으로 class 채널 query로 충분하지만 음성 채널 ID가 분리된 경우 대비.
+  const topChannelIds = new Set(dwellTopChannelRows.map((r) => r.channel_id));
+  const knownChannelIds = new Set(classChannels.map((c) => c.id));
+  const missingChannelIds = [...topChannelIds].filter((id) => !knownChannelIds.has(id));
+  const extraChannels = missingChannelIds.length > 0
+    ? await prisma.channel.findMany({
+        where: { id: { in: missingChannelIds } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const channelNameMap = new Map([
+    ...classChannels.map((c) => [c.id, c.name] as const),
+    ...extraChannels.map((c) => [c.id, c.name] as const),
+  ]);
+
   const activityMap = new Map(activityRows.map((r) => [r.user_id, Number(r.active_ms)]));
   const messageMap = new Map(messageRows.map((r) => [r.user_id, Number(r.message_count)]));
   const videoMap = new Map(videoRows.map((r) => [r.user_id, Number(r.video_ms)]));
   const attendanceMap = new Map(attendanceRows.map((r) => [r.user_id, Number(r.attended_days)]));
-  const channelNameMap = new Map(channelNames.map((c) => [c.id, c.name]));
+
+  // Phase 4a Task 15 — per-type duration map.
+  type PerTypeDurations = {
+    chatChannelSec: number;
+    voiceSec: number;
+    loungeSec: number;
+    dmSec: number;
+    videoLectureSec: number;
+  };
+  const dwellByUser = new Map<string, PerTypeDurations>();
+  for (const r of dwellRows) {
+    const acc = dwellByUser.get(r.user_id) ?? {
+      chatChannelSec: 0,
+      voiceSec: 0,
+      loungeSec: 0,
+      dmSec: 0,
+      videoLectureSec: 0,
+    };
+    const sec = Number(r.duration_sec);
+    if (r.type === 'CHAT_CHANNEL') acc.chatChannelSec += sec;
+    else if (r.type === 'VOICE_CHANNEL') acc.voiceSec += sec;
+    else if (r.type === 'LOUNGE') acc.loungeSec += sec;
+    else if (r.type === 'DM') acc.dmSec += sec;
+    else if (r.type === 'VIDEO_LECTURE') acc.videoLectureSec += sec;
+    dwellByUser.set(r.user_id, acc);
+  }
 
   const topChannelMap = new Map<string, { channelId: string; channelName: string; dwellMs: number }[]>();
-  for (const r of channelRows) {
+  for (const r of dwellTopChannelRows) {
     const list = topChannelMap.get(r.user_id) ?? [];
     list.push({
       channelId: r.channel_id,
@@ -207,6 +279,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
 
   const members = userIds.map((uid) => {
     const m = memberMap.get(uid)!;
+    const dwell = dwellByUser.get(uid);
     return {
       userId: uid,
       name: m.name,
@@ -217,6 +290,10 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       videoMs: videoMap.get(uid) ?? 0,
       topChannels: topChannelMap.get(uid) ?? [],
       attendedDays: attendanceMap.get(uid) ?? 0,
+      // Phase 4a Task 15 — additive per-type durations (seconds).
+      loungeDurationSec: dwell?.loungeSec ?? 0,
+      voiceDurationSec: dwell?.voiceSec ?? 0,
+      dmDurationSec: dwell?.dmSec ?? 0,
     };
   });
 

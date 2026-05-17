@@ -129,6 +129,46 @@ export const AUTO_MESSAGE_MAX_CONTENT_LENGTH = 2000;
 // ── Activity tracking ────────────────────────────────────
 // Phase 1: 클래스별 멤버 활동 통계.
 // spec: 2026-05-12-activity-tracking-phase1-design.md
+// Phase 4a (2026-05-17): DwellSession 통합 + derivedStatus/currentLocation.
+// spec: 2026-05-17-activity-tracking-phase4-monitoring-design.md
+
+/** Phase 4a: 통합 dwell 추적 타입. */
+export type DwellType = 'CHAT_CHANNEL' | 'VOICE_CHANNEL' | 'LOUNGE' | 'DM' | 'VIDEO_LECTURE';
+
+/** Phase 4a: heartbeat sweep으로 보정된 사용자 상태. */
+export type DerivedStatus = 'ONLINE' | 'IDLE' | 'DND' | 'INVISIBLE' | 'OFFLINE';
+
+/** Phase 4a: 단일 dwell 세션 DTO. */
+export interface DwellSessionDto {
+  id: string;
+  userId: string;
+  classId: string | null;
+  type: DwellType;
+  targetId: string | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+/** Phase 4a: 사용자 현재 위치 (활성 dwell 세션 1개). */
+export interface CurrentLocationDto {
+  /** null = 활성 dwell 없음 */
+  type: DwellType | null;
+  targetId: string | null;
+  /** "#일반" / "라운지" / "강의실" / "@사용자" 등 표시용 라벨 */
+  targetLabel: string | null;
+  startedAt: string | null;
+}
+
+/** Phase 4a: socket dwell:update broadcast 이벤트 payload. */
+export interface DwellUpdateEventDto {
+  userId: string;
+  classId: string | null;
+  type: DwellType;
+  targetId: string | null;
+  action: 'open' | 'close';
+  startedAt: string;
+  endedAt: string | null;
+}
 
 export interface ActivityMemberDto {
   userId: string;
@@ -144,6 +184,10 @@ export interface ActivityMemberDto {
   activeMs: number;
   /** 가장 최근 ActivitySession.startedAt — "마지막 활동" 표시용. null = 오늘 활동 없음. */
   lastActivityAt: string | null;
+  /** Phase 4a: heartbeat sweep 적용 후 실시간 상태. status와 별도로 보정 적용. */
+  derivedStatus: DerivedStatus;
+  /** Phase 4a: 활성 dwell 세션 기반 현재 위치. */
+  currentLocation: CurrentLocationDto;
 }
 
 export interface ClassActivityResponseDto {
@@ -191,6 +235,12 @@ export interface ActivityReportMemberDto {
   topChannels: ActivityReportTopChannel[];
   /** 기간 내 출석한 일 수 (DISTINCT date of attendance.joined_at, KST). */
   attendedDays: number;
+  /** Phase 4a: 기간 내 LOUNGE dwell 누적 시간 (초). */
+  loungeDurationSec: number;
+  /** Phase 4a: 기간 내 VOICE_CHANNEL dwell 누적 시간 (초). */
+  voiceDurationSec: number;
+  /** Phase 4a: 기간 내 DM dwell 누적 시간 (초). classId IS NULL + userId 기준. */
+  dmDurationSec: number;
 }
 
 export interface ActivityReportResponseDto {

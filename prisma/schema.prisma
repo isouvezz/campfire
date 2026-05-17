@@ -31,6 +31,7 @@ enum UserStatus {
   IDLE
   DND
   INVISIBLE
+  OFFLINE
 }
 
 enum ChannelType {
@@ -59,6 +60,19 @@ enum RecordingTrigger {
   ADMIN_EMERGENCY
 }
 
+enum DwellType {
+  CHAT_CHANNEL
+  VOICE_CHANNEL
+  LOUNGE
+  DM
+  VIDEO_LECTURE
+}
+
+enum LoungePositionKind {
+  SPAWN
+  SAMPLE
+}
+
 // ─── Models ──────────────────────────────────────────
 
 model User {
@@ -70,6 +84,7 @@ model User {
   apiKey          String?    @unique @map("api_key")
   avatarUrl       String?    @map("avatar_url")
   status          UserStatus @default(ONLINE)
+  statusUpdatedAt  DateTime?  @map("status_updated_at")
   statusMessage   String?    @map("status_message") @db.VarChar(50)
   statusEmoji     String?    @map("status_emoji") @db.VarChar(10)
   statusExpiresAt  DateTime?  @map("status_expires_at")
@@ -78,6 +93,7 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at")
   isActive         Boolean    @default(true) @map("is_active")
   updatedAt        DateTime   @updatedAt @map("updated_at")
+  lastHeartbeatAt  DateTime?  @map("last_heartbeat_at")
 
   enrollments          Enrollment[]
   messages             Message[]
@@ -99,6 +115,8 @@ model User {
   activitySessions     ActivitySession[]
   channelDwellSessions ChannelDwellSession[]
   loungeMessages       LoungeMessage[]
+  dwellSessions        DwellSession[]
+  loungePositions      LoungePosition[]
 
   @@map("users")
 }
@@ -129,6 +147,8 @@ model Class {
   activitySessions     ActivitySession[]
   channelDwellSessions ChannelDwellSession[]
   loungeMessages       LoungeMessage[]
+  dwellSessions        DwellSession[]
+  loungePositions      LoungePosition[]
 
   @@map("classes")
 }
@@ -574,4 +594,41 @@ model LoungeMessage {
   @@index([classId, createdAt(sort: Desc)])
   @@index([classId, deletedAt])
   @@map("lounge_messages")
+}
+
+model DwellSession {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  classId   String?   @map("class_id")
+  type      DwellType
+  targetId  String?   @map("target_id")
+  startedAt DateTime  @default(now()) @map("started_at")
+  endedAt   DateTime? @map("ended_at")
+  metaJson  Json?     @map("meta_json")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class     Class?    @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+  @@index([classId, type, startedAt])
+  @@index([userId, type, endedAt])
+  @@index([userId, type, targetId, endedAt])
+  @@map("dwell_sessions")
+}
+
+model LoungePosition {
+  id         String              @id @default(cuid())
+  userId     String              @map("user_id")
+  classId    String              @map("class_id")
+  kind       LoungePositionKind  @default(SAMPLE)
+  x          Int
+  y          Int
+  capturedAt DateTime            @default(now()) @map("captured_at")
+
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class      Class               @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, classId, kind])
+  @@index([classId, capturedAt])
+  @@map("lounge_positions")
 }

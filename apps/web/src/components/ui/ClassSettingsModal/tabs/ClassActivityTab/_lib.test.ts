@@ -11,6 +11,13 @@ const baseMember: Omit<ActivityMemberDto, 'name' | 'status'> = {
   firstEnteredAt: null,
   activeMs: 0,
   lastActivityAt: null,
+  derivedStatus: 'OFFLINE',
+  currentLocation: {
+    type: null,
+    targetId: null,
+    targetLabel: null,
+    startedAt: null,
+  },
 };
 
 describe('sortMembers', () => {

@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { canEditClassSettings, canManageMember, TAB_IDS } from './_lib';
 
 describe('TAB_IDS', () => {
-  it('TAB_IDS includes auto-messages and has 7 tabs', () => {
+  it('TAB_IDS includes auto-messages and matches current tab count', () => {
     expect(TAB_IDS).toContain('auto-messages');
-    expect(TAB_IDS).toHaveLength(7);
+    expect(TAB_IDS).toHaveLength(10);
   });
 });
 

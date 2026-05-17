@@ -1,4 +1,5 @@
 import type { Server } from 'socket.io';
+import { Prisma } from '@prisma/client';
 import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
@@ -7,6 +8,8 @@ import { fanoutGroupMentionNotifications } from './group-mention-fanout.js';
 import { fanoutAllMentionNotifications } from './fanout-all-mention.js';
 import { recordChannelEnter as recordActivityEnter } from '../lib/activity-session.js';
 import { recordChannelEnter as recordChannelDwellEnter } from '../lib/channel-dwell-session.js';
+import { openDwellSession } from '../lib/dwell-session.js';
+import { emitDwellUpdate } from './dwell-emitter.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -19,8 +22,30 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
     // DM 채널은 이름에 userId가 포함되어 있으면 허용
     if (channel.type === 'DM') {
-      if (channel.name.includes(socket.user.id)) {
-        socket.join(`channel:${channelId}`);
+      if (!channel.name.includes(socket.user.id)) return;
+      socket.join(`channel:${channelId}`);
+
+      // DM dwell — classId=null + exclusive (한 번에 하나의 DM만 활성).
+      // Phase 4a: 통합 dwell_sessions 테이블로 DM 활동 추적.
+      try {
+        await openDwellSession({
+          userId: socket.user.id,
+          classId: null,
+          type: 'DM',
+          targetId: channelId,
+          closeOtherTargetsOfSameType: true,
+        });
+        emitDwellUpdate(io, {
+          userId: socket.user.id,
+          classId: null,
+          type: 'DM',
+          targetId: channelId,
+          action: 'open',
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+        });
+      } catch (err) {
+        console.error('[dwell-session] DM open failed:', err);
       }
       return;
     }
@@ -44,7 +69,10 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
     socket.join(`channel:${channelId}`);
 
-    // 활동 세션 라이프사이클 — 클래스 채널 진입 시 (DM 제외).
+    // VOICE는 voice-handler가 dwell 담당 — 여기서는 hook 안 함 (중복 방지).
+    if (channel.type === 'VOICE') return;
+
+    // 활동 세션 라이프사이클 — 클래스 채널 진입 시 (DM/VOICE 제외).
     // 같은 사용자가 다른 클래스로 이동하면 lib가 이전 세션을 close.
     try {
       await recordActivityEnter(socket.user.id, channel.classId);
@@ -54,12 +82,35 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     }
 
     // 채널 dwell 세션 — TEXT/ANNOUNCEMENT만 (VOICE/DM 제외).
-    // DM은 위 early return으로 처리됨. VOICE는 type 체크로 제외.
+    // DM은 위 early return으로 처리됨. VOICE는 위 type 체크로 제외.
     if (channel.type === 'TEXT' || channel.type === 'ANNOUNCEMENT') {
+      // 기존 legacy channel-dwell-session — Phase 4a 전환기 호환 위해 유지.
       try {
         await recordChannelDwellEnter(socket.user.id, channelId, channel.classId);
       } catch (err) {
         console.error('[channel-dwell-session] recordChannelEnter failed:', err);
+      }
+
+      // 통합 dwell_sessions — Phase 4a 신규.
+      try {
+        await openDwellSession({
+          userId: socket.user.id,
+          classId: channel.classId,
+          type: 'CHAT_CHANNEL',
+          targetId: channelId,
+          closeOtherTargetsOfSameType: true,
+        });
+        emitDwellUpdate(io, {
+          userId: socket.user.id,
+          classId: channel.classId,
+          type: 'CHAT_CHANNEL',
+          targetId: channelId,
+          action: 'open',
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+        });
+      } catch (err) {
+        console.error('[dwell-session] CHAT_CHANNEL open failed:', err);
       }
     }
   });
@@ -86,10 +137,15 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     });
     const enrollmentMap = new Map(enrollments.map((e) => [e.classId, e.role]));
 
+    // 통과된 채널만 dwell 생성 — VOICE는 voice-handler 일임.
+    interface JoinedChannel { id: string; classId: string | null; type: 'TEXT' | 'ANNOUNCEMENT' | 'DM'; }
+    const joinedForDwell: JoinedChannel[] = [];
+
     for (const ch of channels) {
       if (ch.type === 'DM') {
         if (ch.name.includes(socket.user.id)) {
           socket.join(`channel:${ch.id}`);
+          joinedForDwell.push({ id: ch.id, classId: null, type: 'DM' });
         }
         continue;
       }
@@ -110,6 +166,58 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       }
 
       socket.join(`channel:${ch.id}`);
+      if (ch.type === 'TEXT' || ch.type === 'ANNOUNCEMENT') {
+        joinedForDwell.push({ id: ch.id, classId: ch.classId, type: ch.type });
+      }
+      // VOICE는 voice-handler가 dwell 담당 — 여기서는 socket.join만.
+    }
+
+    // 통합 dwell_sessions — 부분 성공 차단 위해 prisma.$transaction으로 일괄 create.
+    // 배치 내 같은 type 다수 채널이 동시에 열려있는 게 정상 (각 채널이 별 row) — closeOther 옵션 불필요.
+    // batch는 초기 로딩(빈 상태)에서 호출되므로 idempotency 검사 생략하고 직접 create.
+    if (joinedForDwell.length > 0) {
+      const ops = joinedForDwell.map((ch) =>
+        prisma.dwellSession.create({
+          data: {
+            userId: socket.user.id,
+            classId: ch.classId,
+            type: ch.type === 'DM' ? 'DM' : 'CHAT_CHANNEL',
+            targetId: ch.id,
+            metaJson: Prisma.JsonNull,
+          },
+        }),
+      );
+
+      try {
+        await prisma.$transaction(ops);
+
+        // 첫 채널의 classId로 activity-session 진입 (기존 동작 유지).
+        const firstClassId = joinedForDwell.find((c) => c.classId)?.classId;
+        if (firstClassId) {
+          try {
+            await recordActivityEnter(socket.user.id, firstClassId);
+          } catch (err) {
+            console.error('[activity-session] batch recordChannelEnter failed:', err);
+          }
+        }
+
+        // 트랜잭션 성공 후 broadcast (각 채널마다 dwell:update).
+        const nowIso = new Date().toISOString();
+        for (const ch of joinedForDwell) {
+          emitDwellUpdate(io, {
+            userId: socket.user.id,
+            classId: ch.classId,
+            type: ch.type === 'DM' ? 'DM' : 'CHAT_CHANNEL',
+            targetId: ch.id,
+            action: 'open',
+            startedAt: nowIso,
+            endedAt: null,
+          });
+        }
+      } catch (err) {
+        console.error('[chat:channels:join-batch] dwell transaction failed:', err);
+        // 트랜잭션 실패해도 socket.join은 이미 적용 — 다음 단일 join 시 dwell 보정됨.
+      }
     }
   });
 

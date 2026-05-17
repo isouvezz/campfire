@@ -18,6 +18,9 @@ import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.
 import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
 import { cleanupOrphans as cleanupChannelDwellOrphans } from './lib/channel-dwell-session.js';
+import { cleanupOrphans as cleanupDwellOrphans } from './lib/dwell-session.js';
+import { sweepStalePresence } from './lib/presence-heartbeat.js';
+import { guardedInterval } from './lib/cron/guarded-interval.js';
 
 const app = express();
 app.use(cors({ origin: config.cors.origin, credentials: true }));
@@ -156,6 +159,34 @@ async function start(): Promise<void> {
   } catch (err) {
     console.error('[channel-dwell-session] cleanupOrphans failed:', err);
   }
+
+  // 통합 dwell orphan cleanup — Phase 4a (type별 MAX_AGE_BY_TYPE)
+  try {
+    await cleanupDwellOrphans();
+  } catch (err) {
+    console.error('[dwell-session] cleanupOrphans failed:', err);
+  }
+
+  // Phase 4a cron — heartbeat sweep (60s) + dwell cleanup (5m).
+  // guardedInterval은 같은 tick의 이전 실행이 끝나기 전에 다음 tick 호출되면 skip.
+  const stopHeartbeatSweep = guardedInterval('heartbeat-sweep', 60_000, async () => {
+    await sweepStalePresence();
+  });
+  const stopDwellCleanup = guardedInterval('dwell-cleanup', 5 * 60_000, async () => {
+    await cleanupDwellOrphans();
+  });
+
+  const shutdown = (signal: string): void => {
+    // eslint-disable-next-line no-console
+    console.log(`[api] received ${signal}, shutting down`);
+    stopHeartbeatSweep();
+    stopDwellCleanup();
+    httpServer.close(() => process.exit(0));
+    // close가 hang하면 5s 후 강제 종료
+    setTimeout(() => process.exit(0), 5_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 
   httpServer.listen(config.port, () => {
     // eslint-disable-next-line no-console
