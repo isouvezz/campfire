@@ -242,32 +242,22 @@ export function ClassActivityReportTab({ classId }: Props) {
                 />
               </section>
 
-              <section
-                data-testid="report-heatmap-section"
-                className="w-full overflow-x-auto"
-              >
+              <section data-testid="report-heatmap-section" className="w-full">
                 <MonitoringHeatmap buckets={dashboard.heatmap} />
               </section>
 
-              <div
-                data-testid="report-popularity-timeline-grid"
-                className="grid grid-cols-1 gap-4 lg:grid-cols-2"
-              >
-                <section data-testid="report-popularity-section">
-                  <MonitoringChannelPopularity members={report.data.members} />
-                </section>
-                <section
-                  data-testid="report-timeline-section"
-                  className="overflow-x-auto"
-                >
-                  <MonitoringMemberTimeline
-                    members={dashboard.timeline.members}
-                    sessions={dashboard.timeline.sessions}
-                    rangeStart={dashboard.rangeStart}
-                    rangeEnd={dashboard.rangeEnd}
-                  />
-                </section>
-              </div>
+              <section data-testid="report-timeline-section" className="w-full">
+                <MonitoringMemberTimeline
+                  members={dashboard.timeline.members}
+                  sessions={dashboard.timeline.sessions}
+                  rangeStart={dashboard.rangeStart}
+                  rangeEnd={dashboard.rangeEnd}
+                />
+              </section>
+
+              <section data-testid="report-popularity-section" className="w-full">
+                <MonitoringChannelPopularity members={report.data.members} />
+              </section>
             </div>
           )}
 

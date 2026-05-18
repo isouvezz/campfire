@@ -202,13 +202,14 @@ export function MonitoringMemberTimeline({
         width: '100%',
         maxHeight: isScrollable ? visibleRowsHeight : undefined,
         overflowY: isScrollable ? 'auto' : 'visible',
-        overflowX: 'auto',
+        overflowX: 'hidden',
       }}
     >
       <svg
-        width={totalWidth}
+        width="100%"
         height={svgHeight}
         viewBox={`0 0 ${totalWidth} ${svgHeight}`}
+        preserveAspectRatio="xMinYMin meet"
         role="img"
         aria-label="멤버별 활동 세션 타임라인"
       >

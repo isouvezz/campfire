@@ -16,7 +16,7 @@ const DAY_FULL_LABELS = [
 ] as const;
 const HOUR_TICKS = [0, 6, 12, 18] as const;
 
-const CELL_SIZE = 24;
+const CELL_SIZE = 22;
 const CELL_GAP = 2;
 const LEFT_LABEL_WIDTH = 28;
 const TOP_LABEL_HEIGHT = 16;
@@ -72,9 +72,10 @@ export function MonitoringHeatmap({ buckets, className }: MonitoringHeatmapProps
   return (
     <div className={className} data-testid="monitoring-heatmap">
       <svg
-        width={TOTAL_WIDTH}
+        width="100%"
         height={TOTAL_HEIGHT}
         viewBox={`0 0 ${TOTAL_WIDTH} ${TOTAL_HEIGHT}`}
+        preserveAspectRatio="xMidYMin meet"
         role="img"
         aria-label="요일·시간대별 활동 히트맵"
       >
