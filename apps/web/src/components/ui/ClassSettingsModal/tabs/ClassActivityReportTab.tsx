@@ -234,15 +234,15 @@ export function ClassActivityReportTab({ classId }: Props) {
               <section data-testid="report-timeseries-section" className="w-full">
                 <ChartSectionHeader
                   title="일별 활동 추이"
-                  subtitle="선택한 기간 동안 매일 사람들이 얼마나 머물렀는지 보여줍니다."
+                  subtitle="멤버가 채팅·음성·라운지·강의에 입장한 시각부터 퇴장 시각까지의 시간을 일자별로 합산한 데이터입니다."
                   detail={
                     <>
-                      <p className="mb-1.5 font-semibold text-white">두 가지 정보를 같이 봅니다.</p>
                       <ul className="mb-2 list-disc space-y-1 pl-4">
-                        <li><span className="text-white">체류 시간 (분)</span> — 그날 모든 멤버가 합쳐서 얼마나 머물렀는지 (왼쪽 축)</li>
-                        <li><span className="text-white">활동 사용자 (명)</span> — 그날 한 번이라도 들어왔던 고유 멤버 수 (오른쪽 축)</li>
+                        <li><span className="text-white">데이터 원천</span> — 채팅 채널·음성 채널·라운지·화상 강의·DM 각각의 입장/퇴장 이벤트</li>
+                        <li><span className="text-white">왼쪽 축 (체류 분)</span> — 일자(KST 자정 기준)별로 모든 멤버의 (퇴장 − 입장) 시간 합산</li>
+                        <li><span className="text-white">오른쪽 축 (활동 사용자 명)</span> — 그날 한 번이라도 입장 기록이 있는 고유 멤버 수</li>
                       </ul>
-                      <p className="text-zinc-400">채팅 채널·음성 채널·라운지·화상 강의·DM 모든 활동을 합산합니다.</p>
+                      <p className="text-zinc-400">아직 퇴장 안 한 세션은 지금 시각까지 계산해 포함합니다.</p>
                     </>
                   }
                 />
@@ -259,12 +259,14 @@ export function ClassActivityReportTab({ classId }: Props) {
               <section data-testid="report-heatmap-section" className="w-full">
                 <ChartSectionHeader
                   title="요일 × 시간대 활동 분포"
-                  subtitle="요일과 시간대별로 얼마나 활발했는지 한눈에 보여줍니다."
+                  subtitle="세션 시작 시각을 요일·시간대로 나눠 합산한 활동량입니다. (한국 시간 기준)"
                   detail={
                     <>
-                      <p className="mb-1.5 text-zinc-400">선택한 기간을 요일(일~토)과 시간대(0~23시)로 합산한 활동량입니다. 한국 시간 기준.</p>
-                      <p className="mb-1.5"><span className="text-white">색이 진할수록</span> 그 시간대에 활동이 많았던 것입니다. 가장 어두운 색은 활동 0건.</p>
-                      <p className="text-zinc-400">"평소 학생들이 언제 모이는지" 파악하거나, "비어 있는 시간을 찾을 때" 도움이 됩니다.</p>
+                      <ul className="mb-2 list-disc space-y-1 pl-4">
+                        <li><span className="text-white">데이터 원천</span> — 모든 활동(채팅·음성·라운지·강의·DM)의 입장 이벤트</li>
+                        <li><span className="text-white">집계 기준</span> — 입장한 <span className="text-white">시각</span>의 요일(일~토)과 시간(0~23시)으로 분류해 체류 시간 합산. 예: 23시 입장해 1시 퇴장한 세션은 <span className="text-white">23시 셀</span>에 합산됩니다 (구간 분산 X)</li>
+                        <li><span className="text-white">색 농도</span> — 활동 시간이 많을수록 진한 주황. 가장 어두운 색은 활동 0건</li>
+                      </ul>
                     </>
                   }
                 />
@@ -274,19 +276,23 @@ export function ClassActivityReportTab({ classId }: Props) {
               <section data-testid="report-timeline-section" className="w-full">
                 <ChartSectionHeader
                   title="멤버별 활동 타임라인"
-                  subtitle="누가 언제 어디서 활동했는지 멤버 한 명씩 막대로 보여줍니다."
+                  subtitle="멤버 각자가 언제 어디에 들어왔다 나갔는지 가로 막대로 표시한 시각화입니다."
                   detail={
                     <>
-                      <p className="mb-1.5 text-zinc-400">한 줄이 한 사람이고, 막대 하나가 한 번의 활동 세션입니다.</p>
-                      <p className="mb-1.5 font-semibold text-white">색이 활동 종류입니다.</p>
-                      <ul className="mb-2 list-disc space-y-0.5 pl-4">
-                        <li><span style={{ color: '#3b82f6' }}>파랑</span> — 채팅 채널</li>
-                        <li><span style={{ color: '#a855f7' }}>보라</span> — 음성 채널</li>
-                        <li><span style={{ color: '#10b981' }}>초록</span> — 라운지</li>
-                        <li><span style={{ color: '#f59e0b' }}>주황</span> — 화상 강의</li>
-                        <li><span style={{ color: '#ef4444' }}>빨강</span> — DM</li>
+                      <ul className="mb-2 list-disc space-y-1 pl-4">
+                        <li>한 줄 = 한 멤버, 막대 한 개 = 한 번의 입장~퇴장 세션</li>
+                        <li>
+                          막대 색 = 활동 종류 (
+                          <span style={{ color: '#3b82f6' }}>파랑</span> 채팅 /
+                          <span style={{ color: '#a855f7' }}> 보라</span> 음성 /
+                          <span style={{ color: '#10b981' }}> 초록</span> 라운지 /
+                          <span style={{ color: '#f59e0b' }}> 주황</span> 화상 강의 /
+                          <span style={{ color: '#ef4444' }}> 빨강</span> DM)
+                        </li>
+                        <li>가로 좌표 = 시간축, 막대 길이 = 체류 시간</li>
+                        <li>막대 위 마우스 hover → 정확한 시작·종료 시각 표시</li>
                       </ul>
-                      <p className="text-zinc-400">막대 위에 마우스를 올리면 정확한 시작·종료 시간이 보입니다.</p>
+                      <p className="text-zinc-400">아직 퇴장 안 한 세션은 현재 시각까지 그려집니다.</p>
                     </>
                   }
                 />
@@ -301,12 +307,14 @@ export function ClassActivityReportTab({ classId }: Props) {
               <section data-testid="report-popularity-section" className="w-full">
                 <ChartSectionHeader
                   title="활동 종류·채널 인기도"
-                  subtitle="어떤 활동에 시간을 가장 많이 썼는지, 어떤 채널이 인기 있었는지 보여줍니다."
+                  subtitle="활동 종류 5가지의 누적 체류 시간과 채팅·음성 채널별 인기 순위입니다."
                   detail={
                     <>
-                      <p className="mb-1.5"><span className="text-white">위쪽 차트</span> — 5가지 활동 종류(채팅 채널 / 음성 채널 / 라운지 / 화상 강의 / DM)별로 멤버 전체가 누적 사용한 시간입니다.</p>
-                      <p className="mb-1.5"><span className="text-white">아래쪽 차트</span> — 가장 인기 있는 채팅 채널·음성 채널 순위(체류 시간 기준).</p>
-                      <p className="text-zinc-400">라운지·화상 강의·DM은 채널 단위가 아니라 위쪽 차트에서만 합산되어 보입니다.</p>
+                      <ul className="mb-2 list-disc space-y-1 pl-4">
+                        <li><span className="text-white">위쪽 차트</span> — 활동 종류(채팅 채널 / 음성 채널 / 라운지 / 화상 강의 / DM) 각각에 멤버 전체가 머문 시간 합산</li>
+                        <li><span className="text-white">아래쪽 차트</span> — 채팅 채널과 음성 채널 단위로 멤버 합산 체류 시간 순위 (상위 N개)</li>
+                      </ul>
+                      <p className="text-zinc-400">라운지·화상 강의·DM은 채널 단위가 아니라서 아래 순위에는 안 들어가고 위쪽 종합 시간에서만 보입니다.</p>
                     </>
                   }
                 />
@@ -319,18 +327,17 @@ export function ClassActivityReportTab({ classId }: Props) {
           <section className="w-full">
             <ChartSectionHeader
               title="멤버별 상세 활동 표"
-              subtitle="멤버 한 명씩의 상세 활동 통계를 표로 보여줍니다. 행을 클릭하면 채널별 체류가 펼쳐집니다."
+              subtitle="멤버 한 명씩의 활동시간·메시지·비디오·출석을 표로 정리한 데이터입니다."
               detail={
                 <>
-                  <p className="mb-1.5 font-semibold text-white">각 컬럼 의미</p>
                   <ul className="mb-2 list-disc space-y-1 pl-4">
-                    <li><span className="text-white">활동시간</span> — 채팅 탭(채널·DM)에 머문 총 시간</li>
-                    <li><span className="text-white">메시지</span> — 보낸 메시지 수</li>
-                    <li><span className="text-white">비디오</span> — 화상 강의에 참여한 시간 (강의 입장~퇴장)</li>
-                    <li><span className="text-white">채널 dwell</span> — 채널 한 곳씩의 체류 시간 (행을 클릭해 펼쳐 보기)</li>
-                    <li><span className="text-white">출석</span> — 그날 한 번이라도 활동 기록이 있으면 출석 1일로 카운트</li>
+                    <li><span className="text-white">활동시간</span> — 채팅 페이지(채널·DM)에 socket 연결되어 있던 누적 시간</li>
+                    <li><span className="text-white">메시지</span> — 선택 기간에 보낸 메시지 수</li>
+                    <li><span className="text-white">비디오</span> — 화상 강의에 입장한 시각부터 퇴장한 시각까지의 시간 합산 (강의 1회당 4시간 상한)</li>
+                    <li><span className="text-white">채널 dwell</span> — 채팅 채널 단위 체류 시간 (행을 클릭하면 펼침)</li>
+                    <li><span className="text-white">출석</span> — 그날 한 번이라도 활동 기록이 있으면 1일로 카운트. 휴일·결석은 자동 판정 X</li>
                   </ul>
-                  <p className="text-zinc-400">우측 상단 "CSV 다운로드" 버튼으로 표를 엑셀로 내려받을 수 있습니다. 휴일·결석은 자동 판정하지 않습니다.</p>
+                  <p className="text-zinc-400">우측 상단 "CSV 다운로드"로 표 그대로 엑셀 저장 가능.</p>
                 </>
               }
             />
