@@ -15,6 +15,7 @@ import { MonitoringTimeSeries } from '../../charts/MonitoringTimeSeries';
 import { MonitoringHeatmap } from '../../charts/MonitoringHeatmap';
 import { MonitoringChannelPopularity } from '../../charts/MonitoringChannelPopularity';
 import { MonitoringMemberTimeline } from '../../charts/MonitoringMemberTimeline';
+import { ChartSectionHeader } from '../../ChartSectionHeader';
 
 interface Props {
   classId: string;
@@ -180,7 +181,7 @@ export function ClassActivityReportTab({ classId }: Props) {
       <div>
         <h3 className="text-base font-semibold text-white">활동 리포트</h3>
         <p className="mt-1 text-xs text-zinc-400">
-          기간별 멤버 활동 통계. 메트릭: 채팅 시간 / 메시지 / 비디오 / 채널 dwell / 출석. 채팅과 비디오는 별도 집계 (채팅 페이지에 머문 시간 vs 비디오 강의 참여 시간).
+          선택한 기간 동안 클래스 멤버들이 어디서 얼마나 활동했는지 한눈에 보여줍니다. 각 차트의 ⓘ 아이콘을 누르면 자세한 설명이 나옵니다.
         </p>
       </div>
 
@@ -229,24 +230,66 @@ export function ClassActivityReportTab({ classId }: Props) {
             </div>
           )}
           {dashboardReady && (
-            <div className="space-y-4">
-              <section
-                data-testid="report-timeseries-section"
-                className="h-64 w-full"
-              >
-                <MonitoringTimeSeries
-                  points={dashboard.timeseries}
-                  rangeStart={dashboard.rangeStart}
-                  rangeEnd={dashboard.rangeEnd}
-                  className="h-full w-full"
+            <div className="space-y-6">
+              <section data-testid="report-timeseries-section" className="w-full">
+                <ChartSectionHeader
+                  title="일별 활동 추이"
+                  subtitle="선택한 기간 동안 매일 사람들이 얼마나 머물렀는지 보여줍니다."
+                  detail={
+                    <>
+                      <p className="mb-1.5 font-semibold text-white">두 가지 정보를 같이 봅니다.</p>
+                      <ul className="mb-2 list-disc space-y-1 pl-4">
+                        <li><span className="text-white">체류 시간 (분)</span> — 그날 모든 멤버가 합쳐서 얼마나 머물렀는지 (왼쪽 축)</li>
+                        <li><span className="text-white">활동 사용자 (명)</span> — 그날 한 번이라도 들어왔던 고유 멤버 수 (오른쪽 축)</li>
+                      </ul>
+                      <p className="text-zinc-400">채팅 채널·음성 채널·라운지·화상 강의·DM 모든 활동을 합산합니다.</p>
+                    </>
+                  }
                 />
+                <div className="h-64 w-full">
+                  <MonitoringTimeSeries
+                    points={dashboard.timeseries}
+                    rangeStart={dashboard.rangeStart}
+                    rangeEnd={dashboard.rangeEnd}
+                    className="h-full w-full"
+                  />
+                </div>
               </section>
 
               <section data-testid="report-heatmap-section" className="w-full">
+                <ChartSectionHeader
+                  title="요일 × 시간대 활동 분포"
+                  subtitle="요일과 시간대별로 얼마나 활발했는지 한눈에 보여줍니다."
+                  detail={
+                    <>
+                      <p className="mb-1.5 text-zinc-400">선택한 기간을 요일(일~토)과 시간대(0~23시)로 합산한 활동량입니다. 한국 시간 기준.</p>
+                      <p className="mb-1.5"><span className="text-white">색이 진할수록</span> 그 시간대에 활동이 많았던 것입니다. 가장 어두운 색은 활동 0건.</p>
+                      <p className="text-zinc-400">"평소 학생들이 언제 모이는지" 파악하거나, "비어 있는 시간을 찾을 때" 도움이 됩니다.</p>
+                    </>
+                  }
+                />
                 <MonitoringHeatmap buckets={dashboard.heatmap} />
               </section>
 
               <section data-testid="report-timeline-section" className="w-full">
+                <ChartSectionHeader
+                  title="멤버별 활동 타임라인"
+                  subtitle="누가 언제 어디서 활동했는지 멤버 한 명씩 막대로 보여줍니다."
+                  detail={
+                    <>
+                      <p className="mb-1.5 text-zinc-400">한 줄이 한 사람이고, 막대 하나가 한 번의 활동 세션입니다.</p>
+                      <p className="mb-1.5 font-semibold text-white">색이 활동 종류입니다.</p>
+                      <ul className="mb-2 list-disc space-y-0.5 pl-4">
+                        <li><span style={{ color: '#3b82f6' }}>파랑</span> — 채팅 채널</li>
+                        <li><span style={{ color: '#a855f7' }}>보라</span> — 음성 채널</li>
+                        <li><span style={{ color: '#10b981' }}>초록</span> — 라운지</li>
+                        <li><span style={{ color: '#f59e0b' }}>주황</span> — 화상 강의</li>
+                        <li><span style={{ color: '#ef4444' }}>빨강</span> — DM</li>
+                      </ul>
+                      <p className="text-zinc-400">막대 위에 마우스를 올리면 정확한 시작·종료 시간이 보입니다.</p>
+                    </>
+                  }
+                />
                 <MonitoringMemberTimeline
                   members={dashboard.timeline.members}
                   sessions={dashboard.timeline.sessions}
@@ -256,23 +299,53 @@ export function ClassActivityReportTab({ classId }: Props) {
               </section>
 
               <section data-testid="report-popularity-section" className="w-full">
+                <ChartSectionHeader
+                  title="활동 종류·채널 인기도"
+                  subtitle="어떤 활동에 시간을 가장 많이 썼는지, 어떤 채널이 인기 있었는지 보여줍니다."
+                  detail={
+                    <>
+                      <p className="mb-1.5"><span className="text-white">위쪽 차트</span> — 5가지 활동 종류(채팅 채널 / 음성 채널 / 라운지 / 화상 강의 / DM)별로 멤버 전체가 누적 사용한 시간입니다.</p>
+                      <p className="mb-1.5"><span className="text-white">아래쪽 차트</span> — 가장 인기 있는 채팅 채널·음성 채널 순위(체류 시간 기준).</p>
+                      <p className="text-zinc-400">라운지·화상 강의·DM은 채널 단위가 아니라 위쪽 차트에서만 합산되어 보입니다.</p>
+                    </>
+                  }
+                />
                 <MonitoringChannelPopularity members={report.data.members} />
               </section>
             </div>
           )}
 
           {/* 기존 리포트 테이블 + CSV */}
-          {report.data.members.length === 0 ? (
-            <div className="p-4 text-sm text-zinc-400">수강생이 없습니다.</div>
-          ) : (
-            <ReportTable
-              members={report.data.members}
-              totalDays={report.data.range.totalDays}
-              detailMap={detailMap}
-              expandedUserId={expandedUserId}
-              onRowClick={handleRowClick}
+          <section className="w-full">
+            <ChartSectionHeader
+              title="멤버별 상세 활동 표"
+              subtitle="멤버 한 명씩의 상세 활동 통계를 표로 보여줍니다. 행을 클릭하면 채널별 체류가 펼쳐집니다."
+              detail={
+                <>
+                  <p className="mb-1.5 font-semibold text-white">각 컬럼 의미</p>
+                  <ul className="mb-2 list-disc space-y-1 pl-4">
+                    <li><span className="text-white">활동시간</span> — 채팅 탭(채널·DM)에 머문 총 시간</li>
+                    <li><span className="text-white">메시지</span> — 보낸 메시지 수</li>
+                    <li><span className="text-white">비디오</span> — 화상 강의에 참여한 시간 (강의 입장~퇴장)</li>
+                    <li><span className="text-white">채널 dwell</span> — 채널 한 곳씩의 체류 시간 (행을 클릭해 펼쳐 보기)</li>
+                    <li><span className="text-white">출석</span> — 그날 한 번이라도 활동 기록이 있으면 출석 1일로 카운트</li>
+                  </ul>
+                  <p className="text-zinc-400">우측 상단 "CSV 다운로드" 버튼으로 표를 엑셀로 내려받을 수 있습니다. 휴일·결석은 자동 판정하지 않습니다.</p>
+                </>
+              }
             />
-          )}
+            {report.data.members.length === 0 ? (
+              <div className="p-4 text-sm text-zinc-400">수강생이 없습니다.</div>
+            ) : (
+              <ReportTable
+                members={report.data.members}
+                totalDays={report.data.range.totalDays}
+                detailMap={detailMap}
+                expandedUserId={expandedUserId}
+                onRowClick={handleRowClick}
+              />
+            )}
+          </section>
         </>
       )}
     </div>
