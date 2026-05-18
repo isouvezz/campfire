@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { DASHBOARD_RANGE_MAX_DAYS } from '@campfire/shared';
 import { presetToRange, type Preset } from './_lib';
 
 interface RangeSelectorProps {
@@ -14,12 +15,25 @@ interface RangeSelectorProps {
   onChange: (next: { preset: Preset; customStart: string; customEnd: string }) => void;
 }
 
+// Phase 4b: dashboard endpoint가 heatmap 자릿수·timeline rect 폭 보호를 위해 30일까지만 허용.
+// preset은 30일 이하만 노출하고, custom range는 31일 이상 선택 시 경고 + 차단.
 const PRESETS: Array<{ value: Preset; label: string }> = [
   { value: '7d', label: '지난 7일' },
   { value: '30d', label: '지난 30일' },
-  { value: '90d', label: '지난 90일' },
   { value: 'custom', label: '사용자 정의' },
 ];
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** start/end (YYYY-MM-DD, KST) → 일수 차이. 잘못된 입력이면 null. */
+export function diffDays(start: string, end: string): number | null {
+  if (!start || !end) return null;
+  const s = new Date(`${start}T00:00:00Z`).getTime();
+  const e = new Date(`${end}T00:00:00Z`).getTime();
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return null;
+  if (e <= s) return null;
+  return Math.round((e - s) / ONE_DAY_MS);
+}
 
 export function RangeSelector({ preset, customStart, customEnd, onChange }: RangeSelectorProps) {
   const [todayKst, setTodayKst] = useState<string>('');
@@ -55,6 +69,11 @@ export function RangeSelector({ preset, customStart, customEnd, onChange }: Rang
     onChange({ preset: 'custom', customStart, customEnd: v });
   }
 
+  const customDays =
+    preset === 'custom' ? diffDays(customStart, customEnd) : null;
+  const rangeTooLarge =
+    preset === 'custom' && customDays !== null && customDays > DASHBOARD_RANGE_MAX_DAYS;
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
@@ -75,22 +94,39 @@ export function RangeSelector({ preset, customStart, customEnd, onChange }: Rang
       </div>
 
       {preset === 'custom' && (
-        <div className="flex items-center gap-2 text-xs text-zinc-400">
-          <input
-            type="date"
-            value={customStart}
-            max={todayKst}
-            onChange={(e) => handleStartChange(e.target.value)}
-            className="rounded border border-zinc-600 bg-zinc-800 px-2 py-1 text-white"
-          />
-          <span>~</span>
-          <input
-            type="date"
-            value={customEnd}
-            max={todayKst}
-            onChange={(e) => handleEndChange(e.target.value)}
-            className="rounded border border-zinc-600 bg-zinc-800 px-2 py-1 text-white"
-          />
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs text-zinc-400">
+            <input
+              type="date"
+              value={customStart}
+              max={todayKst}
+              onChange={(e) => handleStartChange(e.target.value)}
+              className={`rounded border px-2 py-1 text-white ${
+                rangeTooLarge
+                  ? 'border-red-500 bg-zinc-800'
+                  : 'border-zinc-600 bg-zinc-800'
+              }`}
+              aria-invalid={rangeTooLarge}
+            />
+            <span>~</span>
+            <input
+              type="date"
+              value={customEnd}
+              max={todayKst}
+              onChange={(e) => handleEndChange(e.target.value)}
+              className={`rounded border px-2 py-1 text-white ${
+                rangeTooLarge
+                  ? 'border-red-500 bg-zinc-800'
+                  : 'border-zinc-600 bg-zinc-800'
+              }`}
+              aria-invalid={rangeTooLarge}
+            />
+          </div>
+          {rangeTooLarge && (
+            <p className="text-xs text-red-400" role="alert">
+              최대 {DASHBOARD_RANGE_MAX_DAYS}일까지 선택 가능 (현재 {customDays}일)
+            </p>
+          )}
         </div>
       )}
     </div>

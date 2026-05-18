@@ -292,3 +292,68 @@ export interface MemberActivityDetailDto {
 export interface MemberActivityDetailResponseDto {
   data: MemberActivityDetailDto;
 }
+
+// ── Activity dashboard (Phase 4b) ────────────────────────
+// spec: 2026-05-17-activity-tracking-phase4-monitoring-design.md
+// plan: 2026-05-18-activity-tracking-phase4b-visualization-plan-v2.md
+
+export interface HeatmapBucketDto {
+  /** 0=Sun ~ 6=Sat (KST) */
+  dayOfWeek: number;
+  /** 0-23 (KST) */
+  hour: number;
+  durationSec: number;
+}
+
+export interface TimeSeriesPointDto {
+  /** YYYY-MM-DD (KST) */
+  date: string;
+  durationSec: number;
+  uniqueUsers: number;
+}
+
+export interface TimelineSessionDto {
+  userId: string;
+  type: DwellType;
+  targetId: string | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface TimelineMemberDto {
+  userId: string;
+  name: string;
+}
+
+export interface ActivityDashboardResponseDto {
+  heatmap: HeatmapBucketDto[];
+  timeseries: TimeSeriesPointDto[];
+  timeline: {
+    members: TimelineMemberDto[];
+    sessions: TimelineSessionDto[];
+  };
+  rangeStart: string;
+  rangeEnd: string;
+}
+
+export interface MonitoringSummaryDto {
+  classes: {
+    classId: string;
+    className: string;
+    activeUserCount: number;
+    chatActiveCount: number;
+    voiceActiveCount: number;
+    loungeActiveCount: number;
+    videoActiveCount: number;
+  }[];
+  totalActiveUsers: number;
+  liveRooms: {
+    name: string;
+    kind: 'video' | 'lounge';
+    classId: string;
+    participantCount: number;
+  }[];
+  capturedAt: string;
+}
+
+export const DASHBOARD_RANGE_MAX_DAYS = 30;
