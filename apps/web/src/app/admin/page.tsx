@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Users, BookOpen, MessageSquare, Hash, Plus, ArrowLeft, RefreshCw, Activity } from 'lucide-react';
+import { Users, BookOpen, MessageSquare, Hash, Plus, ArrowLeft, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 
 interface Stats { userCount: number; classCount: number; messageCount: number; channelCount: number; todayMessages: number }
@@ -145,13 +144,6 @@ export default function AdminPage() {
               </button>
             );
           })}
-          <Link
-            href="/admin/monitoring"
-            className="mt-2 flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-800/50 hover:text-zinc-200"
-          >
-            <Activity size={16} />
-            <span>실시간 모니터링</span>
-          </Link>
         </nav>
 
         {/* 메인 컨텐츠 */}

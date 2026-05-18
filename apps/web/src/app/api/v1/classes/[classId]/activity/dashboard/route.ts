@@ -170,12 +170,14 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   }));
 
   const body: ActivityDashboardResponseDto = {
-    heatmap,
-    timeseries,
-    timeline: { members, sessions },
-    rangeStart: startUtc.toISOString(),
-    rangeEnd: endUtc.toISOString(),
+    data: {
+      heatmap,
+      timeseries,
+      timeline: { members, sessions },
+      rangeStart: startUtc.toISOString(),
+      rangeEnd: endUtc.toISOString(),
+    },
   };
 
-  return NextResponse.json({ data: body });
+  return NextResponse.json(body);
 });

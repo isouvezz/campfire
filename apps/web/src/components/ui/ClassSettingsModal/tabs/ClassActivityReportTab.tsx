@@ -22,7 +22,7 @@ interface Props {
 
 type ReportState = ActivityReportResponseDto | null | 'loading' | 'error';
 type DashboardState =
-  | ActivityDashboardResponseDto
+  | ActivityDashboardResponseDto['data']
   | null
   | 'loading'
   | 'error'
@@ -82,7 +82,7 @@ export function ClassActivityReportTab({ classId }: Props) {
       if (res.ok) {
         try {
           const json = (await res.json()) as ActivityDashboardResponseDto;
-          setDashboard(json);
+          setDashboard(json.data);
         } catch {
           setDashboard('error');
         }
@@ -166,8 +166,8 @@ export function ClassActivityReportTab({ classId }: Props) {
     URL.revokeObjectURL(url);
   }
 
-  const canDownload = report !== null && report !== 'loading' && report !== 'error';
   const reportReady = report !== null && report !== 'loading' && report !== 'error';
+  const canDownload = reportReady;
   const dashboardReady =
     dashboard !== null &&
     dashboard !== 'loading' &&

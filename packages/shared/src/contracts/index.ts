@@ -326,14 +326,16 @@ export interface TimelineMemberDto {
 }
 
 export interface ActivityDashboardResponseDto {
-  heatmap: HeatmapBucketDto[];
-  timeseries: TimeSeriesPointDto[];
-  timeline: {
-    members: TimelineMemberDto[];
-    sessions: TimelineSessionDto[];
+  data: {
+    heatmap: HeatmapBucketDto[];
+    timeseries: TimeSeriesPointDto[];
+    timeline: {
+      members: TimelineMemberDto[];
+      sessions: TimelineSessionDto[];
+    };
+    rangeStart: string;
+    rangeEnd: string;
   };
-  rangeStart: string;
-  rangeEnd: string;
 }
 
 export interface MonitoringSummaryDto {

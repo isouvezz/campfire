@@ -91,7 +91,8 @@ export function ClassActivityTab({ classId }: Props) {
         </p>
       </div>
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+        className="grid gap-3"
+        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}
         role="list"
         aria-label="수강생 현재 위치 목록"
       >
