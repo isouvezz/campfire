@@ -122,7 +122,7 @@ export function useThreadReplyNotifications(
 
   const navigateToReply = useCallback(async (n: ThreadReplyNotification) => {
     const path = n.classId
-      ? `/channels/${n.classId}/${n.channelId}?thread=${n.parentMessageId}`
+      ? `/c/${n.classId}/chat/${n.channelId}?thread=${n.parentMessageId}`
       : `/dm/${n.channelId}?thread=${n.parentMessageId}`;
     router.push(path);
     await markRead(n.notificationId);

@@ -26,6 +26,7 @@ import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
 import { useToast } from '@/components/ui/Toast';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import {
@@ -1228,29 +1229,6 @@ function ConnectionBanner() {
   return (
     <div className={`absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
       {info.message}
-    </div>
-  );
-}
-
-function PermissionErrorOverlay({ error, onClose }: { error: string; onClose: () => void }) {
-  return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="max-w-md rounded-lg bg-[#2c2e35] p-6 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/20">
-          <MicOff size={24} className="text-red-400" />
-        </div>
-        <h3 className="mb-1 text-base font-semibold text-white">카메라·마이크 권한 필요</h3>
-        <p className="mb-4 text-sm text-zinc-400">{error}</p>
-        <p className="mb-4 text-xs text-zinc-500">
-          브라우저 주소창 좌측의 자물쇠 아이콘 → 권한에서 카메라·마이크를 허용해 주세요.
-        </p>
-        <button
-          onClick={onClose}
-          className="rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500"
-        >
-          확인
-        </button>
-      </div>
     </div>
   );
 }

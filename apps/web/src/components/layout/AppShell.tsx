@@ -1,11 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, useParams, usePathname } from 'next/navigation';
+import { useRouter, useParams, usePathname, useSearchParams } from 'next/navigation';
 import { Menu, Search } from 'lucide-react';
-import { Sidebar } from './Sidebar';
+import { SidebarShell } from './SidebarShell';
+import { ClassDropdown } from './ClassDropdown';
+import { ActiveSidebar } from './ActiveSidebar';
+import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
 import { TabBar, type TabId } from './TabBar';
+import { tabFromPathname } from './tab-from-pathname';
+import { AttendanceStub } from './stubs/AttendanceStub';
+import { QuizStub } from './stubs/QuizStub';
+import { LabStub } from './stubs/LabStub';
+import { TilStub } from './stubs/TilStub';
+import { CaStub } from './stubs/CaStub';
+import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
+import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { useLoungeConnection } from '@/features/lounge/hooks/useLoungeConnection';
@@ -21,6 +32,8 @@ import { VoicePanel } from '@/features/voice/components/VoicePanel';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
+import { ClassSettingsModal } from '@/components/ui/ClassSettingsModal';
+import { TAB_IDS, type TabId as ClassSettingsTabId } from '@/components/ui/ClassSettingsModal/_lib';
 import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
@@ -28,11 +41,16 @@ import { isManagementRole } from '@campfire/shared';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useClassBranding } from '@/hooks/useClassBranding';
 import { useAutoIdle } from '@/hooks/useAutoIdle';
+import { useCamera } from '@/features/camera/hooks/useCamera';
+import { useCameraStore } from '@/features/camera/store';
+import { CameraPiP } from '@/features/camera/components/CameraPiP';
+import { CameraToggleButton } from '@/features/camera/components/CameraToggleButton';
 
 export function AppShell() {
   const router = useRouter();
   const params = useParams<{ classId?: string; channelId?: string }>();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   // URL에서 라우트 파라미터 추출
   const routeIsDm = pathname.startsWith('/dm/');
@@ -41,7 +59,7 @@ export function AppShell() {
 
   const { data: session } = useSession();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<TabId>('chat');
+  const activeTab = tabFromPathname(pathname);
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
 
@@ -52,12 +70,24 @@ export function AppShell() {
     ? dmChannelInfo
     : channels.find((ch) => ch.id === routeChannelId) ?? null;
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
-  const [isLoadingData, setIsLoadingData] = useState(true);
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
+  const onTabChange = useCallback((tab: TabId) => {
+    if (!selectedClassId) return;
+    if (tab === 'chat') {
+      const targetChannel = selectedChannel?.id ?? channels[0]?.id;
+      if (targetChannel) {
+        router.push(`/c/${selectedClassId}/chat/${targetChannel}`);
+      } else {
+        router.push(`/c/${selectedClassId}/chat`);
+      }
+    } else {
+      router.push(`/c/${selectedClassId}/${tab}`);
+    }
+  }, [router, selectedClassId, selectedChannel, channels]);
   const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
-  const { isOnline, getUserStatus } = usePresence(socket, session?.user?.id);
+  const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
     notifications: threadNotifications,
     unreadByChannel: threadUnreadByChannel,
@@ -79,8 +109,20 @@ export function AppShell() {
   } = useLoungeConnection(selectedClassId);
   // 강의 탭과 라운지 탭은 상호 배타 — 강의 LiveKitRoom이 활성이면 라운지 입장 차단
   const isVideoTabConnected = livekit.connection !== null;
+
+  // T1: 전역 카메라 lifecycle — 채팅 탭에서는 raw stream, 룸 active 시 stop
+  useCamera();
+  const isAnyRoomActive = Boolean(livekit.connection || voice.connection || loungeConn);
+  useEffect(() => {
+    useCameraStore.getState().setIsInRoom(isAnyRoomActive);
+  }, [isAnyRoomActive]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  // 클래스 설정 모달 — 사이드바(ClassDropdown/ProfileFooter)에서 trigger.
+  // Sidebar.tsx에서 hoist (Task 10).
+  const [isClassSettingsOpen, setIsClassSettingsOpen] = useState(false);
+  const [classSettingsInitialTab, setClassSettingsInitialTab] = useState<ClassSettingsTabId | undefined>(undefined);
+  const openClassSettings = useCallback(() => setIsClassSettingsOpen(true), []);
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
@@ -173,7 +215,9 @@ export function AppShell() {
       import('@/lib/browser-notification').then((m) => {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
         const classId = ch?.classId || selectedClassIdRef.current;
-        const url = ch ? `/channels/${classId}/${payload.channelId}` : `/dm/${payload.channelId}`;
+        const url = ch
+          ? `/c/${classId}/chat/${payload.channelId}`
+          : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
         m.showBrowserNotification(
           `${payload.userName}`,
           payload.content.substring(0, 100),
@@ -240,6 +284,19 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // `?settings=<tab>` 딥링크 → 클래스 설정 모달 자동 오픈 (선택된 클래스가 있어야 함).
+  // 캡처 후 URL에서 query param 제거 — 새로고침해도 다시 안 열림. Sidebar에서 hoist (Task 10).
+  useEffect(() => {
+    const tab = searchParams?.get('settings');
+    if (tab && (TAB_IDS as readonly string[]).includes(tab) && selectedClassId) {
+      setClassSettingsInitialTab(tab as ClassSettingsTabId);
+      setIsClassSettingsOpen(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('settings');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  }, [searchParams, selectedClassId]);
+
   // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반). branding loaded 전엔 default Campfire.
   // unreadLoaded 전엔 base만 — 0→N flash로 title이 깜빡이는 것 방지.
   useEffect(() => {
@@ -268,6 +325,11 @@ export function AppShell() {
     void probe();
     return () => { cancelled = true; };
   }, [selectedChannel, router, toast]);
+
+  // lastActiveClassId 쿠키 기록 — DM 글로벌 redirect 기반
+  useEffect(() => {
+    if (selectedClassId) writeLastActiveClassIdToCookie(selectedClassId);
+  }, [selectedClassId]);
 
   // campfire:channels:refetch — favorites reorder 이후 채널 목록 갱신
   useEffect(() => {
@@ -322,7 +384,6 @@ export function AppShell() {
     if (initialLoadedRef.current) return;
     initialLoadedRef.current = true;
 
-    setIsLoadingData(true);
     // URL에 classId가 있으면 해당 클래스 채널을 init에 위임 — enrollments[0]의 채널이 잠시 보이는 회귀 방지
     const initUrl = routeClassId
       ? `/api/v1/init?classId=${encodeURIComponent(routeClassId)}`
@@ -357,8 +418,7 @@ export function AppShell() {
           })
           .catch(() => {});
       })
-      .catch(() => { toast('초기 데이터 로드 실패', 'error'); })
-      .finally(() => setIsLoadingData(false));
+      .catch(() => { toast('초기 데이터 로드 실패', 'error'); });
   }, []);
 
   // 클래스 전환 시 채널 목록 로드. init useEffect가 prevClassIdRef에 첫 클래스 id를 채워두므로
@@ -377,7 +437,7 @@ export function AppShell() {
         if (controller.signal.aborted) return;
         setChannels(json.data);
         if (routeChannelIdRef.current === '_' && json.data.length > 0) {
-          routerRef.current.replace(`/channels/${selectedClassId}/${json.data[0]!.id}`);
+          routerRef.current.replace(`/c/${selectedClassId}/chat/${json.data[0]!.id}`);
         }
         const voiceIds = json.data.filter((c: ChannelDto) => c.type === 'VOICE').map((c: ChannelDto) => c.id);
         if (voiceIds.length > 0) voiceRef.current.fetchParticipants(voiceIds);
@@ -418,26 +478,28 @@ export function AppShell() {
   const handleClassSelect = useCallback((classId: string) => {
     // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
     // 채널 목록이 로드되면 첫 채널로 리다이렉트
-    router.push(`/channels/${classId}/_`);
+    router.push(`/c/${classId}/chat`);
     setIsSidebarOpen(false);
   }, [router]);
 
   const handleChannelSelect = useCallback((channel: ChannelDto) => {
     const cId = channel.classId || selectedClassId;
-    router.push(`/channels/${cId}/${channel.id}`);
+    router.push(`/c/${cId}/chat/${channel.id}`);
     setTargetMessageId(null);
-    setActiveTab('chat');
     setIsSidebarOpen(false);
   }, [router, selectedClassId]);
 
   const handleDmSelect = useCallback((channelId: string, userName: string) => {
     setDmChannelInfo({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
     setSelectedChannelName(userName);
-    router.push(`/dm/${channelId}`);
+    if (selectedClassId) {
+      router.push(`/c/${selectedClassId}/dm/${channelId}`);
+    } else {
+      router.push(`/dm/${channelId}`);
+    }
     setTargetMessageId(null);
-    setActiveTab('chat');
     setIsSidebarOpen(false);
-  }, [router]);
+  }, [router, selectedClassId]);
 
   const creatingRef = useRef(false);
   const handleCreateChannel = useCallback(async (input: {
@@ -556,39 +618,59 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen bg-[#313338] text-white">
-      <Sidebar
-        classes={classes}
-        selectedClassId={selectedClassId}
-        channels={channels}
-        selectedChannelId={selectedChannel?.id ?? null}
-        unreadCounts={unreadCounts}
-        threadReplyUnreadByChannel={threadUnreadByChannel}
-        notificationsLoaded={notificationsLoaded}
-        isLoading={isLoadingData}
-        onClassSelect={handleClassSelect}
-        onChannelSelect={(ch) => { void markThreadChannelRead(ch.id); handleChannelSelect(ch); }}
-        onDmSelect={handleDmSelect}
-        onCreateChannel={handleCreateChannel}
-        onUpdateChannel={handleUpdateChannel}
-        onDeleteChannel={handleDeleteChannel}
-        onReorderChannels={handleReorderChannels}
-        onVoiceJoin={(channelId: string) => {
-          voice.join(channelId);
-          router.push(`/channels/${selectedClassId}/${channelId}`);
-          setActiveTab('chat');
-          setIsSidebarOpen(false);
-        }}
-        onVoiceLeave={voice.leave}
-        voiceActiveChannelId={voice.activeChannelId}
-        voiceIsConnecting={voice.isConnecting}
-        voiceParticipants={voice.participants}
-        voiceParticipantStates={voice.participantStates}
-        userRole={userRole}
-        isOnline={isOnline}
-        getUserStatus={getUserStatus}
+      <SidebarShell
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-      />
+        top={
+          <ClassDropdown
+            classes={classes.map((c) => ({
+              classId: c.classId,
+              className: c.className,
+              role: c.role,
+            }))}
+            currentClassId={selectedClassId}
+            onSelectClass={handleClassSelect}
+            onOpenSettings={openClassSettings}
+            canOpenSettings={canEditClassSettings(currentClassRole, session?.user?.role === 'ADMIN')}
+          />
+        }
+        bottom={
+          <ProfileFooter
+            selectedClassId={selectedClassId}
+            enrollmentRole={currentClassRole}
+            onOpenClassSettings={openClassSettings}
+          />
+        }
+      >
+        <ActiveSidebar
+          activeTab={activeTab}
+          chatProps={{
+            selectedClassId,
+            channels,
+            selectedChannelId: selectedChannel?.id ?? null,
+            unreadCounts,
+            threadReplyUnreadByChannel: threadUnreadByChannel,
+            notificationsLoaded,
+            userRole,
+            onChannelSelect: (ch) => { void markThreadChannelRead(ch.id); handleChannelSelect(ch); },
+            onDmSelect: handleDmSelect,
+            onCreateChannel: handleCreateChannel,
+            onUpdateChannel: handleUpdateChannel,
+            onDeleteChannel: handleDeleteChannel,
+            onReorderChannels: handleReorderChannels,
+            onVoiceJoin: (channelId: string) => {
+              voice.join(channelId);
+              router.push(`/c/${selectedClassId}/chat/${channelId}`);
+              setIsSidebarOpen(false);
+            },
+            onVoiceLeave: voice.leave,
+            voiceActiveChannelId: voice.activeChannelId,
+            voiceIsConnecting: voice.isConnecting,
+            voiceParticipants: voice.participants,
+            voiceParticipantStates: voice.participantStates,
+            getUserStatus,
+          }}
+        /></SidebarShell>
 
       <div className="flex flex-1 flex-col min-w-0">
         {/* 모바일 헤더 — 햄버거/검색 버튼은 tap 타겟 44pt 가깝게 (아이콘 20 + p-2.5 = 40px). */}
@@ -603,13 +685,17 @@ export function AppShell() {
                 : `# ${selectedChannelName}`
               : branding.loaded ? branding.text : ''}
           </span>
+          <CameraToggleButton />
           <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
             <Search size={18} />
           </button>
         </div>
 
-        <div className="hidden md:block">
-          <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+        <div className="hidden md:flex md:items-center md:gap-2 md:pr-2">
+          <div className="flex-1">
+            <TabBar activeTab={activeTab} onTabChange={onTabChange} />
+          </div>
+          <CameraToggleButton />
         </div>
 
         {/* 소켓 연결 해제 배너 */}
@@ -675,7 +761,9 @@ export function AppShell() {
                 onMentionNavigate={(chId, msgId, parentMsgId) => {
                   const ch = channels.find((c) => c.id === chId);
                   if (ch) {
-                    router.push(`/channels/${ch.classId || selectedClassId}/${chId}`);
+                    router.push(`/c/${ch.classId || selectedClassId}/chat/${chId}`);
+                  } else if (selectedClassId) {
+                    router.push(`/c/${selectedClassId}/dm/${chId}`);
                   } else {
                     router.push(`/dm/${chId}`);
                   }
@@ -717,7 +805,7 @@ export function AppShell() {
               currentClassRole={currentClassRole}
               onConnect={livekit.connect}
               onDisconnect={livekit.disconnect}
-              onSwitchToVideoTab={() => setActiveTab('video')}
+              onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
               isLoungeConnected={loungeConn !== null}
             />
           </div>
@@ -735,7 +823,7 @@ export function AppShell() {
                 initialCharacter={loungeConn.loungeCharacter}
                 initialColorHue={loungeConn.loungeColorHue}
                 mode={activeTab === 'lounge' ? 'full' : 'pip'}
-                onExpand={() => setActiveTab('lounge')}
+                onExpand={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/lounge`); }}
                 onNavigateDm={async (targetUserId) => {
                   const res = await fetch('/api/v1/dm', {
                     method: 'POST',
@@ -764,6 +852,11 @@ export function AppShell() {
               </div>
             )
           )}
+          {activeTab === 'attendance' && <AttendanceStub />}
+          {activeTab === 'quiz' && <QuizStub />}
+          {activeTab === 'lab' && <LabStub />}
+          {activeTab === 'til' && <TilStub />}
+          {activeTab === 'ca' && <CaStub />}
           </>
           )}
         </main>
@@ -786,8 +879,11 @@ export function AppShell() {
 
         {/* 모바일 하단 탭 바 — 풀폭 분할 */}
         <div className="md:hidden pb-[env(safe-area-inset-bottom)]">
-          <TabBar activeTab={activeTab} onTabChange={setActiveTab} variant="bottom-bar" />
+          <TabBar activeTab={activeTab} onTabChange={onTabChange} variant="bottom-bar" />
         </div>
+
+        {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출 (룸 active 시 자동 숨김) */}
+        <CameraPiP />
       </div>
 
       <SearchModal
@@ -797,17 +893,26 @@ export function AppShell() {
         onNavigate={(channelId, messageId) => {
           const ch = channels.find((c) => c.id === channelId);
           if (ch) {
-            router.push(`/channels/${ch.classId || selectedClassId}/${channelId}`);
+            router.push(`/c/${ch.classId || selectedClassId}/chat/${channelId}`);
+          } else if (selectedClassId) {
+            router.push(`/c/${selectedClassId}/dm/${channelId}`);
           } else {
             // DM이나 다른 클래스 채널
             router.push(`/dm/${channelId}`);
           }
           setTargetMessageId(messageId);
-          setActiveTab('chat');
           setIsSearchOpen(false);
         }}
       />
       <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
+      {/* 클래스 설정 모달 — Sidebar에서 hoist (Task 10). */}
+      {isClassSettingsOpen && selectedClassId && (
+        <ClassSettingsModal
+          classId={selectedClassId}
+          initialTab={classSettingsInitialTab}
+          onClose={() => { setIsClassSettingsOpen(false); setClassSettingsInitialTab(undefined); }}
+        />
+      )}
       <DailyPopupViewer classId={selectedClassId} />
     </div>
   );

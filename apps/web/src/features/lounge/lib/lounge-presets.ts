@@ -20,6 +20,7 @@ export const MAP_PRESETS: MapPreset[] = [
   { id: 'office', label: '사무실', imagePath: '/lounge/world/map.png', mapFilter: 'hue-rotate(200deg) saturate(0.6)' },
   { id: 'library', label: '도서관', imagePath: '/lounge/world/map.png', mapFilter: 'hue-rotate(40deg) saturate(0.8) brightness(0.9)' },
   { id: 'hub', label: '허브', imagePath: '/lounge/world/map.png', mapFilter: 'hue-rotate(270deg) saturate(1.1)' },
+  { id: 'bootcamp', label: '부트캠프', imagePath: '/lounge/world/bootcamp_bg.png', mapFilter: 'none' },
 ];
 
 export const CHARACTER_PRESETS: CharacterPreset[] = [

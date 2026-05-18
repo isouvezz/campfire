@@ -1,0 +1,183 @@
+'use client';
+
+import { createPortal } from 'react-dom';
+import { Settings } from 'lucide-react';
+import { useSession } from 'next-auth/react';
+import { useEffect, useRef, useState } from 'react';
+import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
+import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
+import { ProfileSettingsModal } from '@/components/ui/ProfileSettingsModal';
+import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
+
+interface ProfileFooterProps {
+  selectedClassId: string | null;
+  enrollmentRole: string | undefined;
+  onOpenClassSettings: () => void;
+}
+
+export function ProfileFooter({
+  selectedClassId,
+  enrollmentRole,
+  onOpenClassSettings,
+}: ProfileFooterProps) {
+  const { data: session, status: sessionStatus } = useSession();
+  const [resolvedName, setResolvedName] = useState<string | null>(null);
+  const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(null);
+  const userName = resolvedName ?? session?.user?.name ?? '';
+  const userId = session?.user?.id ?? '';
+  const isLoading = sessionStatus === 'loading' || (!resolvedName && !session?.user?.name);
+  const [showPopup, setShowPopup] = useState(false);
+  const [showProfileSettings, setShowProfileSettings] = useState(false);
+  const [userStatus, setUserStatus] = useState('online');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusEmoji, setStatusEmoji] = useState<string | null>(null);
+
+  // 초기 상태 + 이름 로드
+  useEffect(() => {
+    fetch('/api/v1/users/me')
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (json?.data) {
+          setResolvedName(json.data.name ?? null);
+          setResolvedAvatarUrl(json.data.avatarUrl ?? null);
+          setUserStatus(json.data.status?.toLowerCase() ?? 'online');
+          setStatusMessage(json.data.statusMessage ?? null);
+          setStatusEmoji(json.data.statusEmoji ?? null);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // user-status-change CustomEvent 구독 — auto-IDLE / 다른 컴포넌트의 status 변경을 본인 프로필 영역에 즉시 반영.
+  // AppShell의 useAutoIdle이 5분 무활동 시 dispatch하는 이벤트를 잡아 본인 dot 색을 갱신한다.
+  // 없으면 본인 화면에선 자기 IDLE 전환이 보이지 않음 (Phase 1 도입 후 발견된 버그).
+  useEffect(() => {
+    function handleStatusEvent(e: Event) {
+      const detail = (e as CustomEvent).detail as { status?: string; statusMessage?: string | null; statusEmoji?: string | null } | undefined;
+      if (typeof detail?.status === 'string') {
+        setUserStatus(detail.status.toLowerCase());
+      }
+      if (detail && 'statusMessage' in detail) {
+        setStatusMessage(detail.statusMessage ?? null);
+      }
+      if (detail && 'statusEmoji' in detail) {
+        setStatusEmoji(detail.statusEmoji ?? null);
+      }
+    }
+    window.addEventListener('user-status-change', handleStatusEvent);
+    return () => window.removeEventListener('user-status-change', handleStatusEvent);
+  }, []);
+
+  function handleStatusChange(status: string) {
+    const s = status.toLowerCase();
+    setUserStatus(s);
+    fetch('/api/v1/users/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    }).catch(() => {});
+    // 소켓으로 실시간 전파
+    window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: status.toUpperCase() } }));
+  }
+
+  function handleCustomStatus(message: string | null, emoji: string | null, expiresAt: string | null) {
+    setStatusMessage(message);
+    setStatusEmoji(emoji);
+    fetch('/api/v1/users/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ statusMessage: message, statusEmoji: emoji, statusExpiresAt: expiresAt }),
+    }).catch(() => {});
+    window.dispatchEvent(new CustomEvent('user-status-change', {
+      detail: { statusMessage: message, statusEmoji: emoji },
+    }));
+  }
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [anchorRect, setAnchorRect] = useState<{ left: number; bottom: number } | null>(null);
+
+  function handleTogglePopup() {
+    if (!showPopup && panelRef.current) {
+      const rect = panelRef.current.getBoundingClientRect();
+      setAnchorRect({ left: rect.left, bottom: rect.top });
+    }
+    setShowPopup((v) => !v);
+  }
+
+  if (isLoading) {
+    return (
+      <div className="border-t border-[#202225] bg-[#232428] p-3">
+        <div className="flex items-center gap-2 px-1 py-0.5">
+          <div className="h-7 w-7 animate-pulse rounded-full bg-zinc-700" />
+          <div className="flex-1 min-w-0">
+            <div className="h-3.5 w-20 animate-pulse rounded bg-zinc-700" />
+            <div className="mt-1 h-2.5 w-14 animate-pulse rounded bg-zinc-800" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={panelRef} className="border-t border-[#202225] bg-[#232428] p-3">
+      <div className="flex items-center">
+        <button
+          onClick={handleTogglePopup}
+          className="flex flex-1 min-w-0 items-center gap-2 rounded-md px-1 py-0.5 hover:bg-[#35373c]"
+        >
+          <AvatarWithStatus userId={userId || undefined} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
+          <div className="flex-1 min-w-0 text-left">
+            <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
+            <div className="truncate text-[10px] text-zinc-500">
+              {statusMessage ? (
+                <>{statusEmoji && <span className="mr-0.5">{statusEmoji}</span>}{statusMessage}</>
+              ) : (
+                userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : userStatus === 'invisible' ? '오프라인으로 표시' : '온라인'
+              )}
+            </div>
+          </div>
+        </button>
+        {selectedClassId && canEditClassSettings(enrollmentRole, session?.user?.role === 'ADMIN') && (
+          <button
+            onClick={onOpenClassSettings}
+            className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            title="클래스 설정"
+            aria-label="클래스 설정 열기"
+          >
+            <Settings size={16} />
+          </button>
+        )}
+      </div>
+
+      {showPopup && (
+        <UserStatusPopup
+          userId={userId}
+          userName={userName}
+          userAvatarUrl={resolvedAvatarUrl}
+          currentStatus={userStatus}
+          statusMessage={statusMessage}
+          statusEmoji={statusEmoji}
+          anchorRect={anchorRect}
+          onClose={() => setShowPopup(false)}
+          onStatusChange={handleStatusChange}
+          onCustomStatus={handleCustomStatus}
+          onOpenProfileSettings={() => setShowProfileSettings(true)}
+        />
+      )}
+
+      {showProfileSettings && createPortal(
+        <ProfileSettingsModal
+          userId={userId}
+          userName={userName}
+          userEmail={session?.user?.email ?? ''}
+          userRole={session?.user?.role ?? ''}
+          userAvatarUrl={resolvedAvatarUrl}
+          isOpen={true}
+          onClose={() => setShowProfileSettings(false)}
+          onUpdateProfile={() => window.location.reload()}
+        />,
+        document.body,
+      )}
+    </div>
+  );
+}

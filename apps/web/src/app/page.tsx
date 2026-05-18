@@ -14,8 +14,7 @@ export default async function Home() {
   });
 
   if (!enrollment) {
-    // 등록된 클래스 없음 — 빈 상태 표시용
-    redirect('/channels/_/_');
+    redirect('/login');
   }
 
   const firstChannel = await prisma.channel.findFirst({
@@ -25,8 +24,8 @@ export default async function Home() {
   });
 
   if (firstChannel) {
-    redirect(`/channels/${enrollment.classId}/${firstChannel.id}`);
+    redirect(`/c/${enrollment.classId}/chat/${firstChannel.id}`);
   } else {
-    redirect(`/channels/${enrollment.classId}/_`);
+    redirect(`/c/${enrollment.classId}/chat`);
   }
 }

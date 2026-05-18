@@ -2,13 +2,19 @@ import { describe, it, expect } from 'vitest';
 import { MAP_PRESETS, CHARACTER_PRESETS, isValidMapPreset, isValidCharacter } from './lounge-presets';
 
 describe('lounge-presets', () => {
-  it('맵 프리셋 5종', () => {
-    expect(MAP_PRESETS.length).toBe(5);
-    expect(MAP_PRESETS.map((m) => m.id)).toEqual(['garden', 'cafe', 'office', 'library', 'hub']);
+  it('맵 프리셋 6종', () => {
+    expect(MAP_PRESETS.length).toBe(6);
+    expect(MAP_PRESETS.map((m) => m.id)).toEqual(['garden', 'cafe', 'office', 'library', 'hub', 'bootcamp']);
   });
 
   it('맵 프리셋 imagePath 실제 경로 설정', () => {
     expect(MAP_PRESETS[0]?.imagePath).toBe('/lounge/world/map.png');
+  });
+
+  it('bootcamp 프리셋은 전용 PNG 사용', () => {
+    const bootcamp = MAP_PRESETS.find((m) => m.id === 'bootcamp');
+    expect(bootcamp?.imagePath).toBe('/lounge/world/bootcamp_bg.png');
+    expect(bootcamp?.mapFilter).toBe('none');
   });
 
   it('맵 프리셋 각각 mapFilter string 보유', () => {
@@ -23,9 +29,9 @@ describe('lounge-presets', () => {
     expect(garden?.mapFilter).toBe('none');
   });
 
-  it('non-garden 프리셋은 hue-rotate 포함', () => {
-    const nonGarden = MAP_PRESETS.filter((m) => m.id !== 'garden');
-    for (const preset of nonGarden) {
+  it('hue 변형 프리셋은 hue-rotate 포함', () => {
+    const hueVariants = MAP_PRESETS.filter((m) => m.id !== 'garden' && m.id !== 'bootcamp');
+    for (const preset of hueVariants) {
       expect(preset.mapFilter).toContain('hue-rotate');
     }
   });
