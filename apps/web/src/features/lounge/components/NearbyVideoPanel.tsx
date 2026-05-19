@@ -108,9 +108,13 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
 
   // dwell: 2초 이상 spatial 범위 안에 머문 사용자만 setSubscribed(true).
   // loadingIds: dwell 시간 채우는 중인 사용자(tile에 skeleton 표시).
+  // subscribedByDwellRef: 이미 dwell 통과해 subscribe 처리한 사용자.
+  //   pub.isSubscribed는 SDK signaling 응답 받기 전엔 false 상태가 유지되어
+  //   다음 cycle에서 새 dwell timer가 시작되는 race가 발생함. 직접 추적이 truth source.
   const DWELL_MS = 2000;
   const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
   const dwellTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const subscribedByDwellRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -122,12 +126,15 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
         if (!(pub instanceof RemoteTrackPublication)) continue;
         const id = p.identity;
         if (set.has(id)) {
-          // visible — 신규 진입이고 아직 subscribe 안 됐고 dwell timer 없으면 새 timer 시작
-          if (!pub.isSubscribed && !dwellTimersRef.current.has(id)) {
+          // 이미 dwell 처리된 사용자는 subscribe 유지, 새 dwell 시작 안 함
+          if (subscribedByDwellRef.current.has(id)) continue;
+          // 신규 진입이고 dwell timer 없으면 새 timer 시작
+          if (!dwellTimersRef.current.has(id)) {
             toAddLoading.push(id);
             const timer = setTimeout(() => {
               if (visibleIdsRef.current.has(id)) {
                 try { pub.setSubscribed(true); } catch {}
+                subscribedByDwellRef.current.add(id);
               }
               dwellTimersRef.current.delete(id);
               setLoadingIds((prev) => {
@@ -140,14 +147,15 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
             dwellTimersRef.current.set(id, timer);
           }
         } else {
-          // not visible — dwell timer 즉시 clear, unsubscribe, loading 제거
+          // not visible — dwell timer 즉시 clear, unsubscribe, loading 제거, dwell mark 해제
           const timer = dwellTimersRef.current.get(id);
           if (timer) {
             clearTimeout(timer);
             dwellTimersRef.current.delete(id);
             toRemoveLoading.push(id);
           }
-          if (pub.isSubscribed) {
+          if (subscribedByDwellRef.current.has(id)) {
+            subscribedByDwellRef.current.delete(id);
             try { pub.setSubscribed(false); } catch {}
           }
         }
