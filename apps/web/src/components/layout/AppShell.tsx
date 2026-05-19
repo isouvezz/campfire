@@ -44,7 +44,6 @@ import { useAutoIdle } from '@/hooks/useAutoIdle';
 import { useCamera } from '@/features/camera/hooks/useCamera';
 import { useCameraStore } from '@/features/camera/store';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
-import { CameraToggleButton } from '@/features/camera/components/CameraToggleButton';
 
 export function AppShell() {
   const router = useRouter();
@@ -685,17 +684,13 @@ export function AppShell() {
                 : `# ${selectedChannelName}`
               : branding.loaded ? branding.text : ''}
           </span>
-          <CameraToggleButton />
           <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
             <Search size={18} />
           </button>
         </div>
 
-        <div className="hidden md:flex md:items-center md:gap-2 md:pr-2">
-          <div className="flex-1">
-            <TabBar activeTab={activeTab} onTabChange={onTabChange} />
-          </div>
-          <CameraToggleButton />
+        <div className="hidden md:block">
+          <TabBar activeTab={activeTab} onTabChange={onTabChange} />
         </div>
 
         {/* 소켓 연결 해제 배너 */}

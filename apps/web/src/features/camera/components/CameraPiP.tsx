@@ -1,15 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Camera, CameraOff } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { useCameraStore } from '../store';
 import { getCameraPipPosition, saveCameraPipPosition } from '../lib/pip-position';
 import { clampPipPosition, getPipDefaultPosition } from '@/features/video/components/_lib';
 
 // 강의 PiPView (VideoRoom.tsx)와 동일 사이즈로 통일 — 두 PiP 간 시각 일관성.
-// 데스크톱: w-80 / h-48 = 320 / 192. 모바일: w-48 / h-28 = 192 / 112.
 const SIZE_DESKTOP = { width: 320, height: 192 };
 const SIZE_MOBILE = { width: 192, height: 112 };
 const MARGIN = 16;
+// 드래그 임계값 — 이 이하 움직임은 클릭(=토글 등)으로 처리해서 우발적 드래그 방지.
+const DRAG_THRESHOLD = 4;
 
 function getSize() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return SIZE_DESKTOP;
@@ -17,21 +20,27 @@ function getSize() {
 }
 
 /**
- * 채팅 탭에서만 노출되는 본인 카메라 PiP.
- * - localStream null 또는 isInRoom true → 렌더 안 함
- *   (룸 안에서는 LiveKit publisher가 카메라 점유 + 룸 화면 PiP가 별도 노출)
- * - 우측 하단 default, 드래그로 이동 후 localStorage 저장
+ * 채팅 탭에서만 노출되는 본인 카메라 PiP. 강의 PiPView와 디자인 통일.
+ * - 카메라 ON: 본인 영상
+ * - 카메라 OFF: 회색 원 + 이름 이니셜 placeholder (강의 PiP와 동일 패턴)
+ * - 하단 컨트롤바: 카메라 토글 1개 (강의 패턴 미러)
+ * - isInRoom 시 숨김 (강의 LiveKit publisher가 카메라 점유, 별도 PIP 노출)
  */
 export function CameraPiP() {
+  const { data: session } = useSession();
   const localStream = useCameraStore((s) => s.localStream);
   const isInRoom = useCameraStore((s) => s.isInRoom);
+  const userEnabled = useCameraStore((s) => s.userEnabled);
+  const localEnabled = useCameraStore((s) => s.localEnabled);
+  const setUserEnabled = useCameraStore((s) => s.setUserEnabled);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState(getSize);
   const [isDragging, setIsDragging] = useState(false);
-  const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
 
-  // viewport 사이즈 변화 시 반응형 (모바일 ↔ 데스크톱 break point)
+  // viewport break point 반응형
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(min-width: 640px)');
@@ -40,7 +49,7 @@ export function CameraPiP() {
     return () => mq.removeEventListener('change', update);
   }, []);
 
-  // 창 리사이즈 시 viewport 밖으로 안 넘어가게 보정 (강의 PiP와 동일 가드)
+  // 창 리사이즈 시 viewport 밖 보정
   useEffect(() => {
     function onResize() {
       setPos((prev) => {
@@ -63,7 +72,6 @@ export function CameraPiP() {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const saved = getCameraPipPosition();
     if (saved) {
-      // 저장된 위치도 현재 viewport 안에 들도록 clamp (외부 모니터 → 노트북 등 리사이즈 후 진입 케이스)
       setPos(clampPipPosition(saved, initial.width, initial.height, viewport, MARGIN));
     } else {
       setPos(getPipDefaultPosition(initial.width, initial.height, viewport, MARGIN));
@@ -73,50 +81,96 @@ export function CameraPiP() {
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (!pos) return;
-    dragRef.current = { startX: e.clientX, startY: e.clientY, originX: pos.x, originY: pos.y };
-    setIsDragging(true);
+    dragRef.current = { startX: e.clientX, startY: e.clientY, originX: pos.x, originY: pos.y, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragRef.current) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    const next = { x: dragRef.current.originX + dx, y: dragRef.current.originY + dy };
-    // 드래그 중에도 viewport 밖으로 안 넘어가게 clamp (강의 PiP와 동일 가드)
+    const ds = dragRef.current;
+    if (!ds) return;
+    const dx = e.clientX - ds.startX;
+    const dy = e.clientY - ds.startY;
+    if (!ds.moved && Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+    if (!ds.moved) {
+      ds.moved = true;
+      setIsDragging(true);
+    }
+    const next = { x: ds.originX + dx, y: ds.originY + dy };
     setPos(clampPipPosition(next, size.width, size.height, { width: window.innerWidth, height: window.innerHeight }));
   }
 
   function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragRef.current) return;
-    if (pos) saveCameraPipPosition(pos);
+    const ds = dragRef.current;
     dragRef.current = null;
-    setIsDragging(false);
     try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* noop */ }
+    if (ds?.moved) {
+      setIsDragging(false);
+      if (pos) saveCameraPipPosition(pos);
+    }
   }
 
-  if (!localStream || isInRoom) return null;
+  // isInRoom일 때는 강의 PiP가 별도 노출됨. 채팅 PiP 숨김.
+  if (isInRoom) return null;
+
+  const isCamOff = !userEnabled || !localEnabled;
+  const userName = session?.user?.name ?? '';
+  const initial = userName.charAt(0) || '?';
+  // 비디오 영역 높이 — 강의 PiP와 일치 (h-28 sm:h-48 = 112/192). 컨트롤바 36px.
+  const videoAreaHeight = size.height - 36;
 
   return (
     <div
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
       style={{
         position: 'fixed',
         left: pos?.x ?? 0,
         top: pos?.y ?? 0,
         width: size.width,
-        height: size.height,
         opacity: pos === null ? 0 : 1,
       }}
-      className={`z-[90] overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
-        isDragging
-          ? 'cursor-grabbing shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40'
-          : 'cursor-grab'
+      className={`z-[90] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
+        isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >
-      <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+      {/* 비디오 영역 = 드래그 핸들 */}
+      <div
+        role="button"
+        aria-label="카메라 PiP 드래그 핸들"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        style={{ height: videoAreaHeight, touchAction: 'none' }}
+        className={`relative bg-zinc-800 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+      >
+        {!isCamOff && localStream ? (
+          <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full items-center justify-center text-zinc-500">
+            <div className="text-center">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-zinc-700 text-2xl font-bold text-zinc-300">
+                {initial}
+              </div>
+              <div className="mt-2 text-xs">카메라 꺼짐</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 하단 컨트롤바 — 강의 PIP 패턴: px-3 py-2 + 우측 정렬 버튼 */}
+      <div className="flex h-9 items-center justify-end px-3">
+        <button
+          onClick={() => setUserEnabled(!userEnabled)}
+          className={`rounded p-1.5 ${
+            isCamOff
+              ? 'bg-zinc-700 text-zinc-400 hover:bg-zinc-600'
+              : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'
+          }`}
+          title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
+          aria-label={isCamOff ? '카메라 켜기' : '카메라 끄기'}
+        >
+          {isCamOff ? <CameraOff size={14} /> : <Camera size={14} />}
+        </button>
+      </div>
     </div>
   );
 }
