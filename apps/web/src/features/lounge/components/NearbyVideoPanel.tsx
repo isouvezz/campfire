@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Crosshair, Mic } from 'lucide-react';
+import { Crosshair, Loader2, Mic } from 'lucide-react';
 import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants } from '@livekit/components-react';
 import { RemoteTrackPublication, Track } from 'livekit-client';
 import type { LocalParticipant, RemoteParticipant } from 'livekit-client';
@@ -97,6 +97,8 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
   // Subscribe boundary가 자주 토글되면 LiveKit이 video stream 재협상 → 끊김.
   // (1) sorted 변동마다 새 Set reference → useEffect 빈번 재실행을 안정 string key로 묶음
   // (2) 250ms debounce — 위치 walk·spawn으로 ids가 빠르게 변동해도 안정화된 최종 set만 적용
+  // (3) DWELL 2초 — 스쳐 지나가는 사람은 subscribe하지 않음, 멈춰서 dwell 시간 채운 사람만 subscribe
+  //     → tile은 즉시 skeleton 표시(연결 중...), 이탈은 즉시 unsubscribe + tile 제거
   const visibleIdsKey = useMemo(
     () => [...visibleIds].sort().join('|'),
     [visibleIds],
@@ -104,18 +106,71 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
   const visibleIdsRef = useRef(visibleIds);
   visibleIdsRef.current = visibleIds;
 
+  // dwell: 2초 이상 spatial 범위 안에 머문 사용자만 setSubscribed(true).
+  // loadingIds: dwell 시간 채우는 중인 사용자(tile에 skeleton 표시).
+  const DWELL_MS = 2000;
+  const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
+  const dwellTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
   useEffect(() => {
     const t = setTimeout(() => {
       const set = visibleIdsRef.current;
+      const toAddLoading: string[] = [];
+      const toRemoveLoading: string[] = [];
       for (const p of remoteParticipants) {
         const pub = p.getTrackPublication(Track.Source.Camera);
-        if (pub instanceof RemoteTrackPublication) {
-          pub.setSubscribed(set.has(p.identity));
+        if (!(pub instanceof RemoteTrackPublication)) continue;
+        const id = p.identity;
+        if (set.has(id)) {
+          // visible — 신규 진입이고 아직 subscribe 안 됐고 dwell timer 없으면 새 timer 시작
+          if (!pub.isSubscribed && !dwellTimersRef.current.has(id)) {
+            toAddLoading.push(id);
+            const timer = setTimeout(() => {
+              if (visibleIdsRef.current.has(id)) {
+                try { pub.setSubscribed(true); } catch {}
+              }
+              dwellTimersRef.current.delete(id);
+              setLoadingIds((prev) => {
+                if (!prev.has(id)) return prev;
+                const next = new Set(prev);
+                next.delete(id);
+                return next;
+              });
+            }, DWELL_MS);
+            dwellTimersRef.current.set(id, timer);
+          }
+        } else {
+          // not visible — dwell timer 즉시 clear, unsubscribe, loading 제거
+          const timer = dwellTimersRef.current.get(id);
+          if (timer) {
+            clearTimeout(timer);
+            dwellTimersRef.current.delete(id);
+            toRemoveLoading.push(id);
+          }
+          if (pub.isSubscribed) {
+            try { pub.setSubscribed(false); } catch {}
+          }
         }
+      }
+      if (toAddLoading.length > 0 || toRemoveLoading.length > 0) {
+        setLoadingIds((prev) => {
+          const next = new Set(prev);
+          for (const id of toAddLoading) next.add(id);
+          for (const id of toRemoveLoading) next.delete(id);
+          return next;
+        });
       }
     }, 250);
     return () => clearTimeout(t);
   }, [remoteParticipants, visibleIdsKey]);
+
+  // unmount 시 모든 dwell timer cleanup
+  useEffect(() => {
+    return () => {
+      for (const t of dwellTimersRef.current.values()) clearTimeout(t);
+      dwellTimersRef.current.clear();
+    };
+  }, []);
 
   const localCamPub = localParticipant?.getTrackPublication(Track.Source.Camera);
 
@@ -228,6 +283,27 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
               const handleClick = onMemberOpenProfile
                 ? (e: React.MouseEvent) => onMemberOpenProfile(participant.identity, displayName, member?.role ?? 'STUDENT', member?.avatarUrl ?? null, e)
                 : undefined;
+              const isLoading = loadingIds.has(participant.identity);
+
+              if (cameraOn && pub && isLoading) {
+                // dwell 중 — skeleton (spinner + 이름)
+                return (
+                  <button
+                    type="button"
+                    key={participant.identity}
+                    onClick={handleClick}
+                    className="relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-900"
+                  >
+                    <div className="flex flex-col items-center gap-1.5 text-zinc-500">
+                      <Loader2 size={18} className="animate-spin" />
+                      <span className="text-[10px]">연결 중…</span>
+                    </div>
+                    <div className="absolute bottom-1 left-1 right-1 truncate rounded bg-black/40 px-1.5 py-0.5 text-[11px] text-zinc-300">
+                      {displayName}
+                    </div>
+                  </button>
+                );
+              }
 
               if (cameraOn && pub) {
                 return (
