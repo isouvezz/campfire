@@ -79,14 +79,16 @@ export function LoungeRoom({ token, serverUrl, onLeave, initialCharacter = 'doux
           videoEncoding: { maxBitrate: 500_000, maxFramerate: 24 },
           videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
         },
-        // dynacast + adaptiveStream ON (강의 VideoRoom과 동일 정책).
-        // OFF로 두면 50 publisher × 50 subscriber × 2 layer 모두 항상 송출 →
-        // SFU·클라이언트 폭주, birdseye 진입 시 cascade(검은 tile + disconnect).
-        // ON: spatial subscribe 평상시 멀리 publisher의 layer는 자동 정지 → 부담 ↓.
-        // Birdseye 진입 시 LoungeBirdseyeGrid가 전원 subscribe → publisher wake → 첫 keyframe까지
-        // 1-3초 cold-start 발생 (검은 tile). cascade 폭주보다 훨씬 가벼움.
-        adaptiveStream: true,
-        dynacast: true,
+        // adaptiveStream + dynacast OFF (라운지 birdseye 정상 동작 필수).
+        // 이전에 cascade 원인을 dynacast OFF로 오진단해 ON으로 바꿨었음. 실제 cascade 원인은
+        // (1) LoungeBirdseyeGrid의 50× setSubscribed burst → 50ms stagger로 해결,
+        // (2) birdseye에서 PositionSync/SpatialAudio 등 controller state cascade → unmount로 해결.
+        // adaptiveStream ON은 birdseye의 작은 grid tile(7열×aspect-video ≈ 100×60px)을
+        // "안 보이는 크기"로 판단해 publisher에게 layer auto-disable 요청 → 영구 검은 화면 직접 원인.
+        // dynacast ON은 nobody-subscribe layer 정지로 cold-start 가중. 둘 다 OFF가 안전.
+        // 평상시 대역 부담은 NearbyVideoPanel의 spatial subscribe 정책으로 이미 보장.
+        adaptiveStream: false,
+        dynacast: false,
       }}
       className="relative flex h-full flex-col"
     >
