@@ -30,19 +30,19 @@ describe('ClassDropdown', () => {
     expect(onSelect).toHaveBeenCalledWith('c2');
   });
 
-  it('canOpenSettings=true일 때만 ⚙ 클래스 설정 항목 노출', () => {
+  it('canOpenSettings=true일 때만 클래스 설정 항목 노출', () => {
     const { rerender } = render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={() => {}} canOpenSettings={false} />);
     fireEvent.click(screen.getByRole('button', { name: /Frontend/ }));
-    expect(screen.queryByText('⚙ 클래스 설정')).toBeNull();
+    expect(screen.queryByText('클래스 설정')).toBeNull();
     rerender(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={() => {}} canOpenSettings />);
-    expect(screen.getByText('⚙ 클래스 설정')).toBeTruthy();
+    expect(screen.getByText('클래스 설정')).toBeTruthy();
   });
 
-  it('⚙ 클래스 설정 클릭 시 onOpenSettings 호출', () => {
+  it('클래스 설정 클릭 시 onOpenSettings 호출', () => {
     const onOpen = vi.fn();
     render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={onOpen} canOpenSettings />);
     fireEvent.click(screen.getByRole('button', { name: /Frontend/ }));
-    fireEvent.click(screen.getByText('⚙ 클래스 설정'));
+    fireEvent.click(screen.getByText('클래스 설정'));
     expect(onOpen).toHaveBeenCalled();
   });
 });
