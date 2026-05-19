@@ -167,10 +167,37 @@ else
   echo "    외부 이미지 누락 시 step 5/7에서 fail-fast."
 fi
 
-# --- 4. Docker 이미지 빌드 ---
-echo "[4/9] Docker 이미지 빌드..."
-ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env build $BUILD_FLAGS web api admin"
-echo "  ✓ 빌드 완료"
+# --- 4. Docker 이미지 빌드 (로컬 + 전송) ---
+# 운영 서버 2 vCPU(aarch64 Ampere)에서 빌드 시 CPU 100% → 서비스 응답 영향 + 빌드 느림.
+# 로컬(arm64)에서 빌드 후 image를 압축 전송하는 방식으로 변경:
+#   - arch 일치(둘 다 arm64)하므로 cross-build 불필요
+#   - 서버 CPU 부담 0, 빌드 자체도 Mac 12-core가 훨씬 빠름
+#   - 매 배포마다 full image 전송 (~500-700MB gzip)
+# compose가 모든 service의 required env(GRAFANA_PASSWORD 등)를 검증하므로
+# 서버 .env 전체를 ssh로 받아 임시 파일로 --env-file에 전달.
+echo "[4/9] Docker 이미지 빌드 (로컬)..."
+LOCAL_ENV="/tmp/campfire-deploy-env-$$"
+LOCAL_TAR="/tmp/campfire-images-$$.tar.gz"
+REMOTE_TAR="/tmp/campfire-images.tar.gz"
+# 임시 파일은 deploy 종료 시 자동 정리 (위 trap에 추가)
+trap 'rmdir "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" "$LOCAL_TAR" 2>/dev/null' EXIT
+ssh "$SSH_USER@$SERVER_IP" "cat /opt/campfire/infra/docker/.env" > "$LOCAL_ENV"
+chmod 600 "$LOCAL_ENV"
+if ! grep -q '^APP_URL=' "$LOCAL_ENV" || ! grep -q '^LIVEKIT_URL=' "$LOCAL_ENV"; then
+  echo " ✗ 서버 .env에서 APP_URL/LIVEKIT_URL 누락" >&2
+  exit 1
+fi
+(
+  cd "$PROJECT_ROOT/infra/docker"
+  docker compose -f docker-compose.prod.yml --env-file "$LOCAL_ENV" build $BUILD_FLAGS web api admin
+)
+echo "  ✓ 로컬 빌드 완료 — 압축 + 전송..."
+docker save docker-web:latest docker-api:latest docker-admin:latest | gzip -1 > "$LOCAL_TAR"
+TAR_SIZE=$(du -h "$LOCAL_TAR" | cut -f1)
+echo "  • tar 크기: $TAR_SIZE — scp 시작"
+scp "$LOCAL_TAR" "$SSH_USER@$SERVER_IP:$REMOTE_TAR"
+ssh "$SSH_USER@$SERVER_IP" "gunzip -c $REMOTE_TAR | docker load && rm -f $REMOTE_TAR"
+echo "  ✓ 빌드 + 전송 완료"
 
 # --- 5. 데이터 서비스 시작 (postgres, redis) ---
 # Migration이 schema-app drift 위험을 차단해야 하므로 데이터 서비스만 먼저 띄우고,
