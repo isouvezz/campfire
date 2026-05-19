@@ -560,10 +560,23 @@ function LoungeRoomBody({
 
   return (
     <div className="flex h-full flex-col">
-      {/* PiP mode: hide all UI, show floating pill; keep controllers alive for audio+position */}
+      {/* PiP mode: hide main UI but render LoungePiP (강의 PIP와 동일 구조) — controllers 살아있어 audio+position 유지 */}
       {mode === 'pip' ? (
         <>
-          <LoungePiP onExpand={onExpand ?? (() => {})} onLeave={onLeave} />
+          <LoungePiP
+            onExpand={onExpand ?? (() => {})}
+            onLeave={onLeave}
+            myPosition={myPosition}
+            remotePositions={remotePositions}
+            myAnimation={myAnimation}
+            remoteAnimations={remoteAnimations}
+            loungeRole={loungeRole}
+            mapPreset={mapPreset}
+            mapCustom={mapCustom}
+            chatBubbles={chatBubbles}
+            megaphoneOn={megaphone}
+            remoteMegaphones={remoteMegaphones}
+          />
         </>
       ) : (
         <>
