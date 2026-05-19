@@ -1,34 +1,34 @@
 'use client';
-import { useEffect } from 'react';
-import { useRemoteParticipants, ParticipantTile } from '@livekit/components-react';
-import { RemoteTrackPublication, Track, VideoQuality } from 'livekit-client';
+import { useState } from 'react';
+import { ParticipantTile, useTracks } from '@livekit/components-react';
+import { Track } from 'livekit-client';
+import { getGridPageMetrics } from '@/features/video/components/_lib';
 
 /**
- * 조감 grid 모드 — 전체 참가자를 7열 그리드로 표시 (spec §8.3).
- * 렌더 시 모든 원격 카메라 publication을 subscribe로 전환.
+ * 조감 grid 모드 — 전체 참가자를 7열 그리드로 표시, 49명/페이지 페이지네이션.
+ * 강의 birdseye와 동일 패턴(useTracks + 페이지네이션) — 50명 burst subscribe로 인한
+ * signaling 폭주 / client keepalive timeout 회피.
+ *
+ * Subscribe는 useTracks가 LiveKit SDK 내부에서 처리하므로 수동 setSubscribed 불필요.
+ * adaptiveStream + dynacast가 ParticipantTile 크기·visibility에 따라 layer 동적 활성.
  */
+const ITEMS_PER_PAGE = 49;
+const COLS = 7;
+
 export function LoungeBirdseyeGrid() {
-  const remoteParticipants = useRemoteParticipants({});
+  const [currentPage, setCurrentPage] = useState(0);
 
-  // I3: Subscribe all remote camera tracks when in birdseye mode, unsubscribe on exit
-  useEffect(() => {
-    const pubs: RemoteTrackPublication[] = [];
-    for (const participant of remoteParticipants) {
-      const camPub = participant.getTrackPublication(Track.Source.Camera);
-      if (camPub instanceof RemoteTrackPublication) {
-        camPub.setSubscribed(true);
-        camPub.setVideoQuality(VideoQuality.LOW);
-        pubs.push(camPub);
-      }
-    }
-    return () => {
-      for (const pub of pubs) {
-        try { pub.setSubscribed(false); } catch {}
-      }
-    };
-  }, [remoteParticipants]);
+  const tracks = useTracks(
+    [{ source: Track.Source.Camera, withPlaceholder: true }],
+    { onlySubscribed: false },
+  );
 
-  if (remoteParticipants.length === 0) {
+  const { totalPages, safePage, start, end } = getGridPageMetrics(
+    tracks.length, ITEMS_PER_PAGE, currentPage,
+  );
+  const paginated = tracks.slice(start, end);
+
+  if (tracks.length === 0) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-zinc-500">
         활동 중인 참가자 없음
@@ -37,29 +37,54 @@ export function LoungeBirdseyeGrid() {
   }
 
   return (
-    <div className="h-full overflow-y-auto p-3">
-      <div
-        className="grid gap-2"
-        style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
-      >
-        {remoteParticipants.map((participant) => {
-          const camPub = participant.getTrackPublication(Track.Source.Camera);
-          if (!camPub) return null;
-          const trackRef = {
-            participant,
-            publication: camPub,
-            source: Track.Source.Camera,
-          };
-          return (
+    <div className="flex h-full flex-col">
+      <div className="flex-1 overflow-y-auto p-3">
+        <div
+          className="grid gap-2"
+          style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))` }}
+        >
+          {paginated.map((tr, i) => (
             <div
-              key={participant.identity}
+              key={`${tr.participant.identity}-${tr.source}-${i}`}
               className="aspect-video overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-zinc-700"
             >
-              <ParticipantTile trackRef={trackRef} className="!h-full !w-full" />
+              <ParticipantTile trackRef={tr} className="!h-full !w-full" />
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-[#232428]/60 px-4 py-2">
+          <button
+            onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+            disabled={safePage === 0}
+            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            ← 이전
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrentPage(i)}
+              className={`h-7 w-7 rounded text-xs font-medium transition-colors ${
+                i === safePage ? 'bg-orange-600 text-white' : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+          <button
+            onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={safePage >= totalPages - 1}
+            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            다음 →
+          </button>
+          <span className="ml-2 text-[11px] text-zinc-500">
+            {tracks.length}명 중 {safePage * ITEMS_PER_PAGE + 1}-{Math.min((safePage + 1) * ITEMS_PER_PAGE, tracks.length)}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
