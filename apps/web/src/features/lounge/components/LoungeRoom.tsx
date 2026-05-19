@@ -710,44 +710,50 @@ function LoungeRoomBody({
           />
         </>
       )}
-      {/* Controllers always mounted regardless of mode — audio + position broadcast must continue in pip */}
-      <MyCharacterController
-        inputs={inputs}
-        myPosition={myPosition}
-        setMyPosition={setMyPosition}
-        setMyAnimation={setMyAnimation}
-        enabled={mode === 'full'}
-        walkTarget={walkTarget}
-        clearWalkTarget={clearWalkTarget}
-      />
-      <PositionSyncController
-        myPosition={myPosition}
-        myAnimation={myAnimation}
-        setRemotePositions={setRemotePositions}
-        setRemoteAnimations={setRemoteAnimations}
-        megaphoneOn={megaphone}
-        setRemoteMegaphones={setRemoteMegaphones}
-        onRemoteChatMessage={handleRemoteChatMessage}
-        onRemoteChatDelete={handleRemoteChatDelete}
-        classId={classId}
-      />
-      <LoungeChatBroadcaster
-        pendingBroadcast={pendingChatBroadcast}
-        pendingDelete={pendingChatDelete}
-        onCleared={() => { setPendingChatBroadcast(null); setPendingChatDelete(null); }}
-      />
-      {megaphone ? (
-        <RoomAudioRenderer />
-      ) : (
-        audioContext && (
-          <SpatialAudioController
-            trackPositions={audioTrackPositions}
+      {/* Controllers: 평소엔 PIP 모드에서도 유지(audio + position broadcast 지속).
+          단, birdseye(조감모드)에선 라운지 이벤트·사운드·이동 broadcast를 모두 일시 중지하고
+          순수 video grid 시청 모드로 전환 — 강의 grid와 동일한 부담 프로파일. */}
+      {!birdseye && (
+        <>
+          <MyCharacterController
+            inputs={inputs}
             myPosition={myPosition}
-            audioContext={audioContext}
-            isMobile={isMobile}
-            areaListenBox={areaListenBox}
+            setMyPosition={setMyPosition}
+            setMyAnimation={setMyAnimation}
+            enabled={mode === 'full'}
+            walkTarget={walkTarget}
+            clearWalkTarget={clearWalkTarget}
           />
-        )
+          <PositionSyncController
+            myPosition={myPosition}
+            myAnimation={myAnimation}
+            setRemotePositions={setRemotePositions}
+            setRemoteAnimations={setRemoteAnimations}
+            megaphoneOn={megaphone}
+            setRemoteMegaphones={setRemoteMegaphones}
+            onRemoteChatMessage={handleRemoteChatMessage}
+            onRemoteChatDelete={handleRemoteChatDelete}
+            classId={classId}
+          />
+          <LoungeChatBroadcaster
+            pendingBroadcast={pendingChatBroadcast}
+            pendingDelete={pendingChatDelete}
+            onCleared={() => { setPendingChatBroadcast(null); setPendingChatDelete(null); }}
+          />
+          {megaphone ? (
+            <RoomAudioRenderer />
+          ) : (
+            audioContext && (
+              <SpatialAudioController
+                trackPositions={audioTrackPositions}
+                myPosition={myPosition}
+                audioContext={audioContext}
+                isMobile={isMobile}
+                areaListenBox={areaListenBox}
+              />
+            )
+          )}
+        </>
       )}
       <ProfileMetadataSync profile={profile} />
       {profilePopup && (
