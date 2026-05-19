@@ -1196,7 +1196,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
             }}
             className="h-full w-full object-contain"
           />
-          <div className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5">
+          <div className="pointer-events-none absolute left-2 top-2 flex items-center rounded-full bg-black/60 px-2 py-0.5">
             <span className="text-[10px] text-white">화면공유</span>
           </div>
         </div>
