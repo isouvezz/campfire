@@ -79,12 +79,14 @@ export function LoungeRoom({ token, serverUrl, onLeave, initialCharacter = 'doux
           videoEncoding: { maxBitrate: 500_000, maxFramerate: 24 },
           videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
         },
-        // 라운지 birdseye 응답성: dynacast + adaptiveStream off.
-        // - dynacast OFF: spatial subscribe로 평소엔 근접 사람만 subscribe → 멀리 있는 사람 layer가 publishing 정지 → 조감 모드 진입 시 cold-start로 검은 화면 수십초.
-        // - adaptiveStream OFF: ParticipantTile 초기 0x0 사이즈 cycle 문제 회피.
-        // 대역폭 손해는 simulcast 낮은 layer + LoungeBirdseyeGrid의 quality hint(LOW)로 보완.
-        adaptiveStream: false,
-        dynacast: false,
+        // dynacast + adaptiveStream ON (강의 VideoRoom과 동일 정책).
+        // OFF로 두면 50 publisher × 50 subscriber × 2 layer 모두 항상 송출 →
+        // SFU·클라이언트 폭주, birdseye 진입 시 cascade(검은 tile + disconnect).
+        // ON: spatial subscribe 평상시 멀리 publisher의 layer는 자동 정지 → 부담 ↓.
+        // Birdseye 진입 시 LoungeBirdseyeGrid가 전원 subscribe → publisher wake → 첫 keyframe까지
+        // 1-3초 cold-start 발생 (검은 tile). cascade 폭주보다 훨씬 가벼움.
+        adaptiveStream: true,
+        dynacast: true,
       }}
       className="relative flex h-full flex-col"
     >
