@@ -199,14 +199,34 @@ export function PositionSyncController({ myPosition, myAnimation, setRemotePosit
     sendMegaphone();
   }, [megaphoneOn, sendMegaphone]);
 
-  // 두 timer 분리:
-  //  - send: 100ms 유지 (본인 broadcast 빈도, UX 유지)
-  //  - setState: 300ms (LoungeRoom cascade re-render 1/3로 감소). LoungeViewport 내부에서 100ms interpolation
-  //    으로 부드러움 보전. 봇/대규모 라운지에서 re-render 부담 큼 → throttle 효과 큼.
+  // Broadcast 최적화:
+  //  - send: 변동 시만(1px 이상) max 매 100ms throttle + 정지 시 500ms keepalive
+  //    → 모두 정지 시 5×, 일부 walk 시 부담 ~40% 감소. 새 join 시도 500ms 안에 sync.
+  //  - setState: 300ms throttle (LoungeRoom cascade re-render 1/3). LoungeViewport 내부 100ms interpolation으로 부드러움 유지.
   useEffect(() => {
+    const POS_THRESHOLD = 1;       // 1px 이상 변동 시만 broadcast
+    const KEEPALIVE_MS = 500;       // idle 시 keepalive 주기
+    const lastSent: { x: number; y: number; anim: string | null; at: number } = {
+      x: Number.NaN, y: Number.NaN, anim: null, at: 0,
+    };
     const sendInterval = setInterval(() => {
-      sendPosition();
-      sendAnimation();
+      const now = performance.now();
+      const pos = myPosRef.current;
+      const anim = myAnimRef.current;
+      const moved = !(Math.abs(pos.x - lastSent.x) < POS_THRESHOLD && Math.abs(pos.y - lastSent.y) < POS_THRESHOLD);
+      const animChanged = anim !== lastSent.anim;
+      const keepalive = now - lastSent.at >= KEEPALIVE_MS;
+      if (moved || keepalive) {
+        sendPosition();
+        lastSent.x = pos.x;
+        lastSent.y = pos.y;
+        lastSent.at = now;
+      }
+      if (animChanged || keepalive) {
+        sendAnimation();
+        lastSent.anim = anim;
+        lastSent.at = now;
+      }
     }, SPATIAL_DEFAULTS.positionBroadcastIntervalMs);
     const stateInterval = setInterval(() => {
       setRemotePositions(new Map(remoteMapRef.current));
