@@ -199,17 +199,26 @@ export function PositionSyncController({ myPosition, myAnimation, setRemotePosit
     sendMegaphone();
   }, [megaphoneOn, sendMegaphone]);
 
+  // 두 timer 분리:
+  //  - send: 100ms 유지 (본인 broadcast 빈도, UX 유지)
+  //  - setState: 300ms (LoungeRoom cascade re-render 1/3로 감소). LoungeViewport 내부에서 100ms interpolation
+  //    으로 부드러움 보전. 봇/대규모 라운지에서 re-render 부담 큼 → throttle 효과 큼.
   useEffect(() => {
-    const interval = setInterval(() => {
+    const sendInterval = setInterval(() => {
       sendPosition();
       sendAnimation();
+    }, SPATIAL_DEFAULTS.positionBroadcastIntervalMs);
+    const stateInterval = setInterval(() => {
       setRemotePositions(new Map(remoteMapRef.current));
       setRemoteAnimations(new Map(animMapRef.current));
       if (setRemoteMegaphones) {
         setRemoteMegaphones(new Map(megaphoneMapRef.current));
       }
-    }, SPATIAL_DEFAULTS.positionBroadcastIntervalMs);
-    return () => clearInterval(interval);
+    }, SPATIAL_DEFAULTS.positionBroadcastIntervalMs * 3);
+    return () => {
+      clearInterval(sendInterval);
+      clearInterval(stateInterval);
+    };
   }, [sendPosition, sendAnimation, setRemotePositions, setRemoteAnimations, setRemoteMegaphones]);
 
   // Phase 4a Task 12: 활동 추적용 좌표 REST upsert.
