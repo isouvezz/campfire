@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
-import { ParticipantTile, useTracks } from '@livekit/components-react';
-import { Track } from 'livekit-client';
+import { useEffect, useState } from 'react';
+import { ParticipantTile, useRemoteParticipants, useTracks } from '@livekit/components-react';
+import { RemoteTrackPublication, Track } from 'livekit-client';
 import { getGridPageMetrics } from '@/features/video/components/_lib';
 
 /**
@@ -17,11 +17,37 @@ const COLS = 7;
 
 export function LoungeBirdseyeGrid() {
   const [currentPage, setCurrentPage] = useState(0);
+  const remoteParticipants = useRemoteParticipants({});
 
   const tracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
     { onlySubscribed: false },
   );
+
+  // NearbyVideoPanel이 spatial 범위 외 사람들을 setSubscribed(false)로 frozen 시킨 상태이므로
+  // birdseye 진입 시 LoungeBirdseyeGrid가 직접 모든 unsubscribed publication을 subscribe로 토글.
+  // 단 50ms stagger로 burst 회피 — 50명 × 50ms ≈ 2.5초에 걸쳐 점진 활성.
+  // exit 시 cleanup 불필요: NearbyVideoPanel이 re-mount되어 자체 spatial 정책으로 다시 정리.
+  useEffect(() => {
+    let cancelled = false;
+    const pending: RemoteTrackPublication[] = [];
+    for (const p of remoteParticipants) {
+      const camPub = p.getTrackPublication(Track.Source.Camera);
+      if (camPub instanceof RemoteTrackPublication && !camPub.isSubscribed) {
+        pending.push(camPub);
+      }
+    }
+    let i = 0;
+    const tick = () => {
+      if (cancelled || i >= pending.length) return;
+      const pub = pending[i];
+      if (pub) { try { pub.setSubscribed(true); } catch {} }
+      i++;
+      if (i < pending.length) setTimeout(tick, 50);
+    };
+    tick();
+    return () => { cancelled = true; };
+  }, [remoteParticipants]);
 
   const { totalPages, safePage, start, end } = getGridPageMetrics(
     tracks.length, ITEMS_PER_PAGE, currentPage,
