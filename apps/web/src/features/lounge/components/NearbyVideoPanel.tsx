@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Crosshair, Mic } from 'lucide-react';
 import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants } from '@livekit/components-react';
 import { RemoteTrackPublication, Track } from 'livekit-client';
@@ -94,14 +94,28 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
 
   const visibleIds = useMemo(() => new Set(sorted.map((s) => s.participant.identity)), [sorted]);
 
+  // Subscribe boundary가 자주 토글되면 LiveKit이 video stream 재협상 → 끊김.
+  // (1) sorted 변동마다 새 Set reference → useEffect 빈번 재실행을 안정 string key로 묶음
+  // (2) 250ms debounce — 위치 walk·spawn으로 ids가 빠르게 변동해도 안정화된 최종 set만 적용
+  const visibleIdsKey = useMemo(
+    () => [...visibleIds].sort().join('|'),
+    [visibleIds],
+  );
+  const visibleIdsRef = useRef(visibleIds);
+  visibleIdsRef.current = visibleIds;
+
   useEffect(() => {
-    for (const p of remoteParticipants) {
-      const pub = p.getTrackPublication(Track.Source.Camera);
-      if (pub instanceof RemoteTrackPublication) {
-        pub.setSubscribed(visibleIds.has(p.identity));
+    const t = setTimeout(() => {
+      const set = visibleIdsRef.current;
+      for (const p of remoteParticipants) {
+        const pub = p.getTrackPublication(Track.Source.Camera);
+        if (pub instanceof RemoteTrackPublication) {
+          pub.setSubscribed(set.has(p.identity));
+        }
       }
-    }
-  }, [remoteParticipants, visibleIds]);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [remoteParticipants, visibleIdsKey]);
 
   const localCamPub = localParticipant?.getTrackPublication(Track.Source.Camera);
 
