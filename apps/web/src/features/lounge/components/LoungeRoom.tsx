@@ -190,17 +190,20 @@ function LoungeRoomBody({
   const lastSendAtRef = useRef(0);
 
   // P4: join/leave notifications
+  // 입장 직후 3초간은 grace period — 첫 useEffect는 connect 전(빈 array)이라 init만 하면
+  // connect 후 도착하는 N명을 모두 새 join으로 오인. grace 동안 들어오는 참가자는 prev에 누적.
   const [joinLeaveNotifications, setJoinLeaveNotifications] = useState<JoinLeaveNotification[]>([]);
   const remoteParticipants = useRemoteParticipants({});
   const prevIdentitiesRef = useRef<Set<string>>(new Set());
-  const notificationsInitedRef = useRef(false);
+  const mountedAtRef = useRef(Date.now());
+  const GRACE_MS = 3000;
+  const MAX_VISIBLE_NOTIFS = 5;
 
   useEffect(() => {
     const currentIdentities = new Set(remoteParticipants.map((p) => p.identity));
-    if (!notificationsInitedRef.current) {
-      // Skip first render to avoid spurious join notifications on mount
+    // grace period: 알림 발생 X, prev 누적만
+    if (Date.now() - mountedAtRef.current < GRACE_MS) {
       prevIdentitiesRef.current = currentIdentities;
-      notificationsInitedRef.current = true;
       return;
     }
     const prev = prevIdentitiesRef.current;
@@ -219,7 +222,8 @@ function LoungeRoomBody({
       }
     }
     if (newNotifs.length > 0) {
-      setJoinLeaveNotifications((prev) => [...prev, ...newNotifs]);
+      // overflow 방지: 누적 cap, 가장 최근 N개만 유지
+      setJoinLeaveNotifications((prev) => [...prev, ...newNotifs].slice(-MAX_VISIBLE_NOTIFS));
     }
     prevIdentitiesRef.current = currentIdentities;
   }, [remoteParticipants]); // intentionally: only re-run on participant list change; localParticipant is stable
