@@ -135,22 +135,20 @@ export function LoungeControlBar({
         </button>
       )}
 
-      {/* 줌아웃 (power user only) */}
-      {isPowerUser && (
-        <button
-          onClick={onZoomOutToggle}
-          className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
-            zoomedOut
-              ? 'bg-blue-600 text-white'
-              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
-          }`}
-          aria-label={zoomedOut ? '줌아웃 끄기' : '맵 전체 보기'}
-          title={zoomedOut ? '줌아웃 끄기' : '맵 전체 보기'}
-        >
-          <ZoomOut size={15} />
-          <span className="hidden sm:inline">줌아웃</span>
-        </button>
-      )}
+      {/* 줌아웃 — 모든 권한 사용 가능 */}
+      <button
+        onClick={onZoomOutToggle}
+        className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
+          zoomedOut
+            ? 'bg-blue-600 text-white'
+            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+        }`}
+        aria-label={zoomedOut ? '줌아웃 끄기' : '맵 전체 보기'}
+        title={zoomedOut ? '줌아웃 끄기' : '맵 전체 보기'}
+      >
+        <ZoomOut size={15} />
+        <span className="hidden sm:inline">줌아웃</span>
+      </button>
 
       {/* 영역 청취 (power user only) */}
       {isPowerUser && (
