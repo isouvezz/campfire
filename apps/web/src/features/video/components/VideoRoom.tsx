@@ -1072,6 +1072,11 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const isCamOff = !localParticipant.isCameraEnabled;
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
 
+  // 활성 화면공유 트랙 — 첫 번째 visible 1개만 PIP 위에 stack (다중 공유는 무시).
+  // useTracks가 race 구간에 isSubscribed=undefined 트랙을 반환할 수 있으므로 isVisibleScreenShareTrack로 필터.
+  const screenShareTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }]);
+  const activeShareRef = screenShareTracks.find((t) => isVisibleScreenShareTrack(t, Track.Source.ScreenShare));
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<PipPosition | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -1158,6 +1163,33 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
       }`}
       style={positioned}
     >
+      {/* 화면공유 영역 — 활성 시에만 비디오 위에 stack. 16:9, 본인 카메라와 동일 폭.
+          object-contain으로 종횡비 유지 (정사각 모니터 share 등의 letterbox 허용). 드래그 핸들로도 동작. */}
+      {activeShareRef && activeShareRef.publication && (
+        <div
+          role="button"
+          aria-label="화면공유 PiP 드래그 핸들"
+          className={`relative w-full bg-black ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          style={{ aspectRatio: '16 / 9', touchAction: 'none' }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          <VideoTrack
+            trackRef={{
+              participant: activeShareRef.participant,
+              publication: activeShareRef.publication,
+              source: activeShareRef.source,
+            }}
+            className="h-full w-full object-contain"
+          />
+          <div className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5">
+            <span className="text-[10px] text-white">화면공유</span>
+          </div>
+        </div>
+      )}
+
       {/* 비디오 영역 = 드래그 핸들. 컨트롤 버튼은 별도 영역이라 충돌 없음 */}
       <div
         role="button"
