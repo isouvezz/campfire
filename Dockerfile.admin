@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 FROM node:20-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 
@@ -10,7 +11,9 @@ COPY packages/shared/package.json ./packages/shared/
 COPY packages/ui/package.json ./packages/ui/
 COPY packages/eslint-config/package.json ./packages/eslint-config/
 COPY packages/tsconfig/package.json ./packages/tsconfig/
-RUN pnpm install --frozen-lockfile --prod=false
+# pnpm store cache mount — 의존성 변경 시에도 다운로드 재사용
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --prod=false
 
 # --- Builder ---
 FROM base AS builder
@@ -26,8 +29,9 @@ RUN cd /app && npx prisma generate
 # Build shared packages first
 RUN pnpm --filter=@campfire/shared build 2>/dev/null || true
 
-# Build admin
-RUN pnpm --filter=@campfire/admin build
+# Build admin — .next/cache mount로 swc/babel transform 캐시 persist
+RUN --mount=type=cache,target=/app/apps/admin/.next/cache \
+    pnpm --filter=@campfire/admin build
 
 # --- Runner ---
 FROM node:20-alpine AS runner

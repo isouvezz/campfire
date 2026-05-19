@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 # ===== Stage 1: Dependencies =====
 FROM node:20-alpine AS deps
 RUN corepack enable && corepack prepare pnpm@latest --activate
@@ -8,7 +9,9 @@ COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 COPY packages/tsconfig/package.json packages/tsconfig/
 
-RUN pnpm install --frozen-lockfile --prod=false
+# pnpm store cache mount — 의존성 변경 시에도 다운로드 재사용
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --prod=false
 
 # ===== Stage 2: Build =====
 FROM node:20-alpine AS builder

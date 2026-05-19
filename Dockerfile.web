@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 # ===== Stage 1: Dependencies =====
 FROM node:20-alpine AS deps
 RUN corepack enable && corepack prepare pnpm@latest --activate
@@ -10,7 +11,9 @@ COPY packages/ui/package.json packages/ui/
 COPY packages/tsconfig/package.json packages/tsconfig/
 COPY packages/eslint-config/package.json packages/eslint-config/
 
-RUN pnpm install --frozen-lockfile --prod=false
+# pnpm store cache mount — 의존성 변경 시에도 다운로드 재사용
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --prod=false
 
 # ===== Stage 2: Build =====
 FROM node:20-alpine AS builder
@@ -40,8 +43,10 @@ RUN pnpm prisma generate && \
 RUN pnpm --filter @campfire/shared build 2>/dev/null || true
 RUN pnpm --filter @campfire/ui build 2>/dev/null || true
 
-# Build Next.js
-RUN pnpm --filter @campfire/web build
+# Build Next.js — .next/cache mount로 swc/babel transform + image opt 캐시 persist
+# (변경 안 된 파일은 재컴파일 skip → 두 번째 빌드부터 큰 폭 단축)
+RUN --mount=type=cache,target=/app/apps/web/.next/cache \
+    pnpm --filter @campfire/web build
 
 # ===== Stage 3: Production =====
 FROM node:20-alpine AS runner
