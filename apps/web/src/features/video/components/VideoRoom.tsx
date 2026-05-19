@@ -1232,9 +1232,6 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
           <span className="text-[10px] text-white">강의 연결됨</span>
         </div>
-        <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5">
-          <span className="text-[10px] text-white">{participants.length}명</span>
-        </div>
       </div>
       <div className="flex items-center justify-between px-3 py-2">
         <div className="text-xs text-zinc-400">{participants.length}명</div>
