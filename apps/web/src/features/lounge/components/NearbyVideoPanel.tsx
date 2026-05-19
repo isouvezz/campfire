@@ -132,13 +132,16 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
           if (!dwellTimersRef.current.has(id)) {
             const timer = setTimeout(() => {
               if (visibleIdsRef.current.has(id)) {
-                try { pub.setSubscribed(true); } catch {}
-                setSubscribedIds((prev) => {
-                  if (prev.has(id)) return prev;
-                  const next = new Set(prev);
-                  next.add(id);
-                  return next;
-                });
+                // setSubscribed 실패 시 subscribedIds에 추가 X → 다음 cycle에서 retry 가능 (skeleton 유지)
+                try {
+                  pub.setSubscribed(true);
+                  setSubscribedIds((prev) => {
+                    if (prev.has(id)) return prev;
+                    const next = new Set(prev);
+                    next.add(id);
+                    return next;
+                  });
+                } catch {}
               }
               dwellTimersRef.current.delete(id);
             }, DWELL_MS);
