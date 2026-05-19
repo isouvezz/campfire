@@ -188,21 +188,22 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
         {view === 'nearby' ? (
           <>
-            {/* Self tile — always pinned at top of 근접 tab */}
-            <div className="text-[10px] uppercase tracking-wide text-zinc-500">나</div>
+            {/* Self tile — always pinned at top of 근접 tab.
+                shrink-0 — flex 부모(overflow-y-auto)에서 근접 사용자 다수일 때 본인 영역이 0까지 줄어들지 않도록. */}
+            <div className="shrink-0 text-[10px] uppercase tracking-wide text-zinc-500">나</div>
             {localParticipant && localCamPub ? (
-              <div className="aspect-video overflow-hidden rounded-lg bg-zinc-900">
+              <div className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900">
                 <ParticipantTile
                   trackRef={{ participant: localParticipant, publication: localCamPub, source: Track.Source.Camera }}
                 />
               </div>
             ) : (
-              <div className="flex aspect-video items-center justify-center rounded-lg bg-zinc-900 text-xs text-zinc-500">
+              <div className="flex aspect-video shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-xs text-zinc-500">
                 내 카메라 (꺼짐)
               </div>
             )}
 
-            <div className="text-[10px] uppercase tracking-wide text-zinc-500">
+            <div className="shrink-0 text-[10px] uppercase tracking-wide text-zinc-500">
               근접 사용자 ({sorted.length}/{cap})
             </div>
             {sorted.map(({ participant }) => {
@@ -220,7 +221,7 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
                     type="button"
                     key={participant.identity}
                     onClick={handleClick}
-                    className="aspect-video overflow-hidden rounded-lg bg-zinc-900 text-left w-full"
+                    className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 text-left w-full"
                   >
                     <ParticipantTile trackRef={{ participant, publication: pub, source: Track.Source.Camera }} />
                   </button>
@@ -232,7 +233,7 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
                   type="button"
                   key={participant.identity}
                   onClick={handleClick}
-                  className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-zinc-900 text-xs text-zinc-400"
+                  className="flex aspect-video w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg bg-zinc-900 text-xs text-zinc-400"
                 >
                   <AvatarWithStatus
                     userId={participant.identity}
@@ -246,7 +247,7 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
               );
             })}
             {sorted.length === 0 && (
-              <div className="text-xs text-zinc-500">청취 범위 안에 사용자가 없습니다</div>
+              <div className="shrink-0 text-xs text-zinc-500">청취 범위 안에 사용자가 없습니다</div>
             )}
           </>
         ) : (
