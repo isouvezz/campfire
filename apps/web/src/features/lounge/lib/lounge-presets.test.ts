@@ -36,9 +36,19 @@ describe('lounge-presets', () => {
     }
   });
 
-  it('캐릭터 프리셋 8종 (4 기본 + 4 hue 변형)', () => {
-    expect(CHARACTER_PRESETS.length).toBe(8);
+  it('캐릭터 프리셋 13종 (4 기본 + 4 hue 변형 + 5 신규 한국어)', () => {
+    expect(CHARACTER_PRESETS.length).toBe(13);
     expect(CHARACTER_PRESETS[0]?.id).toBe('doux');
+  });
+
+  it('신규 5종 한국어 라벨 + 경로', () => {
+    const ids = ['cat', 'knight', 'planner', 'coder', 'designer'];
+    for (const id of ids) {
+      const p = CHARACTER_PRESETS.find((c) => c.id === id);
+      expect(p).toBeDefined();
+      expect(p?.spritePath).toBe(`/lounge/characters/${id}.png`);
+      expect(p?.previewPath).toBe(`/lounge/characters/${id}_preview.png`);
+    }
   });
 
   it('캐릭터 프리셋 경로 설정', () => {
