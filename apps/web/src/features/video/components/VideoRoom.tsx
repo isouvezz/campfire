@@ -1108,6 +1108,18 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // 화면공유 트랙이 비동기 mount되면 PiP element height가 늘어남 → 이전 default position이 viewport 밖으로
+  // 넘어가는 케이스를 ResizeObserver로 보정. mount/unmount, OFF↔ON 등 모든 height 변화 자동 처리.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      setPosition((prev) => prev ? clampPipPosition(prev, el.offsetWidth, el.offsetHeight, getWindowViewport()) : prev);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     // 좌클릭/터치만 허용
     if (e.button !== 0 && e.pointerType === 'mouse') return;
