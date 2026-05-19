@@ -18,7 +18,8 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # mkdir은 POSIX atomic이라 race 안전. 비정상 종료 시 LOCKDIR 잔존 → 사용자가 수동 정리.
 LOCKDIR="/tmp/campfire-deploy.lock.d"
 if mkdir "$LOCKDIR" 2>/dev/null; then
-  trap 'rmdir "$LOCKDIR" 2>/dev/null' EXIT
+  # rm -rf: LOCKDIR 안에 pid 파일이 있어 rmdir은 항상 실패 → 정상 종료 후에도 stale lock 잔존.
+  trap 'rm -rf "$LOCKDIR" 2>/dev/null' EXIT
   echo "$$" > "$LOCKDIR/pid"
 else
   echo " ⚠ 다른 deploy.sh가 이미 진행 중입니다."
@@ -180,7 +181,7 @@ LOCAL_ENV="/tmp/campfire-deploy-env-$$"
 LOCAL_TAR="/tmp/campfire-images-$$.tar.gz"
 REMOTE_TAR="/tmp/campfire-images.tar.gz"
 # 임시 파일은 deploy 종료 시 자동 정리 (위 trap에 추가)
-trap 'rmdir "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" "$LOCAL_TAR" 2>/dev/null' EXIT
+trap 'rm -rf "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" "$LOCAL_TAR" 2>/dev/null' EXIT
 ssh "$SSH_USER@$SERVER_IP" "cat /opt/campfire/infra/docker/.env" > "$LOCAL_ENV"
 chmod 600 "$LOCAL_ENV"
 if ! grep -q '^APP_URL=' "$LOCAL_ENV" || ! grep -q '^LIVEKIT_URL=' "$LOCAL_ENV"; then
