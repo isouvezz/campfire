@@ -181,6 +181,7 @@ export function LoungePiP({
           chatBubbles={chatBubbles}
           megaphoneOn={megaphoneOn}
           remoteMegaphones={remoteMegaphones}
+          hideCoordOverlay
         />
         <div className="pointer-events-none absolute left-2 top-2 flex items-center rounded-full bg-black/60 px-2 py-0.5">
           <span className="text-[10px] text-white">라운지</span>

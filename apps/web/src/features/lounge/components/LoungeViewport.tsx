@@ -230,6 +230,8 @@ interface Props {
   mapCustom?: string | null;
   /** F2: ephemeral chat bubbles keyed by participant identity */
   chatBubbles?: Map<string, { text: string; expiresAt: number }>;
+  /** PIP 같은 mini 캔버스에서 좌표·"조감 모드" 오버레이를 숨김 */
+  hideCoordOverlay?: boolean;
 }
 
 const ZOOM_SCALE = 0.4;
@@ -249,6 +251,7 @@ export function LoungeViewport({
   mapPreset,
   mapCustom,
   chatBubbles,
+  hideCoordOverlay = false,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -290,6 +293,7 @@ export function LoungeViewport({
     mapPreset,
     mapCustom,
     chatBubbles: chatBubbles ?? new Map<string, { text: string; expiresAt: number }>(),
+    hideCoordOverlay,
   });
 
   renderState.current = {
@@ -309,6 +313,7 @@ export function LoungeViewport({
     mapPreset,
     mapCustom,
     chatBubbles: chatBubbles ?? new Map<string, { text: string; expiresAt: number }>(),
+    hideCoordOverlay,
   };
 
   // Eager-load map image
@@ -382,6 +387,7 @@ export function LoungeViewport({
         mapPreset: mp2,
         mapCustom: mc,
         chatBubbles: bubbles,
+        hideCoordOverlay: hideCoord,
       } = renderState.current;
 
       const speakingSet = new Set(speakingList.map((p) => p.identity));
@@ -495,14 +501,16 @@ export function LoungeViewport({
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-        // Coordinate overlay (screen coords) — bottom-right
-        ctx.font = '12px ui-monospace, monospace';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'bottom';
-        ctx.fillStyle = 'rgba(161,161,170,0.9)';
-        ctx.fillText(`(x: ${Math.round(mp.x)}, y: ${Math.round(mp.y)}) [조감 모드]`, vs.w - 12, vs.h - 12);
-        ctx.textAlign = 'start';
-        ctx.textBaseline = 'alphabetic';
+        // Coordinate overlay (screen coords) — bottom-right. PIP mini-canvas에선 숨김.
+        if (!hideCoord) {
+          ctx.font = '12px ui-monospace, monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = 'rgba(161,161,170,0.9)';
+          ctx.fillText(`(x: ${Math.round(mp.x)}, y: ${Math.round(mp.y)}) [조감 모드]`, vs.w - 12, vs.h - 12);
+          ctx.textAlign = 'start';
+          ctx.textBaseline = 'alphabetic';
+        }
       } else {
         // Normal mode: camera follow
         const camX = Math.max(0, Math.min(mapWidth - vs.w, mp.x - vs.w / 2));
@@ -602,13 +610,15 @@ export function LoungeViewport({
           );
         }
 
-        ctx.font = '12px ui-monospace, monospace';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'bottom';
-        ctx.fillStyle = 'rgba(161,161,170,0.9)';
-        ctx.fillText(`(x: ${Math.round(mp.x)}, y: ${Math.round(mp.y)})`, vs.w - 12, vs.h - 12);
-        ctx.textAlign = 'start';
-        ctx.textBaseline = 'alphabetic';
+        if (!hideCoord) {
+          ctx.font = '12px ui-monospace, monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = 'rgba(161,161,170,0.9)';
+          ctx.fillText(`(x: ${Math.round(mp.x)}, y: ${Math.round(mp.y)})`, vs.w - 12, vs.h - 12);
+          ctx.textAlign = 'start';
+          ctx.textBaseline = 'alphabetic';
+        }
       }
 
       rafRef.current = requestAnimationFrame(render);
