@@ -266,3 +266,24 @@ resource "oci_objectstorage_bucket" "uploads" {
     env     = "production"
   }
 }
+
+# Captures 자동 정리 — 6개월 경과 object 자동 DELETE.
+# spec: docs/superpowers/specs/2026-05-20-camera-captures.md
+# DB row는 apps/api/scheduler/capture-cleanup.ts가 매일 03:30 KST에 별도 정리.
+resource "oci_objectstorage_object_lifecycle_policy" "uploads_lifecycle" {
+  namespace = data.oci_objectstorage_namespace.ns.namespace
+  bucket    = oci_objectstorage_bucket.uploads.name
+
+  rules {
+    name        = "captures-6month-retention"
+    action      = "DELETE"
+    is_enabled  = true
+    target      = "objects"
+    time_amount = 180
+    time_unit   = "DAYS"
+
+    object_name_filter {
+      inclusion_prefixes = ["captures/"]
+    }
+  }
+}
