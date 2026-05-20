@@ -566,10 +566,7 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
   return (
     <div className="flex flex-1 overflow-hidden p-2 gap-2">
       {focusedArea}
-      <FocusedAside
-        focusedIdentity={focused.participant.identity}
-        focusedSource={focused.source}
-      />
+      <FocusedAside />
     </div>
   );
 }

@@ -5,40 +5,34 @@ import { Track } from 'livekit-client';
 import type { LocalParticipant, RemoteParticipant } from 'livekit-client';
 
 /**
- * focus 모드 우측 사이드 패널 — 좁고 길게 본인 + 발화자 + 화면공유자만 표시.
+ * focus 모드 우측 사이드 패널 — 좁고 길게 본인 + 발화자 + 화면공유자 카메라 표시.
  *
  * - 본인 카메라: **항상 상단**. 카메라 OFF면 skeleton (avatar+이름).
- * - 발화자(active speakers, 본인 제외) — focus 중복 제외.
- * - 화면공유 publisher의 카메라 — focus 중복 제외.
- * - 그 외 사용자는 표시 X (성능 + 집중).
+ * - 발화자(active speakers, 본인 제외): 사이드에 카메라.
+ * - 화면공유 publisher의 카메라(본인 제외): 사이드에 카메라.
+ * - 그 외 사용자는 표시 X.
+ *
+ * focus 중복 처리: focus는 "화면(공유 또는 카메라)"이고 사이드는 "카메라"라
+ * source가 달라도 같은 사람이 양쪽 다 보여야 함 (사용자 인지 도움). 제외 로직 X.
  */
-interface Props {
-  focusedIdentity: string | null;
-  focusedSource: Track.Source | null;
-}
-
-export function FocusedAside({ focusedIdentity, focusedSource }: Props) {
+export function FocusedAside() {
   const { localParticipant } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants({});
   const speakers = useSpeakingParticipants();
   const screenShareTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }]);
 
   const localId = localParticipant?.identity ?? null;
-  const focusedCameraId = focusedSource === Track.Source.Camera ? focusedIdentity : null;
-  const focusedScreenId = focusedSource === Track.Source.ScreenShare ? focusedIdentity : null;
 
-  // identity 모음 (Set으로 dedupe)
+  // identity 모음 (Set으로 dedupe). 본인 + speakers + share publishers, 본인 외 제외 정책 없음.
   const visibleIds = new Set<string>();
   if (localId) visibleIds.add(localId);
   for (const s of speakers) {
-    if (s.identity === localId) continue;          // 본인은 상단으로 이미 포함
-    if (s.identity === focusedCameraId) continue;  // focus 중복 제외
+    if (s.identity === localId) continue;
     visibleIds.add(s.identity);
   }
   for (const t of screenShareTracks) {
     const id = t.participant.identity;
     if (id === localId) continue;
-    if (id === focusedScreenId) continue;          // focus가 화면공유면 제외
     visibleIds.add(id);
   }
 
