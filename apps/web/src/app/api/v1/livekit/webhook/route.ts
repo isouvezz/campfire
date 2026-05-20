@@ -26,7 +26,7 @@ import { logAudit } from '@/lib/audit';
 import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
 import { isRecordingEnabled } from '@/lib/system-settings';
-import { startRoomRecordingIfNeeded } from '@/lib/recording-egress';
+import { scheduleRecordingRetry, startRoomRecordingIfNeeded } from '@/lib/recording-egress';
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
 import { parseRoomName } from './parse-room-name';
 
@@ -225,7 +225,7 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
     // ABORTED marker가 이미 있으면 status는 보존, 메타데이터만 채움
     const existing = await prisma.recording.findUnique({
       where: { egressId: info.egressId },
-      select: { status: true },
+      select: { id: true, status: true, retryCount: true },
     });
     const mapped = mapStatus(info.status);
     const finalStatus = existing?.status === RecordingStatus.ABORTED
@@ -235,7 +235,7 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
     const fileKey = fileResult?.filename ?? null;
     const fileSizeStr = fileResult?.size != null ? fileResult.size.toString() : null;
 
-    await prisma.recording.upsert({
+    const upserted = await prisma.recording.upsert({
       where: { egressId: info.egressId },
       create: {
         egressId: info.egressId,
@@ -257,7 +257,13 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
         status: finalStatus,
         errorReason: info.error || null,
       },
+      select: { id: true, retryCount: true },
     });
+
+    // Phase 2: FAILED 시 자동 retry. ABORTED(운영자 수동 정지)는 retry 안 함.
+    if (finalStatus === RecordingStatus.FAILED) {
+      scheduleRecordingRetry(roomName, classId, upserted.id, upserted.retryCount);
+    }
     return;
   }
 }

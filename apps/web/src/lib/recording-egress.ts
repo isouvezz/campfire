@@ -39,7 +39,18 @@ function buildFileOutputs(classId: string): EncodedFileOutput[] {
 // 동시 webhook 호출(여러 사용자 카메라 동시 publish) race 방지 — 같은 room에 대해 한 번만 시작.
 const inProgress = new Map<string, Promise<EgressInfo | null>>();
 
-export async function startRoomRecordingIfNeeded(roomName: string, classId: string): Promise<EgressInfo | null> {
+export interface StartOptions {
+  /** Phase 2 retry: 이전 시도 횟수 (새 row의 retryCount에 +1되어 저장됨) */
+  retryCount?: number;
+  /** Phase 2 retry: 직전 실패한 Recording.id (새 row의 parentRecordingId에 저장) */
+  parentRecordingId?: string;
+}
+
+export async function startRoomRecordingIfNeeded(
+  roomName: string,
+  classId: string,
+  options: StartOptions = {},
+): Promise<EgressInfo | null> {
   const existing = inProgress.get(roomName);
   if (existing) return existing;
 
@@ -84,11 +95,13 @@ export async function startRoomRecordingIfNeeded(roomName: string, classId: stri
           startedAt: new Date(),
           status: RecordingStatus.STARTING,
           triggeredBy: RecordingTrigger.AUTO,
+          retryCount: options.retryCount ?? 0,
+          parentRecordingId: options.parentRecordingId ?? null,
         },
         update: {},
       });
 
-      console.log('[recording-egress] started', { roomName, classId, egressId: info.egressId });
+      console.log('[recording-egress] started', { roomName, classId, egressId: info.egressId, retryCount: options.retryCount ?? 0 });
       return info;
     } catch (err) {
       console.error('[recording-egress] start failed', { roomName, classId, err });
@@ -100,4 +113,52 @@ export async function startRoomRecordingIfNeeded(roomName: string, classId: stri
 
   inProgress.set(roomName, promise);
   return promise;
+}
+
+/**
+ * Phase 2: 실패한 녹화에 대해 backoff 후 자동 재시도.
+ * - retryCount 0→1: 5초 후, 1→2: 30초 후, 2→3: 2분 후
+ * - 3 이상이면 retry 안 함 (Phase 3에서 운영자 알림)
+ * - 룸이 이미 닫혀 있으면(LiveKit listRooms 빈 결과) retry 안 함
+ * - setTimeout 사용 — 프로세스 재시작 시 timer 손실(허용 가능)
+ */
+const RETRY_BACKOFF_MS = [5_000, 30_000, 120_000];
+
+export function scheduleRecordingRetry(
+  roomName: string,
+  classId: string,
+  failedRecordingId: string,
+  currentRetryCount: number,
+): boolean {
+  if (currentRetryCount >= RETRY_BACKOFF_MS.length) {
+    console.warn('[recording-egress] retry exhausted', { roomName, classId, retryCount: currentRetryCount });
+    return false;
+  }
+  const delay = RETRY_BACKOFF_MS[currentRetryCount] ?? 0;
+  const nextCount = currentRetryCount + 1;
+  console.log('[recording-egress] schedule retry', { roomName, classId, delay, nextCount });
+
+  setTimeout(async () => {
+    try {
+      // 룸이 아직 살아있는지 LiveKit에 확인. 없으면 retry 의미 X (강의 끝남).
+      const apiKey = env.livekit.apiKey();
+      const apiSecret = env.livekit.apiSecret();
+      const livekitHost = env.livekit.host ?? 'http://livekit:7880';
+      const { RoomServiceClient } = await import('livekit-server-sdk');
+      const rs = new RoomServiceClient(livekitHost, apiKey, apiSecret);
+      const rooms = await rs.listRooms([roomName]);
+      if (rooms.length === 0) {
+        console.warn('[recording-egress] room closed before retry — abort', { roomName, classId });
+        return;
+      }
+      await startRoomRecordingIfNeeded(roomName, classId, {
+        retryCount: nextCount,
+        parentRecordingId: failedRecordingId,
+      });
+    } catch (err) {
+      console.error('[recording-egress] retry execution failed', { roomName, classId, err });
+    }
+  }, delay).unref?.();
+
+  return true;
 }
