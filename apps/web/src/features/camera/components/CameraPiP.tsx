@@ -190,7 +190,7 @@ export function CameraPiP() {
           style={minimized ? { touchAction: 'none' } : undefined}
         >
           {minimized && (
-            <div className="aspect-video w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
+            <div className="h-6 w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
               {!isCamOff && localStream ? (
                 <video ref={thumbVideoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
               ) : (
