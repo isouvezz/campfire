@@ -103,6 +103,8 @@ export function CameraPiP() {
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (!pos) return;
+    // 버튼(또는 그 자식 icon)을 누른 경우엔 드래그 시작 X — 버튼 click 살림
+    if ((e.target as HTMLElement).closest('button')) return;
     dragRef.current = { startX: e.clientX, startY: e.clientY, originX: pos.x, originY: pos.y, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
@@ -179,16 +181,16 @@ export function CameraPiP() {
         )}
       </div>
 
-      {/* 하단 컨트롤바 — minimized면 좌측 (thumbnail + 텍스트)만 드래그 핸들, 우측 버튼은 그대로 클릭 가능 */}
-      <div className="flex items-center justify-between px-3 py-2">
-        <div
-          className={`flex items-center gap-2 ${minimized ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
-          onPointerDown={minimized ? onPointerDown : undefined}
-          onPointerMove={minimized ? onPointerMove : undefined}
-          onPointerUp={minimized ? onPointerUp : undefined}
-          onPointerCancel={minimized ? onPointerUp : undefined}
-          style={minimized ? { touchAction: 'none' } : undefined}
-        >
+      {/* 하단 컨트롤바 — minimized면 controlbar 전체가 드래그 핸들. 버튼은 onPointerDown에서 closest('button') check로 click 살림. */}
+      <div
+        className={`flex items-center justify-between px-3 py-2 ${minimized ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+        onPointerDown={minimized ? onPointerDown : undefined}
+        onPointerMove={minimized ? onPointerMove : undefined}
+        onPointerUp={minimized ? onPointerUp : undefined}
+        onPointerCancel={minimized ? onPointerUp : undefined}
+        style={minimized ? { touchAction: 'none' } : undefined}
+      >
+        <div className="flex items-center gap-2">
           {minimized && (
             <div className="h-6 w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
               {!isCamOff && localStream ? (
