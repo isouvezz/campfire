@@ -993,12 +993,25 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   // 화면 공유 트랙은 publish된 경우만 표시 — 본인(LocalTrackPublication)도 포함
   const filteredTracks = tracks.filter((t) => t.source !== Track.Source.ScreenShare || isVisibleScreenShare(t));
 
+  // 정렬: 화면 공유 → 본인 카메라 → 나머지 카메라 이름순(한글/영문 혼합 'ko' locale)
+  const screenShareSorted = filteredTracks.filter((t) => t.source === Track.Source.ScreenShare);
+  const cameraSorted = filteredTracks
+    .filter((t) => t.source === Track.Source.Camera)
+    .sort((a, b) => {
+      if (a.participant.isLocal) return -1;
+      if (b.participant.isLocal) return 1;
+      const an = a.participant.name ?? a.participant.identity;
+      const bn = b.participant.name ?? b.participant.identity;
+      return an.localeCompare(bn, 'ko');
+    });
+  const orderedTracks = [...screenShareSorted, ...cameraSorted];
+
   const { totalPages, safePage: safeCurrentPage, start: pageStart, end: pageEnd } = getGridPageMetrics(
-    filteredTracks.length,
+    orderedTracks.length,
     ITEMS_PER_PAGE,
     currentPage,
   );
-  const paginatedTracks = filteredTracks.slice(pageStart, pageEnd);
+  const paginatedTracks = orderedTracks.slice(pageStart, pageEnd);
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -1052,7 +1065,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
             다음 →
           </button>
           <span className="ml-2 text-[11px] text-zinc-500">
-            {filteredTracks.length}명 중 {safeCurrentPage * ITEMS_PER_PAGE + 1}-{Math.min((safeCurrentPage + 1) * ITEMS_PER_PAGE, filteredTracks.length)}
+            {orderedTracks.length}명 중 {safeCurrentPage * ITEMS_PER_PAGE + 1}-{Math.min((safeCurrentPage + 1) * ITEMS_PER_PAGE, orderedTracks.length)}
           </span>
         </div>
       )}

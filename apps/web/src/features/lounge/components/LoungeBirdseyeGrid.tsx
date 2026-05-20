@@ -49,12 +49,21 @@ export function LoungeBirdseyeGrid() {
     return () => { cancelled = true; };
   }, [remoteParticipants]);
 
-  const { totalPages, safePage, start, end } = getGridPageMetrics(
-    tracks.length, ITEMS_PER_PAGE, currentPage,
-  );
-  const paginated = tracks.slice(start, end);
+  // 정렬: 본인 첫 번째 + 나머지 이름순(한글/영문 혼합 'ko' locale)
+  const orderedTracks = [...tracks].sort((a, b) => {
+    if (a.participant.isLocal) return -1;
+    if (b.participant.isLocal) return 1;
+    const an = a.participant.name ?? a.participant.identity;
+    const bn = b.participant.name ?? b.participant.identity;
+    return an.localeCompare(bn, 'ko');
+  });
 
-  if (tracks.length === 0) {
+  const { totalPages, safePage, start, end } = getGridPageMetrics(
+    orderedTracks.length, ITEMS_PER_PAGE, currentPage,
+  );
+  const paginated = orderedTracks.slice(start, end);
+
+  if (orderedTracks.length === 0) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-zinc-500">
         활동 중인 참가자 없음
@@ -107,7 +116,7 @@ export function LoungeBirdseyeGrid() {
             다음 →
           </button>
           <span className="ml-2 text-[11px] text-zinc-500">
-            {tracks.length}명 중 {safePage * ITEMS_PER_PAGE + 1}-{Math.min((safePage + 1) * ITEMS_PER_PAGE, tracks.length)}
+            {orderedTracks.length}명 중 {safePage * ITEMS_PER_PAGE + 1}-{Math.min((safePage + 1) * ITEMS_PER_PAGE, orderedTracks.length)}
           </span>
         </div>
       )}
