@@ -179,18 +179,18 @@ export function CameraPiP() {
         )}
       </div>
 
-      {/* 하단 컨트롤바 — minimized면 좌측에 40×24 thumbnail + "내 카메라" 표시 + 드래그 핸들 역할도 겸함 */}
-      <div
-        className={`flex items-center justify-between px-3 py-2 ${minimized ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
-        onPointerDown={minimized ? onPointerDown : undefined}
-        onPointerMove={minimized ? onPointerMove : undefined}
-        onPointerUp={minimized ? onPointerUp : undefined}
-        onPointerCancel={minimized ? onPointerUp : undefined}
-        style={minimized ? { touchAction: 'none' } : undefined}
-      >
-        <div className="flex items-center gap-2">
+      {/* 하단 컨트롤바 — minimized면 좌측 (thumbnail + 텍스트)만 드래그 핸들, 우측 버튼은 그대로 클릭 가능 */}
+      <div className="flex items-center justify-between px-3 py-2">
+        <div
+          className={`flex items-center gap-2 ${minimized ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+          onPointerDown={minimized ? onPointerDown : undefined}
+          onPointerMove={minimized ? onPointerMove : undefined}
+          onPointerUp={minimized ? onPointerUp : undefined}
+          onPointerCancel={minimized ? onPointerUp : undefined}
+          style={minimized ? { touchAction: 'none' } : undefined}
+        >
           {minimized && (
-            <div className="h-6 w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
+            <div className="aspect-video w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
               {!isCamOff && localStream ? (
                 <video ref={thumbVideoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
               ) : (
