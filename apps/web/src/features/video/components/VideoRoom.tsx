@@ -579,7 +579,7 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
     return (
       <div
         key={`${track.participant.identity}-${track.source}-${i}`}
-        className="aspect-video shrink-0 [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+        className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
       >
         <ParticipantTileWithBadge
           trackRef={track}
@@ -600,7 +600,7 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
               {sideTracks.map((t, i) => (
                 <div
                   key={`${t.participant.identity}-${t.source}-${i}`}
-                  className="aspect-video h-full shrink-0 [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+                  className="aspect-video h-full shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
                 >
                   <ParticipantTileWithBadge
                     trackRef={t}
