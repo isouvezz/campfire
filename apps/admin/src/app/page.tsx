@@ -188,14 +188,14 @@ export default function AdminDashboard() {
           </div>
         ) : stats ? (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <StatCard label="전체 유저" value={stats.userCount} icon={Users} color="text-blue-400" />
-            <StatCard label="강사" value={stats.instructorCount} icon={Users} color="text-yellow-400" />
-            <StatCard label="수강생" value={stats.studentCount} icon={Users} color="text-green-400" />
-            <StatCard label="활성 클래스" value={stats.classCount} icon={BookOpen} color="text-purple-400" />
+            <StatCard label="전체 유저 (봇 제외)" value={stats.userCount} icon={Users} color="text-blue-400" />
+            <StatCard label="강사 (enrollment)" value={stats.instructorCount} icon={Users} color="text-yellow-400" />
+            <StatCard label="수강생 (enrollment)" value={stats.studentCount} icon={Users} color="text-green-400" />
+            <StatCard label="전체 클래스" value={stats.classCount} icon={BookOpen} color="text-purple-400" />
             <StatCard label="전체 메시지" value={stats.messageCount} icon={Activity} color="text-zinc-400" />
-            <StatCard label="오늘 메시지" value={stats.todayMessages} icon={Activity} color="text-orange-400" />
+            <StatCard label="오늘 메시지 (KST)" value={stats.todayMessages} icon={Activity} color="text-orange-400" />
             <StatCard label="채널 수" value={stats.channelCount} icon={LayoutDashboard} color="text-cyan-400" />
-            <StatCard label="접속 중" value={stats.activeConnections} icon={Activity} color="text-emerald-400" />
+            <StatCard label="WebSocket 연결" value={stats.activeConnections} icon={Activity} color="text-emerald-400" />
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-zinc-500">

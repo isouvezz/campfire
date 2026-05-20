@@ -9,8 +9,11 @@ export const GET = withErrorHandler(async () => {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // KST 자정 기준 — 컨테이너는 UTC라 단순 setHours(0,...)은 UTC 자정이 됨.
+  // KST 00:00은 UTC 15:00 (-9h). 즉 KST today를 구하려면 +9h 후 자정으로 truncate, 다시 -9h.
+  const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  nowKst.setUTCHours(0, 0, 0, 0);
+  const today = new Date(nowKst.getTime() - 9 * 60 * 60 * 1000);
 
   const [
     userCount,

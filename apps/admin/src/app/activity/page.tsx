@@ -149,14 +149,14 @@ export default function ActivityMonitoringPage() {
 
           <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <BigNumberCard
-              label="전체 동접 사용자"
+              label="활성 사용자 (heartbeat 90초)"
               value={data?.totalActiveUsers ?? null}
               loading={isLoading}
               icon={<Users size={18} />}
               accent="text-orange-400"
             />
             <BigNumberCard
-              label="활성 클래스"
+              label="전체 클래스"
               value={data ? data.classes.length : null}
               loading={isLoading}
               icon={<Layers size={18} />}
