@@ -29,6 +29,7 @@ import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
 import { ParticipantsPanel } from './ParticipantsPanel';
+import { FocusedAside } from './FocusedAside';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import {
   applyNoiseSuppression,
@@ -563,8 +564,12 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
   );
 
   return (
-    <div className="flex flex-1 overflow-hidden p-2">
+    <div className="flex flex-1 overflow-hidden p-2 gap-2">
       {focusedArea}
+      <FocusedAside
+        focusedIdentity={focused.participant.identity}
+        focusedSource={focused.source}
+      />
     </div>
   );
 }
