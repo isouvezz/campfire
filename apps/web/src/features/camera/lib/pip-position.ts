@@ -7,6 +7,25 @@ import type { PipPosition } from '@/lib/media-settings';
  * 두 PiP를 사용자가 독립 드래그할 수 있어야 하므로 분리.
  */
 const KEY = 'campfire:camera-pip-position:v1';
+const MINIMIZED_KEY = 'campfire:camera-pip-minimized:v1';
+
+export function getCameraPipMinimized(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(MINIMIZED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setCameraPipMinimized(value: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(MINIMIZED_KEY, value ? '1' : '0');
+  } catch {
+    /* noop */
+  }
+}
 
 export function getCameraPipPosition(): PipPosition | null {
   if (typeof window === 'undefined') return null;

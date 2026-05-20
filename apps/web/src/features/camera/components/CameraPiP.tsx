@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Camera, CameraOff } from 'lucide-react';
+import { Camera, CameraOff, Maximize2, Minimize2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useCameraStore } from '../store';
-import { getCameraPipPosition, saveCameraPipPosition } from '../lib/pip-position';
+import { getCameraPipMinimized, getCameraPipPosition, saveCameraPipPosition, setCameraPipMinimized } from '../lib/pip-position';
 import { clampPipPosition, getPipDefaultPosition } from '@/features/video/components/_lib';
 
 // 강의 PiPView (VideoRoom.tsx)와 동일 — width만 고정, height는 비디오 영역 + 컨트롤바 stack에 따라 자동.
@@ -36,10 +36,25 @@ export function CameraPiP() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const thumbVideoRef = useRef<HTMLVideoElement | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [width, setWidth] = useState(getWidth);
   const [isDragging, setIsDragging] = useState(false);
+  const [minimized, setMinimized] = useState(false); // mount 후 localStorage에서 load
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
+
+  // mount 시 minimized preference 로드
+  useEffect(() => {
+    setMinimized(getCameraPipMinimized());
+  }, []);
+
+  function toggleMinimized() {
+    setMinimized((prev) => {
+      const next = !prev;
+      setCameraPipMinimized(next);
+      return next;
+    });
+  }
 
   // viewport break point 반응형 — 컨테이너 width 갱신
   useEffect(() => {
@@ -65,10 +80,11 @@ export function CameraPiP() {
   }, []);
 
   useEffect(() => {
-    if (videoRef.current && localStream) {
-      videoRef.current.srcObject = localStream;
+    if (localStream) {
+      if (videoRef.current) videoRef.current.srcObject = localStream;
+      if (thumbVideoRef.current) thumbVideoRef.current.srcObject = localStream;
     }
-  }, [localStream]);
+  }, [localStream, minimized]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -138,7 +154,7 @@ export function CameraPiP() {
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >
-      {/* 비디오 영역 = 드래그 핸들 (강의 PIP와 동일 h-28 sm:h-48) */}
+      {/* 비디오 영역 = 드래그 핸들 (강의 PIP와 동일 h-28 sm:h-48). minimized 시 hidden. */}
       <div
         role="button"
         aria-label="카메라 PiP 드래그 핸들"
@@ -147,7 +163,7 @@ export function CameraPiP() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         style={{ touchAction: 'none' }}
-        className={`relative h-28 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`relative h-28 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${minimized ? 'hidden' : ''}`}
       >
         {!isCamOff && localStream ? (
           <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
@@ -163,10 +179,38 @@ export function CameraPiP() {
         )}
       </div>
 
-      {/* 하단 컨트롤바 — 강의 PIP 패턴 px-3 py-2, justify-between으로 시각 균형 (좌 라벨 + 우 버튼) */}
-      <div className="flex items-center justify-between px-3 py-2">
-        <div className="text-xs text-zinc-400">내 카메라</div>
+      {/* 하단 컨트롤바 — minimized면 좌측에 40×24 thumbnail + "내 카메라" 표시 + 드래그 핸들 역할도 겸함 */}
+      <div
+        className={`flex items-center justify-between px-3 py-2 ${minimized ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+        onPointerDown={minimized ? onPointerDown : undefined}
+        onPointerMove={minimized ? onPointerMove : undefined}
+        onPointerUp={minimized ? onPointerUp : undefined}
+        onPointerCancel={minimized ? onPointerUp : undefined}
+        style={minimized ? { touchAction: 'none' } : undefined}
+      >
+        <div className="flex items-center gap-2">
+          {minimized && (
+            <div className="h-6 w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
+              {!isCamOff && localStream ? (
+                <video ref={thumbVideoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center">
+                  <CameraOff size={10} className="text-zinc-500" />
+                </div>
+              )}
+            </div>
+          )}
+          <div className="text-xs text-zinc-400">내 카메라</div>
+        </div>
         <div className="flex gap-1">
+          <button
+            onClick={toggleMinimized}
+            className="rounded p-1.5 bg-zinc-700 text-zinc-300 hover:bg-zinc-600"
+            title={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
+            aria-label={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
+          >
+            {minimized ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
+          </button>
           <button
             onClick={() => setUserEnabled(!userEnabled)}
             className={`rounded p-1.5 ${
