@@ -21,10 +21,12 @@
  * userId는 LiveKit identity = session.user.id (token 라우트에서 그렇게 설정).
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { WebhookReceiver, type WebhookEvent } from 'livekit-server-sdk';
+import { TrackSource, WebhookReceiver, type WebhookEvent } from 'livekit-server-sdk';
 import { logAudit } from '@/lib/audit';
 import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
+import { isRecordingEnabled } from '@/lib/system-settings';
+import { startRoomRecordingIfNeeded } from '@/lib/recording-egress';
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
 import { parseRoomName } from './parse-room-name';
 
@@ -130,7 +132,38 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // 자동 녹화 lazy start — 첫 카메라 publish 시점에 egress 시작.
+  // createRoom 시 자동 시작이 "Start signal not received" 빈번해서 변경.
+  if (event.event === 'track_published') {
+    try {
+      await maybeStartRecording(event);
+    } catch (err) {
+      console.error('[livekit-webhook] recording lazy start failed', err);
+    }
+  }
+
   return NextResponse.json({ data: { ok: true } });
+}
+
+/**
+ * track_published 이벤트에서 카메라 publish 감지 시 RoomComposite egress 시작.
+ * - class-{classId} 룸만 대상 (lounge·dm·voice 제외)
+ * - source가 Camera인 경우만
+ * - recording.enabled 시스템 설정 확인
+ * - in-progress lock + DB 중복 체크는 startRoomRecordingIfNeeded 내부에서 처리
+ */
+async function maybeStartRecording(event: WebhookEvent): Promise<void> {
+  const roomName = event.room?.name ?? '';
+  if (isLoungeRoom(roomName)) return;
+  const classMatch = roomName.match(/^class-(.+)$/);
+  if (!classMatch?.[1]) return;
+  const classId = classMatch[1];
+
+  if (event.track?.source !== TrackSource.CAMERA) return;
+
+  if (!(await isRecordingEnabled())) return;
+
+  await startRoomRecordingIfNeeded(roomName, classId);
 }
 
 // 라운지 룸은 자동 녹화 대상이 아님 (class-{classId}-lounge 형식).

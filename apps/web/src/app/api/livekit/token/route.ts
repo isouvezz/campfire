@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AccessToken, TrackSource, RoomServiceClient, EncodedFileOutput, EncodedFileType, S3Upload, RoomCompositeEgressRequest, RoomEgress } from 'livekit-server-sdk';
+import { AccessToken, TrackSource, RoomServiceClient } from 'livekit-server-sdk';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
@@ -94,54 +94,20 @@ async function ensureRecordingRoom(
   apiKey: string,
   apiSecret: string,
   roomName: string,
-  classId: string,
+  // classId parameter는 보존 — 추후 room option 확장 시 사용
+  _classId: string,
 ): Promise<void> {
+  // 변경: 이전엔 createRoom 시 RoomCompositeEgressRequest를 옵션으로 등록해 LiveKit이
+  // room 생성 시점에 자동으로 egress 시작. 그러나 publisher 없는 상태에서 시작되면
+  // "Start signal not received"로 실패 빈번 → webhook의 track_published(Camera)에서
+  // 수동 시작으로 변경 (apps/web/src/lib/recording-egress.ts).
+  // createRoom 자체는 멱등성 보장 + 명시적 room 보장 위해 유지.
   const rs = new RoomServiceClient(livekitHost, apiKey, apiSecret);
-
-  // 항상 createRoom 시도. AlreadyExists는 무시.
-  // - listRooms로 미리 skip하던 이전 로직은 LiveKit auto-create가 클라이언트 connect 직전에
-  //   만들어 둔 룸을 보고 skip → 정작 우리가 원하는 egress 옵션이 등록 안 됨 회귀 발생.
-  // - createRoom의 멱등성: LiveKit는 같은 이름 룸이 이미 있으면 AlreadyExists. 옵션은 첫 호출에만
-  //   적용되므로, opts 없이 자동 생성된 룸은 한 번 empty_timeout으로 정리된 후 다음 token에서
-  //   본 호출이 진짜 옵션과 함께 룸을 만든다. empty_timeout 30초라 회복 빠름.
-  const fileOutputs: EncodedFileOutput[] = [];
-  if (env.oci.namespace && env.oci.accessKey && env.oci.secretKey) {
-    const s3 = new S3Upload({
-      accessKey: env.oci.accessKey,
-      secret: env.oci.secretKey,
-      region: env.oci.region,
-      endpoint: `https://${env.oci.namespace}.compat.objectstorage.${env.oci.region}.oraclecloud.com`,
-      bucket: env.oci.bucket,
-      forcePathStyle: true,
-    });
-    fileOutputs.push(new EncodedFileOutput({
-      fileType: EncodedFileType.MP4,
-      filepath: `recordings/${classId}/{room_name}-{time}.mp4`,
-      output: { case: 's3', value: s3 },
-    }));
-  }
-
-  const createOpts: { name: string; egress?: RoomEgress } = { name: roomName };
-  if (fileOutputs.length > 0) {
-    createOpts.egress = new RoomEgress({
-      room: new RoomCompositeEgressRequest({
-        roomName, // proto required
-        layout: 'grid',
-        fileOutputs,
-      }),
-    });
-  }
-
-  console.log('[livekit/token] createRoom call', { roomName, hasEgress: fileOutputs.length > 0 });
   try {
-    await rs.createRoom(createOpts);
-    console.log('[livekit/token] createRoom OK', { roomName, hasEgress: fileOutputs.length > 0 });
+    await rs.createRoom({ name: roomName });
   } catch (err) {
     const msg = String(err instanceof Error ? err.message : err);
-    if (msg.includes('AlreadyExists') || msg.includes('already exists')) {
-      console.log('[livekit/token] createRoom AlreadyExists — skip', { roomName });
-      return;
-    }
+    if (msg.includes('AlreadyExists') || msg.includes('already exists')) return;
     throw err;
   }
 }
