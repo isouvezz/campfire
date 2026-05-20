@@ -51,7 +51,7 @@ const DEFAULT_SETTINGS: MediaSettings = {
   customBackgrounds: [],
   noiseSuppression: true,
   autoGainControl: false,
-  videoLayout: 'grid',
+  videoLayout: 'focus',
 };
 
 export function getMediaSettings(): MediaSettings {
