@@ -509,16 +509,6 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
   );
   const speakers = useSpeakingParticipants();
   const [lastSpeakerId, setLastSpeakerId] = useState<string | null>(null);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobile(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
 
   // 가장 최근 활성 화자 추적 — 잠시 멈춰도 layout이 바로 흔들리지 않도록 lastSpeakerId 유지
   useEffect(() => {
@@ -540,12 +530,9 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
     cameraTracks.find((t) => t.participant.identity === lastSpeakerId) ??
     cameraTracks[0];
 
-  // 사이드 카드: focus 제외 + 화면공유는 그 자체로도 카드(더블클릭으로 swap 가능)로 노출.
-  const sideTracks = [...cameraTracks, ...screenTracks].filter((t) => {
-    if (!focused) return true;
-    if (t.participant.identity === focused.participant.identity && t.source === focused.source) return false;
-    return true;
-  });
+  // focus 모드는 active speaker 1명에 집중 — 사이드 패널 제거 (성능 + 교육 집중).
+  // 다른 참가자 카메라 보려면 grid 또는 birdseye(조감) 토글 사용.
+  // LiveKit adaptiveStream이 unmount된 ParticipantTile의 video를 자동 unsubscribe.
 
   if (!focused) {
     return <div className="flex flex-1 items-center justify-center text-zinc-500">참가자를 기다리는 중…</div>;
@@ -575,57 +562,9 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
     </div>
   );
 
-  function renderSideTile(track: TrackReferenceOrPlaceholder, i: number) {
-    return (
-      <div
-        key={`${track.participant.identity}-${track.source}-${i}`}
-        className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
-      >
-        <ParticipantTileWithBadge
-          trackRef={track}
-          isPinned={isPinnedTrack(pinned, track)}
-          onTogglePin={() => onTogglePin(track.participant.identity, track.source)}
-        />
-      </div>
-    );
-  }
-
-  if (isMobile) {
-    return (
-      <div className="flex flex-1 flex-col overflow-hidden p-2 gap-2">
-        {focusedArea}
-        {sideTracks.length > 0 && (
-          <div className="h-28 shrink-0 overflow-x-auto overflow-y-hidden">
-            <div className="flex h-full gap-2">
-              {sideTracks.map((t, i) => (
-                <div
-                  key={`${t.participant.identity}-${t.source}-${i}`}
-                  className="aspect-video h-full shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover"
-                >
-                  <ParticipantTileWithBadge
-                    trackRef={t}
-                    isPinned={isPinnedTrack(pinned, t)}
-                    onTogglePin={() => onTogglePin(t.participant.identity, t.source)}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className="flex flex-1 overflow-hidden p-2 gap-2">
+    <div className="flex flex-1 overflow-hidden p-2">
       {focusedArea}
-      {sideTracks.length > 0 && (
-        <div className="w-[180px] shrink-0 overflow-y-auto overflow-x-hidden">
-          <div className="flex flex-col gap-2">
-            {sideTracks.map((t, i) => renderSideTile(t, i))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
