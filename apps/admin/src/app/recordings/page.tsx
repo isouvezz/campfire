@@ -51,6 +51,7 @@ export default function RecordingsPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [detailTarget, setDetailTarget] = useState<Recording | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
@@ -226,6 +227,16 @@ export default function RecordingsPage() {
             <div className="min-w-0">
               <div className="font-medium text-white truncate">{r.className}</div>
               <span className="text-xs text-zinc-500">{formatStartedAt(r.startedAt)}</span>
+              {(r.status === 'FAILED' || r.status === 'ABORTED') && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setDetailTarget(r); }}
+                  className="mt-0.5 block truncate text-left text-[11px] text-amber-400 hover:text-amber-300 hover:underline"
+                  title="클릭하여 상세 보기"
+                >
+                  ⚠ {r.errorReason || '사유 미확인'}
+                </button>
+              )}
             </div>
           </button>
         );
@@ -270,9 +281,6 @@ export default function RecordingsPage() {
               <button onClick={() => handleDownload(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="다운로드">
                 <Download size={14} />
               </button>
-            )}
-            {r.errorReason && (
-              <span className="text-[11px] text-amber-400" title={r.errorReason}>⚠</span>
             )}
             {!inFlight && (
               <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
@@ -432,7 +440,49 @@ export default function RecordingsPage() {
             </div>
           </>
         )}
+
+        {/* Failure detail modal — errorReason 클릭 시 표시 */}
+        {detailTarget && (
+          <>
+            <div className="fixed inset-0 z-50 bg-black/70 animate-fade-in" onClick={() => setDetailTarget(null)} />
+            <div className="fixed left-1/2 top-1/2 z-50 w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-zinc-900 border border-zinc-700 p-6 shadow-2xl animate-fade-in" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-4 flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">녹화 실패 상세</h2>
+                  <p className="mt-0.5 text-xs text-zinc-500">{detailTarget.className}</p>
+                </div>
+                <button
+                  onClick={() => setDetailTarget(null)}
+                  className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+                  aria-label="닫기"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <dl className="space-y-2.5 text-sm">
+                <Detail label="상태" value={<span className={`rounded px-2 py-0.5 text-[11px] font-medium ${STATUS_LABEL[detailTarget.status].className}`}>{STATUS_LABEL[detailTarget.status].text}{getStatusSuffix(detailTarget.status, detailTarget.triggeredBy)}</span>} />
+                <Detail label="사유" value={<span className="text-amber-300">{detailTarget.errorReason || '사유 미확인 (LiveKit egress 미전달)'}</span>} mono />
+                <Detail label="시작" value={formatStartedAt(detailTarget.startedAt)} />
+                <Detail label="종료" value={detailTarget.endedAt ? formatStartedAt(detailTarget.endedAt) : '—'} />
+                <Detail label="재생시간" value={formatDurationMs(detailTarget.durationMs)} />
+                <Detail label="Recording ID" value={detailTarget.id} mono />
+                <Detail label="Egress ID" value={detailTarget.egressId} mono />
+                <Detail label="Room" value={detailTarget.roomName} mono />
+                {detailTarget.fileKey && <Detail label="파일 키" value={detailTarget.fileKey} mono />}
+              </dl>
+            </div>
+          </>
+        )}
       </main>
+    </div>
+  );
+}
+
+function Detail({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
+  return (
+    <div className="flex items-start gap-3">
+      <dt className="w-24 shrink-0 text-xs uppercase tracking-wide text-zinc-500">{label}</dt>
+      <dd className={`min-w-0 flex-1 break-all text-zinc-200 ${mono ? 'font-mono text-xs' : ''}`}>{value}</dd>
     </div>
   );
 }
