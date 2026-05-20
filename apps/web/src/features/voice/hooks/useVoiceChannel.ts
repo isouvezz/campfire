@@ -159,6 +159,16 @@ export function useVoiceChannel(socket?: Socket | null) {
     return () => { socket.off('voice:participant:changed', handleParticipantChanged); };
   }, [socket, fetchParticipants]);
 
+  // 본인이 voice 채널에 입장한 상태에서 LiveKit SDK가 다른 참가자의 disconnect를
+  // 감지하면 즉시 사이드바 refetch. socket 이벤트 누락 또는 webhook race fallback.
+  useEffect(() => {
+    function handlePresenceChanged() {
+      fetchParticipants();
+    }
+    window.addEventListener('voice-room-presence-changed', handlePresenceChanged);
+    return () => window.removeEventListener('voice-room-presence-changed', handlePresenceChanged);
+  }, [fetchParticipants]);
+
   const startPolling = useCallback((channelIds: string[]) => {
     voiceChannelIdsRef.current = channelIds;
     setPollingIds(channelIds);

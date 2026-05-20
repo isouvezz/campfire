@@ -74,6 +74,21 @@ function ParticipantStateMonitor() {
   return null;
 }
 
+/**
+ * LiveKit 참가자의 입장/퇴장만 감지 (mute/speaking 변화는 무시) → 사이드바 즉시 refetch.
+ * webhook과 socket 이벤트 사이의 race 또는 누락 케이스에서 ground truth 보강.
+ */
+function ParticipantPresenceMonitor() {
+  const participants = useParticipants();
+  const presenceKey = participants.map((p) => p.identity).sort().join(',');
+
+  useEffect(() => {
+    window.dispatchEvent(new Event('voice-room-presence-changed'));
+  }, [presenceKey]);
+
+  return null;
+}
+
 /** 장비 선택 드롭다운 */
 function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; participant: ReturnType<typeof useLocalParticipant>['localParticipant'] }) {
   const [open, setOpen] = useState(false);
@@ -262,6 +277,7 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       <VoiceParticipants />
       <CustomControlBar />
       <RoomAudioRenderer />
+      <ParticipantPresenceMonitor />
       <ParticipantStateMonitor />
     </LiveKitRoom>
   );
