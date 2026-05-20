@@ -1,5 +1,5 @@
-import cron from 'node-cron';
 import { prisma } from '../lib/prisma.js';
+import { registerCron } from '../lib/cron-registry.js';
 import {
   loungeRoomActiveGauge,
   loungeRoomParticipantsGauge,
@@ -21,54 +21,53 @@ import {
  * Counter 메트릭(loungeMessagesCounter, loungePowerToolUsedCounter, loungeTokenIssuedCounter)은
  * 현재 정의만 존재 — web API route → POST /internal/lounge-event wiring 후속 작업에서 완성.
  */
-export function initLoungeMetricsPoller(): void {
-  cron.schedule('*/1 * * * *', () => { void poll(); }, {
+export async function initLoungeMetricsPoller(): Promise<void> {
+  await registerCron({
+    name: 'lounge-metrics-poll',
+    expression: '*/1 * * * *',
+    description: '라운지 Prometheus 메트릭 polling (1분 주기)',
     timezone: 'UTC',
+    fn: poll,
   });
   // eslint-disable-next-line no-console
-  console.log('[lounge-metrics] poller scheduled every 1 minute');
+  console.log('[lounge-metrics] registered every 1 minute');
 }
 
-export async function poll(): Promise<void> {
-  try {
-    const now = new Date();
-    const oneMinAgo = new Date(now.getTime() - 60 * 1000);
-    const fiveMinAgo = new Date(now.getTime() - 5 * 60 * 1000);
+export async function poll(): Promise<{ activeRoomCount: number; messagesLastMinute: number }> {
+  const now = new Date();
+  const oneMinAgo = new Date(now.getTime() - 60 * 1000);
+  const fiveMinAgo = new Date(now.getTime() - 5 * 60 * 1000);
 
-    // 1. 지난 1분간 전체 라운지 메시지 수
-    const messagesLastMinute = await prisma.loungeMessage.count({
-      where: { createdAt: { gt: oneMinAgo } },
-    });
-    loungeMessagesPerMinuteGauge.set(messagesLastMinute);
+  // 1. 지난 1분간 전체 라운지 메시지 수
+  const messagesLastMinute = await prisma.loungeMessage.count({
+    where: { createdAt: { gt: oneMinAgo } },
+  });
+  loungeMessagesPerMinuteGauge.set(messagesLastMinute);
 
-    // 2. 최근 5분 이내 메시지가 있는 클래스 집계 (= 활성 룸 근사치)
-    //    GroupBy 대신 findMany distinct classId로 집계
-    const recentMessages = await prisma.loungeMessage.findMany({
-      where: {
-        createdAt: { gt: fiveMinAgo },
-        deletedAt: null,
-      },
-      select: { classId: true, userId: true },
-    });
+  // 2. 최근 5분 이내 메시지가 있는 클래스 집계 (= 활성 룸 근사치)
+  const recentMessages = await prisma.loungeMessage.findMany({
+    where: {
+      createdAt: { gt: fiveMinAgo },
+      deletedAt: null,
+    },
+    select: { classId: true, userId: true },
+  });
 
-    // classId → distinct userId count
-    const classUserMap = new Map<string, Set<string>>();
-    for (const { classId, userId } of recentMessages) {
-      if (!classUserMap.has(classId)) classUserMap.set(classId, new Set());
-      classUserMap.get(classId)!.add(userId);
-    }
-
-    const activeRoomCount = classUserMap.size;
-    loungeRoomActiveGauge.set(activeRoomCount);
-
-    // 3. 클래스별 참여자 수 gauge 갱신
-    //    먼저 이전 label 값을 reset (더 이상 활성 아닌 룸 제거)
-    loungeRoomParticipantsGauge.reset();
-    for (const [classId, users] of classUserMap) {
-      loungeRoomParticipantsGauge.set({ class_id: classId }, users.size);
-    }
-  } catch (err) {
-    // polling 실패는 로그만 — 다음 tick에 재시도
-    console.error('[lounge-metrics] poll failed:', err);
+  // classId → distinct userId count
+  const classUserMap = new Map<string, Set<string>>();
+  for (const { classId, userId } of recentMessages) {
+    if (!classUserMap.has(classId)) classUserMap.set(classId, new Set());
+    classUserMap.get(classId)!.add(userId);
   }
+
+  const activeRoomCount = classUserMap.size;
+  loungeRoomActiveGauge.set(activeRoomCount);
+
+  // 3. 클래스별 참여자 수 gauge 갱신
+  loungeRoomParticipantsGauge.reset();
+  for (const [classId, users] of classUserMap) {
+    loungeRoomParticipantsGauge.set({ class_id: classId }, users.size);
+  }
+
+  return { activeRoomCount, messagesLastMinute };
 }

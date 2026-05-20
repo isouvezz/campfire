@@ -79,6 +79,32 @@ app.post('/internal/scheduler/sync', express.json(), async (req, res) => {
   }
 });
 
+// Internal cron trigger — apps/web admin UI에서 호출.
+// x-internal-token 헤더 인증.
+app.post('/internal/cron/trigger', express.json(), async (req, res) => {
+  if (!config.internalToken) {
+    res.status(503).json({ error: 'internal-token-not-configured' });
+    return;
+  }
+  if (req.headers['x-internal-token'] !== config.internalToken) {
+    res.status(401).json({ error: 'invalid-token' });
+    return;
+  }
+  const name = (req.body as { name?: unknown })?.name;
+  if (typeof name !== 'string') {
+    res.status(400).json({ error: 'name required' });
+    return;
+  }
+  try {
+    const { executeCron } = await import('./lib/cron-registry.js');
+    await executeCron(name, 'MANUAL');
+    res.json({ name, status: 'triggered' });
+  } catch (err) {
+    console.error('[cron-trigger] failed:', err);
+    res.status(500).json({ error: 'trigger-failed' });
+  }
+});
+
 const httpServer = createServer(app);
 
 const io = new Server(httpServer, {
@@ -136,28 +162,28 @@ async function start(): Promise<void> {
 
   // 라운지 채팅 30일 cleanup cron — 매일 03:00 KST
   try {
-    initLoungeChatCleanupScheduler();
+    await initLoungeChatCleanupScheduler();
   } catch (err) {
     console.error('[lounge-cleanup] init failed:', err);
   }
 
   // 라운지 Prometheus 메트릭 poller — 1분마다 DB 집계
   try {
-    initLoungeMetricsPoller();
+    await initLoungeMetricsPoller();
   } catch (err) {
     console.error('[lounge-metrics] init failed:', err);
   }
 
   // 카메라 자동 캡쳐 trigger — 매 10분 KST 08:00-19:50
   try {
-    initCameraCaptureTrigger(io);
+    await initCameraCaptureTrigger(io);
   } catch (err) {
     console.error('[camera-capture] init failed:', err);
   }
 
   // 카메라 캡쳐 6개월 보관 정리 — 매일 03:30 KST (lounge-cleanup 03:00 직후)
   try {
-    initCaptureCleanupScheduler();
+    await initCaptureCleanupScheduler();
   } catch (err) {
     console.error('[capture-cleanup] init failed:', err);
   }

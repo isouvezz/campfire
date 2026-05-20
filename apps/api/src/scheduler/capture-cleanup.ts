@@ -1,5 +1,5 @@
-import cron from 'node-cron';
 import { prisma } from '../lib/prisma.js';
+import { registerCron } from '../lib/cron-registry.js';
 
 /**
  * 카메라 캡쳐 6개월 보관 정책 — DB row만 정리 (OCI object는 Lifecycle Policy로 자동 삭제).
@@ -9,25 +9,23 @@ import { prisma } from '../lib/prisma.js';
  */
 const RETENTION_DAYS = 180;
 
-export function initCaptureCleanupScheduler(): void {
-  cron.schedule('30 3 * * *', () => { void runCleanup(); }, {
-    timezone: 'Asia/Seoul',
+export async function initCaptureCleanupScheduler(): Promise<void> {
+  await registerCron({
+    name: 'capture-cleanup',
+    expression: '30 3 * * *',
+    description: `카메라 캡쳐 ${RETENTION_DAYS}일 보존 (DB row 정리, OCI는 Lifecycle로 자동 삭제)`,
+    fn: runCleanup,
   });
   // eslint-disable-next-line no-console
-  console.log(`[capture-cleanup] scheduled daily 03:30 KST (retention ${RETENTION_DAYS}d)`);
+  console.log(`[capture-cleanup] registered daily 03:30 KST (retention ${RETENTION_DAYS}d)`);
 }
 
-export async function runCleanup(): Promise<number> {
+export async function runCleanup(): Promise<{ deleted: number; cutoff: string }> {
   const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
-  try {
-    const result = await prisma.capture.deleteMany({
-      where: { capturedAt: { lt: cutoff } },
-    });
-    // eslint-disable-next-line no-console
-    console.log(`[capture-cleanup] deleted ${result.count} captures older than ${cutoff.toISOString()}`);
-    return result.count;
-  } catch (err) {
-    console.error('[capture-cleanup] cleanup failed:', err);
-    return 0;
-  }
+  const result = await prisma.capture.deleteMany({
+    where: { capturedAt: { lt: cutoff } },
+  });
+  // eslint-disable-next-line no-console
+  console.log(`[capture-cleanup] deleted ${result.count} captures older than ${cutoff.toISOString()}`);
+  return { deleted: result.count, cutoff: cutoff.toISOString() };
 }

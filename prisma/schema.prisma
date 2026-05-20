@@ -663,3 +663,47 @@ model LoungePosition {
   @@index([classId, capturedAt])
   @@map("lounge_positions")
 }
+
+
+/// 등록된 cron job 메타 — apps/api scheduler들이 init 시 upsert.
+/// spec: docs/superpowers/specs/2026-05-20-cron-admin.md
+model CronJob {
+  name        String   @id @db.VarChar(64)
+  expression  String   @db.VarChar(64)
+  description String?  @db.VarChar(255)
+  enabled     Boolean  @default(true)
+  timezone    String   @default("Asia/Seoul") @db.VarChar(32)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  runs CronJobRun[]
+
+  @@map("cron_jobs")
+}
+
+enum CronJobRunStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+/// 각 cron 실행 1건 = 1 row. registerCron wrapper가 생성/마무리.
+model CronJobRun {
+  id           String           @id @default(uuid())
+  jobName      String           @map("job_name") @db.VarChar(64)
+  startedAt    DateTime         @map("started_at")
+  endedAt      DateTime?        @map("ended_at")
+  durationMs   Int?             @map("duration_ms")
+  status       CronJobRunStatus @default(RUNNING)
+  errorMessage String?          @map("error_message")
+  resultJson   String?          @map("result_json")
+  triggeredBy  String           @default("CRON") @map("triggered_by") @db.VarChar(16)
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  job CronJob @relation(fields: [jobName], references: [name], onDelete: Cascade)
+
+  @@index([jobName, startedAt(sort: Desc)])
+  @@index([startedAt])
+  @@map("cron_job_runs")
+}

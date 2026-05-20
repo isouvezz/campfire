@@ -19,6 +19,7 @@ import {
   Bug,
   Lock,
   MessageSquare,
+  Clock,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { id: 'classes', label: '클래스 관리', href: '/classes', icon: BookOpen, badge: 0 },
   { id: 'users', label: '유저 관리', href: '/users', icon: Users, badge: 0 },
   { id: 'recordings', label: '녹화 관리', href: '/recordings', icon: Video, badge: 0 },
+  { id: 'cron-jobs', label: 'Cron 관리', href: '/cron-jobs', icon: Clock, badge: 0 },
   { id: 'monitoring', label: '서버 모니터링', href: '/monitoring', icon: Activity, badge: 0 },
   { id: 'activity', label: '활동 모니터링', href: '/activity', icon: Activity, badge: 0 },
   { id: 'audit', label: '감사 로그', href: '/audit', icon: FileText, badge: 0 },
