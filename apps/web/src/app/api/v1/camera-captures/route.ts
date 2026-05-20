@@ -1,0 +1,117 @@
+/**
+ * 카메라 자동 캡쳐 수신 — 서버 trigger에 응답한 클라이언트가 jpeg blob을 multipart로 POST.
+ * 인증 + enrollment 검증 + dedupe + OCI 업로드 + Capture row insert.
+ *
+ * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
+ */
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { env } from '@/lib/env';
+
+const MAX_IMAGE_BYTES = 2_000_000; // 2 MB 안전 cap (원본 1080p jpeg는 보통 ~300KB)
+
+function kstFormat(date: Date): { ymd: string; hhmm: string } {
+  const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000); // UTC → KST
+  const ymd = kst.toISOString().slice(0, 10);            // YYYY-MM-DD
+  const hhmm = kst.toISOString().slice(11, 16).replace(':', ''); // HHMM
+  return { ymd, hhmm };
+}
+
+async function uploadToOci(buffer: Buffer, key: string): Promise<void> {
+  if (!env.oci.namespace || !env.oci.accessKey || !env.oci.secretKey) {
+    throw new Error('OCI storage not configured');
+  }
+  const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+  const endpoint = `https://${env.oci.namespace}.compat.objectstorage.${env.oci.region}.oraclecloud.com`;
+  const s3 = new S3Client({
+    region: 'us-east-1',
+    endpoint,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: env.oci.accessKey,
+      secretAccessKey: env.oci.secretKey,
+    },
+  });
+  await s3.send(new PutObjectCommand({
+    Bucket: env.oci.bucket,
+    Key: key,
+    Body: buffer,
+    ContentType: 'image/jpeg',
+  }));
+}
+
+export async function POST(req: Request): Promise<NextResponse> {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  let formData: FormData;
+  try {
+    formData = await req.formData();
+  } catch {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'multipart required' } }, { status: 400 });
+  }
+
+  const jobId = formData.get('jobId');
+  const classId = formData.get('classId');
+  const image = formData.get('image');
+  if (typeof jobId !== 'string' || !jobId) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'jobId required' } }, { status: 400 });
+  }
+  if (typeof classId !== 'string' || !classId) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId required' } }, { status: 400 });
+  }
+  if (!(image instanceof File)) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'image file required' } }, { status: 400 });
+  }
+  if (image.size > MAX_IMAGE_BYTES) {
+    return NextResponse.json({ error: { code: 'PAYLOAD_TOO_LARGE', message: `image > ${MAX_IMAGE_BYTES} bytes` } }, { status: 413 });
+  }
+
+  // enrollment 검증 — 사용자가 해당 class에 등록되어 있어야
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId } },
+    select: { userId: true },
+  });
+  if (!enrollment) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  // dedupe — 같은 (userId, jobId) 중복 응답 (multi-tab) 방지
+  const existing = await prisma.capture.findUnique({
+    where: { userId_jobId: { userId: session.user.id, jobId } },
+    select: { id: true },
+  });
+  if (existing) {
+    return NextResponse.json({ data: { id: existing.id, dedupe: true } }, { status: 200 });
+  }
+
+  // OCI 업로드 — 경로는 KST 기준 (Jitsi 패턴과 일관)
+  const now = new Date();
+  const { ymd, hhmm } = kstFormat(now);
+  const fileKey = `captures/${classId}/${ymd}/${hhmm}/${session.user.id}.jpg`;
+
+  const buffer = Buffer.from(await image.arrayBuffer());
+  try {
+    await uploadToOci(buffer, fileKey);
+  } catch (err) {
+    console.error('[camera-captures] OCI upload failed', { fileKey, err });
+    return NextResponse.json({ error: { code: 'STORAGE_ERROR', message: 'upload failed' } }, { status: 500 });
+  }
+
+  const capture = await prisma.capture.create({
+    data: {
+      userId: session.user.id,
+      classId,
+      capturedAt: now,
+      fileKey,
+      fileSize: BigInt(image.size),
+      jobId,
+    },
+    select: { id: true },
+  });
+
+  return NextResponse.json({ data: { id: capture.id, fileKey } }, { status: 201 });
+}

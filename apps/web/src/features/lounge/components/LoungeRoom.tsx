@@ -24,6 +24,7 @@ import { SPATIAL_DEFAULTS } from '../lib/spatial-defaults';
 import type { AnimationState } from '../lib/animation-state';
 import type { LoungeChatMessage } from '../lib/lounge-chat';
 import { isPowerUserLounge } from '../lib/role-utils';
+import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 
 const CHAT_MESSAGES_CAP = 200;
 
@@ -92,6 +93,7 @@ export function LoungeRoom({ token, serverUrl, onLeave, initialCharacter = 'doux
       }}
       className="relative flex h-full flex-col"
     >
+      <RoomCameraSync />
       <LoungeRoomBody
         onLeave={onLeave}
         initialCharacter={initialCharacter}

@@ -117,6 +117,7 @@ model User {
   loungeMessages       LoungeMessage[]
   dwellSessions        DwellSession[]
   loungePositions      LoungePosition[]
+  captures             Capture[]
 
   @@map("users")
 }
@@ -149,8 +150,33 @@ model Class {
   loungeMessages       LoungeMessage[]
   dwellSessions        DwellSession[]
   loungePositions      LoungePosition[]
+  captures             Capture[]
 
   @@map("classes")
+}
+
+/**
+ * 카메라 자동 캡쳐 (10분 간격, KST 08:00-19:50).
+ * 서버 trigger → 클라이언트가 캡쳐 → OCI upload → 본 row 생성.
+ * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
+ */
+model Capture {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  classId    String   @map("class_id")
+  capturedAt DateTime @map("captured_at")  // 서버 trigger 시각 (UTC 저장, KST 환산 표시)
+  fileKey    String   @map("file_key")      // OCI object key
+  fileSize   BigInt   @map("file_size")
+  jobId      String   @map("job_id")        // 서버 trigger 고유 id, multi-tab dedupe용
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([capturedAt])
+  @@index([classId, capturedAt(sort: Desc)])
+  @@map("captures")
 }
 
 // 클래스 내부 그룹 — 슬랙 user group 패턴. INSTRUCTOR/TA/ADMIN이 생성·관리.

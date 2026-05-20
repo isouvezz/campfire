@@ -14,6 +14,7 @@ import type { LocalAudioTrack } from 'livekit-client';
 import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, ChevronDown, Settings } from 'lucide-react';
 import '@livekit/components-styles';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { useToast } from '@/components/ui/Toast';
 import { applyNoiseSuppression, getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 import {
@@ -257,6 +258,7 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       video={false}
       className="flex h-full flex-col"
     >
+      <RoomCameraSync />
       <VoiceParticipants />
       <CustomControlBar />
       <RoomAudioRenderer />

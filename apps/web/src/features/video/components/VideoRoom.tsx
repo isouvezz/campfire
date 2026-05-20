@@ -26,6 +26,7 @@ import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
 import { useToast } from '@/components/ui/Toast';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { ReactionLayer, ReactionPicker } from './Reactions';
@@ -1322,6 +1323,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
     >
       {/* RoomAudioRenderer는 mode와 무관하게 항상 mount — 채팅 탭으로 전환해도 오디오 재생 유지 */}
       <RoomAudioRenderer />
+      {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
+      <RoomCameraSync />
       {mode === 'full' && (
         <FullRoomBody
           onDisconnect={onDisconnect}

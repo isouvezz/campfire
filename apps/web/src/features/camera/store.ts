@@ -9,11 +9,18 @@ interface CameraStore {
   isInRoom: boolean;
   /** 사용자가 명시적으로 카메라를 끈 상태. AppShell 토글 버튼으로 변경. default true (캠프파이어 기본 ON 정책). */
   userEnabled: boolean;
+  /**
+   * 캡쳐 트리거 대상 stream. 채팅에선 localStream과 동일, 강의·라운지에선 LiveKit 본인 카메라 stream.
+   * 강의·라운지 진입 시 RoomCameraSync가 set, 떠날 때 clear.
+   * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
+   */
+  captureStream: MediaStream | null;
 
   setLocalStream: (stream: MediaStream | null) => void;
   setPermissionState: (state: CameraPermissionState) => void;
   setIsInRoom: (active: boolean) => void;
   setUserEnabled: (enabled: boolean) => void;
+  setCaptureStream: (stream: MediaStream | null) => void;
 }
 
 export const useCameraStore = create<CameraStore>((set) => ({
@@ -22,10 +29,23 @@ export const useCameraStore = create<CameraStore>((set) => ({
   permissionState: 'unknown',
   isInRoom: false,
   userEnabled: true,
+  captureStream: null,
 
+  // localStream이 변경되면 채팅 모드에서도 captureStream을 mirror.
+  // 강의·라운지(isInRoom=true)일 땐 RoomCameraSync가 captureStream을 override함.
   setLocalStream: (stream) =>
-    set({ localStream: stream, localEnabled: stream !== null }),
+    set((s) => ({
+      localStream: stream,
+      localEnabled: stream !== null,
+      captureStream: s.isInRoom ? s.captureStream : stream,
+    })),
   setPermissionState: (permissionState) => set({ permissionState }),
-  setIsInRoom: (isInRoom) => set({ isInRoom }),
+  setIsInRoom: (isInRoom) =>
+    set((s) => ({
+      isInRoom,
+      // room 떠날 때 captureStream 정리 — RoomCameraSync가 다시 마운트하면 set
+      captureStream: isInRoom ? s.captureStream : s.localStream,
+    })),
   setUserEnabled: (userEnabled) => set({ userEnabled }),
+  setCaptureStream: (captureStream) => set({ captureStream }),
 }));

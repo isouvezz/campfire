@@ -16,6 +16,8 @@ import { registry, socketConnectionsGauge } from './lib/metrics.js';
 import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js';
 import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.js';
 import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
+import { initCameraCaptureTrigger } from './scheduler/camera-capture-trigger.js';
+import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
 import { cleanupOrphans as cleanupChannelDwellOrphans } from './lib/channel-dwell-session.js';
 import { cleanupOrphans as cleanupDwellOrphans } from './lib/dwell-session.js';
@@ -144,6 +146,20 @@ async function start(): Promise<void> {
     initLoungeMetricsPoller();
   } catch (err) {
     console.error('[lounge-metrics] init failed:', err);
+  }
+
+  // 카메라 자동 캡쳐 trigger — 매 10분 KST 08:00-19:50
+  try {
+    initCameraCaptureTrigger(io);
+  } catch (err) {
+    console.error('[camera-capture] init failed:', err);
+  }
+
+  // 카메라 캡쳐 6개월 보관 정리 — 매일 03:30 KST (lounge-cleanup 03:00 직후)
+  try {
+    initCaptureCleanupScheduler();
+  } catch (err) {
+    console.error('[capture-cleanup] init failed:', err);
   }
 
   // 활동 세션 orphan cleanup — Phase 1 (class 단위)

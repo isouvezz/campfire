@@ -42,6 +42,7 @@ import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useClassBranding } from '@/hooks/useClassBranding';
 import { useAutoIdle } from '@/hooks/useAutoIdle';
 import { useCamera } from '@/features/camera/hooks/useCamera';
+import { useCameraCapture } from '@/features/camera/hooks/useCameraCapture';
 import { useCameraStore } from '@/features/camera/store';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 
@@ -111,6 +112,8 @@ export function AppShell() {
 
   // T1: 전역 카메라 lifecycle — 채팅 탭에서는 raw stream, 룸 active 시 stop
   useCamera();
+  // 자동 카메라 캡쳐 — 매 10분 KST 08:00-19:50 서버 trigger에 응답
+  useCameraCapture();
   const isAnyRoomActive = Boolean(livekit.connection || voice.connection || loungeConn);
   useEffect(() => {
     useCameraStore.getState().setIsInRoom(isAnyRoomActive);
