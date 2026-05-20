@@ -159,7 +159,9 @@ async function maybeStartRecording(event: WebhookEvent): Promise<void> {
   if (!classMatch?.[1]) return;
   const classId = classMatch[1];
 
-  if (event.track?.source !== TrackSource.CAMERA) return;
+  // 카메라 또는 화면공유 publish 시 trigger (강사가 카메라 없이 화면공유로만 시작하는 케이스 cover)
+  const src = event.track?.source;
+  if (src !== TrackSource.CAMERA && src !== TrackSource.SCREEN_SHARE) return;
 
   if (!(await isRecordingEnabled())) return;
 
