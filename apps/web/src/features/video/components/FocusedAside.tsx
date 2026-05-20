@@ -1,55 +1,73 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react';
 import { Track } from 'livekit-client';
-import type { LocalParticipant, RemoteParticipant } from 'livekit-client';
+import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-client';
 
 /**
- * focus 모드 우측 사이드 패널 — 좁고 길게 본인 + 발화자 + 화면공유자 카메라 표시.
+ * focus 모드 우측 사이드 패널 — 본인 + 화면공유자 + 최근 발화자 카메라 표시.
  *
- * - 본인 카메라: **항상 상단**. 카메라 OFF면 skeleton (avatar+이름).
- * - 발화자(active speakers, 본인 제외): 사이드에 카메라.
- * - 화면공유 publisher의 카메라(본인 제외): 사이드에 카메라.
- * - 그 외 사용자는 표시 X.
+ * 표시 대상 (dedupe + 정렬):
+ *   1. 본인 (항상 첫 번째)
+ *   2. 화면공유 publish 중인 사람들 (본인 제외)
+ *   3. 최근 5초 발화한 사람들 (본인 제외)
  *
- * focus 중복 처리: focus는 "화면(공유 또는 카메라)"이고 사이드는 "카메라"라
- * source가 달라도 같은 사람이 양쪽 다 보여야 함 (사용자 인지 도움). 제외 로직 X.
+ * 각 row:
+ *   - 카메라 publication 있고 not muted → ParticipantTile
+ *   - 그 외 → skeleton (avatar + 이름)
+ *
+ * focus 무관 — focus와 사이드 둘 다 같은 사람 표시 OK.
  */
+const RECENT_SPEAKER_WINDOW_MS = 5_000;
+
 export function FocusedAside() {
   const { localParticipant } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants({});
-  const speakers = useSpeakingParticipants();
+  const speakingNow = useSpeakingParticipants();
   const screenShareTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }]);
 
   const localId = localParticipant?.identity ?? null;
 
-  // identity 모음 (Set으로 dedupe). 본인 + speakers + share publishers, 본인 외 제외 정책 없음.
-  const visibleIds = new Set<string>();
-  if (localId) visibleIds.add(localId);
-  for (const s of speakers) {
-    if (s.identity === localId) continue;
-    visibleIds.add(s.identity);
-  }
-  for (const t of screenShareTracks) {
-    const id = t.participant.identity;
-    if (id === localId) continue;
-    visibleIds.add(id);
-  }
+  // 최근 발화자 stable list — speakingNow는 실시간이라 발화 멈춤 즉시 빠짐.
+  // 발화한 사람의 마지막 시각 저장 + 5초 안 발화 사람만 노출.
+  const recentSpeakers = useRecentSpeakers(speakingNow);
 
   // identity → participant lookup
   const participants = new Map<string, LocalParticipant | RemoteParticipant>();
   if (localParticipant) participants.set(localParticipant.identity, localParticipant);
   for (const p of remoteParticipants) participants.set(p.identity, p);
 
-  // ordered: 본인 → 나머지
+  // 순서: 본인 → sharers (본인 제외) → speakers (본인 + sharers 제외)
+  const seen = new Set<string>();
   const ordered: (LocalParticipant | RemoteParticipant)[] = [];
-  if (localId && visibleIds.has(localId) && participants.has(localId)) {
-    ordered.push(participants.get(localId)!);
+
+  // 1. 본인
+  if (localId) {
+    const p = participants.get(localId);
+    if (p) {
+      ordered.push(p);
+      seen.add(localId);
+    }
   }
-  for (const id of visibleIds) {
-    if (id === localId) continue;
+
+  // 2. sharers (본인 제외)
+  for (const t of screenShareTracks) {
+    const id = t.participant.identity;
+    if (seen.has(id)) continue;
     const p = participants.get(id);
-    if (p) ordered.push(p);
+    if (!p) continue;
+    ordered.push(p);
+    seen.add(id);
+  }
+
+  // 3. recent speakers (본인/sharer 제외)
+  for (const id of recentSpeakers) {
+    if (seen.has(id)) continue;
+    const p = participants.get(id);
+    if (!p) continue;
+    ordered.push(p);
+    seen.add(id);
   }
 
   if (ordered.length === 0) return null;
@@ -63,6 +81,37 @@ export function FocusedAside() {
       </div>
     </aside>
   );
+}
+
+/** 발화자 stable list — 마지막 발화 시각 저장 후 5초 윈도우 안 발화한 사람 유지. */
+function useRecentSpeakers(speakingNow: Participant[]): string[] {
+  const lastSeenRef = useRef<Map<string, number>>(new Map());
+  const [tick, setTick] = useState(0);
+
+  // 현재 발화 중인 사람의 timestamp 갱신
+  const now = Date.now();
+  for (const p of speakingNow) {
+    lastSeenRef.current.set(p.identity, now);
+  }
+
+  // 5초 윈도우 안에 발화한 identity만 추출
+  const cutoff = now - RECENT_SPEAKER_WINDOW_MS;
+  const active: string[] = [];
+  for (const [id, t] of lastSeenRef.current) {
+    if (t >= cutoff) active.push(id);
+    else lastSeenRef.current.delete(id);
+  }
+
+  // 5초 윈도우 만료 시점에 자동 re-render 위한 timer
+  useEffect(() => {
+    if (lastSeenRef.current.size === 0) return;
+    const oldest = Math.min(...lastSeenRef.current.values());
+    const expireIn = RECENT_SPEAKER_WINDOW_MS - (Date.now() - oldest);
+    const handle = setTimeout(() => setTick((t) => t + 1), Math.max(100, expireIn));
+    return () => clearTimeout(handle);
+  }, [tick, speakingNow.length]);
+
+  return active;
 }
 
 function Tile({ participant }: { participant: LocalParticipant | RemoteParticipant }) {
