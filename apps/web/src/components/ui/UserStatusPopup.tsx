@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings, LogOut, Smile, X, Video } from 'lucide-react';
+import { Settings, LogOut, Smile, X } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { Avatar } from './Avatar';
 import { StatusIndicator, getStatusLabel } from './StatusIndicator';
@@ -19,7 +19,6 @@ interface UserStatusPopupProps {
   onStatusChange: (status: string) => void;
   onCustomStatus: (message: string | null, emoji: string | null, expiresAt: string | null) => void;
   onOpenProfileSettings: () => void;
-  onOpenMediaSettings: () => void;
 }
 
 const STATUS_OPTIONS = [
@@ -39,7 +38,7 @@ const EXPIRY_OPTIONS = [
 
 export function UserStatusPopup({
   userId, userName, userAvatarUrl, currentStatus, statusMessage, statusEmoji, anchorRect,
-  onClose, onStatusChange, onCustomStatus, onOpenProfileSettings, onOpenMediaSettings,
+  onClose, onStatusChange, onCustomStatus, onOpenProfileSettings,
 }: UserStatusPopupProps) {
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customMsg, setCustomMsg] = useState(statusMessage ?? '');
@@ -224,13 +223,6 @@ export function UserStatusPopup({
         >
           <Settings size={14} className="text-zinc-500" />
           <span>프로필 설정</span>
-        </button>
-        <button
-          onClick={() => { onOpenMediaSettings(); onClose(); }}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700/50"
-        >
-          <Video size={14} className="text-zinc-500" />
-          <span>미디어 설정</span>
         </button>
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}

@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from 'react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
 import { ProfileSettingsModal } from '@/components/ui/ProfileSettingsModal';
-import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 
 interface ProfileFooterProps {
@@ -29,7 +28,6 @@ export function ProfileFooter({
   const isLoading = sessionStatus === 'loading' || (!resolvedName && !session?.user?.name);
   const [showPopup, setShowPopup] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
-  const [showMediaSettings, setShowMediaSettings] = useState(false);
   const [userStatus, setUserStatus] = useState('online');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusEmoji, setStatusEmoji] = useState<string | null>(null);
@@ -164,13 +162,7 @@ export function ProfileFooter({
           onStatusChange={handleStatusChange}
           onCustomStatus={handleCustomStatus}
           onOpenProfileSettings={() => setShowProfileSettings(true)}
-          onOpenMediaSettings={() => setShowMediaSettings(true)}
         />
-      )}
-
-      {showMediaSettings && createPortal(
-        <MediaSettingsModal isOpen={true} onClose={() => setShowMediaSettings(false)} cameraOptional />,
-        document.body,
       )}
 
       {showProfileSettings && createPortal(
