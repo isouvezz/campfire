@@ -45,6 +45,9 @@ export interface ChatInputHandle {
 export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId, channelId, channelName, channelType }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [isSending, setIsSending] = useState(false);
+  // isSending state는 React batch 때문에 같은 microtask 내 중복 호출 시 stale.
+  // 동기 ref 가드로 Enter 빠른 중복 발화에서 한 번만 통과 보장.
+  const sendingRef = useRef(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const classIdRef = useRef(classId);
@@ -404,24 +407,31 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editor) return;
+    if (sendingRef.current) return;  // 동기 가드 (Enter 중복 발화 차단)
 
     let content = editorToMarkdown(editor).trim();
     content = replaceEmojiShortcodes(content);
 
     const uploadedFiles = filesRef.current.filter((f) => f.result).map((f) => f.result!);
     const hasUploading = filesRef.current.some((f) => !f.result && !f.error);
-    if ((!content && uploadedFiles.length === 0) || isSending || hasUploading) return;
+    if ((!content && uploadedFiles.length === 0) || hasUploading) return;
 
+    sendingRef.current = true;
     setIsSending(true);
-    // editor 비우고 + draft 제거 (이 채널의 localStorage entry 삭제).
+    // editor 비우고 + draft 제거 + filesRef도 즉시 비움 (다음 호출에서 stale 사용 방지).
     clearDraft();
     setFiles([]);
+    filesRef.current = [];
     editor.commands.focus();
 
-    await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
-    setIsSending(false);
-    requestAnimationFrame(() => editor.commands.focus());
-  }, [editor, isSending, clearDraft]);
+    try {
+      await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+      requestAnimationFrame(() => editor.commands.focus());
+    }
+  }, [editor, clearDraft]);
 
   const hasUploading = files.some((f) => f.uploading);
   const isEmpty = !editor?.getText().trim();
