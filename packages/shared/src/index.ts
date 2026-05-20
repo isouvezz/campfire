@@ -11,3 +11,11 @@ export {
   type ChannelMetaInput,
 } from './permissions/channel-access';
 export { canUseLoungePowerTools } from './permissions/lounge-powers';
+export {
+  HEARTBEAT_FRESHNESS_MS,
+  kstStartOfToday,
+  activeUsersWhere,
+  realUsersWhere,
+  messageCountWhere,
+  activeClassesWhere,
+} from './admin-metrics-defs';

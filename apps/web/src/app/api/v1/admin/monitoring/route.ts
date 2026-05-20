@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/nextjs';
-import type { MonitoringSummaryDto } from '@campfire/shared';
+import { activeUsersWhere, type MonitoringSummaryDto } from '@campfire/shared';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
@@ -28,8 +28,6 @@ interface ClassAggRow {
   loungeActiveCount: number;
   videoActiveCount: number;
 }
-
-const HEARTBEAT_FRESHNESS_MS = 90_000;
 
 function isAdmin(role?: string): boolean {
   return role === 'ADMIN';
@@ -90,12 +88,7 @@ export const GET = withErrorHandler(async (_req: Request) => {
       GROUP BY c.id, c.name, c.created_at
       ORDER BY c.created_at DESC
     `),
-    prisma.user.count({
-      where: {
-        status: { not: 'OFFLINE' },
-        lastHeartbeatAt: { gt: new Date(Date.now() - HEARTBEAT_FRESHNESS_MS) },
-      },
-    }),
+    prisma.user.count({ where: activeUsersWhere() }),
     fetchLiveRooms(),
   ]);
 

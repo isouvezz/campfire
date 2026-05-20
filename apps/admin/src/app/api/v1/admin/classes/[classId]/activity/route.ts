@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { kstStartOfToday, messageCountWhere } from '@campfire/shared';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
@@ -20,13 +21,11 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx: RouteContext)
   });
 
   const channelIds = channels.map(c => c.id);
-
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  const todayStart = kstStartOfToday();
 
   const [messageCount, todayMessages] = await Promise.all([
-    prisma.message.count({ where: { channelId: { in: channelIds } } }),
-    prisma.message.count({ where: { channelId: { in: channelIds }, createdAt: { gte: todayStart } } }),
+    prisma.message.count({ where: messageCountWhere({ channelId: { in: channelIds } }) }),
+    prisma.message.count({ where: messageCountWhere({ channelId: { in: channelIds }, createdAt: { gte: todayStart } }) }),
   ]);
 
   return NextResponse.json({

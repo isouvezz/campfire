@@ -1,4 +1,10 @@
 import { NextResponse } from 'next/server';
+import {
+  activeClassesWhere,
+  kstStartOfToday,
+  messageCountWhere,
+  realUsersWhere,
+} from '@campfire/shared';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
@@ -9,11 +15,7 @@ export const GET = withErrorHandler(async () => {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
   }
 
-  // KST 자정 기준 — 컨테이너는 UTC라 단순 setHours(0,...)은 UTC 자정이 됨.
-  // KST 00:00은 UTC 15:00 (-9h). 즉 KST today를 구하려면 +9h 후 자정으로 truncate, 다시 -9h.
-  const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  nowKst.setUTCHours(0, 0, 0, 0);
-  const today = new Date(nowKst.getTime() - 9 * 60 * 60 * 1000);
+  const today = kstStartOfToday();
 
   const [
     userCount,
@@ -27,11 +29,11 @@ export const GET = withErrorHandler(async () => {
     mentorCount,
     studentCount,
   ] = await Promise.all([
-    prisma.user.count({ where: { globalRole: { not: 'BOT' } } }),
-    prisma.class.count(),
+    prisma.user.count({ where: realUsersWhere() }),
+    prisma.class.count({ where: activeClassesWhere() }),
     prisma.channel.count(),
-    prisma.message.count({ where: { deletedAt: null } }),
-    prisma.message.count({ where: { deletedAt: null, createdAt: { gte: today } } }),
+    prisma.message.count({ where: messageCountWhere() }),
+    prisma.message.count({ where: messageCountWhere({ createdAt: { gte: today } }) }),
     prisma.enrollment.count({ where: { role: 'INSTRUCTOR' } }),
     prisma.enrollment.count({ where: { role: 'ASSISTANT' } }),
     prisma.enrollment.count({ where: { role: 'MANAGER' } }),
