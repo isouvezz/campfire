@@ -10,11 +10,6 @@ import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
 import { TabBar, type TabId } from './TabBar';
 import { tabFromPathname } from './tab-from-pathname';
-import { AttendanceStub } from './stubs/AttendanceStub';
-import { QuizStub } from './stubs/QuizStub';
-import { LabStub } from './stubs/LabStub';
-import { TilStub } from './stubs/TilStub';
-import { CaStub } from './stubs/CaStub';
 import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
@@ -850,11 +845,6 @@ export function AppShell() {
               </div>
             )
           )}
-          {activeTab === 'attendance' && <AttendanceStub />}
-          {activeTab === 'quiz' && <QuizStub />}
-          {activeTab === 'lab' && <LabStub />}
-          {activeTab === 'til' && <TilStub />}
-          {activeTab === 'ca' && <CaStub />}
           </>
           )}
         </main>

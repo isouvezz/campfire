@@ -1,14 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import {
-  MessageSquare, Map, Camera, FileText, Video,
-  Wrench, Flame, Mountain,
-} from 'lucide-react';
+import { MessageSquare, Map, Video } from 'lucide-react';
 
-export const TAB_IDS = [
-  'chat', 'lounge', 'attendance', 'quiz', 'video', 'lab', 'til', 'ca',
-] as const;
+export const TAB_IDS = ['chat', 'lounge', 'video'] as const;
 export type TabId = typeof TAB_IDS[number];
 
 interface TabBarProps {
@@ -20,12 +15,7 @@ interface TabBarProps {
 const TABS = [
   { id: 'chat' as const, label: '채팅', icon: MessageSquare },
   { id: 'lounge' as const, label: '라운지', icon: Map },
-  { id: 'attendance' as const, label: '출석', icon: Camera },
-  { id: 'quiz' as const, label: '퀴즈', icon: FileText },
   { id: 'video' as const, label: '강의', icon: Video },
-  { id: 'lab' as const, label: '실습', icon: Wrench },
-  { id: 'til' as const, label: 'TIL', icon: Flame },
-  { id: 'ca' as const, label: 'CA', icon: Mountain },
 ] as const;
 
 export function TabBar({ activeTab, onTabChange, variant = 'inline' }: TabBarProps) {
