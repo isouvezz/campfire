@@ -312,11 +312,11 @@ export default function MonitoringPage() {
     try {
       // health endpoint를 먼저 확인. 401/403 등 인증 실패 시 host-metrics는 시도하지 않아
       // 동일 사유의 두 번째 콘솔 에러를 방지 (basic health도 못 받으면 detailed metric 의미 없음).
-      const healthRes = await fetch('/admin/api/v1/admin/monitoring');
+      const healthRes = await fetch('/admin/api/v1/admin/server-health');
       if (healthRes.ok) {
         const healthJson = await healthRes.json();
         if (healthJson.data) setHealth(healthJson.data);
-        const metricsRes = await fetch('/admin/api/v1/admin/monitoring/host-metrics');
+        const metricsRes = await fetch('/admin/api/v1/admin/server-health/host-metrics');
         const metricsJson = await metricsRes.json().catch(() => null);
         // 호스트 메트릭은 실패해도 페이지 로딩은 계속 (containers/services는 별도 source).
         // 실패 시 명시적으로 null로 set해 UI에서 "메트릭 조회 실패" 안내 가능.
@@ -346,7 +346,7 @@ export default function MonitoringPage() {
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
-      <AdminSidebar active="monitoring" />
+      <AdminSidebar active="server-health" />
       <main className="flex-1 p-8">
         <Breadcrumb items={[{ label: '대시보드', href: '/' }, { label: '서버 모니터링' }]} />
         <div className="mb-6 flex items-center justify-between">
