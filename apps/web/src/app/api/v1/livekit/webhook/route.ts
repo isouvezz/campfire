@@ -132,6 +132,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // 음성 채널 participant_left → voiceParticipant row 즉시 cleanup.
+  // 클라이언트 leave REST가 실패하는 케이스(탭 close/네트워크 끊김/모바일 백그라운드)에서도
+  // LiveKit이 disconnect를 감지하면 webhook으로 이 경로가 ground truth가 됨.
+  // room_finished는 LiveKit이 각 참가자별 participant_left를 먼저 emit하므로 별도 처리 불요지만,
+  // 안전망으로 같이 cleanup (room 전체 row 삭제).
+  if (event.event === 'participant_left' || event.event === 'room_finished') {
+    try {
+      await syncVoiceParticipantCleanup(event);
+    } catch (err) {
+      console.error('[livekit-webhook] voice participant cleanup failed', err);
+    }
+  }
+
   // 자동 녹화 lazy start — 첫 카메라 publish 시점에 egress 시작.
   // createRoom 시 자동 시작이 "Start signal not received" 빈번해서 변경.
   if (event.event === 'track_published') {
@@ -337,6 +350,47 @@ async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
     where: { id: row.id },
     data: { endedAt: new Date() },
   });
+}
+
+/**
+ * 음성 채널 LiveKit 이벤트 → voiceParticipant DB row + VOICE_CHANNEL DwellSession cleanup.
+ *
+ * 클라이언트의 명시적 leave REST는 탭 close/네트워크 끊김/모바일 백그라운드 등에서
+ * 누락되어 orphan row가 남는다. LiveKit webhook이 disconnect를 감지하는 시점을 ground
+ * truth로 삼아 즉시 DB를 정리한다.
+ *
+ * - participant_left → 해당 (channelId, userId) row 삭제 + dwell close
+ * - room_finished → 채널 전체 row 삭제 + 해당 채널 모든 활성 dwell close (안전망)
+ */
+async function syncVoiceParticipantCleanup(event: WebhookEvent): Promise<void> {
+  const roomName = event.room?.name ?? '';
+  if (!roomName) return;
+
+  const { channelId, kind } = parseRoomName(roomName);
+  if (kind !== 'voice' || !channelId) return;
+
+  if (event.event === 'participant_left') {
+    const userId = event.participant?.identity ?? '';
+    if (!userId) return;
+    await prisma.voiceParticipant.deleteMany({ where: { channelId, userId } });
+    const row = await prisma.dwellSession.findFirst({
+      where: { userId, type: DwellType.VOICE_CHANNEL, targetId: channelId, endedAt: null },
+      orderBy: { startedAt: 'desc' },
+    });
+    if (row) {
+      await prisma.dwellSession.update({ where: { id: row.id }, data: { endedAt: new Date() } });
+    }
+    return;
+  }
+
+  // room_finished — 채널의 모든 row + 활성 dwell 정리.
+  if (event.event === 'room_finished') {
+    await prisma.voiceParticipant.deleteMany({ where: { channelId } });
+    await prisma.dwellSession.updateMany({
+      where: { type: DwellType.VOICE_CHANNEL, targetId: channelId, endedAt: null },
+      data: { endedAt: new Date() },
+    });
+  }
 }
 
 // protobuf-es는 enum을 number로 저장 (예: EGRESS_COMPLETE = 3). JSON 직렬화 시 string으로

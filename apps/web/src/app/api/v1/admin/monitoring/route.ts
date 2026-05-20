@@ -40,8 +40,8 @@ async function fetchLiveRooms(): Promise<MonitoringSummaryDto['liveRooms']> {
     const out: MonitoringSummaryDto['liveRooms'] = [];
     for (const room of rooms) {
       const parsed = parseRoomName(room.name);
-      if (!parsed.classId || !parsed.kind) continue;
-      // parseRoomName.kind is 'video' | 'lounge' — both included.
+      // monitoring view는 강의/라운지 룸만 — voice는 채널 수준이라 별도 집계
+      if (!parsed.classId || (parsed.kind !== 'video' && parsed.kind !== 'lounge')) continue;
       out.push({
         name: room.name,
         kind: parsed.kind,
