@@ -48,6 +48,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // isSending state는 React batch 때문에 같은 microtask 내 중복 호출 시 stale.
   // 동기 ref 가드로 Enter 빠른 중복 발화에서 한 번만 통과 보장.
   const sendingRef = useRef(false);
+  // editorProps.handlePaste에서 호출. useEditor는 1회 호출이라 직접 closure로 사용 시 stale.
+  const processFilesRef = useRef<(files: File[]) => void>(() => {});
   const [showEmoji, setShowEmoji] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const classIdRef = useRef(classId);
@@ -226,6 +228,22 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         'aria-label': '메시지 입력',
         role: 'textbox',
       },
+      // clipboard image paste — ProseMirror가 base64 inline 텍스트로 삽입하지 않도록 차단 +
+      // 우리 첨부 흐름으로 우회. file이면 true 반환 → ProseMirror 처리 skip.
+      handlePaste: (_view, event) => {
+        const items = (event as ClipboardEvent).clipboardData?.items;
+        if (!items) return false;
+        const pasted: File[] = [];
+        for (let i = 0; i < items.length; i++) {
+          if (items[i]!.kind === 'file') {
+            const file = items[i]!.getAsFile();
+            if (file) pasted.push(file);
+          }
+        }
+        if (pasted.length === 0) return false;
+        processFilesRef.current(pasted);
+        return true;
+      },
       handleKeyDown: (_view, event) => {
         // 한글 IME 조합 중 무시
         if (event.isComposing) return false;
@@ -331,6 +349,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     });
   }
 
+  // useEffect 없이 매 render마다 ref sync — processFiles는 closure로 setFiles 등 참조하니 stable identity 아님.
+  processFilesRef.current = processFiles;
+
   function processFiles(fileList: File[]) {
     if (fileList.length === 0) return;
     const newFiles: PendingFile[] = fileList.map((f) => ({ file: f, uploading: true, progress: 0 }));
@@ -382,22 +403,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     }
   }
 
-  // 클립보드 붙여넣기 (이미지)
-  function handlePaste(e: React.ClipboardEvent) {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    const pastedFiles: File[] = [];
-    for (let i = 0; i < items.length; i++) {
-      if (items[i]!.kind === 'file') {
-        const file = items[i]!.getAsFile();
-        if (file) pastedFiles.push(file);
-      }
-    }
-    if (pastedFiles.length > 0) {
-      e.preventDefault();
-      processFiles(pastedFiles);
-    }
-  }
+  // (paste는 editorProps.handlePaste에서 처리 — ProseMirror가 image inline 삽입하기 전 차단)
 
   function removeFile(index: number) {
     setFiles((prev) => prev.filter((_, i) => i !== index));
@@ -443,7 +449,6 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      onPaste={handlePaste}
       className="relative border-t border-[#202225] px-4 py-2.5"
     >
       {/* 드래그 오버레이 */}
