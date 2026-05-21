@@ -199,3 +199,37 @@ variable "app_url" {
   type        = string
   default     = "https://152.70.246.166"
 }
+
+# ============================================
+# Load Test Generator 호스트 (일회성, 운영 capacity 검증용)
+# spec: docs/runbook/loadtest-generator-vm.md
+# ============================================
+variable "loadtest_generator_count" {
+  type        = number
+  default     = 0
+  description = "부하 테스트 generator 호스트 수. 기본 0(비활성). 부하 테스트 시 1로 설정 후 apply. 끝나면 다시 0으로 destroy 또는 인스턴스 STOP."
+}
+
+variable "loadtest_generator_shape" {
+  description = "Load test generator 호스트 shape. Always Free A1.Flex 권장."
+  type        = string
+  default     = "VM.Standard.A1.Flex"
+}
+
+variable "loadtest_generator_ocpus" {
+  description = "Load test generator OCPU. 1000 publisher 시뮬에 4 OCPU 권장 (Always Free 무료 한도)."
+  type        = number
+  default     = 4
+}
+
+variable "loadtest_generator_memory_gb" {
+  description = "Load test generator 메모리 (GB). lk publisher 1000개 × 20MB ≈ 20GB + 여유."
+  type        = number
+  default     = 24
+}
+
+variable "loadtest_generator_boot_volume_gb" {
+  description = "Load test generator 부트 볼륨 (GB). lk CLI + 로그 저장."
+  type        = number
+  default     = 50
+}

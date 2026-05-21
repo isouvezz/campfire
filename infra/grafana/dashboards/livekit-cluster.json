@@ -12,7 +12,7 @@
       "description": "노드별 활성 룸 수. multi-node 시 host label로 자동 분리.",
       "targets": [
         {
-          "expr": "livekit_rooms_total{job=\"livekit\"}",
+          "expr": "livekit_room_total{job=\"livekit\"}",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
@@ -28,7 +28,7 @@
       "description": "노드별 현재 참여자 수. 300명 초과 시 노드 추가 권장.",
       "targets": [
         {
-          "expr": "livekit_participants_total{job=\"livekit\"}",
+          "expr": "livekit_participant_total{job=\"livekit\"}",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
@@ -74,19 +74,29 @@
       }
     },
     {
-      "title": "Egress bps per Node",
+      "title": "Bandwidth per Node (bps)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-      "description": "노드별 미디어 송출 비트레이트 (bps). 네트워크 병목 진단용.",
+      "description": "노드별 미디어 패킷 바이트 rate (전체, in/out 합산). 1000 publisher 720p ≈ 500Mbps 한계. 라벨 분리되면 direction별 표시.",
       "targets": [
         {
-          "expr": "rate(livekit_node_bytes_out_total{job=\"livekit\"}[1m]) * 8",
+          "expr": "sum by (host) (rate(livekit_packet_bytes{job=\"livekit\"}[1m])) * 8",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "bps" }
+        "defaults": {
+          "unit": "bps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 500000000 },
+              { "color": "red", "value": 800000000 }
+            ]
+          }
+        }
       }
     },
     {
@@ -113,6 +123,293 @@
             }
           ]
         }
+      }
+    },
+    {
+      "title": "RTT (ms) — avg / p95 / p99",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "description": "참여자 RTT 분포. Jitsi 리포트의 'RTT avg/peak'와 직접 대응. p95 > 150ms 또는 p99 > 300ms면 네트워크 품질 경고.",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(livekit_rtt_ms_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(livekit_rtt_ms_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p95",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(livekit_rtt_ms_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p99",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 150 },
+              { "color": "red", "value": 300 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Packet Loss (%) — avg / p95 / p99",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "description": "패킷 손실율 분포 (LiveKit 자체 측정). Jitsi 'Loss avg/peak'와 직접 대응. p95 > 1% 또는 p99 > 5%면 부하 한계.",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(livekit_packet_loss_percent_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(livekit_packet_loss_percent_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p95",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(livekit_packet_loss_percent_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p99",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Jitter (µs) — p95",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 28 },
+      "description": "패킷 도착 간격의 흔들림 (µs). p95 30ms(=30000µs) 초과 시 audio/video 끊김 가능성.",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(livekit_jitter_us_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p95",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 30000 },
+              { "color": "red", "value": 100000 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Quality Score — p50 / p10",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 28 },
+      "description": "LiveKit 자체 quality score 분포. p10이 1(poor) 근접하면 사용자 경험 악화. p50은 중간값 — 4 이상이면 정상.",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(livekit_quality_score_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p50 (중간)",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.1, sum by (le) (rate(livekit_quality_score_bucket{job=\"livekit\"}[1m])))",
+          "legendFormat": "p10 (하위 10%)",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short" }
+      }
+    },
+    {
+      "title": "NACK rate per Node",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 36 },
+      "description": "NACK(재전송 요청) 발생률. 패킷 손실의 즉시 신호. 수백+/s면 네트워크 한계 진입.",
+      "targets": [
+        {
+          "expr": "rate(livekit_nack_total{job=\"livekit\"}[1m])",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 100 },
+              { "color": "red", "value": 500 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "PLI rate per Node (keyframe req)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 36 },
+      "description": "PLI(Picture Loss Indication) — keyframe 재요청 발생률. 높으면 비디오 깨짐. 수십+/s면 비디오 품질 저하 신호.",
+      "targets": [
+        {
+          "expr": "rate(livekit_pli_total{job=\"livekit\"}[1m])",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 50 },
+              { "color": "red", "value": 200 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Tracks Published per Node",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 44 },
+      "description": "노드별 publish 중인 track 수. 1000명 카메라+오디오 ON 시 ~2000.",
+      "targets": [
+        {
+          "expr": "livekit_track_published_total{job=\"livekit\"}",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short" }
+      }
+    },
+    {
+      "title": "Tracks Subscribed per Node",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 44 },
+      "description": "노드별 subscribe 중인 track 수. publisher × subscriber forwarding paths의 직접 측정값.",
+      "targets": [
+        {
+          "expr": "livekit_track_subscribed_total{job=\"livekit\"}",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short" }
+      }
+    },
+    {
+      "title": "Participant Join Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 52 },
+      "description": "초당 신규 join. 부하 ramp 시 generator가 의도한 속도대로 들어오는지 확인.",
+      "targets": [
+        {
+          "expr": "rate(livekit_participant_join_total{job=\"livekit\"}[1m])",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "ops" }
+      }
+    },
+    {
+      "title": "Memory RSS per Node (MB)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 52 },
+      "description": "노드별 LiveKit 프로세스 RSS 메모리(MB). 24h soak 시 누수 진단용.",
+      "targets": [
+        {
+          "expr": "process_resident_memory_bytes{job=\"livekit\"} / 1024 / 1024",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 4096 },
+              { "color": "red", "value": 8192 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Open File Descriptors per Node",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 60 },
+      "description": "노드별 열린 FD 개수. ulimit 65535 기준 80% 초과 시 위험.",
+      "targets": [
+        {
+          "expr": "process_open_fds{job=\"livekit\"}",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 30000 },
+              { "color": "red", "value": 50000 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Goroutines per Node",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 60 },
+      "description": "Go 런타임 goroutine 수. 부하 도중 단조 증가하면 leak 신호.",
+      "targets": [
+        {
+          "expr": "go_goroutines{job=\"livekit\"}",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short" }
       }
     }
   ],
