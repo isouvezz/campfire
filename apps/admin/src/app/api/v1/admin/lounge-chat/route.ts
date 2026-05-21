@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
 import { withErrorHandler } from '@/lib/api-error';
+import { rateLimit } from '@/lib/rate-limit';
 import type { Prisma } from '@prisma/client';
 
 /** I1: Parse composite cursor "createdAt.toISOString()|id" */
@@ -113,6 +114,15 @@ export const DELETE = withErrorHandler(async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
+  }
+
+  // Rate limit: 3 deletes per minute per IP (운영자 정상 작업은 여유 충분)
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  if (!rateLimit(ip, 3, 60_000)) {
+    return NextResponse.json(
+      { error: { code: 'RATE_LIMITED', message: 'Too many delete requests. Try again later.' } },
+      { status: 429 },
+    );
   }
 
   const url = req.nextUrl;

@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -30,6 +32,9 @@ export function ConfirmDialog({
     if (!isOpen) setInputValue('');
   }, [isOpen]);
 
+  useEscClose(onCancel);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
+
   if (!isOpen) return null;
 
   const canConfirm = requireInput ? inputValue === requireInput : true;
@@ -37,7 +42,7 @@ export function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/60" onClick={onCancel} />
-      <div className="relative w-full max-w-md rounded-xl border border-zinc-800 bg-[#2c2e35] p-6 shadow-2xl">
+      <div ref={focusTrapRef} role="dialog" aria-modal="true" className="relative w-full max-w-md rounded-xl border border-zinc-800 bg-[#2c2e35] p-6 shadow-2xl">
         <button onClick={onCancel} className="absolute right-4 top-4 text-zinc-500 hover:text-zinc-300">
           <X size={18} />
         </button>

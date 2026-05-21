@@ -2,6 +2,8 @@
 
 import { useState, useRef } from 'react';
 import { Upload, X, AlertCircle, CheckCircle } from 'lucide-react';
+import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface CSVImportModalProps {
   isOpen: boolean;
@@ -34,6 +36,17 @@ export function CSVImportModal({ isOpen, title, description, requiredColumns, on
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<{ success: number; failed: number; errors?: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  function handleClose() {
+    setFile(null);
+    setParsed(null);
+    setErrors([]);
+    setResult(null);
+    onClose();
+  }
+
+  useEscClose(handleClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   if (!isOpen) return null;
 
@@ -72,18 +85,10 @@ export function CSVImportModal({ isOpen, title, description, requiredColumns, on
     setImporting(false);
   }
 
-  function handleClose() {
-    setFile(null);
-    setParsed(null);
-    setErrors([]);
-    setResult(null);
-    onClose();
-  }
-
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={handleClose} />
-      <div className="fixed left-1/2 top-1/2 z-50 w-full max-w-2xl max-h-[80vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-zinc-800 bg-[#1e1f22] shadow-2xl animate-fade-in">
+      <div ref={focusTrapRef} role="dialog" aria-modal="true" className="fixed left-1/2 top-1/2 z-50 w-full max-w-2xl max-h-[80vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-zinc-800 bg-[#1e1f22] shadow-2xl animate-fade-in">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <div>

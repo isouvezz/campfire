@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { withErrorHandler } from '@/lib/api-error';
 import { prisma } from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
+import { rateLimit } from '@/lib/rate-limit';
 import { getOciS3, OCI_BUCKET } from '@/lib/oci-s3';
 
 type DeleteResult = {
@@ -20,6 +21,15 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
+  }
+
+  // Rate limit: 3 bulk ops per minute per IP
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  if (!rateLimit(ip, 3, 60_000)) {
+    return NextResponse.json(
+      { error: { code: 'RATE_LIMITED', message: 'Too many bulk requests. Try again later.' } },
+      { status: 429 },
+    );
   }
 
   const body = await req.json() as { ids?: unknown };
