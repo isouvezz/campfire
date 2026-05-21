@@ -114,11 +114,11 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         <span className="truncate">{name}</span>
       </button>
       {showActions && (
-        <div className="flex gap-0.5 invisible group-hover:visible">
+        <div className="flex gap-0.5 invisible group-hover:visible focus-within:visible">
           <button
             type="button"
             onClick={() => { setEditName(name); setEditing(true); }}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
+            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 focus-visible:bg-zinc-800 focus-visible:text-zinc-300"
             title="이름 변경"
             aria-label="이름 변경"
           >
@@ -127,7 +127,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
+            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400 focus-visible:bg-zinc-800 focus-visible:text-red-400"
             title="카테고리 삭제"
             aria-label="카테고리 삭제"
           >

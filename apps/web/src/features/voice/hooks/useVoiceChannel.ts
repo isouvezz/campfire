@@ -56,16 +56,27 @@ export function useVoiceChannel(socket?: Socket | null) {
     return () => window.removeEventListener('voice-participant-states', handleStates);
   }, []);
 
-  // 브라우저 종료/탭 닫기 시 sendBeacon으로 leave 전송 (CRITICAL: stale record 방지)
+  // 브라우저 종료/탭 닫기 시 leave 전송 (CRITICAL: stale record 방지).
+  // sendBeacon이 best-effort라 모바일 백그라운드/강제종료에서 누락 가능 → fetch keepalive fallback.
+  // 둘 다 실패 시 LiveKit webhook participant_left + voice-participant-sync cron(2분) 2-layer 안전망.
   useEffect(() => {
     function handleBeforeUnload() {
       const chId = activeChannelIdRef.current;
-      if (chId) {
-        navigator.sendBeacon(`/api/v1/voice/${chId}/leave`, '');
+      if (!chId) return;
+      const url = `/api/v1/voice/${chId}/leave`;
+      const ok = navigator.sendBeacon?.(url, '');
+      if (!ok) {
+        // sendBeacon 실패(quota 등) → fetch keepalive로 보강.
+        void fetch(url, { method: 'POST', keepalive: true }).catch(() => { /* silent */ });
       }
     }
     window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    // 모바일 Safari는 pagehide도 같이 listen (beforeunload 미발화 케이스)
+    window.addEventListener('pagehide', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleBeforeUnload);
+    };
   }, []);
 
   // 보이스 채널 참여자 목록 조회 (병렬)
