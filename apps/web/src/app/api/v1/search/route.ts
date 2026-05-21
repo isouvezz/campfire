@@ -32,7 +32,12 @@ async function getAccessibleChannelIds(userId: string, isAdmin: boolean): Promis
             { class: { enrollments: { some: { userId, role: { in: [...MANAGEMENT_ROLES] } } } } },
           ],
         },
-        { type: 'DM', name: { contains: userId } },
+        // DM channel name = 'dm:userIdA:userIdB' (sorted). substring contains는 우연 매칭
+        // false-positive 가능 → startsWith/endsWith로 정확 매칭.
+        { type: 'DM', OR: [
+          { name: { startsWith: `dm:${userId}:` } },
+          { name: { endsWith: `:${userId}` } },
+        ] },
       ],
     },
     select: { id: true },

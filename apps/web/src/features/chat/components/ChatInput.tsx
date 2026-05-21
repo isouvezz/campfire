@@ -692,19 +692,24 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
+    // 매 글자 fetch 시 API 폭주 — 200ms debounce로 burst 합침.
     const controller = new AbortController();
-    async function fetch_() {
-      try {
-        const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(query)}&classId=${classId}`, { signal: controller.signal });
-        if (res.ok) {
-          const json = await res.json() as { data: { id: string; name: string; role: string; emailPrefix?: string }[] };
-          setUsers(json.data);
-          setSelectedIndex(0);
-        }
-      } catch { /* aborted */ }
-    }
-    fetch_();
-    return () => controller.abort();
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(query)}&classId=${classId}`, { signal: controller.signal });
+          if (res.ok) {
+            const json = await res.json() as { data: { id: string; name: string; role: string; emailPrefix?: string }[] };
+            setUsers(json.data);
+            setSelectedIndex(0);
+          }
+        } catch { /* aborted */ }
+      })();
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, classId]);
 
   // @all 가상 항목 — query가 'all'의 prefix일 때 상단에 노출. 선택 시 id='all', name='all'.
