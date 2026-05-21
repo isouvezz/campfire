@@ -321,7 +321,12 @@ services:
       - "443:443"
     volumes:
       - ../nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../nginx/campfire-locations.inc:/etc/nginx/conf.d/campfire-locations.inc:ro
       - ../nginx/ssl:/etc/nginx/ssl:ro
+      # Let's Encrypt cert — certbot이 호스트 /etc/letsencrypt에 발급/갱신, nginx는 read-only
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      # ACME HTTP-01 challenge webroot — certbot이 challenge 파일 쓰고 nginx가 serve
+      - /var/www/certbot:/var/www/certbot:ro
     depends_on:
       - web
       - api
