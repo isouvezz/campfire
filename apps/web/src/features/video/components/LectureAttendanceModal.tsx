@@ -98,7 +98,7 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
     <>
       <div className="fixed inset-0 z-[90] bg-black/60" onClick={onClose} aria-hidden />
       <div className="fixed inset-0 z-[91] flex items-center justify-center p-4 pointer-events-none">
-        <div ref={focusTrapRef} className="pointer-events-auto flex h-[80vh] max-h-[640px] w-full max-w-md flex-col overflow-hidden rounded-lg border border-[#3f4147] bg-[#2c2e35] shadow-xl">
+        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="강의 출입 기록" className="pointer-events-auto flex h-[80vh] max-h-[640px] w-full max-w-md flex-col overflow-hidden rounded-lg border border-[#3f4147] bg-[#2c2e35] shadow-xl">
           <header className="flex items-center justify-between border-b border-[#3f4147] px-4 py-3">
             <h3 className="text-sm font-semibold text-white">강의 출입 기록</h3>
             <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">

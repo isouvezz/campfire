@@ -1,5 +1,8 @@
 'use client';
 
+import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+
 interface Props {
   onClose: () => void;
 }
@@ -9,15 +12,18 @@ interface Props {
  * Spec §3 S4의 카피 그대로.
  */
 export function CameraOsBlockedModal({ onClose }: Props) {
+  useEscClose(onClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="camera-os-blocked-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onClick={onClose}
     >
       <div
+        ref={focusTrapRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="camera-os-blocked-title"
         className="max-w-md rounded-lg bg-zinc-900 p-6 text-zinc-100 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
