@@ -310,6 +310,8 @@ model ChannelMember {
   user    User    @relation(fields: [userId], references: [id])
 
   @@unique([channelId, userId])
+  @@index([channelId])
+  @@index([userId])
   @@map("channel_members")
 }
 
@@ -450,6 +452,8 @@ model VoiceParticipant {
   user    User    @relation(fields: [userId], references: [id])
 
   @@unique([channelId, userId])
+  @@index([channelId])
+  @@index([userId])
   @@map("voice_participants")
 }
 
