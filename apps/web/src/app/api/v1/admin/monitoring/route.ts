@@ -1,7 +1,19 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import * as Sentry from '@sentry/nextjs';
 import { activeUsersWhere, type MonitoringSummaryDto } from '@campfire/shared';
+
+import { env } from '@/lib/env';
+
+// Sentry는 production에서만 동적 import (dev에서 turbopack resolve와 충돌 회피).
+async function captureToSentry(error: unknown): Promise<void> {
+  if (!env.isProduction) return;
+  try {
+    const sentry = await import('@sentry/nextjs');
+    sentry.captureException(error);
+  } catch {
+    /* silent */
+  }
+}
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
@@ -52,7 +64,7 @@ async function fetchLiveRooms(): Promise<MonitoringSummaryDto['liveRooms']> {
     return out;
   } catch (error) {
     console.error('[monitoring] listRooms failed:', error);
-    Sentry.captureException(error);
+    void captureToSentry(error);
     return [];
   }
 }
