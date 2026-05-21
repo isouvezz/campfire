@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Trash2 } from 'lucide-react';
+import { useEscClose } from '@/hooks/useEscClose';
 
 interface ChannelSettingsModalProps {
   isOpen: boolean;
@@ -41,14 +42,7 @@ export function ChannelSettingsModal({
     }
   }, [isOpen, channelName, channelDescription]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useEscClose(onClose);
 
   if (!isOpen) return null;
 

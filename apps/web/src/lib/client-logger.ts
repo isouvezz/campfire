@@ -35,6 +35,13 @@ function push(level: Level, source: Source, message: string, context?: Record<st
   const last = lastSeen.get(key);
   if (last && now - last < DEDUPE_MS) return;
   lastSeen.set(key, now);
+  // unbounded 누적 회귀 방지 — DEDUPE_MS(5s) 초과 entry는 더 이상 dedupe 쓰이지 않으니 prune.
+  // 매 push마다 cleanup 비용 작음(Map.entries iter).
+  if (lastSeen.size > 200) {
+    for (const [k, t] of lastSeen) {
+      if (now - t > DEDUPE_MS) lastSeen.delete(k);
+    }
+  }
 
   const sanitizedMessage = String(redact(message));
   const sanitizedContext = context ? (redact(context) as Record<string, unknown>) : undefined;

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useEscClose } from '@/hooks/useEscClose';
 
 interface KeyboardShortcutsModalProps {
   isOpen: boolean;
@@ -53,14 +53,7 @@ const SHORTCUT_GROUPS = [
 ];
 
 export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsModalProps) {
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  useEscClose(onClose);
 
   if (!isOpen) return null;
 

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useEscClose } from '@/hooks/useEscClose';
 import { TAB_IDS, TAB_LABELS, type TabId } from './ClassSettingsModal/_lib';
 import { GeneralTab } from './ClassSettingsModal/tabs/GeneralTab';
 import { ColorTab } from './ClassSettingsModal/tabs/ColorTab';
@@ -23,11 +24,7 @@ interface ClassSettingsModalProps {
 export function ClassSettingsModal({ classId, initialTab = 'general', onClose }: ClassSettingsModalProps) {
   const [tab, setTab] = useState<TabId>(initialTab);
 
-  useEffect(() => {
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [onClose]);
+  useEscClose(onClose);
 
   return (
     <div

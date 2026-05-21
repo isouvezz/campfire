@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Hash, Megaphone, Mic, X } from 'lucide-react';
 import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
 import { useCreateChannelCategory } from '@/features/chat/hooks/useCreateChannelCategory';
+import { useEscClose } from '@/hooks/useEscClose';
 
 interface CreateChannelModalProps {
   isOpen: boolean;
@@ -74,15 +75,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
     }
   }, [isOpen]);
 
-  // Escape로 닫기
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useEscClose(onClose);
 
   // private 토글 시 전체 사용자·그룹 fetch (검색 X, 즉시 리스트)
   useEffect(() => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, Check, Camera, Key } from 'lucide-react';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { Avatar } from './Avatar';
+import { useEscClose } from '@/hooks/useEscClose';
 import { useToast } from './Toast';
 
 interface ProfileSettingsModalProps {
@@ -38,6 +39,8 @@ export function ProfileSettingsModal({
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  useEscClose(onClose);
 
   useEffect(() => { setName(userName); }, [userName]);
   useEffect(() => { setAvatarUrl(userAvatarUrl ?? null); }, [userAvatarUrl]);

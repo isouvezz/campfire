@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { X, Clock, Video, Eye } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
+import { useEscClose } from '@/hooks/useEscClose';
 
 interface AttendanceItem {
   id: string;
@@ -59,6 +60,8 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [fromDate, setFromDate] = useState<string>(() => todayKstDateStr());
   const [toDate, setToDate] = useState<string>(() => todayKstDateStr());
+
+  useEscClose(onClose);
 
   useEffect(() => {
     // AbortController로 진행 중 fetch 취소 — 날짜 빠른 변경 시 이전 응답이 나중에 도착해

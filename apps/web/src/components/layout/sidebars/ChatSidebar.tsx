@@ -842,6 +842,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
         {canManage && (
           <button
             type="button"
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onSettings(); }}
             className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/ch:opacity-100"
             title="채널 설정"

@@ -14,6 +14,7 @@ import {
   type BackgroundEffect,
   type MediaSettings,
 } from '@/lib/media-settings';
+import { useEscClose } from '@/hooks/useEscClose';
 import { useToast } from './Toast';
 
 type TabKey = 'camera' | 'background' | 'microphone' | 'speaker';
@@ -28,6 +29,8 @@ interface MediaSettingsModalProps {
 export function MediaSettingsModal({ isOpen, onClose, cameraOptional }: MediaSettingsModalProps) {
   const [tab, setTab] = useState<TabKey>('camera');
   const [settings, setSettings] = useState<MediaSettings>(() => getMediaSettings());
+
+  useEscClose(onClose);
 
   useEffect(() => {
     if (isOpen) setSettings(getMediaSettings());

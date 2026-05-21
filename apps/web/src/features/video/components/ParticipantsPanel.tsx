@@ -298,11 +298,13 @@ function AbsentMemberRow({
 }
 
 function ConnectionDot({ quality }: { quality: ConnectionQuality }) {
+  // 색상 외 텍스트로도 상태 전달 — colorblind/screen reader 사용자 접근성.
   if (quality === ConnectionQuality.Excellent || quality === ConnectionQuality.Good) {
-    return <Wifi size={10} className={quality === ConnectionQuality.Excellent ? 'text-emerald-400' : 'text-zinc-400'} />;
+    const label = quality === ConnectionQuality.Excellent ? '연결 양호' : '연결 보통';
+    return <Wifi size={10} aria-label={label} role="img" className={quality === ConnectionQuality.Excellent ? 'text-emerald-400' : 'text-zinc-400'} />;
   }
-  if (quality === ConnectionQuality.Poor) return <Wifi size={10} className="text-amber-400" />;
-  if (quality === ConnectionQuality.Lost) return <WifiOff size={10} className="text-red-400" />;
+  if (quality === ConnectionQuality.Poor) return <Wifi size={10} aria-label="연결 불안정" role="img" className="text-amber-400" />;
+  if (quality === ConnectionQuality.Lost) return <WifiOff size={10} aria-label="연결 끊김" role="img" className="text-red-400" />;
   return null;
 }
 

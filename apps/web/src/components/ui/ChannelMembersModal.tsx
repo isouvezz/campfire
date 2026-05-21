@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { useEscClose } from '@/hooks/useEscClose';
 
 interface ClassUser {
   id: string;
@@ -43,15 +44,7 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
   const [pendingGroupIds, setPendingGroupIds] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
-  // Escape로 닫기
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useEscClose(onClose);
 
   // 초기 로드: 현재 멤버·그룹 + 클래스 전체 사용자·그룹 병렬 fetch
   useEffect(() => {
