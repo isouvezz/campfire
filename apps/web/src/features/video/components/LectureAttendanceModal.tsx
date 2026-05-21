@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { X, Clock } from 'lucide-react';
+import { X, Clock, Video, Eye } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 
 interface AttendanceItem {
@@ -12,6 +12,7 @@ interface AttendanceItem {
   startedAt: string;
   endedAt: string | null;
   durationSec: number | null;
+  mode: 'publisher' | 'viewer';
 }
 
 interface Props {
@@ -97,7 +98,18 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
                   <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
                     <Avatar userId={item.userId} name={item.userName} avatarUrl={item.userAvatarUrl} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] text-zinc-100">{item.userName}</div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[13px] text-zinc-100">{item.userName}</span>
+                        {item.mode === 'viewer' ? (
+                          <span className="flex items-center gap-0.5 rounded bg-zinc-700 px-1 text-[9px] font-semibold text-zinc-400" title="시청 입장">
+                            <Eye size={9} aria-hidden /> 시청
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-0.5 rounded bg-orange-500/15 px-1 text-[9px] font-semibold text-orange-400" title="카메라 입장">
+                            <Video size={9} aria-hidden /> 카메라
+                          </span>
+                        )}
+                      </div>
                       <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
                         <span>{formatKST(item.startedAt)}</span>
                         {item.endedAt ? (
