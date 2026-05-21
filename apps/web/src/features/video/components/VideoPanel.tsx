@@ -9,14 +9,14 @@ import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
   classId: string | null;
-  connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean } | null;
+  connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean; mode: 'publisher' | 'viewer' } | null;
   isConnecting: boolean;
   error: string | null;
   isActiveTab: boolean;
   socket: Socket | null;
   currentUserId: string;
   currentClassRole?: string;
-  onConnect: (classId: string) => void;
+  onConnect: (classId: string, mode?: 'auto' | 'publisher' | 'viewer') => void;
   onDisconnect: () => void;
   onSwitchToVideoTab: () => void;
   isLoungeConnected?: boolean;
@@ -99,6 +99,8 @@ export function VideoPanel({
             showRecording={isInstructor && connection.recordingEnabled}
             classId={classId}
             roomName={connection.roomName}
+            lectureMode={connection.mode}
+            onSwitchToPublisher={() => onConnect(classId, 'publisher')}
           />
         </div>
         {/* 브레이크아웃은 숨김 */}

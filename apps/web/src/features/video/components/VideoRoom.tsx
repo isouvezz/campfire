@@ -64,6 +64,10 @@ interface VideoRoomProps {
   showRecording?: boolean;
   classId?: string;
   roomName?: string;
+  /** publisher: 카메라/마이크 송출 가능 (1 device 제약). viewer: 시청 전용 (무제한 device). */
+  lectureMode?: 'publisher' | 'viewer';
+  /** viewer가 publisher 모드로 전환 요청 — 기존 publisher device 강제 disconnect됨. */
+  onSwitchToPublisher?: () => void;
 }
 
 
@@ -353,6 +357,35 @@ function RaisedHandsPanel() {
 }
 
 /** 풀모드 룸 본문 — 그리드 + 우측 참가자 패널(토글) + 컨트롤바 */
+/**
+ * viewer 모드 banner — "다른 디바이스에서 카메라 사용 중" 안내 + publisher 전환 버튼.
+ * 본인 publisher device가 활성일 때(자동 viewer 또는 명시 viewer) 노출.
+ */
+function ViewerBanner({ onSwitchToPublisher }: { onSwitchToPublisher?: () => void }) {
+  function handleSwitch() {
+    if (!onSwitchToPublisher) return;
+    if (!confirm('다른 디바이스의 카메라가 끊깁니다. 이 디바이스로 전환할까요?')) return;
+    onSwitchToPublisher();
+  }
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-zinc-700/60 bg-zinc-800/80 px-4 py-2 text-[12px] text-zinc-300">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden>📱</span>
+        <span>다른 디바이스에서 카메라 사용 중 · 시청 전용 모드</span>
+      </span>
+      {onSwitchToPublisher && (
+        <button
+          type="button"
+          onClick={handleSwitch}
+          className="rounded-md bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-orange-500"
+        >
+          카메라 모드로 전환
+        </button>
+      )}
+    </div>
+  );
+}
+
 function FullRoomBody({
   onDisconnect,
   showRecording,
@@ -360,6 +393,8 @@ function FullRoomBody({
   roomName,
   permissionError,
   onClearPermissionError,
+  lectureMode,
+  onSwitchToPublisher,
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
@@ -367,6 +402,8 @@ function FullRoomBody({
   roomName?: string;
   permissionError: string | null;
   onClearPermissionError: () => void;
+  lectureMode: 'publisher' | 'viewer';
+  onSwitchToPublisher?: () => void;
 }) {
   // 데스크톱(md+)은 사이드바 기본 열림, 모바일은 닫힘.
   // SSR 안전: 첫 렌더는 false, 마운트 후 matchMedia로 결정 (hydration 불일치 방지).
@@ -462,6 +499,9 @@ function FullRoomBody({
   return (
     <>
       <ConnectionBanner />
+      {lectureMode === 'viewer' && (
+        <ViewerBanner onSwitchToPublisher={onSwitchToPublisher} />
+      )}
       {showRecording && !participantsOpen && <RaisedHandsPanel />}
       <ReactionLayer />
       {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
@@ -1243,7 +1283,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1288,6 +1328,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
           roomName={roomName}
           permissionError={permissionError}
           onClearPermissionError={() => setPermissionError(null)}
+          lectureMode={lectureMode}
+          onSwitchToPublisher={onSwitchToPublisher}
         />
       )}
       {mode === 'pip' && (
