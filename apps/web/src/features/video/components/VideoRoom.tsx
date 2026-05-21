@@ -19,7 +19,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
@@ -631,6 +631,8 @@ function MoreActionsMenu({
   onOpenAttendance,
   onMuteAll,
   muteAllLoading,
+  onRemoveAll,
+  removeAllLoading,
 }: {
   isModerator: boolean;
   layout?: VideoLayout;
@@ -643,6 +645,8 @@ function MoreActionsMenu({
   onOpenAttendance?: () => void;
   onMuteAll: () => void;
   muteAllLoading: boolean;
+  onRemoveAll?: () => void;
+  removeAllLoading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -691,10 +695,10 @@ function MoreActionsMenu({
                 onClick={handle(onToggleParticipants)}
               />
             )}
-            <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
             {isModerator && onOpenAttendance && (
               <MenuItem icon={<History size={14} />} label="출입 기록" onClick={handle(onOpenAttendance)} />
             )}
+            <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
             {isModerator && (
               <>
                 <div className="my-1 border-t border-zinc-700/60" />
@@ -704,6 +708,14 @@ function MoreActionsMenu({
                   onClick={handle(() => { if (!muteAllLoading) onMuteAll(); })}
                   disabled={muteAllLoading}
                 />
+                {onRemoveAll && (
+                  <MenuItem
+                    icon={<UserX size={14} className="text-red-400" />}
+                    label="참여자 모두 퇴장"
+                    onClick={handle(() => { if (!removeAllLoading) onRemoveAll(); })}
+                    disabled={removeAllLoading}
+                  />
+                )}
               </>
             )}
           </div>
@@ -774,6 +786,7 @@ function VideoControlBar({
 
   const [handRaised, setHandRaised] = useState(false);
   const [muteAllLoading, setMuteAllLoading] = useState(false);
+  const [removeAllLoading, setRemoveAllLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // useLocalParticipant 훅은 attributes 변경에 재렌더를 트리거하지 않으므로 직접 listen
@@ -848,6 +861,33 @@ function VideoControlBar({
       toast('네트워크 오류로 음소거 실패', 'error');
     } finally {
       setMuteAllLoading(false);
+    }
+  }
+
+  async function removeAll() {
+    if (!classId || !roomName) return;
+    if (!confirm('현재 강의실의 모든 참가자를 강제 퇴장시킵니다. 본인은 유지됩니다. 계속할까요?')) return;
+    setRemoveAllLoading(true);
+    try {
+      const res = await fetch('/api/v1/livekit/remove-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId, roomName }),
+      });
+      if (!res.ok) {
+        toast('전체 퇴장 실패', 'error');
+      } else {
+        const json = await res.json().catch(() => null) as { data?: { ok: boolean; removedCount: number; attemptedCount: number } } | null;
+        if (json?.data && !json.data.ok) {
+          toast(`일부 참가자만 퇴장됨 (${json.data.removedCount}/${json.data.attemptedCount})`, 'error');
+        } else if (json?.data) {
+          toast(`전체 퇴장 완료 (${json.data.removedCount}명)`, 'success');
+        }
+      }
+    } catch {
+      toast('네트워크 오류로 퇴장 실패', 'error');
+    } finally {
+      setRemoveAllLoading(false);
     }
   }
 
@@ -937,6 +977,8 @@ function VideoControlBar({
           onOpenAttendance={onOpenAttendance}
           onMuteAll={muteAll}
           muteAllLoading={muteAllLoading}
+          onRemoveAll={removeAll}
+          removeAllLoading={removeAllLoading}
         />
       </div>
 
