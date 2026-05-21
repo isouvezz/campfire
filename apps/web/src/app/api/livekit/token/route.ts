@@ -62,19 +62,15 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // mode 결정 — 'auto'일 때 본인 publisher 활성 여부로 자동 선택.
-  // spec: docs/superpowers/specs/2026-05-21-multi-device-viewer.md
-  let resolvedMode: 'publisher' | 'viewer' = requestedMode === 'viewer' ? 'viewer' : 'publisher';
-  if (requestedMode === 'auto') {
-    try {
-      const rs = new RoomServiceClient(livekitHost, apiKey, apiSecret);
-      const participants = await rs.listParticipants(roomName);
-      const selfPublisherActive = participants.some((p) => p.identity === session.user.id);
-      if (selfPublisherActive) resolvedMode = 'viewer';
-    } catch {
-      // listParticipants 실패(빈 룸 등)는 publisher default — 자연스러운 fallback.
-    }
-  }
+  // mode 결정.
+  // 'viewer' 명시 → viewer 발급.
+  // 'auto' | 'publisher' → publisher 발급 (takeover. LiveKit이 기존 동일 identity disconnect).
+  //
+  // 이전 'auto'에서 본인 publisher 활성 시 자동 viewer로 변경하던 로직은 자기 자신의
+  // 잔재 publisher를 다른 device로 오인해 모바일이 viewer로 발급되어 cam 사용 불가
+  // (튕김) 회귀가 발생. device 식별 메커니즘(localStorage deviceId + AccessToken metadata)
+  // 도입 시 자동 viewer 결정 재활성 예정.
+  const resolvedMode: 'publisher' | 'viewer' = requestedMode === 'viewer' ? 'viewer' : 'publisher';
 
   const identity = resolvedMode === 'viewer' ? buildViewerIdentity(session.user.id) : session.user.id;
 
