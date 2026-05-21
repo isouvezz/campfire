@@ -286,4 +286,48 @@ resource "oci_objectstorage_object_lifecycle_policy" "uploads_lifecycle" {
       inclusion_prefixes = ["captures/"]
     }
   }
+
+  # Postgres 일일 backup 30일 보관.
+  # /opt/campfire/infra/scripts/backup-to-oci.sh (운영 root cron, 매일 UTC 18:00 = KST 03:00)가
+  # campfire/db/YYYY/MM/DD/ 경로로 업로드. disaster recovery RPO ≈ 1일.
+  # 30일 이전 자동 DELETE — 누적 방지 + 비용 통제.
+  rules {
+    name        = "postgres-backups-30day-retention"
+    is_enabled  = true
+    target      = "objects"
+    time_amount = 30
+    time_unit   = "DAYS"
+
+    object_name_filter {
+      inclusion_prefixes = ["campfire/db/"]
+    }
+  }
+}
+
+# ============================================
+# Boot Volume Backup — 운영 인스턴스 자동 스냅샷
+# ============================================
+# OCI 제공 Bronze preset 사용:
+#   - 매일 INCREMENTAL (7일 보관)
+#   - 매주 INCREMENTAL (4주 보관)
+#   - 매월 FULL (1년 보관)
+# 스냅샷은 자동으로 OCI 관리 키로 암호화(at-rest).
+# disaster recovery RPO ≈ 1일, 보관 1년 → 인스턴스 손상/실수로 wipe 시 복원 가능.
+
+data "oci_core_volume_backup_policies" "bronze" {
+  filter {
+    name   = "display_name"
+    values = ["bronze"]
+  }
+}
+
+data "oci_core_boot_volume_attachments" "campfire" {
+  availability_domain = data.oci_identity_availability_domains.ads.availability_domains[0].name
+  compartment_id      = var.compartment_ocid
+  instance_id         = oci_core_instance.campfire.id
+}
+
+resource "oci_core_volume_backup_policy_assignment" "boot_volume" {
+  asset_id  = data.oci_core_boot_volume_attachments.campfire.boot_volume_attachments[0].boot_volume_id
+  policy_id = data.oci_core_volume_backup_policies.bronze.volume_backup_policies[0].id
 }
