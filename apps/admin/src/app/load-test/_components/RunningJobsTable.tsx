@@ -10,7 +10,7 @@ export function RunningJobsTable({ jobs, onStop }: { jobs: Job[]; onStop: (id: s
 
   const openLog = async (id: string) => {
     setLogOpen(id);
-    const res = await fetch(`/api/v1/admin/loadtest/jobs/${id}/log?tail=300`);
+    const res = await fetch(`/admin/api/v1/admin/loadtest/jobs/${id}/log?tail=300`);
     setLogText(res.ok ? await res.text() : `(로그 가져오기 실패: ${res.status})`);
   };
 

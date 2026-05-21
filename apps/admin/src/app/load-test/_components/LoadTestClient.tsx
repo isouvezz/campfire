@@ -17,6 +17,9 @@ type Target = { id: string; name: string };
 type Job = { id: string; botId: string; kind: Kind; roomName: string; publisherCount: number; status: string; startedAt: string | null; endedAt: string | null; createdAt: string; bot: { id: string; name: string } };
 
 const POLL_MS = 5000;
+// admin app은 basePath '/admin'으로 마운트되어, 클라이언트 fetch 시 prefix를 명시해야 함.
+// (next.config.js의 basePath는 window.fetch에 자동 적용되지 않음.)
+const API = '/admin/api/v1/admin/loadtest';
 
 export function LoadTestClient() {
   const { toast } = useToast();
@@ -28,9 +31,9 @@ export function LoadTestClient() {
 
   const refetch = useCallback(async () => {
     const [botsRes, runningRes, recentRes] = await Promise.all([
-      fetch('/api/v1/admin/loadtest/bots').then((r) => r.json()),
-      fetch('/api/v1/admin/loadtest/jobs?status=RUNNING').then((r) => r.json()),
-      fetch('/api/v1/admin/loadtest/jobs?limit=20').then((r) => r.json()),
+      fetch(`${API}/bots`).then((r) => r.json()),
+      fetch(`${API}/jobs?status=RUNNING`).then((r) => r.json()),
+      fetch(`${API}/jobs?limit=20`).then((r) => r.json()),
     ]);
     setBots(botsRes.bots ?? []);
     setRunningJobs(runningRes.jobs ?? []);
@@ -41,8 +44,8 @@ export function LoadTestClient() {
     let cancelled = false;
     (async () => {
       const [cls, voice] = await Promise.all([
-        fetch('/api/v1/admin/loadtest/targets?kind=CLASSROOM').then((r) => r.json()),
-        fetch('/api/v1/admin/loadtest/targets?kind=VOICE').then((r) => r.json()),
+        fetch(`${API}/targets?kind=CLASSROOM`).then((r) => r.json()),
+        fetch(`${API}/targets?kind=VOICE`).then((r) => r.json()),
       ]);
       if (!cancelled) setTargets({ CLASSROOM: cls.targets ?? [], VOICE: voice.targets ?? [] });
     })();
@@ -54,7 +57,7 @@ export function LoadTestClient() {
   const handleSubmit = useCallback(async (input: { botId: string; kind: Kind; targetId: string; publisherCount: number; videoEnabled: boolean; durationMin: number }) => {
     setSubmitting(true);
     try {
-      const res = await fetch('/api/v1/admin/loadtest/jobs', {
+      const res = await fetch(`${API}/jobs`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
       });
       const body = await res.json();
@@ -70,7 +73,7 @@ export function LoadTestClient() {
   }, [refetch, toast]);
 
   const handleStop = useCallback(async (jobId: string) => {
-    const res = await fetch(`/api/v1/admin/loadtest/jobs/${jobId}`, { method: 'DELETE' });
+    const res = await fetch(`${API}/jobs/${jobId}`, { method: 'DELETE' });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       toast(`중지 실패: ${body?.error?.code ?? res.status}`, 'error');

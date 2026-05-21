@@ -6,6 +6,7 @@ export default defineConfig({
     passWithNoTests: true,
     fileParallelism: false,
     testTimeout: 30000,
+    exclude: ['node_modules', '**/e2e/**'],
     coverage: {
       provider: 'v8',
       include: [

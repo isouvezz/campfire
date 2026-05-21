@@ -2,6 +2,18 @@
 import { useState, useMemo } from 'react';
 import { isCapacityExceeded, type Kind } from '../_lib';
 
+// 숫자 입력에서 leading zero 차단 — type="number"는 React controlled로 normalize되지 않아
+// "00123" 같은 표시가 남는 문제를 해결하기 위해 digits만 추출 후 parseInt round-trip.
+function parseDigits(v: string): number {
+  const cleaned = v.replace(/\D/g, '');
+  if (cleaned === '') return 0;
+  const n = parseInt(cleaned, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+function displayNum(n: number): string {
+  return n > 0 ? String(n) : '';
+}
+
 type Bot = { id: string; name: string; capacityMax: number; remainingCapacity: number; online: boolean; enabled: boolean };
 type Target = { id: string; name: string };
 
@@ -68,10 +80,12 @@ export function NewTestForm({
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs text-zinc-400 mb-1">인원 수</label>
+          <label className="block text-xs text-zinc-400 mb-1">인원 수 (1~350)</label>
           <input
-            type="number" min={1} max={350} value={publisherCount}
-            onChange={(e) => setPublisherCount(parseInt(e.target.value || '0', 10))}
+            type="text" inputMode="numeric" pattern="[0-9]*"
+            value={displayNum(publisherCount)}
+            placeholder="50"
+            onChange={(e) => setPublisherCount(Math.min(parseDigits(e.target.value), 9999))}
             className={`w-full rounded bg-zinc-950 border px-3 py-2 text-sm font-mono ${exceeded ? 'border-red-500' : 'border-zinc-700'}`}
           />
           {exceeded && selectedBot && (
@@ -79,10 +93,12 @@ export function NewTestForm({
           )}
         </div>
         <div>
-          <label className="block text-xs text-zinc-400 mb-1">지속 시간 (분)</label>
+          <label className="block text-xs text-zinc-400 mb-1">지속 시간 (분, 1~120)</label>
           <input
-            type="number" min={1} max={120} value={durationMin}
-            onChange={(e) => setDurationMin(parseInt(e.target.value || '0', 10))}
+            type="text" inputMode="numeric" pattern="[0-9]*"
+            value={displayNum(durationMin)}
+            placeholder="10"
+            onChange={(e) => setDurationMin(Math.min(parseDigits(e.target.value), 999))}
             className="w-full rounded bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm font-mono"
           />
         </div>
