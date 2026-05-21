@@ -11,6 +11,7 @@ import { ChannelCategorySection } from '@/features/chat/components/ChannelCatego
 import { getCollapsedCategories, setCollapsedCategories } from '@/features/chat/lib/category-collapse-storage';
 import { CSS } from '@dnd-kit/utilities';
 import { FavoritesSection } from '../FavoritesSection';
+import { LectureEntry } from './LectureEntry';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
@@ -191,6 +192,9 @@ export const ChatSidebar = memo(function ChatSidebar({
     <>
       {/* 스크롤 영역 */}
       <div className="flex-1 overflow-y-auto">
+        {/* 강의 entry (사이드바 최상단 — 일반 채널과 구분되는 디자인) */}
+        {selectedClassId && <LectureEntry classId={selectedClassId} />}
+
         {/* 즐겨찾기 섹션 */}
         {selectedClassId && (
           <FavoritesSection
@@ -666,28 +670,6 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
       onDragEnd={handleDragEnd}
       sensors={sensors}
     >
-      {canCreateChannel && (
-        <div className="mb-2 flex items-center justify-end gap-0.5 px-1">
-          <button
-            type="button"
-            onClick={onOpenCreateChannelModal}
-            className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
-            title="채널 만들기"
-            aria-label="채널 만들기"
-          >
-            <Plus size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreatingCategory(true)}
-            className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
-            title="새 카테고리 추가"
-            aria-label="새 카테고리 추가"
-          >
-            <FolderPlus size={14} />
-          </button>
-        </div>
-      )}
       {creatingCategory && (
         <div className="mb-2 px-1">
           <input
@@ -707,7 +689,8 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
         </div>
       )}
 
-      {/* 기본 섹션 (categoryId=null) — header 동일 컴포넌트, canEdit=false로 rename/delete 불가 */}
+      {/* 기본 섹션 (categoryId=null) — header 동일 컴포넌트, canEdit=false로 rename/delete 불가.
+          [+ 채널] [+ 카테고리] 버튼은 기본 카테고리 헤더 우측 rightActions slot에 위치. */}
       <ChannelCategorySection
         classId={classId}
         category={null}
@@ -715,6 +698,28 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
         collapsed={collapsedIds.has('__default__')}
         canEdit={false}
         onToggle={() => toggleCollapse('__default__')}
+        rightActions={canCreateChannel ? (
+          <div className="flex gap-0.5">
+            <button
+              type="button"
+              onClick={onOpenCreateChannelModal}
+              className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+              title="채널 만들기"
+              aria-label="채널 만들기"
+            >
+              <Plus size={11} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreatingCategory(true)}
+              className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+              title="새 카테고리 추가"
+              aria-label="새 카테고리 추가"
+            >
+              <FolderPlus size={11} />
+            </button>
+          </div>
+        ) : undefined}
         renderChannel={(ch) => (
           <SortableChannelItem
             key={ch.id}

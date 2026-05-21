@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronDown, ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
@@ -14,9 +14,11 @@ interface Props {
   collapsed: boolean;
   canEdit: boolean;
   onToggle: () => void;
+  /** 우측 액션 슬롯 — 기본 카테고리에서 [+ 채널] [+ 카테고리] 등 표시용 */
+  rightActions?: ReactNode;
 }
 
-export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, canEdit, onToggle }: Props) {
+export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, canEdit, onToggle, rightActions }: Props) {
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(name);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -133,6 +135,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
           </button>
         </div>
       )}
+      {rightActions}
     </div>
   );
 }

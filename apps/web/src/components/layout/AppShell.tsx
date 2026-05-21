@@ -5,10 +5,10 @@ import { useRouter, useParams, usePathname, useSearchParams } from 'next/navigat
 import { Menu, Search } from 'lucide-react';
 import { SidebarShell } from './SidebarShell';
 import { ClassDropdown } from './ClassDropdown';
+import { Logo } from './Logo';
 import { ActiveSidebar } from './ActiveSidebar';
 import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
-import { TabBar, type TabId } from './TabBar';
 import { tabFromPathname } from './tab-from-pathname';
 import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
@@ -68,19 +68,6 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
-  const onTabChange = useCallback((tab: TabId) => {
-    if (!selectedClassId) return;
-    if (tab === 'chat') {
-      const targetChannel = selectedChannel?.id ?? channels[0]?.id;
-      if (targetChannel) {
-        router.push(`/c/${selectedClassId}/chat/${targetChannel}`);
-      } else {
-        router.push(`/c/${selectedClassId}/chat`);
-      }
-    } else {
-      router.push(`/c/${selectedClassId}/${tab}`);
-    }
-  }, [router, selectedClassId, selectedChannel, channels]);
   const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
   const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
@@ -625,17 +612,25 @@ export function AppShell() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         top={
-          <ClassDropdown
-            classes={classes.map((c) => ({
-              classId: c.classId,
-              className: c.className,
-              role: c.role,
-            }))}
-            currentClassId={selectedClassId}
-            onSelectClass={handleClassSelect}
-            onOpenSettings={openClassSettings}
-            canOpenSettings={canEditClassSettings(currentClassRole, session?.user?.role === 'ADMIN')}
-          />
+          <>
+            <Logo
+              mode={branding.mode}
+              text={branding.text}
+              image={branding.image}
+              loaded={branding.loaded}
+            />
+            <ClassDropdown
+              classes={classes.map((c) => ({
+                classId: c.classId,
+                className: c.className,
+                role: c.role,
+              }))}
+              currentClassId={selectedClassId}
+              onSelectClass={handleClassSelect}
+              onOpenSettings={openClassSettings}
+              canOpenSettings={canEditClassSettings(currentClassRole, session?.user?.role === 'ADMIN')}
+            />
+          </>
         }
         bottom={
           <ProfileFooter
@@ -691,10 +686,6 @@ export function AppShell() {
           <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
             <Search size={18} />
           </button>
-        </div>
-
-        <div className="hidden md:block">
-          <TabBar activeTab={activeTab} onTabChange={onTabChange} />
         </div>
 
         {/* 소켓 연결 해제 배너 */}
@@ -870,11 +861,6 @@ export function AppShell() {
             classId={selectedClassId ?? undefined}
           />
         )}
-
-        {/* 모바일 하단 탭 바 — 풀폭 분할 */}
-        <div className="md:hidden pb-[env(safe-area-inset-bottom)]">
-          <TabBar activeTab={activeTab} onTabChange={onTabChange} variant="bottom-bar" />
-        </div>
 
         {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출 (룸 active 시 자동 숨김) */}
         <CameraPiP />

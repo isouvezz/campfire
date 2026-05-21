@@ -15,6 +15,8 @@ interface Props {
   canEdit: boolean;
   onToggle: () => void;
   renderChannel: (channel: ChannelLike) => ReactNode;
+  /** 카테고리 헤더 우측 액션 슬롯 — 기본 카테고리 [+ 채널] [+ 카테고리] 등 */
+  rightActions?: ReactNode;
 }
 
 /** Empty-category droppable id format: `empty:${sortableContextId}`.
@@ -43,6 +45,7 @@ export function ChannelCategorySection({
   canEdit,
   onToggle,
   renderChannel,
+  rightActions,
 }: Props) {
   const sortableId = category ? category.id : '__default__';
   const headerName = category ? category.name : '채널';
@@ -56,6 +59,7 @@ export function ChannelCategorySection({
         collapsed={collapsed}
         canEdit={canEdit}
         onToggle={onToggle}
+        rightActions={rightActions}
       />
       {!collapsed && (
         <SortableContext
