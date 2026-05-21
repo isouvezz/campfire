@@ -14,6 +14,7 @@ import {
   mapMembersByUserId,
   sortParticipantsForPanel,
 } from './_lib';
+import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
 
 interface MemberInfo {
   userId: string;
@@ -89,13 +90,17 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
     };
   }, [room]);
 
-  const sorted = sortParticipantsForPanel(participants);
+  // publisher / viewer 분류 — viewer는 identity prefix(:viewer-)로 판별.
+  // 출입 카운트/미참가 계산은 publisher 기준 (viewer는 시청만이라 카운트에 안 포함).
+  const publishers = participants.filter((p) => !isViewerIdentity(p.identity));
+  const viewers = participants.filter((p) => isViewerIdentity(p.identity));
+  const sorted = sortParticipantsForPanel(publishers);
 
-  // 미참가자 = 클래스 멤버 - 현재 LiveKit room 입장자.
+  // 미참가자 = 클래스 멤버 - publisher userId 집합.
   // BOT 계정은 미참가자 목록에 노출하지 않음(role !== 'BOT').
-  const participantIds = new Set(participants.map((p) => p.identity));
+  const publisherUserIds = new Set(publishers.map((p) => parseUserId(p.identity)));
   const absentMembers = Object.values(members)
-    .filter((m) => !participantIds.has(m.userId) && m.role !== 'BOT')
+    .filter((m) => !publisherUserIds.has(m.userId) && m.role !== 'BOT')
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
   function openProfile(p: Participant, e: React.MouseEvent) {
@@ -132,7 +137,12 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
       <div className="md:hidden fixed inset-0 z-[80] bg-black/50" onClick={onClose} aria-hidden="true" />
       <aside className="flex flex-col bg-[#232428] border-l border-[#202225] h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-xs md:relative md:w-72 md:shrink-0 md:z-auto md:inset-auto">
       <header className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
-        <h3 className="text-sm font-semibold text-white">참가자 ({participants.length})</h3>
+        <h3 className="text-sm font-semibold text-white">
+          참가자 ({publishers.length})
+          {viewers.length > 0 && (
+            <span className="ml-1 text-[11px] font-normal text-zinc-500">· 시청 {viewers.length}</span>
+          )}
+        </h3>
         <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="패널 닫기">
           <X size={16} />
         </button>
