@@ -10,28 +10,16 @@ interface LogoProps {
 /**
  * 사이드바 최상단 로고 영역. ClassDropdown 바로 위.
  *
- * - 높이는 ClassDropdown과 동일한 h-12 (48px).
- * - branding loaded 전에는 빈 placeholder(깜빡임 방지).
- * - image mode: 클래스/플랫폼 brandingImage 표시(최대 h-8, contain).
- * - text mode: brandingText(또는 fallback "Campfire") 표시.
+ * - 로고 이미지가 지정된 경우만 노출. 미지정(text mode/inherit fallback)이면 영역 자체 숨김.
+ * - loaded 전에는 깜빡임 방지를 위해 null(미렌더).
+ * - 노출 시 h-12(ClassDropdown과 동일 높이).
  */
 export function Logo({ mode, text, image, loaded }: LogoProps) {
-  if (!image && !text) {
-    return null;
-  }
-  if (!loaded) {
-    return <div className="h-12 border-b border-[#2c2e35]" aria-hidden />;
-  }
-  if (mode === 'image' && image) {
-    return (
-      <div className="flex h-12 w-full items-center justify-center border-b border-[#2c2e35] bg-[#2c2e35] px-3">
-        <img src={image} alt={text || 'Logo'} className="max-h-8 max-w-full object-contain" />
-      </div>
-    );
-  }
+  if (!loaded) return null;
+  if (mode !== 'image' || !image) return null;
   return (
-    <div className="flex h-12 w-full items-center border-b border-[#2c2e35] px-3 text-sm font-bold text-white">
-      <span className="truncate">{text}</span>
+    <div className="flex h-12 w-full items-center justify-center border-b border-[#2c2e35] bg-[#2c2e35] px-3">
+      <img src={image} alt={text || 'Logo'} className="max-h-8 max-w-full object-contain" />
     </div>
   );
 }
