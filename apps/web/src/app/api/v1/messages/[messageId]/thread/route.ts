@@ -5,6 +5,8 @@ import { withErrorHandler } from '@/lib/api-error';
 import { computeThreadReplyRecipients } from '@/lib/notification-recipients';
 import { getEmitter } from '@/lib/socket-emitter';
 import { isManagementRole } from '@campfire/shared';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 
 // 스레드 메시지 목록 조회
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ messageId: string }> }) => {
@@ -108,22 +110,40 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Parent message not found' } }, { status: 404 });
   }
 
-  // enrollment 확인
+  // 채널 접근 권한 확인 — DM/private 채널 비참가자가 thread reply 로 침투 가능했음.
   const channel = await prisma.channel.findUnique({
     where: { id: parent.channelId },
-    select: { classId: true },
+    select: { classId: true, type: true, name: true, isPrivate: true, allowManagerBypass: true },
   });
 
   if (!channel) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
   }
 
-  const enrollment = await prisma.enrollment.findUnique({
-    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
-  });
-
-  if (!enrollment) {
-    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  let enrollment: { role: 'STUDENT' | 'MENTOR' | 'ASSISTANT' | 'INSTRUCTOR' | 'MANAGER' } | null = null;
+  if (channel.type === 'DM') {
+    if (!isDmParticipant(channel.name, session.user.id)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a DM participant' } }, { status: 403 });
+    }
+  } else {
+    enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+      select: { role: true },
+    });
+    if (!enrollment) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+    }
+    const allowed = await canAccessChannelContent({
+      channelId: parent.channelId,
+      userId: session.user.id,
+      classId: channel.classId,
+      enrollment,
+      userRole: session.user.role,
+      channel: { isPrivate: channel.isPrivate, allowManagerBypass: channel.allowManagerBypass },
+    });
+    if (!allowed) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
+    }
   }
 
   const reply = await prisma.message.create({
