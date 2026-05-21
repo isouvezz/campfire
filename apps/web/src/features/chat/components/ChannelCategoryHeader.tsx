@@ -108,7 +108,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         className="flex flex-1 items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-300"
         aria-label={collapsed ? '펼치기' : '접기'}
       >
-        {collapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+        {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
         <span className="truncate">{name}</span>
       </button>
       {showActions && (
