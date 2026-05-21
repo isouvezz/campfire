@@ -83,13 +83,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
+    // raw identity는 viewer 모드일 때 'userId:viewer-xxx' 형식이라 user FK 위반.
+    // userId 컬럼은 parseUserId(실 user.id)로, 원본 identity는 details에 보존.
+    const rawIdentity = event.participant?.identity;
     await logAudit({
-      userId: event.participant?.identity,
+      userId: rawIdentity ? parseUserId(rawIdentity) : undefined,
       action,
       target: event.room?.name ?? event.egressInfo?.roomName,
       details: {
         event: event.event,
         roomSid: event.room?.sid,
+        participantIdentity: rawIdentity,
         participantName: event.participant?.name,
         participantSid: event.participant?.sid,
         // 트랙 풍부화 — 코덱·해상도·simulcast로 품질 분석 가능
@@ -323,17 +327,22 @@ async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
   if (event.event === 'participant_joined') {
     // idempotent open + exclusive: 같은 type의 다른 targetId 활성 row close 후 새 row open.
     // 강의는 raw identity 단위로 row 식별 (publisher + viewer 분리).
+    // viewer는 exclusive 적용 X — viewer가 join한다고 다른 room의 publisher dwell이 close되면
+    // 잘못된 출입 기록이 됨 (사용자 B 강의에서 카메라 켠 채로 강의 A를 시청 가능).
+    const applyExclusive = mode !== 'viewer';
     await prisma.$transaction(
       async (tx) => {
         const existing = await tx.dwellSession.findFirst({
           where: { userId, type, targetId: roomName, endedAt: null, ...identityFilter },
         });
         if (existing) return existing;
-        // 같은 user 같은 type 다른 targetId 활성 row 정리 (exclusive — 다른 강의/라운지 동시 X)
-        await tx.dwellSession.updateMany({
-          where: { userId, type, endedAt: null, NOT: { targetId: roomName } },
-          data: { endedAt: new Date() },
-        });
+        if (applyExclusive) {
+          // 같은 user 같은 type 다른 targetId 활성 publisher row 정리 (다른 강의/라운지 동시 X)
+          await tx.dwellSession.updateMany({
+            where: { userId, type, endedAt: null, NOT: { targetId: roomName } },
+            data: { endedAt: new Date() },
+          });
+        }
         return tx.dwellSession.create({
           data: {
             userId,

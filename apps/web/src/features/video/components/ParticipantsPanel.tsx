@@ -91,16 +91,17 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
   }, [room]);
 
   // publisher / viewer 분류 — viewer는 identity prefix(:viewer-)로 판별.
-  // 출입 카운트/미참가 계산은 publisher 기준 (viewer는 시청만이라 카운트에 안 포함).
+  // 헤더 카운트는 publisher만, viewer는 별도 카운트.
   const publishers = participants.filter((p) => !isViewerIdentity(p.identity));
   const viewers = participants.filter((p) => isViewerIdentity(p.identity));
   const sorted = sortParticipantsForPanel(publishers);
 
-  // 미참가자 = 클래스 멤버 - publisher userId 집합.
+  // 미참가자 = 클래스 멤버 - 어떤 mode로든 입장한 user 집합.
+  // viewer만 입장한 학생도 "강의 참여 중"이라 absent에서 제외 (UX 모순 방지).
   // BOT 계정은 미참가자 목록에 노출하지 않음(role !== 'BOT').
-  const publisherUserIds = new Set(publishers.map((p) => parseUserId(p.identity)));
+  const presentUserIds = new Set(participants.map((p) => parseUserId(p.identity)));
   const absentMembers = Object.values(members)
-    .filter((m) => !publisherUserIds.has(m.userId) && m.role !== 'BOT')
+    .filter((m) => !presentUserIds.has(m.userId) && m.role !== 'BOT')
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
   function openProfile(p: Participant, e: React.MouseEvent) {
