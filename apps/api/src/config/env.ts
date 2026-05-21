@@ -30,4 +30,13 @@ export const config = {
     secret: required('AUTH_SECRET'),
   },
   internalToken: optional('INTERNAL_SCHEDULER_TOKEN', ''),
+  oci: {
+    namespace: optional('OCI_STORAGE_NAMESPACE', ''),
+    bucket: optional('OCI_STORAGE_BUCKET', 'campfire-uploads'),
+    region: optional('OCI_STORAGE_REGION', optional('OCI_REGION', 'ap-chuncheon-1')),
+    accessKey: optional('OCI_STORAGE_ACCESS_KEY', ''),
+    secretKey: optional('OCI_STORAGE_SECRET_KEY', ''),
+  },
+  /** orphan cleanup cron — true이면 삭제 안 하고 count만 로그. 운영 검증 후 false로 전환. */
+  uploadOrphanCleanupDryRun: optional('UPLOAD_ORPHAN_CLEANUP_DRY_RUN', 'true').toLowerCase() !== 'false',
 } as const;

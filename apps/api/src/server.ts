@@ -18,6 +18,7 @@ import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.
 import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
 import { initCameraCaptureTrigger } from './scheduler/camera-capture-trigger.js';
 import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
+import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-cleanup.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
 import { cleanupOrphans as cleanupChannelDwellOrphans } from './lib/channel-dwell-session.js';
@@ -187,6 +188,13 @@ async function start(): Promise<void> {
     await initCaptureCleanupScheduler();
   } catch (err) {
     console.error('[capture-cleanup] init failed:', err);
+  }
+
+  // OCI uploads bucket orphan 객체 정리 — 매일 04:30 KST (capture-cleanup 03:30 직후)
+  try {
+    await initUploadOrphanCleanupScheduler();
+  } catch (err) {
+    console.error('[upload-orphan-cleanup] init failed:', err);
   }
 
   // 음성 채널 voiceParticipant ↔ LiveKit 정합 — 5분마다 orphan row cleanup
