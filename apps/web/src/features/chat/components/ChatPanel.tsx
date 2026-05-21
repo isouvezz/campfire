@@ -48,7 +48,28 @@ interface ChatPanelProps {
   onToggleFavorite?: () => void;
 }
 
-export function ChatPanel({ channelId, channelName, channelDescription, channelType, classId, classRole, isPrivateChannel, canAccessContent = true, socket, getUserStatus, onMarkAsRead, onNavigateDm, onSearchOpen, onMentionNavigate, targetMessageId, threadNotifications = [], onMarkThreadRead, onMarkAllThreadRead, isFavorited = false, onToggleFavorite }: ChatPanelProps) {
+export function ChatPanel({
+  channelId,
+  channelName,
+  channelDescription,
+  channelType,
+  classId,
+  classRole,
+  isPrivateChannel,
+  canAccessContent = true,
+  socket,
+  getUserStatus,
+  onMarkAsRead,
+  onNavigateDm,
+  onSearchOpen,
+  onMentionNavigate,
+  targetMessageId,
+  threadNotifications = [],
+  onMarkThreadRead,
+  onMarkAllThreadRead,
+  isFavorited = false,
+  onToggleFavorite,
+}: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
   // 메시지에 표시할 역할은 클래스 단위(classRole) — 강사 태그/노란 이름은 enrollment.role 기준
@@ -57,7 +78,17 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
   const currentUser = session?.user
     ? { id: session.user.id, name: session.user.name ?? '', role: classRole }
     : undefined;
-  const { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage } = useMessages(channelId, socket, currentUser, targetMessageId);
+  const {
+    messages,
+    isLoading,
+    hasMore,
+    loadMore,
+    sendMessage,
+    editMessage,
+    deleteMessage,
+    retryMessage,
+    dismissFailedMessage,
+  } = useMessages(channelId, socket, currentUser, targetMessageId);
   const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
@@ -84,17 +115,32 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
     async function load() {
       const res = await fetch(`/api/v1/channels/${channelId}/access`);
       if (cancelled || !res.ok) return;
-      const json = await res.json() as { data: { members: { id: string }[]; groups: { id: string }[] } };
+      const json = (await res.json()) as {
+        data: { members: { id: string }[]; groups: { id: string }[] };
+      };
       setAccessCount({ members: json.data.members.length, groups: json.data.groups.length });
     }
     void load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [channelId, isPrivateChannel, isMemberModalOpen]);
-  const [profilePopup, setProfilePopup] = useState<{ userId: string; userName: string; userAvatarUrl?: string | null; userRole: string; position: { x: number; y: number } } | null>(null);
-  const [groupPopup, setGroupPopup] = useState<{ slug: string; position: { x: number; y: number } } | null>(null);
+  const [profilePopup, setProfilePopup] = useState<{
+    userId: string;
+    userName: string;
+    userAvatarUrl?: string | null;
+    userRole: string;
+    position: { x: number; y: number };
+  } | null>(null);
+  const [groupPopup, setGroupPopup] = useState<{
+    slug: string;
+    position: { x: number; y: number };
+  } | null>(null);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
-  const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(null);
+  const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(
+    null,
+  );
 
   const userId = session?.user?.id ?? '';
   const userRole = session?.user?.role ?? '';
@@ -111,7 +157,9 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         }, 500);
       }
     }
-    return () => { if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current); };
+    return () => {
+      if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current);
+    };
   }, [channelId, messages, onMarkAsRead]);
 
   useEffect(() => {
@@ -128,21 +176,24 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
     setIsMentionInboxOpen(false);
   }, []);
 
-  const handleSendDm = useCallback(async (targetUserId: string) => {
-    if (onNavigateDm) {
-      onNavigateDm(targetUserId);
-    } else {
-      // 폴백: API 호출만
-      const res = await fetch('/api/v1/dm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUserId }),
-      });
-      if (res.ok) {
-        toast('DM 채널이 생성되었습니다', 'success');
+  const handleSendDm = useCallback(
+    async (targetUserId: string) => {
+      if (onNavigateDm) {
+        onNavigateDm(targetUserId);
+      } else {
+        // 폴백: API 호출만
+        const res = await fetch('/api/v1/dm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetUserId }),
+        });
+        if (res.ok) {
+          toast('DM 채널이 생성되었습니다', 'success');
+        }
       }
-    }
-  }, [onNavigateDm, toast]);
+    },
+    [onNavigateDm, toast],
+  );
 
   const handleMention = useCallback((userName: string) => {
     chatInputRef.current?.insertText(`@${userName} `);
@@ -150,31 +201,41 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
 
   // 채팅 메시지의 @사용자 클릭 — 같은 클래스에서 이름으로 사용자 검색해서 프로필 팝업.
   // class 컨텍스트가 있어야만 동작 (DM이나 클래스 미지정 채널에서는 검색 불가).
-  const handleUserMentionClick = useCallback(async (name: string, e: React.MouseEvent) => {
-    if (!classId) return;
-    // 같은 이름의 동명이인이 있을 수 있으니 첫 매치를 사용. 동명이인 disambiguation은 Phase 2.
-    const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(name)}&classId=${classId}`);
-    if (!res.ok) return;
-    const json = await res.json() as { data: Array<{ id: string; name: string; role: string; avatarUrl?: string | null }> };
-    const exact = json.data.find((u) => u.name === name) ?? json.data[0];
-    if (exact) {
-      setProfilePopup({
-        userId: exact.id,
-        userName: exact.name,
-        userAvatarUrl: exact.avatarUrl ?? null,
-        userRole: exact.role,
-        position: { x: e.clientX, y: e.clientY },
-      });
-      setGroupPopup(null);
-    }
-  }, [classId]);
+  const handleUserMentionClick = useCallback(
+    async (name: string, e: React.MouseEvent) => {
+      if (!classId) return;
+      // 같은 이름의 동명이인이 있을 수 있으니 첫 매치를 사용. 동명이인 disambiguation은 Phase 2.
+      const res = await fetch(
+        `/api/v1/users/search?q=${encodeURIComponent(name)}&classId=${classId}`,
+      );
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        data: Array<{ id: string; name: string; role: string; avatarUrl?: string | null }>;
+      };
+      const exact = json.data.find((u) => u.name === name) ?? json.data[0];
+      if (exact) {
+        setProfilePopup({
+          userId: exact.id,
+          userName: exact.name,
+          userAvatarUrl: exact.avatarUrl ?? null,
+          userRole: exact.role,
+          position: { x: e.clientX, y: e.clientY },
+        });
+        setGroupPopup(null);
+      }
+    },
+    [classId],
+  );
 
   // 채팅 메시지의 @@그룹 클릭 — 그룹 팝업 (멤버 목록 + 그룹 관리 페이지 링크)
-  const handleGroupMentionClick = useCallback((slug: string, e: React.MouseEvent) => {
-    if (!classId) return;
-    setGroupPopup({ slug, position: { x: e.clientX, y: e.clientY } });
-    setProfilePopup(null);
-  }, [classId]);
+  const handleGroupMentionClick = useCallback(
+    (slug: string, e: React.MouseEvent) => {
+      if (!classId) return;
+      setGroupPopup({ slug, position: { x: e.clientX, y: e.clientY } });
+      setProfilePopup(null);
+    },
+    [classId],
+  );
 
   // 비밀 채널 + canAccessContent=false 시 잠금 plate 표시
   const isContentBlocked = isPrivateChannel === true && canAccessContent === false;
@@ -188,19 +249,50 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           <div className="hidden md:flex items-center justify-between border-b border-[#202225] px-4 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="text-zinc-500"
+                >
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
                 <span>{channelName ? `# ${channelName}` : '#'}</span>
               </div>
             </div>
             {channelId && isPrivateChannel && (
               <div className="flex items-center gap-1">
-                <Tooltip text={accessCount ? `멤버 ${accessCount.members}명 · 그룹 ${accessCount.groups}개` : '멤버 관리'}>
+                <Tooltip
+                  text={
+                    accessCount
+                      ? `멤버 ${accessCount.members}명 · 그룹 ${accessCount.groups}개`
+                      : '멤버 관리'
+                  }
+                >
                   <button
                     onClick={() => setIsMemberModalOpen(true)}
                     className="flex items-center gap-1 rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
                     aria-label="멤버 관리"
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
                     {accessCount && (
                       <span className="text-[11px] text-zinc-400 tabular-nums">
                         {accessCount.members + accessCount.groups}
@@ -243,20 +335,46 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
     <div className="flex h-full">
       <div className="flex flex-1 flex-col min-w-0">
         {/* 채널 헤더 — 모바일에서는 좌측(채널명·설명)은 AppShell 모바일 헤더가 대체, 우측 액션만 노출 */}
-        <div className="flex items-center justify-between border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
+        <div className="flex items-center justify-between border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] h-12">
           <div className="hidden md:flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
               {channelType === 'DM' ? (
                 <span>@ {channelName}</span>
               ) : channelType === 'ANNOUNCEMENT' ? (
                 <>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-400"><path d="M3 11l18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="text-amber-400"
+                  >
+                    <path d="M3 11l18-5v12L3 14v-3z" />
+                    <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+                  </svg>
                   <span className="text-amber-300">{channelName}</span>
-                  <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400">공지</span>
+                  <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                    공지
+                  </span>
                 </>
               ) : (
                 <>
-                  {isPrivateChannel && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>}
+                  {isPrivateChannel && (
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      className="text-zinc-500"
+                    >
+                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  )}
                   <span>{channelName ? `# ${channelName}` : '#'}</span>
                 </>
               )}
@@ -265,8 +383,9 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               <Tooltip text={isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}>
                 <button
                   onClick={onToggleFavorite}
-                  className={`rounded p-1 transition-colors hover:bg-zinc-700 ${isFavorited ? 'text-yellow-400' : 'text-zinc-200 hover:text-yellow-400'
-                    }`}
+                  className={`rounded p-1 transition-colors hover:bg-zinc-700 ${
+                    isFavorited ? 'text-yellow-400' : 'text-zinc-200 hover:text-yellow-400'
+                  }`}
                   aria-pressed={isFavorited}
                   aria-label={isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}
                 >
@@ -277,7 +396,12 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
             {channelDescription && channelType !== 'DM' && (
               <>
                 <div className="hidden md:block h-4 w-px bg-zinc-700 shrink-0" />
-                <span className="hidden md:block truncate text-xs text-zinc-500 cursor-default" title={channelDescription ?? undefined}>{channelDescription}</span>
+                <span
+                  className="hidden md:block truncate text-xs text-zinc-500 cursor-default"
+                  title={channelDescription ?? undefined}
+                >
+                  {channelDescription}
+                </span>
               </>
             )}
           </div>
@@ -292,13 +416,24 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
                   >
                     <Search size={14} />
                     <span>검색</span>
-                    <kbd className="ml-1 rounded bg-zinc-700/80 px-1 py-0.5 text-[10px] leading-none text-zinc-500">⌘K</kbd>
+                    <kbd className="ml-1 rounded bg-zinc-700/80 px-1 py-0.5 text-[10px] leading-none text-zinc-500">
+                      ⌘K
+                    </kbd>
                   </button>
                 </Tooltip>
               )}
               <Tooltip text="알림">
                 <button
-                  onClick={() => { setIsMentionInboxOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMemberPanelOpen(false); } return !v; }); }}
+                  onClick={() => {
+                    setIsMentionInboxOpen((v) => {
+                      if (!v) {
+                        setThreadMessage(null);
+                        setIsPinPanelOpen(false);
+                        setIsMemberPanelOpen(false);
+                      }
+                      return !v;
+                    });
+                  }}
                   className={`rounded-lg p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="알림"
                 >
@@ -307,7 +442,9 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               </Tooltip>
               <Tooltip text={isMuted ? '알림 켜기' : '알림 끄기'}>
                 <button
-                  onClick={() => { if (channelId) setIsMuted(toggleMuteChannel(channelId)); }}
+                  onClick={() => {
+                    if (channelId) setIsMuted(toggleMuteChannel(channelId));
+                  }}
                   className={`rounded-lg p-1.5 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label={isMuted ? '알림 켜기' : '알림 끄기'}
                 >
@@ -315,13 +452,33 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
                 </button>
               </Tooltip>
               {isPrivateChannel && (
-                <Tooltip text={accessCount ? `멤버 ${accessCount.members}명 · 그룹 ${accessCount.groups}개` : '멤버 관리'}>
+                <Tooltip
+                  text={
+                    accessCount
+                      ? `멤버 ${accessCount.members}명 · 그룹 ${accessCount.groups}개`
+                      : '멤버 관리'
+                  }
+                >
                   <button
                     onClick={() => setIsMemberModalOpen(true)}
                     className="flex items-center gap-1 rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
                     aria-label="멤버 관리"
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
                     {accessCount && (
                       <span className="text-[11px] text-zinc-400 tabular-nums">
                         {accessCount.members + accessCount.groups}
@@ -332,21 +489,65 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
               )}
               <Tooltip text="고정된 메시지">
                 <button
-                  onClick={() => { setIsPinPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
+                  onClick={() => {
+                    setIsPinPanelOpen((v) => {
+                      if (!v) {
+                        setThreadMessage(null);
+                        setIsMemberPanelOpen(false);
+                        setIsMentionInboxOpen(false);
+                      }
+                      return !v;
+                    });
+                  }}
                   className={`rounded-lg p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="고정된 메시지"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 17v5" />
+                    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                  </svg>
                 </button>
               </Tooltip>
               {channelType !== 'DM' && (
                 <Tooltip text="멤버 목록">
                   <button
-                    onClick={() => { setIsMemberPanelOpen((v) => { if (!v) { setThreadMessage(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); } return !v; }); }}
+                    onClick={() => {
+                      setIsMemberPanelOpen((v) => {
+                        if (!v) {
+                          setThreadMessage(null);
+                          setIsPinPanelOpen(false);
+                          setIsMentionInboxOpen(false);
+                        }
+                        return !v;
+                      });
+                    }}
                     className={`rounded-lg p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                     aria-label="멤버 목록"
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
                   </button>
                 </Tooltip>
               )}
@@ -382,9 +583,18 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           {typingText && (
             <div className="flex items-center gap-1.5 animate-fade-in">
               <span className="flex gap-0.5">
-                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '0ms' }} />
-                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '200ms' }} />
-                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '400ms' }} />
+                <span
+                  className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70"
+                  style={{ animationDelay: '0ms' }}
+                />
+                <span
+                  className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70"
+                  style={{ animationDelay: '200ms' }}
+                />
+                <span
+                  className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70"
+                  style={{ animationDelay: '400ms' }}
+                />
               </span>
               <span className="text-xs text-zinc-500">{typingText}</span>
             </div>
@@ -401,20 +611,37 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
             </span>
             <span className="flex-1 truncate text-xs text-zinc-600">{replyTo.content}</span>
             <button onClick={() => setReplyTo(null)} className="text-zinc-500 hover:text-white">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           </div>
         )}
 
-        {channelType === 'ANNOUNCEMENT' && !isManagementRole(classRole) && session?.user?.role !== 'ADMIN' ? (
+        {channelType === 'ANNOUNCEMENT' &&
+        !isManagementRole(classRole) &&
+        session?.user?.role !== 'ADMIN' ? (
           <div className="border-t border-[#202225] bg-amber-500/5 px-4 py-3 text-center text-xs text-zinc-500">
-            <span className="text-amber-400/70">📢</span> 공지사항 채널은 강사·보조강사·매니저만 게시할 수 있습니다
+            <span className="text-amber-400/70">📢</span> 공지사항 채널은 강사·보조강사·매니저만
+            게시할 수 있습니다
           </div>
         ) : (
           <ChatInput
             ref={chatInputRef}
             onSend={async (content, attachments) => {
-              await sendMessage(replyTo ? `> ${replyTo.userName}: ${replyTo.content.substring(0, 50)}\n\n${content}` : content, attachments);
+              await sendMessage(
+                replyTo
+                  ? `> ${replyTo.userName}: ${replyTo.content.substring(0, 50)}\n\n${content}`
+                  : content,
+                attachments,
+              );
               setReplyTo(null);
             }}
             onTyping={emitTyping}
@@ -453,8 +680,8 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
         onClose={() => setIsMentionInboxOpen(false)}
         onNavigate={onMentionNavigate}
         threadNotifications={threadNotifications}
-        onMarkRead={onMarkThreadRead ?? (async () => { })}
-        onMarkAllRead={onMarkAllThreadRead ?? (async () => { })}
+        onMarkRead={onMarkThreadRead ?? (async () => {})}
+        onMarkAllRead={onMarkAllThreadRead ?? (async () => {})}
       />
 
       {/* 멤버 목록 패널 */}
@@ -463,11 +690,17 @@ export function ChatPanel({ channelId, channelName, channelDescription, channelT
           classId={classId}
           isOpen={isMemberPanelOpen}
           currentUserId={userId}
-          currentUserRole={session?.user?.role === 'ADMIN' ? 'ADMIN' : classRole ?? 'STUDENT'}
+          currentUserRole={session?.user?.role === 'ADMIN' ? 'ADMIN' : (classRole ?? 'STUDENT')}
           getUserStatus={getUserStatus ?? (() => 'offline')}
           onClose={() => setIsMemberPanelOpen(false)}
           onMemberClick={(uid, name, role, avatarUrl, e) => {
-            setProfilePopup({ userId: uid, userName: name, userAvatarUrl: avatarUrl, userRole: role, position: { x: e.clientX, y: e.clientY } });
+            setProfilePopup({
+              userId: uid,
+              userName: name,
+              userAvatarUrl: avatarUrl,
+              userRole: role,
+              position: { x: e.clientX, y: e.clientY },
+            });
           }}
         />
       )}

@@ -641,7 +641,6 @@ export function AppShell() {
         }
       >
         <ActiveSidebar
-          activeTab={activeTab}
           chatProps={{
             selectedClassId,
             channels,

@@ -1,18 +1,12 @@
 import type { ComponentProps } from 'react';
-import type { TabId } from './TabBar';
 import { ChatSidebar } from './sidebars/ChatSidebar';
-import { LoungeSidebar } from './sidebars/LoungeSidebar';
-import { VideoSidebar } from './sidebars/VideoSidebar';
 
 interface ActiveSidebarProps {
-  activeTab: TabId;
   chatProps: ComponentProps<typeof ChatSidebar>;
 }
 
-export function ActiveSidebar({ activeTab, chatProps }: ActiveSidebarProps) {
-  switch (activeTab) {
-    case 'chat': return <ChatSidebar {...chatProps} />;
-    case 'lounge': return <LoungeSidebar />;
-    case 'video': return <VideoSidebar />;
-  }
+// 탭바 제거 후 모든 화면(채팅/강의)에서 ChatSidebar 통일 노출.
+// 강의 진입은 ChatSidebar 최상단 LectureEntry로 통일.
+export function ActiveSidebar({ chatProps }: ActiveSidebarProps) {
+  return <ChatSidebar {...chatProps} />;
 }
