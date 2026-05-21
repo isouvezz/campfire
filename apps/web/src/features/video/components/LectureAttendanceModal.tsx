@@ -41,18 +41,33 @@ function formatDuration(sec: number | null): string {
   return `${h}시간 ${m % 60}분`;
 }
 
+/** 'YYYY-MM-DD' (KST 기준). 오늘 default. */
+function todayKstDateStr(): string {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+  return fmt.format(new Date());
+}
+
 /**
  * 강의 출입 기록 모달. 매니저 이상 권한자가 강의 화면에서 열람.
  * 데이터: DwellSession type=VIDEO_LECTURE (LiveKit webhook 기반).
+ *
+ * 날짜 필터: from/to (KST). default는 from=to=오늘.
  */
 export function LectureAttendanceModal({ classId, onClose }: Props) {
   const [items, setItems] = useState<AttendanceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fromDate, setFromDate] = useState<string>(() => todayKstDateStr());
+  const [toDate, setToDate] = useState<string>(() => todayKstDateStr());
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/v1/classes/${classId}/lecture-attendance?limit=300`)
+    setLoading(true);
+    setError(null);
+    const qs = new URLSearchParams({ limit: '300' });
+    if (fromDate) qs.set('from', fromDate);
+    if (toDate) qs.set('to', toDate);
+    fetch(`/api/v1/classes/${classId}/lecture-attendance?${qs.toString()}`)
       .then(async (r) => {
         if (cancelled) return;
         if (!r.ok) {
@@ -73,7 +88,7 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
         }
       });
     return () => { cancelled = true; };
-  }, [classId]);
+  }, [classId, fromDate, toDate]);
 
   return (
     <>
@@ -86,6 +101,34 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
               <X size={16} />
             </button>
           </header>
+          <div className="flex items-center gap-2 border-b border-[#3f4147] px-4 py-2.5 text-[12px]">
+            <label className="flex items-center gap-1.5 text-zinc-400">
+              <span className="text-[11px]">기간</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                max={toDate || undefined}
+                className="rounded bg-zinc-800 px-1.5 py-0.5 text-[12px] text-zinc-200 outline-none ring-1 ring-zinc-700 focus:ring-orange-500"
+              />
+            </label>
+            <span className="text-zinc-600">~</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              min={fromDate || undefined}
+              className="rounded bg-zinc-800 px-1.5 py-0.5 text-[12px] text-zinc-200 outline-none ring-1 ring-zinc-700 focus:ring-orange-500"
+            />
+            <button
+              type="button"
+              onClick={() => { const t = todayKstDateStr(); setFromDate(t); setToDate(t); }}
+              className="ml-auto rounded px-2 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
+              title="오늘로 재설정"
+            >
+              오늘
+            </button>
+          </div>
           <div className="flex-1 overflow-y-auto">
             {loading && <div className="p-8 text-center text-sm text-zinc-500">불러오는 중…</div>}
             {error && <div className="p-8 text-center text-sm text-red-400">{error}</div>}
