@@ -50,6 +50,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       userId: true,
       startedAt: true,
       endedAt: true,
+      metaJson: true,
     },
   });
 
@@ -66,6 +67,9 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   const data = items.map((s) => {
     const u = userMap.get(s.userId);
     const durationSec = s.endedAt ? Math.max(0, Math.floor((s.endedAt.getTime() - s.startedAt.getTime()) / 1000)) : null;
+    // 기존 row (metaJson NULL)는 publisher로 fallback (이전엔 publisher만 기록됐음).
+    const meta = (s.metaJson ?? null) as { mode?: 'publisher' | 'viewer' } | null;
+    const mode: 'publisher' | 'viewer' = meta?.mode === 'viewer' ? 'viewer' : 'publisher';
     return {
       id: s.id,
       userId: s.userId,
@@ -74,6 +78,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       startedAt: s.startedAt.toISOString(),
       endedAt: s.endedAt?.toISOString() ?? null,
       durationSec,
+      mode,
     };
   });
 
