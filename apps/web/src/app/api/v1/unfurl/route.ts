@@ -1,6 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { withErrorHandler } from '@/lib/api-error';
+import { promises as dns } from 'node:dns';
+import net from 'node:net';
+
+/**
+ * SSRF 방어 — hostname 정규식만으로는 attacker.com 이 A 레코드로 127.0.0.1 반환하는
+ * DNS rebinding/redirect 공격 막을 수 없음. 실제 DNS 해석 후 RFC1918/loopback/link-local
+ * 주소면 차단.
+ */
+async function isHostnameSafe(hostname: string): Promise<boolean> {
+  // 문자열 패턴 1차 차단 (DNS 해석 전 빠른 거절)
+  const blockedPatterns = [
+    /^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.|169\.254\.)/i,
+    /^(localhost|metadata\.google\.internal)$/i,
+    /^(::1|fc00:|fd00:|fe80:|\[::\])$/i,
+  ];
+  if (blockedPatterns.some((p) => p.test(hostname))) return false;
+
+  try {
+    const addrs = await dns.lookup(hostname, { all: true });
+    for (const { address } of addrs) {
+      if (net.isIPv4(address)) {
+        const [a, b] = address.split('.').map(Number) as [number, number, number, number];
+        if (a === 127 || a === 10 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) {
+          return false;
+        }
+        if (address === '169.254.169.254') return false; // AWS/GCP IMDS
+      }
+      if (net.isIPv6(address)) {
+        const lower = address.toLowerCase();
+        if (lower === '::1' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80:')) return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 interface OgData {
   url: string;
@@ -84,13 +121,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid URL' } }, { status: 400 });
   }
 
-  // SSRF 방어: 프로토콜 제한 + 내부 IP 차단
+  // SSRF 방어: 프로토콜 제한 + 실제 DNS 해석 후 내부 IP 차단.
+  // 단순 hostname 정규식은 attacker.com → 127.0.0.1 DNS rebinding 차단 불가.
   if (!['http:', 'https:'].includes(parsed.protocol)) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Only HTTP/HTTPS URLs allowed' } }, { status: 400 });
   }
-  const hostname = parsed.hostname;
-  const isPrivateIp = /^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.|169\.254\.|::1|localhost|fc00:|fd00:)/i.test(hostname);
-  if (isPrivateIp) {
+  if (!(await isHostnameSafe(parsed.hostname))) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Internal URLs not allowed' } }, { status: 400 });
   }
 
@@ -114,12 +150,11 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     });
     clearTimeout(timeout);
 
-    // 리다이렉트 후 최종 URL도 내부 IP인지 확인
+    // 리다이렉트 후 최종 URL도 DNS 기반 SSRF 재검증
     if (res.url !== url) {
       try {
         const finalUrl = new URL(res.url);
-        const finalHost = finalUrl.hostname;
-        if (/^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.|169\.254\.|::1|localhost|fc00:|fd00:)/i.test(finalHost)) {
+        if (!(await isHostnameSafe(finalUrl.hostname))) {
           return NextResponse.json({ data: { url, title: null, description: null, image: null, siteName: null, favicon: null } });
         }
       } catch { /* ignore parse error */ }

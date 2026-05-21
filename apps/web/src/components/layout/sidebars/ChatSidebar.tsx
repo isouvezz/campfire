@@ -17,6 +17,8 @@ import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
+import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 // notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
 const EMPTY_UNREAD_MAP = new Map<string, number>();
@@ -425,43 +427,65 @@ export const ChatSidebar = memo(function ChatSidebar({
 
       {/* DM 숨기기 확인 모달 */}
       {hideDmTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-          onClick={() => !hidingDm && setHideDmTarget(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold">대화를 사이드바에서 숨길까요?</h3>
-            <p className="mt-2 text-sm text-zinc-400">
-              <span className="font-medium text-zinc-300">{hideDmTarget.userName}</span>님과의 대화를 사이드바에서 숨깁니다.
-              메시지는 보존되며, 새 메시지가 오면 다시 나타납니다.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setHideDmTarget(null)}
-                disabled={hidingDm}
-                className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-50"
-              >
-                취소
-              </button>
-              <button
-                type="button"
-                onClick={handleHideDm}
-                disabled={hidingDm}
-                className="rounded bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {hidingDm ? '숨기는 중...' : '숨기기'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <HideDmConfirmDialog
+          userName={hideDmTarget.userName}
+          hiding={hidingDm}
+          onCancel={() => !hidingDm && setHideDmTarget(null)}
+          onConfirm={handleHideDm}
+        />
       )}
     </>
   );
 });
+
+function HideDmConfirmDialog({ userName, hiding, onCancel, onConfirm }: {
+  userName: string;
+  hiding: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEscClose(hiding ? () => {} : onCancel);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      onClick={onCancel}
+    >
+      <div
+        ref={focusTrapRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="DM 숨기기 확인"
+        className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="text-lg font-semibold">대화를 사이드바에서 숨길까요?</h3>
+        <p className="mt-2 text-sm text-zinc-400">
+          <span className="font-medium text-zinc-300">{userName}</span>님과의 대화를 사이드바에서 숨깁니다.
+          메시지는 보존되며, 새 메시지가 오면 다시 나타납니다.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={hiding}
+            className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-50"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={hiding}
+            className="rounded bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            {hiding ? '숨기는 중...' : '숨기기'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 
 // Extracted to a real component so hooks (useChannelCategories, useState) are valid.
