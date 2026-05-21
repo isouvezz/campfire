@@ -73,3 +73,21 @@ output "livekit_ssh_commands" {
   description = "LiveKit 호스트별 SSH 접속 명령"
   value       = [for ip in oci_core_instance.livekit[*].public_ip : "ssh ubuntu@${ip}"]
 }
+
+# ============================================
+# Load Test Generator 호스트
+# ============================================
+output "loadtest_generator_public_ips" {
+  description = "Load test generator 호스트 public IP (lk perf load-test 실행 위치)"
+  value       = oci_core_instance.loadtest_generator[*].public_ip
+}
+
+output "loadtest_generator_private_ips" {
+  description = "Load test generator private IP (운영 livekit-1 내부 통신용)"
+  value       = oci_core_instance.loadtest_generator[*].private_ip
+}
+
+output "loadtest_generator_ssh_commands" {
+  description = "Load test generator SSH 접속 명령"
+  value       = [for ip in oci_core_instance.loadtest_generator[*].public_ip : "ssh ubuntu@${ip}"]
+}
