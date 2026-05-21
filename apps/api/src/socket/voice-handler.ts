@@ -5,15 +5,35 @@ import { openDwellSession, closeDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
 
 export function registerVoiceHandlers(io: Server, socket: AuthenticatedSocket): void {
-  // 보이스 채널 참여 알림 — 같은 채널 룸의 모든 사용자에게 브로드캐스트
-  socket.on('voice:participant:joined', (channelId: string) => {
+  // 보이스 채널 참여 알림 — 같은 채널 룸의 모든 사용자에게 브로드캐스트.
+  // emit 자격 검증: 실제 voiceParticipant row 보유자만 fanout 가능. 미검증 시
+  // 봇이 임의 channelId 로 spam → 클라이언트 refetch storm.
+  socket.on('voice:participant:joined', async (channelId: string) => {
     if (!channelId || typeof channelId !== 'string') return;
+    const member = await prisma.voiceParticipant.findFirst({
+      where: { channelId, userId: socket.user.id },
+      select: { id: true },
+    });
+    if (!member) return;
     socket.to(`channel:${channelId}`).emit('voice:participant:changed', { channelId });
   });
 
-  // 보이스 채널 퇴장 알림
-  socket.on('voice:participant:left', (channelId: string) => {
+  // 보이스 채널 퇴장 알림 — 동일하게 emit 자격 검증.
+  socket.on('voice:participant:left', async (channelId: string) => {
     if (!channelId || typeof channelId !== 'string') return;
+    // leave 직후엔 voiceParticipant row 가 사라졌을 수 있으니, 채널 enrollment 로 대체 검증.
+    const channel = await prisma.channel.findUnique({
+      where: { id: channelId },
+      select: { classId: true, type: true },
+    });
+    if (!channel || channel.type !== 'VOICE') return;
+    if (socket.user.role !== 'ADMIN') {
+      const enrollment = await prisma.enrollment.findUnique({
+        where: { userId_classId: { userId: socket.user.id, classId: channel.classId } },
+        select: { id: true },
+      });
+      if (!enrollment) return;
+    }
     socket.to(`channel:${channelId}`).emit('voice:participant:changed', { channelId });
   });
 

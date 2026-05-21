@@ -80,35 +80,50 @@ export function FocusedAside() {
   );
 }
 
-/** 발화자 stable list — 마지막 발화 시각 저장 후 5초 윈도우 안 발화한 사람 유지. */
+/**
+ * 발화자 stable list — 마지막 발화 시각 저장 후 5초 윈도우 안 발화한 사람 유지.
+ *
+ * 렌더 본문에서 ref 변경/배열 계산하면 React purity 위반 + concurrent rendering 시
+ * 중복 mutation. 모든 ref mutation 은 effect 로 옮기고, active 배열은 useMemo 로
+ * tick/speakingNow 변경 시에만 재계산.
+ */
 function useRecentSpeakers(speakingNow: Participant[]): string[] {
   const lastSeenRef = useRef<Map<string, number>>(new Map());
   const [tick, setTick] = useState(0);
 
-  // 현재 발화 중인 사람의 timestamp 갱신
-  const now = Date.now();
-  for (const p of speakingNow) {
-    lastSeenRef.current.set(p.identity, now);
-  }
+  // 현재 발화자 timestamp 갱신은 effect 안에서. (commit 시점에만 실행)
+  useEffect(() => {
+    if (speakingNow.length === 0) return;
+    const now = Date.now();
+    for (const p of speakingNow) {
+      lastSeenRef.current.set(p.identity, now);
+    }
+    // commit 후 active 목록 재계산 트리거
+    setTick((t) => t + 1);
+  }, [speakingNow]);
 
-  // 5초 윈도우 안에 발화한 identity만 추출
-  const cutoff = now - RECENT_SPEAKER_WINDOW_MS;
-  const active: string[] = [];
-  for (const [id, t] of lastSeenRef.current) {
-    if (t >= cutoff) active.push(id);
-    else lastSeenRef.current.delete(id);
-  }
-
-  // 5초 윈도우 만료 시점에 자동 re-render 위한 timer
+  // 만료 timer — 5초 윈도우 끝나면 자동 re-render
   useEffect(() => {
     if (lastSeenRef.current.size === 0) return;
     const oldest = Math.min(...lastSeenRef.current.values());
     const expireIn = RECENT_SPEAKER_WINDOW_MS - (Date.now() - oldest);
     const handle = setTimeout(() => setTick((t) => t + 1), Math.max(100, expireIn));
     return () => clearTimeout(handle);
-  }, [tick, speakingNow.length]);
+  }, [tick]);
 
-  return active;
+  // 활성 발화자 추출 (cutoff 지난 entry 도 effect 안에서 삭제하지 않으면 Map 이
+  // 무한 증가. tick 변경마다 prune)
+  return useMemo(() => {
+    const cutoff = Date.now() - RECENT_SPEAKER_WINDOW_MS;
+    const active: string[] = [];
+    for (const [id, t] of lastSeenRef.current) {
+      if (t >= cutoff) active.push(id);
+      else lastSeenRef.current.delete(id);
+    }
+    return active;
+    // tick 만 의존하면 충분 — speakingNow effect 가 tick 증가시킴.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
 }
 
 function Tile({ participant }: { participant: LocalParticipant | RemoteParticipant }) {
