@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Hash, Megaphone, Mic, X } from 'lucide-react';
+import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
+import { useCreateChannelCategory } from '@/features/chat/hooks/useCreateChannelCategory';
 
 interface CreateChannelModalProps {
   isOpen: boolean;
@@ -14,6 +17,7 @@ interface CreateChannelModalProps {
     allowManagerBypass: boolean;
     initialMemberIds: string[];
     initialGroupIds: string[];
+    categoryId: string | null;
   }) => void;
 }
 
@@ -46,6 +50,13 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
   const [usersExpanded, setUsersExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // 카테고리: '' = 기본(null), 카테고리 id, 또는 '__new__' = 새로 만들기
+  const [categorySelect, setCategorySelect] = useState<string>('');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const { data: categoriesData } = useChannelCategories(classId);
+  const categories = categoriesData?.categories ?? [];
+  const createCategory = useCreateChannelCategory(classId);
+
   useEffect(() => {
     if (isOpen) {
       setName('');
@@ -57,6 +68,8 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
       setFilter('');
       setUsers([]);
       setGroups([]);
+      setCategorySelect('');
+      setNewCategoryName('');
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [isOpen]);
@@ -109,7 +122,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
 
   if (!isOpen) return null;
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -117,6 +130,22 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
     if (isPrivate && selectedMemberIds.size === 0 && selectedGroupIds.size === 0) {
       if (!confirm('선택된 멤버·그룹이 없습니다. 본인만 접근 가능한 채널이 생성됩니다. 계속하시겠습니까?')) return;
     }
+
+    // 카테고리 결정: '' = 기본(null), '__new__' = 신규 생성 후 그 id, 그 외 = 기존 id
+    let resolvedCategoryId: string | null = null;
+    if (categorySelect === '__new__') {
+      const newName = newCategoryName.trim();
+      if (!newName) return;
+      try {
+        const res = await createCategory.mutateAsync(newName);
+        resolvedCategoryId = res.category.id;
+      } catch {
+        return;
+      }
+    } else if (categorySelect) {
+      resolvedCategoryId = categorySelect;
+    }
+
     onCreate({
       name: trimmed,
       type,
@@ -124,12 +153,13 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
       allowManagerBypass: isPrivate ? allowManagerBypass : true,
       initialMemberIds: isPrivate ? [...selectedMemberIds] : [],
       initialGroupIds: isPrivate ? [...selectedGroupIds] : [],
+      categoryId: resolvedCategoryId,
     });
-    // reset
     setName(''); setType('TEXT'); setIsPrivate(false);
     setAllowManagerBypass(true);
     setSelectedMemberIds(new Set()); setSelectedGroupIds(new Set());
     setFilter(''); setUsers([]); setGroups([]);
+    setCategorySelect(''); setNewCategoryName('');
     onClose();
   }
 
@@ -148,7 +178,8 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
     });
   }
 
-  return (
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <>
       {/* 오버레이 */}
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
@@ -271,6 +302,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                 <input
                   ref={inputRef}
                   id="channelName"
+                  name="channelName"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
@@ -279,6 +311,38 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   className="flex-1 bg-transparent text-sm text-white placeholder-zinc-600 focus:outline-none"
                 />
               </div>
+            </div>
+
+            {/* 카테고리 */}
+            <div>
+              <label htmlFor="channelCategory" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                카테고리
+              </label>
+              <select
+                id="channelCategory"
+                name="channelCategory"
+                value={categorySelect}
+                onChange={(e) => setCategorySelect(e.target.value)}
+                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white outline-none focus:ring-1 focus:ring-orange-500"
+              >
+                <option value="">채널 (기본)</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+                <option value="__new__">+ 새 카테고리 만들기</option>
+              </select>
+              {categorySelect === '__new__' && (
+                <input
+                  id="newCategoryName"
+                  name="newCategoryName"
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="새 카테고리 이름"
+                  maxLength={50}
+                  className="mt-2 w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 outline-none focus:ring-1 focus:ring-orange-500"
+                />
+              )}
             </div>
 
             {/* 비공개 토글 */}
@@ -442,7 +506,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
               </button>
               <button
                 type="submit"
-                disabled={!name.trim()}
+                disabled={!name.trim() || (categorySelect === '__new__' && !newCategoryName.trim()) || createCategory.isPending}
                 className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 채널 만들기
@@ -451,6 +515,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
           </form>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

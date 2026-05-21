@@ -35,7 +35,7 @@ describe('ChannelCategoryHeader', () => {
     expect(screen.getByText('Week 1')).toBeTruthy();
   });
 
-  it('shows ▼ when expanded, ▶ when collapsed', () => {
+  it('toggle button has correct aria-label by collapsed state', () => {
     render(
       <ChannelCategoryHeader
         classId="cls-1"
@@ -47,7 +47,7 @@ describe('ChannelCategoryHeader', () => {
       />,
       { wrapper },
     );
-    expect(screen.getByText('▼')).toBeTruthy();
+    expect(screen.getByLabelText('접기')).toBeTruthy();
     cleanup();
 
     render(
@@ -61,7 +61,7 @@ describe('ChannelCategoryHeader', () => {
       />,
       { wrapper },
     );
-    expect(screen.getByText('▶')).toBeTruthy();
+    expect(screen.getByLabelText('펼치기')).toBeTruthy();
   });
 
   it('calls onToggle when arrow clicked', () => {

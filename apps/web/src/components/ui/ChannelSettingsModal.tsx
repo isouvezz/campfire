@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Trash2 } from 'lucide-react';
 
 interface ChannelSettingsModalProps {
@@ -69,7 +70,8 @@ export function ChannelSettingsModal({
 
   const typeLabel = channelType === 'VOICE' ? '음성' : channelType === 'ANNOUNCEMENT' ? '공지' : '텍스트';
 
-  return (
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <>
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -177,6 +179,7 @@ export function ChannelSettingsModal({
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

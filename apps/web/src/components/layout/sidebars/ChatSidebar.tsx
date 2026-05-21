@@ -1,12 +1,13 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
-import { DndContext, closestCorners, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { useSortable, arrayMove } from '@dnd-kit/sortable';
+import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings, FolderPlus, Plus } from 'lucide-react';
+import { DndContext, DragOverlay, closestCorners, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { useSortable, arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
+import { useCreateChannelCategory } from '@/features/chat/hooks/useCreateChannelCategory';
+import { useToast } from '@/components/ui/Toast';
 import { ChannelCategorySection } from '@/features/chat/components/ChannelCategorySection';
-import { ChannelCategoryCreateButton } from '@/features/chat/components/ChannelCategoryCreateButton';
 import { getCollapsedCategories, setCollapsedCategories } from '@/features/chat/lib/category-collapse-storage';
 import { CSS } from '@dnd-kit/utilities';
 import { FavoritesSection } from '../FavoritesSection';
@@ -44,6 +45,7 @@ interface ChatSidebarProps {
     allowManagerBypass: boolean;
     initialMemberIds: string[];
     initialGroupIds: string[];
+    categoryId: string | null;
   }) => void;
   onUpdateChannel?: (channelId: string, name: string, description?: string | null) => void;
   onDeleteChannel?: (channelId: string) => void;
@@ -117,7 +119,6 @@ export const ChatSidebar = memo(function ChatSidebar({
     }
   }, [hideDmTarget]);
 
-  const [channelsCollapsed, setChannelsCollapsed] = useState(false);
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
@@ -210,42 +211,21 @@ export const ChatSidebar = memo(function ChatSidebar({
           />
         )}
 
-        {/* 채널 섹션 */}
+        {/* 채널 섹션 — ChannelSectionBody가 상단 [+ 채널] [+ 카테고리] 액션을 통합 렌더 */}
         <div className="px-2 py-2">
-          <div className="flex items-center justify-between px-1 py-0.5">
-            <button
-              onClick={() => setChannelsCollapsed((v) => !v)}
-              className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
-            >
-              {channelsCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
-              <span>채널</span>
-            </button>
-            {canCreateChannel && (
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
-                title="채널 만들기"
-                aria-label="채널 만들기"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
-              </button>
-            )}
-          </div>
-
-          {!channelsCollapsed && (
-            <ChannelSectionBody
-              classId={selectedClassId ?? ''}
-              channels={channels}
-              selectedChannelId={selectedChannelId}
-              effectiveUnread={effectiveUnread}
-              effectiveThreadUnread={effectiveThreadUnread}
-              canCreateChannel={canCreateChannel}
-              sensors={sensors}
-              onChannelSelect={onChannelSelect}
-              setSettingsChannel={setSettingsChannel}
-              onReorderChannels={onReorderChannels}
-            />
-          )}
+          <ChannelSectionBody
+            classId={selectedClassId ?? ''}
+            channels={channels}
+            selectedChannelId={selectedChannelId}
+            effectiveUnread={effectiveUnread}
+            effectiveThreadUnread={effectiveThreadUnread}
+            canCreateChannel={canCreateChannel}
+            sensors={sensors}
+            onChannelSelect={onChannelSelect}
+            setSettingsChannel={setSettingsChannel}
+            onReorderChannels={onReorderChannels}
+            onOpenCreateChannelModal={() => setShowCreateModal(true)}
+          />
         </div>
 
         {/* 보이스 채널 섹션 */}
@@ -474,6 +454,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
   onChannelSelect,
   setSettingsChannel,
   onReorderChannels,
+  onOpenCreateChannelModal,
 }: {
   classId: string;
   channels: ChannelDto[];
@@ -485,9 +466,30 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
   onChannelSelect: (ch: ChannelDto) => void;
   setSettingsChannel: (ch: ChannelDto) => void;
   onReorderChannels: ((reorderedChannels: ChannelDto[]) => void) | undefined;
+  onOpenCreateChannelModal: () => void;
 }) {
-  const { data: categoriesData } = useChannelCategories(classId);
-  const categories = categoriesData?.categories ?? [];
+  const { data: categoriesData, refetch: refetchCategories } = useChannelCategories(classId);
+  const rawCategories = categoriesData?.categories ?? [];
+  const createCategory = useCreateChannelCategory(classId);
+  const { toast } = useToast();
+
+  // 카테고리 reorder optimistic UI: drop 후 서버 응답까지 표시 순서 유지
+  const [optimisticCategoryOrder, setOptimisticCategoryOrder] = useState<string[] | null>(null);
+  const categories = useMemo(() => {
+    if (!optimisticCategoryOrder) return rawCategories;
+    const byId = new Map(rawCategories.map((c) => [c.id, c]));
+    const ordered = optimisticCategoryOrder.map((id) => byId.get(id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
+    // 서버에서 새 카테고리가 추가되면 optimistic order에 없을 수 있음 — 그건 뒤에 append
+    for (const c of rawCategories) if (!optimisticCategoryOrder.includes(c.id)) ordered.push(c);
+    return ordered;
+  }, [rawCategories, optimisticCategoryOrder]);
+
+  // 서버에서 받은 순서가 optimistic order와 같아지면 mirror 해제
+  useEffect(() => {
+    if (!optimisticCategoryOrder) return;
+    const serverOrder = rawCategories.map((c) => c.id).join(',');
+    if (serverOrder === optimisticCategoryOrder.join(',')) setOptimisticCategoryOrder(null);
+  }, [rawCategories, optimisticCategoryOrder]);
 
   const [collapsedIds, setCollapsedIdsState] = useState<Set<string>>(() =>
     getCollapsedCategories(classId),
@@ -501,6 +503,14 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
       return next;
     });
   };
+
+  // 카테고리 추가 inline UI 상태
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+
+  // Drag overlay (active item ghost) — cross-category preview는 무한 루프 방지를 위해 제거.
+  // 사용자는 DragOverlay ghost가 마우스를 따라다니며 빈 카테고리 droppable의 isOver 하이라이트로 위치를 확인한다.
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
 
   const allTextChannels = channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE');
   const textChannels = allTextChannels.filter((ch) => !ch.isFavorited);
@@ -516,31 +526,80 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
       if (existingGroup) {
         existingGroup.push(ch);
       } else {
-        // Category doesn't exist (race condition) → fallback to "기본"
         groups.get(null)!.push(ch);
       }
     }
 
-    // sort each group by position
     for (const list of groups.values()) {
       list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     }
     return groups;
   }, [textChannels, categories]);
 
+  const activeChannel = activeDragId ? textChannels.find((c) => c.id === activeDragId) ?? null : null;
+
+  // 드래그 중 over 항목의 소속 카테고리(또는 null=기본)를 식별.
+  // - "empty:<sortableId>" → 빈 카테고리의 droppable
+  // - "__default__" → 기본 섹션
+  // - 카테고리 id 자체 → 그 카테고리 헤더 위로 drop된 경우. 채널을 그 카테고리 끝에 append하는 동작이 의도된 동작.
+  // - 채널 id → 그 채널이 소속된 카테고리
+  function findContainer(id: string | number): string | null | undefined {
+    if (typeof id === 'string' && id.startsWith('empty:')) {
+      const inner = id.slice('empty:'.length);
+      return inner === '__default__' ? null : inner;
+    }
+    if (id === '__default__') return null;
+    for (const cat of categories) {
+      if (cat.id === id) return cat.id;
+    }
+    const ch = textChannels.find((c) => c.id === id);
+    if (ch) return ch.categoryId ?? null;
+    return undefined;
+  }
+
+  function handleDragStart(event: DragStartEvent) {
+    setActiveDragId(String(event.active.id));
+  }
+
   function handleDragEnd(event: DragEndEvent) {
+    setActiveDragId(null);
     const { active, over } = event;
     if (!over || active.id === over.id || !canCreateChannel) return;
 
-    function findContainer(id: string | number): string | null | undefined {
-      if (id === '__default__') return null;
-      for (const cat of categories) {
-        if (cat.id === id) return cat.id;
-      }
-      for (const [catId, list] of channelsByCategory) {
-        if (list.some((c) => c.id === id)) return catId;
-      }
-      return undefined;
+    // active가 카테고리 자체면 카테고리 reorder (채널과 별개 처리)
+    const categoryIds = categories.map((c) => c.id);
+    if (categoryIds.includes(String(active.id))) {
+      if (!categoryIds.includes(String(over.id))) return;
+      const oldIndex = categoryIds.indexOf(String(active.id));
+      const newIndex = categoryIds.indexOf(String(over.id));
+      if (oldIndex === -1 || newIndex === -1) return;
+      const reordered = arrayMove(categories, oldIndex, newIndex);
+      const newOrder = reordered.map((c) => c.id);
+      // optimistic: 즉시 새 순서로 표시 (snap 방지)
+      setOptimisticCategoryOrder(newOrder);
+
+      Promise.all(
+        reordered.map((cat, i) =>
+          fetch(`/api/v1/channel-categories/${cat.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ position: (i + 1) * 1000 }),
+          }),
+        ),
+      ).then((results) => {
+        const allOk = results.every((r) => r.ok);
+        if (!allOk) {
+          toast('카테고리 순서 저장 실패', 'error');
+          setOptimisticCategoryOrder(null);
+        }
+        // 성공/실패 모두 서버 상태 다시 동기 (실패 시 원상복구 효과도)
+        void refetchCategories();
+      }).catch(() => {
+        toast('카테고리 순서 저장 실패', 'error');
+        setOptimisticCategoryOrder(null);
+        void refetchCategories();
+      });
+      return;
     }
 
     const activeContainer = findContainer(active.id);
@@ -588,20 +647,74 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
     }
   }
 
+  async function handleCreateCategory() {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    try {
+      await createCategory.mutateAsync(trimmed);
+      setNewCategoryName('');
+      setCreatingCategory(false);
+    } catch {
+      // 무시 — 사용자가 다시 시도
+    }
+  }
+
   return (
     <DndContext
       collisionDetection={closestCorners}
+      onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       sensors={sensors}
     >
-      {/* "기본" section (categoryId=null), no header */}
+      {canCreateChannel && (
+        <div className="mb-2 flex items-center justify-end gap-0.5 px-1">
+          <button
+            type="button"
+            onClick={onOpenCreateChannelModal}
+            className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+            title="채널 만들기"
+            aria-label="채널 만들기"
+          >
+            <Plus size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreatingCategory(true)}
+            className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+            title="새 카테고리 추가"
+            aria-label="새 카테고리 추가"
+          >
+            <FolderPlus size={14} />
+          </button>
+        </div>
+      )}
+      {creatingCategory && (
+        <div className="mb-2 px-1">
+          <input
+            name="newCategoryInline"
+            value={newCategoryName}
+            onChange={(e) => setNewCategoryName(e.target.value)}
+            onBlur={() => { if (!newCategoryName.trim()) setCreatingCategory(false); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleCreateCategory();
+              if (e.key === 'Escape') { setNewCategoryName(''); setCreatingCategory(false); }
+            }}
+            autoFocus
+            maxLength={50}
+            placeholder="카테고리 이름 (Enter로 추가)"
+            className="w-full rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-200 outline-none ring-1 ring-orange-500/50"
+          />
+        </div>
+      )}
+
+      {/* 기본 섹션 (categoryId=null) — header 동일 컴포넌트, canEdit=false로 rename/delete 불가 */}
       <ChannelCategorySection
         classId={classId}
         category={null}
         channels={channelsByCategory.get(null) ?? []}
-        collapsed={false}
-        canEdit={canCreateChannel}
-        onToggle={() => {}}
+        collapsed={collapsedIds.has('__default__')}
+        canEdit={false}
+        onToggle={() => toggleCollapse('__default__')}
         renderChannel={(ch) => (
           <SortableChannelItem
             key={ch.id}
@@ -617,34 +730,49 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
         )}
       />
 
-      {/* Named category sections */}
-      {categories.map((cat) => (
-        <ChannelCategorySection
-          key={cat.id}
-          classId={classId}
-          category={cat}
-          channels={channelsByCategory.get(cat.id) ?? []}
-          collapsed={collapsedIds.has(cat.id)}
-          canEdit={canCreateChannel}
-          onToggle={() => toggleCollapse(cat.id)}
-          renderChannel={(ch) => (
-            <SortableChannelItem
-              key={ch.id}
-              ch={ch as ChannelDto}
-              isActive={selectedChannelId === ch.id}
-              unread={effectiveUnread.get(ch.id) ?? 0}
-              threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
-              canManage={canCreateChannel}
-              isDraggable={canCreateChannel}
-              onSelect={() => onChannelSelect(ch as ChannelDto)}
-              onSettings={() => setSettingsChannel(ch as ChannelDto)}
-            />
-          )}
-        />
-      ))}
+      <SortableContext
+        items={categories.map((c) => c.id)}
+        strategy={verticalListSortingStrategy}
+        id="__categories__"
+      >
+        {categories.map((cat) => (
+          <ChannelCategorySection
+            key={cat.id}
+            classId={classId}
+            category={cat}
+            channels={channelsByCategory.get(cat.id) ?? []}
+            collapsed={collapsedIds.has(cat.id)}
+            canEdit={canCreateChannel}
+            onToggle={() => toggleCollapse(cat.id)}
+            renderChannel={(ch) => (
+              <SortableChannelItem
+                key={ch.id}
+                ch={ch as ChannelDto}
+                isActive={selectedChannelId === ch.id}
+                unread={effectiveUnread.get(ch.id) ?? 0}
+                threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
+                canManage={canCreateChannel}
+                isDraggable={canCreateChannel}
+                onSelect={() => onChannelSelect(ch as ChannelDto)}
+                onSettings={() => setSettingsChannel(ch as ChannelDto)}
+              />
+            )}
+          />
+        ))}
+      </SortableContext>
 
-      {/* Create category button (instructor+ only) */}
-      {canCreateChannel && <ChannelCategoryCreateButton classId={classId} />}
+      <DragOverlay>
+        {activeChannel ? (
+          <div className="flex items-center gap-1.5 rounded bg-[#3a3c42] px-2 py-1.5 text-[13px] text-white shadow-lg ring-1 ring-orange-500/40">
+            <Hash size={15} className="opacity-60" />
+            <span className="truncate">{activeChannel.name}</span>
+          </div>
+        ) : activeDragId && categories.some((c) => c.id === activeDragId) ? (
+          <div className="flex items-center gap-1 rounded bg-zinc-900 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200 shadow-lg ring-1 ring-orange-500/40">
+            <span className="truncate">{categories.find((c) => c.id === activeDragId)?.name}</span>
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 });

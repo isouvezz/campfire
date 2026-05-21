@@ -14,6 +14,7 @@ const CreateChannelSchema = z.object({
   allowManagerBypass: z.boolean().default(true),
   initialMemberIds: z.array(z.string().min(1)).max(100).default([]),
   initialGroupIds: z.array(z.string().min(1)).max(20).default([]),
+  categoryId: z.string().min(1).nullable().optional(),
 });
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -128,6 +129,21 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
 
   let result: { channel: Awaited<ReturnType<typeof prisma.channel.create>>; skippedMemberIds: string[] };
   try {
+    // 카테고리 검증 — 동일 클래스 소속만 허용
+    const requestedCategoryId = parsed.data.categoryId ?? null;
+    if (requestedCategoryId) {
+      const cat = await prisma.channelCategory.findUnique({
+        where: { id: requestedCategoryId },
+        select: { classId: true },
+      });
+      if (!cat || cat.classId !== classId) {
+        return NextResponse.json(
+          { error: { code: 'BAD_REQUEST', message: 'categoryId does not belong to this class' } },
+          { status: 400 },
+        );
+      }
+    }
+
     result = await prisma.$transaction(async (tx) => {
       const channel = await tx.channel.create({
         data: {
@@ -138,6 +154,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
           isPrivate: parsed.data.isPrivate,
           allowManagerBypass: parsed.data.isPrivate ? parsed.data.allowManagerBypass : true,
           position: nextPosition,
+          categoryId: requestedCategoryId,
         },
       });
 

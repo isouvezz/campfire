@@ -506,6 +506,7 @@ export function AppShell() {
     allowManagerBypass: boolean;
     initialMemberIds: string[];
     initialGroupIds: string[];
+    categoryId: string | null;
   }) => {
     if (!selectedClassId || creatingRef.current) return;
     creatingRef.current = true;
@@ -584,8 +585,8 @@ export function AppShell() {
     let snapshot: ChannelDto[] | null = null;
     setChannels((prev) => {
       snapshot = prev;
-      const nonText = prev.filter((ch) => ch.type === 'DM' || ch.type === 'VOICE');
-      return [...reorderedChannels, ...nonText];
+      const updates = new Map(reorderedChannels.map((c) => [c.id, c]));
+      return prev.map((c) => updates.get(c.id) ?? c);
     });
 
     const results = await Promise.all(

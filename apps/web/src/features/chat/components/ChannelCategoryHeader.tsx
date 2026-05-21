@@ -1,11 +1,15 @@
 'use client';
 import { useState } from 'react';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ChevronDown, ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
 import { useUpdateChannelCategory } from '../hooks/useUpdateChannelCategory';
 import { useDeleteChannelCategory } from '../hooks/useDeleteChannelCategory';
 
 interface Props {
   classId: string;
-  categoryId: string;
+  /** null = 기본 섹션 (rename/delete/reorder 불가) */
+  categoryId: string | null;
   name: string;
   collapsed: boolean;
   canEdit: boolean;
@@ -15,10 +19,26 @@ interface Props {
 export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, canEdit, onToggle }: Props) {
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(name);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const update = useUpdateChannelCategory(classId);
   const del = useDeleteChannelCategory(classId);
 
+  const isDefault = categoryId === null;
+  const showActions = canEdit && !isDefault;
+
+  // 기본 카테고리는 sortable이 아니다 (id 없음). 다른 카테고리는 dnd-kit useSortable로 위치 이동.
+  const sortable = useSortable({
+    id: categoryId ?? `__default-header__`,
+    disabled: isDefault || !canEdit,
+  });
+  const style = {
+    transform: CSS.Transform.toString(sortable.transform),
+    transition: sortable.transition,
+    opacity: sortable.isDragging ? 0.5 : 1,
+  };
+
   const handleSave = () => {
+    if (!categoryId) { setEditing(false); return; }
     const trimmed = editName.trim();
     if (trimmed && trimmed !== name) {
       update.mutate({ id: categoryId, name: trimmed });
@@ -26,10 +46,11 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
     setEditing(false);
   };
 
-  if (editing) {
+  if (editing && categoryId) {
     return (
-      <div className="px-2 py-1">
+      <div className="px-2 py-0.5">
         <input
+          name="channel-category-name"
           value={editName}
           onChange={(e) => setEditName(e.target.value)}
           onBlur={handleSave}
@@ -39,44 +60,76 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
           }}
           autoFocus
           maxLength={50}
-          className="w-full bg-zinc-800 text-xs uppercase font-medium text-zinc-300 px-1 outline-none"
+          className="w-full rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-200 outline-none ring-1 ring-orange-500/50"
         />
       </div>
     );
   }
 
+  if (confirmingDelete && categoryId) {
+    return (
+      <div className="flex items-center gap-1.5 px-2 py-0.5">
+        <span className="flex-1 text-[11px] text-red-400 truncate">"{name}" 삭제?</span>
+        <button
+          type="button"
+          onClick={() => { del.mutate(categoryId); setConfirmingDelete(false); }}
+          className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-red-500"
+        >
+          삭제
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirmingDelete(false)}
+          className="rounded px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200"
+        >
+          취소
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="group flex items-center px-2 py-1 hover:bg-zinc-900/50">
+    <div ref={sortable.setNodeRef} style={style} className="group flex items-center gap-0.5 px-1 py-0.5">
+      {showActions && (
+        <button
+          type="button"
+          {...sortable.attributes}
+          {...sortable.listeners}
+          className="hidden cursor-grab text-zinc-600 group-hover:inline-flex active:cursor-grabbing"
+          aria-label="카테고리 위치 이동"
+          title="드래그로 위치 이동"
+        >
+          <GripVertical size={11} />
+        </button>
+      )}
       <button
         type="button"
         onClick={onToggle}
-        className="mr-1 text-zinc-500 hover:text-zinc-300"
+        className="flex flex-1 items-center gap-1 text-[10px] text-zinc-500 hover:text-zinc-300"
         aria-label={collapsed ? '펼치기' : '접기'}
       >
-        {collapsed ? '▶' : '▼'}
+        {collapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+        <span className="truncate">{name}</span>
       </button>
-      <span className="flex-1 text-xs font-medium uppercase tracking-wide text-zinc-400">{name}</span>
-      {canEdit && (
-        <div className="hidden gap-1 group-hover:flex">
+      {showActions && (
+        <div className="flex gap-0.5 invisible group-hover:visible">
           <button
             type="button"
-            onClick={() => setEditing(true)}
-            className="text-xs text-zinc-500 hover:text-zinc-300"
+            onClick={() => { setEditName(name); setEditing(true); }}
+            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
+            title="이름 변경"
             aria-label="이름 변경"
           >
-            ✏️
+            <Pencil size={11} />
           </button>
           <button
             type="button"
-            onClick={() => {
-              if (window.confirm(`"${name}" 카테고리를 삭제하시겠습니까? 안의 채널은 기본 섹션으로 이동합니다.`)) {
-                del.mutate(categoryId);
-              }
-            }}
-            className="text-xs text-zinc-500 hover:text-red-400"
+            onClick={() => setConfirmingDelete(true)}
+            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
+            title="카테고리 삭제"
             aria-label="카테고리 삭제"
           >
-            🗑
+            <Trash2 size={11} />
           </button>
         </div>
       )}

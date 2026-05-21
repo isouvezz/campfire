@@ -55,9 +55,9 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot manage channel' } }, { status: 403 });
   }
 
-  // 채널 수정은 명시 관리 권한자만
+  // 채널 수정은 명시 관리 권한자만 (shared의 isManagementRole로 일관성 유지)
   const isManagementOrAdmin = session.user.role === 'ADMIN' ||
-    (enrollment && ['INSTRUCTOR', 'ASSISTANT', 'MANAGER'].includes(enrollment.role));
+    (enrollment && isManagementRole(enrollment.role));
   if (!isManagementOrAdmin) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only managers can edit channel' } }, { status: 403 });
   }

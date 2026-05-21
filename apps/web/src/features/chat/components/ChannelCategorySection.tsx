@@ -8,28 +8,30 @@ interface ChannelLike { id: string; }
 
 interface Props {
   classId: string;
-  /** null = "기본" 섹션 (no header) */
+  /** null = 기본 섹션 */
   category: { id: string; name: string } | null;
   channels: ChannelLike[];
   collapsed: boolean;
   canEdit: boolean;
   onToggle: () => void;
-  /** Render-prop for actual channel item rendering — keeps this component focused */
   renderChannel: (channel: ChannelLike) => ReactNode;
 }
 
-function EmptyDroppable({ id }: { id: string }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+/** Empty-category droppable id format: `empty:${sortableContextId}`.
+ * Separate id from the SortableContext id to avoid dnd-kit double-registration. */
+export const emptyDroppableId = (sortableId: string) => `empty:${sortableId}`;
+
+function EmptyDroppable({ sortableId }: { sortableId: string }) {
+  const { setNodeRef, isOver } = useDroppable({ id: emptyDroppableId(sortableId) });
   return (
     <div
       ref={setNodeRef}
-      data-testid={`empty-category-${id}`}
-      className={`mx-2 my-1 rounded-md border border-dashed px-2 py-3 text-xs text-zinc-500 transition-colors ${
-        isOver ? 'border-zinc-400 bg-zinc-700/40 text-zinc-300' : 'border-zinc-700'
+      data-testid={`empty-category-${sortableId}`}
+      className={`mx-1 my-0.5 h-5 rounded transition-colors ${
+        isOver ? 'bg-orange-500/20' : ''
       }`}
-    >
-      여기로 채널을 끌어다 놓으세요
-    </div>
+      aria-hidden="true"
+    />
   );
 }
 
@@ -42,23 +44,15 @@ export function ChannelCategorySection({
   onToggle,
   renderChannel,
 }: Props) {
-  if (!category) {
-    return (
-      <SortableContext
-        items={channels.map((c) => c.id)}
-        strategy={verticalListSortingStrategy}
-        id="__default__"
-      >
-        {channels.map((ch) => renderChannel(ch))}
-      </SortableContext>
-    );
-  }
+  const sortableId = category ? category.id : '__default__';
+  const headerName = category ? category.name : '채널';
+
   return (
-    <div>
+    <div className="mb-2 last:mb-0">
       <ChannelCategoryHeader
         classId={classId}
-        categoryId={category.id}
-        name={category.name}
+        categoryId={category?.id ?? null}
+        name={headerName}
         collapsed={collapsed}
         canEdit={canEdit}
         onToggle={onToggle}
@@ -67,11 +61,15 @@ export function ChannelCategorySection({
         <SortableContext
           items={channels.map((c) => c.id)}
           strategy={verticalListSortingStrategy}
-          id={category.id}
+          id={sortableId}
         >
-          {channels.length === 0
-            ? <EmptyDroppable id={category.id} />
-            : channels.map((ch) => renderChannel(ch))}
+          {channels.length === 0 ? (
+            <EmptyDroppable sortableId={sortableId} />
+          ) : (
+            <ul className="mt-0.5 space-y-px">
+              {channels.map((ch) => renderChannel(ch))}
+            </ul>
+          )}
         </SortableContext>
       )}
     </div>
