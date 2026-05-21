@@ -85,7 +85,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     // raw identity는 viewer 모드일 때 'userId:viewer-xxx' 형식이라 user FK 위반.
     // userId 컬럼은 parseUserId(실 user.id)로, 원본 identity는 details에 보존.
+    // mode(publisher/viewer)는 details에 명시 — admin이 user 단위 집계 시 VIDEO_LEAVE 카운트
+    // 부정확 회귀 회피 (같은 user의 viewer 입퇴는 별도 카운트 필요).
     const rawIdentity = event.participant?.identity;
+    const isViewerMode = rawIdentity ? isViewerIdentity(rawIdentity) : false;
     await logAudit({
       userId: rawIdentity ? parseUserId(rawIdentity) : undefined,
       action,
@@ -94,6 +97,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         event: event.event,
         roomSid: event.room?.sid,
         participantIdentity: rawIdentity,
+        participantMode: rawIdentity ? (isViewerMode ? 'viewer' : 'publisher') : undefined,
         participantName: event.participant?.name,
         participantSid: event.participant?.sid,
         // 트랙 풍부화 — 코덱·해상도·simulcast로 품질 분석 가능
