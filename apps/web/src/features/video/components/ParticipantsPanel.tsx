@@ -91,8 +91,21 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
 
   const sorted = sortParticipantsForPanel(participants);
 
+  // 미참가자 = 클래스 멤버 - 현재 LiveKit room 입장자.
+  // BOT 계정은 미참가자 목록에 노출하지 않음(role !== 'BOT').
+  const participantIds = new Set(participants.map((p) => p.identity));
+  const absentMembers = Object.values(members)
+    .filter((m) => !participantIds.has(m.userId) && m.role !== 'BOT')
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+
   function openProfile(p: Participant, e: React.MouseEvent) {
     const m = members[p.identity] ?? getDefaultMemberInfo(p);
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const { x, y } = getParticipantPopupPosition(rect);
+    setPopup({ member: m, x, y });
+  }
+
+  function openAbsentProfile(m: MemberInfo, e: React.MouseEvent) {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const { x, y } = getParticipantPopupPosition(rect);
     setPopup({ member: m, x, y });
@@ -124,19 +137,33 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
           <X size={16} />
         </button>
       </header>
-      <ul className="flex-1 divide-y divide-[#202225]/60 overflow-y-auto">
-        {sorted.map((p) => (
-          <ParticipantRow
-            key={p.identity}
-            participant={p}
-            canModerate={canModerate}
-            classId={classId}
-            roomName={roomName}
-            avatarUrl={members[p.identity]?.avatarUrl}
-            onProfileClick={(e) => openProfile(p, e)}
-          />
-        ))}
-      </ul>
+      <div className="flex-1 overflow-y-auto">
+        <ul className="divide-y divide-[#202225]/60">
+          {sorted.map((p) => (
+            <ParticipantRow
+              key={p.identity}
+              participant={p}
+              canModerate={canModerate}
+              classId={classId}
+              roomName={roomName}
+              avatarUrl={members[p.identity]?.avatarUrl}
+              onProfileClick={(e) => openProfile(p, e)}
+            />
+          ))}
+        </ul>
+        {absentMembers.length > 0 && (
+          <>
+            <div className="border-t border-[#202225] bg-[#1e1f22] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              미참가 ({absentMembers.length})
+            </div>
+            <ul className="divide-y divide-[#202225]/60">
+              {absentMembers.map((m) => (
+                <AbsentMemberRow key={m.userId} member={m} onProfileClick={(e) => openAbsentProfile(m, e)} />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
       {popup && (
         <UserProfilePopup
           userId={popup.member.userId}
@@ -230,6 +257,31 @@ function ParticipantRow({
           )}
         </div>
       )}
+    </li>
+  );
+}
+
+function AbsentMemberRow({
+  member,
+  onProfileClick,
+}: {
+  member: MemberInfo;
+  onProfileClick: (e: React.MouseEvent) => void;
+}) {
+  return (
+    <li className="flex items-center gap-2.5 px-3 py-2 opacity-60 hover:bg-zinc-800/40 hover:opacity-100 transition-opacity">
+      <button
+        type="button"
+        onClick={onProfileClick}
+        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+      >
+        <Avatar userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} size="sm" />
+        <div className="min-w-0 flex-1">
+          <span className="truncate text-[13px] text-zinc-400 hover:text-zinc-200 hover:underline">
+            {member.name}
+          </span>
+        </div>
+      </button>
     </li>
   );
 }
