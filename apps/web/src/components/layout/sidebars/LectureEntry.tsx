@@ -20,23 +20,25 @@ export function LectureEntry({ classId }: LectureEntryProps) {
   const { isLive, participantCount } = useLectureStatus(classId);
 
   return (
-    <button
-      type="button"
-      onClick={() => router.push(`/c/${classId}/video`)}
-      className="flex w-full items-center gap-2 border-b-2 border-[#3a3c43] bg-gradient-to-r from-[#2b2d31] to-[#26282d] px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:from-[#33363c] hover:to-[#2c2e35]"
-      aria-label="강의 입장"
-    >
-      <Video size={16} className="shrink-0 text-orange-400" aria-hidden />
-      <span className="flex-1 text-left">강의</span>
-      {isLive && (
-        <span className="flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden />
-          LIVE
-        </span>
-      )}
-      {isLive && participantCount > 0 && (
-        <span className="text-[11px] tabular-nums text-zinc-400">{participantCount}</span>
-      )}
-    </button>
+    <div className="flex p-2">
+      <button
+        type="button"
+        onClick={() => router.push(`/c/${classId}/video`)}
+        className="flex w-full items-center gap-2 bg-gradient-to-r from-[#2b2d31] to-[#26282d] px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:from-[#33363c] hover:to-[#2c2e35] rounded-lg"
+        aria-label="강의 입장"
+      >
+        <Video size={16} className="shrink-0 text-orange-400" aria-hidden />
+        <span className="flex-1 text-left">강의</span>
+        {isLive && (
+          <span className="flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden />
+            LIVE
+          </span>
+        )}
+        {isLive && participantCount > 0 && (
+          <span className="text-[11px] tabular-nums text-zinc-400">{participantCount}</span>
+        )}
+      </button>
+    </div>
   );
 }
