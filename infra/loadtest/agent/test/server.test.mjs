@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFileSync, mkdirSync as mkdirSync2 } from 'node:fs';
 import { createAgent } from '../server.mjs';
 
 const SECRET = 'test-secret-123';
@@ -156,4 +157,22 @@ test('DELETE /jobs/:id 없음 → 404', async () => {
     headers: { Authorization: `Bearer ${SECRET}` },
   });
   assert.equal(res.status, 404);
+});
+
+test('GET /jobs/:id/log 파일 없음 → 404', async () => {
+  const res = await fetch(`${baseUrl}/jobs/no-log/log`, {
+    headers: { Authorization: `Bearer ${SECRET}` },
+  });
+  assert.equal(res.status, 404);
+});
+
+test('GET /jobs/:id/log tail=2 → 마지막 2줄', async () => {
+  mkdirSync2('/tmp/loadtest-agent-test', { recursive: true });
+  writeFileSync('/tmp/loadtest-agent-test/log-A.log', 'L1\nL2\nL3\nL4\nL5\n');
+  const res = await fetch(`${baseUrl}/jobs/log-A/log?tail=2`, {
+    headers: { Authorization: `Bearer ${SECRET}` },
+  });
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.equal(text.trim(), 'L4\nL5');
 });

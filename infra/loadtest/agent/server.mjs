@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
 import { JobsRegistry } from './lib/jobs.mjs';
 import { verifyBearer } from './lib/auth.mjs';
 import { spawnLkPerf } from './lib/spawn-lk.mjs';
@@ -109,6 +110,19 @@ export function createAgent(config) {
     try {
       if (req.method === 'GET' && req.url === '/status') return handleStatus(req, res);
       if (req.method === 'POST' && req.url === '/jobs') return handlePostJobs(req, res);
+      const logMatch = req.url.match(/^\/jobs\/([^/]+)\/log(?:\?tail=(\d+))?$/);
+      if (req.method === 'GET' && logMatch) {
+        const jobId = logMatch[1];
+        const tail = parseInt(logMatch[2] || '200', 10);
+        const path = `${logDir}/${jobId}.log`;
+        if (!existsSync(path)) return sendJson(res, 404, { error: 'log_not_found' });
+        const text = readFileSync(path, 'utf8');
+        const lines = text.split('\n');
+        const slice = lines.slice(Math.max(0, lines.length - tail - 1));
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(slice.join('\n'));
+        return;
+      }
       const deleteMatch = req.url.match(/^\/jobs\/([^/]+)$/);
       if (req.method === 'DELETE' && deleteMatch) {
         const jobId = deleteMatch[1];
