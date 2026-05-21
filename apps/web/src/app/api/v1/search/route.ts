@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { MANAGEMENT_ROLES } from '@campfire/shared';
+import { getAccessibleChannelIds } from '@/lib/permissions/accessible-channels';
 
 interface SearchResultRow {
   id: string;
@@ -13,36 +13,6 @@ interface SearchResultRow {
   created_at: Date;
   user_name: string;
   channel_name: string;
-}
-
-/** 사용자가 접근 가능한 채널 ID 목록 조회 */
-async function getAccessibleChannelIds(userId: string, isAdmin: boolean): Promise<string[]> {
-  if (isAdmin) {
-    const channels = await prisma.channel.findMany({ select: { id: true } });
-    return channels.map((c) => c.id);
-  }
-  const channels = await prisma.channel.findMany({
-    where: {
-      OR: [
-        { isPrivate: false, class: { enrollments: { some: { userId } } } },
-        {
-          isPrivate: true,
-          OR: [
-            { members: { some: { userId } } },
-            { class: { enrollments: { some: { userId, role: { in: [...MANAGEMENT_ROLES] } } } } },
-          ],
-        },
-        // DM channel name = 'dm:userIdA:userIdB' (sorted). substring contains는 우연 매칭
-        // false-positive 가능 → startsWith/endsWith로 정확 매칭.
-        { type: 'DM', OR: [
-          { name: { startsWith: `dm:${userId}:` } },
-          { name: { endsWith: `:${userId}` } },
-        ] },
-      ],
-    },
-    select: { id: true },
-  });
-  return channels.map((c) => c.id);
 }
 
 /** 검색어를 tsquery 문자열로 변환 (접두사 매칭) */

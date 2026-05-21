@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 
 export const POST = withErrorHandler(async (req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -27,9 +28,9 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
   }
 
-  // DM은 이름에 userId 포함 여부로 확인
+  // DM 참가자 구조적 파싱 (substring includes는 false-positive 위험)
   if (channel.type === 'DM') {
-    if (!channel.name.includes(session.user.id)) {
+    if (!isDmParticipant(channel.name, session.user.id)) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a participant' } }, { status: 403 });
     }
   } else {

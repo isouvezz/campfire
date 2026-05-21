@@ -132,13 +132,25 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'No class enrollment' } }, { status: 403 });
     }
 
-    // 동시 요청 시 중복 생성 방지: create 실패 시 기존 채널 반환
+    // 동시 요청 시 중복 생성 방지: create 실패 시 기존 채널 반환.
+    // DM은 두 참가자만 접근해야 하므로 isPrivate=true + allowManagerBypass=false +
+    // channelMember rows로 참가자 등록. canAccessChannelContent의 explicit access 경로로 통과.
+    // (구 DM 채널은 별도 backfill migration으로 동일 상태로 변경 — 그래야 isPrivate=false였던
+    // 레거시 DM도 보호.)
     try {
       channel = await prisma.channel.create({
         data: {
           name: dmName,
           type: 'DM',
           classId: sharedEnrollment.classId,
+          isPrivate: true,
+          allowManagerBypass: false,
+          members: {
+            create: [
+              { userId: session.user.id },
+              { userId: validated.targetUserId },
+            ],
+          },
         },
       });
     } catch {

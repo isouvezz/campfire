@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { getAccessibleChannelIds } from '@/lib/permissions/accessible-channels';
 
 /**
  * GET /api/v1/mentions — 현재 사용자가 멘션된 메시지 목록
@@ -21,11 +22,16 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const limit = Math.min(parseInt(req.nextUrl.searchParams.get('limit') ?? '30', 10) || 30, 50);
   const userName = session.user.name ?? '';
 
+  // 권한 필터 — 사용자가 접근 못 하는 채널(private/DM)에서 본인 이름이 거론된 메시지를
+  // content까지 받는 leak 차단. content full-text scan 도 accessible 채널 범위로 한정.
+  const accessibleChannelIds = await getAccessibleChannelIds(session.user.id, session.user.role === 'ADMIN');
+
   // 사용자 멘션 — content에 `@사용자이름` 포함
-  const userMentions = await prisma.message.findMany({
+  const userMentions = accessibleChannelIds.length === 0 ? [] : await prisma.message.findMany({
     where: {
       deletedAt: null,
       userId: { not: session.user.id },
+      channelId: { in: accessibleChannelIds },
       content: { contains: `@${userName}`, mode: 'insensitive' },
     },
     orderBy: { createdAt: 'desc' },

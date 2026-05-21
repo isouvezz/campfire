@@ -10,6 +10,7 @@ import { recordChannelEnter as recordActivityEnter } from '../lib/activity-sessi
 import { recordChannelEnter as recordChannelDwellEnter } from '../lib/channel-dwell-session.js';
 import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
+import { isDmParticipant } from '../lib/dm-name.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -20,9 +21,9 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     });
     if (!channel) return;
 
-    // DM 채널은 이름에 userId가 포함되어 있으면 허용
+    // DM 채널 — 구조적 파싱으로 참가자 확인 (substring includes는 false-positive 위험)
     if (channel.type === 'DM') {
-      if (!channel.name.includes(socket.user.id)) return;
+      if (!isDmParticipant(channel.name, socket.user.id)) return;
       socket.join(`channel:${channelId}`);
 
       // DM dwell — classId=null + exclusive (한 번에 하나의 DM만 활성).
@@ -143,7 +144,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
     for (const ch of channels) {
       if (ch.type === 'DM') {
-        if (ch.name.includes(socket.user.id)) {
+        if (isDmParticipant(ch.name, socket.user.id)) {
           socket.join(`channel:${ch.id}`);
           joinedForDwell.push({ id: ch.id, classId: null, type: 'DM' });
         }
