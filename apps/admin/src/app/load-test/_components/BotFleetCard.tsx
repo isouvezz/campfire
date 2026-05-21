@@ -1,5 +1,4 @@
 'use client';
-import { remainingForBot } from '../_lib';
 
 type Job = { id: string; roomName: string; publisherCount: number; elapsedSec: number };
 type Bot = {
@@ -48,6 +47,3 @@ export function BotFleetCard({ bot, selected, onSelect }: { bot: Bot; selected: 
     </button>
   );
 }
-
-// remainingForBot은 D4 외부에서도 재사용 가능하도록 보존 (현재 컴포넌트에서는 미사용).
-void remainingForBot;
