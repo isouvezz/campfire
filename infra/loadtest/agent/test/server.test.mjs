@@ -5,6 +5,8 @@ import { createAgent } from '../server.mjs';
 const SECRET = 'test-secret-123';
 let agent;
 let baseUrl;
+// jobId → close callback (registered by mock spawnImpl)
+const closeCbs = new Map();
 
 before(async () => {
   agent = createAgent({
@@ -16,7 +18,13 @@ before(async () => {
     livekitApiSecret: 's',
     lkBin: '/bin/true',         // 단위 테스트에선 lk 미사용
     logDir: '/tmp/loadtest-agent-test',
-    spawnImpl: () => ({ pid: 9999, logPath: '/tmp/x.log', child: { on: () => {}, kill: () => {} } }),
+    spawnImpl: (opts) => {
+      const child = {
+        on: (evt, cb) => { if (evt === 'close') closeCbs.set(opts.jobId, cb); },
+        kill: () => {},
+      };
+      return { pid: 9999, logPath: '/tmp/x.log', child };
+    },
   });
   await new Promise((res) => agent.server.listen(0, res));
   const port = agent.server.address().port;
@@ -96,4 +104,31 @@ test('POST /jobs 동일 id 멱등 → 200 already', async () => {
 test('POST /jobs 검증 실패 — publisherCount 누락 → 400', async () => {
   const res = await postJob({ id: 'job-C', roomName: 'r', videoEnabled: true, durationSec: 60 });
   assert.equal(res.status, 400);
+});
+
+test('POST /jobs path-traversal id → 400', async () => {
+  const res = await postJob({
+    id: '../etc/pwn', roomName: 'r', publisherCount: 1, videoEnabled: true, durationSec: 1,
+  });
+  assert.equal(res.status, 400);
+});
+
+test('POST /jobs malformed JSON → 400', async () => {
+  const res = await fetch(`${baseUrl}/jobs`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json' },
+    body: '{not json',
+  });
+  assert.equal(res.status, 400);
+});
+
+test('child close → registry cleanup → capacity restored', async () => {
+  // job-A was added in earlier test with publisherCount=50 → remaining=300
+  // Now simulate close
+  const cb = closeCbs.get('job-A');
+  assert.ok(cb, 'close callback registered');
+  cb();
+  const r = await fetch(`${baseUrl}/status`, { headers: { Authorization: `Bearer ${SECRET}` } });
+  const body = await r.json();
+  assert.equal(body.remainingCapacity, 350);
 });

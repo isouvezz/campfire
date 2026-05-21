@@ -49,6 +49,10 @@ export function spawnLkPerf(opts) {
     out.write(`\n=== exit code=${code} signal=${signal} ts=${new Date().toISOString()} ===\n`);
     out.end();
   });
+  child.on('error', (err) => {
+    out.write(`\n=== spawn error: ${err.message} ts=${new Date().toISOString()} ===\n`);
+    out.end();
+  });
 
   return { pid: child.pid, logPath, child };
 }

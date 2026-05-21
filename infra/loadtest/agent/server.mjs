@@ -50,18 +50,37 @@ export function createAgent(config) {
   function readBody(req) {
     return new Promise((resolve, reject) => {
       let buf = '';
-      req.on('data', (c) => { buf += c; });
+      let aborted = false;
+      req.on('data', (c) => {
+        if (aborted) return;
+        buf += c;
+        if (buf.length > 16384) {
+          aborted = true;
+          req.destroy();
+          reject(new Error('body_too_large'));
+        }
+      });
       req.on('end', () => {
-        try { resolve(buf ? JSON.parse(buf) : {}); } catch (e) { reject(e); }
+        if (!aborted) {
+          try { resolve(buf ? JSON.parse(buf) : {}); } catch (e) { reject(e); }
+        }
       });
       req.on('error', reject);
     });
   }
 
   async function handlePostJobs(req, res) {
-    const body = await readBody(req);
-    const { id, roomName, publisherCount, videoEnabled, durationSec } = body;
-    if (!id || !roomName || !Number.isInteger(publisherCount) || publisherCount < 1
+    let body;
+    try {
+      body = await readBody(req);
+    } catch (e) {
+      return sendJson(res, 400, { error: 'invalid_json' });
+    }
+    const { id, roomName, publisherCount, videoEnabled, durationSec } = body ?? {};
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+      return sendJson(res, 400, { error: 'invalid_id' });
+    }
+    if (!roomName || !Number.isInteger(publisherCount) || publisherCount < 1
         || typeof videoEnabled !== 'boolean' || !Number.isInteger(durationSec) || durationSec < 1) {
       return sendJson(res, 400, { error: 'invalid_body' });
     }
@@ -78,7 +97,10 @@ export function createAgent(config) {
     });
     const startedAt = new Date();
     registry.add({ id, publisherCount, roomName, startedAt, pid: spawned.pid, logPath: spawned.logPath });
-    spawned.child.on('close', () => registry.remove(id));
+    const cleanup = () => registry.remove(id);
+    spawned.child.on('close', cleanup);
+    spawned.child.on('error', cleanup);
+    spawned.child.on('exit', cleanup);
     sendJson(res, 200, { status: 'started', pid: spawned.pid, logPath: spawned.logPath });
   }
 
