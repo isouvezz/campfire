@@ -109,6 +109,19 @@ export function createAgent(config) {
     try {
       if (req.method === 'GET' && req.url === '/status') return handleStatus(req, res);
       if (req.method === 'POST' && req.url === '/jobs') return handlePostJobs(req, res);
+      const deleteMatch = req.url.match(/^\/jobs\/([^/]+)$/);
+      if (req.method === 'DELETE' && deleteMatch) {
+        const jobId = deleteMatch[1];
+        const job = registry.get(jobId);
+        if (!job) return sendJson(res, 404, { error: 'not_found' });
+        try { process.kill(job.pid, 'SIGTERM'); } catch (e) { /* already dead */ }
+        // 5s 후 SIGKILL 보장
+        setTimeout(() => {
+          try { process.kill(job.pid, 'SIGKILL'); } catch (e) { /* */ }
+        }, 5000).unref();
+        registry.remove(jobId);
+        return sendJson(res, 200, { status: 'stopped' });
+      }
       sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       console.error('[agent] error', err);

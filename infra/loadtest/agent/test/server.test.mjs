@@ -132,3 +132,28 @@ test('child close → registry cleanup → capacity restored', async () => {
   const body = await r.json();
   assert.equal(body.remainingCapacity, 350);
 });
+
+test('DELETE /jobs/:id 존재 → 200', async () => {
+  // After previous tests, job-A should still be in registry (was added in POST /jobs test).
+  // Or — depending on test ordering, you may need to POST a fresh job first.
+  // SAFEST: post a job in this test, then delete it.
+  const postRes = await postJob({
+    id: 'job-DEL', roomName: 'class-loadtest-del', publisherCount: 10, videoEnabled: true, durationSec: 60,
+  });
+  assert.equal(postRes.status, 200);
+  const res = await fetch(`${baseUrl}/jobs/job-DEL`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${SECRET}` },
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, 'stopped');
+});
+
+test('DELETE /jobs/:id 없음 → 404', async () => {
+  const res = await fetch(`${baseUrl}/jobs/no-such-job`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${SECRET}` },
+  });
+  assert.equal(res.status, 404);
+});
