@@ -20,6 +20,7 @@ import {
   Lock,
   MessageSquare,
   Clock,
+  FlaskConical,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { id: 'recordings', label: '녹화 관리', href: '/recordings', icon: Video, badge: 0 },
   { id: 'cron-jobs', label: 'Cron 관리', href: '/cron-jobs', icon: Clock, badge: 0 },
   { id: 'server-health', label: '서버 헬스', href: '/server-health', icon: Activity, badge: 0 },
+  { id: 'load-test', label: '부하 테스트', href: '/load-test', icon: FlaskConical, badge: 0 },
   { id: 'activity', label: '활동 모니터링', href: '/activity', icon: Activity, badge: 0 },
   { id: 'audit', label: '감사 로그', href: '/audit', icon: FileText, badge: 0 },
   { id: 'client-log', label: '클라이언트 로그', href: '/client-log', icon: Bug, badge: 0 },
