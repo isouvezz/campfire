@@ -4,6 +4,9 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
 import { isRecordingEnabled } from '@/lib/system-settings';
+import { buildViewerIdentity } from '@/lib/livekit-identity';
+
+type RequestedMode = 'auto' | 'publisher' | 'viewer';
 
 /**
  * 화상 강의 LiveKit 토큰 발급 + 자동 녹화 룸 setup.
@@ -22,8 +25,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
   }
 
-  const body = (await req.json()) as { classId?: string };
+  const body = (await req.json()) as { classId?: string; mode?: RequestedMode };
   const classId = body.classId;
+  const requestedMode: RequestedMode = body.mode ?? 'auto';
 
   if (!classId) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId is required' } }, { status: 400 });
@@ -58,8 +62,24 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // mode 결정 — 'auto'일 때 본인 publisher 활성 여부로 자동 선택.
+  // spec: docs/superpowers/specs/2026-05-21-multi-device-viewer.md
+  let resolvedMode: 'publisher' | 'viewer' = requestedMode === 'viewer' ? 'viewer' : 'publisher';
+  if (requestedMode === 'auto') {
+    try {
+      const rs = new RoomServiceClient(livekitHost, apiKey, apiSecret);
+      const participants = await rs.listParticipants(roomName);
+      const selfPublisherActive = participants.some((p) => p.identity === session.user.id);
+      if (selfPublisherActive) resolvedMode = 'viewer';
+    } catch {
+      // listParticipants 실패(빈 룸 등)는 publisher default — 자연스러운 fallback.
+    }
+  }
+
+  const identity = resolvedMode === 'viewer' ? buildViewerIdentity(session.user.id) : session.user.id;
+
   const at = new AccessToken(apiKey, apiSecret, {
-    identity: session.user.id,
+    identity,
     name: session.user.name ?? undefined,
     ttl: '4h',
   });
@@ -67,16 +87,16 @@ export async function POST(req: NextRequest) {
   at.addGrant({
     room: roomName,
     roomJoin: true,
-    canPublish: true,
+    canPublish: resolvedMode === 'publisher',
     canSubscribe: true,
     canPublishData: true,
     canUpdateOwnMetadata: true,
-    canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
+    canPublishSources: resolvedMode === 'publisher'
+      ? [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO]
+      : [],
   });
 
   const token = await at.toJwt();
-  // recording.enabled 시스템 설정을 같이 노출 — 클라이언트에서 강사 UI 노출 분기.
-  // 추가 fetch 없이 token 발급과 동시에 결정 가능.
   const recordingEnabled = await isRecordingEnabled();
 
   return NextResponse.json({
@@ -85,6 +105,7 @@ export async function POST(req: NextRequest) {
       roomName,
       livekitUrl: env.livekit.publicUrl ?? (env.isProduction ? '' : 'ws://localhost:7880'),
       recordingEnabled,
+      mode: resolvedMode,
     },
   });
 }
