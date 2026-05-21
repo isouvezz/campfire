@@ -707,3 +707,58 @@ model CronJobRun {
   @@index([startedAt])
   @@map("cron_job_runs")
 }
+
+model LoadtestBot {
+  id           String   @id
+  name         String
+  publicIp     String   @map("public_ip")
+  privateIp    String?  @map("private_ip")
+  agentPort    Int      @default(8080) @map("agent_port")
+  capacityMax  Int      @default(350) @map("capacity_max")
+  enabled      Boolean  @default(true)
+  notes        String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  jobs         LoadtestJob[]
+
+  @@map("loadtest_bots")
+}
+
+enum LoadtestJobKind {
+  CLASSROOM
+  VOICE
+}
+
+enum LoadtestJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  STOPPED
+}
+
+model LoadtestJob {
+  id                String              @id @default(cuid())
+  botId             String              @map("bot_id")
+  kind              LoadtestJobKind
+  targetId          String              @map("target_id")
+  roomName          String              @map("room_name")
+  publisherCount    Int                 @map("publisher_count")
+  videoEnabled      Boolean             @default(true) @map("video_enabled")
+  durationSec       Int                 @map("duration_sec")
+  status            LoadtestJobStatus   @default(PENDING)
+  startedAt         DateTime?           @map("started_at")
+  endedAt           DateTime?           @map("ended_at")
+  agentPid          Int?                @map("agent_pid")
+  errorMessage      String?             @map("error_message") @db.Text
+  createdBy         String              @map("created_by")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  bot               LoadtestBot         @relation(fields: [botId], references: [id])
+
+  @@index([botId, status])
+  @@index([createdAt])
+  @@map("loadtest_jobs")
+}
