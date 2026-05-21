@@ -13,9 +13,6 @@ import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
-import { useLoungeConnection } from '@/features/lounge/hooks/useLoungeConnection';
-import { LoungePanel } from '@/features/lounge/components/LoungePanel';
-import { LoungeRoom } from '@/features/lounge/components/LoungeRoom';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
@@ -81,21 +78,12 @@ export function AppShell() {
   const notificationsLoaded = unreadLoaded && threadNotifLoaded;
   const voice = useVoiceChannel(socket);
   const livekit = useLiveKit();
-  const {
-    connection: loungeConn,
-    error: loungeError,
-    isConnecting: loungeConnecting,
-    connect: loungeConnect,
-    disconnect: loungeDisconnect,
-  } = useLoungeConnection(selectedClassId);
-  // 강의 탭과 라운지 탭은 상호 배타 — 강의 LiveKitRoom이 활성이면 라운지 입장 차단
-  const isVideoTabConnected = livekit.connection !== null;
 
   // T1: 전역 카메라 lifecycle — 채팅 탭에서는 raw stream, 룸 active 시 stop
   useCamera();
   // 자동 카메라 캡쳐 — 매 10분 KST 08:00-19:50 서버 trigger에 응답
   useCameraCapture();
-  const isAnyRoomActive = Boolean(livekit.connection || voice.connection || loungeConn);
+  const isAnyRoomActive = Boolean(livekit.connection || voice.connection);
   useEffect(() => {
     useCameraStore.getState().setIsInRoom(isAnyRoomActive);
   }, [isAnyRoomActive]);
@@ -786,52 +774,8 @@ export function AppShell() {
               onConnect={livekit.connect}
               onDisconnect={livekit.disconnect}
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
-              isLoungeConnected={loungeConn !== null}
             />
           </div>
-          {/* Lounge — persistent slot mirrors video tab pattern:
-              connected room stays mounted across tab switches (audio+position continues);
-              when not on lounge tab a floating pill is shown via LoungeRoom pip mode.
-              Pre-entry panel only renders when on the lounge tab and not yet connected. */}
-          {loungeConn && selectedClassId ? (
-            <div className={activeTab === 'lounge' ? 'h-full' : 'h-0 overflow-hidden'}>
-              <LoungeRoom
-                token={loungeConn.token}
-                serverUrl={loungeConn.serverUrl}
-                onLeave={loungeDisconnect}
-                classId={selectedClassId}
-                initialCharacter={loungeConn.loungeCharacter}
-                initialColorHue={loungeConn.loungeColorHue}
-                mode={activeTab === 'lounge' ? 'full' : 'pip'}
-                onExpand={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/lounge`); }}
-                onNavigateDm={async (targetUserId) => {
-                  const res = await fetch('/api/v1/dm', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ targetUserId }),
-                  });
-                  if (res.ok) {
-                    const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
-                    handleDmSelect(json.data.channelId, json.data.otherUser.name);
-                    window.dispatchEvent(new Event('dm-list-refresh'));
-                    socketRef.current?.emit('dm:created', { targetUserId, channelId: json.data.channelId });
-                  }
-                }}
-              />
-            </div>
-          ) : (
-            activeTab === 'lounge' && selectedClassId && (
-              <div className="h-full">
-                <LoungePanel
-                  classId={selectedClassId}
-                  onEnter={loungeConnect}
-                  isVideoTabConnected={isVideoTabConnected}
-                  isConnecting={loungeConnecting}
-                  error={loungeError}
-                />
-              </div>
-            )
-          )}
           </>
           )}
         </main>
