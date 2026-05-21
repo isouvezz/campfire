@@ -3,19 +3,30 @@
 import { useCallback, useState } from 'react';
 import { extractConnectionError, extractTokenError } from './_lib';
 
+type LectureMode = 'publisher' | 'viewer';
+
 interface LiveKitConnection {
   token: string;
   livekitUrl: string;
   roomName: string;
   /** 운영의 `recording.enabled` 시스템 설정. 비활성 시 강사가 봐도 녹화 UI 노출 안 함. */
   recordingEnabled: boolean;
+  /** server가 결정한 모드 — viewer면 canPublish:false. */
+  mode: LectureMode;
 }
 
 interface UseLiveKitResult {
   connection: LiveKitConnection | null;
   isConnecting: boolean;
   error: string | null;
-  connect: (classId: string) => Promise<void>;
+  /**
+   * 강의 LiveKit 연결.
+   * @param classId 클래스 ID
+   * @param requestedMode 'auto'(default): 본인 publisher 활성 시 자동 viewer.
+   *   'publisher' 명시 시 기존 다른 device 강제 disconnect(LiveKit 정책).
+   *   'viewer' 명시 시 항상 viewer 발급.
+   */
+  connect: (classId: string, requestedMode?: 'auto' | LectureMode) => Promise<void>;
   disconnect: () => void;
 }
 
@@ -24,7 +35,7 @@ export function useLiveKit(): UseLiveKitResult {
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const connect = useCallback(async (classId: string) => {
+  const connect = useCallback(async (classId: string, requestedMode: 'auto' | LectureMode = 'auto') => {
     setIsConnecting(true);
     setError(null);
 
@@ -32,7 +43,7 @@ export function useLiveKit(): UseLiveKitResult {
       const res = await fetch('/api/livekit/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId }),
+        body: JSON.stringify({ classId, mode: requestedMode }),
       });
 
       if (!res.ok) {
