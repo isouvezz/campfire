@@ -108,7 +108,13 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   }
 
   const parsedRole = RoleSchema.safeParse(body.role);
-  const role: ClassRole = parsedRole.success ? parsedRole.data : 'STUDENT';
+  let role: ClassRole = parsedRole.success ? parsedRole.data : 'STUDENT';
+
+  // 권한 escalation 방지: ADMIN 만 management 역할(INSTRUCTOR/ASSISTANT/MANAGER) 부여 가능.
+  // non-ADMIN management 가 신규 멤버를 INSTRUCTOR로 추가해 권한 사다리 만드는 패턴 차단.
+  if (!isAdmin && isManagementRole(role)) {
+    role = 'STUDENT';
+  }
 
   await prisma.enrollment.create({
     data: { userId: user.id, classId, role },
@@ -168,6 +174,17 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
   });
   if (!target) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Enrollment not found' } }, { status: 404 });
+  }
+
+  // 권한 escalation 방지: ADMIN 만 management 역할 부여/철회 가능.
+  // 또한 non-ADMIN 은 이미 management 역할 보유 멤버 강등도 차단(권한 다툼 방지).
+  if (!isAdmin) {
+    if (isManagementRole(parsedRole.data)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'ADMIN 만 관리권한 역할 부여 가능' } }, { status: 403 });
+    }
+    if (isManagementRole(target.role)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: '관리권한 역할 변경은 ADMIN 만 가능' } }, { status: 403 });
+    }
   }
 
   const updated = await prisma.enrollment.update({

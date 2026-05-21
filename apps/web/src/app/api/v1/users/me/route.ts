@@ -2,6 +2,33 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { env } from '@/lib/env';
+
+/**
+ * 아바타 URL 허용 origin 화이트리스트.
+ * 임의 origin 허용 시 (a) cross-site tracking 픽셀, (b) javascript:/data: 스킴 XSS,
+ * (c) SSRF 트리거 위험. 로컬 업로드 경로 또는 설정된 OCI 버킷만 허용.
+ */
+function isAllowedAvatarUrl(value: string): boolean {
+  if (value === '') return true;
+  if (value.startsWith('/uploads/')) return true;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return false;
+    const ns = env.oci.namespace;
+    const region = env.oci.region;
+    if (!ns) return false;
+    // OCI S3-compat 호스트 패턴: <ns>.compat.objectstorage.<region>.oraclecloud.com
+    // OCI native 호스트 패턴: objectstorage.<region>.oraclecloud.com
+    const allowedHosts = [
+      `${ns}.compat.objectstorage.${region}.oraclecloud.com`,
+      `objectstorage.${region}.oraclecloud.com`,
+    ];
+    return allowedHosts.includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 export const GET = withErrorHandler(async () => {
   const session = await auth();
@@ -63,7 +90,10 @@ export const PATCH = withErrorHandler(async (req: Request) => {
 
   if (body.avatarUrl !== undefined) {
     if (body.avatarUrl !== null && typeof body.avatarUrl === 'string') {
-      try { new URL(body.avatarUrl); } catch { return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid avatar URL' } }, { status: 400 }); }
+      const valid = isAllowedAvatarUrl(body.avatarUrl);
+      if (!valid) {
+        return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'avatarUrl must be a local /uploads path or configured OCI bucket URL' } }, { status: 400 });
+      }
     }
     updateData.avatarUrl = body.avatarUrl;
   }
