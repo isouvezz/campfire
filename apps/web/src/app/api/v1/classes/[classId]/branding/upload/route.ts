@@ -16,6 +16,10 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
   }
   const { classId } = await params;
+  // path traversal 방지 — classId 가 S3 key 에 그대로 interpolated.
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(classId)) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'invalid classId' } }, { status: 400 });
+  }
   const isAdmin = session.user.role === 'ADMIN';
   if (!isAdmin) {
     const enrollment = await prisma.enrollment.findUnique({

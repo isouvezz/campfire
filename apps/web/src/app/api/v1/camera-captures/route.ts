@@ -57,11 +57,13 @@ export async function POST(req: Request): Promise<NextResponse> {
   const jobId = formData.get('jobId');
   const classId = formData.get('classId');
   const image = formData.get('image');
-  if (typeof jobId !== 'string' || !jobId) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'jobId required' } }, { status: 400 });
+  // path traversal 방지 — S3 key 에 그대로 interpolated 되므로 ../, /, : 등 차단.
+  const SAFE_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
+  if (typeof jobId !== 'string' || !SAFE_SEGMENT.test(jobId)) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'invalid jobId' } }, { status: 400 });
   }
-  if (typeof classId !== 'string' || !classId) {
-    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId required' } }, { status: 400 });
+  if (typeof classId !== 'string' || !SAFE_SEGMENT.test(classId)) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'invalid classId' } }, { status: 400 });
   }
   if (!(image instanceof File)) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'image file required' } }, { status: 400 });

@@ -11,6 +11,7 @@ import { recordChannelEnter as recordChannelDwellEnter } from '../lib/channel-dw
 import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
 import { isDmParticipant } from '../lib/dm-name.js';
+import { rateLimit } from './rate-limit.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -227,8 +228,12 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     socket.leave(`channel:${channelId}`);
   });
 
-  // 메시지 전송
+  // 메시지 전송 — rate limit (10초당 30개). DB 쓰기 + fanout 비용이 가장 큰 이벤트.
   socket.on('chat:message:send', async (payload: unknown, ack?: (result: unknown) => void) => {
+    if (!rateLimit(`msg:${socket.user.id}`, 30, 10_000)) {
+      ack?.({ ok: false, error: 'Rate limit exceeded — slow down' });
+      return;
+    }
     const parsed = SendMessageSchema.safeParse(payload);
 
     if (!parsed.success) {
@@ -490,6 +495,9 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   socket.on('chat:typing:start', (channelId: string) => {
+    // rate limit (10초당 20개) — typing 은 fanout 만이지만 빈도 높아 spam 시 모든 채널
+    // member 에게 push 되는 amplification.
+    if (!rateLimit(`typing:${socket.user.id}`, 20, 10_000)) return;
     socket.to(`channel:${channelId}`).emit('chat:typing', {
       channelId,
       userId: socket.user.id,

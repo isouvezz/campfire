@@ -117,10 +117,18 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
     broadcastUpdate(io, session);
   });
 
-  // 학생 자발적 참여 (self-select 모드)
-  socket.on('breakout:join', (payload: { classId: string; roomId: string }) => {
+  // 학생 자발적 참여 (self-select 모드) — enrollment 검증 필수.
+  // 미검증 시 외부 인증 사용자가 임의 classId 로 breakout 침투 + 다른 참가자 목록 broadcast 수신.
+  socket.on('breakout:join', async (payload: { classId: string; roomId: string }) => {
     const session = sessions.get(payload?.classId);
     if (!session || session.mode !== 'self-select') return;
+    if (socket.user.role !== 'ADMIN') {
+      const enrollment = await prisma.enrollment.findUnique({
+        where: { userId_classId: { userId: socket.user.id, classId: payload.classId } },
+        select: { id: true },
+      });
+      if (!enrollment) return;
+    }
 
     // 기존 룸에서 제거
     for (const room of session.rooms) {
@@ -145,10 +153,18 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
     broadcastUpdate(io, session);
   });
 
-  // 도움 요청
-  socket.on('breakout:help:request', (payload: { classId: string }) => {
+  // 도움 요청 — enrollment 검증 필수. 미검증 시 외부 사용자가 임의 classId 의
+  // 강사에게 자기 이름으로 spam 가능.
+  socket.on('breakout:help:request', async (payload: { classId: string }) => {
     const session = sessions.get(payload?.classId);
     if (!session) return;
+    if (socket.user.role !== 'ADMIN') {
+      const enrollment = await prisma.enrollment.findUnique({
+        where: { userId_classId: { userId: socket.user.id, classId: payload.classId } },
+        select: { id: true },
+      });
+      if (!enrollment) return;
+    }
 
     session.helpRequests.add(socket.user?.id);
     io.to(`user:${session.instructorId}`).emit('breakout:help:requested', {
