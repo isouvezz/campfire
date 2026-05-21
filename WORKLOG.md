@@ -29,6 +29,44 @@
 
 ---
 
+## 2026-05-21 (channel-categories polish — PR #276 ~ #278)
+
+### 컨텍스트
+PR #275 머지 후 dev 직접 점검에서 다수 버그·UI 일관성 이슈 발견. 폴리시 PR 3개로 처리.
+
+### Completed
+- **PR #276 (squash `59e6de8`)** — 메인 폴리시 묶음. 9 commit:
+  - **B1 critical fix**: 채널 reorder 시 다른 카테고리 채널이 사이드바에서 사라지는 버그. `AppShell.handleReorderChannels`가 prev 전체를 갈아치우는 대신 id 기준 `Map.merge`로 변경. 실패 시 snapshot rollback + toast.
+  - **UI rework**: 기본 "채널" 카테고리와 사용자 카테고리 헤더를 동일 `ChannelCategoryHeader` 컴포넌트로 통합(canEdit=false). 외부 "채널" 섹션 헤더 제거. emoji ✏️🗑 → lucide Pencil/Trash2/Chevron/GripVertical. `window.confirm` → inline `"이름" 삭제? [삭제] [취소]` 패턴 (ChannelSettingsModal과 동일). 빈 카테고리 droppable을 점선 박스 + 긴 텍스트에서 작은 invisible slot으로 축소.
+  - **사이드바 + 버튼 일관성**: 채널 + (Plus 14px) / 카테고리 + (FolderPlus 14px) 두 버튼 동일 스타일로 통합. ChannelCategoryCreateButton 컴포넌트 제거. inline 카테고리 추가 input은 사이드바 상단에 트리거.
+  - **Modal portal**: `CreateChannelModal` + `ChannelSettingsModal` 모두 `createPortal(document.body)` — 사이드바 stacking context에 갇혀 작게 표시되던 문제 해결. SSR guard 포함.
+  - **CreateChannelModal 카테고리 통합**: select dropdown ("채널(기본)" / 기존 카테고리 / "+ 새 카테고리 만들기"). 새 카테고리는 inline input → 채널 생성 시점에 POST `/channel-categories` 후 받은 id로 채널 생성.
+  - **카테고리 헤더 drag-reorder**: `useSortable` + hover-only `GripVertical` handle (`hidden group-hover:inline-flex` — 영역도 차지 안 함). 기본 카테고리는 disabled. `SortableContext id="__categories__"` 별도. handleDragEnd가 active id로 카테고리/채널 분기. 카테고리 reorder는 **optimistic local mirror** + Promise.all PATCH → 실패 시 toast + refetch 복구.
+  - **Cross-category drag**: 채널을 다른 카테고리로 drop 시 `categoryId` PATCH + position 갱신. DragOverlay ghost로 시각 피드백. 빈 카테고리 droppable id를 `empty:<sortableId>`로 분리해 SortableContext id 충돌 회피.
+  - **재발한 무한 루프 fix**: preview-mirror 패턴이 onDragOver → setState → re-render → onDragOver 사이클을 만들어 "Maximum update depth exceeded" 발생. preview 미러 제거, DragOverlay + isOver 하이라이트만 유지로 단순화.
+  - **권한·a11y**: `PATCH /channels` 권한 체크를 hardcoded role array → `isManagementRole()`. 모든 입력 폼에 `name` 속성. `findContainer`에 doc-block.
+  - **API**: `POST /channels`에 `categoryId?: string | null` 받기 + 같은 클래스 검증.
+- **PR #277 (`07d4...`)** — 카테고리 헤더 폰트 10px → 11px (사용자 요청).
+- **PR #278 (`...`)** — 카테고리 chevron 아이콘 10 → 11 (라벨과 사이즈 통일).
+
+### Dev 환경 인시던트
+작업 중 `pnpm dev` 인스턴스가 셸 여러 곳에서 누적되어 3개 동시 실행 → next-server CPU 216%, RSS 1.96GB, dev 응답 매우 느림. 모두 정리 + `.next` 캐시 비우고 1개만 띄워 RSS 52MB / CPU 0%로 회복. Turbopack도 시도했으나 globals.css 처리에서 500 → webpack 유지.
+
+### Verify
+- typecheck OK, 255 tests passed (7 test files)
+- Subagent code review (sonnet): Blockers 0, Important 4 → 같은 PR에서 모두 해소 (optimistic reorder, isManagementRole, doc-block)
+- Chrome devtools로 hover/생성/삭제/모달 portal 직접 검증. drag는 자동 한계 → 사용자 마우스 검증
+
+### Known limitations (계속)
+- VOICE 채널 카테고리 미지원
+- 카테고리별 unread badge 집계 미구현
+- 카테고리 색상·아이콘 customization 미지원
+
+### 미배포
+- 머지만 완료. `deploy.sh`는 사용자 명시 요청 시 일괄 배포 예정 (memory `feedback_batch_deploy`).
+
+---
+
 ## 2026-05-21 (channel-categories — 채널 카테고리 그룹화)
 
 ### 컨텍스트
