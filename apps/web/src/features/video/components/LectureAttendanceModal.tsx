@@ -1,0 +1,126 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { X, Clock } from 'lucide-react';
+import { Avatar } from '@/components/ui/Avatar';
+
+interface AttendanceItem {
+  id: string;
+  userId: string;
+  userName: string;
+  userAvatarUrl: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  durationSec: number | null;
+}
+
+interface Props {
+  classId: string;
+  onClose: () => void;
+}
+
+function formatKST(iso: string): string {
+  const d = new Date(iso);
+  return new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+}
+
+function formatDuration(sec: number | null): string {
+  if (sec === null) return '입장 중';
+  if (sec < 60) return `${sec}초`;
+  const m = Math.floor(sec / 60);
+  if (m < 60) return `${m}분`;
+  const h = Math.floor(m / 60);
+  return `${h}시간 ${m % 60}분`;
+}
+
+/**
+ * 강의 출입 기록 모달. 매니저 이상 권한자가 강의 화면에서 열람.
+ * 데이터: DwellSession type=VIDEO_LECTURE (LiveKit webhook 기반).
+ */
+export function LectureAttendanceModal({ classId, onClose }: Props) {
+  const [items, setItems] = useState<AttendanceItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/v1/classes/${classId}/lecture-attendance?limit=300`)
+      .then(async (r) => {
+        if (cancelled) return;
+        if (!r.ok) {
+          const err = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
+          setError(err?.error?.message ?? '조회 실패');
+          setLoading(false);
+          return;
+        }
+        const json = (await r.json()) as { data: AttendanceItem[] };
+        if (cancelled) return;
+        setItems(json.data);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('네트워크 오류');
+          setLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [classId]);
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[90] bg-black/60" onClick={onClose} aria-hidden />
+      <div className="fixed inset-0 z-[91] flex items-center justify-center p-4 pointer-events-none">
+        <div className="pointer-events-auto flex h-[80vh] max-h-[640px] w-full max-w-md flex-col overflow-hidden rounded-lg border border-[#3f4147] bg-[#2c2e35] shadow-xl">
+          <header className="flex items-center justify-between border-b border-[#3f4147] px-4 py-3">
+            <h3 className="text-sm font-semibold text-white">강의 출입 기록</h3>
+            <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+              <X size={16} />
+            </button>
+          </header>
+          <div className="flex-1 overflow-y-auto">
+            {loading && <div className="p-8 text-center text-sm text-zinc-500">불러오는 중…</div>}
+            {error && <div className="p-8 text-center text-sm text-red-400">{error}</div>}
+            {!loading && !error && items.length === 0 && (
+              <div className="p-8 text-center text-sm text-zinc-500">기록 없음</div>
+            )}
+            {!loading && !error && items.length > 0 && (
+              <ul className="divide-y divide-[#202225]/60">
+                {items.map((item) => (
+                  <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <Avatar userId={item.userId} name={item.userName} avatarUrl={item.userAvatarUrl} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] text-zinc-100">{item.userName}</div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
+                        <span>{formatKST(item.startedAt)}</span>
+                        {item.endedAt ? (
+                          <>
+                            <span className="text-zinc-600">→</span>
+                            <span>{formatKST(item.endedAt)}</span>
+                          </>
+                        ) : (
+                          <span className="rounded bg-red-600/20 px-1 text-[10px] font-bold text-red-400">LIVE</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 text-[11px] tabular-nums text-zinc-400">
+                      <Clock size={10} aria-hidden />
+                      <span>{formatDuration(item.durationSec)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

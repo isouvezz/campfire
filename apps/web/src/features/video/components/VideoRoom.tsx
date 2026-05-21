@@ -19,7 +19,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
@@ -29,6 +29,7 @@ import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
 import { ParticipantsPanel } from './ParticipantsPanel';
+import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import {
@@ -376,6 +377,7 @@ function FullRoomBody({
   }, []);
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
   const [birdsEye, setBirdsEye] = useState(false);
+  const [attendanceOpen, setAttendanceOpen] = useState(false);
 
   // 사용자가 큰 화면으로 핀한 트랙 (본인 화면 한정 — broadcast 아님)
   const [pinned, setPinned] = useState<PinnedTrack>(null);
@@ -485,6 +487,7 @@ function FullRoomBody({
         roomName={roomName}
         participantsOpen={participantsOpen}
         onToggleParticipants={() => setParticipantsOpen((v) => !v)}
+        onOpenAttendance={showRecording && classId ? () => setAttendanceOpen(true) : undefined}
         layout={layout}
         onToggleLayout={toggleLayout}
         birdsEye={birdsEye}
@@ -492,6 +495,9 @@ function FullRoomBody({
       />
       {permissionError && (
         <PermissionErrorOverlay error={permissionError} onClose={onClearPermissionError} />
+      )}
+      {attendanceOpen && classId && (
+        <LectureAttendanceModal classId={classId} onClose={() => setAttendanceOpen(false)} />
       )}
     </>
   );
@@ -582,6 +588,7 @@ function MoreActionsMenu({
   participantsOpen,
   onToggleParticipants,
   onOpenSettings,
+  onOpenAttendance,
   onMuteAll,
   muteAllLoading,
 }: {
@@ -593,6 +600,7 @@ function MoreActionsMenu({
   participantsOpen?: boolean;
   onToggleParticipants?: () => void;
   onOpenSettings: () => void;
+  onOpenAttendance?: () => void;
   onMuteAll: () => void;
   muteAllLoading: boolean;
 }) {
@@ -644,6 +652,9 @@ function MoreActionsMenu({
               />
             )}
             <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
+            {isModerator && onOpenAttendance && (
+              <MenuItem icon={<History size={14} />} label="출입 기록" onClick={handle(onOpenAttendance)} />
+            )}
             {isModerator && (
               <>
                 <div className="my-1 border-t border-zinc-700/60" />
@@ -697,6 +708,7 @@ function VideoControlBar({
   roomName,
   participantsOpen,
   onToggleParticipants,
+  onOpenAttendance,
   layout,
   onToggleLayout,
   birdsEye,
@@ -708,6 +720,7 @@ function VideoControlBar({
   roomName?: string;
   participantsOpen?: boolean;
   onToggleParticipants?: () => void;
+  onOpenAttendance?: () => void;
   layout?: VideoLayout;
   onToggleLayout?: () => void;
   birdsEye?: boolean;
@@ -881,6 +894,7 @@ function VideoControlBar({
           participantsOpen={participantsOpen}
           onToggleParticipants={onToggleParticipants}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenAttendance={onOpenAttendance}
           onMuteAll={muteAll}
           muteAllLoading={muteAllLoading}
         />

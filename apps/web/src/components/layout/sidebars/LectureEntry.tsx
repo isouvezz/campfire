@@ -17,7 +17,7 @@ interface LectureEntryProps {
  */
 export function LectureEntry({ classId }: LectureEntryProps) {
   const router = useRouter();
-  const { isLive, participantCount } = useLectureStatus(classId);
+  const { isLive } = useLectureStatus(classId);
 
   return (
     <div className="flex p-2">
@@ -34,9 +34,6 @@ export function LectureEntry({ classId }: LectureEntryProps) {
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden />
             LIVE
           </span>
-        )}
-        {isLive && participantCount > 0 && (
-          <span className="text-[11px] tabular-nums text-zinc-400">{participantCount}</span>
         )}
       </button>
     </div>
