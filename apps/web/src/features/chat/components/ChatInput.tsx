@@ -354,7 +354,17 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
   function processFiles(fileList: File[]) {
     if (fileList.length === 0) return;
-    const newFiles: PendingFile[] = fileList.map((f) => ({ file: f, uploading: true, progress: 0 }));
+    // paste + drag&drop 동시 발생 시 같은 파일이 중복 업로드되어 OCI bucket 낭비 + 첨부 2회 포함
+    // 회귀 방지. (name + size + lastModified) 키로 기존 pending 파일과 dedupe.
+    const existingKeys = new Set(filesRef.current.map((f) => `${f.file.name} ${f.file.size} ${f.file.lastModified}`));
+    const unique = fileList.filter((f) => {
+      const key = `${f.name} ${f.size} ${f.lastModified}`;
+      if (existingKeys.has(key)) return false;
+      existingKeys.add(key);
+      return true;
+    });
+    if (unique.length === 0) return;
+    const newFiles: PendingFile[] = unique.map((f) => ({ file: f, uploading: true, progress: 0 }));
     setFiles((prev) => [...prev, ...newFiles]);
 
     newFiles.forEach(async (pf) => {

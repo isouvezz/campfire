@@ -28,9 +28,22 @@ interface UseMessagesResult {
   dismissFailedMessage: (failedId: string) => void;
 }
 
-// 채널 재진입 시 stale-while-revalidate. 모듈 스코프라 hook mount/unmount를 넘어 살아남고,
-// 캐시 만료 정책 없음 — refetch가 항상 백그라운드에서 canonical 데이터로 교체하므로 staleness 자기치유.
-const messageCache = new Map<string, { messages: MessageDto[]; hasMore: boolean; cursor: string | null }>();
+// 채널 재진입 시 stale-while-revalidate. 모듈 스코프라 hook mount/unmount를 넘어 살아남음.
+// LRU(최근 사용 순) — 50+ 채널 방문 누적 시 100MB+ 메모리 risk 회귀. 최대 MAX_CHANNELS 채널만 보관.
+const MESSAGE_CACHE_MAX_CHANNELS = 15;
+type CachedChannel = { messages: MessageDto[]; hasMore: boolean; cursor: string | null };
+// JS Map은 insertion order 유지 — set 시 delete + 재set으로 LRU 구현.
+const messageCache = new Map<string, CachedChannel>();
+function setCache(channelId: string, value: CachedChannel): void {
+  if (messageCache.has(channelId)) messageCache.delete(channelId);
+  messageCache.set(channelId, value);
+  // 크기 초과 시 가장 오래된 entry 제거
+  while (messageCache.size > MESSAGE_CACHE_MAX_CHANNELS) {
+    const oldest = messageCache.keys().next().value;
+    if (!oldest) break;
+    messageCache.delete(oldest);
+  }
+}
 
 export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>(() => {
@@ -120,7 +133,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   useEffect(() => {
     const ch = lastLoadedChannelRef.current;
     if (!ch || isLoading) return;
-    messageCache.set(ch, { messages, hasMore, cursor: cursorRef.current });
+    setCache(ch, { messages, hasMore, cursor: cursorRef.current });
   }, [messages, hasMore, isLoading]);
 
   // targetMessageId가 설정되면 context API로 대상 메시지 중심 로드

@@ -19,12 +19,12 @@ import { registerCron } from '../lib/cron-registry.js';
 export async function initVoiceParticipantSyncScheduler(): Promise<void> {
   await registerCron({
     name: 'voice-participant-sync',
-    expression: '*/5 * * * *',
-    description: '음성 채널 voiceParticipant DB ↔ LiveKit 정합 (5분 주기)',
+    expression: '*/2 * * * *',
+    description: '음성 채널 voiceParticipant DB ↔ LiveKit 정합 (2분 주기)',
     fn: runSync,
   });
   // eslint-disable-next-line no-console
-  console.log('[voice-participant-sync] registered every 5 min');
+  console.log('[voice-participant-sync] registered every 2 min');
 }
 
 interface SyncStats {

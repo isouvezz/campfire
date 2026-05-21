@@ -147,27 +147,35 @@ export function useVoiceChannel(socket?: Socket | null) {
     return () => clearInterval(interval);
   }, [pollingIds, fetchParticipants]);
 
+  // socket event + presence event + 자동 폴링이 1초 안에 동시 발생할 수 있어 burst 발생
+  // (50명 채널에서 join/leave 시 2-3 parallel fetch). 300ms debounce로 합침.
+  const debouncedFetchRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debouncedFetch = useCallback(() => {
+    if (debouncedFetchRef.current) clearTimeout(debouncedFetchRef.current);
+    debouncedFetchRef.current = setTimeout(() => { fetchParticipants(); }, 300);
+  }, [fetchParticipants]);
+
   // 소켓으로 타인의 join/leave를 즉시 감지 → 폴링 대기 없이 갱신
   useEffect(() => {
     if (!socket) return;
 
     function handleParticipantChanged() {
-      fetchParticipants();
+      debouncedFetch();
     }
 
     socket.on('voice:participant:changed', handleParticipantChanged);
     return () => { socket.off('voice:participant:changed', handleParticipantChanged); };
-  }, [socket, fetchParticipants]);
+  }, [socket, debouncedFetch]);
 
   // 본인이 voice 채널에 입장한 상태에서 LiveKit SDK가 다른 참가자의 disconnect를
   // 감지하면 즉시 사이드바 refetch. socket 이벤트 누락 또는 webhook race fallback.
   useEffect(() => {
     function handlePresenceChanged() {
-      fetchParticipants();
+      debouncedFetch();
     }
     window.addEventListener('voice-room-presence-changed', handlePresenceChanged);
     return () => window.removeEventListener('voice-room-presence-changed', handlePresenceChanged);
-  }, [fetchParticipants]);
+  }, [debouncedFetch]);
 
   const startPolling = useCallback((channelIds: string[]) => {
     voiceChannelIdsRef.current = channelIds;
