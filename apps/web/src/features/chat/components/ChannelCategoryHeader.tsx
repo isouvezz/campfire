@@ -135,7 +135,17 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
           </button>
         </div>
       )}
-      {rightActions}
+      {rightActions && (
+        // stopPropagation으로 dnd-kit drag start 충돌 방지 (모바일에서 버튼 클릭이
+        // drag로 해석되어 모달 안 열림 회귀).
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+        >
+          {rightActions}
+        </div>
+      )}
     </div>
   );
 }

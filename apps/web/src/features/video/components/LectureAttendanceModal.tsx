@@ -61,15 +61,16 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
   const [toDate, setToDate] = useState<string>(() => todayKstDateStr());
 
   useEffect(() => {
-    let cancelled = false;
+    // AbortController로 진행 중 fetch 취소 — 날짜 빠른 변경 시 이전 응답이 나중에 도착해
+    // 잘못된 날짜 데이터 화면 표시되던 race 방지.
+    const ctrl = new AbortController();
     setLoading(true);
     setError(null);
     const qs = new URLSearchParams({ limit: '300' });
     if (fromDate) qs.set('from', fromDate);
     if (toDate) qs.set('to', toDate);
-    fetch(`/api/v1/classes/${classId}/lecture-attendance?${qs.toString()}`)
+    fetch(`/api/v1/classes/${classId}/lecture-attendance?${qs.toString()}`, { signal: ctrl.signal })
       .then(async (r) => {
-        if (cancelled) return;
         if (!r.ok) {
           const err = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
           setError(err?.error?.message ?? '조회 실패');
@@ -77,17 +78,15 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
           return;
         }
         const json = (await r.json()) as { data: AttendanceItem[] };
-        if (cancelled) return;
         setItems(json.data);
         setLoading(false);
       })
-      .catch(() => {
-        if (!cancelled) {
-          setError('네트워크 오류');
-          setLoading(false);
-        }
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError('네트워크 오류');
+        setLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => { ctrl.abort(); };
   }, [classId, fromDate, toDate]);
 
   return (

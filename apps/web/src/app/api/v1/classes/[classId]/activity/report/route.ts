@@ -294,6 +294,8 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       loungeDurationSec: dwell?.loungeSec ?? 0,
       voiceDurationSec: dwell?.voiceSec ?? 0,
       dmDurationSec: dwell?.dmSec ?? 0,
+      // VIDEO_LECTURE dwell 응답에 누락되어 강의 활동시간 통계 불가 → 추가.
+      videoLectureDurationSec: dwell?.videoLectureSec ?? 0,
     };
   });
 

@@ -388,8 +388,10 @@ async function syncVoiceParticipantCleanup(event: WebhookEvent): Promise<void> {
   if (kind !== 'voice' || !channelId) return;
 
   if (event.event === 'participant_left') {
-    const userId = event.participant?.identity ?? '';
-    if (!userId) return;
+    const identity = event.participant?.identity ?? '';
+    if (!identity) return;
+    // voice 채널이 향후 viewer mode 도입 시 raw identity → user FK 위반 회피.
+    const userId = parseUserId(identity);
     await prisma.voiceParticipant.deleteMany({ where: { channelId, userId } });
     const row = await prisma.dwellSession.findFirst({
       where: { userId, type: DwellType.VOICE_CHANNEL, targetId: channelId, endedAt: null },

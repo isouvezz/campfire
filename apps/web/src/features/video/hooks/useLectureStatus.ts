@@ -33,8 +33,9 @@ export function useLectureStatus(classId: string | null): LectureStatus {
     }
 
     void fetch_();
-    const jitter = Math.floor(Math.random() * 3_000);
-    const interval = setInterval(fetch_, 15_000 + jitter);
+    // 30s polling + 0~10s jitter — 다수 클래스 동시 사이드바 노출 시 API spike 완화.
+    const jitter = Math.floor(Math.random() * 10_000);
+    const interval = setInterval(fetch_, 30_000 + jitter);
     return () => {
       cancelled = true;
       clearInterval(interval);

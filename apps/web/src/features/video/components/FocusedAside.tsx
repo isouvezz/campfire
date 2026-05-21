@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-client';
@@ -33,42 +33,40 @@ export function FocusedAside() {
   // 발화한 사람의 마지막 시각 저장 + 5초 안 발화 사람만 노출.
   const recentSpeakers = useRecentSpeakers(speakingNow);
 
-  // identity → participant lookup
-  const participants = new Map<string, LocalParticipant | RemoteParticipant>();
-  if (localParticipant) participants.set(localParticipant.identity, localParticipant);
-  for (const p of remoteParticipants) participants.set(p.identity, p);
+  // 매 render마다 Map/Set 할당 대신 useMemo로 안정화 — 50명 강의에서 GC pressure 완화.
+  // 의존성: 참가자 identity 집합 + screenShare identity + speaker identity 변경 시만 재계산.
+  const remoteIdsKey = remoteParticipants.map((p) => p.identity).sort().join(',');
+  const shareIdsKey = screenShareTracks.map((t) => t.participant.identity).sort().join(',');
+  const speakerIdsKey = recentSpeakers.slice().sort().join(',');
 
-  // 순서: 본인 → sharers (본인 제외) → speakers (본인 + sharers 제외)
-  const seen = new Set<string>();
-  const ordered: (LocalParticipant | RemoteParticipant)[] = [];
+  const ordered = useMemo<(LocalParticipant | RemoteParticipant)[]>(() => {
+    const participants = new Map<string, LocalParticipant | RemoteParticipant>();
+    if (localParticipant) participants.set(localParticipant.identity, localParticipant);
+    for (const p of remoteParticipants) participants.set(p.identity, p);
 
-  // 1. 본인
-  if (localId) {
-    const p = participants.get(localId);
-    if (p) {
-      ordered.push(p);
-      seen.add(localId);
+    const seen = new Set<string>();
+    const arr: (LocalParticipant | RemoteParticipant)[] = [];
+
+    if (localId) {
+      const p = participants.get(localId);
+      if (p) { arr.push(p); seen.add(localId); }
     }
-  }
-
-  // 2. sharers (본인 제외)
-  for (const t of screenShareTracks) {
-    const id = t.participant.identity;
-    if (seen.has(id)) continue;
-    const p = participants.get(id);
-    if (!p) continue;
-    ordered.push(p);
-    seen.add(id);
-  }
-
-  // 3. recent speakers (본인/sharer 제외)
-  for (const id of recentSpeakers) {
-    if (seen.has(id)) continue;
-    const p = participants.get(id);
-    if (!p) continue;
-    ordered.push(p);
-    seen.add(id);
-  }
+    for (const t of screenShareTracks) {
+      const id = t.participant.identity;
+      if (seen.has(id)) continue;
+      const p = participants.get(id);
+      if (!p) continue;
+      arr.push(p); seen.add(id);
+    }
+    for (const id of recentSpeakers) {
+      if (seen.has(id)) continue;
+      const p = participants.get(id);
+      if (!p) continue;
+      arr.push(p); seen.add(id);
+    }
+    return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key strings derived from props
+  }, [localId, remoteIdsKey, shareIdsKey, speakerIdsKey, localParticipant, remoteParticipants, screenShareTracks, recentSpeakers]);
 
   if (ordered.length === 0) return null;
 
