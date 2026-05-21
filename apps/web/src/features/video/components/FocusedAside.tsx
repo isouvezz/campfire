@@ -121,8 +121,7 @@ function useRecentSpeakers(speakingNow: Participant[]): string[] {
       else lastSeenRef.current.delete(id);
     }
     return active;
-    // tick 만 의존하면 충분 — speakingNow effect 가 tick 증가시킴.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // tick 만 의존 — speakingNow effect 가 tick 증가시키므로 추가 deps 불필요.
   }, [tick]);
 }
 

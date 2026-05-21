@@ -5,6 +5,10 @@ import prettierConfig from 'eslint-config-prettier';
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   {
+    // Next.js 빌드 산출물 / 생성 파일은 lint 대상 외 — 수정 권한 없는 코드의 noise 차단.
+    ignores: ['.next/**', 'node_modules/**', 'next-env.d.ts'],
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       parser: tsparser,
@@ -41,9 +45,10 @@ export default [
       ],
     },
   },
-  // env.ts와 테스트 헬퍼는 process.env 접근 허용
+  // env.ts와 테스트 헬퍼, Sentry/instrumentation entry 는 process.env 접근 허용.
+  // (Next.js bootstrap 파일은 env helper import 이전에 로딩되므로 직접 접근 필요.)
   {
-    files: ['**/lib/env.ts', '**/__tests__/**'],
+    files: ['**/lib/env.ts', '**/__tests__/**', 'instrumentation.ts', 'sentry.*.config.ts'],
     rules: {
       'no-restricted-syntax': 'off',
     },
