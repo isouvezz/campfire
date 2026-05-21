@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings, FolderPlus, Plus } from 'lucide-react';
 import { DndContext, DragOverlay, closestCorners, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useSortable, arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -188,10 +188,28 @@ export const ChatSidebar = memo(function ChatSidebar({
     };
   }, []);
 
+  // 스크롤 위치 보존 — 클래스 단위로 sessionStorage에 마지막 scrollTop 기록.
+  // 채널 클릭 → ChatPanel 진입 → 다시 사이드바 보면 이전 위치 복귀.
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollKey = selectedClassId ? `campfire:sidebar-scroll:${selectedClassId}` : null;
+  useEffect(() => {
+    if (!scrollKey || !scrollRef.current) return;
+    const saved = (() => {
+      try { return parseInt(sessionStorage.getItem(scrollKey) ?? '0', 10) || 0; } catch { return 0; }
+    })();
+    scrollRef.current.scrollTop = saved;
+    const el = scrollRef.current;
+    function onScroll() {
+      try { sessionStorage.setItem(scrollKey!, String(el.scrollTop)); } catch { /* private mode */ }
+    }
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => { el.removeEventListener('scroll', onScroll); };
+  }, [scrollKey]);
+
   return (
     <>
       {/* 스크롤 영역 */}
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
         {/* 강의 entry (사이드바 최상단 — 일반 채널과 구분되는 디자인) */}
         {selectedClassId && <LectureEntry classId={selectedClassId} />}
 

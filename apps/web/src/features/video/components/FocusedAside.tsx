@@ -65,7 +65,6 @@ export function FocusedAside() {
       arr.push(p); seen.add(id);
     }
     return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- key strings derived from props
   }, [localId, remoteIdsKey, shareIdsKey, speakerIdsKey, localParticipant, remoteParticipants, screenShareTracks, recentSpeakers]);
 
   if (ordered.length === 0) return null;
