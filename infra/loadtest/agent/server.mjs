@@ -47,10 +47,46 @@ export function createAgent(config) {
     });
   }
 
+  function readBody(req) {
+    return new Promise((resolve, reject) => {
+      let buf = '';
+      req.on('data', (c) => { buf += c; });
+      req.on('end', () => {
+        try { resolve(buf ? JSON.parse(buf) : {}); } catch (e) { reject(e); }
+      });
+      req.on('error', reject);
+    });
+  }
+
+  async function handlePostJobs(req, res) {
+    const body = await readBody(req);
+    const { id, roomName, publisherCount, videoEnabled, durationSec } = body;
+    if (!id || !roomName || !Number.isInteger(publisherCount) || publisherCount < 1
+        || typeof videoEnabled !== 'boolean' || !Number.isInteger(durationSec) || durationSec < 1) {
+      return sendJson(res, 400, { error: 'invalid_body' });
+    }
+    const existing = registry.get(id);
+    if (existing) {
+      return sendJson(res, 200, { status: 'already', pid: existing.pid, logPath: existing.logPath });
+    }
+    if (!registry.canFit(publisherCount)) {
+      return sendJson(res, 409, { error: 'capacity_exceeded', remaining: registry.remainingCapacity() });
+    }
+    const spawned = spawnImpl({
+      lkBin, url: livekitUrl, apiKey: livekitApiKey, apiSecret: livekitApiSecret,
+      roomName, publisherCount, videoEnabled, durationSec, logDir, jobId: id,
+    });
+    const startedAt = new Date();
+    registry.add({ id, publisherCount, roomName, startedAt, pid: spawned.pid, logPath: spawned.logPath });
+    spawned.child.on('close', () => registry.remove(id));
+    sendJson(res, 200, { status: 'started', pid: spawned.pid, logPath: spawned.logPath });
+  }
+
   const server = createServer(async (req, res) => {
     if (!authorize(req, res)) return;
     try {
       if (req.method === 'GET' && req.url === '/status') return handleStatus(req, res);
+      if (req.method === 'POST' && req.url === '/jobs') return handlePostJobs(req, res);
       sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       console.error('[agent] error', err);

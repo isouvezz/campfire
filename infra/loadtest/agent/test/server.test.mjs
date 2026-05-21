@@ -44,3 +44,56 @@ test('GET /status 인증 OK → 200 + capacityMax/runningJobs', async () => {
   assert.equal(body.remainingCapacity, 350);
   assert.deepEqual(body.runningJobs, []);
 });
+
+async function postJob(body, secret = SECRET) {
+  return fetch(`${baseUrl}/jobs`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+test('POST /jobs 정상 → 200 started + pid', async () => {
+  const res = await postJob({
+    id: 'job-A',
+    roomName: 'class-loadtest-1',
+    publisherCount: 50,
+    videoEnabled: true,
+    durationSec: 60,
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, 'started');
+  assert.equal(body.pid, 9999);
+});
+
+test('POST /jobs 두 번째 호출 → capacity 차감 확인', async () => {
+  const r = await fetch(`${baseUrl}/status`, { headers: { Authorization: `Bearer ${SECRET}` } });
+  const body = await r.json();
+  assert.equal(body.remainingCapacity, 300); // 350 - 50 (job-A)
+  assert.equal(body.runningJobs.length, 1);
+});
+
+test('POST /jobs capacity 초과 → 409', async () => {
+  const res = await postJob({
+    id: 'job-B', roomName: 'class-loadtest-2', publisherCount: 400, videoEnabled: true, durationSec: 60,
+  });
+  assert.equal(res.status, 409);
+  const body = await res.json();
+  assert.equal(body.error, 'capacity_exceeded');
+  assert.equal(body.remaining, 300);
+});
+
+test('POST /jobs 동일 id 멱등 → 200 already', async () => {
+  const res = await postJob({
+    id: 'job-A', roomName: 'class-loadtest-1', publisherCount: 50, videoEnabled: true, durationSec: 60,
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, 'already');
+});
+
+test('POST /jobs 검증 실패 — publisherCount 누락 → 400', async () => {
+  const res = await postJob({ id: 'job-C', roomName: 'r', videoEnabled: true, durationSec: 60 });
+  assert.equal(res.status, 400);
+});
