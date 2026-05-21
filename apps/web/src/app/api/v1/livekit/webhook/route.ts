@@ -29,6 +29,7 @@ import { isRecordingEnabled } from '@/lib/system-settings';
 import { scheduleRecordingRetry, startRoomRecordingIfNeeded } from '@/lib/recording-egress';
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
 import { parseRoomName } from './parse-room-name';
+import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
 
 // 모듈 lazy init — 미설정 환경(테스트·도커 미배포)에서 import 시 throw 방지.
 let cachedReceiver: WebhookReceiver | null = null;
@@ -302,24 +303,33 @@ async function syncRecording(event: WebhookEvent): Promise<void> {
  */
 async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
   const roomName = event.room?.name ?? '';
-  const userId = event.participant?.identity ?? '';
-  if (!roomName || !userId) return;
+  const identity = event.participant?.identity ?? '';
+  if (!roomName || !identity) return;
 
   const { classId, kind } = parseRoomName(roomName);
   if (!kind || !classId) return; // class room이 아닌 경우 (ingress, dm 등) skip
 
   const type: DwellType = kind === 'lounge' ? DwellType.LOUNGE : DwellType.VIDEO_LECTURE;
 
+  // viewer 모드는 강의(VIDEO_LECTURE)에서만 의미. raw identity → userId 추출(FK 보존).
+  // 같은 user가 publisher+viewer 동시 입장 시 row 2개 — metaJson.identity로 식별.
+  const userId = parseUserId(identity);
+  const mode: 'publisher' | 'viewer' = type === DwellType.VIDEO_LECTURE && isViewerIdentity(identity) ? 'viewer' : 'publisher';
+
+  const identityFilter = type === DwellType.VIDEO_LECTURE
+    ? { metaJson: { path: ['identity'], equals: identity } as Prisma.JsonFilter }
+    : {};
+
   if (event.event === 'participant_joined') {
     // idempotent open + exclusive: 같은 type의 다른 targetId 활성 row close 후 새 row open.
-    // apps/api/src/lib/dwell-session.ts openDwellSession과 동일 로직.
+    // 강의는 raw identity 단위로 row 식별 (publisher + viewer 분리).
     await prisma.$transaction(
       async (tx) => {
         const existing = await tx.dwellSession.findFirst({
-          where: { userId, type, targetId: roomName, endedAt: null },
+          where: { userId, type, targetId: roomName, endedAt: null, ...identityFilter },
         });
         if (existing) return existing;
-        // 같은 type의 다른 targetId 활성 row 정리 (exclusive)
+        // 같은 user 같은 type 다른 targetId 활성 row 정리 (exclusive — 다른 강의/라운지 동시 X)
         await tx.dwellSession.updateMany({
           where: { userId, type, endedAt: null, NOT: { targetId: roomName } },
           data: { endedAt: new Date() },
@@ -330,7 +340,7 @@ async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
             classId,
             type,
             targetId: roomName,
-            metaJson: Prisma.JsonNull,
+            metaJson: type === DwellType.VIDEO_LECTURE ? { mode, identity } : Prisma.JsonNull,
           },
         });
       },
@@ -339,10 +349,9 @@ async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
     return;
   }
 
-  // participant_left — 멱등 close. 이미 endedAt 채워진 row면 no-op (orphan cleanup이 먼저
-  // cap한 경우 등). row 자체가 없으면 webhook 순서 꼬임이라 그대로 무시.
+  // participant_left — 강의는 같은 identity 활성 row만 닫음 (publisher/viewer 분리).
   const row = await prisma.dwellSession.findFirst({
-    where: { userId, type, targetId: roomName },
+    where: { userId, type, targetId: roomName, ...identityFilter },
     orderBy: { startedAt: 'desc' },
   });
   if (!row || row.endedAt !== null) return;
