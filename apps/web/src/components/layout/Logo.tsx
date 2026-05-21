@@ -19,7 +19,7 @@ export function Logo({ mode, text, image, loaded }: LogoProps) {
   if (mode !== 'image' || !image) return null;
   return (
     <div className="flex h-12 w-full items-center justify-center border-b border-[#2c2e35] bg-[#2c2e35] px-3">
-      <img src={image} alt={text || 'Logo'} className="max-h-8 max-w-full object-contain" />
+      <img src={image} alt={text ? `${text} 로고` : 'Campfire 로고'} className="max-h-8 max-w-full object-contain" />
     </div>
   );
 }
