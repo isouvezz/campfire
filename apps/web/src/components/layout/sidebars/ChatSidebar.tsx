@@ -2,8 +2,12 @@
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings } from 'lucide-react';
-import { DndContext, closestCenter, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
+import { DndContext, closestCorners, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { useSortable, arrayMove } from '@dnd-kit/sortable';
+import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
+import { ChannelCategorySection } from '@/features/chat/components/ChannelCategorySection';
+import { ChannelCategoryCreateButton } from '@/features/chat/components/ChannelCategoryCreateButton';
+import { getCollapsedCategories, setCollapsedCategories } from '@/features/chat/lib/category-collapse-storage';
 import { CSS } from '@dnd-kit/utilities';
 import { FavoritesSection } from '../FavoritesSection';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
@@ -228,51 +232,20 @@ export const ChatSidebar = memo(function ChatSidebar({
             )}
           </div>
 
-          {!channelsCollapsed && (() => {
-            const allTextChannels = channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE');
-            const textChannels = allTextChannels.filter((ch) => !ch.isFavorited);
-
-            function handleDragEnd(event: DragEndEvent) {
-              const { active, over } = event;
-              if (!over || active.id === over.id || !canCreateChannel) return;
-
-              const oldIndex = textChannels.findIndex((ch) => ch.id === active.id);
-              const newIndex = textChannels.findIndex((ch) => ch.id === over.id);
-              if (oldIndex === -1 || newIndex === -1) return;
-
-              // arrayMove로 순서 변경 후, 각 채널에 새 position 부여
-              const reordered = arrayMove(textChannels, oldIndex, newIndex).map((ch, i) => ({
-                ...ch,
-                position: (i + 1) * 1000,
-              }));
-              onReorderChannels?.(reordered);
-            }
-
-            return (
-            <DndContext
-              collisionDetection={closestCenter}
-              onDragEnd={handleDragEnd}
+          {!channelsCollapsed && (
+            <ChannelSectionBody
+              classId={selectedClassId ?? ''}
+              channels={channels}
+              selectedChannelId={selectedChannelId}
+              effectiveUnread={effectiveUnread}
+              effectiveThreadUnread={effectiveThreadUnread}
+              canCreateChannel={canCreateChannel}
               sensors={sensors}
-            >
-              <SortableContext items={textChannels.map((ch) => ch.id)} strategy={verticalListSortingStrategy}>
-                <ul className="mt-1 space-y-px">
-                  {textChannels.map((ch) => (
-                    <SortableChannelItem
-                      key={ch.id}
-                      ch={ch}
-                      isActive={selectedChannelId === ch.id}
-                      unread={effectiveUnread.get(ch.id) ?? 0}
-                      threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
-                      canManage={canCreateChannel}
-                      isDraggable={canCreateChannel}
-                      onSelect={() => onChannelSelect(ch)}
-                      onSettings={() => setSettingsChannel(ch)}
-                    />
-                  ))}
-                </ul>
-              </SortableContext>
-            </DndContext>
-            );})()}
+              onChannelSelect={onChannelSelect}
+              setSettingsChannel={setSettingsChannel}
+              onReorderChannels={onReorderChannels}
+            />
+          )}
         </div>
 
         {/* 보이스 채널 섹션 */}
@@ -485,6 +458,194 @@ export const ChatSidebar = memo(function ChatSidebar({
         </div>
       )}
     </>
+  );
+});
+
+
+// Extracted to a real component so hooks (useChannelCategories, useState) are valid.
+const ChannelSectionBody = memo(function ChannelSectionBody({
+  classId,
+  channels,
+  selectedChannelId,
+  effectiveUnread,
+  effectiveThreadUnread,
+  canCreateChannel,
+  sensors,
+  onChannelSelect,
+  setSettingsChannel,
+  onReorderChannels,
+}: {
+  classId: string;
+  channels: ChannelDto[];
+  selectedChannelId: string | null;
+  effectiveUnread: Map<string, number>;
+  effectiveThreadUnread: Map<string, number> | undefined;
+  canCreateChannel: boolean;
+  sensors: ReturnType<typeof useSensors>;
+  onChannelSelect: (ch: ChannelDto) => void;
+  setSettingsChannel: (ch: ChannelDto) => void;
+  onReorderChannels: ((reorderedChannels: ChannelDto[]) => void) | undefined;
+}) {
+  const { data: categoriesData } = useChannelCategories(classId);
+  const categories = categoriesData?.categories ?? [];
+
+  const [collapsedIds, setCollapsedIdsState] = useState<Set<string>>(() =>
+    getCollapsedCategories(classId),
+  );
+  const toggleCollapse = (categoryId: string) => {
+    setCollapsedIdsState((prev) => {
+      const next = new Set(prev);
+      if (next.has(categoryId)) next.delete(categoryId);
+      else next.add(categoryId);
+      setCollapsedCategories(classId, next);
+      return next;
+    });
+  };
+
+  const allTextChannels = channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE');
+  const textChannels = allTextChannels.filter((ch) => !ch.isFavorited);
+
+  const channelsByCategory = useMemo(() => {
+    const groups = new Map<string | null, ChannelDto[]>();
+    groups.set(null, []);
+    for (const cat of categories) groups.set(cat.id, []);
+
+    for (const ch of textChannels) {
+      const cid = ch.categoryId ?? null;
+      const existingGroup = groups.get(cid);
+      if (existingGroup) {
+        existingGroup.push(ch);
+      } else {
+        // Category doesn't exist (race condition) → fallback to "기본"
+        groups.get(null)!.push(ch);
+      }
+    }
+
+    // sort each group by position
+    for (const list of groups.values()) {
+      list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    }
+    return groups;
+  }, [textChannels, categories]);
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id || !canCreateChannel) return;
+
+    function findContainer(id: string | number): string | null | undefined {
+      if (id === '__default__') return null;
+      for (const cat of categories) {
+        if (cat.id === id) return cat.id;
+      }
+      for (const [catId, list] of channelsByCategory) {
+        if (list.some((c) => c.id === id)) return catId;
+      }
+      return undefined;
+    }
+
+    const activeContainer = findContainer(active.id);
+    const overContainer = findContainer(over.id);
+    if (activeContainer === undefined || overContainer === undefined) return;
+
+    if (activeContainer === overContainer) {
+      // Same category — existing reorder logic
+      const list = channelsByCategory.get(activeContainer) ?? [];
+      const oldIndex = list.findIndex((c) => c.id === active.id);
+      const newIndex = list.findIndex((c) => c.id === over.id);
+      if (oldIndex === -1 || newIndex === -1) return;
+      const reordered = arrayMove(list, oldIndex, newIndex).map((c, i) => ({
+        ...c,
+        position: (i + 1) * 1000,
+      }));
+      onReorderChannels?.(reordered);
+    } else {
+      // Cross-category move
+      const targetList = channelsByCategory.get(overContainer) ?? [];
+      const overIndex = targetList.findIndex((c) => c.id === over.id);
+      const activeChannel = textChannels.find((c) => c.id === active.id);
+      if (!activeChannel) return;
+
+      const newTargetList = [...targetList];
+      if (overIndex === -1) {
+        newTargetList.push(activeChannel);
+      } else {
+        newTargetList.splice(overIndex, 0, activeChannel);
+      }
+      const reorderedTarget = newTargetList.map((c, i) => ({
+        ...c,
+        categoryId: overContainer,
+        position: (i + 1) * 1000,
+      }));
+
+      // Re-position the source category (active removed)
+      const sourceList = (channelsByCategory.get(activeContainer) ?? []).filter((c) => c.id !== active.id);
+      const reorderedSource = sourceList.map((c, i) => ({
+        ...c,
+        position: (i + 1) * 1000,
+      }));
+
+      onReorderChannels?.([...reorderedSource, ...reorderedTarget]);
+    }
+  }
+
+  return (
+    <DndContext
+      collisionDetection={closestCorners}
+      onDragEnd={handleDragEnd}
+      sensors={sensors}
+    >
+      {/* "기본" section (categoryId=null), no header */}
+      <ChannelCategorySection
+        classId={classId}
+        category={null}
+        channels={channelsByCategory.get(null) ?? []}
+        collapsed={false}
+        canEdit={canCreateChannel}
+        onToggle={() => {}}
+        renderChannel={(ch) => (
+          <SortableChannelItem
+            key={ch.id}
+            ch={ch as ChannelDto}
+            isActive={selectedChannelId === ch.id}
+            unread={effectiveUnread.get(ch.id) ?? 0}
+            threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
+            canManage={canCreateChannel}
+            isDraggable={canCreateChannel}
+            onSelect={() => onChannelSelect(ch as ChannelDto)}
+            onSettings={() => setSettingsChannel(ch as ChannelDto)}
+          />
+        )}
+      />
+
+      {/* Named category sections */}
+      {categories.map((cat) => (
+        <ChannelCategorySection
+          key={cat.id}
+          classId={classId}
+          category={cat}
+          channels={channelsByCategory.get(cat.id) ?? []}
+          collapsed={collapsedIds.has(cat.id)}
+          canEdit={canCreateChannel}
+          onToggle={() => toggleCollapse(cat.id)}
+          renderChannel={(ch) => (
+            <SortableChannelItem
+              key={ch.id}
+              ch={ch as ChannelDto}
+              isActive={selectedChannelId === ch.id}
+              unread={effectiveUnread.get(ch.id) ?? 0}
+              threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
+              canManage={canCreateChannel}
+              isDraggable={canCreateChannel}
+              onSelect={() => onChannelSelect(ch as ChannelDto)}
+              onSettings={() => setSettingsChannel(ch as ChannelDto)}
+            />
+          )}
+        />
+      ))}
+
+      {/* Create category button (instructor+ only) */}
+      {canCreateChannel && <ChannelCategoryCreateButton classId={classId} />}
+    </DndContext>
   );
 });
 

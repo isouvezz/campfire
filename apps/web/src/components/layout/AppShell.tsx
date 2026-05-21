@@ -580,25 +580,30 @@ export function AppShell() {
   }, [selectedChannel, toast]);
 
   const handleReorderChannels = useCallback(async (reorderedChannels: ChannelDto[]) => {
-    // 낙관적 업데이트 — 텍스트 채널만 교체, 음성/DM은 유지
+    // 실패 시 복구할 스냅샷
+    let snapshot: ChannelDto[] | null = null;
     setChannels((prev) => {
+      snapshot = prev;
       const nonText = prev.filter((ch) => ch.type === 'DM' || ch.type === 'VOICE');
       return [...reorderedChannels, ...nonText];
     });
 
-    // 변경된 채널의 position을 서버에 반영
     const results = await Promise.all(
       reorderedChannels.map(async (ch) => {
+        const payload: { position?: number; categoryId?: string | null } = {};
+        if (typeof ch.position === 'number') payload.position = ch.position;
+        if (ch.categoryId !== undefined) payload.categoryId = ch.categoryId;
         const res = await fetch(`/api/v1/channels/${ch.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ position: ch.position }),
+          body: JSON.stringify(payload),
         });
         return res.ok;
       }),
     );
 
     if (results.some((ok) => !ok)) {
+      if (snapshot) setChannels(snapshot);
       toast('채널 순서 저장 실패', 'error');
     }
   }, [toast]);

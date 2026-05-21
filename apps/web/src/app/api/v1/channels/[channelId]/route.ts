@@ -12,6 +12,7 @@ const PatchChannelSchema = z.object({
   description: z.string().nullable().optional(),
   position: z.number().int().optional(),
   allowManagerBypass: z.boolean().optional(),
+  categoryId: z.string().nullable().optional(),
 });
 
 // 채널 수정 (이름 변경, 순서 변경)
@@ -61,11 +62,24 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only managers can edit channel' } }, { status: 403 });
   }
 
-  const updateData: { name?: string; description?: string | null; position?: number; allowManagerBypass?: boolean } = {};
+  const updateData: { name?: string; description?: string | null; position?: number; allowManagerBypass?: boolean; categoryId?: string | null } = {};
   if (parsed.data.name?.trim()) updateData.name = parsed.data.name.trim();
   if (parsed.data.description !== undefined) updateData.description = parsed.data.description?.trim() || null;
   if (typeof parsed.data.position === 'number') updateData.position = parsed.data.position;
   if (parsed.data.allowManagerBypass !== undefined) updateData.allowManagerBypass = parsed.data.allowManagerBypass;
+
+  if (parsed.data.categoryId !== undefined) {
+    if (typeof parsed.data.categoryId === 'string') {
+      const cat = await prisma.channelCategory.findUnique({
+        where: { id: parsed.data.categoryId },
+        select: { classId: true },
+      });
+      if (!cat || cat.classId !== channel.classId) {
+        return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'categoryId가 같은 클래스의 카테고리가 아님' } }, { status: 400 });
+      }
+    }
+    updateData.categoryId = parsed.data.categoryId;
+  }
 
   if (Object.keys(updateData).length === 0) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Nothing to update' } }, { status: 400 });

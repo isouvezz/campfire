@@ -36,7 +36,7 @@ export const GET = withErrorHandler(async (req: Request) => {
   let channels: {
     id: string; classId: string; name: string; description: string | null;
     type: string; isPrivate: boolean; allowManagerBypass: boolean; canAccessContent: boolean;
-    position: number; createdAt: string;
+    position: number; categoryId: string | null; createdAt: string;
   }[] = [];
 
   if (enrollments.length > 0) {
@@ -64,7 +64,7 @@ export const GET = withErrorHandler(async (req: Request) => {
       channels.push({
         id: ch.id, classId: ch.classId, name: ch.name, description: ch.description,
         type: ch.type, isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass,
-        canAccessContent: canContent, position: ch.position,
+        canAccessContent: canContent, position: ch.position, categoryId: ch.categoryId,
         createdAt: ch.createdAt.toISOString(),
       });
     }

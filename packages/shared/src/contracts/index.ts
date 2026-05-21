@@ -29,6 +29,7 @@ export interface ChannelDto {
   type: 'TEXT' | 'ANNOUNCEMENT' | 'DM' | 'VOICE';
   isPrivate?: boolean;
   position?: number;
+  categoryId?: string | null;
   createdAt: string;
   isFavorited?: boolean;
   favoritePosition?: number;

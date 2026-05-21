@@ -29,6 +29,41 @@
 
 ---
 
+## 2026-05-21 (channel-categories — 채널 카테고리 그룹화)
+
+### 컨텍스트
+사이드바 채널 목록을 카테고리(폴더)로 그룹화. 옵션 A: `Channel.categoryId? FK + onDelete: SetNull` 패턴, 카테고리 자체는 `ChannelCategory` 신규 테이블. dnd-kit 다중 SortableContext로 카테고리 내 정렬 + 카테고리 간 cross-drag. localStorage로 클래스별 collapse 상태 저장. 기존 채널은 모두 `categoryId=null`로 "기본" 섹션에 표시 — 마이그레이션 시각 영향 zero.
+
+### Completed (브랜치 feature/channel-categories, 9 commits)
+- **Prisma 모델 + migration** (`1f70e1d`, `3fa27d7`) — ChannelCategory 테이블 + Channel.categoryId. ⚠️ Review Gate (Prisma migration)
+- **드리프트 fix** (`21653e5`) — lounge-map 작업이 main에 머지 안 된 상태에서 dev DB와 schema 불일치 → 임시 lounge schema 복원 (lounge-map PR 머지 시 자연 정리)
+- **API 4 endpoint** (`55be1bf`, `3a9f88a`, 410cba7 내부) — GET/POST/PATCH/DELETE + 기존 PATCH /channels에 categoryId 추가
+- **TanStack hooks 4종 + 컴포넌트 3종** (`410cba7`, `11ad759`) — useChannelCategories + 3 mutations / Header / Section / CreateButton
+- **ChatSidebar 통합 + cross-drag** (`ced909b`) — dnd-kit closestCorners + 다중 SortableContext + cross-category 채널 이동. ChannelDto에 categoryId 추가, AppShell.handleReorderChannels 확장
+- **Integration test** — collapse storage roundtrip + classId isolation + position math (4 tests)
+
+### 누적 tests
+- channel-categories 신규: ~46 tests (route 29 / hooks 2 / components 11 / integration 4)
+- `pnpm verify` exit 0 — 12 test files, 292 tests passed (chat + channel-categories 영역), 0 lint error, typecheck OK
+
+### Review Gate / 알아둘 점
+- ⚠️ Prisma migration (`20260521070414_add_channel_categories`) 포함 — owner 승인 후 prod 적용
+- ⚠️ 드리프트 fix commit (`21653e5`) — lounge-map PR 머지 시 자동 정리. 별도 머지 시 lounge-map 브랜치와 충돌 가능 (PoC라 ok)
+- 기존 채널 시각 동일 (모두 `categoryId=null`로 "기본" 섹션 그대로 flat 표시)
+
+### Known limitations (PoC)
+- 빈 카테고리에 channel drag-drop 불가 — droppable header 없음, channel을 먼저 하나 넣어야 작동
+- 카테고리 헤더 자체의 drag-reorder UI 미구현 — PATCH API는 작동(position 필드), 강사가 만든 순서로 정렬됨
+- VOICE 채널 카테고리 미지원 (TEXT 전용 그룹화)
+
+### Next (선택)
+- 빈 카테고리 droppable header (UX polish)
+- 카테고리 헤더 drag-reorder (별도 SortableContext)
+- 카테고리별 unread badge 집계
+- 카테고리 색상·아이콘 customization
+
+---
+
 ## 2026-05-09 ~ 05-10 (Session 16-38 — overnight audit-loop 자율 운영)
 
 ### 컨텍스트

@@ -138,6 +138,7 @@ model Class {
 
   enrollments          Enrollment[]
   channels             Channel[]
+  channelCategories    ChannelCategory[]
   attendance           Attendance[]
   recordings           Recording[]
   groups               Group[]
@@ -151,6 +152,7 @@ model Class {
   dwellSessions        DwellSession[]
   loungePositions      LoungePosition[]
   captures             Capture[]
+  loungeMap            LoungeMap?
 
   @@map("classes")
 }
@@ -278,9 +280,11 @@ model Channel {
   isPrivate          Boolean     @default(false) @map("is_private")
   position           Float       @default(0)
   allowManagerBypass Boolean     @default(true) @map("allow_manager_bypass")
+  categoryId         String?           @map("category_id")
   createdAt          DateTime    @default(now()) @map("created_at")
 
   class                Class                 @relation(fields: [classId], references: [id])
+  category             ChannelCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   messages             Message[]
   readStates           ChannelReadState[]
   voiceParticipants    VoiceParticipant[]
@@ -292,6 +296,7 @@ model Channel {
   channelDwellSessions ChannelDwellSession[]
 
   @@index([classId])
+  @@index([classId, categoryId, position])
   @@map("channels")
 }
 
@@ -686,6 +691,105 @@ enum CronJobRunStatus {
   SUCCESS
   FAILED
   SKIPPED
+}
+
+// ==================================================
+// Lounge Spatial Spaces (Phase 1 — Tiled foundation)
+// ==================================================
+
+model LoungeMap {
+  id            String    @id @default(cuid())
+  classId       String    @unique @map("class_id")
+  class         Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name          String    @default("라운지") @db.VarChar(64)
+
+  publishedTmj  Json?     @map("published_tmj")
+  publishedAt   DateTime? @map("published_at")
+  publishedBy   String?   @map("published_by") @db.VarChar(64)
+
+  draftTmj      Json?     @map("draft_tmj")
+  draftAt       DateTime? @map("draft_at")
+
+  derivedMeta   Json?     @map("derived_meta")
+
+  zones         LoungeZone[]
+  versions      LoungeMapVersion[]
+
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@map("lounge_maps")
+}
+
+model LoungeZone {
+  id            String    @id @default(cuid())
+  mapId         String    @map("map_id")
+  map           LoungeMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  tiledObjectId Int       @map("tiled_object_id")
+  name          String    @db.VarChar(64)
+  polygon       Json
+  isolation     String    @db.VarChar(8)
+  livekitRoom   String?   @map("livekit_room") @db.VarChar(128)
+  maxCapacity   Int?      @map("max_capacity")
+  metadata      Json?
+
+  @@unique([mapId, name])
+  @@index([mapId])
+  @@map("lounge_zones")
+}
+
+model LoungeTileset {
+  id            String    @id @default(cuid())
+  scope         String    @db.VarChar(8)
+  classId       String?   @map("class_id")
+  name          String    @db.VarChar(64)
+  imageUrl      String    @map("image_url") @db.VarChar(512)
+  tsxUrl        String?   @map("tsx_url") @db.VarChar(512)
+  tileWidth     Int       @map("tile_width")
+  tileHeight    Int       @map("tile_height")
+  columns       Int
+  tileCount     Int       @map("tile_count")
+  license       String    @db.VarChar(16)
+  source        String?   @db.VarChar(255)
+  approvedBy    String?   @map("approved_by") @db.VarChar(64)
+  approvedAt    DateTime? @map("approved_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@unique([scope, name])
+  @@index([scope, classId])
+  @@map("lounge_tilesets")
+}
+
+model LoungeMapVersion {
+  id            String    @id @default(cuid())
+  mapId         String    @map("map_id")
+  map           LoungeMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  snapshot      Json
+  publishedBy   String    @map("published_by") @db.VarChar(64)
+  publishedAt   DateTime  @default(now()) @map("published_at")
+
+  @@index([mapId, publishedAt])
+  @@map("lounge_map_versions")
+}
+
+// ==================================================
+// Channel Categories — 채널 그룹화
+// ==================================================
+
+model ChannelCategory {
+  id        String    @id @default(uuid())
+  classId   String    @map("class_id")
+  class     Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name      String    @db.VarChar(50)
+  position  Float
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  channels  Channel[]
+
+  @@unique([classId, name])
+  @@index([classId, position])
+  @@map("channel_categories")
 }
 
 /// 각 cron 실행 1건 = 1 row. registerCron wrapper가 생성/마무리.
