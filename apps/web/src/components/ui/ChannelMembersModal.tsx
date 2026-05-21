@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface ClassUser {
   id: string;
@@ -45,6 +46,7 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
   const { toast } = useToast();
 
   useEscClose(onClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   // 초기 로드: 현재 멤버·그룹 + 클래스 전체 사용자·그룹 병렬 fetch
   useEffect(() => {
@@ -203,7 +205,7 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
     <>
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={focusTrapRef} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
             <h2 className="text-base font-semibold text-white">
               {canEdit ? '채널 멤버 관리' : '채널 멤버'}

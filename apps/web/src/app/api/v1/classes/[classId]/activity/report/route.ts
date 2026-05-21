@@ -3,36 +3,17 @@ import { Prisma, type DwellType } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { parseKstDateToUtc, formatUtcToKstDateString } from '@/lib/kst-date';
 import { isManagementRole } from '@campfire/shared';
 
 type Ctx = { params: Promise<{ classId: string }> };
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 370;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 const ROLE_PRIORITY: Record<string, number> = {
   INSTRUCTOR: 0, ASSISTANT: 1, MANAGER: 2, MENTOR: 3, STUDENT: 4,
 };
-
-/** YYYY-MM-DD (KST) → UTC Date (KST 00:00 시점). */
-function kstDateToUtc(dateStr: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-  if (!match) return null;
-  const y = Number(match[1]);
-  const m = Number(match[2]);
-  const d = Number(match[3]);
-  const utc = Date.UTC(y, m - 1, d);
-  return new Date(utc - KST_OFFSET_MS);
-}
-
-function toKstDateString(d: Date): string {
-  const kst = new Date(d.getTime() + KST_OFFSET_MS);
-  const y = kst.getUTCFullYear();
-  const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(kst.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   const session = await auth();
@@ -60,8 +41,8 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   const defaultEnd = new Date(nowUtc.getTime() + ONE_DAY_MS);
   const defaultStart = new Date(defaultEnd.getTime() - 7 * ONE_DAY_MS);
 
-  const startUtc = startParam ? kstDateToUtc(startParam) : defaultStart;
-  const endUtc = endParam ? kstDateToUtc(endParam) : defaultEnd;
+  const startUtc = startParam ? parseKstDateToUtc(startParam) : defaultStart;
+  const endUtc = endParam ? parseKstDateToUtc(endParam) : defaultEnd;
 
   if (!startUtc || !endUtc) {
     return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'start/end는 YYYY-MM-DD 형식' } }, { status: 400 });
@@ -91,7 +72,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   if (userIds.length === 0) {
     return NextResponse.json({
       data: {
-        range: { start: toKstDateString(startUtc), end: toKstDateString(endUtc), totalDays },
+        range: { start: formatUtcToKstDateString(startUtc), end: formatUtcToKstDateString(endUtc), totalDays },
         members: [],
       },
     });
@@ -308,7 +289,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
 
   return NextResponse.json({
     data: {
-      range: { start: toKstDateString(startUtc), end: toKstDateString(endUtc), totalDays },
+      range: { start: formatUtcToKstDateString(startUtc), end: formatUtcToKstDateString(endUtc), totalDays },
       members,
     },
   });

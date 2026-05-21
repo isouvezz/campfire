@@ -5,6 +5,7 @@ import { X, Check, Camera, Key } from 'lucide-react';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { Avatar } from './Avatar';
 import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useToast } from './Toast';
 
 interface ProfileSettingsModalProps {
@@ -41,6 +42,7 @@ export function ProfileSettingsModal({
   const { toast } = useToast();
 
   useEscClose(onClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   useEffect(() => { setName(userName); }, [userName]);
   useEffect(() => { setAvatarUrl(userAvatarUrl ?? null); }, [userAvatarUrl]);
@@ -152,7 +154,7 @@ export function ProfileSettingsModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] bg-black/60 animate-fade-in" onClick={onClose} />
-      <div className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
+      <div ref={focusTrapRef} className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
           <h2 className="text-lg font-semibold text-white">프로필 설정</h2>

@@ -6,6 +6,7 @@ import { Hash, Megaphone, Mic, X } from 'lucide-react';
 import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
 import { useCreateChannelCategory } from '@/features/chat/hooks/useCreateChannelCategory';
 import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface CreateChannelModalProps {
   isOpen: boolean;
@@ -76,6 +77,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
   }, [isOpen]);
 
   useEscClose(onClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   // private 토글 시 전체 사용자·그룹 fetch (검색 X, 즉시 리스트)
   useEffect(() => {
@@ -179,7 +181,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
 
       {/* 모달 */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={focusTrapRef} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
           {/* 헤더 */}
           <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
             <h2 className="text-lg font-semibold text-white">채널 만들기</h2>

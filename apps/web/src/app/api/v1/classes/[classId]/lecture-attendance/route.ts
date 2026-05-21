@@ -2,15 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { parseKstDateToUtc, kstDayEndUtc } from '@/lib/kst-date';
 import { isManagementRole } from '@campfire/shared';
-
-/** 'YYYY-MM-DD' → 해당 일 KST 00:00:00 (UTC Date). 잘못된 형식은 null. */
-function parseKstDate(s: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  // KST = UTC+9. KST 00:00 = UTC (전날) 15:00.
-  const d = new Date(`${s}T00:00:00+09:00`);
-  return isNaN(d.getTime()) ? null : d;
-}
 
 /**
  * 강의 출입 기록 (DwellSession type=VIDEO_LECTURE) 조회 — 매니저 이상만.
@@ -52,12 +45,12 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   const toStr = searchParams.get('to');
   const dateFilter: { gte?: Date; lte?: Date } = {};
   if (fromStr) {
-    const d = parseKstDate(fromStr);
+    const d = parseKstDateToUtc(fromStr);
     if (d) dateFilter.gte = d;
   }
   if (toStr) {
-    const d = parseKstDate(toStr);
-    if (d) dateFilter.lte = new Date(d.getTime() + 24 * 60 * 60 * 1000 - 1);
+    const d = kstDayEndUtc(toStr);
+    if (d) dateFilter.lte = d;
   }
 
   const sessions = await prisma.dwellSession.findMany({

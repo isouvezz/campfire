@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Trash2 } from 'lucide-react';
 import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface ChannelSettingsModalProps {
   isOpen: boolean;
@@ -43,6 +44,7 @@ export function ChannelSettingsModal({
   }, [isOpen, channelName, channelDescription]);
 
   useEscClose(onClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   if (!isOpen) return null;
 
@@ -69,7 +71,7 @@ export function ChannelSettingsModal({
     <>
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={focusTrapRef} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
           {/* 헤더 */}
           <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
             <h2 className="text-lg font-semibold text-white">채널 설정</h2>

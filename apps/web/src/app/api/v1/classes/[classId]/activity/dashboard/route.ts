@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { parseKstDateToUtc } from '@/lib/kst-date';
 import {
   DASHBOARD_RANGE_MAX_DAYS,
   isManagementRole,
@@ -15,19 +16,7 @@ import {
 
 type Ctx = { params: Promise<{ classId: string }> };
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
-/** YYYY-MM-DD (KST) → UTC Date (KST 00:00 시점). */
-function kstDateToUtc(dateStr: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-  if (!match) return null;
-  const y = Number(match[1]);
-  const m = Number(match[2]);
-  const d = Number(match[3]);
-  const utc = Date.UTC(y, m - 1, d);
-  return new Date(utc - KST_OFFSET_MS);
-}
 
 // Phase 4b Task 7 — single aggregated dashboard endpoint.
 // heatmap + timeseries + timeline 한 번에 반환 → 차트 4개 동시 loading 가능.
@@ -67,8 +56,8 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
     );
   }
 
-  const startUtc = kstDateToUtc(startParam);
-  const endUtc = kstDateToUtc(endParam);
+  const startUtc = parseKstDateToUtc(startParam);
+  const endUtc = parseKstDateToUtc(endParam);
 
   if (!startUtc || !endUtc) {
     return NextResponse.json(

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { TAB_IDS, TAB_LABELS, type TabId } from './ClassSettingsModal/_lib';
 import { GeneralTab } from './ClassSettingsModal/tabs/GeneralTab';
 import { ColorTab } from './ClassSettingsModal/tabs/ColorTab';
@@ -25,6 +26,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', onClose }:
   const [tab, setTab] = useState<TabId>(initialTab);
 
   useEscClose(onClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   return (
     <div
@@ -32,6 +34,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', onClose }:
       onClick={onClose}
     >
       <div
+        ref={focusTrapRef}
         className="flex h-[640px] max-h-[90vh] w-[860px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-[#313338] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"

@@ -3,28 +3,13 @@ import { Prisma } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { parseKstDateToUtc, formatUtcToKstDateString } from '@/lib/kst-date';
 import { isManagementRole } from '@campfire/shared';
 
 type Ctx = { params: Promise<{ classId: string; userId: string }> };
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 370;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
-function kstDateToUtc(s: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return null;
-  const utc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return new Date(utc - KST_OFFSET_MS);
-}
-
-function toKstDateString(d: Date): string {
-  const kst = new Date(d.getTime() + KST_OFFSET_MS);
-  const y = kst.getUTCFullYear();
-  const mo = String(kst.getUTCMonth() + 1).padStart(2, '0');
-  const da = String(kst.getUTCDate()).padStart(2, '0');
-  return `${y}-${mo}-${da}`;
-}
 
 export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   const session = await auth();
@@ -49,8 +34,8 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   const nowUtc = new Date();
   const defaultEnd = new Date(nowUtc.getTime() + ONE_DAY_MS);
   const defaultStart = new Date(defaultEnd.getTime() - 7 * ONE_DAY_MS);
-  const startUtc = startParam ? kstDateToUtc(startParam) : defaultStart;
-  const endUtc = endParam ? kstDateToUtc(endParam) : defaultEnd;
+  const startUtc = startParam ? parseKstDateToUtc(startParam) : defaultStart;
+  const endUtc = endParam ? parseKstDateToUtc(endParam) : defaultEnd;
 
   if (!startUtc || !endUtc) {
     return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'start/end는 YYYY-MM-DD 형식' } }, { status: 400 });
@@ -175,7 +160,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   const daily: Array<{ date: string; activityMs: number; messageCount: number; videoMs: number; attended: boolean }> = [];
   for (let i = 0; i < totalDays; i++) {
     const d = new Date(startUtc.getTime() + i * ONE_DAY_MS);
-    const dateStr = toKstDateString(d);
+    const dateStr = formatUtcToKstDateString(d);
     daily.push({
       date: dateStr,
       activityMs: activityDailyMap.get(dateStr) ?? 0,
@@ -202,7 +187,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
 
   return NextResponse.json({
     data: {
-      range: { start: toKstDateString(startUtc), end: toKstDateString(endUtc), totalDays },
+      range: { start: formatUtcToKstDateString(startUtc), end: formatUtcToKstDateString(endUtc), totalDays },
       daily,
       channels,
       videoSessions,

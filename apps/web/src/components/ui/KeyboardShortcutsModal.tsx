@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import { useEscClose } from '@/hooks/useEscClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface KeyboardShortcutsModalProps {
   isOpen: boolean;
@@ -54,6 +55,7 @@ const SHORTCUT_GROUPS = [
 
 export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsModalProps) {
   useEscClose(onClose);
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   if (!isOpen) return null;
 
@@ -61,6 +63,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
     <>
       <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
       <div
+        ref={focusTrapRef}
         role="dialog"
         aria-modal="true"
         aria-label="키보드 단축키"
