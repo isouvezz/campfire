@@ -18,20 +18,26 @@ LiveKit token 발급 시 **mode 파라미터**를 추가해 publisher / viewer �
 
 **적용 범위**: 강의(`class-{classId}`) **만**. voice/라운지는 현행 1 device (변경 없음).
 
-## Server-side 자동 모드 결정 (race 제거)
+## Server-side 자동 모드 결정 (deviceId로 본인 동일 device 식별)
 
 클라가 mode 안 보내거나 `'auto'`로 보내면 token route가 결정:
 
 ```
-1. 클라 → POST /api/livekit/token { mode: 'auto' | 'publisher' | 'viewer' }
+1. 클라 → POST /api/livekit/token { mode: 'auto' | 'publisher' | 'viewer', deviceId }
+   - deviceId: localStorage 'campfire:deviceId' (브라우저 영구, uuid)
 2. server: mode='auto'이면 LiveKit RoomService.listParticipants('class-{classId}')로 본인 publisher 활성 체크
-   - 본인 publisher(identity=userId) 활성 → viewer 강제
-   - 비활성 → publisher
-3. mode='publisher' 명시이면 server-side 강제(LiveKit이 기존 publisher disconnect — 의도)
-4. mode='viewer' 명시이면 항상 viewer로 발급
+   - 본인 publisher 활성 + metadata.deviceId === 요청 deviceId → publisher 발급
+     (reconnect/takeover. 자기 자신의 잔재 publisher 정리하고 새 publisher 활성)
+   - 본인 publisher 활성 + 다른 deviceId → viewer 발급 (다른 device임)
+   - 본인 publisher 없음 → publisher 발급
+3. mode='publisher' 명시: takeover (LiveKit이 기존 동일 identity disconnect)
+4. mode='viewer' 명시: 항상 viewer로 발급
+5. AccessToken metadata에 { deviceId } 저장 → LiveKit participant.metadata로 노출
 ```
 
-→ 클라 race 윈도우 제거. 1 RTT.
+**중요**: deviceId 없이 자동 viewer 결정 시 자기 자신의 잔재 publisher를 다른 device로
+오인해 viewer 발급 → 모바일 카메라 사용 불가 + reconnect loop 발생 (a498b17 hotfix
+로 임시 비활성된 상태). deviceId 메커니즘으로 정상화.
 
 ## DwellSession 기록 정책
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { extractConnectionError, extractTokenError } from './_lib';
+import { getDeviceId } from '@/lib/device-id';
 
 type LectureMode = 'publisher' | 'viewer';
 
@@ -43,7 +44,7 @@ export function useLiveKit(): UseLiveKitResult {
       const res = await fetch('/api/livekit/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId, mode: requestedMode }),
+        body: JSON.stringify({ classId, mode: requestedMode, deviceId: getDeviceId() }),
       });
 
       if (!res.ok) {

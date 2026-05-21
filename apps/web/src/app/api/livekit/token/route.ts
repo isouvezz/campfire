@@ -25,9 +25,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
   }
 
-  const body = (await req.json()) as { classId?: string; mode?: RequestedMode };
+  const body = (await req.json()) as { classId?: string; mode?: RequestedMode; deviceId?: string };
   const classId = body.classId;
   const requestedMode: RequestedMode = body.mode ?? 'auto';
+  const deviceId = typeof body.deviceId === 'string' && body.deviceId.length > 0 ? body.deviceId : null;
 
   if (!classId) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'classId is required' } }, { status: 400 });
@@ -62,15 +63,27 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // mode 결정.
-  // 'viewer' 명시 → viewer 발급.
-  // 'auto' | 'publisher' → publisher 발급 (takeover. LiveKit이 기존 동일 identity disconnect).
-  //
-  // 이전 'auto'에서 본인 publisher 활성 시 자동 viewer로 변경하던 로직은 자기 자신의
-  // 잔재 publisher를 다른 device로 오인해 모바일이 viewer로 발급되어 cam 사용 불가
-  // (튕김) 회귀가 발생. device 식별 메커니즘(localStorage deviceId + AccessToken metadata)
-  // 도입 시 자동 viewer 결정 재활성 예정.
-  const resolvedMode: 'publisher' | 'viewer' = requestedMode === 'viewer' ? 'viewer' : 'publisher';
+  // mode 결정 (spec: docs/superpowers/specs/2026-05-21-multi-device-viewer.md):
+  // - 'viewer' 명시 → viewer 발급.
+  // - 'publisher' 명시 → publisher 발급 (takeover).
+  // - 'auto' → LiveKit 본인 publisher 활성 + metadata.deviceId 비교:
+  //     같은 deviceId(자기 reconnect) → publisher, 다른 deviceId(다른 device) → viewer.
+  //     deviceId 없거나 비교 실패 시 publisher fallback (자기 disconnect 안전).
+  let resolvedMode: 'publisher' | 'viewer' = requestedMode === 'viewer' ? 'viewer' : 'publisher';
+  if (requestedMode === 'auto' && deviceId) {
+    try {
+      const rs = new RoomServiceClient(livekitHost, apiKey, apiSecret);
+      const participants = await rs.listParticipants(roomName);
+      const selfPublisher = participants.find((p) => p.identity === session.user.id);
+      if (selfPublisher) {
+        const parsed = parsePublisherMetadata(selfPublisher.metadata);
+        const isSelfDevice = parsed?.deviceId === deviceId;
+        if (!isSelfDevice) resolvedMode = 'viewer';
+      }
+    } catch {
+      /* listParticipants 실패 시 publisher fallback */
+    }
+  }
 
   const identity = resolvedMode === 'viewer' ? buildViewerIdentity(session.user.id) : session.user.id;
 
@@ -78,6 +91,8 @@ export async function POST(req: NextRequest) {
     identity,
     name: session.user.name ?? undefined,
     ttl: '4h',
+    // participant.metadata로 LiveKit에 노출 — 자동 모드 결정 시 deviceId 식별용.
+    metadata: deviceId ? JSON.stringify({ deviceId }) : undefined,
   });
 
   at.addGrant({
@@ -104,6 +119,17 @@ export async function POST(req: NextRequest) {
       mode: resolvedMode,
     },
   });
+}
+
+function parsePublisherMetadata(metadata: string | undefined): { deviceId?: string } | null {
+  if (!metadata) return null;
+  try {
+    const obj = JSON.parse(metadata) as { deviceId?: string };
+    if (typeof obj?.deviceId === 'string') return obj;
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 async function ensureRecordingRoom(
