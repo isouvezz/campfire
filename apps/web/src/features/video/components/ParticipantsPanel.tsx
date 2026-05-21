@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParticipants, useLocalParticipant, useConnectionQualityIndicator, useRoomContext } from '@livekit/components-react';
-import { Track, ParticipantEvent, RoomEvent, ConnectionQuality, type Participant } from 'livekit-client';
+import { useParticipants, useLocalParticipant, useConnectionQualityIndicator } from '@livekit/components-react';
+import { Track, ConnectionQuality, type Participant } from 'livekit-client';
 import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX, MicOff as MicOffMenu, Wifi, WifiOff, MonitorOff } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
@@ -15,6 +15,7 @@ import {
   sortParticipantsForPanel,
 } from './_lib';
 import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
+import { useParticipantEvents } from '../hooks/useParticipantEvents';
 
 interface MemberInfo {
   userId: string;
@@ -34,13 +35,15 @@ interface ParticipantsPanelProps {
 }
 
 export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: ParticipantsPanelProps) {
-  const room = useRoomContext();
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
   const { toast } = useToast();
-  const [, setTick] = useState(0);
   const [members, setMembers] = useState<Record<string, MemberInfo>>({});
   const [popup, setPopup] = useState<{ member: MemberInfo; x: number; y: number } | null>(null);
+
+  // 모든 participant의 attributes/mute/speaking 변화에 re-render — registry 패턴으로
+  // 동일 instance 중복 attach를 방어해 listener 누수 차단(perf audit #3).
+  useParticipantEvents();
 
   // 클래스 멤버 정보 fetch — 프로필 팝업에 표시할 avatarUrl/role/email 조달
   useEffect(() => {
@@ -59,36 +62,6 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
     });
     return () => { cancelled = true; };
   }, [classId]);
-
-  // participant 변화 시마다 폭주하지 않도록 Room 이벤트 기반으로 한 번만 attach,
-  // ParticipantConnected/Disconnected에서 동적으로 add/remove.
-  useEffect(() => {
-    const bump = () => setTick((t) => t + 1);
-    const attach = (p: Participant) => {
-      p.on(ParticipantEvent.AttributesChanged, bump);
-      p.on(ParticipantEvent.TrackMuted, bump);
-      p.on(ParticipantEvent.TrackUnmuted, bump);
-      p.on(ParticipantEvent.IsSpeakingChanged, bump);
-    };
-    const detach = (p: Participant) => {
-      p.off(ParticipantEvent.AttributesChanged, bump);
-      p.off(ParticipantEvent.TrackMuted, bump);
-      p.off(ParticipantEvent.TrackUnmuted, bump);
-      p.off(ParticipantEvent.IsSpeakingChanged, bump);
-    };
-
-    attach(room.localParticipant);
-    room.remoteParticipants.forEach(attach);
-    room.on(RoomEvent.ParticipantConnected, attach);
-    room.on(RoomEvent.ParticipantDisconnected, detach);
-
-    return () => {
-      detach(room.localParticipant);
-      room.remoteParticipants.forEach(detach);
-      room.off(RoomEvent.ParticipantConnected, attach);
-      room.off(RoomEvent.ParticipantDisconnected, detach);
-    };
-  }, [room]);
 
   // publisher / viewer 분류 — viewer는 identity prefix(:viewer-)로 판별.
   // 헤더 카운트는 publisher만, viewer는 별도 카운트.

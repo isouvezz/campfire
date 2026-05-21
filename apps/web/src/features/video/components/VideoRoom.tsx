@@ -32,6 +32,7 @@ import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
 import { ReactionLayer, ReactionPicker } from './Reactions';
+import { useParticipantEvents } from '../hooks/useParticipantEvents';
 import {
   applyNoiseSuppression,
   getMediaSettings,
@@ -281,25 +282,19 @@ function ConnectionDot({ quality, compact }: { quality: ConnectionQuality; compa
   return null;
 }
 
+// RaisedHandsPanel은 AttributesChanged만 필요 — module-level 상수로 reference stable 유지
+const RAISED_HANDS_EVENTS: readonly ParticipantEvent[] = [ParticipantEvent.AttributesChanged];
+
 /** 강사·관리자만 보이는 "손 든 사람" 목록 패널 — 손 든 순서대로 표시 */
 function RaisedHandsPanel() {
   const room = useRoomContext();
   const participants = useParticipants();
-  const [, setTick] = useState(0);
 
-  // 어느 참가자든 attributes가 바뀌면 리렌더. participants 배열은 LiveKit이 매번 새 ref로
-  // 반환하므로 그것을 dep으로 쓰면 매 변경마다 .off→.on 폭주 → room 이벤트 기반으로 안정적으로 구독.
+  // attributes 변경 시 re-render — registry 패턴 hook으로 listener 누수 차단.
+  useParticipantEvents({ events: RAISED_HANDS_EVENTS });
+
+  // room-level 사고 push (트러블슈팅용 — PR γ)
   useEffect(() => {
-    const bump = () => setTick((t) => t + 1);
-    const attach = (p: Participant) => p.on(ParticipantEvent.AttributesChanged, bump);
-    const detach = (p: Participant) => p.off(ParticipantEvent.AttributesChanged, bump);
-
-    attach(room.localParticipant);
-    room.remoteParticipants.forEach(attach);
-    room.on(RoomEvent.ParticipantConnected, attach);
-    room.on(RoomEvent.ParticipantDisconnected, detach);
-
-    // 클라 사고 push (트러블슈팅용 — PR γ)
     const onDisconnected = (reason?: unknown) => {
       clientLog.error('video', 'room disconnected', { reason: String(reason ?? 'unknown'), roomName: room.name });
     };
@@ -322,10 +317,6 @@ function RaisedHandsPanel() {
     room.on(RoomEvent.ConnectionQualityChanged, onQualityChanged);
 
     return () => {
-      detach(room.localParticipant);
-      room.remoteParticipants.forEach(detach);
-      room.off(RoomEvent.ParticipantConnected, attach);
-      room.off(RoomEvent.ParticipantDisconnected, detach);
       room.off(RoomEvent.Disconnected, onDisconnected);
       room.off(RoomEvent.MediaDevicesError, onMediaError);
       room.off(RoomEvent.ConnectionQualityChanged, onQualityChanged);
