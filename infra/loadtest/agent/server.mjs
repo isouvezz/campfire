@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { JobsRegistry } from './lib/jobs.mjs';
 import { verifyBearer } from './lib/auth.mjs';
 import { spawnLkPerf } from './lib/spawn-lk.mjs';
@@ -113,12 +113,18 @@ export function createAgent(config) {
       const logMatch = req.url.match(/^\/jobs\/([^/]+)\/log(?:\?tail=(\d+))?$/);
       if (req.method === 'GET' && logMatch) {
         const jobId = logMatch[1];
-        const tail = parseInt(logMatch[2] || '200', 10);
+        const tail = Math.min(parseInt(logMatch[2] || '200', 10), 10000);
         const path = `${logDir}/${jobId}.log`;
         if (!existsSync(path)) return sendJson(res, 404, { error: 'log_not_found' });
+        const stats = statSync(path);
+        const MAX_LOG_BYTES = 10 * 1024 * 1024; // 10 MiB
+        if (stats.size > MAX_LOG_BYTES) {
+          return sendJson(res, 413, { error: 'log_too_large', sizeBytes: stats.size });
+        }
         const text = readFileSync(path, 'utf8');
         const lines = text.split('\n');
-        const slice = lines.slice(Math.max(0, lines.length - tail - 1));
+        if (lines[lines.length - 1] === '') lines.pop();
+        const slice = lines.slice(Math.max(0, lines.length - tail));
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end(slice.join('\n'));
         return;

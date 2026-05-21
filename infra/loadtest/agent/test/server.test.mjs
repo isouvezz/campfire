@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdirSync as mkdirSync2 } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { createAgent } from '../server.mjs';
 
 const SECRET = 'test-secret-123';
@@ -167,7 +167,7 @@ test('GET /jobs/:id/log 파일 없음 → 404', async () => {
 });
 
 test('GET /jobs/:id/log tail=2 → 마지막 2줄', async () => {
-  mkdirSync2('/tmp/loadtest-agent-test', { recursive: true });
+  mkdirSync('/tmp/loadtest-agent-test', { recursive: true });
   writeFileSync('/tmp/loadtest-agent-test/log-A.log', 'L1\nL2\nL3\nL4\nL5\n');
   const res = await fetch(`${baseUrl}/jobs/log-A/log?tail=2`, {
     headers: { Authorization: `Bearer ${SECRET}` },
@@ -175,4 +175,26 @@ test('GET /jobs/:id/log tail=2 → 마지막 2줄', async () => {
   assert.equal(res.status, 200);
   const text = await res.text();
   assert.equal(text.trim(), 'L4\nL5');
+});
+
+test('GET /jobs/:id/log tail=2 without trailing newline → 마지막 2줄', async () => {
+  writeFileSync('/tmp/loadtest-agent-test/log-B.log', 'L1\nL2\nL3\nL4\nL5'); // no trailing \n
+  const res = await fetch(`${baseUrl}/jobs/log-B/log?tail=2`, {
+    headers: { Authorization: `Bearer ${SECRET}` },
+  });
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.equal(text, 'L4\nL5');
+});
+
+test('GET /jobs/:id/log file > 10MiB → 413', async () => {
+  // Generate a >10MiB file
+  const big = Buffer.alloc(11 * 1024 * 1024, 'A').toString();
+  writeFileSync('/tmp/loadtest-agent-test/log-BIG.log', big);
+  const res = await fetch(`${baseUrl}/jobs/log-BIG/log`, {
+    headers: { Authorization: `Bearer ${SECRET}` },
+  });
+  assert.equal(res.status, 413);
+  const body = await res.json();
+  assert.equal(body.error, 'log_too_large');
 });

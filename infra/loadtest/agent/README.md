@@ -18,7 +18,12 @@ ssh ubuntu@<BOT_IP>
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh | bash
 source ~/.nvm/nvm.sh
 nvm install 20
+nvm alias default 20
 node -v  # v20.x
+
+# Create stable symlink for systemd to use (survives Node minor upgrades)
+sudo ln -sf "$(which node)" /usr/local/bin/node-loadtest
+ls -l /usr/local/bin/node-loadtest  # → /home/ubuntu/.nvm/versions/node/vXX.YY.Z/bin/node
 ```
 
 ### 2. agent 코드 복사
