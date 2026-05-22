@@ -656,7 +656,7 @@ function MoreActionsMenu({
         onClick={() => setOpen((v) => !v)}
         aria-label="더보기"
         aria-expanded={open}
-        className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 px-3 sm:px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
+        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 sm:px-3.5 sm:py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
       >
         <MoreHorizontal size={15} />
         <span className="hidden sm:inline">더보기</span>
@@ -890,7 +890,7 @@ function VideoControlBar({
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
-          className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
+          className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
@@ -904,7 +904,7 @@ function VideoControlBar({
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
         <button
           onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
-          className={`flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
@@ -946,7 +946,7 @@ function VideoControlBar({
       <button
         onClick={toggleHand}
         aria-label={handRaised ? '손 내리기' : '손 들기'}
-        className={`flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
+        className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
           handRaised
             ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
             : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
@@ -979,7 +979,7 @@ function VideoControlBar({
       <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
       <button
         onClick={onDisconnect}
-        className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-full bg-red-600 px-3 sm:px-4 py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
+        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-red-600 sm:px-4 sm:py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
         aria-label="퇴장"
       >
         <PhoneOff size={15} />
