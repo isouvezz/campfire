@@ -70,10 +70,14 @@ export function FocusedAside() {
   if (ordered.length === 0) return null;
 
   return (
-    <aside className="w-[180px] shrink-0 overflow-y-auto overflow-x-hidden">
-      <div className="flex flex-col gap-2 p-1">
+    // 모바일: 하단 가로 썸네일 스트립(가로 스크롤). 데스크탑: 우측 180px 세로 사이드바.
+    // 모바일에서 세로 사이드바(180px)는 화면 폭 절반을 잡아먹어 포커스 영상이 쪼그라들었음.
+    <aside className="shrink-0 overflow-hidden sm:w-[180px] sm:overflow-y-auto sm:overflow-x-hidden">
+      <div className="flex flex-row gap-2 overflow-x-auto p-1 sm:flex-col sm:overflow-x-visible">
         {ordered.map((p) => (
-          <Tile key={p.identity} participant={p} />
+          <div key={p.identity} className="w-24 shrink-0 sm:w-auto">
+            <Tile participant={p} />
+          </div>
         ))}
       </div>
     </aside>

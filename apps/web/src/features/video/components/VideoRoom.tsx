@@ -601,7 +601,9 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
   );
 
   return (
-    <div className="flex flex-1 overflow-hidden p-2 gap-2">
+    // 모바일: 세로 배치(포커스 영상 위 + 가로 썸네일 스트립 아래).
+    // 데스크탑: 가로 배치(포커스 좌 + 세로 사이드바 우).
+    <div className="flex flex-col sm:flex-row flex-1 overflow-hidden p-2 gap-2">
       {focusedArea}
       <FocusedAside />
     </div>
