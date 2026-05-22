@@ -18,12 +18,14 @@ type Bot = { id: string; name: string; capacityMax: number; remainingCapacity: n
 type Target = { id: string; name: string };
 
 export function NewTestForm({
-  bots, targetsByKind, onSubmit, submitting,
+  bots, targetsByKind, onSubmit, submitting, loadingBots = false, loadingTargets = false,
 }: {
   bots: Bot[];
   targetsByKind: Record<Kind, Target[]>;
   onSubmit: (input: { botId: string; kind: Kind; targetId: string; publisherCount: number; videoEnabled: boolean; durationMin: number }) => Promise<void>;
   submitting: boolean;
+  loadingBots?: boolean;
+  loadingTargets?: boolean;
 }) {
   const [kind, setKind] = useState<Kind>('CLASSROOM');
   const [targetId, setTargetId] = useState<string>('');
@@ -34,12 +36,15 @@ export function NewTestForm({
 
   const targets = targetsByKind[kind] ?? [];
   const selectedBot = bots.find((b) => b.id === botId);
+  // offline 봇 선택 시에도 cap 경고 UX 검증 가능하도록 remainingCapacity 그대로 사용 (offline이면 0 → 항상 빨강).
   const remaining = selectedBot?.remainingCapacity ?? 0;
   const exceeded = !!selectedBot && isCapacityExceeded(publisherCount, remaining);
+  // online + enabled 봇만 실제 제출 허용
+  const botSelectable = !!selectedBot && selectedBot.online && selectedBot.enabled;
 
   const valid = useMemo(() => (
-    !!targetId && !!botId && publisherCount > 0 && publisherCount <= 350 && durationMin >= 1 && durationMin <= 120 && !exceeded
-  ), [targetId, botId, publisherCount, durationMin, exceeded]);
+    !!targetId && botSelectable && publisherCount > 0 && publisherCount <= 350 && durationMin >= 1 && durationMin <= 120 && !exceeded
+  ), [targetId, botSelectable, publisherCount, durationMin, exceeded]);
 
   return (
     <form
@@ -65,9 +70,9 @@ export function NewTestForm({
 
       <div>
         <label className="block text-xs text-zinc-400 mb-1">타겟</label>
-        <select className="w-full rounded bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-          <option value="">선택…</option>
-          {targets.map((t) => (<option key={t.id} value={t.id}>{t.id} — {t.name}</option>))}
+        <select className="w-full rounded bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm disabled:opacity-50" value={targetId} onChange={(e) => setTargetId(e.target.value)} disabled={loadingTargets}>
+          <option value="">{loadingTargets ? '타겟 목록 불러오는 중…' : targets.length === 0 ? '(타겟 없음 — seed 필요)' : '선택…'}</option>
+          {!loadingTargets && targets.map((t) => (<option key={t.id} value={t.id}>{t.id} — {t.name}</option>))}
         </select>
       </div>
 
@@ -106,17 +111,35 @@ export function NewTestForm({
 
       <div>
         <label className="block text-xs text-zinc-400 mb-2">실행 봇</label>
-        <div className="space-y-1">
-          {bots.map((b) => (
-            <label key={b.id} className={`flex items-center justify-between rounded px-3 py-2 text-sm border ${botId === b.id ? 'border-orange-500 bg-orange-500/10' : 'border-zinc-800'} ${!b.online || !b.enabled ? 'opacity-50' : 'cursor-pointer'}`}>
-              <span className="flex items-center gap-2">
-                <input type="radio" name="bot" checked={botId === b.id} onChange={() => setBotId(b.id)} disabled={!b.online || !b.enabled} />
-                {b.name}
-              </span>
-              <span className="text-xs text-zinc-500 font-mono">잔여 {b.online ? b.remainingCapacity : 0} / {b.capacityMax}</span>
-            </label>
-          ))}
-        </div>
+        {loadingBots ? (
+          <div className="space-y-1">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded border border-zinc-800 px-3 py-2 animate-pulse flex justify-between">
+                <div className="h-4 bg-zinc-800 rounded w-32" />
+                <div className="h-4 bg-zinc-800 rounded w-20" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {bots.map((b) => {
+              const offline = !b.online || !b.enabled;
+              return (
+                <label key={b.id} className={`flex items-center justify-between rounded px-3 py-2 text-sm border cursor-pointer ${botId === b.id ? 'border-orange-500 bg-orange-500/10' : 'border-zinc-800'} ${offline ? 'opacity-60' : ''}`}>
+                  <span className="flex items-center gap-2">
+                    <input type="radio" name="bot" checked={botId === b.id} onChange={() => setBotId(b.id)} />
+                    {b.name}
+                    {offline && <span className="text-[10px] uppercase text-red-400">offline</span>}
+                  </span>
+                  <span className="text-xs text-zinc-500 font-mono">잔여 {b.online ? b.remainingCapacity : 0} / {b.capacityMax}</span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+        {!loadingBots && !!selectedBot && !botSelectable && (
+          <div className="text-xs text-red-400 mt-2">선택한 봇이 offline 상태 — 실제 실행은 봇이 online이 되어야 가능합니다 (agent 배포 필요).</div>
+        )}
       </div>
 
       <button

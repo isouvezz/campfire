@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/Toast';
-import { BotFleetCard } from './BotFleetCard';
+import { BotFleetCard, BotFleetCardSkeleton } from './BotFleetCard';
 import { NewTestForm } from './NewTestForm';
 import { RunningJobsTable } from './RunningJobsTable';
 import { RecentJobsTable } from './RecentJobsTable';
@@ -28,6 +28,8 @@ export function LoadTestClient() {
   const [runningJobs, setRunningJobs] = useState<Job[]>([]);
   const [recentJobs, setRecentJobs] = useState<Job[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // 초기 로드 상태 — 각 데이터 소스의 첫 응답이 도착했는지. 이후 polling은 skeleton 없이 silent 갱신.
+  const [loaded, setLoaded] = useState({ bots: false, targets: false, jobs: false });
 
   const refetch = useCallback(async () => {
     const [botsRes, runningRes, recentRes] = await Promise.all([
@@ -38,6 +40,7 @@ export function LoadTestClient() {
     setBots(botsRes.bots ?? []);
     setRunningJobs(runningRes.jobs ?? []);
     setRecentJobs((recentRes.jobs ?? []).filter((j: Job) => j.status !== 'RUNNING' && j.status !== 'PENDING').slice(0, 20));
+    setLoaded((prev) => ({ ...prev, bots: true, jobs: true }));
   }, []);
 
   useEffect(() => {
@@ -47,7 +50,10 @@ export function LoadTestClient() {
         fetch(`${API}/targets?kind=CLASSROOM`).then((r) => r.json()),
         fetch(`${API}/targets?kind=VOICE`).then((r) => r.json()),
       ]);
-      if (!cancelled) setTargets({ CLASSROOM: cls.targets ?? [], VOICE: voice.targets ?? [] });
+      if (!cancelled) {
+        setTargets({ CLASSROOM: cls.targets ?? [], VOICE: voice.targets ?? [] });
+        setLoaded((prev) => ({ ...prev, targets: true }));
+      }
     })();
     refetch();
     const t = setInterval(refetch, POLL_MS);
@@ -83,21 +89,37 @@ export function LoadTestClient() {
     }
   }, [refetch, toast]);
 
+  const allOffline = loaded.bots && bots.length > 0 && bots.every((b) => !b.online);
+
   return (
     <div className="space-y-6">
       <section>
-        <h2 className="text-sm font-semibold text-zinc-400 mb-2">봇 현황</h2>
+        <h2 className="text-sm font-semibold text-zinc-400 mb-2">봇 현황 {loaded.bots ? `(${bots.filter((b) => b.online).length} online / ${bots.length})` : ''}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          {bots.map((b) => (
+          {!loaded.bots && Array.from({ length: 4 }).map((_, i) => <BotFleetCardSkeleton key={`sk-bot-${i}`} />)}
+          {loaded.bots && bots.map((b) => (
             <BotFleetCard key={b.id} bot={b} selected={false} onSelect={() => {}} />
           ))}
         </div>
+        {allOffline && (
+          <div className="mt-3 rounded-lg border border-amber-700/40 bg-amber-900/10 px-4 py-3 text-xs text-amber-300">
+            모든 봇이 offline 상태입니다. 각 generator VM에 <code className="font-mono">loadtest-agent</code>를 배포해야 실제 부하 테스트를 트리거할 수 있습니다.
+            배포 절차: <code className="font-mono">infra/loadtest/agent/README.md</code> §1~5 참조.
+          </div>
+        )}
       </section>
 
-      <NewTestForm bots={bots} targetsByKind={targets} onSubmit={handleSubmit} submitting={submitting} />
+      <NewTestForm
+        bots={bots}
+        targetsByKind={targets}
+        onSubmit={handleSubmit}
+        submitting={submitting}
+        loadingBots={!loaded.bots}
+        loadingTargets={!loaded.targets}
+      />
 
-      <RunningJobsTable jobs={runningJobs} onStop={handleStop} />
-      <RecentJobsTable jobs={recentJobs} />
+      <RunningJobsTable jobs={runningJobs} onStop={handleStop} loading={!loaded.jobs} />
+      <RecentJobsTable jobs={recentJobs} loading={!loaded.jobs} />
     </div>
   );
 }

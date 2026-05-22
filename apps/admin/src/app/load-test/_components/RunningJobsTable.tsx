@@ -4,7 +4,7 @@ import { formatElapsed } from '../_lib';
 
 type Job = { id: string; bot: { id: string; name: string }; roomName: string; publisherCount: number; startedAt: string | null };
 
-export function RunningJobsTable({ jobs, onStop }: { jobs: Job[]; onStop: (id: string) => Promise<void> }) {
+export function RunningJobsTable({ jobs, onStop, loading = false }: { jobs: Job[]; onStop: (id: string) => Promise<void>; loading?: boolean }) {
   const [logOpen, setLogOpen] = useState<string | null>(null);
   const [logText, setLogText] = useState('');
 
@@ -16,15 +16,24 @@ export function RunningJobsTable({ jobs, onStop }: { jobs: Job[]; onStop: (id: s
 
   return (
     <section>
-      <h2 className="text-sm font-semibold text-zinc-400 mb-2">진행 중 ({jobs.length})</h2>
+      <h2 className="text-sm font-semibold text-zinc-400 mb-2">진행 중 {loading ? '' : `(${jobs.length})`}</h2>
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="text-xs text-zinc-500 bg-zinc-950">
             <tr><th className="text-left p-3">Bot</th><th className="text-left p-3">Room</th><th className="text-right p-3">N</th><th className="text-right p-3">경과</th><th className="text-right p-3">동작</th></tr>
           </thead>
           <tbody>
-            {jobs.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-zinc-600">진행 중 테스트 없음</td></tr>}
-            {jobs.map((j) => {
+            {loading && Array.from({ length: 2 }).map((_, i) => (
+              <tr key={`sk-${i}`} className="border-t border-zinc-800 animate-pulse">
+                <td className="p-3"><div className="h-4 bg-zinc-800 rounded w-24"></div></td>
+                <td className="p-3"><div className="h-4 bg-zinc-800 rounded w-40"></div></td>
+                <td className="p-3 text-right"><div className="h-4 bg-zinc-800 rounded w-8 ml-auto"></div></td>
+                <td className="p-3 text-right"><div className="h-4 bg-zinc-800 rounded w-12 ml-auto"></div></td>
+                <td className="p-3 text-right"><div className="h-4 bg-zinc-800 rounded w-16 ml-auto"></div></td>
+              </tr>
+            ))}
+            {!loading && jobs.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-zinc-600">진행 중 테스트 없음</td></tr>}
+            {!loading && jobs.map((j) => {
               const elapsedSec = j.startedAt ? Math.floor((Date.now() - new Date(j.startedAt).getTime()) / 1000) : 0;
               return (
                 <tr key={j.id} className="border-t border-zinc-800">

@@ -6,6 +6,27 @@ type Bot = {
   online: boolean; remainingCapacity: number; runningJobs: Job[]; offlineReason?: string;
 };
 
+export function BotFleetCardSkeleton() {
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 animate-pulse">
+      <div className="flex justify-between items-start">
+        <div className="w-2/3">
+          <div className="h-4 bg-zinc-800 rounded w-3/4 mb-2"></div>
+          <div className="h-3 bg-zinc-800 rounded w-1/2"></div>
+        </div>
+        <div className="h-3 w-12 bg-zinc-800 rounded"></div>
+      </div>
+      <div className="mt-3">
+        <div className="flex justify-between mb-1">
+          <div className="h-3 w-20 bg-zinc-800 rounded"></div>
+          <div className="h-3 w-16 bg-zinc-800 rounded"></div>
+        </div>
+        <div className="h-1.5 bg-zinc-800 rounded"></div>
+      </div>
+    </div>
+  );
+}
+
 export function BotFleetCard({ bot, selected, onSelect }: { bot: Bot; selected: boolean; onSelect: () => void }) {
   const remaining = bot.online ? bot.remainingCapacity : 0;
   const used = bot.capacityMax - remaining;
