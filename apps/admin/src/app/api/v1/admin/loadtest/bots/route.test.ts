@@ -32,19 +32,43 @@ describe('GET /api/v1/admin/loadtest/bots', () => {
   it('ADMIN + 봇 2대 + 한 봇 agent down → 1대 정상 + 1대 status=down', async () => {
     (auth as ReturnType<typeof vi.fn>).mockResolvedValue({ user: { role: 'ADMIN' } });
     (prisma.loadtestBot.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
-      { id: 'loadtest-1', name: 'l1', publicIp: '1.1.1.1', agentPort: 8080, capacityMax: 700, enabled: true },
-      { id: 'loadtest-2', name: 'l2', publicIp: '2.2.2.2', agentPort: 8080, capacityMax: 700, enabled: true },
+      { id: 'loadtest-1', name: 'l1', publicIp: '1.1.1.1', agentPort: 8080, capacityMax: 350, enabled: true },
+      { id: 'loadtest-2', name: 'l2', publicIp: '2.2.2.2', agentPort: 8080, capacityMax: 350, enabled: true },
     ]);
-    (prisma.loadtestJob.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    (prisma.loadtestJob.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]); // running 없음
     (agentGetStatus as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ botId: 'loadtest-1', capacityMax: 700, remainingCapacity: 600, runningJobs: [] })
+      .mockResolvedValueOnce({ botId: 'loadtest-1', capacityMax: 700, remainingCapacity: 999, runningJobs: [] }) // agent 측 cap 값은 admin에서 무시
       .mockRejectedValueOnce(new Error('connect timeout'));
     const res = await GET({} as never);
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.bots).toHaveLength(2);
-    expect(data.bots[0]).toMatchObject({ id: 'loadtest-1', online: true, remainingCapacity: 600 });
+    // remainingCapacity = DB bot.capacityMax(350) - sum(running.publisherCount=0) = 350
+    expect(data.bots[0]).toMatchObject({ id: 'loadtest-1', online: true, remainingCapacity: 350 });
     expect(data.bots[1]).toMatchObject({ id: 'loadtest-2', online: false, remainingCapacity: 0 });
+  });
+
+  it('remainingCapacity는 DB 기준 — RUNNING publisher 합산 차감', async () => {
+    (auth as ReturnType<typeof vi.fn>).mockResolvedValue({ user: { role: 'ADMIN' } });
+    (prisma.loadtestBot.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 'loadtest-1', name: 'l1', publicIp: '1.1.1.1', agentPort: 8080, capacityMax: 350, enabled: true },
+    ]);
+    // DB에 RUNNING 2건 (50명 + 100명) — 모두 agent에서도 alive
+    (prisma.loadtestJob.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 'a', startedAt: new Date(), durationSec: 600, publisherCount: 50 },
+      { id: 'b', startedAt: new Date(), durationSec: 600, publisherCount: 100 },
+    ]);
+    (agentGetStatus as ReturnType<typeof vi.fn>).mockResolvedValue({
+      botId: 'loadtest-1', capacityMax: 700, remainingCapacity: 552,
+      runningJobs: [
+        { id: 'a', roomName: 'r1', publisherCount: 50, startedAt: new Date().toISOString(), elapsedSec: 1 },
+        { id: 'b', roomName: 'r2', publisherCount: 100, startedAt: new Date().toISOString(), elapsedSec: 1 },
+      ],
+    });
+    const res = await GET({} as never);
+    const data = await res.json();
+    // 350 - (50 + 100) = 200
+    expect(data.bots[0].remainingCapacity).toBe(200);
   });
 
   it('DB에 RUNNING이지만 agent runningJobs에 없는 job → 자동 COMPLETED/FAILED 처리', async () => {

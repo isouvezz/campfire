@@ -19,10 +19,10 @@ export const GET = withErrorHandler(async (_req: NextRequest) => {
   }
 
   const rows = await prisma.loadtestBot.findMany({ orderBy: { id: 'asc' } });
-  // 봇별 agent 상태 수집 (병렬). 각 봇 응답을 받은 후, 봇이 online이면
-  // DB의 RUNNING jobs와 agent의 runningJobs를 대조해서 stale (agent에 없는) job을 자동 COMPLETED 처리.
-  // 원인: agent는 자식 프로세스 종료 시 메모리 registry만 정리하고 DB는 안 건드림.
-  //       admin이 polling 중에 같이 동기화해야 진행 중 목록이 정확히 빠짐.
+  // 봇별 agent 상태 수집 (병렬). admin은 publisher 기준 capacity만 표시·차감.
+  // - bot.capacityMax (DB, 350) = publisher 입력 한도. 사용자에게 보이는 "잔여 N/350"의 의미.
+  // - agent.runningJobs는 alive 여부 + stale 정리 용도로만 사용. agent 측 remainingCapacity는 무시.
+  // - 백그라운드 subscriberCount(= publisher - 1)는 봇 자체 자원 보호용 (agent CAPACITY_MAX=700)으로만 의미.
   const bots = await Promise.all(
     rows.map(async (b) => {
       if (!b.enabled) {
@@ -39,15 +39,15 @@ export const GET = withErrorHandler(async (_req: NextRequest) => {
           { id: b.id, publicIp: b.publicIp, privateIp: b.privateIp, agentPort: b.agentPort },
           secret,
         );
-        // stale RUNNING 정리: 봇 online + DB에 RUNNING으로 남아있지만 agent에 없는 job → COMPLETED
+        // stale RUNNING 정리: 봇 online + DB에 RUNNING으로 남아있지만 agent에 없는 job → COMPLETED/FAILED
+        // 원인: agent는 자식 프로세스 종료 시 메모리 registry만 정리하고 DB는 안 건드림.
         const aliveIds = new Set(status.runningJobs.map((j) => j.id));
         const dbRunning = await prisma.loadtestJob.findMany({
           where: { botId: b.id, status: 'RUNNING' },
-          select: { id: true, startedAt: true, durationSec: true },
+          select: { id: true, startedAt: true, durationSec: true, publisherCount: true },
         });
         const stale = dbRunning.filter((j) => !aliveIds.has(j.id));
         if (stale.length > 0) {
-          // duration이 만료된 케이스는 COMPLETED, 아니면 FAILED (예외 종료 추정)
           const now = new Date();
           await Promise.all(stale.map((j) => {
             const elapsed = j.startedAt ? (now.getTime() - j.startedAt.getTime()) / 1000 : Infinity;
@@ -62,10 +62,15 @@ export const GET = withErrorHandler(async (_req: NextRequest) => {
             });
           }));
         }
+        // remainingCapacity = bot.capacityMax - sum(alive RUNNING jobs의 publisherCount)
+        // stale 정리 직후라 살아있는 publisher 합산이 정확함.
+        const aliveRunning = dbRunning.filter((j) => aliveIds.has(j.id));
+        const usedPublishers = aliveRunning.reduce((s, j) => s + j.publisherCount, 0);
+        const remainingCapacity = b.capacityMax - usedPublishers;
         return {
           ...b,
           online: true,
-          remainingCapacity: status.remainingCapacity,
+          remainingCapacity,
           runningJobs: status.runningJobs,
         };
       } catch (err) {

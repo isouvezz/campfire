@@ -11,10 +11,13 @@ const BOTS = [
 
 async function main() {
   for (const b of BOTS) {
+    // capacityMax = publisher 입력 한도 (= 사용자에게 보이는 "잔여 N/350"의 N).
+    // 실제 봇 자원 한도는 ~700 sim 참여자(= pub + sub, 99 sim per 50명)지만 그건 agent 내부 자원 보호 측 (CAPACITY_MAX env 700).
+    // admin은 publisher 기준 350 단위로만 표시·검증해서 사용자 친화 유지.
     await prisma.loadtestBot.upsert({
       where: { id: b.id },
-      update: { name: b.name, publicIp: b.publicIp, privateIp: b.privateIp, capacityMax: 700 },
-      create: { id: b.id, name: b.name, publicIp: b.publicIp, privateIp: b.privateIp, capacityMax: 700, enabled: true },
+      update: { name: b.name, publicIp: b.publicIp, privateIp: b.privateIp, capacityMax: 350 },
+      create: { id: b.id, name: b.name, publicIp: b.publicIp, privateIp: b.privateIp, capacityMax: 350, enabled: true },
     });
     console.log(`[seed-loadtest-bots] ✓ ${b.id} pub=${b.publicIp} priv=${b.privateIp}`);
   }

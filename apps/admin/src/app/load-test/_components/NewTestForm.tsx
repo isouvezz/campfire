@@ -38,10 +38,8 @@ export function NewTestForm({
   const selectedBot = bots.find((b) => b.id === botId);
   // offline 봇 선택 시에도 cap 경고 UX 검증 가능하도록 remainingCapacity 그대로 사용 (offline이면 0 → 항상 빨강).
   const remaining = selectedBot?.remainingCapacity ?? 0;
-  // 실제 봇 자원 사용량 = publisher + subscriber(= N-1). publisher 1만 입력해도 mesh 부하.
-  const subscriberCount = Math.max(0, publisherCount - 1);
-  const totalLoad = publisherCount + subscriberCount;
-  const exceeded = !!selectedBot && isCapacityExceeded(totalLoad, remaining);
+  // capacity 차감은 publisher 입력 그대로 (사용자 친화). 백그라운드 sub(= N-1)은 admin POST에서 자동 추가됨.
+  const exceeded = !!selectedBot && isCapacityExceeded(publisherCount, remaining);
   // online + enabled 봇만 실제 제출 허용
   const botSelectable = !!selectedBot && selectedBot.online && selectedBot.enabled;
 
@@ -99,11 +97,10 @@ export function NewTestForm({
           {publisherCount > 0 && (
             <div className="text-[11px] text-zinc-500 mt-1">
               {publisherCount}명 강의실 mesh 부하 시뮬레이션
-              <span className="text-zinc-600 ml-2">(SFU 부담: {totalLoad} stream forwarding)</span>
             </div>
           )}
           {exceeded && selectedBot && (
-            <div className="text-xs text-red-400 mt-1">선택한 봇 자원 부족 — 잔여 {remaining}</div>
+            <div className="text-xs text-red-400 mt-1">선택한 봇 잔여 부족 — 잔여 {remaining}명 / 필요 {publisherCount}명</div>
           )}
         </div>
         <div>
