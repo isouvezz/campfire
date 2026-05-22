@@ -1323,8 +1323,8 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           <div className="pointer-events-none absolute left-2 top-2 flex items-center rounded-full bg-black/60 px-2 py-0.5">
             <span className="text-[10px] text-white">화면공유</span>
           </div>
-          {/* 본인 카메라 — 고정 크기(w-20) 썸네일. 리사이즈 시 스케일되지 않음. */}
-          <div className="pointer-events-none absolute bottom-2 right-2 w-20 overflow-hidden rounded-md border border-zinc-600/60 bg-zinc-900 shadow-lg" style={{ aspectRatio: '16 / 9' }}>
+          {/* 본인 카메라 — 고정 크기(w-28) 썸네일. 리사이즈 시 스케일되지 않음. */}
+          <div className="pointer-events-none absolute bottom-2 right-2 w-28 overflow-hidden rounded-md border border-zinc-600/60 bg-zinc-900 shadow-lg" style={{ aspectRatio: '16 / 9' }}>
             {camTrack?.track && !isCamOff ? (
               <VideoTrack
                 trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }}
