@@ -278,7 +278,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     },
     editable: !disabled,
     immediatelyRender: false,
-  });
+  }, [channelId, channelName, channelType]);
+  // deps에 channelId/channelName/channelType — 채널↔DM 전환 또는 channelName이 뒤늦게
+  // 도착할 때 editor를 재생성해 placeholder를 최신화. 없으면 이전 값이 stale하게 남는다.
 
   // 채널별 입력 중 임시 저장 — 채널 이동/새로고침 시 텍스트 보존.
   // 전송 성공 시 clearDraft()로 정리.
