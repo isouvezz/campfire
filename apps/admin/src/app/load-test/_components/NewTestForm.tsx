@@ -38,7 +38,10 @@ export function NewTestForm({
   const selectedBot = bots.find((b) => b.id === botId);
   // offline 봇 선택 시에도 cap 경고 UX 검증 가능하도록 remainingCapacity 그대로 사용 (offline이면 0 → 항상 빨강).
   const remaining = selectedBot?.remainingCapacity ?? 0;
-  const exceeded = !!selectedBot && isCapacityExceeded(publisherCount, remaining);
+  // 실제 봇 자원 사용량 = publisher + subscriber(= N-1). publisher 1만 입력해도 mesh 부하.
+  const subscriberCount = Math.max(0, publisherCount - 1);
+  const totalLoad = publisherCount + subscriberCount;
+  const exceeded = !!selectedBot && isCapacityExceeded(totalLoad, remaining);
   // online + enabled 봇만 실제 제출 허용
   const botSelectable = !!selectedBot && selectedBot.online && selectedBot.enabled;
 
@@ -85,7 +88,7 @@ export function NewTestForm({
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs text-zinc-400 mb-1">인원 수 (1~350)</label>
+          <label className="block text-xs text-zinc-400 mb-1">인원 수 (publisher, 1~350)</label>
           <input
             type="text" inputMode="numeric" pattern="[0-9]*"
             value={displayNum(publisherCount)}
@@ -93,8 +96,13 @@ export function NewTestForm({
             onChange={(e) => setPublisherCount(Math.min(parseDigits(e.target.value), 9999))}
             className={`w-full rounded bg-zinc-950 border px-3 py-2 text-sm font-mono ${exceeded ? 'border-red-500' : 'border-zinc-700'}`}
           />
+          {publisherCount > 0 && (
+            <div className="text-[11px] text-zinc-500 mt-1 font-mono">
+              mesh 부하 = {publisherCount} publisher + {subscriberCount} subscriber = {totalLoad} 시뮬 참여자
+            </div>
+          )}
           {exceeded && selectedBot && (
-            <div className="text-xs text-red-400 mt-1">선택한 봇 잔여 cap 부족 (현재 잔여 {remaining}명)</div>
+            <div className="text-xs text-red-400 mt-1">선택한 봇 잔여 cap 부족 — 필요 {totalLoad} / 잔여 {remaining}명</div>
           )}
         </div>
         <div>

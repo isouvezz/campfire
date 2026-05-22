@@ -165,6 +165,9 @@ services:
       OCI_STORAGE_REGION: ${OCI_STORAGE_REGION:-ap-seoul-1}
       OCI_STORAGE_ACCESS_KEY: ${OCI_STORAGE_ACCESS_KEY:-}
       OCI_STORAGE_SECRET_KEY: ${OCI_STORAGE_SECRET_KEY:-}
+      # Loadtest admin panel (PR #281) — agent HTTP daemon bearer + private IP 사용 여부
+      LOADTEST_AGENT_SECRET: ${LOADTEST_AGENT_SECRET}
+      LOADTEST_AGENT_USE_PRIVATE_IP: ${LOADTEST_AGENT_USE_PRIVATE_IP:-false}
     depends_on:
       postgres:
         condition: service_healthy

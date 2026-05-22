@@ -42,6 +42,7 @@ export function createAgent(config) {
         id: j.id,
         roomName: j.roomName,
         publisherCount: j.publisherCount,
+        subscriberCount: j.subscriberCount ?? 0,
         startedAt: j.startedAt,
         elapsedSec: j.elapsedSec,
       })),
@@ -78,6 +79,10 @@ export function createAgent(config) {
       return sendJson(res, 400, { error: 'invalid_json' });
     }
     const { id, roomName, publisherCount, videoEnabled, durationSec } = body ?? {};
+    // subscriberCount는 옵션. 없으면 0 (하위 호환).
+    const subscriberCount = Number.isInteger(body?.subscriberCount) && body.subscriberCount >= 0
+      ? body.subscriberCount
+      : 0;
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
       return sendJson(res, 400, { error: 'invalid_id' });
     }
@@ -89,15 +94,16 @@ export function createAgent(config) {
     if (existing) {
       return sendJson(res, 200, { status: 'already', pid: existing.pid, logPath: existing.logPath });
     }
-    if (!registry.canFit(publisherCount)) {
+    const totalLoad = publisherCount + subscriberCount;
+    if (!registry.canFit(totalLoad)) {
       return sendJson(res, 409, { error: 'capacity_exceeded', remaining: registry.remainingCapacity() });
     }
     const spawned = spawnImpl({
       lkBin, url: livekitUrl, apiKey: livekitApiKey, apiSecret: livekitApiSecret,
-      roomName, publisherCount, videoEnabled, durationSec, logDir, jobId: id,
+      roomName, publisherCount, subscriberCount, videoEnabled, durationSec, logDir, jobId: id,
     });
     const startedAt = new Date();
-    registry.add({ id, publisherCount, roomName, startedAt, pid: spawned.pid, logPath: spawned.logPath });
+    registry.add({ id, publisherCount, subscriberCount, roomName, startedAt, pid: spawned.pid, logPath: spawned.logPath });
     const cleanup = () => registry.remove(id);
     spawned.child.on('close', cleanup);
     spawned.child.on('error', cleanup);

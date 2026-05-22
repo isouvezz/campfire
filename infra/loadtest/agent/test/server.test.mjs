@@ -8,6 +8,8 @@ let agent;
 let baseUrl;
 // jobId → close callback (registered by mock spawnImpl)
 const closeCbs = new Map();
+// jobId → last opts passed to spawnImpl (테스트가 인자 검증할 수 있도록)
+const spawnedOpts = new Map();
 
 before(async () => {
   agent = createAgent({
@@ -20,6 +22,7 @@ before(async () => {
     lkBin: '/bin/true',         // 단위 테스트에선 lk 미사용
     logDir: '/tmp/loadtest-agent-test',
     spawnImpl: (opts) => {
+      spawnedOpts.set(opts.jobId, opts);
       const child = {
         on: (evt, cb) => { if (evt === 'close') closeCbs.set(opts.jobId, cb); },
         kill: () => {},
@@ -197,4 +200,54 @@ test('GET /jobs/:id/log file > 10MiB → 413', async () => {
   assert.equal(res.status, 413);
   const body = await res.json();
   assert.equal(body.error, 'log_too_large');
+});
+
+test('POST /jobs with subscriberCount → spawnImpl receives both + capacity counts total', async () => {
+  // 이전 테스트들이 capacity를 일부 소비했을 수 있어, 깨끗한 ID로 새로 시도
+  const startStatus = await fetch(`${baseUrl}/status`, { headers: { Authorization: `Bearer ${SECRET}` } });
+  const startBody = await startStatus.json();
+  const beforeRemaining = startBody.remainingCapacity;
+
+  const res = await fetch(`${baseUrl}/jobs`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: 'job-SUB', roomName: 'class-mesh',
+      publisherCount: 20, subscriberCount: 30,
+      videoEnabled: true, durationSec: 60,
+    }),
+  });
+  assert.equal(res.status, 200);
+
+  // spawnImpl이 두 값 모두 받았는지
+  const opts = spawnedOpts.get('job-SUB');
+  assert.equal(opts.publisherCount, 20);
+  assert.equal(opts.subscriberCount, 30);
+
+  // capacity = pub + sub = 50 차감
+  const afterStatus = await fetch(`${baseUrl}/status`, { headers: { Authorization: `Bearer ${SECRET}` } });
+  const afterBody = await afterStatus.json();
+  assert.equal(afterBody.remainingCapacity, beforeRemaining - 50);
+
+  // runningJobs에 subscriberCount 노출
+  const job = afterBody.runningJobs.find((j) => j.id === 'job-SUB');
+  assert.ok(job);
+  assert.equal(job.publisherCount, 20);
+  assert.equal(job.subscriberCount, 30);
+});
+
+test('POST /jobs subscriberCount 누락 → 0으로 처리 (하위호환)', async () => {
+  const res = await fetch(`${baseUrl}/jobs`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: 'job-LEGACY', roomName: 'class-x',
+      publisherCount: 10,
+      videoEnabled: true, durationSec: 60,
+    }),
+  });
+  assert.equal(res.status, 200);
+  const opts = spawnedOpts.get('job-LEGACY');
+  assert.equal(opts.publisherCount, 10);
+  assert.equal(opts.subscriberCount, 0);
 });
