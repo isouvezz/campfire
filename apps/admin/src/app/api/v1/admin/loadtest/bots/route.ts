@@ -32,7 +32,7 @@ export const GET = withErrorHandler(async (_req: NextRequest) => {
       }
       try {
         const status = await agentGetStatus(
-          { id: b.id, publicIp: b.publicIp, agentPort: b.agentPort },
+          { id: b.id, publicIp: b.publicIp, privateIp: b.privateIp, agentPort: b.agentPort },
           secret,
         );
         return {

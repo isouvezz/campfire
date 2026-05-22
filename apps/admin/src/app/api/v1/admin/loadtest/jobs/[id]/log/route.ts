@@ -28,7 +28,7 @@ export const GET = withErrorHandler(
     );
     const job = await prisma.loadtestJob.findUnique({
       where: { id },
-      include: { bot: { select: { id: true, publicIp: true, agentPort: true } } },
+      include: { bot: { select: { id: true, publicIp: true, privateIp: true, agentPort: true } } },
     });
     if (!job) {
       return NextResponse.json({ error: { code: 'NOT_FOUND' } }, { status: 404 });

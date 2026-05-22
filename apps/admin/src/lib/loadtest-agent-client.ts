@@ -1,4 +1,4 @@
-type Bot = { id: string; publicIp: string; agentPort: number };
+type Bot = { id: string; publicIp: string; privateIp?: string | null; agentPort: number };
 
 export class AgentError extends Error {
   constructor(public code: string, message?: string) {
@@ -7,8 +7,16 @@ export class AgentError extends Error {
   }
 }
 
+/**
+ * agent host 결정 룰:
+ *  - LOADTEST_AGENT_USE_PRIVATE_IP=true 이고 bot.privateIp 가 있으면 private IP 사용 (같은 VCN 내부 통신용).
+ *  - 그 외 public IP fallback (로컬 dev 또는 private IP 미등록 봇).
+ * 운영 web-1(같은 VCN)에 admin 배포 시 env 켜면 외부 인터넷 우회 + 8080 포트 노출 면적 축소.
+ */
 function baseUrl(bot: Bot) {
-  return `http://${bot.publicIp}:${bot.agentPort}`;
+  const usePrivate = process.env['LOADTEST_AGENT_USE_PRIVATE_IP'] === 'true';
+  const host = usePrivate && bot.privateIp ? bot.privateIp : bot.publicIp;
+  return `http://${host}:${bot.agentPort}`;
 }
 
 async function call<T = unknown>(

@@ -83,7 +83,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   try {
     const { pid } = await agentPostJob(
-      { id: bot.id, publicIp: bot.publicIp, agentPort: bot.agentPort },
+      { id: bot.id, publicIp: bot.publicIp, privateIp: bot.privateIp, agentPort: bot.agentPort },
       secret,
       { id: job.id, roomName, publisherCount: input.publisherCount, videoEnabled, durationSec },
     );
