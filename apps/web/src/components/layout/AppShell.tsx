@@ -43,9 +43,16 @@ export function AppShell() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  // URL에서 라우트 파라미터 추출
-  const routeIsDm = pathname.startsWith('/dm/');
-  const routeClassId = routeIsDm ? undefined : (params.classId === '_' ? undefined : params.classId);
+  // URL에서 라우트 파라미터 추출.
+  // DM은 두 경로로 들어옴: 글로벌 /dm/{id} (클래스 컨텍스트 없음) 와
+  // 인-클래스 /c/{classId}/dm/{id} (글로벌 경로가 redirect되는 실제 경로).
+  // routeIsDm은 둘 다 인식해야 selectedChannel이 dmChannelInfo로 해소됨.
+  // (인식 못 하면 channels.find로 떨어져 null → ChatInput disabled.)
+  // routeClassId는 글로벌 DM만 undefined — 인-클래스 DM은 클래스 컨텍스트 유지.
+  const routeIsGlobalDm = pathname.startsWith('/dm/');
+  const routeIsClassDm = /^\/c\/[^/]+\/dm\//.test(pathname);
+  const routeIsDm = routeIsGlobalDm || routeIsClassDm;
+  const routeClassId = routeIsGlobalDm ? undefined : (params.classId === '_' ? undefined : params.classId);
   const routeChannelId = (params.channelId === '_' ? undefined : params.channelId);
 
   const { data: session } = useSession();
