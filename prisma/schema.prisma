@@ -853,6 +853,7 @@ model LoadtestJob {
   targetId          String              @map("target_id")
   roomName          String              @map("room_name")
   publisherCount    Int                 @map("publisher_count")
+  subscriberCount   Int                 @default(0) @map("subscriber_count")
   videoEnabled      Boolean             @default(true) @map("video_enabled")
   durationSec       Int                 @map("duration_sec")
   status            LoadtestJobStatus   @default(PENDING)

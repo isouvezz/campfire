@@ -11,6 +11,7 @@ import { join } from 'node:path';
  * @param {string} opts.apiSecret
  * @param {string} opts.roomName
  * @param {number} opts.publisherCount
+ * @param {number} opts.subscriberCount  추가 구독 전용 클라이언트 수 (mesh 부하 시뮬레이션용)
  * @param {boolean} opts.videoEnabled
  * @param {number} opts.durationSec
  * @param {string} opts.logDir
@@ -22,6 +23,10 @@ export function spawnLkPerf(opts) {
   const logPath = join(opts.logDir, `${opts.jobId}.log`);
   const out = createWriteStream(logPath, { flags: 'a' });
 
+  const subscriberCount = Number.isInteger(opts.subscriberCount) && opts.subscriberCount >= 0
+    ? opts.subscriberCount
+    : 0;
+
   const args = [
     'perf', 'load-test',
     '--url', opts.url,
@@ -30,14 +35,14 @@ export function spawnLkPerf(opts) {
     '--room', opts.roomName,
     '--audio-publishers', String(opts.publisherCount),
     '--video-publishers', String(opts.videoEnabled ? opts.publisherCount : 0),
-    '--subscribers', '0',
+    '--subscribers', String(subscriberCount),
     '--duration', `${opts.durationSec}s`,
     '--num-per-second', '10',
     '--layout', 'grid',
     '--video-resolution', 'medium',
   ];
 
-  out.write(`\n=== ${new Date().toISOString()} job=${opts.jobId} room=${opts.roomName} N=${opts.publisherCount} video=${opts.videoEnabled} duration=${opts.durationSec}s ===\n`);
+  out.write(`\n=== ${new Date().toISOString()} job=${opts.jobId} room=${opts.roomName} pub=${opts.publisherCount} sub=${subscriberCount} video=${opts.videoEnabled} duration=${opts.durationSec}s ===\n`);
 
   const child = spawn(opts.lkBin, args, {
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -48,6 +48,7 @@ export interface AgentStatus {
     id: string;
     roomName: string;
     publisherCount: number;
+    subscriberCount?: number;
     startedAt: string;
     elapsedSec: number;
   }>;
@@ -64,6 +65,8 @@ export interface AgentJobInput {
   id: string;
   roomName: string;
   publisherCount: number;
+  /** 추가 구독 전용 클라이언트 수. 없으면 0. mesh 부하 시뮬레이션용. */
+  subscriberCount?: number;
   videoEnabled: boolean;
   durationSec: number;
 }

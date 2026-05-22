@@ -66,6 +66,10 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   const roomName = roomNameOf(input.kind, input.targetId);
   const durationSec = input.durationMin * 60;
+  // 실제 강의실 mesh 부하 시뮬레이션 — 입력 N명이 모두 publisher이면서 동시에 (N-1)명을 구독.
+  // lk perf 의 publishers는 서로 auto-subscribe 안 하므로 명시적으로 subscriberCount=N-1 추가.
+  // 봇 capacity 사용량 = publisher + subscriber.
+  const subscriberCount = Math.max(0, input.publisherCount - 1);
 
   const job = await prisma.loadtestJob.create({
     data: {
@@ -74,6 +78,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       targetId: input.targetId,
       roomName,
       publisherCount: input.publisherCount,
+      subscriberCount,
       videoEnabled,
       durationSec,
       status: 'PENDING',
@@ -85,7 +90,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     const { pid } = await agentPostJob(
       { id: bot.id, publicIp: bot.publicIp, privateIp: bot.privateIp, agentPort: bot.agentPort },
       secret,
-      { id: job.id, roomName, publisherCount: input.publisherCount, videoEnabled, durationSec },
+      { id: job.id, roomName, publisherCount: input.publisherCount, subscriberCount, videoEnabled, durationSec },
     );
     const updated = await prisma.loadtestJob.update({
       where: { id: job.id },
@@ -95,7 +100,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       userId: session.user.id,
       action: 'loadtest.job.start',
       target: job.id,
-      details: { botId: bot.id, roomName, publisherCount: input.publisherCount },
+      details: { botId: bot.id, roomName, publisherCount: input.publisherCount, subscriberCount },
     }).catch(() => {});
     return NextResponse.json({ job: updated }, { status: 201 });
   } catch (err) {
