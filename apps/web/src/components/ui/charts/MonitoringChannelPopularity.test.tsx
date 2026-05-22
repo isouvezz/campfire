@@ -88,6 +88,7 @@ function makeMember(
     loungeDurationSec: partial.loungeDurationSec ?? 0,
     voiceDurationSec: partial.voiceDurationSec ?? 0,
     videoLectureDurationSec: partial.videoLectureDurationSec ?? 0,
+    chatChannelDurationSec: partial.chatChannelDurationSec ?? 0,
   };
 }
 
@@ -122,43 +123,41 @@ describe('buildTypeRows', () => {
   });
 
   it('sums per-type seconds across members and converts to minutes (DM excluded)', () => {
-    // member A: total 10min, voice 2min, lounge 1min, video 0 → chat 7min
-    // member B: total 6min, voice 0, lounge 0, video 1min → chat 5min
     const members = [
       makeMember({
         userId: 'a',
-        activityMs: 10 * MIN_SEC * 1000,
+        chatChannelDurationSec: 7 * MIN_SEC,
         voiceDurationSec: 2 * MIN_SEC,
         loungeDurationSec: 1 * MIN_SEC,
         videoMs: 0,
       }),
       makeMember({
         userId: 'b',
-        activityMs: 6 * MIN_SEC * 1000,
+        chatChannelDurationSec: 5 * MIN_SEC,
         voiceDurationSec: 0,
         loungeDurationSec: 0,
         videoMs: 1 * MIN_SEC * 1000,
       }),
     ];
     const rows = buildTypeRows(members);
-    // CHAT total = 7 + 5 = 12min
     expect(rows.find((r) => r.type === 'CHAT_CHANNEL')?.durationMin).toBe(12);
     expect(rows.find((r) => r.type === 'VOICE_CHANNEL')?.durationMin).toBe(2);
     expect(rows.find((r) => r.type === 'LOUNGE')?.durationMin).toBe(1);
     expect(rows.find((r) => r.type === 'VIDEO_LECTURE')?.durationMin).toBe(1);
   });
 
-  it('clamps CHAT_CHANNEL to 0 when activityMs < sum of others', () => {
+  it('uses chatChannelDurationSec directly, not derived from activityMs', () => {
+    // activityMs가 0이어도 chatChannelDurationSec가 있으면 CHAT 막대는 그 값이어야 함
+    // (역산이면 0으로 clamp됐겠지만 직접 집계라 5분)
     const members = [
       makeMember({
         userId: 'x',
-        activityMs: 1 * MIN_SEC * 1000,
-        voiceDurationSec: 10 * MIN_SEC,
+        activityMs: 0,
+        chatChannelDurationSec: 5 * MIN_SEC,
       }),
     ];
     const rows = buildTypeRows(members);
-    expect(rows.find((r) => r.type === 'CHAT_CHANNEL')?.durationMin).toBe(0);
-    expect(rows.find((r) => r.type === 'VOICE_CHANNEL')?.durationMin).toBe(10);
+    expect(rows.find((r) => r.type === 'CHAT_CHANNEL')?.durationMin).toBe(5);
   });
 });
 

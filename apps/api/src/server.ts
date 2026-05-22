@@ -233,12 +233,21 @@ async function start(): Promise<void> {
   const stopDwellCleanup = guardedInterval('dwell-cleanup', 5 * 60_000, async () => {
     await cleanupDwellOrphans();
   });
+  // ActivitySession·ChannelDwellSession도 주기 cleanup (이전엔 startup 1회뿐 → orphan 누적).
+  const stopActivityCleanup = guardedInterval('activity-cleanup', 5 * 60_000, async () => {
+    await cleanupActivityOrphans();
+  });
+  const stopChannelDwellCleanup = guardedInterval('channel-dwell-cleanup', 5 * 60_000, async () => {
+    await cleanupChannelDwellOrphans();
+  });
 
   const shutdown = (signal: string): void => {
     // eslint-disable-next-line no-console
     console.log(`[api] received ${signal}, shutting down`);
     stopHeartbeatSweep();
     stopDwellCleanup();
+    stopActivityCleanup();
+    stopChannelDwellCleanup();
     httpServer.close(() => process.exit(0));
     // close가 hang하면 5s 후 강제 종료
     setTimeout(() => process.exit(0), 5_000).unref();

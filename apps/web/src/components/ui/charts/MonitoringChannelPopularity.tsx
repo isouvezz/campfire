@@ -60,25 +60,19 @@ export function formatPopularityDuration(durationMin: number): string {
 
 /** Sum durations per DwellType across all members. Returns rows in TYPE_ORDER. */
 export function buildTypeRows(members: ActivityReportMemberDto[]): TypeRow[] {
-  // Use explicit per-type accumulators from the DTO. CHAT_CHANNEL has no dedicated
-  // field on ActivityReportMemberDto, so it is derived as the remainder of
-  // activityMs after subtracting voice/lounge/video time. Negative results
-  // (rounding skew, partial overlap) are clamped to 0.
+  // 각 type을 dwell 직접 집계값으로 합산. CHAT_CHANNEL도 chatChannelDurationSec를
+  // 직접 사용한다 (이전엔 activityMs - voice - lounge - video 역산이라 출처가 다른 값을
+  // 빼서 음수→0 clamp되거나 과대/과소됐다).
   let chatSec = 0;
   let voiceSec = 0;
   let loungeSec = 0;
   let videoSec = 0;
 
   for (const m of members) {
-    const mVoice = m.voiceDurationSec ?? 0;
-    const mLounge = m.loungeDurationSec ?? 0;
-    const mVideo = (m.videoMs ?? 0) / 1000;
-    const mTotal = (m.activityMs ?? 0) / 1000;
-    const mChat = Math.max(0, mTotal - mVoice - mLounge - mVideo);
-    chatSec += mChat;
-    voiceSec += mVoice;
-    loungeSec += mLounge;
-    videoSec += mVideo;
+    chatSec += m.chatChannelDurationSec ?? 0;
+    voiceSec += m.voiceDurationSec ?? 0;
+    loungeSec += m.loungeDurationSec ?? 0;
+    videoSec += (m.videoMs ?? 0) / 1000;
   }
 
   const secByType: Record<Exclude<DwellType, 'DM'>, number> = {

@@ -300,6 +300,8 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       voiceDurationSec: dwell?.voiceSec ?? 0,
       // VIDEO_LECTURE dwell 응답에 누락되어 강의 활동시간 통계 불가 → 추가.
       videoLectureDurationSec: dwell?.videoLectureSec ?? 0,
+      // CHAT_CHANNEL은 dwell 직접 집계값을 싣는다 (프론트 역산 제거용).
+      chatChannelDurationSec: dwell?.chatChannelSec ?? 0,
     };
   });
 

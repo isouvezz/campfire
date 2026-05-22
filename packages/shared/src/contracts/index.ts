@@ -242,6 +242,8 @@ export interface ActivityReportMemberDto {
   voiceDurationSec: number;
   /** Phase 4a: 기간 내 VIDEO_LECTURE dwell 누적 시간 (초). */
   videoLectureDurationSec: number;
+  /** 기간 내 CHAT_CHANNEL dwell 누적 시간 (초). dwell 직접 집계 — activityMs 역산 아님. */
+  chatChannelDurationSec: number;
 }
 
 /** 인기 채널 (채널별 전수 dwell 집계, 멤버 무관 전체 합). */

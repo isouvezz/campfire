@@ -94,6 +94,7 @@ describe('toCsv', () => {
           loungeDurationSec: 0,
           voiceDurationSec: 0,
           videoLectureDurationSec: 0,
+          chatChannelDurationSec: 0,
         },
       ],
       channelPopularity: [],
