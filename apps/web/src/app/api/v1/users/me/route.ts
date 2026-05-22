@@ -2,29 +2,19 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { env } from '@/lib/env';
 
 /**
- * 아바타 URL 허용 origin 화이트리스트.
- * 임의 origin 허용 시 (a) cross-site tracking 픽셀, (b) javascript:/data: 스킴 XSS,
- * (c) SSRF 트리거 위험. 로컬 업로드 경로 또는 설정된 OCI 버킷만 허용.
+ * 아바타 URL 검증 — 호스트 화이트리스트 없이 위험 스킴만 차단.
+ * 핵심 위험은 `javascript:`/`data:`/`file:` 스킴 (저장 후 <img src>/링크로 렌더 시 XSS).
+ * http/https 외부 이미지 + 로컬 상대경로는 허용. (avatarUrl 은 서버에서 fetch 하지
+ * 않고 클라이언트 <img> 로만 렌더하므로 SSRF 위험은 없음.)
  */
 function isAllowedAvatarUrl(value: string): boolean {
   if (value === '') return true;
-  if (value.startsWith('/uploads/')) return true;
+  if (value.startsWith('/')) return true; // 로컬 상대경로
   try {
     const url = new URL(value);
-    if (url.protocol !== 'https:') return false;
-    const ns = env.oci.namespace;
-    const region = env.oci.region;
-    if (!ns) return false;
-    // OCI S3-compat 호스트 패턴: <ns>.compat.objectstorage.<region>.oraclecloud.com
-    // OCI native 호스트 패턴: objectstorage.<region>.oraclecloud.com
-    const allowedHosts = [
-      `${ns}.compat.objectstorage.${region}.oraclecloud.com`,
-      `objectstorage.${region}.oraclecloud.com`,
-    ];
-    return allowedHosts.includes(url.hostname);
+    return url.protocol === 'https:' || url.protocol === 'http:';
   } catch {
     return false;
   }
