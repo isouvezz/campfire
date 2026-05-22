@@ -17,6 +17,7 @@ import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js'
 import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.js';
 import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
 import { initCameraCaptureTrigger } from './scheduler/camera-capture-trigger.js';
+import { initCameraStateMonitor } from './scheduler/camera-state-monitor.js';
 import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
 import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-cleanup.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
@@ -180,6 +181,13 @@ async function start(): Promise<void> {
     await initCameraCaptureTrigger(io);
   } catch (err) {
     console.error('[camera-capture] init failed:', err);
+  }
+
+  // 카메라 상태 모니터 — 1분 폴링, enabled 클래스 미점등 알림 + 넛지
+  try {
+    await initCameraStateMonitor(io);
+  } catch (err) {
+    console.error('[camera-state-monitor] init failed:', err);
   }
 
   // 카메라 캡쳐 6개월 보관 정리 — 매일 03:30 KST (lounge-cleanup 03:00 직후)

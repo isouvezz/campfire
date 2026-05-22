@@ -31,6 +31,8 @@ import { PermissionErrorOverlay } from '@/features/camera/components/PermissionE
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
+import { CameraNudgeOverlay } from './CameraNudgeOverlay';
+import { CameraStatusModal } from './CameraStatusModal';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import { useParticipantEvents } from '../hooks/useParticipantEvents';
 import {
@@ -73,6 +75,8 @@ interface VideoRoomProps {
   lectureMode?: 'publisher' | 'viewer';
   /** viewer가 publisher 모드로 전환 요청 — 기존 publisher device 강제 disconnect됨. */
   onSwitchToPublisher?: () => void;
+  /** 카메라 미점등 넛지 수신용 소켓 (full/pip 무관). */
+  socket?: import('socket.io-client').Socket | null;
 }
 
 
@@ -410,6 +414,7 @@ function FullRoomBody({
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
   const [birdsEye, setBirdsEye] = useState(false);
   const [attendanceOpen, setAttendanceOpen] = useState(false);
+  const [cameraStatusOpen, setCameraStatusOpen] = useState(false);
 
   // 사용자가 큰 화면으로 핀한 트랙 (본인 화면 한정 — broadcast 아님)
   const [pinned, setPinned] = useState<PinnedTrack>(null);
@@ -523,6 +528,7 @@ function FullRoomBody({
         participantsOpen={participantsOpen}
         onToggleParticipants={() => setParticipantsOpen((v) => !v)}
         onOpenAttendance={showRecording && classId ? () => setAttendanceOpen(true) : undefined}
+        onOpenCameraStatus={showRecording && classId ? () => setCameraStatusOpen(true) : undefined}
         layout={layout}
         onToggleLayout={toggleLayout}
         birdsEye={birdsEye}
@@ -533,6 +539,9 @@ function FullRoomBody({
       )}
       {attendanceOpen && classId && (
         <LectureAttendanceModal classId={classId} onClose={() => setAttendanceOpen(false)} />
+      )}
+      {cameraStatusOpen && classId && (
+        <CameraStatusModal classId={classId} onClose={() => setCameraStatusOpen(false)} />
       )}
     </>
   );
@@ -626,6 +635,7 @@ function MoreActionsMenu({
   onToggleParticipants,
   onOpenSettings,
   onOpenAttendance,
+  onOpenCameraStatus,
   onMuteAll,
   muteAllLoading,
   onRemoveAll,
@@ -640,6 +650,7 @@ function MoreActionsMenu({
   onToggleParticipants?: () => void;
   onOpenSettings: () => void;
   onOpenAttendance?: () => void;
+  onOpenCameraStatus?: () => void;
   onMuteAll: () => void;
   muteAllLoading: boolean;
   onRemoveAll?: () => void;
@@ -694,6 +705,9 @@ function MoreActionsMenu({
             )}
             {isModerator && onOpenAttendance && (
               <MenuItem icon={<History size={14} />} label="출입 기록" onClick={handle(onOpenAttendance)} />
+            )}
+            {isModerator && onOpenCameraStatus && (
+              <MenuItem icon={<VideoIcon size={14} />} label="카메라 현황" onClick={handle(onOpenCameraStatus)} />
             )}
             <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
             {isModerator && (
@@ -758,6 +772,7 @@ function VideoControlBar({
   participantsOpen,
   onToggleParticipants,
   onOpenAttendance,
+  onOpenCameraStatus,
   layout,
   onToggleLayout,
   birdsEye,
@@ -770,6 +785,7 @@ function VideoControlBar({
   participantsOpen?: boolean;
   onToggleParticipants?: () => void;
   onOpenAttendance?: () => void;
+  onOpenCameraStatus?: () => void;
   layout?: VideoLayout;
   onToggleLayout?: () => void;
   birdsEye?: boolean;
@@ -972,6 +988,7 @@ function VideoControlBar({
           onToggleParticipants={onToggleParticipants}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenAttendance={onOpenAttendance}
+          onOpenCameraStatus={onOpenCameraStatus}
           onMuteAll={muteAll}
           muteAllLoading={muteAllLoading}
           onRemoveAll={removeAll}
@@ -1292,7 +1309,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   return (
     <div
       ref={containerRef}
-      className={`fixed z-[90] w-48 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
+      className={`fixed z-[90] w-48 select-none overflow-hidden rounded-lg border border-[#ff60004d] bg-[#232428] shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
       style={width ? { ...positioned, width } : positioned}
@@ -1420,7 +1437,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, socket }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1457,6 +1474,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       <RoomAudioRenderer />
       {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
       <RoomCameraSync />
+      {/* 카메라 미점등 넛지 — full/pip 무관 노출 */}
+      {classId && <CameraNudgeOverlay socket={socket ?? null} classId={classId} />}
       {mode === 'full' && (
         <FullRoomBody
           onDisconnect={onDisconnect}
