@@ -461,14 +461,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       onDrop={handleDrop}
       className="relative border-t border-[#202225] px-4 py-2.5"
     >
-      {/* 드래그 오버레이 */}
+      {/* 드래그 오버레이 — 입력바 높이가 짧아 세로 스택은 넘침. 가로 1줄 + 컴팩트 크기로 고정. */}
       {isDragging && (
         <div className="absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-orange-500/50 bg-orange-500/5 backdrop-blur-sm">
-          <div className="text-center">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mx-auto text-orange-400">
+          <div className="flex items-center gap-1.5 text-orange-400">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
             </svg>
-            <p className="mt-2 text-sm font-medium text-orange-400">파일을 놓아서 업로드</p>
+            <span className="text-xs font-medium">파일을 놓아서 업로드</span>
           </div>
         </div>
       )}
