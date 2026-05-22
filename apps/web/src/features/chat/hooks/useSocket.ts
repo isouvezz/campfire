@@ -44,6 +44,10 @@ export function useSocket(): UseSocketResult {
 
         const s = io(API_URL, {
           auth: { token: json.token },
+          // websocket 우선 — polling 위주 연결이 잦은 transport close·재연결로 메시지를
+          // 놓치는 문제. nginx가 /socket.io websocket proxy를 지원하므로 websocket 직결.
+          // 실패 시 polling fallback (배열 순서).
+          transports: ['websocket', 'polling'],
           reconnection: true,
           reconnectionAttempts: 10,
           reconnectionDelay: 1000,
