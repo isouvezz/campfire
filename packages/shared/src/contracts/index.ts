@@ -240,8 +240,16 @@ export interface ActivityReportMemberDto {
   loungeDurationSec: number;
   /** Phase 4a: 기간 내 VOICE_CHANNEL dwell 누적 시간 (초). */
   voiceDurationSec: number;
-  /** Phase 4a: 기간 내 DM dwell 누적 시간 (초). classId IS NULL + userId 기준. */
-  dmDurationSec: number;
+  /** Phase 4a: 기간 내 VIDEO_LECTURE dwell 누적 시간 (초). */
+  videoLectureDurationSec: number;
+}
+
+/** 인기 채널 (채널별 전수 dwell 집계, 멤버 무관 전체 합). */
+export interface ActivityReportChannelPopularity {
+  channelId: string;
+  channelName: string;
+  /** 기간 내 채널 dwell 누적 (ms). CHAT_CHANNEL + VOICE_CHANNEL, open 세션은 NOW까지 보간. */
+  dwellMs: number;
 }
 
 export interface ActivityReportResponseDto {
@@ -252,6 +260,8 @@ export interface ActivityReportResponseDto {
       totalDays: number;    // end - start
     };
     members: ActivityReportMemberDto[];
+    /** 채널별 전수 인기도 (dwellMs 내림차순, 최대 50). 멤버 topChannels(top3)와 별개. */
+    channelPopularity: ActivityReportChannelPopularity[];
   };
 }
 

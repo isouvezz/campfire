@@ -1,6 +1,6 @@
 'use client';
 
-import type { ActivityReportMemberDto, DwellType } from '@campfire/shared';
+import type { ActivityReportMemberDto, ActivityReportChannelPopularity, DwellType } from '@campfire/shared';
 import {
   BarChart,
   Bar,
@@ -17,7 +17,9 @@ import { EmptyChart } from './EmptyChart';
 
 export interface MonitoringChannelPopularityProps {
   members: ActivityReportMemberDto[];
-  /** topChannels 누적 후 상위 N (default 8). */
+  /** 채널별 전수 인기도 (API channelPopularity). 멤버 topChannels(top3)와 별개. */
+  channelPopularity: ActivityReportChannelPopularity[];
+  /** 인기 채널 표시 상위 N (default 8). */
   topChannelLimit?: number;
   className?: string;
 }
@@ -35,12 +37,12 @@ export interface ChannelRow {
   durationMin: number;
 }
 
-const TYPE_ORDER: { type: DwellType; label: string }[] = [
+// DM은 클래스 무관 전역 dwell이라 클래스 활동 리포트에서 제외 (API 쿼리 단계에서도 제외됨).
+const TYPE_ORDER: { type: Exclude<DwellType, 'DM'>; label: string }[] = [
   { type: 'CHAT_CHANNEL', label: '채팅 채널' },
   { type: 'VOICE_CHANNEL', label: '음성 채널' },
   { type: 'LOUNGE', label: '라운지' },
   { type: 'VIDEO_LECTURE', label: '화상 강의' },
-  { type: 'DM', label: 'DM' },
 ];
 
 const SEC_PER_MIN = 60;
@@ -60,34 +62,30 @@ export function formatPopularityDuration(durationMin: number): string {
 export function buildTypeRows(members: ActivityReportMemberDto[]): TypeRow[] {
   // Use explicit per-type accumulators from the DTO. CHAT_CHANNEL has no dedicated
   // field on ActivityReportMemberDto, so it is derived as the remainder of
-  // activityMs after subtracting voice/lounge/dm/video time. Negative results
+  // activityMs after subtracting voice/lounge/video time. Negative results
   // (rounding skew, partial overlap) are clamped to 0.
   let chatSec = 0;
   let voiceSec = 0;
   let loungeSec = 0;
   let videoSec = 0;
-  let dmSec = 0;
 
   for (const m of members) {
     const mVoice = m.voiceDurationSec ?? 0;
     const mLounge = m.loungeDurationSec ?? 0;
-    const mDm = m.dmDurationSec ?? 0;
     const mVideo = (m.videoMs ?? 0) / 1000;
     const mTotal = (m.activityMs ?? 0) / 1000;
-    const mChat = Math.max(0, mTotal - mVoice - mLounge - mDm - mVideo);
+    const mChat = Math.max(0, mTotal - mVoice - mLounge - mVideo);
     chatSec += mChat;
     voiceSec += mVoice;
     loungeSec += mLounge;
-    dmSec += mDm;
     videoSec += mVideo;
   }
 
-  const secByType: Record<DwellType, number> = {
+  const secByType: Record<Exclude<DwellType, 'DM'>, number> = {
     CHAT_CHANNEL: chatSec,
     VOICE_CHANNEL: voiceSec,
     LOUNGE: loungeSec,
     VIDEO_LECTURE: videoSec,
-    DM: dmSec,
   };
 
   return TYPE_ORDER.map(({ type, label }) => ({
@@ -98,32 +96,20 @@ export function buildTypeRows(members: ActivityReportMemberDto[]): TypeRow[] {
   }));
 }
 
-/** Aggregate topChannels across members → sorted desc → take top N. */
+/** 채널별 전수 인기도 → 분 단위 변환 → 상위 N. (멤버 topChannels 부분합이 아닌 전수 집계) */
 export function buildChannelRows(
-  members: ActivityReportMemberDto[],
+  channelPopularity: ActivityReportChannelPopularity[],
   limit: number,
 ): ChannelRow[] {
-  const lookup = new Map<string, { channelName: string; dwellMs: number }>();
-  for (const m of members) {
-    for (const ch of m.topChannels ?? []) {
-      const existing = lookup.get(ch.channelId);
-      if (existing) {
-        existing.dwellMs += ch.dwellMs ?? 0;
-      } else {
-        lookup.set(ch.channelId, {
-          channelName: ch.channelName,
-          dwellMs: ch.dwellMs ?? 0,
-        });
-      }
-    }
-  }
-  const rows: ChannelRow[] = Array.from(lookup.entries()).map(([channelId, v]) => ({
-    channelId,
-    channelName: v.channelName,
-    durationMin: Math.round(v.dwellMs / MS_PER_MIN),
-  }));
-  rows.sort((a, b) => b.durationMin - a.durationMin);
-  return rows.slice(0, limit);
+  return channelPopularity
+    .map((ch) => ({
+      channelId: ch.channelId,
+      channelName: ch.channelName,
+      durationMin: Math.round((ch.dwellMs ?? 0) / MS_PER_MIN),
+    }))
+    .filter((r) => r.durationMin > 0)
+    .sort((a, b) => b.durationMin - a.durationMin)
+    .slice(0, limit);
 }
 
 function tooltipStyle() {
@@ -137,11 +123,12 @@ function tooltipStyle() {
 
 export function MonitoringChannelPopularity({
   members,
+  channelPopularity,
   topChannelLimit = 8,
   className,
 }: MonitoringChannelPopularityProps) {
   const typeRows = buildTypeRows(members);
-  const channelRows = buildChannelRows(members, topChannelLimit);
+  const channelRows = buildChannelRows(channelPopularity, topChannelLimit);
 
   const allTypeZero = typeRows.every((r) => r.durationMin === 0);
   const noChannels = channelRows.length === 0;

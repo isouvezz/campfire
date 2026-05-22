@@ -86,6 +86,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
     videoRows,
     dwellRows,
     dwellTopChannelRows,
+    channelPopularityRows,
     attendanceRows,
     classChannels,
   ] = await Promise.all([
@@ -138,8 +139,9 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       GROUP BY user_id
     `),
 
-    // Phase 4a Task 15 — DwellSession 기반 type별 시간.
-    // DM은 classId IS NULL로 저장되므로 OR clause 필요. open 세션은 NOW까지 보간.
+    // DwellSession 기반 type별 시간. open 세션은 NOW까지 보간.
+    // DM은 classId IS NULL(클래스 무관 전역)로 저장되므로 클래스 활동 리포트에서 제외 —
+    // 포함 시 다른 클래스/전역 DM이 합산되어 누적이 부풀려지는 스코프 불일치 발생.
     prisma.$queryRaw<Array<{ user_id: string; type: DwellType; duration_sec: bigint }>>(Prisma.sql`
       SELECT
         user_id,
@@ -149,10 +151,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       WHERE user_id = ANY(${userIds}::text[])
         AND started_at >= ${startUtc}
         AND started_at < ${endUtc}
-        AND (
-          class_id = ${classId}
-          OR (class_id IS NULL AND type = 'DM')
-        )
+        AND class_id = ${classId}
       GROUP BY user_id, type
     `),
 
@@ -182,6 +181,24 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       WHERE rn <= 3
     `),
 
+    // 인기 채널: 채널별 전수 집계 (멤버 무관 전체 합). 멤버별 top3 부분합과 달리
+    // 모든 멤버·모든 채널을 포함하므로 "활동 종류" 차트의 CHAT/VOICE 합과 정합한다.
+    prisma.$queryRaw<Array<{ channel_id: string; dwell_ms: bigint }>>(Prisma.sql`
+      SELECT
+        target_id AS channel_id,
+        SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)) * 1000)::bigint AS dwell_ms
+      FROM dwell_sessions
+      WHERE class_id = ${classId}
+        AND user_id = ANY(${userIds}::text[])
+        AND started_at >= ${startUtc}
+        AND started_at < ${endUtc}
+        AND type IN ('CHAT_CHANNEL', 'VOICE_CHANNEL')
+        AND target_id IS NOT NULL
+      GROUP BY target_id
+      ORDER BY dwell_ms DESC
+      LIMIT 50
+    `),
+
     // 출석 = 해당 클래스에 ActivitySession이 있는 날 (KST 기준 DISTINCT date).
     // attendance 테이블은 미사용 상태 (frontend 호출 없음) — ActivitySession 기반으로 derive.
     prisma.$queryRaw<Array<{ user_id: string; attended_days: bigint }>>(Prisma.sql`
@@ -200,11 +217,14 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
     }),
   ]);
 
-  // Batch additional channel-name fetch — topChannels target_id 중 class 채널에 없는 것 (cross-class
-  // 안전망) 보강. 일반적으로 class 채널 query로 충분하지만 음성 채널 ID가 분리된 경우 대비.
-  const topChannelIds = new Set(dwellTopChannelRows.map((r) => r.channel_id));
+  // Batch additional channel-name fetch — topChannels/channelPopularity target_id 중 class 채널에
+  // 없는 것 (cross-class 안전망) 보강. 음성 채널 ID가 분리된 경우 대비.
+  const referencedChannelIds = new Set([
+    ...dwellTopChannelRows.map((r) => r.channel_id),
+    ...channelPopularityRows.map((r) => r.channel_id),
+  ]);
   const knownChannelIds = new Set(classChannels.map((c) => c.id));
-  const missingChannelIds = [...topChannelIds].filter((id) => !knownChannelIds.has(id));
+  const missingChannelIds = [...referencedChannelIds].filter((id) => !knownChannelIds.has(id));
   const extraChannels = missingChannelIds.length > 0
     ? await prisma.channel.findMany({
         where: { id: { in: missingChannelIds } },
@@ -221,12 +241,11 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   const videoMap = new Map(videoRows.map((r) => [r.user_id, Number(r.video_ms)]));
   const attendanceMap = new Map(attendanceRows.map((r) => [r.user_id, Number(r.attended_days)]));
 
-  // Phase 4a Task 15 — per-type duration map.
+  // Phase 4a Task 15 — per-type duration map. DM은 클래스 무관 전역이라 리포트에서 제외(쿼리 단계).
   type PerTypeDurations = {
     chatChannelSec: number;
     voiceSec: number;
     loungeSec: number;
-    dmSec: number;
     videoLectureSec: number;
   };
   const dwellByUser = new Map<string, PerTypeDurations>();
@@ -235,17 +254,22 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       chatChannelSec: 0,
       voiceSec: 0,
       loungeSec: 0,
-      dmSec: 0,
       videoLectureSec: 0,
     };
     const sec = Number(r.duration_sec);
     if (r.type === 'CHAT_CHANNEL') acc.chatChannelSec += sec;
     else if (r.type === 'VOICE_CHANNEL') acc.voiceSec += sec;
     else if (r.type === 'LOUNGE') acc.loungeSec += sec;
-    else if (r.type === 'DM') acc.dmSec += sec;
     else if (r.type === 'VIDEO_LECTURE') acc.videoLectureSec += sec;
     dwellByUser.set(r.user_id, acc);
   }
+
+  // 인기 채널 전수 집계 → 채널명 매핑.
+  const channelPopularity = channelPopularityRows.map((r) => ({
+    channelId: r.channel_id,
+    channelName: channelNameMap.get(r.channel_id) ?? '(삭제됨)',
+    dwellMs: Number(r.dwell_ms),
+  }));
 
   const topChannelMap = new Map<string, { channelId: string; channelName: string; dwellMs: number }[]>();
   for (const r of dwellTopChannelRows) {
@@ -271,10 +295,9 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       videoMs: videoMap.get(uid) ?? 0,
       topChannels: topChannelMap.get(uid) ?? [],
       attendedDays: attendanceMap.get(uid) ?? 0,
-      // Phase 4a Task 15 — additive per-type durations (seconds).
+      // Phase 4a Task 15 — additive per-type durations (seconds). DM은 클래스 무관 전역이라 제외.
       loungeDurationSec: dwell?.loungeSec ?? 0,
       voiceDurationSec: dwell?.voiceSec ?? 0,
-      dmDurationSec: dwell?.dmSec ?? 0,
       // VIDEO_LECTURE dwell 응답에 누락되어 강의 활동시간 통계 불가 → 추가.
       videoLectureDurationSec: dwell?.videoLectureSec ?? 0,
     };
@@ -291,6 +314,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
     data: {
       range: { start: formatUtcToKstDateString(startUtc), end: formatUtcToKstDateString(endUtc), totalDays },
       members,
+      channelPopularity,
     },
   });
 });

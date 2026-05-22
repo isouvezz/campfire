@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, cleanup } from '@testing-library/react';
-import type { ActivityReportMemberDto } from '@campfire/shared';
+import type { ActivityReportMemberDto, ActivityReportChannelPopularity } from '@campfire/shared';
 import {
   MonitoringChannelPopularity,
   buildTypeRows,
@@ -70,7 +70,6 @@ function withSize(node: React.ReactNode) {
   return <div style={{ width: 600, height: 400 }}>{node}</div>;
 }
 
-const SEC = 1;
 const MIN_SEC = 60;
 
 function makeMember(
@@ -88,8 +87,16 @@ function makeMember(
     attendedDays: partial.attendedDays ?? 0,
     loungeDurationSec: partial.loungeDurationSec ?? 0,
     voiceDurationSec: partial.voiceDurationSec ?? 0,
-    dmDurationSec: partial.dmDurationSec ?? 0,
+    videoLectureDurationSec: partial.videoLectureDurationSec ?? 0,
   };
+}
+
+function makeChannel(
+  channelId: string,
+  durationMin: number,
+  channelName = channelId,
+): ActivityReportChannelPopularity {
+  return { channelId, channelName, dwellMs: durationMin * MIN_SEC * 1000 };
 }
 
 describe('formatPopularityDuration', () => {
@@ -100,32 +107,29 @@ describe('formatPopularityDuration', () => {
 });
 
 describe('buildTypeRows', () => {
-  it('returns 5 rows in CHAT/VOICE/LOUNGE/VIDEO/DM order with CHART_COLORS', () => {
+  it('returns 4 rows in CHAT/VOICE/LOUNGE/VIDEO order with CHART_COLORS (no DM)', () => {
     const rows = buildTypeRows([]);
     expect(rows.map((r) => r.type)).toEqual([
       'CHAT_CHANNEL',
       'VOICE_CHANNEL',
       'LOUNGE',
       'VIDEO_LECTURE',
-      'DM',
     ]);
     expect(rows[0]?.fill).toBe(CHART_COLORS.CHAT_CHANNEL);
     expect(rows[1]?.fill).toBe(CHART_COLORS.VOICE_CHANNEL);
     expect(rows[2]?.fill).toBe(CHART_COLORS.LOUNGE);
     expect(rows[3]?.fill).toBe(CHART_COLORS.VIDEO_LECTURE);
-    expect(rows[4]?.fill).toBe(CHART_COLORS.DM);
   });
 
-  it('sums per-type seconds across multiple members and converts to minutes', () => {
-    // member A: total 10min, voice 2min, lounge 1min, dm 0, video 0 → chat 7min
-    // member B: total 6min, voice 0, lounge 0, dm 3min, video 1min → chat 2min
+  it('sums per-type seconds across members and converts to minutes (DM excluded)', () => {
+    // member A: total 10min, voice 2min, lounge 1min, video 0 → chat 7min
+    // member B: total 6min, voice 0, lounge 0, video 1min → chat 5min
     const members = [
       makeMember({
         userId: 'a',
         activityMs: 10 * MIN_SEC * 1000,
         voiceDurationSec: 2 * MIN_SEC,
         loungeDurationSec: 1 * MIN_SEC,
-        dmDurationSec: 0,
         videoMs: 0,
       }),
       makeMember({
@@ -133,21 +137,15 @@ describe('buildTypeRows', () => {
         activityMs: 6 * MIN_SEC * 1000,
         voiceDurationSec: 0,
         loungeDurationSec: 0,
-        dmDurationSec: 3 * MIN_SEC,
         videoMs: 1 * MIN_SEC * 1000,
       }),
     ];
     const rows = buildTypeRows(members);
-    // CHAT total = 7 + 2 = 9min
-    expect(rows.find((r) => r.type === 'CHAT_CHANNEL')?.durationMin).toBe(9);
-    // VOICE = 2 + 0 = 2
+    // CHAT total = 7 + 5 = 12min
+    expect(rows.find((r) => r.type === 'CHAT_CHANNEL')?.durationMin).toBe(12);
     expect(rows.find((r) => r.type === 'VOICE_CHANNEL')?.durationMin).toBe(2);
-    // LOUNGE = 1 + 0 = 1
     expect(rows.find((r) => r.type === 'LOUNGE')?.durationMin).toBe(1);
-    // VIDEO_LECTURE = 0 + 1 = 1
     expect(rows.find((r) => r.type === 'VIDEO_LECTURE')?.durationMin).toBe(1);
-    // DM = 0 + 3 = 3
-    expect(rows.find((r) => r.type === 'DM')?.durationMin).toBe(3);
   });
 
   it('clamps CHAT_CHANNEL to 0 when activityMs < sum of others', () => {
@@ -165,25 +163,13 @@ describe('buildTypeRows', () => {
 });
 
 describe('buildChannelRows', () => {
-  it('aggregates topChannels across members and sorts desc, takes top N', () => {
-    const members = [
-      makeMember({
-        userId: 'a',
-        topChannels: [
-          { channelId: 'c1', channelName: 'general', dwellMs: 5 * MIN_SEC * 1000 },
-          { channelId: 'c2', channelName: 'random', dwellMs: 2 * MIN_SEC * 1000 },
-        ],
-      }),
-      makeMember({
-        userId: 'b',
-        topChannels: [
-          { channelId: 'c1', channelName: 'general', dwellMs: 3 * MIN_SEC * 1000 },
-          { channelId: 'c3', channelName: 'qna', dwellMs: 4 * MIN_SEC * 1000 },
-        ],
-      }),
+  it('converts channelPopularity to minutes, sorts desc, takes top N', () => {
+    const channels = [
+      makeChannel('c1', 8, 'general'),
+      makeChannel('c3', 4, 'qna'),
+      makeChannel('c2', 2, 'random'),
     ];
-    const rows = buildChannelRows(members, 5);
-    // c1 = 8min, c3 = 4min, c2 = 2min
+    const rows = buildChannelRows(channels, 5);
     expect(rows.map((r) => r.channelId)).toEqual(['c1', 'c3', 'c2']);
     expect(rows[0]?.durationMin).toBe(8);
     expect(rows[1]?.durationMin).toBe(4);
@@ -191,30 +177,28 @@ describe('buildChannelRows', () => {
   });
 
   it('limit caps result size', () => {
-    const members = [
-      makeMember({
-        userId: 'a',
-        topChannels: Array.from({ length: 10 }, (_, i) => ({
-          channelId: `c${i}`,
-          channelName: `ch${i}`,
-          dwellMs: (10 - i) * SEC * 1000,
-        })),
-      }),
-    ];
-    const rows = buildChannelRows(members, 3);
+    const channels = Array.from({ length: 10 }, (_, i) =>
+      makeChannel(`c${i}`, 10 - i),
+    );
+    const rows = buildChannelRows(channels, 3);
     expect(rows.length).toBe(3);
     expect(rows[0]?.channelId).toBe('c0');
     expect(rows[2]?.channelId).toBe('c2');
   });
 
-  it('returns [] when no topChannels', () => {
+  it('filters out zero-duration channels', () => {
+    const channels = [makeChannel('c1', 5), { channelId: 'c2', channelName: 'z', dwellMs: 0 }];
+    const rows = buildChannelRows(channels, 5);
+    expect(rows.map((r) => r.channelId)).toEqual(['c1']);
+  });
+
+  it('returns [] when no channels', () => {
     expect(buildChannelRows([], 5)).toEqual([]);
-    expect(buildChannelRows([makeMember({ userId: 'a' })], 5)).toEqual([]);
   });
 });
 
 describe('MonitoringChannelPopularity', () => {
-  it('renders 5 type bar groups (one per DwellType)', () => {
+  it('renders 4 type bar groups (one per DwellType, no DM)', () => {
     const members = [
       makeMember({
         userId: 'a',
@@ -222,36 +206,41 @@ describe('MonitoringChannelPopularity', () => {
         voiceDurationSec: 2 * MIN_SEC,
       }),
     ];
-    const { container } = render(withSize(<MonitoringChannelPopularity members={members} />));
-    // recharts wraps each bar data point in a `<g class="recharts-layer recharts-bar-rectangle">`
-    // Type section only (no channels section since topChannels empty) → exactly 5 bar groups
+    const { container } = render(
+      withSize(<MonitoringChannelPopularity members={members} channelPopularity={[]} />),
+    );
     const barGroups = container.querySelectorAll('g.recharts-bar-rectangle');
-    expect(barGroups.length).toBe(5);
+    expect(barGroups.length).toBe(4);
   });
 
   it('renders both sections when channels exist', () => {
     const members = [
-      makeMember({
-        userId: 'a',
-        activityMs: 5 * MIN_SEC * 1000,
-        topChannels: [
-          { channelId: 'c1', channelName: 'general', dwellMs: 5 * MIN_SEC * 1000 },
-        ],
-      }),
+      makeMember({ userId: 'a', activityMs: 5 * MIN_SEC * 1000 }),
     ];
-    const { container } = render(withSize(<MonitoringChannelPopularity members={members} />));
+    const { container } = render(
+      withSize(
+        <MonitoringChannelPopularity
+          members={members}
+          channelPopularity={[makeChannel('c1', 5, 'general')]}
+        />,
+      ),
+    );
     expect(container.querySelector('[data-testid="popularity-type-section"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="popularity-channel-section"]')).toBeTruthy();
   });
 
   it('all-zero + no channels → EmptyChart', () => {
-    const { getByText } = render(<MonitoringChannelPopularity members={[]} />);
+    const { getByText } = render(
+      <MonitoringChannelPopularity members={[]} channelPopularity={[]} />,
+    );
     expect(getByText('해당 기간 채널 활동 없음')).toBeTruthy();
   });
 
-  it('all-zero with all-zero member → EmptyChart', () => {
-    const members = [makeMember({ userId: 'a' })]; // all zero
-    const { getByText } = render(<MonitoringChannelPopularity members={members} />);
+  it('all-zero member + no channels → EmptyChart', () => {
+    const members = [makeMember({ userId: 'a' })];
+    const { getByText } = render(
+      <MonitoringChannelPopularity members={members} channelPopularity={[]} />,
+    );
     expect(getByText('해당 기간 채널 활동 없음')).toBeTruthy();
   });
 
@@ -263,7 +252,9 @@ describe('MonitoringChannelPopularity', () => {
         voiceDurationSec: 5 * MIN_SEC,
       }),
     ];
-    const { getByText } = render(withSize(<MonitoringChannelPopularity members={members} />));
+    const { getByText } = render(
+      withSize(<MonitoringChannelPopularity members={members} channelPopularity={[]} />),
+    );
     expect(getByText('채널 활동 없음')).toBeTruthy();
   });
 

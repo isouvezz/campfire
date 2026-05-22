@@ -307,18 +307,21 @@ export function ClassActivityReportTab({ classId }: Props) {
               <section data-testid="report-popularity-section" className="w-full">
                 <ChartSectionHeader
                   title="활동 종류·채널 인기도"
-                  subtitle="활동 종류 5가지의 누적 체류 시간과 채팅·음성 채널별 인기 순위입니다."
+                  subtitle="활동 종류 4가지의 누적 체류 시간과 채팅·음성 채널별 인기 순위입니다."
                   detail={
                     <>
                       <ul className="mb-2 list-disc space-y-1 pl-4">
-                        <li><span className="text-white">위쪽 차트</span> — 활동 종류(채팅 채널 / 음성 채널 / 라운지 / 화상 강의 / DM) 각각에 멤버 전체가 머문 시간 합산</li>
-                        <li><span className="text-white">아래쪽 차트</span> — 채팅 채널과 음성 채널 단위로 멤버 합산 체류 시간 순위 (상위 N개)</li>
+                        <li><span className="text-white">위쪽 차트</span> — 활동 종류(채팅 채널 / 음성 채널 / 라운지 / 화상 강의) 각각에 멤버 전체가 머문 시간 합산</li>
+                        <li><span className="text-white">아래쪽 차트</span> — 채팅·음성 채널별 멤버 전체 체류 시간 순위 (전수 집계, 상위 N개)</li>
                       </ul>
-                      <p className="text-zinc-400">라운지·화상 강의·DM은 채널 단위가 아니라서 아래 순위에는 안 들어가고 위쪽 종합 시간에서만 보입니다.</p>
+                      <p className="text-zinc-400">라운지·화상 강의는 채널 단위가 아니라서 아래 순위에는 안 들어가고 위쪽 종합 시간에서만 보입니다. DM은 클래스에 속하지 않는 개인 대화라 활동 리포트에서 제외됩니다.</p>
                     </>
                   }
                 />
-                <MonitoringChannelPopularity members={report.data.members} />
+                <MonitoringChannelPopularity
+                  members={report.data.members}
+                  channelPopularity={report.data.channelPopularity}
+                />
               </section>
             </div>
           )}
