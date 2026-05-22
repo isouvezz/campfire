@@ -31,6 +31,25 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
     fetchUnread();
   }, [fetchUnread]);
 
+  // reconnect 시 재동기화 — 소켓이 끊긴 동안(ping timeout 등) 놓친 메시지의 unread 복원.
+  // 이게 없으면 "시간 지나면 카운트가 안 뜨는" 증상이 난다.
+  useEffect(() => {
+    if (!socket) return;
+    const onReconnect = () => { void fetchUnread(); };
+    socket.on('connect', onReconnect);
+    return () => { socket.off('connect', onReconnect); };
+  }, [socket, fetchUnread]);
+
+  // 탭 복귀 시 재동기화 — 백그라운드에서 소켓이 살아있어도 브라우저가 이벤트를 throttle해
+  // 놓칠 수 있으므로, 다시 보일 때 전역 unread를 재조회.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void fetchUnread();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [fetchUnread]);
+
   // 새 메시지 수신 시 안읽은 수 증가 (활성 채널 제외)
   useEffect(() => {
     if (!socket) return;
