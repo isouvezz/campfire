@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
+import { canManagePins } from '@campfire/shared';
 
 // 핀 토글
 export const POST = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ messageId: string }> }) => {
@@ -51,6 +52,9 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     });
     if (!allowed) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
+    }
+    if (!canManagePins(enrollment?.role, session.user.role)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: '핀 고정·해제는 강사·운영진만 가능합니다' } }, { status: 403 });
     }
   }
 

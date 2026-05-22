@@ -101,6 +101,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       replyCount: m._count.replies,
       attachments: m.attachments,
       reactions,
+      pinnedAt: m.pinnedAt ? m.pinnedAt.toISOString() : null,
     };
   });
 

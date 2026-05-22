@@ -67,6 +67,8 @@ export interface MessageDto {
   replyCount?: number;
   attachments?: AttachmentDto[];
   reactions?: ReactionGroup[];
+  /** 고정 시각. null이면 미고정. ISO 문자열. */
+  pinnedAt?: string | null;
 }
 
 export interface ClassDto {

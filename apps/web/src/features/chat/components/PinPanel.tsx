@@ -20,9 +20,11 @@ interface PinPanelProps {
   onClose: () => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  canManage?: boolean;
+  onJump?: (messageId: string) => void;
 }
 
-export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGroupMentionClick }: PinPanelProps) {
+export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGroupMentionClick, canManage = false, onJump }: PinPanelProps) {
   const [pins, setPins] = useState<PinnedMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
@@ -42,6 +44,18 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
     }
     setIsLoading(false);
   }, [channelId, toast]);
+
+  const handleUnpin = useCallback(async (messageId: string) => {
+    setPins((prev) => prev.filter((p) => p.id !== messageId)); // 낙관적 제거
+    try {
+      const res = await fetch(`/api/v1/messages/${messageId}/pin`, { method: 'POST' });
+      if (!res.ok) { toast('고정 해제에 실패했습니다', 'error'); fetchPins(); return; }
+      window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId } }));
+    } catch {
+      toast('네트워크 오류로 고정 해제에 실패했습니다', 'error');
+      fetchPins();
+    }
+  }, [channelId, toast, fetchPins]);
 
   useEffect(() => {
     if (isOpen) fetchPins();
@@ -88,24 +102,43 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
           <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
             <Pin size={32} className="mb-3 opacity-30" />
             <p className="text-sm font-medium">고정된 메시지가 없습니다</p>
-            <p className="mt-1 text-xs text-zinc-600">중요한 메시지를 우클릭하여 고정하세요</p>
+            <p className="mt-1 text-xs text-zinc-600">메시지에 마우스를 올려 핀 버튼으로 고정하세요</p>
           </div>
         )}
         {pins.map((pin) => (
-          <div key={pin.id} className="border-b border-[#202225]/50 px-4 py-3 transition-colors duration-150 hover:bg-[#35373c]">
-            <div className="flex items-baseline gap-2">
-              <span className="text-sm font-medium text-orange-400">{pin.userName}</span>
-              <span className="text-[10px] text-zinc-600">
-                {new Date(pin.createdAt).toLocaleDateString('ko-KR')}
-              </span>
+          <div key={pin.id} className="group/pin relative border-b border-[#202225]/50 px-4 py-3 transition-colors duration-150 hover:bg-[#35373c]">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => { onJump?.(pin.id); onClose(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onJump?.(pin.id); onClose(); } }}
+              className="block w-full cursor-pointer text-left"
+            >
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm font-medium text-orange-400">{pin.userName}</span>
+                <span className="text-[10px] text-zinc-600">
+                  {new Date(pin.createdAt).toLocaleDateString('ko-KR')}
+                </span>
+              </div>
+              <div className="mt-1">
+                <MarkdownContent
+                  content={pin.content}
+                  onUserMentionClick={onUserMentionClick}
+                  onGroupMentionClick={onGroupMentionClick}
+                />
+              </div>
             </div>
-            <div className="mt-1">
-              <MarkdownContent
-                content={pin.content}
-                onUserMentionClick={onUserMentionClick}
-                onGroupMentionClick={onGroupMentionClick}
-              />
-            </div>
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => handleUnpin(pin.id)}
+                aria-label="고정 해제"
+                className="absolute right-2 top-2 hidden rounded-md p-1 text-zinc-500 transition-colors hover:bg-zinc-700 hover:text-orange-400 group-hover/pin:block"
+                title="고정 해제"
+              >
+                <Pin size={14} />
+              </button>
+            )}
           </div>
         ))}
     </RightSidebarShell>

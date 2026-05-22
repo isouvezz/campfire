@@ -240,6 +240,8 @@ export function ChatPanel({
   // 비밀 채널 + canAccessContent=false 시 잠금 plate 표시
   const isContentBlocked = isPrivateChannel === true && canAccessContent === false;
   const canManage = session?.user?.role === 'ADMIN' || isManagementRole(classRole);
+  // 핀 권한: 일반 채널은 강사·운영진(canManage), DM은 참가자 양쪽 허용
+  const canManagePins = channelType === 'DM' ? true : canManage;
 
   if (isContentBlocked) {
     return (
@@ -576,6 +578,7 @@ export function ChatPanel({
           targetMessageId={targetMessageId}
           onRetry={retryMessage}
           onDismissFailed={dismissFailedMessage}
+          canPin={canManagePins}
         />
 
         {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
@@ -671,6 +674,8 @@ export function ChatPanel({
           onClose={() => setIsPinPanelOpen(false)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          canManage={canManagePins}
+          onJump={(msgId) => { if (channelId) onMentionNavigate?.(channelId, msgId); }}
         />
       )}
 

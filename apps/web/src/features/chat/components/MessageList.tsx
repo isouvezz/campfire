@@ -68,6 +68,7 @@ interface MessageListProps {
   targetMessageId?: string | null;
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
+  canPin?: boolean;
 }
 
 const noop = () => {};
@@ -92,6 +93,7 @@ const MessageItem = memo(function MessageItem({
   onDismissFailed,
   editRequested,
   onEditRequestHandled,
+  canPin,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -112,6 +114,7 @@ const MessageItem = memo(function MessageItem({
   onDismissFailed?: (failedId: string) => void;
   editRequested?: boolean;
   onEditRequestHandled?: () => void;
+  canPin: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -213,16 +216,24 @@ const MessageItem = memo(function MessageItem({
             >
               <Link2 size={16} />
             </button>
-            <button
-              onClick={async () => {
-                await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
-                toast('핀이 토글되었습니다', 'success');
-                window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
-              }}
-              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="핀"
-            >
-              <Pin size={16} />
-            </button>
+            {canPin && (
+              <button
+                onClick={async () => {
+                  const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                  if (res.ok) {
+                    const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
+                    toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
+                  } else {
+                    toast('핀을 변경할 수 없습니다', 'error');
+                  }
+                  window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+                }}
+                className={`rounded-md p-1.5 transition-colors hover:bg-zinc-700 hover:text-white ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-400'}`}
+                title={msg.pinnedAt ? '고정 해제' : '고정'}
+              >
+                <Pin size={16} />
+              </button>
+            )}
             <EmojiPickerButton onSelect={(emoji) => {
               window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
             }} />
@@ -289,6 +300,11 @@ const MessageItem = memo(function MessageItem({
           </div>
 
           <div className="min-w-0 flex-1">
+            {msg.pinnedAt && (
+              <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium text-orange-400/80">
+                <Pin size={10} className="fill-current" /> 고정된 메시지
+              </div>
+            )}
             {isGroupStart && (
               <div className="flex items-center gap-1.5 min-w-0">
                 <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
@@ -375,7 +391,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -615,6 +631,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               onDismissFailed={onDismissFailed}
               editRequested={editRequestId === msg.id}
               onEditRequestHandled={() => setEditRequestId(null)}
+              canPin={canPin}
             />
             </div>
           );

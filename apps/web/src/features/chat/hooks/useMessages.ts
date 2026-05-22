@@ -240,9 +240,24 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       window.dispatchEvent(new CustomEvent('reaction-updated', { detail: payload }));
     }
 
-    // 핀 변경 → PinPanel에 전파
-    function handlePinChanged(payload: { channelId: string }) {
+    // 핀 변경 → PinPanel에 전파 + 현재 채널이면 타임라인 메시지의 pinnedAt 동기화.
+    // 소켓 이벤트는 messageId/새 상태를 싣지 않으므로 pins를 재조회해 전체 메시지에 반영.
+    // (없으면 토글 직후 배지·핀 활성색이 리로드 전까지 stale)
+    async function handlePinChanged(payload: { channelId: string }) {
       window.dispatchEvent(new CustomEvent('pin-changed', { detail: payload }));
+      if (lastLoadedChannelRef.current !== payload.channelId) return;
+      try {
+        const res = await fetch(`/api/v1/channels/${payload.channelId}/pins`);
+        if (!res.ok) return;
+        const json = await res.json() as { data: { id: string; pinnedAt: string }[] };
+        // await 동안 채널 전환됐으면 다른 채널 메시지에 잘못 반영 방지
+        if (lastLoadedChannelRef.current !== payload.channelId) return;
+        const pinnedMap = new Map(json.data.map((p) => [p.id, p.pinnedAt]));
+        setMessages((prev) => prev.map((m) => {
+          const next = pinnedMap.get(m.id) ?? null;
+          return m.pinnedAt === next ? m : { ...m, pinnedAt: next };
+        }));
+      } catch { /* non-critical: 다음 로드 시 보정 */ }
     }
 
     // 스레드 답글 → replyCount 갱신 + ThreadPanel에 전파
