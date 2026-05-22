@@ -330,7 +330,7 @@ function RaisedHandsPanel() {
   if (raised.length === 0) return null;
 
   return (
-    <div className="absolute left-3 right-3 top-3 max-h-32 sm:left-auto sm:max-h-none sm:w-56 sm:max-w-[80vw] z-30 rounded-lg border border-amber-400/40 bg-[#232428]/95 shadow-xl backdrop-blur-sm overflow-hidden">
+    <div className="absolute right-3 top-3 w-44 max-h-32 sm:left-auto sm:max-h-none sm:w-56 sm:max-w-[80vw] z-30 rounded-lg border border-amber-400/40 bg-[#232428]/95 shadow-xl backdrop-blur-sm overflow-hidden">
       <div className="flex items-center gap-1.5 border-b border-amber-400/20 px-3 py-2 text-[12px] font-semibold text-amber-300">
         <Hand size={13} className="animate-pulse" />
         손 든 참가자 ({raised.length})
@@ -1321,7 +1321,7 @@ function ConnectionBanner() {
   if (!info) return null;
   const colorClass = info.isError ? 'bg-red-500/90 text-white' : 'bg-amber-500/90 text-zinc-900';
   return (
-    <div className={`absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
+    <div className={`absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
       {info.message}
     </div>
   );
