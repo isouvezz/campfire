@@ -13,8 +13,8 @@ async function main() {
   for (const b of BOTS) {
     await prisma.loadtestBot.upsert({
       where: { id: b.id },
-      update: { name: b.name, publicIp: b.publicIp, privateIp: b.privateIp },
-      create: { id: b.id, name: b.name, publicIp: b.publicIp, privateIp: b.privateIp, capacityMax: 350, enabled: true },
+      update: { name: b.name, publicIp: b.publicIp, privateIp: b.privateIp, capacityMax: 700 },
+      create: { id: b.id, name: b.name, publicIp: b.publicIp, privateIp: b.privateIp, capacityMax: 700, enabled: true },
     });
     console.log(`[seed-loadtest-bots] ✓ ${b.id} pub=${b.publicIp} priv=${b.privateIp}`);
   }

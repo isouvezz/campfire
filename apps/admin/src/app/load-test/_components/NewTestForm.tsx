@@ -97,12 +97,13 @@ export function NewTestForm({
             className={`w-full rounded bg-zinc-950 border px-3 py-2 text-sm font-mono ${exceeded ? 'border-red-500' : 'border-zinc-700'}`}
           />
           {publisherCount > 0 && (
-            <div className="text-[11px] text-zinc-500 mt-1 font-mono">
-              mesh 부하 = {publisherCount} publisher + {subscriberCount} subscriber = {totalLoad} 시뮬 참여자
+            <div className="text-[11px] text-zinc-500 mt-1">
+              {publisherCount}명 강의실 mesh 부하 시뮬레이션
+              <span className="text-zinc-600 ml-2">(SFU 부담: {totalLoad} stream forwarding)</span>
             </div>
           )}
           {exceeded && selectedBot && (
-            <div className="text-xs text-red-400 mt-1">선택한 봇 잔여 cap 부족 — 필요 {totalLoad} / 잔여 {remaining}명</div>
+            <div className="text-xs text-red-400 mt-1">선택한 봇 자원 부족 — 잔여 {remaining}</div>
           )}
         </div>
         <div>
