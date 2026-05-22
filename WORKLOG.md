@@ -29,7 +29,7 @@
 
 ---
 
-## 2026-05-22 (활동 데이터 신뢰도 — 감사 + P0·P1 + 운영 배포)
+## 2026-05-22 (활동 데이터 신뢰도 — 감사 + P0·P1·P2 + 운영 배포)
 
 ### 컨텍스트
 "사용자 행동을 로그·세션으로 쌓아 관리자에게 보여주는" 핵심 기능의 데이터 신뢰도가 낮다는 문제 제기. 활동 리포트·대시보드·멤버상세 전면 감사 후 spec→plan→구현→배포.
@@ -43,22 +43,28 @@
 - **선행 (#282)**: 활동 리포트 DM 전역합산 제외 + 인기채널 부분합(top3) → 전수집계.
 - **P0 (#283 docs, #284 구현)**: ActivitySession·ChannelDwellSession orphan cleanup 주기 cron화 + 채팅시간 `chatChannelDurationSec` 직접집계. ⚠️ #283에 구현 commit이 push 타이밍으로 누락되어 #284로 cherry-pick 복구.
 - **P1 (#288)**: 채널 체류 단일소스화(D1 옵션 A) — 멤버상세·"오늘 채널"을 `dwell_sessions` 기반으로, `ChannelDwellSession` write·cron·lib·모델 폐기. 대시보드 히트맵·시계열을 `activity_sessions` 기반으로(동시 type 중복 합산 제거).
+- **P2 (#293)**: I3 batch join dwell idempotency(기존 활성 row 조회 후 신규만 create, 중복 orphan 방지) + I5 video 단일소스화(`videoLectureDurationSec` 제거 → audit `videoMs`만) + D6 web attendance dead route 제거. **I7·D4 보류**(I7 멀티탭 refCount는 의도된 단일-active 설계 / D4 단위 ms 표준화는 광범위·회귀 위험).
 
-### 운영 배포 (152.70.246.166, exit 0)
-- 누적분 일괄 배포: 채널 카테고리(#276~278) + 활동 리포트(#282) + P0·P1.
-- ⚠️ **마이그레이션 `20260522161051`**: `activity_sessions`·`dwell_sessions` TRUNCATE + `channel_dwell_sessions` DROP. owner 결정(과거 데이터 말소, 새로 쌓는 것만 신뢰)에 따라 **활동 데이터 0부터 재시작**.
-- health 전부 통과 (API 200, Web 307, DB ready, 분리호스트 up, migration drift 0/36 적용).
+### 운영 배포 (152.70.246.166, 2회 모두 exit 0)
+- 1차: 채널 카테고리(#276~278) + 활동 리포트(#282) + P0·P1.
+  - ⚠️ **마이그레이션 `20260522161051`**: `activity_sessions`·`dwell_sessions` TRUNCATE + `channel_dwell_sessions` DROP. owner 결정(과거 데이터 말소, 새로 쌓는 것만 신뢰)에 따라 **활동 데이터 0부터 재시작**.
+- 2차: P2 (다른 세션 카메라 모니터링 배포 후). 마이그레이션 없음(코드만).
+- health 전부 통과 (API 200, Web 307, DB ready, 분리호스트 up).
+
+### 발견 — admin attendance 빈데이터 (P2 중)
+D6 정리 중, **admin 앱이 `attendance` 테이블(write 경로 없어 항상 비어있음)을 read해 사용자 활동의 출석 세션수·시간을 표시**함을 발견. web dead route만 제거하고 모델·테이블은 admin 의존으로 유지(drop 취소). admin 출석 표시가 항상 0인 문제는 **별도 검토 대상**.
 
 ### 설계 결정
 - **D1 옵션 A 확정**: 채널 체류 단일 소스 = `DwellSession`. `ChannelDwellSession` 폐기. 근거: 활동종류 차트가 한 테이블 type별로 일관, 통합 lifecycle 성숙, VOICE 자연 포함. targetId FK 부재는 분석 데이터엔 오히려 과거기록 보존 이점.
 - DM은 클래스 무관 전역(classId=null)이라 리포트에서 제외 (#282).
 
-### Next (P2 — 미진행)
-- 단위 ms 표준화 / batch join idempotency / video 이중소스(audit vs dwell cap 불일치) / attendance dead path 정리 / 멀티탭 refCount.
+### Next (남은 항목)
+- **보류**: I7 멀티탭 refCount(의도된 단일-active 설계, 실제 사용패턴 확인 후 결정) / D4 단위 ms 표준화(별도 spec 가치).
+- **신규 발견**: admin attendance 빈데이터 표시 — admin 사용자 활동 화면을 activity_sessions/audit_logs 기반으로 전환하거나 출석 표시 제거 검토.
 
 ### 메타
 - spec: docs/superpowers/specs/2026-05-22-activity-data-integrity.md
-- plan: docs/superpowers/plans/2026-05-22-activity-data-integrity-p0.md, -p1.md
+- plan: docs/superpowers/plans/2026-05-22-activity-data-integrity-{p0,p1,p2}.md
 - 배포 후 실 기능 검증(활동 리포트 0부터 정상, 화면 간 채널시간 일치)은 운영 화면에서 확인 권장 (memory feedback_must_test).
 
 ---
