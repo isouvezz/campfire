@@ -654,7 +654,7 @@ function MoreActionsMenu({
         onClick={() => setOpen((v) => !v)}
         aria-label="더보기"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
+        className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 px-3 sm:px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
       >
         <MoreHorizontal size={15} />
         <span className="hidden sm:inline">더보기</span>
@@ -883,12 +883,12 @@ function VideoControlBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
-      {/* 마이크 — 모바일은 아이콘만, sm+에서 텍스트·디바이스 드롭다운 */}
+    <div className="flex flex-nowrap sm:flex-wrap items-center justify-center gap-2 sm:gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
+      {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
-          className="flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
+          className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
@@ -902,7 +902,7 @@ function VideoControlBar({
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
         <button
           onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
-          className={`flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+          className={`flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
@@ -926,7 +926,7 @@ function VideoControlBar({
           }
           void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
         }}
-        className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
+        className={`hidden sm:flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
             : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
@@ -944,7 +944,7 @@ function VideoControlBar({
       <button
         onClick={toggleHand}
         aria-label={handRaised ? '손 내리기' : '손 들기'}
-        className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
+        className={`flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           handRaised
             ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
             : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
@@ -977,7 +977,7 @@ function VideoControlBar({
       <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
       <button
         onClick={onDisconnect}
-        className="flex items-center gap-1.5 rounded-full bg-red-600 px-3 sm:px-4 py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
+        className="flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-full bg-red-600 px-3 sm:px-4 py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
         aria-label="퇴장"
       >
         <PhoneOff size={15} />
@@ -1063,37 +1063,46 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
         </div>
       </div>
 
-      {/* 페이지네이션 */}
+      {/* 페이지네이션 — 모바일은 ‹ n/N › 압축, sm+는 번호 나열 + 카운트 */}
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-[#232428]/60 px-4 py-2">
           <button
             onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
             disabled={safeCurrentPage === 0}
-            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex min-h-[40px] items-center rounded px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            aria-label="이전 페이지"
           >
-            ← 이전
+            ←<span className="hidden sm:inline ml-1">이전</span>
           </button>
-          {Array.from({ length: totalPages }, (_, i) => (
-            <button
-              key={i}
-              onClick={() => setCurrentPage(i)}
-              className={`h-7 w-7 rounded text-xs font-medium transition-colors ${
-                i === safeCurrentPage
-                  ? 'bg-orange-600 text-white'
-                  : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'
-              }`}
-            >
-              {i + 1}
-            </button>
-          ))}
+          {/* 모바일: 현재/전체 압축 표기 */}
+          <span className="sm:hidden min-w-[3rem] text-center text-xs font-medium tabular-nums text-zinc-200">
+            {safeCurrentPage + 1} / {totalPages}
+          </span>
+          {/* sm+: 페이지 번호 나열 */}
+          <div className="hidden sm:flex items-center gap-1.5">
+            {Array.from({ length: totalPages }, (_, i) => (
+              <button
+                key={i}
+                onClick={() => setCurrentPage(i)}
+                className={`h-7 w-7 rounded text-xs font-medium transition-colors ${
+                  i === safeCurrentPage
+                    ? 'bg-orange-600 text-white'
+                    : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'
+                }`}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
             disabled={safeCurrentPage >= totalPages - 1}
-            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex min-h-[40px] items-center rounded px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            aria-label="다음 페이지"
           >
-            다음 →
+            <span className="hidden sm:inline mr-1">다음</span>→
           </button>
-          <span className="ml-2 text-[11px] text-zinc-500">
+          <span className="hidden sm:inline ml-2 text-[11px] text-zinc-400">
             {orderedTracks.length}명 중 {safeCurrentPage * ITEMS_PER_PAGE + 1}-{Math.min((safeCurrentPage + 1) * ITEMS_PER_PAGE, orderedTracks.length)}
           </span>
         </div>
