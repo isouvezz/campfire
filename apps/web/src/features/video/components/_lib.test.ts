@@ -33,6 +33,10 @@ import {
   PARTICIPANT_POPUP_WIDTH_PX,
   PIP_DRAG_THRESHOLD,
   PIP_VIEWPORT_MARGIN,
+  PIP_MIN_WIDTH,
+  PIP_WIDTH_PRESETS,
+  clampPipWidth,
+  nextPipWidthPreset,
   REACTION_ANONYMOUS_SENDER_NAME,
   REACTION_DISPLAY_MS,
   REACTION_EMOJIS,
@@ -134,6 +138,48 @@ describe('clampPipPosition', () => {
     const x = 1920 - 320 - PIP_VIEWPORT_MARGIN;
     const y = 1080 - 180 - PIP_VIEWPORT_MARGIN;
     expect(clampPipPosition({ x, y }, 320, 180, viewport)).toEqual({ x, y });
+  });
+});
+
+describe('clampPipWidth', () => {
+  const wide = { width: 1920, height: 1080 };
+
+  it('범위 안 값은 그대로(반올림)', () => {
+    expect(clampPipWidth(480, wide)).toBe(480);
+  });
+
+  it('MIN 미만은 MIN으로', () => {
+    expect(clampPipWidth(100, wide)).toBe(PIP_MIN_WIDTH);
+  });
+
+  it('viewport*0.9 초과는 그 값으로 cap', () => {
+    // 360px 폰: max = 360*0.9 = 324
+    expect(clampPipWidth(640, { width: 360, height: 800 })).toBe(324);
+  });
+
+  it('초저해상도에서도 MIN은 보장', () => {
+    // width 200 → 0.9*200=180 < MIN(240) → MIN 우선
+    expect(clampPipWidth(640, { width: 200, height: 400 })).toBe(PIP_MIN_WIDTH);
+  });
+});
+
+describe('nextPipWidthPreset', () => {
+  const wide = { width: 1920, height: 1080 };
+
+  it('current보다 큰 첫 프리셋으로', () => {
+    expect(nextPipWidthPreset(320, wide)).toBe(480);
+    expect(nextPipWidthPreset(480, wide)).toBe(640);
+  });
+
+  it('최대 프리셋에서 가장 작은 것으로 wrap', () => {
+    expect(nextPipWidthPreset(640, wide)).toBe(PIP_WIDTH_PRESETS[0]);
+  });
+
+  it('뷰포트에 안 들어가는 프리셋은 제외(640 불가한 폰)', () => {
+    // 500px: 0.9*500=450 → 320만 usable. 어떤 current든 320으로.
+    const vp = { width: 500, height: 900 };
+    expect(nextPipWidthPreset(320, vp)).toBe(320);
+    expect(nextPipWidthPreset(480, vp)).toBe(320);
   });
 });
 

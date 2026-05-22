@@ -44,6 +44,8 @@ export interface MediaSettings {
   videoLayout: VideoLayout;
   /** 화상 PiP 좌상단 좌표(px) — 사용자가 드래그로 마지막에 둔 위치. 없으면 우측 하단 default */
   pipPosition?: PipPosition;
+  /** 화상 PiP 가로폭(px) — 크기 프리셋 토글로 마지막에 둔 값. 없으면 뷰포트 기반 default */
+  pipWidth?: number;
 }
 
 const DEFAULT_SETTINGS: MediaSettings = {
@@ -96,6 +98,15 @@ export function getPipPosition(): PipPosition | undefined {
 
 export function savePipPosition(p: PipPosition): void {
   saveMediaSettings({ pipPosition: p });
+}
+
+export function getPipWidth(): number | undefined {
+  const w = getMediaSettings().pipWidth;
+  return typeof w === 'number' && w > 0 ? w : undefined;
+}
+
+export function savePipWidth(w: number): void {
+  saveMediaSettings({ pipWidth: w });
 }
 
 export function removeCustomBackground(url: string): MediaSettings {

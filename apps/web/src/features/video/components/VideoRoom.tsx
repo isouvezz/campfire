@@ -19,7 +19,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Scaling } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
@@ -37,13 +37,16 @@ import {
   applyNoiseSuppression,
   getMediaSettings,
   getPipPosition,
+  getPipWidth,
   saveMediaSettings,
   savePipPosition,
+  savePipWidth,
   type PipPosition,
   type VideoLayout,
 } from '@/lib/media-settings';
 import {
   clampPipPosition,
+  clampPipWidth,
   exceedsDragThreshold,
   getConnectionBannerInfo,
   getGridPageMetrics,
@@ -54,6 +57,7 @@ import {
   isHandRaised,
   isPinnedTrackMatch,
   isVisibleScreenShareTrack,
+  nextPipWidthPreset,
 } from './_lib';
 
 interface VideoRoomProps {
@@ -1132,8 +1136,18 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<PipPosition | null>(null);
+  // width: null이면 className w-48/sm:w-80 fallback, 로드 후 inline style이 override.
+  // localStorage는 SSR 안전 위해 초기 state가 아닌 useEffect에서 로드.
+  const [width, setWidth] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
+
+  // 초기 width 복원: 저장값(clamp) → 뷰포트 기반 default(모바일 192 / 데스크탑 320)
+  useEffect(() => {
+    const viewport = getWindowViewport();
+    const saved = getPipWidth();
+    setWidth(saved ? clampPipWidth(saved, viewport) : (viewport.width < 640 ? 192 : 320));
+  }, []);
 
   // 초기 위치 복원: 저장값 → 우측 하단 fallback
   useEffect(() => {
@@ -1149,6 +1163,13 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     }
     setPosition(getPipDefaultPosition(w, h, viewport));
   }, []);
+
+  function cycleSize() {
+    const viewport = getWindowViewport();
+    const nw = nextPipWidthPreset(width ?? 320, viewport);
+    setWidth(nw);
+    savePipWidth(nw);
+  }
 
   // 창 리사이즈 시 PiP가 viewport 밖으로 안 나가도록 보정
   useEffect(() => {
@@ -1226,7 +1247,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
       className={`fixed z-[90] w-48 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
-      style={positioned}
+      style={width ? { ...positioned, width } : positioned}
     >
       {/* 화면공유 영역 — 활성 시에만 비디오 위에 stack. 16:9, 본인 카메라와 동일 폭.
           object-contain으로 종횡비 유지 (정사각 모니터 share 등의 letterbox 허용). 드래그 핸들로도 동작. */}
@@ -1255,7 +1276,10 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
         </div>
       )}
 
-      {/* 비디오 영역 = 드래그 핸들. 컨트롤 버튼은 별도 영역이라 충돌 없음 */}
+      {/* 본인 카메라 영역 = 드래그 핸들. 단, 화면공유 활성 시 숨김 — 공유화면을 크게 보려고
+          PiP를 키웠을 때 카메라 블록이 세로 공간을 차지해 화면공유가 작아지는 것을 방지.
+          화면공유가 없을 땐 이 블록이 드래그 핸들 역할. */}
+      {!activeShareRef && (
       <div
         role="button"
         aria-label="PiP 드래그 핸들"
@@ -1286,9 +1310,18 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           <span className="text-[10px] text-white">강의 연결됨</span>
         </div>
       </div>
+      )}
       <div className="flex items-center justify-between px-3 py-2">
         <div className="text-xs text-zinc-400">{participants.length}명</div>
         <div className="flex gap-1">
+          <button
+            onClick={cycleSize}
+            className="rounded bg-zinc-700 p-1.5 text-zinc-300 hover:bg-zinc-600"
+            title="크기 변경"
+            aria-label="PiP 크기 변경"
+          >
+            <Scaling size={14} />
+          </button>
           <button
             onClick={() => localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)}
             className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
