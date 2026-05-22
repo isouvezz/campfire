@@ -7,7 +7,6 @@ import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 import { fanoutGroupMentionNotifications } from './group-mention-fanout.js';
 import { fanoutAllMentionNotifications } from './fanout-all-mention.js';
 import { recordChannelEnter as recordActivityEnter } from '../lib/activity-session.js';
-import { recordChannelEnter as recordChannelDwellEnter } from '../lib/channel-dwell-session.js';
 import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
 import { isDmParticipant } from '../lib/dm-name.js';
@@ -86,14 +85,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     // 채널 dwell 세션 — TEXT/ANNOUNCEMENT만 (VOICE/DM 제외).
     // DM은 위 early return으로 처리됨. VOICE는 위 type 체크로 제외.
     if (channel.type === 'TEXT' || channel.type === 'ANNOUNCEMENT') {
-      // 기존 legacy channel-dwell-session — Phase 4a 전환기 호환 위해 유지.
-      try {
-        await recordChannelDwellEnter(socket.user.id, channelId, channel.classId);
-      } catch (err) {
-        console.error('[channel-dwell-session] recordChannelEnter failed:', err);
-      }
-
-      // 통합 dwell_sessions — Phase 4a 신규.
+      // 통합 dwell_sessions 단일 소스 (channel_dwell_sessions는 폐기됨).
       try {
         await openDwellSession({
           userId: socket.user.id,

@@ -113,7 +113,6 @@ model User {
   classBot             ClassBot?
   createdAutoMessages  AutoMessage[]         @relation("CreatedAutoMessages")
   activitySessions     ActivitySession[]
-  channelDwellSessions ChannelDwellSession[]
   loungeMessages       LoungeMessage[]
   dwellSessions        DwellSession[]
   loungePositions      LoungePosition[]
@@ -147,7 +146,6 @@ model Class {
   bot                  ClassBot?
   autoMessages         AutoMessage[]
   activitySessions     ActivitySession[]
-  channelDwellSessions ChannelDwellSession[]
   loungeMessages       LoungeMessage[]
   dwellSessions        DwellSession[]
   loungePositions      LoungePosition[]
@@ -293,8 +291,6 @@ model Channel {
   favorites            UserChannelFavorite[]
   channelGroups        ChannelGroup[]
   autoMessages         AutoMessage[]
-  channelDwellSessions ChannelDwellSession[]
-
   @@index([classId])
   @@index([classId, categoryId, position])
   @@map("channels")
@@ -595,27 +591,6 @@ model ActivitySession {
   @@index([classId, startedAt])
   @@index([endedAt])
   @@map("activity_sessions")
-}
-
-model ChannelDwellSession {
-  id         String    @id @default(uuid())
-  userId     String    @map("user_id")
-  channelId  String    @map("channel_id")
-  classId    String    @map("class_id")
-  startedAt  DateTime  @map("started_at")
-  endedAt    DateTime? @map("ended_at")
-  durationMs Int?      @map("duration_ms")
-  createdAt  DateTime  @default(now()) @map("created_at")
-
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
-
-  @@index([userId, channelId, startedAt])
-  @@index([userId, classId, startedAt])
-  @@index([classId, startedAt])
-  @@index([endedAt])
-  @@map("channel_dwell_sessions")
 }
 
 /// 라운지 채팅 메시지 — MMORPG 스타일 말풍선 + 로그 박스용. 30일 보존 정책.

@@ -105,12 +105,14 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
 
     prisma.$queryRaw<Array<{ channel_id: string; dwell_ms: bigint; message_count: bigint }>>(Prisma.sql`
       WITH dwell AS (
-        SELECT channel_id, SUM(duration_ms)::bigint AS dwell_ms
-        FROM channel_dwell_sessions
+        SELECT target_id AS channel_id,
+               SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)) * 1000)::bigint AS dwell_ms
+        FROM dwell_sessions
         WHERE class_id = ${classId} AND user_id = ${userId}
           AND started_at >= ${startUtc} AND started_at < ${endUtc}
-          AND ended_at IS NOT NULL
-        GROUP BY channel_id
+          AND type IN ('CHAT_CHANNEL', 'VOICE_CHANNEL')
+          AND target_id IS NOT NULL
+        GROUP BY target_id
       ),
       msgs AS (
         SELECT m.channel_id, COUNT(*)::bigint AS message_count

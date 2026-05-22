@@ -2,7 +2,6 @@ import type { Server } from 'socket.io';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { closeAllForUser as closeAllActivitySessions } from '../lib/activity-session.js';
-import { closeAllForUser as closeAllChannelDwellSessions } from '../lib/channel-dwell-session.js';
 import { closeAllForUser as closeAllDwellSessions } from '../lib/dwell-session.js';
 import { recordHeartbeat } from '../lib/presence-heartbeat.js';
 
@@ -130,7 +129,6 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     try {
       if (presence.status === 'IDLE' || presence.status === 'DND' || presence.status === 'INVISIBLE') {
         await closeAllActivitySessions(userId);
-        await closeAllChannelDwellSessions(userId);
         await closeAllDwellSessions(userId, `status_transition_${presence.status.toLowerCase()}`);
       }
     } catch (err) {
@@ -165,11 +163,6 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
       await closeAllActivitySessions(disconnectingUserId);
     } catch (err) {
       console.error('[activity-session] disconnect close failed:', err);
-    }
-    try {
-      await closeAllChannelDwellSessions(disconnectingUserId);
-    } catch (err) {
-      console.error('[channel-dwell-session] disconnect close failed:', err);
     }
     try {
       await closeAllDwellSessions(disconnectingUserId, 'last_socket_disconnect');

@@ -86,12 +86,16 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   // 세 query 병렬 실행 — heatmap raw / timeseries raw / timeline findMany + 멤버.
   // raw SQL은 KST 변환 후 EXTRACT — heatmap dayOfWeek/hour, timeseries 일자 모두 KST 기준.
   const [heatmapRows, timeseriesRows, sessionRows, memberRows] = await Promise.all([
+    // 활동시간은 ActivitySession(클래스 단위 단일 세션) 기반 — dwell을 type 무필터로 SUM하면
+    // 음성+채팅 동시 세션이 같은 wall-clock을 중복 합산한다. ActivitySession은 중복 없음.
     prisma.$queryRaw<Array<{ dayOfWeek: number; hour: number; durationSec: number }>>(Prisma.sql`
       SELECT
         EXTRACT(DOW FROM (started_at AT TIME ZONE 'Asia/Seoul'))::int AS "dayOfWeek",
         EXTRACT(HOUR FROM (started_at AT TIME ZONE 'Asia/Seoul'))::int AS "hour",
-        SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)))::int AS "durationSec"
-      FROM dwell_sessions
+        SUM(CASE WHEN ended_at IS NULL
+              THEN EXTRACT(EPOCH FROM (NOW() - started_at))
+              ELSE duration_ms / 1000.0 END)::int AS "durationSec"
+      FROM activity_sessions
       WHERE class_id = ${classId}
         AND started_at >= ${startUtc}
         AND started_at < ${endUtc}
@@ -102,9 +106,11 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
     prisma.$queryRaw<Array<{ date: string; durationSec: number; uniqueUsers: number }>>(Prisma.sql`
       SELECT
         TO_CHAR(date_trunc('day', started_at AT TIME ZONE 'Asia/Seoul'), 'YYYY-MM-DD') AS "date",
-        SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)))::int AS "durationSec",
+        SUM(CASE WHEN ended_at IS NULL
+              THEN EXTRACT(EPOCH FROM (NOW() - started_at))
+              ELSE duration_ms / 1000.0 END)::int AS "durationSec",
         COUNT(DISTINCT user_id)::int AS "uniqueUsers"
-      FROM dwell_sessions
+      FROM activity_sessions
       WHERE class_id = ${classId}
         AND started_at >= ${startUtc}
         AND started_at < ${endUtc}

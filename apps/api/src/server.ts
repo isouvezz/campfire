@@ -21,7 +21,6 @@ import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
 import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-cleanup.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
-import { cleanupOrphans as cleanupChannelDwellOrphans } from './lib/channel-dwell-session.js';
 import { cleanupOrphans as cleanupDwellOrphans } from './lib/dwell-session.js';
 import { sweepStalePresence } from './lib/presence-heartbeat.js';
 import { guardedInterval } from './lib/cron/guarded-interval.js';
@@ -211,13 +210,6 @@ async function start(): Promise<void> {
     console.error('[activity-session] cleanupOrphans failed:', err);
   }
 
-  // 채널 dwell orphan cleanup — Phase 2 (channel 단위)
-  try {
-    await cleanupChannelDwellOrphans();
-  } catch (err) {
-    console.error('[channel-dwell-session] cleanupOrphans failed:', err);
-  }
-
   // 통합 dwell orphan cleanup — Phase 4a (type별 MAX_AGE_BY_TYPE)
   try {
     await cleanupDwellOrphans();
@@ -233,12 +225,9 @@ async function start(): Promise<void> {
   const stopDwellCleanup = guardedInterval('dwell-cleanup', 5 * 60_000, async () => {
     await cleanupDwellOrphans();
   });
-  // ActivitySession·ChannelDwellSession도 주기 cleanup (이전엔 startup 1회뿐 → orphan 누적).
+  // ActivitySession도 주기 cleanup (이전엔 startup 1회뿐 → orphan 누적).
   const stopActivityCleanup = guardedInterval('activity-cleanup', 5 * 60_000, async () => {
     await cleanupActivityOrphans();
-  });
-  const stopChannelDwellCleanup = guardedInterval('channel-dwell-cleanup', 5 * 60_000, async () => {
-    await cleanupChannelDwellOrphans();
   });
 
   const shutdown = (signal: string): void => {
@@ -247,7 +236,6 @@ async function start(): Promise<void> {
     stopHeartbeatSweep();
     stopDwellCleanup();
     stopActivityCleanup();
-    stopChannelDwellCleanup();
     httpServer.close(() => process.exit(0));
     // close가 hang하면 5s 후 강제 종료
     setTimeout(() => process.exit(0), 5_000).unref();
