@@ -6,7 +6,6 @@ interface NotifyInput {
   className: string;
   targetUserId: string;
   targetUserName: string;
-  offMinutes: number;
   recipientUserIds: string[];
 }
 
@@ -18,7 +17,7 @@ interface NotifyInput {
  * (수신자가 알림을 클릭하면 봇과의 DM으로 이동.)
  */
 export async function notifyCameraOff(input: NotifyInput): Promise<void> {
-  const { classId, className, targetUserId, targetUserName, offMinutes, recipientUserIds } = input;
+  const { classId, className, targetUserId, targetUserName, recipientUserIds } = input;
   if (recipientUserIds.length === 0) return;
 
   // 봇은 클래스별(ClassBot) — globalRole BOT findFirst는 다른 클래스 봇을 집을 수 있어 금지.
@@ -39,7 +38,7 @@ export async function notifyCameraOff(input: NotifyInput): Promise<void> {
     select: { userId: true },
   });
 
-  const content = `📷 ${targetUserName}님이 ${offMinutes}분째 카메라를 끄고 있습니다 (${className}).`;
+  const content = `📷 ${targetUserName}님이 카메라를 끄고 있습니다 (${className}).`;
 
   for (const { userId: recipientId } of validRecipients) {
     if (recipientId === targetUserId) continue; // 본인이 매니저면 자기 알림 skip

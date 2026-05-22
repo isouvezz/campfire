@@ -6,16 +6,16 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
-interface Row { userId: string; name: string; avatarUrl: string | null; isOn: boolean; offSec: number | null }
+interface Row { userId: string; name: string; avatarUrl: string | null; status: 'on' | 'off' | 'offline'; lastSeenAt: string | null }
 
-function formatOff(sec: number | null): string {
-  if (sec === null) return '';
-  if (sec < 60) return `${sec}초째`;
-  const m = Math.floor(sec / 60);
-  return `${m}분째`;
+function relativeTime(iso: string | null): string {
+  if (!iso) return '';
+  const sec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (sec < 60) return '방금';
+  return `${Math.floor(sec / 60)}분 전`;
 }
 
-/** 강의실 카메라 현황 — 매니저+ 가 참가자별 ON/OFF + OFF 경과 조회. */
+/** 강의실 카메라 현황 — 매니저+ 가 교육생 ON/OFF/오프라인 조회 (캡쳐 주기 기반 last-known). */
 export function CameraStatusModal({ classId, onClose }: { classId: string; onClose: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +42,7 @@ export function CameraStatusModal({ classId, onClose }: { classId: string; onClo
     return () => { ctrl.abort(); clearInterval(t); };
   }, [classId]);
 
-  const offCount = rows.filter((r) => !r.isOn).length;
+  const offCount = rows.filter((r) => r.status === 'off').length;
 
   return (
     <>
@@ -63,10 +63,14 @@ export function CameraStatusModal({ classId, onClose }: { classId: string; onClo
                   <li key={r.userId} className="flex items-center gap-3 px-4 py-2.5">
                     <Avatar userId={r.userId} name={r.name} avatarUrl={r.avatarUrl} size="sm" />
                     <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-100">{r.name}</span>
-                    {r.isOn ? (
+                    {r.status === 'on' && (
                       <span className="flex items-center gap-1 rounded bg-green-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-green-400"><Video size={11} aria-hidden /> ON</span>
-                    ) : (
-                      <span className="flex items-center gap-1 rounded bg-zinc-700 px-1.5 py-0.5 text-[11px] font-semibold text-zinc-400"><VideoOff size={11} aria-hidden /> OFF {formatOff(r.offSec)}</span>
+                    )}
+                    {r.status === 'off' && (
+                      <span className="flex items-center gap-1 rounded bg-red-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-red-400"><VideoOff size={11} aria-hidden /> OFF</span>
+                    )}
+                    {r.status === 'offline' && (
+                      <span className="flex items-center gap-1 rounded bg-zinc-700 px-1.5 py-0.5 text-[11px] font-semibold text-zinc-500" title={`마지막 확인 ${relativeTime(r.lastSeenAt)}`}>오프라인</span>
                     )}
                   </li>
                 ))}

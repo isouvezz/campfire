@@ -115,5 +115,12 @@ export async function POST(req: Request): Promise<NextResponse> {
     select: { id: true },
   });
 
+  // 카메라 ON 상태 기록 (현황 표시용). best-effort — 실패해도 캡쳐 응답엔 영향 X.
+  await prisma.cameraState.upsert({
+    where: { classId_userId: { classId, userId: session.user.id } },
+    create: { classId, userId: session.user.id, isOn: true, lastSeenAt: now },
+    update: { isOn: true, lastSeenAt: now },
+  }).catch((err) => console.error('[camera-captures] cameraState upsert failed', err));
+
   return NextResponse.json({ data: { id: capture.id, fileKey } }, { status: 201 });
 }

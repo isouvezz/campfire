@@ -31,7 +31,6 @@ import { PermissionErrorOverlay } from '@/features/camera/components/PermissionE
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
-import { CameraNudgeOverlay } from './CameraNudgeOverlay';
 import { CameraStatusModal } from './CameraStatusModal';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import { useParticipantEvents } from '../hooks/useParticipantEvents';
@@ -75,8 +74,6 @@ interface VideoRoomProps {
   lectureMode?: 'publisher' | 'viewer';
   /** viewer가 publisher 모드로 전환 요청 — 기존 publisher device 강제 disconnect됨. */
   onSwitchToPublisher?: () => void;
-  /** 카메라 미점등 넛지 수신용 소켓 (full/pip 무관). */
-  socket?: import('socket.io-client').Socket | null;
 }
 
 
@@ -1437,7 +1434,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, socket }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1474,8 +1471,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       <RoomAudioRenderer />
       {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
       <RoomCameraSync />
-      {/* 카메라 미점등 넛지 — full/pip 무관 노출 */}
-      {classId && <CameraNudgeOverlay socket={socket ?? null} classId={classId} />}
+      {/* 카메라 미점등 넛지는 AppShell의 ChatCameraNudge가 전 컨텍스트 단일 처리 */}
       {mode === 'full' && (
         <FullRoomBody
           onDisconnect={onDisconnect}

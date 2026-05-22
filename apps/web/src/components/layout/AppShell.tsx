@@ -36,6 +36,7 @@ import { useCamera } from '@/features/camera/hooks/useCamera';
 import { useCameraCapture } from '@/features/camera/hooks/useCameraCapture';
 import { useCameraStore } from '@/features/camera/store';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
+import { ChatCameraNudge } from '@/features/camera/components/ChatCameraNudge';
 
 export function AppShell() {
   const router = useRouter();
@@ -805,6 +806,8 @@ export function AppShell() {
 
         {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출 (룸 active 시 자동 숨김) */}
         <CameraPiP />
+        {/* 카메라 미점등 넛지 (강의 미입장 학생용) */}
+        <ChatCameraNudge socket={socket} />
       </div>
 
       <SearchModal

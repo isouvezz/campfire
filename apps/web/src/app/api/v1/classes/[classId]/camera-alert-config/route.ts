@@ -30,7 +30,6 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   return NextResponse.json({
     data: {
       enabled: config?.enabled ?? false,
-      thresholdSec: config?.thresholdSec ?? 300,
       recipientUserIds: config?.recipientUserIds ?? [],
     },
   });
@@ -43,9 +42,8 @@ export const PUT = withErrorHandler(async (req: Request, { params }: { params: P
   const gate = await requireManager(session.user.id, session.user.role === 'ADMIN', classId);
   if (gate) return gate;
 
-  const body = (await req.json()) as { enabled?: boolean; thresholdSec?: number; recipientUserIds?: string[] };
+  const body = (await req.json()) as { enabled?: boolean; recipientUserIds?: string[] };
   const enabled = !!body.enabled;
-  const thresholdSec = Math.max(60, Math.min(3600, Math.round(Number(body.thresholdSec) || 300)));
   const requested = Array.isArray(body.recipientUserIds) ? body.recipientUserIds : [];
 
   // 수신자는 해당 클래스 매니저+ 만 허용 — 서버 검증.
@@ -59,11 +57,11 @@ export const PUT = withErrorHandler(async (req: Request, { params }: { params: P
 
   const config = await prisma.cameraAlertConfig.upsert({
     where: { classId },
-    create: { classId, enabled, thresholdSec, recipientUserIds },
-    update: { enabled, thresholdSec, recipientUserIds },
+    create: { classId, enabled, recipientUserIds },
+    update: { enabled, recipientUserIds },
   });
 
   return NextResponse.json({
-    data: { enabled: config.enabled, thresholdSec: config.thresholdSec, recipientUserIds: config.recipientUserIds },
+    data: { enabled: config.enabled, recipientUserIds: config.recipientUserIds },
   });
 });

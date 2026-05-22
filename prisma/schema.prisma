@@ -96,29 +96,30 @@ model User {
   updatedAt       DateTime   @updatedAt @map("updated_at")
   lastHeartbeatAt DateTime?  @map("last_heartbeat_at")
 
-  enrollments          Enrollment[]
-  messages             Message[]
-  readStates           ChannelReadState[]
-  reactions            Reaction[]
-  voiceParticipants    VoiceParticipant[]
-  attendance           Attendance[]
-  auditLogs            AuditLog[]
-  clientLogs           ClientLog[]
-  channelMembers       ChannelMember[]
-  notifications        Notification[]        @relation("UserNotifications")
-  groupMemberships     GroupMember[]
-  dmHides              DmHide[]
-  favorites            UserChannelFavorite[]
-  dailyPopupsUpdated   DailyPopup[]          @relation("DailyPopupUpdatedBy")
-  dailyPopupViews      DailyPopupView[]
-  classBot             ClassBot?
-  createdAutoMessages  AutoMessage[]         @relation("CreatedAutoMessages")
-  activitySessions     ActivitySession[]
-  loungeMessages       LoungeMessage[]
-  dwellSessions        DwellSession[]
-  loungePositions      LoungePosition[]
-  captures             Capture[]
-  cameraStates         CameraState[]
+  enrollments         Enrollment[]
+  messages            Message[]
+  readStates          ChannelReadState[]
+  reactions           Reaction[]
+  voiceParticipants   VoiceParticipant[]
+  attendance          Attendance[]
+  auditLogs           AuditLog[]
+  clientLogs          ClientLog[]
+  channelMembers      ChannelMember[]
+  notifications       Notification[]        @relation("UserNotifications")
+  groupMemberships    GroupMember[]
+  dmHides             DmHide[]
+  favorites           UserChannelFavorite[]
+  dailyPopupsUpdated  DailyPopup[]          @relation("DailyPopupUpdatedBy")
+  dailyPopupViews     DailyPopupView[]
+  classBot            ClassBot?
+  createdAutoMessages AutoMessage[]         @relation("CreatedAutoMessages")
+  activitySessions    ActivitySession[]
+  loungeMessages      LoungeMessage[]
+  dwellSessions       DwellSession[]
+  loungePositions     LoungePosition[]
+  captures            Capture[]
+  cameraStates        CameraState[]
+  cameraOffReports    CameraOffReport[]
 
   @@map("users")
 }
@@ -137,24 +138,25 @@ model Class {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  enrollments          Enrollment[]
-  channels             Channel[]
-  channelCategories    ChannelCategory[]
-  attendance           Attendance[]
-  recordings           Recording[]
-  groups               Group[]
-  dailyPopup           DailyPopup?
-  dailyPopupViews      DailyPopupView[]
-  bot                  ClassBot?
-  autoMessages         AutoMessage[]
-  activitySessions     ActivitySession[]
-  loungeMessages       LoungeMessage[]
-  dwellSessions        DwellSession[]
-  loungePositions      LoungePosition[]
-  captures             Capture[]
-  loungeMap            LoungeMap?
-  cameraStates         CameraState[]
-  cameraAlertConfig    CameraAlertConfig?
+  enrollments       Enrollment[]
+  channels          Channel[]
+  channelCategories ChannelCategory[]
+  attendance        Attendance[]
+  recordings        Recording[]
+  groups            Group[]
+  dailyPopup        DailyPopup?
+  dailyPopupViews   DailyPopupView[]
+  bot               ClassBot?
+  autoMessages      AutoMessage[]
+  activitySessions  ActivitySession[]
+  loungeMessages    LoungeMessage[]
+  dwellSessions     DwellSession[]
+  loungePositions   LoungePosition[]
+  captures          Capture[]
+  loungeMap         LoungeMap?
+  cameraStates      CameraState[]
+  cameraAlertConfig CameraAlertConfig?
+  cameraOffReports  CameraOffReport[]
 
   @@map("classes")
 }
@@ -285,16 +287,17 @@ model Channel {
   categoryId         String?     @map("category_id")
   createdAt          DateTime    @default(now()) @map("created_at")
 
-  class                Class                 @relation(fields: [classId], references: [id])
-  category             ChannelCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  messages             Message[]
-  readStates           ChannelReadState[]
-  voiceParticipants    VoiceParticipant[]
-  members              ChannelMember[]
-  dmHides              DmHide[]
-  favorites            UserChannelFavorite[]
-  channelGroups        ChannelGroup[]
-  autoMessages         AutoMessage[]
+  class             Class                 @relation(fields: [classId], references: [id])
+  category          ChannelCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  messages          Message[]
+  readStates        ChannelReadState[]
+  voiceParticipants VoiceParticipant[]
+  members           ChannelMember[]
+  dmHides           DmHide[]
+  favorites         UserChannelFavorite[]
+  channelGroups     ChannelGroup[]
+  autoMessages      AutoMessage[]
+
   @@index([classId])
   @@index([classId, categoryId, position])
   @@map("channels")
@@ -825,23 +828,23 @@ enum LoadtestJobStatus {
 }
 
 model LoadtestJob {
-  id                String              @id @default(cuid())
-  botId             String              @map("bot_id")
-  kind              LoadtestJobKind
-  targetId          String              @map("target_id")
-  roomName          String              @map("room_name")
-  publisherCount    Int                 @map("publisher_count")
-  subscriberCount   Int                 @default(0) @map("subscriber_count")
-  videoEnabled      Boolean             @default(true) @map("video_enabled")
-  durationSec       Int                 @map("duration_sec")
-  status            LoadtestJobStatus   @default(PENDING)
-  startedAt         DateTime?           @map("started_at")
-  endedAt           DateTime?           @map("ended_at")
-  agentPid          Int?                @map("agent_pid")
-  errorMessage      String?             @map("error_message") @db.Text
-  createdBy         String              @map("created_by")
-  createdAt         DateTime            @default(now()) @map("created_at")
-  updatedAt         DateTime            @updatedAt @map("updated_at")
+  id              String            @id @default(cuid())
+  botId           String            @map("bot_id")
+  kind            LoadtestJobKind
+  targetId        String            @map("target_id")
+  roomName        String            @map("room_name")
+  publisherCount  Int               @map("publisher_count")
+  subscriberCount Int               @default(0) @map("subscriber_count")
+  videoEnabled    Boolean           @default(true) @map("video_enabled")
+  durationSec     Int               @map("duration_sec")
+  status          LoadtestJobStatus @default(PENDING)
+  startedAt       DateTime?         @map("started_at")
+  endedAt         DateTime?         @map("ended_at")
+  agentPid        Int?              @map("agent_pid")
+  errorMessage    String?           @map("error_message") @db.Text
+  createdBy       String            @map("created_by")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
 
   bot LoadtestBot @relation(fields: [botId], references: [id])
 
@@ -851,20 +854,17 @@ model LoadtestJob {
 }
 
 /**
- * 강의 카메라 ON/OFF 상태 (클래스+사용자별, 멀티디바이스 집계 결과).
- * 1분 폴링 스케줄러가 listParticipants로 갱신. lastOffAt로 OFF 경과시간 계산,
- * alertedAt로 임계 초과 1회 알림 보장(ON 복귀 시 null).
- * spec: docs/superpowers/specs/2026-05-22-camera-status-monitoring.md
+ * 강의 카메라 ON/OFF last-known 상태 (클래스+사용자별, 멀티디바이스 집계 결과).
+ * v2: 캡쳐 업로드(ON)/off-report(OFF)로 갱신. lastSeenAt이 stale하면 현황에서 '오프라인'.
+ * spec: docs/superpowers/specs/2026-05-22-camera-status-monitoring-v2.md
  */
 model CameraState {
-  id        String    @id @default(uuid())
-  classId   String    @map("class_id")
-  userId    String    @map("user_id")
-  isOn      Boolean   @default(true) @map("is_on")
-  lastOffAt DateTime? @map("last_off_at")
-  lastOnAt  DateTime? @map("last_on_at")
-  alertedAt DateTime? @map("alerted_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  id         String    @id @default(uuid())
+  classId    String    @map("class_id")
+  userId     String    @map("user_id")
+  isOn       Boolean   @default(true) @map("is_on")
+  lastSeenAt DateTime? @map("last_seen_at") // 마지막 캡쳐/off-report 시각 — 현황 stale 판정
+  updatedAt  DateTime  @updatedAt @map("updated_at")
 
   class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -881,11 +881,30 @@ model CameraAlertConfig {
   id               String   @id @default(uuid())
   classId          String   @unique @map("class_id")
   enabled          Boolean  @default(false)
-  thresholdSec     Int      @default(300) @map("threshold_sec")
   recipientUserIds String[] @map("recipient_user_ids")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
 
   @@map("camera_alert_configs")
+}
+
+/**
+ * 카메라 OFF 보고 버퍼 (캡쳐 cycle별). 학생이 캡쳐 요청에 OFF 응답 시 기록.
+ * 다음 capture-trigger의 resolve가 같은 jobId Capture 없는 row만 알림 처리 후 삭제.
+ * race-safe: capture 업로드(ON)가 늦게 도착해도 resolve 시점엔 도착해 있어 오알림 방지.
+ */
+model CameraOffReport {
+  id         String   @id @default(uuid())
+  classId    String   @map("class_id")
+  userId     String   @map("user_id")
+  jobId      String   @map("job_id")
+  reportedAt DateTime @default(now()) @map("reported_at")
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([jobId])
+  @@map("camera_off_reports")
 }

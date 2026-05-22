@@ -99,7 +99,6 @@ export function VideoPanel({
             roomName={connection.roomName}
             lectureMode={connection.mode}
             onSwitchToPublisher={() => onConnect(classId, 'publisher')}
-            socket={socket}
           />
         </div>
         {/* 브레이크아웃은 숨김 */}

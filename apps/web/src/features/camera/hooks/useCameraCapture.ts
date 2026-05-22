@@ -77,11 +77,14 @@ export function useCameraCapture(): void {
   const socketRef = useRef<Socket | null>(null);
   const captureStreamRef = useRef<MediaStream | null>(null);
   const userEnabledRef = useRef<boolean>(true);
+  const isInRoomRef = useRef<boolean>(false);
 
   const captureStream = useCameraStore((s) => s.captureStream);
   const userEnabled = useCameraStore((s) => s.userEnabled);
+  const isInRoom = useCameraStore((s) => s.isInRoom);
   captureStreamRef.current = captureStream;
   userEnabledRef.current = userEnabled;
+  isInRoomRef.current = isInRoom;
 
   useEffect(() => {
     let cancelled = false;
@@ -97,8 +100,26 @@ export function useCameraCapture(): void {
         socketRef.current = s;
         s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
           const stream = captureStreamRef.current;
-          if (!stream || !userEnabledRef.current) return; // 카메라 OFF → skip
+          const inRoom = isInRoomRef.current;
           const classId = readClassIdCookie();
+
+          // 컨텍스트 인식 OFF 판정 (채팅·강의·음성 모두 커버):
+          // - 룸 안(강의/음성/라운지): LiveKit 카메라 = captureStream. null이면 OFF.
+          // - 룸 밖(채팅): userEnabled=false면 의도적 OFF. (userEnabled=true·stream=null은 권한/에러 → 미보고)
+          const cameraOff = inRoom ? stream === null : !userEnabledRef.current;
+          if (cameraOff) {
+            if (classId) {
+              try {
+                await fetch('/api/v1/camera-captures/off-report', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ classId, jobId: payload.jobId }),
+                });
+              } catch { /* best-effort */ }
+            }
+            return;
+          }
+          if (!stream) return; // ON 판정인데 스트림 없음(채팅 권한/에러 edge) → 캡쳐·보고 X
           if (!classId) return; // class 미진입 → skip
 
           let blob: Blob | null = null;

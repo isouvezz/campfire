@@ -6,10 +6,9 @@ interface Member { userId: string; name: string; role: string }
 
 const MANAGEMENT_ROLES = ['INSTRUCTOR', 'ASSISTANT', 'MANAGER'];
 
-/** 클래스 카메라 감지 설정 — master 토글 / 임계(분) / 수신자(매니저+). */
+/** 클래스 카메라 감지 설정 — master 토글 / 수신자(매니저+). 감지 주기는 캡쳐 주기(10분) 고정. */
 export function CameraDetectionTab({ classId }: { classId: string }) {
   const [enabled, setEnabled] = useState(false);
-  const [thresholdMin, setThresholdMin] = useState(5);
   const [recipients, setRecipients] = useState<string[]>([]);
   const [managers, setManagers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,9 +26,8 @@ export function CameraDetectionTab({ classId }: { classId: string }) {
       if (!alive) return;
       // config 로드 실패 시 default로 폼을 채우면 저장이 실제 설정을 덮어쓸 위험 → 에러 표시 후 저장 차단.
       if (!cfgRes.ok) { setLoadError(true); setLoading(false); return; }
-      const { data } = await cfgRes.json() as { data: { enabled: boolean; thresholdSec: number; recipientUserIds: string[] } };
+      const { data } = await cfgRes.json() as { data: { enabled: boolean; recipientUserIds: string[] } };
       setEnabled(data.enabled);
-      setThresholdMin(Math.round(data.thresholdSec / 60));
       setRecipients(data.recipientUserIds);
       if (memRes.ok) {
         const { data: members } = await memRes.json() as { data: Member[] };
@@ -48,7 +46,7 @@ export function CameraDetectionTab({ classId }: { classId: string }) {
       const res = await fetch(`/api/v1/classes/${classId}/camera-alert-config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled, thresholdSec: thresholdMin * 60, recipientUserIds: recipients }),
+        body: JSON.stringify({ enabled, recipientUserIds: recipients }),
       });
       if (res.ok) {
         const { data } = await res.json() as { data: { recipientUserIds: string[] } };
@@ -80,17 +78,7 @@ export function CameraDetectionTab({ classId }: { classId: string }) {
       </label>
 
       <div className={enabled ? '' : 'pointer-events-none opacity-40'}>
-        <label className="flex items-center justify-between">
-          <span className="text-sm text-zinc-300">임계 시간</span>
-          <span className="flex items-center gap-2">
-            <input
-              type="number" min={1} max={60} value={thresholdMin} disabled={!enabled}
-              onChange={(e) => setThresholdMin(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
-              className="w-16 rounded bg-zinc-800 px-2 py-1 text-right text-sm text-zinc-100 ring-1 ring-zinc-700 focus:ring-orange-500 disabled:cursor-not-allowed"
-            />
-            <span className="text-sm text-zinc-400">분 이상 OFF 시 알림</span>
-          </span>
-        </label>
+        <p className="text-xs text-zinc-500">감지는 자동 캡쳐 주기(약 10분, KST 08:00–19:50)마다 수행됩니다. 카메라를 끈 교육생이 있으면 매 주기 알림이 발송됩니다.</p>
 
         <div className="mt-4">
           <p className="text-sm text-zinc-300">알림 수신자 <span className="text-xs text-zinc-500">(매니저 이상)</span></p>

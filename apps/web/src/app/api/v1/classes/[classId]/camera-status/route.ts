@@ -1,17 +1,19 @@
 import { NextResponse } from 'next/server';
-import { RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { env } from '@/lib/env';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
-import { parseUserId } from '@/lib/livekit-identity';
 
 /**
  * GET /api/v1/classes/:classId/camera-status (매니저+/ADMIN)
- * 현재 강의룸 참가자의 카메라 ON/OFF 실시간 조회 + OFF 경과초(CameraState 기반).
- * 멀티디바이스: userId의 여러 identity 중 하나라도 카메라 ON이면 ON.
+ * 교육생 카메라 현황 — CameraState(캡쳐/off-report로 갱신되는 last-known) 기반.
+ * lastSeenAt이 stale(2 capture interval 초과)이면 'offline'(미상).
+ *
+ * v2: LiveKit 폴링 → 캡쳐 흐름 기반. spec: docs/superpowers/specs/2026-05-22-camera-status-monitoring-v2.md
  */
+// 캡쳐 주기(camera-capture-trigger, 약 10분)의 2배 — 이 이상 신호 없으면 오프라인/미상.
+const STALE_MS = 20 * 60 * 1000;
+
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -27,55 +29,35 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     }
   }
 
-  let apiKey: string;
-  let apiSecret: string;
-  try {
-    apiKey = env.livekit.apiKey();
-    apiSecret = env.livekit.apiSecret();
-  } catch {
-    return NextResponse.json({ error: { code: 'SERVER_ERROR', message: 'LiveKit not configured' } }, { status: 500 });
-  }
-  const host = env.livekit.host ?? 'http://livekit:7880';
-  const svc = new RoomServiceClient(host, apiKey, apiSecret);
-
-  let cameraByUser = new Map<string, boolean>();
-  try {
-    const participants = await svc.listParticipants(`class-${classId}`);
-    for (const p of participants) {
-      const userId = parseUserId(p.identity);
-      const on = (p.tracks ?? []).some((t) => t.source === TrackSource.CAMERA && !t.muted);
-      cameraByUser.set(userId, (cameraByUser.get(userId) ?? false) || on);
-    }
-  } catch {
-    cameraByUser = new Map(); // 빈 룸
-  }
-
-  const allIds = [...cameraByUser.keys()];
-  if (allIds.length === 0) return NextResponse.json({ data: [] });
-
-  // 교육생(STUDENT/MENTOR)만 표시 — 모니터링 대상과 동일 범위(강사/매니저/조교 제외).
-  const studentEnrollments = await prisma.enrollment.findMany({
-    where: { classId, userId: { in: allIds }, role: { in: ['STUDENT', 'MENTOR'] } },
-    select: { userId: true },
+  // 교육생(STUDENT/MENTOR)만 대상. CameraState row가 있는(=한 번이라도 캡쳐/보고된) 교육생 표시.
+  const states = await prisma.cameraState.findMany({
+    where: {
+      classId,
+      user: { enrollments: { some: { classId, role: { in: ['STUDENT', 'MENTOR'] } } } },
+    },
+    select: {
+      userId: true, isOn: true, lastSeenAt: true,
+      user: { select: { name: true, avatarUrl: true } },
+    },
   });
-  const userIds = studentEnrollments.map((e) => e.userId);
-  if (userIds.length === 0) return NextResponse.json({ data: [] });
 
-  const [users, states] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, avatarUrl: true } }),
-    prisma.cameraState.findMany({ where: { classId, userId: { in: userIds } }, select: { userId: true, lastOffAt: true } }),
-  ]);
-  const userMap = new Map(users.map((u) => [u.id, u]));
-  const offAtMap = new Map(states.map((s) => [s.userId, s.lastOffAt]));
   const now = Date.now();
-
-  const data = userIds.map((userId) => {
-    const isOn = cameraByUser.get(userId) ?? false;
-    const lastOffAt = offAtMap.get(userId);
-    const offSec = !isOn && lastOffAt ? Math.max(0, Math.floor((now - lastOffAt.getTime()) / 1000)) : null;
-    const u = userMap.get(userId);
-    return { userId, name: u?.name ?? '사용자', avatarUrl: u?.avatarUrl ?? null, isOn, offSec };
-  }).sort((a, b) => Number(a.isOn) - Number(b.isOn)); // OFF 먼저
+  const data = states.map((s) => {
+    const seenMs = s.lastSeenAt ? s.lastSeenAt.getTime() : 0;
+    const stale = !s.lastSeenAt || now - seenMs > STALE_MS;
+    const status: 'on' | 'off' | 'offline' = stale ? 'offline' : (s.isOn ? 'on' : 'off');
+    return {
+      userId: s.userId,
+      name: s.user.name,
+      avatarUrl: s.user.avatarUrl,
+      status,
+      lastSeenAt: s.lastSeenAt ? s.lastSeenAt.toISOString() : null,
+    };
+  }).sort((a, b) => {
+    // OFF 먼저, 그 다음 offline, on 마지막
+    const rank = (st: string) => (st === 'off' ? 0 : st === 'offline' ? 1 : 2);
+    return rank(a.status) - rank(b.status);
+  });
 
   return NextResponse.json({ data });
 });
