@@ -571,6 +571,9 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     if (!data?.targetUserId || typeof data.targetUserId !== 'string') return;
     if (!data?.channelId || typeof data.channelId !== 'string') return;
     io.to(`user:${data.targetUserId}`).emit('dm:created', { channelId: data.channelId });
+    // 양측 소켓을 DM room에 즉시 구독 (auto-join은 연결 시점 기준이라 신규 DM 누락 방지).
+    io.in(`user:${data.targetUserId}`).socketsJoin(`channel:${data.channelId}`);
+    io.in(`user:${socket.user.id}`).socketsJoin(`channel:${data.channelId}`);
   });
 
   // 핀 변경 알림 (클라이언트가 REST 성공 후 emit)
@@ -591,6 +594,10 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   // 채널 생성/삭제 알림 — 같은 클래스의 등록 사용자에게만 전송
   socket.on('channel:created', async (data: { classId: string; channel: unknown }) => {
     if (!data?.classId || typeof data.classId !== 'string') return;
+    const ch = data.channel as { id?: string; isPrivate?: boolean } | null;
+    const channelId = typeof ch?.id === 'string' ? ch.id : null;
+    // 공개 채널만 클래스 전원 room 구독 (비공개는 channel:member:added 경로로만 — 미초대자 노출 방지).
+    const isPublic = channelId !== null && ch?.isPrivate === false;
     const enrollments = await prisma.enrollment.findMany({
       where: { classId: data.classId },
       select: { userId: true },
@@ -598,8 +605,10 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     for (const e of enrollments) {
       if (e.userId !== socket.user.id) {
         io.to(`user:${e.userId}`).emit('channel:created', data);
+        if (isPublic) io.in(`user:${e.userId}`).socketsJoin(`channel:${channelId}`);
       }
     }
+    if (isPublic) socket.join(`channel:${channelId}`);
   });
 
   socket.on('channel:deleted', async (data: { classId: string; channelId: string }) => {
@@ -613,11 +622,16 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         io.to(`user:${e.userId}`).emit('channel:deleted', data);
       }
     }
+    // 삭제된 채널 room에서 전 소켓 leave.
+    io.in(`channel:${data.channelId}`).socketsLeave(`channel:${data.channelId}`);
   });
 
-  // 비공개 채널 멤버 초대 알림 — 초대된 사용자에게 채널 목록 갱신 신호
+  // 비공개 채널 멤버 초대 알림 — 초대된 사용자에게 채널 목록 갱신 신호 + room 구독
   socket.on('channel:member:added', (data: { classId: string; channelId: string; userId: string; channel: unknown }) => {
     if (!data?.userId || typeof data.userId !== 'string') return;
     io.to(`user:${data.userId}`).emit('channel:created', { classId: data.classId, channel: data.channel });
+    if (typeof data.channelId === 'string') {
+      io.in(`user:${data.userId}`).socketsJoin(`channel:${data.channelId}`);
+    }
   });
 }

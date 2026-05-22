@@ -140,6 +140,28 @@ async function start(): Promise<void> {
     // 사용자별 룸에 join (1:1 알림용 — 채널 초대, 채널 생성 등)
     authedSocket.join(`user:${authedSocket.user.id}`);
 
+    // 서버 주도 구독 — 접근 가능한 모든 채널·DM room에 auto-join.
+    // 클라 join 보강에 의존하던 구조적 결함(reconnect·DM 실시간 누락) 해결.
+    // 주의: socket.join(room 구독)만 추가 — dwell/activity 등 활동 데이터는 일절 건드리지 않음.
+    void (async () => {
+      try {
+        const { prisma } = await import('./lib/prisma.js');
+        const { resolveSubscribedChannelIds } = await import('./socket/subscription.js');
+        const { canAccessChannelContent } = await import('@campfire/shared');
+        const { isDmParticipant } = await import('./lib/dm-name.js');
+        const ids = await resolveSubscribedChannelIds(
+          prisma,
+          authedSocket.user.id,
+          authedSocket.user.role,
+          canAccessChannelContent,
+          isDmParticipant,
+        );
+        for (const id of ids) authedSocket.join(`channel:${id}`);
+      } catch (err) {
+        console.error('[socket] auto-join failed:', err);
+      }
+    })();
+
     registerChatHandlers(io, authedSocket);
     registerPresenceHandlers(io, authedSocket);
     registerVideoHandlers(io, authedSocket);

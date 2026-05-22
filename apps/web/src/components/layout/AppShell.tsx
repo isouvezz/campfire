@@ -71,7 +71,7 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
-  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
+  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket);
   const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
     notifications: threadNotifications,

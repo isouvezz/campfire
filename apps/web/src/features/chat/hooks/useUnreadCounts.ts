@@ -8,16 +8,15 @@ interface UnreadCount {
   unreadCount: number;
 }
 
-export function useUnreadCounts(classId: string | null, activeChannelId: string | null, socket: Socket | null) {
+export function useUnreadCounts(activeChannelId: string | null, socket: Socket | null) {
   const [counts, setCounts] = useState<Map<string, number>>(new Map());
   // 첫 fetch 완료 여부. false면 호출처가 badge 미렌더로 0→N flash 차단.
   const [loaded, setLoaded] = useState(false);
   const lastReadRef = useRef<Map<string, string>>(new Map());
 
-  // 안읽은 수 조회
+  // 안읽은 수 조회 — 전역(클래스 무관). 글로벌 DM·클래스 전환에도 카운트 유지.
   const fetchUnread = useCallback(async () => {
-    if (!classId) { setLoaded(true); return; }
-    const res = await fetch(`/api/v1/classes/${classId}/unread`);
+    const res = await fetch(`/api/v1/unread`);
     if (!res.ok) { setLoaded(true); return; }
     const json = await res.json() as { data: UnreadCount[] };
     const map = new Map<string, number>();
@@ -26,10 +25,9 @@ export function useUnreadCounts(classId: string | null, activeChannelId: string 
     }
     setCounts(map);
     setLoaded(true);
-  }, [classId]);
+  }, []);
 
   useEffect(() => {
-    setLoaded(false);
     fetchUnread();
   }, [fetchUnread]);
 
