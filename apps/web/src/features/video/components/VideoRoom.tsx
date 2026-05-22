@@ -1169,6 +1169,13 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   function onResizeMove(e: React.PointerEvent<HTMLDivElement>) {
     const rs = resizeRef.current;
     if (!rs) return;
+    // 버튼이 안 눌린 채 move = pointerup 누락으로 남은 stale 상태(hover) → 정리하고 중단.
+    // (re-render로 pointer capture가 풀려 up이 다른 요소에서 발생하면 resizeRef가 안 비워질 수 있음)
+    if (e.buttons === 0) {
+      resizeRef.current = null;
+      setIsDragging(false);
+      return;
+    }
     e.stopPropagation();
     const dx = e.clientX - rs.startX;
     const viewport = getWindowViewport();
@@ -1248,6 +1255,12 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const ds = dragRef.current;
     if (!ds) return;
+    // 버튼 안 눌린 채 move = pointerup 누락으로 남은 stale 상태(hover) → 정리하고 중단.
+    if (e.buttons === 0) {
+      dragRef.current = null;
+      if (ds.moved) setIsDragging(false);
+      return;
+    }
     const dx = e.clientX - ds.startX;
     const dy = e.clientY - ds.startY;
     if (!ds.moved && !exceedsDragThreshold(dx, dy)) return;
