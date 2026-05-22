@@ -9,9 +9,3 @@ export function isDmParticipant(name: string, userId: string): boolean {
   if (parts.length !== 3) return false;
   return parts[1] === userId || parts[2] === userId;
 }
-
-/** 두 userId로 DM 채널명 생성 — "dm:{작은id}:{큰id}" (정렬해 유일성 보장). */
-export function buildDmChannelName(userIdA: string, userIdB: string): string {
-  const [first, second] = [userIdA, userIdB].sort();
-  return `dm:${first}:${second}`;
-}

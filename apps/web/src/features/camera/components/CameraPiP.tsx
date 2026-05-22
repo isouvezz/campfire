@@ -152,7 +152,7 @@ export function CameraPiP() {
         width,
         opacity: pos === null ? 0 : 1,
       }}
-      className={`z-[90] select-none overflow-hidden rounded-lg border border-[#ff60004d] bg-[#232428] shadow-2xl ${
+      className={`z-[90] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >

@@ -182,7 +182,6 @@ async function start(): Promise<void> {
     console.error('[camera-capture] init failed:', err);
   }
 
-
   // 카메라 캡쳐 6개월 보관 정리 — 매일 03:30 KST (lounge-cleanup 03:00 직후)
   try {
     await initCaptureCleanupScheduler();

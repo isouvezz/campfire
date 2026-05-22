@@ -31,17 +31,11 @@ export function RoomCameraSync() {
     localParticipant.on('trackUnpublished', sync);
     localParticipant.on('trackMuted', sync);
     localParticipant.on('trackUnmuted', sync);
-
-    // 룸 밖(AppShell)의 카메라 넛지가 "카메라 켜기"를 누르면 이 브릿지로 LiveKit 카메라 ON.
-    function turnOn() { void localParticipant.setCameraEnabled(true); }
-    window.addEventListener('campfire:turn-camera-on', turnOn);
-
     return () => {
       localParticipant.off('trackPublished', sync);
       localParticipant.off('trackUnpublished', sync);
       localParticipant.off('trackMuted', sync);
       localParticipant.off('trackUnmuted', sync);
-      window.removeEventListener('campfire:turn-camera-on', turnOn);
       setCaptureStream(null);
     };
   }, [localParticipant, setCaptureStream]);

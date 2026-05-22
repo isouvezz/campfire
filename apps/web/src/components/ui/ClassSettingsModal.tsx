@@ -12,7 +12,6 @@ import { AnnouncementChannelsTab } from './ClassSettingsModal/tabs/AnnouncementC
 import { GroupsTab } from './ClassSettingsModal/tabs/GroupsTab';
 import { DailyPopupTab } from './ClassSettingsModal/tabs/DailyPopupTab';
 import { AutoMessagesTab } from './ClassSettingsModal/tabs/AutoMessagesTab';
-import { CameraDetectionTab } from './ClassSettingsModal/tabs/CameraDetectionTab';
 import { ClassActivityTab } from './ClassSettingsModal/tabs/ClassActivityTab';
 import { ClassActivityReportTab } from './ClassSettingsModal/tabs/ClassActivityReportTab';
 import { LoungeTab } from './ClassSettingsModal/tabs/LoungeTab';
@@ -77,7 +76,6 @@ export function ClassSettingsModal({ classId, initialTab = 'general', onClose }:
             {tab === 'announcements' && <AnnouncementChannelsTab classId={classId} />}
             {tab === 'daily-popup' && <DailyPopupTab classId={classId} />}
             {tab === 'auto-messages' && <AutoMessagesTab classId={classId} />}
-            {tab === 'camera-detection' && <CameraDetectionTab classId={classId} />}
             {tab === 'activity' && <ClassActivityTab classId={classId} />}
             {tab === 'report' && <ClassActivityReportTab classId={classId} />}
             {tab === 'color' && <ColorTab classId={classId} />}
