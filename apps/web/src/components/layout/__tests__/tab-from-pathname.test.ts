@@ -11,10 +11,12 @@ describe('tabFromPathname', () => {
     expect(tabFromPathname('/c/c1/dm/d1')).toBe('chat');
   });
 
-  it('기타 탭 직접 매핑', () => {
-    for (const t of ['lounge', 'video', 'attendance', 'quiz', 'lab', 'til', 'ca']) {
-      expect(tabFromPathname(`/c/c1/${t}`)).toBe(t);
-    }
+  it('video 탭 직접 매핑', () => {
+    expect(tabFromPathname('/c/c1/video')).toBe('video');
+  });
+
+  it('lounge는 사용 안 함 → chat 디폴트로 fallback (route는 redirect)', () => {
+    expect(tabFromPathname('/c/c1/lounge')).toBe('chat');
   });
 
   it('legacy /channels 경로 → chat', () => {
