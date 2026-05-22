@@ -24,34 +24,26 @@ export const PIP_DRAG_THRESHOLD = 4;
 /** PiP를 viewport 가장자리에서 띄울 기본 여백(px) — clamp/default 위치 모두 동일. */
 export const PIP_VIEWPORT_MARGIN = 8;
 
-/** PiP 가로폭 프리셋(px) — 크기 토글이 이 순서로 순환. */
-export const PIP_WIDTH_PRESETS = [320, 480, 640] as const;
-
-/** PiP 최소 가로폭(px) — 저해상도에서도 컨트롤이 들어갈 최소치. */
+/** PiP 절대 최소 가로폭(px) — 명시 min 미전달 시의 하한. */
 export const PIP_MIN_WIDTH = 240;
 
 /** PiP 최대 가로폭 = 뷰포트 너비의 이 비율 — 화면을 다 덮지 않도록 제한. */
 export const PIP_MAX_WIDTH_RATIO = 0.9;
 
-/** PiP 가로폭을 [MIN, viewport*ratio] 범위로 보정. */
+/** PiP 기본(=최소) 가로폭 — 모바일 192 / 데스크탑 320. 자유 리사이즈의 하한으로도 사용. */
+export function pipDefaultWidth(viewport: Viewport): number {
+  return viewport.width < 640 ? 192 : 320;
+}
+
+/** PiP 가로폭을 [min, viewport*ratio] 범위로 보정. */
 export function clampPipWidth(
   width: number,
   viewport: Viewport,
+  min: number = PIP_MIN_WIDTH,
   ratio: number = PIP_MAX_WIDTH_RATIO,
 ): number {
-  const max = Math.max(PIP_MIN_WIDTH, viewport.width * ratio);
-  return Math.round(Math.max(PIP_MIN_WIDTH, Math.min(max, width)));
-}
-
-/**
- * 다음 가로폭 프리셋으로 순환. current보다 큰 첫 프리셋으로, 없으면 가장 작은 것으로 wrap.
- * 뷰포트에 안 들어가는 프리셋(viewport*ratio 초과)은 제외하고, 모두 초과하면 clamp된 최소.
- */
-export function nextPipWidthPreset(current: number, viewport: Viewport): number {
-  const usable = PIP_WIDTH_PRESETS.filter((w) => w <= viewport.width * PIP_MAX_WIDTH_RATIO);
-  if (usable.length === 0) return clampPipWidth(PIP_WIDTH_PRESETS[0], viewport);
-  const next = usable.find((w) => w > current) ?? usable[0] ?? PIP_WIDTH_PRESETS[0];
-  return clampPipWidth(next, viewport);
+  const max = Math.max(min, viewport.width * ratio);
+  return Math.round(Math.max(min, Math.min(max, width)));
 }
 
 /**

@@ -19,7 +19,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Scaling } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
@@ -57,7 +57,7 @@ import {
   isHandRaised,
   isPinnedTrackMatch,
   isVisibleScreenShareTrack,
-  nextPipWidthPreset,
+  pipDefaultWidth,
 } from './_lib';
 
 interface VideoRoomProps {
@@ -1142,12 +1142,54 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
 
-  // 초기 width 복원: 저장값(clamp) → 뷰포트 기반 default(모바일 192 / 데스크탑 320)
+  // 초기 width 복원: 저장값(clamp) → 뷰포트 기반 default(모바일 192 / 데스크탑 320).
+  // 자유 리사이즈의 하한은 항상 기본폭(= 현재 제공 크기)이라 저장값도 그 하한으로 clamp.
   useEffect(() => {
     const viewport = getWindowViewport();
+    const min = pipDefaultWidth(viewport);
     const saved = getPipWidth();
-    setWidth(saved ? clampPipWidth(saved, viewport) : (viewport.width < 640 ? 192 : 320));
+    setWidth(saved ? clampPipWidth(saved, viewport, min) : min);
   }, []);
+
+  // 테두리 드래그 리사이즈 — 가로폭만 조정(공유화면 16:9가 width에 따라 스케일).
+  // anchorRight=true(좌측 핸들)면 우측 모서리 고정, false(우측 핸들)면 좌측 고정.
+  const resizeRef = useRef<{ startX: number; startWidth: number; rightEdge: number; anchorRight: boolean } | null>(null);
+  const pendingWidthRef = useRef<number | null>(null);
+
+  function onResizeDown(e: React.PointerEvent<HTMLDivElement>, anchorRight: boolean) {
+    e.stopPropagation();
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    resizeRef.current = { startX: e.clientX, startWidth: rect.width, rightEdge: rect.right, anchorRight };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDragging(true);
+  }
+
+  function onResizeMove(e: React.PointerEvent<HTMLDivElement>) {
+    const rs = resizeRef.current;
+    if (!rs) return;
+    e.stopPropagation();
+    const dx = e.clientX - rs.startX;
+    const viewport = getWindowViewport();
+    const min = pipDefaultWidth(viewport);
+    const newWidth = clampPipWidth(rs.anchorRight ? rs.startWidth - dx : rs.startWidth + dx, viewport, min);
+    pendingWidthRef.current = newWidth;
+    setWidth(newWidth);
+    if (rs.anchorRight) {
+      setPosition((prev) => prev ? { x: rs.rightEdge - newWidth, y: prev.y } : prev);
+    }
+  }
+
+  function onResizeUp(e: React.PointerEvent<HTMLDivElement>) {
+    const rs = resizeRef.current;
+    resizeRef.current = null;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 캡처 안 됐을 수도 */ }
+    if (!rs) return;
+    setIsDragging(false);
+    if (pendingWidthRef.current != null) savePipWidth(pendingWidthRef.current);
+    if (position) savePipPosition(position);
+  }
 
   // 초기 위치 복원: 저장값 → 우측 하단 fallback
   useEffect(() => {
@@ -1163,13 +1205,6 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
     }
     setPosition(getPipDefaultPosition(w, h, viewport));
   }, []);
-
-  function cycleSize() {
-    const viewport = getWindowViewport();
-    const nw = nextPipWidthPreset(width ?? 320, viewport);
-    setWidth(nw);
-    savePipWidth(nw);
-  }
 
   // 창 리사이즈 시 PiP가 viewport 밖으로 안 나가도록 보정
   useEffect(() => {
@@ -1249,9 +1284,11 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
       }`}
       style={width ? { ...positioned, width } : positioned}
     >
-      {/* 화면공유 영역 — 활성 시에만 비디오 위에 stack. 16:9, 본인 카메라와 동일 폭.
-          object-contain으로 종횡비 유지 (정사각 모니터 share 등의 letterbox 허용). 드래그 핸들로도 동작. */}
-      {activeShareRef && activeShareRef.publication && (
+      {/* 메인 영상 = 드래그 이동 핸들.
+          - 화면공유 활성: 공유화면을 메인(16:9)으로, 본인 카메라는 우하단 고정 크기 썸네일(overlay)로.
+            테두리 리사이즈는 PiP width만 바꾸므로 공유화면만 스케일되고 썸네일은 고정 px라 안 커짐.
+          - 화면공유 없음: 본인 카메라가 메인. */}
+      {activeShareRef && activeShareRef.publication ? (
         <div
           role="button"
           aria-label="화면공유 PiP 드래그 핸들"
@@ -1273,55 +1310,65 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           <div className="pointer-events-none absolute left-2 top-2 flex items-center rounded-full bg-black/60 px-2 py-0.5">
             <span className="text-[10px] text-white">화면공유</span>
           </div>
+          {/* 본인 카메라 — 고정 크기(w-20) 썸네일. 리사이즈 시 스케일되지 않음. */}
+          <div className="pointer-events-none absolute bottom-2 right-2 w-20 overflow-hidden rounded-md border border-zinc-600/60 bg-zinc-900 shadow-lg" style={{ aspectRatio: '16 / 9' }}>
+            {camTrack?.track && !isCamOff ? (
+              <VideoTrack
+                trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center">
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-700 text-xs font-bold text-zinc-300">
+                  {localParticipant.name?.charAt(0) ?? '?'}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div
+          role="button"
+          aria-label="PiP 드래그 핸들"
+          className={`relative bg-zinc-800 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          style={{ aspectRatio: '16 / 9', touchAction: 'none' }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          {camTrack?.track && !isCamOff ? (
+            <VideoTrack
+              trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-zinc-500">
+              <div className="text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-zinc-700 text-2xl font-bold text-zinc-300">
+                  {localParticipant.name?.charAt(0) ?? '?'}
+                </div>
+                <div className="mt-2 text-xs">{participants.length}명 참여 중</div>
+              </div>
+            </div>
+          )}
+          <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
+            <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
+            <span className="text-[10px] text-white">강의 연결됨</span>
+          </div>
         </div>
       )}
 
-      {/* 본인 카메라 영역 = 드래그 핸들. 단, 화면공유 활성 시 숨김 — 공유화면을 크게 보려고
-          PiP를 키웠을 때 카메라 블록이 세로 공간을 차지해 화면공유가 작아지는 것을 방지.
-          화면공유가 없을 땐 이 블록이 드래그 핸들 역할. */}
-      {!activeShareRef && (
-      <div
-        role="button"
-        aria-label="PiP 드래그 핸들"
-        className={`relative h-28 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        style={{ touchAction: 'none' }}
-      >
-        {camTrack?.track && !isCamOff ? (
-          <VideoTrack
-            trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-zinc-500">
-            <div className="text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-zinc-700 text-2xl font-bold text-zinc-300">
-                {localParticipant.name?.charAt(0) ?? '?'}
-              </div>
-              <div className="mt-2 text-xs">{participants.length}명 참여 중</div>
-            </div>
-          </div>
-        )}
-        <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
-          <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
-          <span className="text-[10px] text-white">강의 연결됨</span>
-        </div>
-      </div>
-      )}
+      {/* 테두리 리사이즈 핸들 — 좌/우 테두리 + 하단 모서리. 가로폭만 조정해 공유화면만 스케일.
+          드래그-이동(메인 영상)과 충돌 없게 stopPropagation. */}
+      <div className="absolute inset-y-0 right-0 z-20 w-2.5 cursor-ew-resize" style={{ touchAction: 'none' }} role="separator" aria-label="크기 조절 (오른쪽 테두리)" onPointerDown={(e) => onResizeDown(e, false)} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
+      <div className="absolute inset-y-0 left-0 z-20 w-2.5 cursor-ew-resize" style={{ touchAction: 'none' }} role="separator" aria-label="크기 조절 (왼쪽 테두리)" onPointerDown={(e) => onResizeDown(e, true)} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
+      <div className="absolute bottom-0 right-0 z-20 h-3.5 w-3.5 cursor-nwse-resize" style={{ touchAction: 'none' }} aria-hidden onPointerDown={(e) => onResizeDown(e, false)} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
+      <div className="absolute bottom-0 left-0 z-20 h-3.5 w-3.5 cursor-nesw-resize" style={{ touchAction: 'none' }} aria-hidden onPointerDown={(e) => onResizeDown(e, true)} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
+
       <div className="flex items-center justify-between px-3 py-2">
         <div className="text-xs text-zinc-400">{participants.length}명</div>
         <div className="flex gap-1">
-          <button
-            onClick={cycleSize}
-            className="rounded bg-zinc-700 p-1.5 text-zinc-300 hover:bg-zinc-600"
-            title="크기 변경"
-            aria-label="PiP 크기 변경"
-          >
-            <Scaling size={14} />
-          </button>
           <button
             onClick={() => localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)}
             className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}

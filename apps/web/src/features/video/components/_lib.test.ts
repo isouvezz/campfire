@@ -34,9 +34,8 @@ import {
   PIP_DRAG_THRESHOLD,
   PIP_VIEWPORT_MARGIN,
   PIP_MIN_WIDTH,
-  PIP_WIDTH_PRESETS,
   clampPipWidth,
-  nextPipWidthPreset,
+  pipDefaultWidth,
   REACTION_ANONYMOUS_SENDER_NAME,
   REACTION_DISPLAY_MS,
   REACTION_EMOJIS,
@@ -148,38 +147,33 @@ describe('clampPipWidth', () => {
     expect(clampPipWidth(480, wide)).toBe(480);
   });
 
-  it('MIN 미만은 MIN으로', () => {
+  it('기본 MIN 미만은 MIN으로', () => {
     expect(clampPipWidth(100, wide)).toBe(PIP_MIN_WIDTH);
+  });
+
+  it('명시 min 전달 시 그 값을 하한으로', () => {
+    // 자유 리사이즈는 현재 기본폭(320)을 하한으로 전달
+    expect(clampPipWidth(100, wide, 320)).toBe(320);
+    expect(clampPipWidth(500, wide, 320)).toBe(500);
   });
 
   it('viewport*0.9 초과는 그 값으로 cap', () => {
     // 360px 폰: max = 360*0.9 = 324
-    expect(clampPipWidth(640, { width: 360, height: 800 })).toBe(324);
+    expect(clampPipWidth(640, { width: 360, height: 800 }, 192)).toBe(324);
   });
 
-  it('초저해상도에서도 MIN은 보장', () => {
-    // width 200 → 0.9*200=180 < MIN(240) → MIN 우선
+  it('초저해상도에서도 min은 보장(min이 max보다 클 때 min 우선)', () => {
+    // width 200 → 0.9*200=180 < min(240) → min 우선
     expect(clampPipWidth(640, { width: 200, height: 400 })).toBe(PIP_MIN_WIDTH);
   });
 });
 
-describe('nextPipWidthPreset', () => {
-  const wide = { width: 1920, height: 1080 };
-
-  it('current보다 큰 첫 프리셋으로', () => {
-    expect(nextPipWidthPreset(320, wide)).toBe(480);
-    expect(nextPipWidthPreset(480, wide)).toBe(640);
+describe('pipDefaultWidth', () => {
+  it('모바일(<640)은 192', () => {
+    expect(pipDefaultWidth({ width: 390, height: 800 })).toBe(192);
   });
-
-  it('최대 프리셋에서 가장 작은 것으로 wrap', () => {
-    expect(nextPipWidthPreset(640, wide)).toBe(PIP_WIDTH_PRESETS[0]);
-  });
-
-  it('뷰포트에 안 들어가는 프리셋은 제외(640 불가한 폰)', () => {
-    // 500px: 0.9*500=450 → 320만 usable. 어떤 current든 320으로.
-    const vp = { width: 500, height: 900 };
-    expect(nextPipWidthPreset(320, vp)).toBe(320);
-    expect(nextPipWidthPreset(480, vp)).toBe(320);
+  it('데스크탑(>=640)은 320', () => {
+    expect(pipDefaultWidth({ width: 1280, height: 800 })).toBe(320);
   });
 });
 
