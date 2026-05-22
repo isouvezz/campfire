@@ -168,9 +168,21 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
     // 통합 dwell_sessions — 부분 성공 차단 위해 prisma.$transaction으로 일괄 create.
     // 배치 내 같은 type 다수 채널이 동시에 열려있는 게 정상 (각 채널이 별 row) — closeOther 옵션 불필요.
-    // batch는 초기 로딩(빈 상태)에서 호출되므로 idempotency 검사 생략하고 직접 create.
+    // idempotency: reconnect/단일 join 중복 등으로 이미 열린 (type,targetId)는 skip (중복 orphan 방지).
     if (joinedForDwell.length > 0) {
-      const ops = joinedForDwell.map((ch) =>
+      const existingOpen = await prisma.dwellSession.findMany({
+        where: {
+          userId: socket.user.id,
+          endedAt: null,
+          targetId: { in: joinedForDwell.map((c) => c.id) },
+        },
+        select: { type: true, targetId: true },
+      });
+      const openKeys = new Set(existingOpen.map((e) => `${e.type}:${e.targetId}`));
+      const toCreate = joinedForDwell.filter(
+        (ch) => !openKeys.has(`${ch.type === 'DM' ? 'DM' : 'CHAT_CHANNEL'}:${ch.id}`),
+      );
+      const ops = toCreate.map((ch) =>
         prisma.dwellSession.create({
           data: {
             userId: socket.user.id,
@@ -183,7 +195,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       );
 
       try {
-        await prisma.$transaction(ops);
+        if (ops.length > 0) await prisma.$transaction(ops);
 
         // 첫 채널의 classId로 activity-session 진입 (기존 동작 유지).
         const firstClassId = joinedForDwell.find((c) => c.classId)?.classId;

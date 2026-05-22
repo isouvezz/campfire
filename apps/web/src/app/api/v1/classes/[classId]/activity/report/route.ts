@@ -242,11 +242,11 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
   const attendanceMap = new Map(attendanceRows.map((r) => [r.user_id, Number(r.attended_days)]));
 
   // Phase 4a Task 15 — per-type duration map. DM은 클래스 무관 전역이라 리포트에서 제외(쿼리 단계).
+  // video 시간은 audit_logs 기반 videoMs 단일소스 사용 (VIDEO_LECTURE dwell 집계는 제거 — cap 불일치).
   type PerTypeDurations = {
     chatChannelSec: number;
     voiceSec: number;
     loungeSec: number;
-    videoLectureSec: number;
   };
   const dwellByUser = new Map<string, PerTypeDurations>();
   for (const r of dwellRows) {
@@ -254,13 +254,11 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       chatChannelSec: 0,
       voiceSec: 0,
       loungeSec: 0,
-      videoLectureSec: 0,
     };
     const sec = Number(r.duration_sec);
     if (r.type === 'CHAT_CHANNEL') acc.chatChannelSec += sec;
     else if (r.type === 'VOICE_CHANNEL') acc.voiceSec += sec;
     else if (r.type === 'LOUNGE') acc.loungeSec += sec;
-    else if (r.type === 'VIDEO_LECTURE') acc.videoLectureSec += sec;
     dwellByUser.set(r.user_id, acc);
   }
 
@@ -298,8 +296,6 @@ export const GET = withErrorHandler(async (req: Request, { params }: Ctx) => {
       // Phase 4a Task 15 — additive per-type durations (seconds). DM은 클래스 무관 전역이라 제외.
       loungeDurationSec: dwell?.loungeSec ?? 0,
       voiceDurationSec: dwell?.voiceSec ?? 0,
-      // VIDEO_LECTURE dwell 응답에 누락되어 강의 활동시간 통계 불가 → 추가.
-      videoLectureDurationSec: dwell?.videoLectureSec ?? 0,
       // CHAT_CHANNEL은 dwell 직접 집계값을 싣는다 (프론트 역산 제거용).
       chatChannelDurationSec: dwell?.chatChannelSec ?? 0,
     };

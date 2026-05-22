@@ -93,7 +93,6 @@ describe('toCsv', () => {
           attendedDays: 7,
           loungeDurationSec: 0,
           voiceDurationSec: 0,
-          videoLectureDurationSec: 0,
           chatChannelDurationSec: 0,
         },
       ],

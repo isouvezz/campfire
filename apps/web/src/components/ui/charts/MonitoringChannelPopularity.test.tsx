@@ -87,7 +87,6 @@ function makeMember(
     attendedDays: partial.attendedDays ?? 0,
     loungeDurationSec: partial.loungeDurationSec ?? 0,
     voiceDurationSec: partial.voiceDurationSec ?? 0,
-    videoLectureDurationSec: partial.videoLectureDurationSec ?? 0,
     chatChannelDurationSec: partial.chatChannelDurationSec ?? 0,
   };
 }

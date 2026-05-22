@@ -240,8 +240,6 @@ export interface ActivityReportMemberDto {
   loungeDurationSec: number;
   /** Phase 4a: 기간 내 VOICE_CHANNEL dwell 누적 시간 (초). */
   voiceDurationSec: number;
-  /** Phase 4a: 기간 내 VIDEO_LECTURE dwell 누적 시간 (초). */
-  videoLectureDurationSec: number;
   /** 기간 내 CHAT_CHANNEL dwell 누적 시간 (초). dwell 직접 집계 — activityMs 역산 아님. */
   chatChannelDurationSec: number;
 }
