@@ -29,6 +29,40 @@
 
 ---
 
+## 2026-05-22 (활동 데이터 신뢰도 — 감사 + P0·P1 + 운영 배포)
+
+### 컨텍스트
+"사용자 행동을 로그·세션으로 쌓아 관리자에게 보여주는" 핵심 기능의 데이터 신뢰도가 낮다는 문제 제기. 활동 리포트·대시보드·멤버상세 전면 감사 후 spec→plan→구현→배포.
+
+### 감사 결과 (근본원인 RC1~3)
+- **RC1 중복 추적**: 채팅 채널 진입 한 번이 `ActivitySession`+`DwellSession(CHAT_CHANNEL)`+`ChannelDwellSession` 3곳에 기록. 화면마다 다른 테이블을 읽어 같은 채널 체류 시간이 화면마다 다르게 표시.
+- **RC2 cleanup 비대칭 + open 보간**: `COALESCE(ended_at, NOW())` 보간인데 cron cleanup이 DwellSession에만 있고 ActivitySession·ChannelDwellSession은 startup 1회뿐 → 미종료 세션 무한 누적 → 활동시간·출석 과대.
+- **RC3 채팅시간 역산**: `buildTypeRows`가 채팅을 `activityMs − voice − lounge − video`로 역산(출처 다른 테이블 뺄셈) → 음수 clamp/과대.
+
+### Completed
+- **선행 (#282)**: 활동 리포트 DM 전역합산 제외 + 인기채널 부분합(top3) → 전수집계.
+- **P0 (#283 docs, #284 구현)**: ActivitySession·ChannelDwellSession orphan cleanup 주기 cron화 + 채팅시간 `chatChannelDurationSec` 직접집계. ⚠️ #283에 구현 commit이 push 타이밍으로 누락되어 #284로 cherry-pick 복구.
+- **P1 (#288)**: 채널 체류 단일소스화(D1 옵션 A) — 멤버상세·"오늘 채널"을 `dwell_sessions` 기반으로, `ChannelDwellSession` write·cron·lib·모델 폐기. 대시보드 히트맵·시계열을 `activity_sessions` 기반으로(동시 type 중복 합산 제거).
+
+### 운영 배포 (152.70.246.166, exit 0)
+- 누적분 일괄 배포: 채널 카테고리(#276~278) + 활동 리포트(#282) + P0·P1.
+- ⚠️ **마이그레이션 `20260522161051`**: `activity_sessions`·`dwell_sessions` TRUNCATE + `channel_dwell_sessions` DROP. owner 결정(과거 데이터 말소, 새로 쌓는 것만 신뢰)에 따라 **활동 데이터 0부터 재시작**.
+- health 전부 통과 (API 200, Web 307, DB ready, 분리호스트 up, migration drift 0/36 적용).
+
+### 설계 결정
+- **D1 옵션 A 확정**: 채널 체류 단일 소스 = `DwellSession`. `ChannelDwellSession` 폐기. 근거: 활동종류 차트가 한 테이블 type별로 일관, 통합 lifecycle 성숙, VOICE 자연 포함. targetId FK 부재는 분석 데이터엔 오히려 과거기록 보존 이점.
+- DM은 클래스 무관 전역(classId=null)이라 리포트에서 제외 (#282).
+
+### Next (P2 — 미진행)
+- 단위 ms 표준화 / batch join idempotency / video 이중소스(audit vs dwell cap 불일치) / attendance dead path 정리 / 멀티탭 refCount.
+
+### 메타
+- spec: docs/superpowers/specs/2026-05-22-activity-data-integrity.md
+- plan: docs/superpowers/plans/2026-05-22-activity-data-integrity-p0.md, -p1.md
+- 배포 후 실 기능 검증(활동 리포트 0부터 정상, 화면 간 채널시간 일치)은 운영 화면에서 확인 권장 (memory feedback_must_test).
+
+---
+
 ## 2026-05-21 (channel-categories polish — PR #276 ~ #278)
 
 ### 컨텍스트
