@@ -1,0 +1,17 @@
+[Unit]
+Description=Campfire loadtest agent
+After=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/loadtest/agent
+EnvironmentFile=/home/ubuntu/loadtest/.env.loadtest-agent
+ExecStart=/usr/local/bin/node-loadtest /home/ubuntu/loadtest/agent/server.mjs
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

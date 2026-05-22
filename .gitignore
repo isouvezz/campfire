@@ -37,6 +37,8 @@ prisma/*.db
 # test
 coverage/
 .playwright-mcp/
+**/test-results/
+**/playwright-report/
 
 # vitest coverage output
 **/.coverage/
@@ -62,6 +64,7 @@ apps/web/public/uploads/*
 !apps/web/public/uploads/.gitkeep
 infra/prometheus/targets/*.json
 infra/loadtest/.env.loadtest
+.env.loadtest-secret
 
 # Claude Code & skills working files
 .agents/
