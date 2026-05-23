@@ -82,6 +82,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   }
 
   const [kickConfirm, setKickConfirm] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
   async function handleKick(userId: string) {
     try {
@@ -105,7 +106,9 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   if (!isOpen) return null;
 
   // 역할별 그룹핑 + 온라인 우선 정렬
-  const grouped = groupMembersByRole(members);
+  const q = query.trim().toLowerCase();
+  const visibleMembers = q ? members.filter((m) => m.name.toLowerCase().includes(q)) : members;
+  const grouped = groupMembersByRole(visibleMembers);
   const sortedRoles = sortRoleKeysByOrder(Object.keys(grouped), ROLE_ORDER);
 
   return (
@@ -118,6 +121,17 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       widthClassName="md:w-64"
     >
       <div className="px-2 py-2">
+        <div className="px-1 pb-2">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="멤버 검색…"
+            className="w-full rounded bg-zinc-800 px-2 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          />
+        </div>
+        {!isLoading && q && sortedRoles.length === 0 && (
+          <p className="px-2 py-4 text-center text-xs text-zinc-500">검색 결과 없음</p>
+        )}
         {isLoading && (
           <div className="space-y-3 px-1">
             {[1, 2, 3, 4, 5].map((i) => (

@@ -8,7 +8,6 @@ import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories
 import { useCreateChannelCategory } from '@/features/chat/hooks/useCreateChannelCategory';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelCategorySection } from '@/features/chat/components/ChannelCategorySection';
-import { NewDmPicker } from '@/features/chat/components/NewDmPicker';
 import { getCollapsedCategories, setCollapsedCategories } from '@/features/chat/lib/category-collapse-storage';
 import { CSS } from '@dnd-kit/utilities';
 import { FavoritesSection } from '../FavoritesSection';
@@ -125,7 +124,6 @@ export const ChatSidebar = memo(function ChatSidebar({
   }, [hideDmTarget]);
 
   const [dmCollapsed, setDmCollapsed] = useState(false);
-  const [dmPickerOpen, setDmPickerOpen] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
@@ -345,21 +343,16 @@ export const ChatSidebar = memo(function ChatSidebar({
           </div>
         )}
 
-        {/* DM 섹션 — 클래스가 선택되면 헤더(+ 버튼 포함) 항상 표시, 목록은 1건 이상일 때만 */}
-        {selectedClassId && (
+        {/* DM 섹션 — 목록이 1건 이상일 때만 표시 */}
+        {dmList.length > 0 && (
           <div className="px-2 py-2">
-            <div className="flex items-center">
-              <button
-                onClick={() => setDmCollapsed((v) => !v)}
-                className="flex flex-1 items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
-              >
-                {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
-                <span>다이렉트 메시지</span>
-              </button>
-              <button onClick={() => setDmPickerOpen(true)} className="ml-auto rounded p-0.5 text-zinc-500 hover:text-zinc-200" title="새 메시지" aria-label="새 다이렉트 메시지">
-                <Plus size={12} />
-              </button>
-            </div>
+            <button
+              onClick={() => setDmCollapsed((v) => !v)}
+              className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+            >
+              {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+              <span>다이렉트 메시지</span>
+            </button>
 
             {!dmCollapsed && dmList.length > 0 && (
               <ul className="mt-1 space-y-1.5">
@@ -443,11 +436,6 @@ export const ChatSidebar = memo(function ChatSidebar({
         />
       )}
 
-      {/* 새 DM 유저 검색 피커 */}
-      {dmPickerOpen && selectedClassId && (
-        <NewDmPicker classId={selectedClassId} onClose={() => setDmPickerOpen(false)}
-          onCreated={(chId, userName) => onDmSelect?.(chId, userName)} />
-      )}
     </>
   );
 });

@@ -3,6 +3,7 @@
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Paperclip, Send, Smile, X } from 'lucide-react';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Mention from '@tiptap/extension-mention';
@@ -531,23 +532,21 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
       <div className="rounded-lg bg-[#40444b]">
         {editor && (
-          <div className="flex items-center gap-0.5 border-b border-zinc-700/40 px-3 py-1">
+          <BubbleMenu editor={editor} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
             {([
               ['bold', '굵게', () => editor.chain().focus().toggleBold().run(), 'B'],
               ['italic', '기울임', () => editor.chain().focus().toggleItalic().run(), 'I'],
               ['strike', '취소선', () => editor.chain().focus().toggleStrike().run(), 'S'],
               ['code', '코드', () => editor.chain().focus().toggleCode().run(), '<>'],
-              ['bulletList', '글머리표', () => editor.chain().focus().toggleBulletList().run(), '•'],
-              ['orderedList', '번호', () => editor.chain().focus().toggleOrderedList().run(), '1.'],
             ] as const).map(([mark, title, cmd, label]) => (
               <button key={mark} type="button" onMouseDown={(e) => { e.preventDefault(); cmd(); }} title={title}
-                className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive(mark) ? 'bg-zinc-600 text-white' : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'}`}>
+                className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive(mark) ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>
                 {label}
               </button>
             ))}
             <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt('링크 URL'); if (url) editor.chain().focus().setLink({ href: url }).run(); }} title="링크"
-              className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive('link') ? 'bg-zinc-600 text-white' : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
-          </div>
+              className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive('link') ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
+          </BubbleMenu>
         )}
         <div className="flex items-center gap-1.5 px-3 py-1.5">
           <button
