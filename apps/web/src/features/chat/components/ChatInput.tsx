@@ -2,17 +2,22 @@
 
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Paperclip, Send, Smile, X } from 'lucide-react';
-import { useEditor, EditorContent, type Editor } from '@tiptap/react';
+import { useEditor, EditorContent, type Editor, ReactNodeViewRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
+import { CodeBlockView } from './CodeBlockView';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Mention from '@tiptap/extension-mention';
 import Link from '@tiptap/extension-link';
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import { createLowlight, common } from 'lowlight';
 import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
 import { formatFileSize, replaceEmojiShortcodes } from './_lib';
+
+const lowlight = createLowlight(common);
 
 const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
 
@@ -92,7 +97,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       }),
       StarterKit.configure({
         hardBreak: false, // Shift+Enter를 splitBlock으로 대체
-        codeBlock: { HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1 overflow-x-auto max-w-full' } },
+        codeBlock: false,
         code: { HTMLAttributes: { class: 'rounded bg-zinc-700/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
         bulletList: { HTMLAttributes: { class: 'ml-4 list-disc' } },
         orderedList: { HTMLAttributes: { class: 'ml-4 list-decimal' } },
@@ -100,6 +105,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         bold: { HTMLAttributes: { class: 'font-bold text-white' } },
         italic: { HTMLAttributes: { class: 'italic' } },
         strike: { HTMLAttributes: { class: 'line-through text-zinc-500' } },
+      }),
+      CodeBlockLowlight.extend({
+        addNodeView() { return ReactNodeViewRenderer(CodeBlockView); },
+      }).configure({
+        lowlight,
+        defaultLanguage: 'plaintext',
+        HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1 overflow-x-auto max-w-full' },
       }),
       Link.configure({ openOnClick: false, autolink: true }),
       Placeholder.configure({
@@ -546,6 +558,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             ))}
             <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt('링크 URL'); if (url) editor.chain().focus().setLink({ href: url }).run(); }} title="링크"
               className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive('link') ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
+            <button type="button" onMouseDown={(e) => { e.preventDefault(); editor.chain().focus().toggleCodeBlock().run(); }} title="코드블록"
+              className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive('codeBlock') ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>{'{ }'}</button>
           </BubbleMenu>
         )}
         <div className="flex items-center gap-1.5 px-3 py-1.5">

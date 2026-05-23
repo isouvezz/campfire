@@ -12,6 +12,26 @@ describe('jsonToMarkdown', () => {
     expect(jsonToMarkdown(json)).toBe('hello');
   });
 
+  it('codeBlock language → ```lang fence', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'codeBlock', attrs: { language: 'typescript' }, content: [{ type: 'text', text: 'const a = 1;' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('```typescript\nconst a = 1;\n```');
+  });
+
+  it('codeBlock plaintext/언어없음 → 언어 없는 ``` fence', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'codeBlock', attrs: { language: 'plaintext' }, content: [{ type: 'text', text: 'plain' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('```\nplain\n```');
+  });
+
   it('link mark → [text](href) 마크다운', () => {
     const json = {
       type: 'doc',
