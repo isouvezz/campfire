@@ -661,9 +661,15 @@ export function ChatPanel({
         <ThreadPanel
           parentMessage={threadMessage}
           currentUserId={userId}
+          classId={classId}
+          channelName={channelName}
+          channelType={channelType}
           onClose={() => setThreadMessage(null)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          getUserStatus={getUserStatus}
+          onSendDM={handleSendDm}
+          onMention={handleMention}
         />
       )}
 

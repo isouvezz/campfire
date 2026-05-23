@@ -18,6 +18,7 @@ import {
   formatFullDateTime,
   formatRelativeTime,
   formatReplyCountLabel,
+  formatThreadLastReply,
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
@@ -364,8 +365,16 @@ const MessageItem = memo(function MessageItem({
             )}
 
             {(msg.replyCount ?? 0) > 0 && (
-              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300 hover:underline">
-                <MessageSquare size={12} /><span>{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
+              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-2 rounded-md border border-transparent px-1.5 py-1 hover:border-zinc-700 hover:bg-[#2b2d31]">
+                <div className="flex -space-x-1.5">
+                  {(msg.threadParticipants ?? []).map((p) => (
+                    <Avatar key={p.id} userId={p.id} name={p.name} avatarUrl={p.avatarUrl} size="xs" />
+                  ))}
+                </div>
+                <span className="text-xs font-medium text-orange-400 hover:underline">{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
+                {msg.threadLastReplyAt && (
+                  <span className="text-[11px] text-zinc-500">마지막 답글 {formatThreadLastReply(msg.threadLastReplyAt)}</span>
+                )}
               </button>
             )}
           </div>

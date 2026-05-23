@@ -95,6 +95,26 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   // 시간순 정렬: before(역순) + target + after
   const all = [...before.reverse(), targetMsg, ...after];
 
+  // 스레드 요약 배치: 로드된 메시지의 답글 참여자(최대 3, 중복 제거)·마지막 답글 시각
+  const parentIds = all.map((m) => m.id);
+  const threadSummary = new Map<string, { lastReplyAt: string; participants: { id: string; name: string; avatarUrl: string | null }[] }>();
+  if (parentIds.length > 0) {
+    const threadReplies = await prisma.message.findMany({
+      where: { threadId: { in: parentIds }, deletedAt: null },
+      orderBy: { createdAt: 'asc' },
+      select: { threadId: true, createdAt: true, user: { select: { id: true, name: true, avatarUrl: true } } },
+    });
+    for (const r of threadReplies) {
+      if (!r.threadId) continue;
+      const cur = threadSummary.get(r.threadId) ?? { lastReplyAt: '', participants: [] };
+      cur.lastReplyAt = r.createdAt.toISOString();
+      if (cur.participants.length < 3 && !cur.participants.some((p) => p.id === r.user.id)) {
+        cur.participants.push({ id: r.user.id, name: r.user.name, avatarUrl: r.user.avatarUrl });
+      }
+      threadSummary.set(r.threadId, cur);
+    }
+  }
+
   const data = all.map((m) => {
     const reactionMap = new Map<string, { count: number; users: string[]; reacted: boolean }>();
     for (const r of m.reactions) {
@@ -121,6 +141,8 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       replyCount: m._count.replies,
       attachments: m.attachments,
       reactions,
+      threadLastReplyAt: threadSummary.get(m.id)?.lastReplyAt ?? null,
+      threadParticipants: threadSummary.get(m.id)?.participants ?? [],
       pinnedAt: m.pinnedAt ? m.pinnedAt.toISOString() : null,
     };
   });

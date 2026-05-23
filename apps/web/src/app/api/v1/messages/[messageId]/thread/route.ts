@@ -7,6 +7,7 @@ import { getEmitter } from '@/lib/socket-emitter';
 import { isManagementRole } from '@campfire/shared';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
+import { getMaxUploadSizeBytes } from '@/lib/system-settings';
 
 // 스레드 메시지 목록 조회
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ messageId: string }> }) => {
@@ -53,7 +54,11 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     orderBy: { createdAt: 'asc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+    include: {
+      user: { select: { id: true, name: true, avatarUrl: true } },
+      attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+      reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
+    },
   });
 
   const hasMore = replies.length > limit;
@@ -64,18 +69,47 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     where: { threadId: messageId, deletedAt: null },
   });
 
-  return NextResponse.json({
-    data: items.map((m) => ({
+  // 작성자 클래스 역할 배치 조회 (이름 색상용)
+  const replyUserIds = [...new Set(items.map((m) => m.user.id))];
+  const roleMap = new Map<string, string>();
+  if (parent.channel.classId && replyUserIds.length > 0) {
+    const ens = await prisma.enrollment.findMany({
+      where: { classId: parent.channel.classId, userId: { in: replyUserIds } },
+      select: { userId: true, role: true },
+    });
+    for (const e of ens) roleMap.set(e.userId, e.role);
+  }
+
+  const data = items.map((m) => {
+    const reactionMap = new Map<string, { count: number; users: string[]; reacted: boolean }>();
+    for (const r of m.reactions) {
+      const entry = reactionMap.get(r.emoji) ?? { count: 0, users: [], reacted: false };
+      entry.count++;
+      entry.users.push(r.user.name);
+      if (r.userId === session.user.id) entry.reacted = true;
+      reactionMap.set(r.emoji, entry);
+    }
+    const reactions = Array.from(reactionMap.entries()).map(([emoji, info]) => ({
+      emoji, count: info.count, users: info.users, reacted: info.reacted,
+    }));
+    return {
       id: m.id,
       channelId: m.channelId,
       threadId: m.threadId,
       userId: m.user.id,
       userName: m.user.name,
       userAvatarUrl: m.user.avatarUrl,
+      userRole: roleMap.get(m.user.id) ?? null,
       content: m.content,
       createdAt: m.createdAt.toISOString(),
       updatedAt: m.updatedAt.toISOString(),
-    })),
+      attachments: m.attachments,
+      reactions,
+    };
+  });
+
+  return NextResponse.json({
+    data,
     meta: {
       replyCount,
       pagination: {
@@ -94,7 +128,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   }
 
   const { messageId } = await params;
-  const body = (await req.json()) as { content?: string };
+  const body = (await req.json()) as { content?: string; attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[] };
 
   if (!body.content || body.content.length === 0 || body.content.length > 2000) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Content must be 1-2000 characters' } }, { status: 400 });
@@ -146,14 +180,33 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     }
   }
 
+  const rawAttachments = body.attachments;
+  // 실제 파일은 /api/v1/upload에서 cap됨 — 이건 client가 보낸 metadata 보호 cap (메인 메시지와 동일)
+  const maxFileSize = await getMaxUploadSizeBytes();
+  const attachmentData = rawAttachments?.map((a) => {
+    try { new URL(a.url); } catch { return null; }
+    return {
+      fileName: String(a.fileName ?? '').slice(0, 255),
+      fileSize: Math.min(Math.max(Number(a.fileSize) || 0, 0), maxFileSize),
+      mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
+      url: a.url,
+    };
+  }).filter((a): a is NonNullable<typeof a> => a !== null);
+
   const reply = await prisma.message.create({
     data: {
       channelId: parent.channelId,
       userId: session.user.id,
       threadId: parent.id,
       content: body.content,
+      ...(attachmentData && attachmentData.length > 0 ? {
+        attachments: { create: attachmentData.map((a) => ({ fileName: a.fileName, fileSize: a.fileSize, mimeType: a.mimeType, url: a.url })) },
+      } : {}),
     },
-    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+    include: {
+      user: { select: { id: true, name: true, avatarUrl: true } },
+      attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+    },
   });
 
   // 스레드 답글 알림 처리 (비동기, 실패해도 응답에 영향 없음)
@@ -213,6 +266,8 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       content: reply.content,
       createdAt: reply.createdAt.toISOString(),
       updatedAt: reply.updatedAt.toISOString(),
+      attachments: reply.attachments,
+      reactions: [],
     },
   }, { status: 201 });
 });

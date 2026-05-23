@@ -363,6 +363,17 @@ export function formatReplyCountLabel(count: number): string {
   return `${count}개의 답글`;
 }
 
+/** 스레드 마지막 답글 상대시각 — "방금 전" / "N분 전" / "N시간 전" / 날짜. */
+export function formatThreadLastReply(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return '방금 전';
+  if (min < 60) return `${min}분 전`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}시간 전`;
+  return new Date(iso).toLocaleDateString('ko-KR');
+}
+
 /**
  * MessageItem 외곽 컨테이너 className — 5개 boolean state 조합으로 결정.
  *
