@@ -367,6 +367,18 @@ describe('replaceEmojiShortcodes', () => {
   it('handles digit-suffixed keys like :100:', () => {
     expect(replaceEmojiShortcodes('score :100:')).toBe('score 💯');
   });
+
+  it('코드 펜스(```) 안의 shortcode는 보존한다', () => {
+    expect(replaceEmojiShortcodes('```\nconst x = ":fire:"; // :bug:\n```')).toBe('```\nconst x = ":fire:"; // :bug:\n```');
+  });
+
+  it('인라인 코드(`) 안의 shortcode는 보존한다', () => {
+    expect(replaceEmojiShortcodes('use `:fire:` here')).toBe('use `:fire:` here');
+  });
+
+  it('코드 밖 shortcode는 치환하고 코드 안은 보존한다 (혼합)', () => {
+    expect(replaceEmojiShortcodes(':fire: ```\n:bug:\n``` :rocket:')).toBe('🔥 ```\n:bug:\n``` 🚀');
+  });
 });
 
 describe('formatFileSize', () => {

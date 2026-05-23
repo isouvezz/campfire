@@ -143,7 +143,20 @@ export const EMOJI_SHORTCODES: Record<string, string> = {
  * `:foo:`) — 사용자가 일반 콜론을 텍스트로 쓸 때 손상되지 않게.
  */
 export function replaceEmojiShortcodes(text: string): string {
-  return text.replace(/:[\w]+:/g, (match) => EMOJI_SHORTCODES[match] ?? match);
+  // 코드 펜스(```...```)·인라인 코드(`...`)는 리터럴 보존 — 코드 안 `:bug:` 같은 토큰이
+  // 이모지로 잘못 치환되지 않도록 코드 외 영역만 치환.
+  const sub = (s: string) => s.replace(/:[\w]+:/g, (m) => EMOJI_SHORTCODES[m] ?? m);
+  const codeSegment = /```[\s\S]*?```|`[^`\n]+`/g;
+  let result = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = codeSegment.exec(text)) !== null) {
+    result += sub(text.slice(lastIndex, match.index)); // 코드 앞 일반 텍스트만 치환
+    result += match[0];                                 // 코드 세그먼트는 그대로
+    lastIndex = match.index + match[0].length;
+  }
+  result += sub(text.slice(lastIndex));
+  return result;
 }
 
 /**
