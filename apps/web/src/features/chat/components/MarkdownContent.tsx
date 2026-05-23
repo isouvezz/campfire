@@ -44,17 +44,19 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
               </div>
             );
           },
-          code({ className, children, ...props }) {
+          code({ className, children }) {
+            // ...props를 DOM에 spread하지 않음 — react-markdown의 hast `node` 등이 누수돼
+            // <code node="[object Object]">처럼 잘못된 속성이 렌더되던 문제 방지.
             const isInline = !className;
             if (isInline) {
               return (
-                <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-orange-300" {...props}>
+                <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-orange-300">
                   {children}
                 </code>
               );
             }
             return (
-              <code className={className} {...props}>
+              <code className={className}>
                 {children}
               </code>
             );

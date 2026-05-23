@@ -6,15 +6,17 @@ const LANGUAGES = ['plaintext', 'javascript', 'typescript', 'python', 'json', 'b
 
 export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
   const language = (node.attrs['language'] as string | null) || 'plaintext';
+  // 목록 밖 언어(예: lowlight 자동감지 kotlin/php)도 옵션으로 노출해 값이 plaintext로 묻히지 않게.
+  const options = LANGUAGES.includes(language) ? LANGUAGES : [language, ...LANGUAGES];
   return (
     <NodeViewWrapper className="relative my-1">
       <select
         contentEditable={false}
-        value={LANGUAGES.includes(language) ? language : 'plaintext'}
+        value={language}
         onChange={(e) => updateAttributes({ language: e.target.value })}
         className="absolute right-1 top-1 z-10 rounded bg-zinc-700 px-1 py-0.5 text-[10px] text-zinc-300 focus:outline-none"
       >
-        {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
+        {options.map((l) => <option key={l} value={l}>{l}</option>)}
       </select>
       <pre className="overflow-x-auto rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300">
         <NodeViewContent<'code'> as="code" />
