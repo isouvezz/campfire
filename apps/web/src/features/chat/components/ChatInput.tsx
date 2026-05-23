@@ -532,7 +532,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
       <div className="rounded-lg bg-[#40444b]">
         {editor && (
-          <BubbleMenu editor={editor} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
+          <BubbleMenu editor={editor} updateDelay={0} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
             {([
               ['bold', '굵게', () => editor.chain().focus().toggleBold().run(), 'B'],
               ['italic', '기울임', () => editor.chain().focus().toggleItalic().run(), 'I'],
