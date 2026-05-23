@@ -12,7 +12,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   }
 
   const { channelId } = await params;
-  const body = (await req.json()) as { messageId?: string };
+  const body = (await req.json()) as { messageId?: string; unread?: boolean };
 
   if (!body.messageId) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'messageId required' } }, { status: 400 });
@@ -64,11 +64,28 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     }
   }
 
-  await prisma.channelReadState.upsert({
-    where: { userId_channelId: { userId: session.user.id, channelId } },
-    update: { lastReadMessageId: body.messageId, lastReadAt: new Date() },
-    create: { userId: session.user.id, channelId, lastReadMessageId: body.messageId },
-  });
+  if (body.unread) {
+    // 읽지 않음으로 표시: 대상 메시지의 createdAt - 1ms 를 lastReadAt으로 설정
+    const targetMsg = await prisma.message.findUnique({
+      where: { id: body.messageId },
+      select: { createdAt: true },
+    });
+    if (!targetMsg) {
+      return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+    }
+    const lastReadAt = new Date(targetMsg.createdAt.getTime() - 1);
+    await prisma.channelReadState.upsert({
+      where: { userId_channelId: { userId: session.user.id, channelId } },
+      update: { lastReadMessageId: null, lastReadAt },
+      create: { userId: session.user.id, channelId, lastReadMessageId: null, lastReadAt },
+    });
+  } else {
+    await prisma.channelReadState.upsert({
+      where: { userId_channelId: { userId: session.user.id, channelId } },
+      update: { lastReadMessageId: body.messageId, lastReadAt: new Date() },
+      create: { userId: session.user.id, channelId, lastReadMessageId: body.messageId },
+    });
+  }
 
   return NextResponse.json({ data: { ok: true } });
 });

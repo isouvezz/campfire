@@ -36,6 +36,7 @@ import { useCamera } from '@/features/camera/hooks/useCamera';
 import { useCameraCapture } from '@/features/camera/hooks/useCameraCapture';
 import { useCameraStore } from '@/features/camera/store';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
+import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 
 export function AppShell() {
   const router = useRouter();
@@ -71,7 +72,7 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
-  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket);
+  const { unreadCounts, markAsRead, markAsUnread, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket);
   const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
     notifications: threadNotifications,
@@ -133,7 +134,9 @@ export function AppShell() {
     function syncStatus(e: Event): void {
       const detail = (e as CustomEvent).detail;
       if (typeof detail?.status === 'string') {
-        setCurrentUserStatus(detail.status.toLowerCase());
+        const s = detail.status.toLowerCase();
+        setCurrentUserStatus(s);
+        setSelfStatus(s);
       }
     }
     window.addEventListener('user-status-change', syncStatus);
@@ -144,7 +147,9 @@ export function AppShell() {
   useEffect(() => {
     fetch('/api/v1/users/me').then((r) => r.json()).then((data) => {
       if (data?.data?.status) {
-        setCurrentUserStatus(String(data.data.status).toLowerCase());
+        const s = String(data.data.status).toLowerCase();
+        setCurrentUserStatus(s);
+        setSelfStatus(s);
       }
     }).catch(() => {});
   }, []);
@@ -196,11 +201,13 @@ export function AppShell() {
         const url = ch
           ? `/c/${classId}/chat/${payload.channelId}`
           : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
-        m.showBrowserNotification(
-          `${payload.userName}`,
-          payload.content.substring(0, 100),
-          () => { window.focus(); routerRef.current.push(url); },
-        );
+        if (!isSelfDnd()) {
+          m.showBrowserNotification(
+            `${payload.userName}`,
+            payload.content.substring(0, 100),
+            () => { window.focus(); routerRef.current.push(url); },
+          );
+        }
       });
       // 사이드바 DM 목록 즉시 갱신 — lastMessageAt 반영해 unread 우선 정렬이 즉시 동작
       window.dispatchEvent(new Event('dm-list-refresh'));
@@ -595,7 +602,7 @@ export function AppShell() {
 
   // SearchModal용 채널 목록 메모이제이션
   const searchableChannels = useMemo(() =>
-    channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name })),
+    channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name, classId: c.classId })),
     [channels],
   );
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
@@ -732,6 +739,7 @@ export function AppShell() {
                   if (selectedChannel) favoriteMutation.mutate(selectedChannel.id);
                 }}
                 onMarkAsRead={markAsRead}
+                onMarkUnread={markAsUnread}
                 onSearchOpen={() => setIsSearchOpen(true)}
                 onMentionNavigate={(chId, msgId, parentMsgId) => {
                   const ch = channels.find((c) => c.id === chId);

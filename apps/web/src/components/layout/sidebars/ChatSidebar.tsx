@@ -1,13 +1,14 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings, FolderPlus, Plus } from 'lucide-react';
+import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings, FolderPlus, Plus, BellOff } from 'lucide-react';
 import { DndContext, DragOverlay, closestCorners, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useSortable, arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
 import { useCreateChannelCategory } from '@/features/chat/hooks/useCreateChannelCategory';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelCategorySection } from '@/features/chat/components/ChannelCategorySection';
+import { NewDmPicker } from '@/features/chat/components/NewDmPicker';
 import { getCollapsedCategories, setCollapsedCategories } from '@/features/chat/lib/category-collapse-storage';
 import { CSS } from '@dnd-kit/utilities';
 import { FavoritesSection } from '../FavoritesSection';
@@ -19,6 +20,7 @@ import type { ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { isChannelMuted } from '@/lib/notification-settings';
 
 // notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
 const EMPTY_UNREAD_MAP = new Map<string, number>();
@@ -123,6 +125,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   }, [hideDmTarget]);
 
   const [dmCollapsed, setDmCollapsed] = useState(false);
+  const [dmPickerOpen, setDmPickerOpen] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
@@ -342,18 +345,23 @@ export const ChatSidebar = memo(function ChatSidebar({
           </div>
         )}
 
-        {/* DM 섹션 — 1건 이상일 때만 표시 */}
-        {dmList.length > 0 && (
+        {/* DM 섹션 — 클래스가 선택되면 헤더(+ 버튼 포함) 항상 표시, 목록은 1건 이상일 때만 */}
+        {selectedClassId && (
           <div className="px-2 py-2">
-            <button
-              onClick={() => setDmCollapsed((v) => !v)}
-              className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
-            >
-              {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
-              <span>다이렉트 메시지</span>
-            </button>
+            <div className="flex items-center">
+              <button
+                onClick={() => setDmCollapsed((v) => !v)}
+                className="flex flex-1 items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+              >
+                {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+                <span>다이렉트 메시지</span>
+              </button>
+              <button onClick={() => setDmPickerOpen(true)} className="ml-auto rounded p-0.5 text-zinc-500 hover:text-zinc-200" title="새 메시지" aria-label="새 다이렉트 메시지">
+                <Plus size={12} />
+              </button>
+            </div>
 
-            {!dmCollapsed && (
+            {!dmCollapsed && dmList.length > 0 && (
               <ul className="mt-1 space-y-1.5">
                 {sortedDmList.map((dm) => {
                   const dmUnread = effectiveUnread.get(dm.channelId) ?? 0;
@@ -433,6 +441,12 @@ export const ChatSidebar = memo(function ChatSidebar({
           onCancel={() => !hidingDm && setHideDmTarget(null)}
           onConfirm={handleHideDm}
         />
+      )}
+
+      {/* 새 DM 유저 검색 피커 */}
+      {dmPickerOpen && selectedClassId && (
+        <NewDmPicker classId={selectedClassId} onClose={() => setDmPickerOpen(false)}
+          onCreated={(chId, userName) => onDmSelect?.(chId, userName)} />
       )}
     </>
   );
@@ -848,6 +862,14 @@ const SortableChannelItem = memo(function SortableChannelItem({
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const [muted, setMuted] = useState(() => isChannelMuted(ch.id));
+  useEffect(() => {
+    const update = () => setMuted(isChannelMuted(ch.id));
+    update();
+    window.addEventListener('campfire:mute-changed', update);
+    return () => window.removeEventListener('campfire:mute-changed', update);
+  }, [ch.id]);
+
   const Icon = ch.isPrivate ? Lock : ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
   const hasUnread = unread > 0 && !isActive;
 
@@ -871,12 +893,13 @@ const SortableChannelItem = memo(function SortableChannelItem({
           } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         >
           <Icon size={15} className="flex-shrink-0 opacity-60" />
-          <span className="flex-1 truncate text-left">{ch.name}</span>
+          <span className={`flex-1 truncate text-left ${muted ? 'text-zinc-600' : ''}`}>{ch.name}</span>
+          {muted && <BellOff size={12} className="flex-shrink-0 text-zinc-600" />}
           {threadReplyUnread > 0 && !isActive && (
             <span className={`h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0 ${canManage ? 'group-hover/ch:invisible' : ''}`} title={`스레드 답글 ${threadReplyUnread}개`} />
           )}
           {hasUnread && (
-            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f04747] px-1.5 text-[10px] font-bold leading-none text-white ${canManage ? 'group-hover/ch:invisible' : ''}`}>
+            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full ${muted ? 'bg-zinc-600' : 'bg-[#f04747]'} px-1.5 text-[10px] font-bold leading-none text-white ${canManage ? 'group-hover/ch:invisible' : ''}`}>
               {unread > 99 ? '99+' : unread}
             </span>
           )}

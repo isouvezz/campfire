@@ -24,6 +24,7 @@ export function toggleMuteChannel(channelId: string): boolean {
     muted.add(channelId);
   }
   localStorage.setItem(MUTED_KEY, JSON.stringify([...muted]));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('campfire:mute-changed'));
   return !isMuted; // 새 음소거 상태 반환
 }
 

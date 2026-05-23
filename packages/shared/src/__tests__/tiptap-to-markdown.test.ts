@@ -12,6 +12,18 @@ describe('jsonToMarkdown', () => {
     expect(jsonToMarkdown(json)).toBe('hello');
   });
 
+  it('link mark → [text](href) 마크다운', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [
+          { type: 'text', text: 'campfire', marks: [{ type: 'link', attrs: { href: 'https://campfire.likelion.net' } }] },
+        ] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('[campfire](https://campfire.likelion.net)');
+  });
+
   it('paragraph 2개 → \\n\\n로 단락 분리', () => {
     const json = {
       type: 'doc',

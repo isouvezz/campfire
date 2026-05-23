@@ -462,6 +462,8 @@ export interface SearchFilters {
   /** YYYY-MM-DD 형식 — `${to}T23:59:59.999Z`로 변환되어 inclusive end-of-day. */
   to: string;
   hasAttachments: boolean;
+  /** 작성자 userId — 빈 문자열이면 미적용. */
+  userId: string;
 }
 
 /** 모달 열림 시점/리셋 시점 기본값 — 모든 필터 비활성. */
@@ -470,6 +472,7 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
   from: '',
   to: '',
   hasAttachments: false,
+  userId: '',
 };
 
 /**
@@ -486,6 +489,7 @@ export function buildSearchQueryParams(query: string, filters: SearchFilters): U
   if (filters.from) params.set('from', filters.from);
   if (filters.to) params.set('to', `${filters.to}${SEARCH_TO_END_OF_DAY_SUFFIX}`);
   if (filters.hasAttachments) params.set('hasAttachments', 'true');
+  if (filters.userId) params.set('userId', filters.userId);
   return params;
 }
 
@@ -494,7 +498,7 @@ export function buildSearchQueryParams(query: string, filters: SearchFilters): U
  * from/to/hasAttachments 중 하나라도 적용 중이면 ● 인디케이터 표시.
  */
 export function hasAdvancedSearchFilter(filters: SearchFilters): boolean {
-  return Boolean(filters.from) || Boolean(filters.to) || filters.hasAttachments;
+  return Boolean(filters.from) || Boolean(filters.to) || filters.hasAttachments || Boolean(filters.userId);
 }
 
 /** 검색 결과 행의 날짜 라벨 — `2026. 5. 9.` 형태 (ko-KR 기본 short date). */

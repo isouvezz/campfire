@@ -6,11 +6,13 @@ import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@
 import type { Socket } from 'socket.io-client';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { isChannelMuted, isSoundEnabled } from '@/lib/notification-settings';
+import { isSelfDnd } from '@/lib/self-status';
 import { useToast } from '@/components/ui/Toast';
 import {
   buildOptimisticMessage,
   checkSendRateLimit,
   isFailedMessageId,
+  isOptimisticMessageId,
   makeFailedId,
   makeTempId,
   trimMessages,
@@ -166,6 +168,25 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     return () => controller.abort();
   }, [targetMessageId, channelId]);
 
+  // 소켓 재연결 시 현재 채널 메시지 리싱크 — 오프라인 구간에 수신된 메시지 보충
+  const resyncMessages = useCallback(async () => {
+    const chId = lastLoadedChannelRef.current;
+    if (!chId) return;
+    try {
+      const res = await fetch(`/api/v1/channels/${chId}/messages?limit=50`);
+      if (!res.ok) return;
+      const json = await res.json() as { data: MessageDto[] };
+      if (lastLoadedChannelRef.current !== chId) return; // await 중 채널 전환 가드
+      setMessages((prev) => {
+        // optimistic(temp)·failed 메시지는 보존, 서버 메시지는 id로 머지(중복 제거)
+        const pending = prev.filter((m) => isOptimisticMessageId(m.id) || isFailedMessageId(m.id));
+        const serverIds = new Set(json.data.map((m) => m.id));
+        const keptPending = pending.filter((m) => !serverIds.has(m.id));
+        return [...json.data, ...keptPending];
+      });
+    } catch { /* non-critical */ }
+  }, []);
+
   // Socket.io 룸 join/leave + reconnect re-join
   useEffect(() => {
     if (!socket || !channelId) return;
@@ -177,14 +198,18 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     };
     joinRoom();
 
-    // reconnect 시 자동 re-join
-    socket.on('connect', joinRoom);
+    // reconnect 시 자동 re-join + 메시지 리싱크 (오프라인 구간 수신 누락 방지)
+    const handleReconnectJoin = () => {
+      joinRoom();
+      void resyncMessages();
+    };
+    socket.on('connect', handleReconnectJoin);
 
     return () => {
-      socket.off('connect', joinRoom);
+      socket.off('connect', handleReconnectJoin);
       socket.emit('chat:channel:leave', channelId);
     };
-  }, [socket, channelId]);
+  }, [socket, channelId, resyncMessages]);
 
   // Socket.io 실시간 메시지 수신 (다른 사용자의 메시지)
   useEffect(() => {
@@ -216,8 +241,8 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         return trimMessages([msg, ...prev]);
       });
 
-      // 탭이 비활성 + 음소거 아닌 채널 + 소리 활성화 시 알림음
-      if (document.hidden && isSoundEnabled() && !isChannelMuted(payload.channelId)) {
+      // 탭이 비활성 + 음소거 아닌 채널 + 소리 활성화 + DND 아닐 때 알림음
+      if (document.hidden && isSoundEnabled() && !isChannelMuted(payload.channelId) && !isSelfDnd()) {
         playNotificationSound();
       }
     }

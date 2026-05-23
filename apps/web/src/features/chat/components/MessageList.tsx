@@ -70,6 +70,7 @@ interface MessageListProps {
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
   canPin?: boolean;
+  onMarkUnread?: (messageId: string) => void;
 }
 
 const noop = () => {};
@@ -95,6 +96,7 @@ const MessageItem = memo(function MessageItem({
   editRequested,
   onEditRequestHandled,
   canPin,
+  onMarkUnread,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -116,6 +118,7 @@ const MessageItem = memo(function MessageItem({
   editRequested?: boolean;
   onEditRequestHandled?: () => void;
   canPin: boolean;
+  onMarkUnread?: (messageId: string) => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -217,6 +220,11 @@ const MessageItem = memo(function MessageItem({
             >
               <Link2 size={16} />
             </button>
+            {onMarkUnread && (
+              <button onClick={() => onMarkUnread(msg.id)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="읽지 않음으로 표시">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg>
+              </button>
+            )}
             {canPin && (
               <button
                 onClick={async () => {
@@ -400,7 +408,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false, onMarkUnread }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -572,6 +580,12 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     setNewMsgCount(0);
   }
 
+  const firstUnreadId = (() => {
+    if (!newLineAfterMsgId) return null;
+    const idx = sorted.findIndex((_, i) => sorted[i - 1]?.id === newLineAfterMsgId);
+    return idx >= 0 ? (sorted[idx]?.id ?? null) : null;
+  })();
+
   if (isLoading && messages.length === 0) {
     return (
       <div className="flex-1 overflow-y-auto px-2 py-2">
@@ -605,6 +619,16 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
         aria-live="polite"
         aria-label="메시지 목록"
       >
+        {firstUnreadId && (
+          <div className="pointer-events-none sticky top-0 z-20 flex justify-center">
+            <button
+              onClick={() => document.getElementById(`msg-${firstUnreadId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+              className="pointer-events-auto mt-1 flex items-center gap-1 rounded-full bg-orange-500/90 px-3 py-1 text-[11px] font-medium text-white shadow hover:bg-orange-500"
+            >
+              읽지 않은 메시지로 이동 ↑
+            </button>
+          </div>
+        )}
         {sorted.map((msg, i) => {
           const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);
@@ -641,6 +665,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               editRequested={editRequestId === msg.id}
               onEditRequestHandled={() => setEditRequestId(null)}
               canPin={canPin}
+              onMarkUnread={onMarkUnread}
             />
             </div>
           );

@@ -37,6 +37,10 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
         if (mark.type === 'italic') text = `*${text}*`;
         if (mark.type === 'code') text = `\`${text}\``;
         if (mark.type === 'strike') text = `~~${text}~~`;
+        if (mark.type === 'link') {
+          const href = mark.attrs?.['href'] as string | undefined;
+          if (href) text = `[${text}](${href})`;
+        }
       }
       return text;
     }

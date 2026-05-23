@@ -926,7 +926,7 @@ describe('search constants', () => {
   });
 
   it('DEFAULT_SEARCH_FILTERS는 모든 필터가 비활성', () => {
-    expect(DEFAULT_SEARCH_FILTERS).toEqual({ channel: '', from: '', to: '', hasAttachments: false });
+    expect(DEFAULT_SEARCH_FILTERS).toEqual({ channel: '', from: '', to: '', hasAttachments: false, userId: '' });
   });
 });
 
@@ -1070,6 +1070,7 @@ describe('buildSearchQueryParams', () => {
       from: '2026-04-01',
       to: '2026-04-30',
       hasAttachments: true,
+      userId: '',
     };
     const p = buildSearchQueryParams('hi', f);
     expect(p.get('q')).toBe('hi');
@@ -1092,6 +1093,17 @@ describe('buildSearchQueryParams', () => {
     expect(p.toString()).not.toContain('a&b=c');
     // get은 디코드된 원본 값 반환
     expect(p.get('q')).toBe('a&b=c');
+  });
+
+  it('userId가 truthy면 userId로 set', () => {
+    const f: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, userId: 'u-9' };
+    const p = buildSearchQueryParams('hello', f);
+    expect(p.get('userId')).toBe('u-9');
+  });
+
+  it('userId가 빈 문자열이면 omit', () => {
+    const p = buildSearchQueryParams('hello', DEFAULT_SEARCH_FILTERS);
+    expect(p.has('userId')).toBe(false);
   });
 });
 

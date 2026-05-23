@@ -46,6 +46,7 @@ interface ChatPanelProps {
   onMarkAllThreadRead?: () => Promise<void>;
   isFavorited?: boolean;
   onToggleFavorite?: () => void;
+  onMarkUnread?: (channelId: string, messageId: string) => void;
 }
 
 export function ChatPanel({
@@ -69,6 +70,7 @@ export function ChatPanel({
   onMarkAllThreadRead,
   isFavorited = false,
   onToggleFavorite,
+  onMarkUnread,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -579,6 +581,7 @@ export function ChatPanel({
           onRetry={retryMessage}
           onDismissFailed={dismissFailedMessage}
           canPin={canManagePins}
+          onMarkUnread={(msgId) => { if (channelId) onMarkUnread?.(channelId, msgId); }}
         />
 
         {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
