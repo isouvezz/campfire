@@ -604,3 +604,26 @@ export function partitionMembersByOnline<T extends { userId: string }>(
   }
   return { online, offline };
 }
+
+/**
+ * 붙여넣은 텍스트가 코드 블록일 가능성(보수적). 여러 줄 + 강한 코드 구조 신호가 있을 때만 true.
+ *
+ * 일반 산문 오인 방지가 최우선: 세미콜론 하나, 중괄호 하나, "return/class" 같은 단독 단어로는
+ * 트리거하지 않는다. 들여쓰기 또는 코드 구조 패턴(줄 끝 중괄호, 화살표 함수, 선언+대입,
+ * 함수/클래스 정의, import/export, 태그)이 있어야 한다. 미탐 시 사용자가 ` { } ` 버튼으로 수동 전환.
+ */
+export function isLikelyCode(text: string): boolean {
+  if (!text.includes('\n')) return false;
+  // 들여쓰기(2칸 이상 또는 탭) — 가장 강한 코드 신호
+  if (/^[ \t]{2,}/m.test(text) || /\t/.test(text)) return true;
+  const signals = [
+    /[{}]\s*$/m,                                        // 줄 끝이 { 또는 } (산문에 드묾)
+    /=>/,                                               // 화살표 함수
+    /\b(const|let|var)\s+[\w$]+\s*=/,                   // 변수 선언+대입
+    /\b(function|class|interface|def)\s+[\w$]+\s*[({]/, // 함수/클래스/인터페이스 정의
+    /\bfunction\s*\(/,                                  // 익명 함수
+    /^\s*(import|export)\b/m,                           // import/export 문
+    /<\/?[A-Za-z][\w-]*[\s/>]/,                         // HTML/JSX 태그
+  ];
+  return signals.some((re) => re.test(text));
+}

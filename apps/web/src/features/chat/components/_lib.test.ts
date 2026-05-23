@@ -1,6 +1,7 @@
 import type { MessageDto } from '@campfire/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  isLikelyCode,
   DEFAULT_SEARCH_FILTERS,
   EMOJI_SHORTCODES,
   FALLBACK_DISPLAY_NAME,
@@ -1335,5 +1336,34 @@ describe('partitionMembersByOnline', () => {
     );
     expect(r.online).toHaveLength(3);
     expect(r.offline).toHaveLength(0);
+  });
+});
+
+describe('isLikelyCode', () => {
+  it('들여쓰기 있는 여러 줄 → 코드', () => {
+    expect(isLikelyCode('function f() {\n  return 1;\n}')).toBe(true);
+  });
+  it('코드 토큰 있는 여러 줄 → 코드', () => {
+    expect(isLikelyCode('const a = 1;\nconst b = 2;')).toBe(true);
+  });
+  it('일반 다단락 산문 → 코드 아님', () => {
+    expect(isLikelyCode('안녕하세요 여러분\n오늘 공지드립니다\n참고 바랍니다')).toBe(false);
+  });
+  it('한 줄 → 코드 아님(여러 줄만 대상)', () => {
+    expect(isLikelyCode('const a = 1;')).toBe(false);
+  });
+  // 오탐 방지: 세미콜론·단독 키워드 포함 산문은 코드 아님
+  it('세미콜론 있는 한글 산문 → 코드 아님', () => {
+    expect(isLikelyCode('안녕하세요;\n반갑습니다')).toBe(false);
+  });
+  it('"return" 단어 있는 영어 산문 → 코드 아님', () => {
+    expect(isLikelyCode('Please return the item\nby tomorrow')).toBe(false);
+  });
+  it('"class" 단어 있는 영어 산문 → 코드 아님', () => {
+    expect(isLikelyCode('Our class is great\nsee you there')).toBe(false);
+  });
+  it('화살표/선언+대입/태그 → 코드', () => {
+    expect(isLikelyCode('const f = () => 1;\nf();')).toBe(true);
+    expect(isLikelyCode('<div>\n  hi\n</div>')).toBe(true);
   });
 });

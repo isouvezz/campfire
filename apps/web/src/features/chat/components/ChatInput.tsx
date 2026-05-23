@@ -15,7 +15,7 @@ import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
-import { formatFileSize, replaceEmojiShortcodes } from './_lib';
+import { formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
 
 const lowlight = createLowlight(common);
 
@@ -24,6 +24,13 @@ const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ defa
 /** TipTap 에디터 내용을 마크다운 문자열로 직렬화 */
 function editorToMarkdown(editor: Editor): string {
   return jsonToMarkdown(editor.getJSON());
+}
+
+/** 선택 범위를 단일 코드블록으로 병합 */
+function insertCodeBlockFromSelection(ed: Editor) {
+  const { from, to } = ed.state.selection;
+  const text = ed.state.doc.textBetween(from, to, '\n');
+  ed.chain().focus().insertContentAt({ from, to }, { type: 'codeBlock', content: text ? [{ type: 'text', text }] : [] }).run();
 }
 
 interface ChatInputProps {
@@ -255,7 +262,19 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             if (file) pasted.push(file);
           }
         }
-        if (pasted.length === 0) return false;
+        if (pasted.length === 0) {
+          // 코드 추정 여러 줄 텍스트 → 단일 코드블록(줄바꿈 보존). 그 외는 기본 동작.
+          const text = (event as ClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+          if (isLikelyCode(text)) {
+            const { state, dispatch } = _view;
+            const cb = state.schema.nodes['codeBlock'];
+            if (cb) {
+              dispatch(state.tr.replaceSelectionWith(cb.create(null, text ? state.schema.text(text) : undefined)));
+              return true;
+            }
+          }
+          return false;
+        }
         processFilesRef.current(pasted);
         return true;
       },
@@ -544,21 +563,27 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
       <div className="rounded-lg bg-[#40444b]">
         {editor && (
-          <BubbleMenu editor={editor} updateDelay={0} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
+          <BubbleMenu editor={editor} updateDelay={0} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
             {([
               ['bold', '굵게', () => editor.chain().focus().toggleBold().run(), 'B'],
               ['italic', '기울임', () => editor.chain().focus().toggleItalic().run(), 'I'],
               ['strike', '취소선', () => editor.chain().focus().toggleStrike().run(), 'S'],
-              ['code', '코드', () => editor.chain().focus().toggleCode().run(), '<>'],
             ] as const).map(([mark, title, cmd, label]) => (
               <button key={mark} type="button" onMouseDown={(e) => { e.preventDefault(); cmd(); }} title={title}
                 className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive(mark) ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>
                 {label}
               </button>
             ))}
+            <button type="button" title="코드" onMouseDown={(e) => {
+              e.preventDefault();
+              const { from, to } = editor.state.selection;
+              const multiline = editor.state.doc.textBetween(from, to, '\n').includes('\n');
+              if (multiline) insertCodeBlockFromSelection(editor);
+              else editor.chain().focus().toggleCode().run();
+            }} className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive('code') ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>{'<>'}</button>
             <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt('링크 URL'); if (url) editor.chain().focus().setLink({ href: url }).run(); }} title="링크"
               className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive('link') ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
-            <button type="button" onMouseDown={(e) => { e.preventDefault(); editor.chain().focus().toggleCodeBlock().run(); }} title="코드블록"
+            <button type="button" onMouseDown={(e) => { e.preventDefault(); insertCodeBlockFromSelection(editor); }} title="코드블록"
               className={`rounded px-1.5 py-0.5 text-xs ${editor.isActive('codeBlock') ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>{'{ }'}</button>
           </BubbleMenu>
         )}

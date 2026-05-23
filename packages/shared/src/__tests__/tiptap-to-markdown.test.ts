@@ -32,6 +32,16 @@ describe('jsonToMarkdown', () => {
     expect(jsonToMarkdown(json)).toBe('```\nplain\n```');
   });
 
+  it('여러 줄 코드블록 → 단일 fence + 줄바꿈 보존', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'codeBlock', attrs: { language: 'javascript' }, content: [{ type: 'text', text: 'const a = 1;\nconst b = 2;\nreturn a + b;' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('```javascript\nconst a = 1;\nconst b = 2;\nreturn a + b;\n```');
+  });
+
   it('link mark → [text](href) 마크다운', () => {
     const json = {
       type: 'doc',
