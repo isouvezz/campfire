@@ -2,9 +2,10 @@ import type { Editor } from '@tiptap/react';
 import type { Node } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 
-/** 선택 범위를 단일 코드블록으로 병합 */
+/** 선택 범위를 단일 코드블록으로 병합. 선택이 없으면(붕괴 커서) 빈 코드블록을 만들지 않고 no-op. */
 export function insertCodeBlockFromSelection(ed: Editor) {
   const { from, to } = ed.state.selection;
+  if (from === to) return; // 선택 없음 → 의도치 않은 빈 코드블록 삽입 방지
   const text = ed.state.doc.textBetween(from, to, '\n');
   ed.chain().focus().insertContentAt({ from, to }, { type: 'codeBlock', content: text ? [{ type: 'text', text }] : [] }).run();
 }
