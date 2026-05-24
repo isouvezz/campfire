@@ -67,15 +67,6 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
     return () => { socket.off('chat:message:received', handleNewMessage); };
   }, [socket, activeChannelId]);
 
-  const markAsUnread = useCallback(async (channelId: string, messageId: string) => {
-    await fetch(`/api/v1/channels/${channelId}/read`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messageId, unread: true }),
-    }).catch(() => {});
-    lastReadRef.current.delete(channelId);
-    fetchUnread();
-  }, [fetchUnread]);
-
   // 활성 채널 변경 시 읽음 처리
   const markAsRead = useCallback(async (channelId: string, messageId: string) => {
     if (lastReadRef.current.get(channelId) === messageId) return;
@@ -94,5 +85,5 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
     }).catch(() => { /* read mark fail - non-critical */ });
   }, []);
 
-  return { unreadCounts: counts, markAsRead, markAsUnread, loaded };
+  return { unreadCounts: counts, markAsRead, loaded };
 }

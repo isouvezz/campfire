@@ -72,7 +72,7 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
-  const { unreadCounts, markAsRead, markAsUnread, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket);
+  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket);
   const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
     notifications: threadNotifications,
@@ -739,7 +739,6 @@ export function AppShell() {
                   if (selectedChannel) favoriteMutation.mutate(selectedChannel.id);
                 }}
                 onMarkAsRead={markAsRead}
-                onMarkUnread={markAsUnread}
                 onSearchOpen={() => setIsSearchOpen(true)}
                 onMentionNavigate={(chId, msgId, parentMsgId) => {
                   const ch = channels.find((c) => c.id === chId);

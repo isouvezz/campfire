@@ -70,7 +70,6 @@ interface MessageListProps {
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
   canPin?: boolean;
-  onMarkUnread?: (messageId: string) => void;
 }
 
 const noop = () => {};
@@ -96,7 +95,6 @@ const MessageItem = memo(function MessageItem({
   editRequested,
   onEditRequestHandled,
   canPin,
-  onMarkUnread,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -118,7 +116,6 @@ const MessageItem = memo(function MessageItem({
   editRequested?: boolean;
   onEditRequestHandled?: () => void;
   canPin: boolean;
-  onMarkUnread?: (messageId: string) => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -220,11 +217,6 @@ const MessageItem = memo(function MessageItem({
             >
               <Link2 size={16} />
             </button>
-            {onMarkUnread && (
-              <button onClick={() => onMarkUnread(msg.id)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="읽지 않음으로 표시">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg>
-              </button>
-            )}
             {canPin && (
               <button
                 onClick={async () => {
@@ -408,7 +400,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false, onMarkUnread }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -665,7 +657,6 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               editRequested={editRequestId === msg.id}
               onEditRequestHandled={() => setEditRequestId(null)}
               canPin={canPin}
-              onMarkUnread={onMarkUnread}
             />
             </div>
           );

@@ -4,7 +4,7 @@ const { mockAuth, mockPrisma, mockCanAccess } = vi.hoisted(() => ({
   mockPrisma: {
     channel: { findUnique: vi.fn() },
     enrollment: { findUnique: vi.fn() },
-    message: { findFirst: vi.fn(), findUnique: vi.fn() },
+    message: { findFirst: vi.fn() },
     channelReadState: { upsert: vi.fn() },
   },
   mockCanAccess: vi.fn(),
@@ -33,16 +33,5 @@ describe('POST /api/v1/channels/:channelId/read', () => {
     expect(res.status).toBe(200);
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(mockPrisma.channelReadState.upsert.mock.calls[0]![0]!.update.lastReadMessageId).toBe('m-5');
-  });
-
-  it('unread:true면 lastReadAt을 대상 메시지 직전(−1ms)으로 설정', async () => {
-    mockPrisma.message.findUnique.mockResolvedValue({ createdAt: new Date('2026-05-23T00:00:00.500Z') });
-    const req = new Request('http://localhost/api/v1/channels/ch-1/read', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ messageId: 'm-5', unread: true }) });
-    const res = await POST(req, ctx());
-    expect(res.status).toBe(200);
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const arg = mockPrisma.channelReadState.upsert.mock.calls[0]![0]!;
-    expect((arg.update.lastReadAt as Date).getTime()).toBe(new Date('2026-05-23T00:00:00.500Z').getTime() - 1);
-    expect(arg.update.lastReadMessageId).toBeNull();
   });
 });
