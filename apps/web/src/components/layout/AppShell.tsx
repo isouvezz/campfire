@@ -825,10 +825,6 @@ export function AppShell() {
           </div>
           </>
           )}
-          {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 연결 중 항상 표시(채널/탭 무관). */}
-          {voice.connection && !isVoiceFullscreen && (
-            <div id="vc-controls-slot" className="flex shrink-0 justify-center border-t border-[#202225] bg-[#1e1f22] px-3 py-2" />
-          )}
         </main>
 
         {/* 보이스 룸 — 하단 패널 (전체화면이 아닐 때만 표시) */}

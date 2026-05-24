@@ -628,6 +628,9 @@ export function ChatPanel({
           </div>
         )}
 
+        {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 채팅 입력창 바로 위. 비어있으면 숨김(공간 차지 X). */}
+        <div id="vc-controls-slot" className="flex justify-center empty:hidden px-3 py-2" />
+
         {channelType === 'ANNOUNCEMENT' &&
         !isManagementRole(classRole) &&
         session?.user?.role !== 'ADMIN' ? (
