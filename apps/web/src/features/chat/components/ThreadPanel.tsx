@@ -12,6 +12,7 @@ import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { getRoleColorClass, getMessageDisplayName, formatRelativeTime, getEditTextareaRows } from './_lib';
 import type { MessageDto } from '@campfire/shared';
 import { RightSidebarShell } from './RightSidebarShell';
+import { useToast } from '@/components/ui/Toast';
 
 interface ThreadPanelProps {
   parentMessage: MessageDto;
@@ -97,14 +98,14 @@ function ThreadMessageRow({
       </div>
 
       {!isEditing && (
-        <div className="absolute -top-3 right-1 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover/reply:flex">
+        <div className="absolute -top-3 right-1 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover/reply:flex group-focus-within/reply:flex">
           <EmojiPickerButton onSelect={(emoji) => {
             window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
           }} />
           {isOwn && (
             <>
-              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="수정"><Pencil size={14} /></button>
-              <button onClick={() => onDelete?.(msg.id)} className="rounded-md p-1.5 text-zinc-400 hover:bg-red-900/50 hover:text-red-400" title="삭제"><Trash2 size={14} /></button>
+              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="수정" aria-label="수정"><Pencil size={14} /></button>
+              <button onClick={() => onDelete?.(msg.id)} className="rounded-md p-1.5 text-zinc-400 hover:bg-red-900/50 hover:text-red-400" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
             </>
           )}
         </div>
@@ -117,6 +118,7 @@ export function ThreadPanel({
   parentMessage, currentUserId, classId, channelName, channelType,
   onClose, onUserMentionClick, onGroupMentionClick, getUserStatus, onSendDM, onMention,
 }: ThreadPanelProps) {
+  const { toast } = useToast();
   const [replies, setReplies] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -193,21 +195,31 @@ export function ThreadPanel({
       setReplies((prev) => prev.some((r) => r.id === json.data.id) ? prev : [...prev, json.data]);
       window.dispatchEvent(new CustomEvent('thread-reply-added', { detail: { parentMessageId: parentMessage.id } }));
       window.dispatchEvent(new CustomEvent('thread-reply-request', { detail: { channelId: parentMessage.channelId, parentMessageId: parentMessage.id } }));
+    } else {
+      toast('답글을 전송할 수 없습니다', 'error');
     }
-  }, [parentMessage.id, parentMessage.channelId]);
+  }, [parentMessage.id, parentMessage.channelId, toast]);
 
   const handleEdit = useCallback(async (replyId: string, content: string) => {
     if (!content) return;
     const res = await fetch(`/api/v1/messages/${replyId}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }),
     });
-    if (res.ok) setReplies((prev) => prev.map((r) => r.id === replyId ? { ...r, content, updatedAt: new Date().toISOString() } : r));
-  }, []);
+    if (res.ok) {
+      setReplies((prev) => prev.map((r) => r.id === replyId ? { ...r, content, updatedAt: new Date().toISOString() } : r));
+    } else {
+      toast('답글을 수정할 수 없습니다', 'error');
+    }
+  }, [toast]);
 
   const handleDelete = useCallback(async (replyId: string) => {
     const res = await fetch(`/api/v1/messages/${replyId}`, { method: 'DELETE' });
-    if (res.ok) setReplies((prev) => prev.filter((r) => r.id !== replyId));
-  }, []);
+    if (res.ok) {
+      setReplies((prev) => prev.filter((r) => r.id !== replyId));
+    } else {
+      toast('답글을 삭제할 수 없습니다', 'error');
+    }
+  }, [toast]);
 
   return (
     <RightSidebarShell

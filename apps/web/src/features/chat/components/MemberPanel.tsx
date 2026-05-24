@@ -39,7 +39,9 @@ interface MemberPanelProps {
 export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, getUserStatus, onClose, onMemberClick }: MemberPanelProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
   const [actionMenu, setActionMenu] = useState<{ userId: string; x: number; y: number } | null>(null);
+  const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
   const { toast } = useToast();
 
   // 이미 한 번 fetch한 classId를 기억해 재오픈 시 스켈레톤을 건너뜀 (stale-while-revalidate)
@@ -54,13 +56,22 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       if (res.ok) {
         const json = await res.json() as { data: Member[] };
         setMembers(json.data);
+        setFetchError(false);
         fetchedClassIdRef.current = classId;
+      } else {
+        setFetchError(true);
       }
     } catch {
-      // network error — 조용히 실패 (재시도 가능)
+      setFetchError(true);
     }
     if (!background) setIsLoading(false);
   }, [classId]);
+
+  function closeActionMenu() {
+    setActionMenu(null);
+    actionTriggerRef.current?.focus();
+    actionTriggerRef.current = null;
+  }
 
   useEffect(() => {
     if (!isOpen) return;
@@ -90,7 +101,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
     } catch {
       toast('네트워크 오류가 발생했습니다', 'error');
     }
-    setActionMenu(null);
+    closeActionMenu();
   }
 
   const [kickConfirm, setKickConfirm] = useState<string | null>(null);
@@ -112,7 +123,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
     } catch {
       toast('네트워크 오류가 발생했습니다', 'error');
     }
-    setActionMenu(null);
+    closeActionMenu();
   }
 
   if (!isOpen) return null;
@@ -138,6 +149,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="멤버 검색…"
+            aria-label="멤버 검색"
             className="w-full rounded bg-zinc-800 px-2 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
           />
         </div>
@@ -152,6 +164,19 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                 <div className="h-3 w-20 animate-pulse rounded bg-zinc-800" />
               </div>
             ))}
+          </div>
+        )}
+
+        {!isLoading && fetchError && members.length === 0 && (
+          <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">
+            <p className="text-xs text-zinc-400">멤버 목록을 불러오지 못했습니다.</p>
+            <button
+              type="button"
+              onClick={() => loadMembers(false)}
+              className="rounded bg-zinc-700 px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-600"
+            >
+              다시 시도
+            </button>
           </div>
         )}
 
@@ -175,7 +200,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   isSelf={m.userId === currentUserId}
                   canManage={canManage}
                   onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
-                  onAction={(e) => setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY })}
+                  onAction={(e, btn) => { actionTriggerRef.current = btn; setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY }); }}
                 />
               ))}
 
@@ -188,7 +213,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   isSelf={m.userId === currentUserId}
                   canManage={canManage}
                   onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
-                  onAction={(e) => setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY })}
+                  onAction={(e, btn) => { actionTriggerRef.current = btn; setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY }); }}
                   dimmed
                 />
               ))}
@@ -200,8 +225,14 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       {/* 액션 메뉴 (역할 변경 / 퇴장) */}
       {actionMenu && canManage && (
         <>
-          <div className="fixed inset-0 z-50" onClick={() => setActionMenu(null)} />
           <div
+            className="fixed inset-0 z-50"
+            onClick={closeActionMenu}
+            onKeyDown={(e) => { if (e.key === 'Escape') closeActionMenu(); }}
+          />
+          <div
+            role="menu"
+            aria-label="멤버 관리"
             className="fixed z-50 w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
             style={clampMenuPosition({
               x: actionMenu.x,
@@ -209,11 +240,13 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
               viewportWidth: window.innerWidth,
               viewportHeight: window.innerHeight,
             })}
+            onKeyDown={(e) => { if (e.key === 'Escape') closeActionMenu(); }}
           >
             <div className="px-2 py-1 text-[10px] font-semibold text-zinc-500">역할 변경</div>
             {(['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'] as const).map((role) => (
               <button
                 key={role}
+                role="menuitem"
                 onClick={() => handleChangeRole(actionMenu.userId, role)}
                 className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
               >
@@ -232,6 +265,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
               </div>
             ) : (
               <button
+                role="menuitem"
                 onClick={() => setKickConfirm(actionMenu.userId)}
                 className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700"
               >
@@ -254,11 +288,12 @@ function MemberItem({
   canManage: boolean;
   dimmed?: boolean;
   onClick: (e: React.MouseEvent) => void;
-  onAction: (e: React.MouseEvent) => void;
+  onAction: (e: React.MouseEvent, btn: HTMLButtonElement) => void;
 }) {
   return (
-    <div
-      className={`group flex items-center gap-2 rounded px-1 py-1 hover:bg-zinc-800/60 cursor-pointer ${dimmed ? 'opacity-40' : ''}`}
+    <button
+      type="button"
+      className={`group flex w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-zinc-800/60 ${dimmed ? 'opacity-40' : ''}`}
       onClick={onClick}
     >
       <AvatarWithStatus userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} status={status} size="sm" />
@@ -276,12 +311,13 @@ function MemberItem({
       </div>
       {canManage && !isSelf && (
         <button
-          onClick={(e) => { e.stopPropagation(); onAction(e); }}
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onAction(e, e.currentTarget); }}
           className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover:block"
         >
           <MoreVertical size={12} />
         </button>
       )}
-    </div>
+    </button>
   );
 }

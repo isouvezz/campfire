@@ -28,57 +28,58 @@ export function useSocket(): UseSocketResult {
   useEffect(() => {
     let cancelled = false;
 
-    fetch('/api/socket-token')
-      .then((r) => {
-        if (!r.ok) throw new Error('Not authenticated');
-        return r.json();
-      })
-      .then((json: { token: string }) => {
-        if (cancelled) return;
+    if (socketRef.current?.connected) {
+      setSocket(socketRef.current);
+      setIsConnected(true);
+      return;
+    }
 
-        if (socketRef.current?.connected) {
-          setSocket(socketRef.current);
-          setIsConnected(true);
-          return;
-        }
+    const s = io(API_URL, {
+      // auth 콜백 형식: 초기 연결 및 매 재연결마다 호출되어 fresh 토큰을 발급받음.
+      // 정적 객체 형식(`auth: { token }`)은 마운트 시 한 번만 토큰을 가져오므로
+      // 재연결 시 만료된 토큰이 재사용되는 문제가 있음 (R-16).
+      auth: (cb: (data: { token: string }) => void) => {
+        fetch('/api/socket-token')
+          .then((r) => {
+            if (!r.ok) throw new Error('Not authenticated');
+            return r.json() as Promise<{ token: string }>;
+          })
+          .then((json) => cb({ token: json.token }))
+          .catch(() => cb({ token: '' }));
+      },
+      // websocket 우선 — polling 위주 연결이 잦은 transport close·재연결로 메시지를
+      // 놓치는 문제. nginx가 /socket.io websocket proxy를 지원하므로 websocket 직결.
+      // 실패 시 polling fallback (배열 순서).
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+    });
 
-        const s = io(API_URL, {
-          auth: { token: json.token },
-          // websocket 우선 — polling 위주 연결이 잦은 transport close·재연결로 메시지를
-          // 놓치는 문제. nginx가 /socket.io websocket proxy를 지원하므로 websocket 직결.
-          // 실패 시 polling fallback (배열 순서).
-          transports: ['websocket', 'polling'],
-          reconnection: true,
-          reconnectionAttempts: 10,
-          reconnectionDelay: 1000,
-        });
+    s.on('connect', () => {
+      if (cancelled) return;
+      setIsConnected(true);
+      // reconnect 시 이전에 join했던 채널 재가입.
+      // pendingJoinRef와 joinedChannelsRef가 겹칠 수 있어 Set으로 중복 제거 — server는
+      // 멱등 처리하나 불필요한 enrollment 조회 회피.
+      const allIds = [...new Set([...joinedChannelsRef.current, ...pendingJoinRef.current])];
+      if (allIds.length > 0) {
+        s.emit('chat:channels:join-batch', allIds);
+        for (const id of pendingJoinRef.current) joinedChannelsRef.current.add(id);
+        pendingJoinRef.current = [];
+      }
+    });
 
-        s.on('connect', () => {
-          if (cancelled) return;
-          setIsConnected(true);
-          // reconnect 시 이전에 join했던 채널 재가입.
-          // pendingJoinRef와 joinedChannelsRef가 겹칠 수 있어 Set으로 중복 제거 — server는
-          // 멱등 처리하나 불필요한 enrollment 조회 회피.
-          const allIds = [...new Set([...joinedChannelsRef.current, ...pendingJoinRef.current])];
-          if (allIds.length > 0) {
-            s.emit('chat:channels:join-batch', allIds);
-            for (const id of pendingJoinRef.current) joinedChannelsRef.current.add(id);
-            pendingJoinRef.current = [];
-          }
-        });
+    s.on('disconnect', (reason) => {
+      if (!cancelled) setIsConnected(false);
+      // io client disconnect: 정상 종료 (페이지 unmount 등) — drop
+      if (reason !== 'io client disconnect') {
+        clientLog.warn('socket', 'socket disconnected', { reason: String(reason) });
+      }
+    });
 
-        s.on('disconnect', (reason) => {
-          if (!cancelled) setIsConnected(false);
-          // io client disconnect: 정상 종료 (페이지 unmount 등) — drop
-          if (reason !== 'io client disconnect') {
-            clientLog.warn('socket', 'socket disconnected', { reason: String(reason) });
-          }
-        });
-
-        socketRef.current = s;
-        if (!cancelled) setSocket(s);
-      })
-      .catch(() => {});
+    socketRef.current = s;
+    if (!cancelled) setSocket(s);
 
     return () => {
       cancelled = true;

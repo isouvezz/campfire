@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LiveKitRoom,
   ParticipantTile,
@@ -77,6 +77,22 @@ function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  // 열릴 때 확인 버튼으로 포커스 이동
+  useEffect(() => {
+    confirmRef.current?.focus();
+  }, []);
+
+  // Escape 키로 닫기
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [onCancel]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
@@ -85,10 +101,11 @@ function ConfirmDialog({
       <div
         role="dialog"
         aria-modal="true"
+        aria-labelledby="confirm-dialog-msg"
         className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="text-sm leading-relaxed">{message}</p>
+        <p id="confirm-dialog-msg" className="text-sm leading-relaxed">{message}</p>
         <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
@@ -98,6 +115,7 @@ function ConfirmDialog({
             취소
           </button>
           <button
+            ref={confirmRef}
             type="button"
             onClick={onConfirm}
             className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-500"
@@ -1177,17 +1195,23 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   const filteredTracks = tracks.filter((t) => t.source !== Track.Source.ScreenShare || isVisibleScreenShare(t));
 
   // 정렬: 화면 공유 → 본인 카메라 → 나머지 카메라 이름순(한글/영문 혼합 'ko' locale)
-  const screenShareSorted = filteredTracks.filter((t) => t.source === Track.Source.ScreenShare);
-  const cameraSorted = filteredTracks
-    .filter((t) => t.source === Track.Source.Camera)
-    .sort((a, b) => {
-      if (a.participant.isLocal) return -1;
-      if (b.participant.isLocal) return 1;
-      const an = a.participant.name ?? a.participant.identity;
-      const bn = b.participant.name ?? b.participant.identity;
-      return an.localeCompare(bn, 'ko');
-    });
-  const orderedTracks = [...screenShareSorted, ...cameraSorted];
+  // useMemo로 안정화 — 참가자 목록·소스 구성이 바뀔 때만 재정렬
+  const trackIdentityKey = filteredTracks
+    .map((t) => `${t.participant.identity}:${t.source}`)
+    .join(',');
+  const orderedTracks = useMemo(() => {
+    const screenShareSorted = filteredTracks.filter((t) => t.source === Track.Source.ScreenShare);
+    const cameraSorted = filteredTracks
+      .filter((t) => t.source === Track.Source.Camera)
+      .sort((a, b) => {
+        if (a.participant.isLocal) return -1;
+        if (b.participant.isLocal) return 1;
+        const an = a.participant.name ?? a.participant.identity;
+        const bn = b.participant.name ?? b.participant.identity;
+        return an.localeCompare(bn, 'ko');
+      });
+    return [...screenShareSorted, ...cameraSorted];
+  }, [trackIdentityKey]);
 
   const participants = useParticipants();
 

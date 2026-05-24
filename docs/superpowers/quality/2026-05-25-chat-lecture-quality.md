@@ -78,6 +78,32 @@
 
 ---
 
+## 2차 감사 (R2) — 1차에서 놓친 실제 갭
+
+### R2 P0 (버그/데이터정합/무음실패/접근성 차단)
+- [x] R-1(MessageList) hover 툴바 group-focus-within. (feccfd7) / ThreadPanel은 R-5에서.
+- [x] R-2 아이콘 버튼 aria-label + 편집 textarea aria-label. (feccfd7)
+- [x] R-3 오프라인 edit/delete REST fallback(실패시 롤백+토스트). (ce68918)
+- [x] R-4 edit 실패 에러 토스트. (ce68918)
+- [x] R-5 스레드 답글/편집/삭제 실패 토스트 + 키보드 접근(focus-within/aria). (e42cd15)
+- [x] R-6 pin 버튼 in-flight disabled. (feccfd7)
+- [x] R-7 background refresh 낙관적/실패 메시지 보존. (ce68918)
+- [x] R-8 LinkPreview URL useMemo. (feccfd7)
+
+### R2 P1 (에러/빈상태·모바일·접근성)
+- [x] R-9 SearchModal(11b250f)+MemberPanel(26715b0) 에러상태. 남음: NotificationInbox.
+- [x] R-10 검색모달 반응형(top-max·max-h-90dvh·flex 스크롤). (11b250f)
+- [x] R-11 SearchModal(11b250f)+MemberPanel 메뉴(26715b0). 남음: ParticipantMenu·이모지 picker.
+- [x] R-12 MemberItem button 시맨틱 + 검색 aria-label. (26715b0)
+- [x] R-13 리액션 aria-pressed·aria-label. (e8719aa)
+- [x] R-14 ConfirmDialog aria-labelledby+Escape+포커스. (144996d)
+- [x] R-15 모바일 드로어 safe-area(터치 fall-through는 기존 backdrop 차단). (09b9fd7)
+- [x] R-16 소켓 auth 콜백 fresh 토큰. (93dc990)
+
+### R2 deferred (큰 변경 — 회귀위험, 별도 검토)
+- [~] R-D1 MessageList 가상화 부재(장시간 세션 1000+ DOM). react-window 도입은 회귀위험 큰 대공사 → 별도 스펙 필요.
+- [~] R-D2 영상 per-tile 구독 다수(ParticipantStatusOverlay 리스너/ParticipantsPanel per-row hook/useTracks 중복)를 useParticipantEvents로 중앙화 — 구조 리팩터, 별도 검토. (단 FocusedAside Tile memo·VideoParticipants sort useMemo 같은 surgical 건은 R2에서 가능)
+
 ## 진행 로그
 - 2026-05-25 00:30 감사 완료(4영역 병렬), 백로그 작성. 루프 시작.
 - 00:38 batch1: M2/M3/V1/V3/V4 (5건)
@@ -88,4 +114,10 @@
 - 01:22 P1 batch2: P1-V1. P1-6 정상, P1-8 기존구현.
 - 01:35 P1 batch3: P1-3/P1-5/P1-V4/P1-V3. **P1 완료**.
 - 01:45 P1 배포(health 통과).
-- 01:52 P2 전부: P2-1/2/4/5/6/7/8 수정, P2-3 기존존재, P2-9 deferred. **P0·P1·P2 actionable 전부 완료.**
+- 01:52 P2 전부 완료.
+- 01:55 P0/P1/P2 배포(health 통과).
+- 02:05 2차 감사 → R2 백로그.
+- 02:10 R2 batch1: R-1/2/3/4/6/7/8/10 + 검색모달 9/11.
+- 02:19 R2 batch2: R-5/R-12/R-16 + 멤버패널 9b/11b.
+- 02:25 R2 batch3: R-13/R-14/R-15/R-9b(NotificationInbox).
+- 02:30 R2 마무리: R-11b(ParticipantMenu·이모지)·perf(FocusedAside memo·VideoParticipants sort memo). **R2 전부 완료.** deferred: 가상화·구독중앙화·멘션배지·스피커·수동녹화·이모지자동완성.

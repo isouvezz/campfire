@@ -52,13 +52,21 @@ function formatRelative(iso: string): string {
 export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotifications, onMarkRead, onMarkAllRead }: NotificationInboxProps) {
   const [mentions, setMentions] = useState<MentionItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(false);
 
   const fetchMentions = useCallback(async () => {
     setIsLoading(true);
-    const res = await fetch('/api/v1/mentions?limit=30');
-    if (res.ok) {
-      const json = await res.json() as { data: MentionItem[] };
-      setMentions(json.data);
+    setError(false);
+    try {
+      const res = await fetch('/api/v1/mentions?limit=30');
+      if (!res.ok) {
+        setError(true);
+      } else {
+        const json = await res.json() as { data: MentionItem[] };
+        setMentions(json.data);
+      }
+    } catch {
+      setError(true);
     }
     setIsLoading(false);
   }, []);
@@ -99,6 +107,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
             onClick={() => void onMarkAllRead()}
             className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
             title="모두 읽음 처리"
+            aria-label="모두 읽음 처리"
           >
             <CheckCheck size={14} />
           </button>
@@ -121,14 +130,27 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
           </div>
         )}
 
-        {!isLoading && allItems.length === 0 && (
+        {!isLoading && error && (
+          <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+            <Inbox size={32} className="mb-2 opacity-50" />
+            <p className="text-sm">알림을 불러오지 못했습니다</p>
+            <button
+              onClick={() => void fetchMentions()}
+              className="mt-3 rounded-md bg-zinc-700 px-3 py-1.5 text-xs text-zinc-200 transition-colors hover:bg-zinc-600"
+            >
+              다시 시도
+            </button>
+          </div>
+        )}
+
+        {!isLoading && !error && allItems.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
             <Inbox size={32} className="mb-2 opacity-50" />
             <p className="text-sm">새 알림이 없습니다</p>
           </div>
         )}
 
-        {!isLoading && allItems.map((item) => {
+        {!isLoading && !error && allItems.map((item) => {
           if (item.kind === 'mention') {
             const m = item.data;
             const isGroup = m.kind === 'group';

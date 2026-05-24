@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-client';
@@ -135,7 +135,7 @@ function useRecentSpeakers(speakingNow: Participant[]): string[] {
   }, [tick]);
 }
 
-function Tile({ participant }: { participant: LocalParticipant | RemoteParticipant }) {
+const Tile = memo(function Tile({ participant }: { participant: LocalParticipant | RemoteParticipant }) {
   const camPub = participant.getTrackPublication(Track.Source.Camera);
   const cameraOn = camPub !== undefined && !camPub.isMuted;
   const name = participant.name || participant.identity;
@@ -158,4 +158,4 @@ function Tile({ participant }: { participant: LocalParticipant | RemoteParticipa
       <span className="truncate max-w-full px-2 text-[10px]">{name}</span>
     </div>
   );
-}
+});

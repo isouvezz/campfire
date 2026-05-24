@@ -122,8 +122,10 @@ const MessageItem = memo(function MessageItem({
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
+  const [isPinning, setIsPinning] = useState(false);
   const editRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
+  const firstUrl = useMemo(() => extractFirstUrl(msg.content), [msg.content]);
   const isOptimistic = isOptimisticMessageId(msg.id);
   const isFailed = isFailedMessageId(msg.id);
   const isOwner = msg.userId === currentUserId;
@@ -195,12 +197,12 @@ const MessageItem = memo(function MessageItem({
       >
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
-          <div className="absolute -top-3.5 right-2 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover:flex z-10 animate-fade-in">
-            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장">
+          <div className="absolute -top-3.5 right-2 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover:flex group-focus-within:flex z-10 animate-fade-in">
+            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장" aria-label="답장">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
             </button>
             {isOwner && (
-              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="수정">
+              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="수정" aria-label="수정">
                 <Pencil size={16} />
               </button>
             )}
@@ -222,18 +224,25 @@ const MessageItem = memo(function MessageItem({
             </button>
             {canPin && (
               <button
+                disabled={isPinning}
                 onClick={async () => {
-                  const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
-                  if (res.ok) {
-                    const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
-                    toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
-                  } else {
-                    toast('핀을 변경할 수 없습니다', 'error');
+                  setIsPinning(true);
+                  try {
+                    const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                    if (res.ok) {
+                      const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
+                      toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
+                    } else {
+                      toast('핀을 변경할 수 없습니다', 'error');
+                    }
+                    window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+                  } finally {
+                    setIsPinning(false);
                   }
-                  window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
                 }}
-                className={`rounded-md p-1.5 transition-colors hover:bg-zinc-700 hover:text-white ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-400'}`}
+                className={`rounded-md p-1.5 transition-colors hover:bg-zinc-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-400'}`}
                 title={msg.pinnedAt ? '고정 해제' : '고정'}
+                aria-label={msg.pinnedAt ? '고정 해제' : '고정'}
               >
                 <Pin size={16} />
               </button>
@@ -241,13 +250,13 @@ const MessageItem = memo(function MessageItem({
             <EmojiPickerButton onSelect={(emoji) => {
               window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
             }} />
-            <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드">
+            <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드" aria-label="스레드">
               <MessageSquare size={16} />
             </button>
             {canDelete && (
               <>
                 <div className="mx-0.5 h-4 w-px bg-zinc-700/50" />
-                <button onClick={() => { onDelete(msg.id); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제">
+                <button onClick={() => { onDelete(msg.id); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제" aria-label="삭제">
                   <Trash2 size={16} />
                 </button>
               </>
@@ -329,7 +338,8 @@ const MessageItem = memo(function MessageItem({
               <div className="mt-1">
                 <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
                   className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  rows={getEditTextareaRows(editContent)} />
+                  rows={getEditTextareaRows(editContent)}
+                  aria-label="메시지 수정" />
                 <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
                   <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
                 </div>
@@ -346,7 +356,7 @@ const MessageItem = memo(function MessageItem({
                     <span className="ml-1 text-[10px] text-zinc-600">(수정됨)</span>
                   )}
                 </div>
-                {(() => { const u = extractFirstUrl(msg.content); return u ? <LinkPreview url={u} /> : null; })()}
+                {firstUrl && <LinkPreview url={firstUrl} />}
               </>
             )}
 

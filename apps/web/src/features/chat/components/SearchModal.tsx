@@ -49,6 +49,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_SEARCH_FILTERS);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -62,6 +63,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
 
   const highlightPattern = useMemo(() => buildSearchHighlightPattern(query), [query]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const authorAbortRef = useRef<AbortController | null>(null);
@@ -72,9 +74,11 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
 
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement;
       inputRef.current?.focus();
       setQuery('');
       setResults([]);
+      setSearchError(false);
       setFilters(DEFAULT_SEARCH_FILTERS);
       setShowAdvanced(false);
       setActiveIndex(0);
@@ -82,6 +86,9 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
       setAuthorSuggestions([]);
       setSelectedAuthorName('');
       setShowAuthorDropdown(false);
+    } else {
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
     }
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -106,6 +113,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   const search = useCallback(async (q: string, f: SearchFilters) => {
     if (q.length < MIN_SEARCH_QUERY_LENGTH) {
       setResults([]);
+      setSearchError(false);
       return;
     }
     abortRef.current?.abort();
@@ -113,15 +121,19 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
     abortRef.current = controller;
 
     setIsSearching(true);
+    setSearchError(false);
     try {
       const params = buildSearchQueryParams(q, f);
       const res = await fetch(`/api/v1/search?${params}`, { signal: controller.signal });
       if (res.ok) {
         const json = await res.json() as { data: SearchResult[] };
         setResults(json.data);
+      } else {
+        setSearchError(true);
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return;
+      setSearchError(true);
     }
     setIsSearching(false);
   }, []);
@@ -202,14 +214,14 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
   }
 
   const hasActiveFilter = hasAdvancedSearchFilter(filters);
-  const showResults = !isSearching && query.length >= MIN_SEARCH_QUERY_LENGTH;
+  const showResults = !isSearching && !searchError && query.length >= MIN_SEARCH_QUERY_LENGTH;
 
   if (!isOpen) return null;
 
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-1/4 z-50 w-full max-w-lg -translate-x-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-[max(1rem,8vh)] z-50 flex w-full max-w-lg -translate-x-1/2 animate-fade-in flex-col rounded-xl border border-[#202225] bg-[#313338] shadow-2xl max-h-[90dvh]">
         {/* 검색 입력 */}
         <div className="flex items-center gap-2 border-b border-[#202225] px-4 py-3">
           <Search size={18} className="text-zinc-500" />
@@ -344,7 +356,7 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
         )}
 
         {/* 결과 */}
-        <div ref={resultsContainerRef} className="max-h-80 overflow-y-auto">
+        <div ref={resultsContainerRef} className="max-h-80 min-h-0 flex-1 overflow-y-auto">
           {isSearching && (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-zinc-500">
               <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -352,6 +364,11 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
                 <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
               </svg>
               검색 중...
+            </div>
+          )}
+          {!isSearching && searchError && (
+            <div className="flex flex-col items-center justify-center py-10 text-zinc-500">
+              <p className="text-sm font-medium text-red-400">검색에 실패했습니다. 다시 시도해 주세요.</p>
             </div>
           )}
           {showResults && results.length === 0 && (

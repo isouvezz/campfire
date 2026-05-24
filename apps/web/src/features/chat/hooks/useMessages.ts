@@ -115,7 +115,13 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
           meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
         };
         if (controller.signal.aborted) return;
-        setMessages(json.data);
+        // 백그라운드 갱신 시 optimistic·failed 메시지 보존 (resyncMessages와 동일 머지 로직)
+        setMessages((prev) => {
+          const pending = prev.filter((m) => isOptimisticMessageId(m.id) || isFailedMessageId(m.id));
+          const serverIds = new Set(json.data.map((m) => m.id));
+          const keptPending = pending.filter((m) => !serverIds.has(m.id));
+          return [...json.data, ...keptPending];
+        });
         cursorRef.current = json.meta.pagination.nextCursor;
         setHasMore(json.meta.pagination.hasMore);
       } catch (e) {
@@ -547,10 +553,30 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
           setMessages((prev) =>
             prev.map((m) => m.id === messageId ? { ...m, content: originalContent } : m),
           );
+          toast('메시지를 수정할 수 없습니다', 'error');
         }
       });
+    } else {
+      // 오프라인: REST 폴백
+      fetch(`/api/v1/messages/${messageId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      }).then((res) => {
+        if (!res.ok) {
+          setMessages((prev) =>
+            prev.map((m) => m.id === messageId ? { ...m, content: originalContent } : m),
+          );
+          toast('메시지를 수정할 수 없습니다', 'error');
+        }
+      }).catch(() => {
+        setMessages((prev) =>
+          prev.map((m) => m.id === messageId ? { ...m, content: originalContent } : m),
+        );
+        toast('메시지를 수정할 수 없습니다', 'error');
+      });
     }
-  }, []);
+  }, [toast]);
 
   const deleteMessage = useCallback((messageId: string) => {
     // 삭제 전 메시지 백업 (실패 시 복원용)
@@ -578,6 +604,35 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
           toast('메시지를 삭제할 수 없습니다', 'error');
         }
       });
+    } else {
+      // 오프라인: REST 폴백
+      fetch(`/api/v1/messages/${messageId}`, { method: 'DELETE' })
+        .then((res) => {
+          if (res.ok) {
+            toast('메시지가 삭제되었습니다', 'success');
+          } else {
+            if (deleted) {
+              setMessages((prev) => {
+                if (prev.some((m) => m.id === messageId)) return prev;
+                return [deleted!, ...prev].sort((a, b) =>
+                  new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+                );
+              });
+            }
+            toast('메시지를 삭제할 수 없습니다', 'error');
+          }
+        })
+        .catch(() => {
+          if (deleted) {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === messageId)) return prev;
+              return [deleted!, ...prev].sort((a, b) =>
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+              );
+            });
+          }
+          toast('연결이 끊겨 처리할 수 없습니다', 'error');
+        });
     }
   }, [toast]);
 
