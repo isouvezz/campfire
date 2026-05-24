@@ -329,6 +329,20 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // editor가 null이면 useEditorState도 null — BubbleMenu는 editor 있을 때만 렌더되나 TS 좁히기용 폴백.
   const bs = bubbleState ?? { touchesCodeBlock: false, isBold: false, isItalic: false, isStrike: false, isCode: false, isLink: false };
 
+  // 버블 기준 위치를 선택 head(드래그 끝점) 캐럿 좌표에 고정한다.
+  // 기본값은 선택 영역 '전체' 박스라서, 긴 코드블록을 아래로 드래그하면 시작점이 컴포저 스크롤 위로
+  // 사라지며 버블이 화면 최상단까지 끌려 올라간다. head는 항상 보이는 드래그 지점이라 이를 막는다.
+  // getBoundingClientRect를 매 측정마다 새로 계산해 스크롤·선택 변경에도 추적된다.
+  const bubbleReference = useCallback(() => {
+    if (!editor) return null;
+    return {
+      getBoundingClientRect: () => {
+        const c = editor.view.coordsAtPos(editor.state.selection.head);
+        return new DOMRect(c.left, c.top, 0, c.bottom - c.top);
+      },
+    };
+  }, [editor]);
+
   // 채널별 입력 중 임시 저장 — 채널 이동/새로고침 시 텍스트 보존.
   // 전송 성공 시 clearDraft()로 정리.
   const { clearDraft } = useChannelDraft(channelId ?? null, editor);
@@ -576,7 +590,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
       <div className="rounded-lg bg-[#40444b]">
         {editor && (
-          <BubbleMenu editor={editor} updateDelay={0} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
+          <BubbleMenu editor={editor} updateDelay={0} getReferencedVirtualElement={bubbleReference} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
             {bs.touchesCodeBlock ? (
               // 코드블록에 걸친 선택: 인라인 서식 불가 → 코드블록 해제(줄 단위 단락 환원)만 노출(활성 표시).
               <button type="button" title="코드블록 해제" onMouseDown={(e) => { e.preventDefault(); releaseCodeBlock(editor); }}
