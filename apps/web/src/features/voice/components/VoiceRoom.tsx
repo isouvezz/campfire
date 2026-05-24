@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useRef, useState } from 'react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -9,7 +10,7 @@ import '@livekit/components-styles';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { getMediaSettings } from '@/lib/media-settings';
 import { ParticipantStateMonitor, ParticipantPresenceMonitor, ConnectionStateMonitor } from './VoiceMonitors';
-import { ScreenShareStage } from './ScreenShareStage';
+import { ScreenShareStage, ScreenShareSelector } from './ScreenShareStage';
 import { VoiceTile } from './VoiceTile';
 import { VoiceControlBar } from './VoiceControlBar';
 
@@ -44,6 +45,14 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
   // showRecording / classId는 자동 녹화 도입(spec 2026-05-06-auto-recording) 이후
   // 음성 채널 미녹화 정책이라 내부에서 사용하지 않는다. 시그너처는 호출 site
   // 호환성을 위해 VoiceRoomProps에 그대로 유지.
+
+  // 화면공유 보기 상태 — 개인별 로컬. null이면 스테이지 숨김(채팅 풀).
+  // 선택(목록/썸네일)·닫기(스테이지 X)를 ScreenShareSelector·ScreenShareStage가 공유.
+  const [viewingSid, setViewingSid] = useState<string | null>(null);
+  const userClosedRef = useRef(false);
+  const selectShare = useCallback((sid: string) => { userClosedRef.current = false; setViewingSid(sid); }, []);
+  const closeShare = useCallback(() => { userClosedRef.current = true; setViewingSid(null); }, []);
+
   return (
     <LiveKitRoom
       token={token}
@@ -64,9 +73,10 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       className="flex h-full flex-col"
     >
       <RoomCameraSync />
+      <ScreenShareSelector viewingSid={viewingSid} onSelect={selectShare} />
       <VoiceParticipants />
       <VoiceControlBar onLeave={onLeave} />
-      <ScreenShareStage />
+      <ScreenShareStage viewingSid={viewingSid} onSelect={selectShare} onClose={closeShare} userClosedRef={userClosedRef} />
       <RoomAudioRenderer />
       <ParticipantPresenceMonitor />
       <ParticipantStateMonitor />

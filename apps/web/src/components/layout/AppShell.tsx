@@ -111,11 +111,11 @@ export function AppShell() {
   const favoriteMutation = useChannelFavorite(selectedClassId);
   const branding = useClassBranding(selectedClassId);
 
-  // 음성채널 화면공유 활성/비활성 → 메인 분할 토글. 룸이 dispatch하는 count로 갱신.
+  // 음성채널 화면공유 분할 on/off — 스테이지가 실제로 보일 때(active)만 분할.
   useEffect(() => {
     function onShareChanged(e: Event) {
-      const count = (e as CustomEvent<{ count: number }>).detail?.count ?? 0;
-      setScreenShareActive(count > 0);
+      const active = (e as CustomEvent<{ active: boolean }>).detail?.active ?? false;
+      setScreenShareActive(active);
     }
     window.addEventListener('voice-screenshare-changed', onShareChanged);
     return () => window.removeEventListener('voice-screenshare-changed', onShareChanged);

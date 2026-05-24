@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Track } from 'livekit-client';
 import { ParticipantTile, useTracks } from '@livekit/components-react';
-import { Maximize2 } from 'lucide-react';
+import { Maximize2, X, MonitorUp } from 'lucide-react';
 import { pickFocusedScreenShare } from './_lib';
 
 /** 화면공유 더블클릭 시 video(없으면 컨테이너)를 브라우저 fullscreen으로 — 강의룸과 동일 방식. */
@@ -22,21 +22,64 @@ async function toggleScreenShareFullscreen(container: HTMLElement | null): Promi
   }
 }
 
+interface ShareViewProps {
+  /** 현재 사용자가 보고 있는 공유 sid. null이면 스테이지 숨김(채팅 풀). */
+  viewingSid: string | null;
+  /** 특정 공유를 보기 시작 */
+  onSelect: (sid: string) => void;
+  /** 스테이지 닫기(개인) */
+  onClose: () => void;
+  /** 사용자가 명시적으로 닫았는지 — 닫았으면 자동 재오픈 안 함 */
+  userClosedRef: MutableRefObject<boolean>;
+}
+
+/**
+ * 우측 패널의 "화면 공유 중" 목록 — 공유자 클릭 시 스테이지에 해당 화면을 표시.
+ * 개인이 끄거나(스테이지 X) 다시 켤 수 있게 하는 진입점.
+ */
+export function ScreenShareSelector({ viewingSid, onSelect }: { viewingSid: string | null; onSelect: (sid: string) => void }) {
+  const shareTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: true });
+  if (shareTracks.length === 0) return null;
+  return (
+    <div className="shrink-0 border-b border-[#202225] p-2">
+      <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">화면 공유 중</div>
+      <div className="flex flex-col gap-0.5">
+        {shareTracks.map((tr) => {
+          const sid = tr.publication?.trackSid ?? tr.participant.identity;
+          const name = tr.participant.name || tr.participant.identity;
+          const active = sid === viewingSid;
+          return (
+            <button
+              key={sid}
+              type="button"
+              onClick={() => onSelect(sid)}
+              className={`flex items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${active ? 'bg-green-600/20 text-green-300' : 'text-zinc-300 hover:bg-zinc-700/50'}`}
+            >
+              <MonitorUp size={12} className="shrink-0" />
+              <span className="truncate">{name}님의 화면</span>
+              {active && <span className="ml-auto shrink-0 text-[9px] text-green-400">보는 중</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /**
  * 화면 공유 스테이지 — 메인(채팅) 영역의 #vc-share-slot으로 portal 렌더.
- * - 공유 1개 이상이면 가장 최근(또는 사용자가 고른) 공유를 크게, 여러 개면 하단 썸네일 스트립.
- * - 큰 화면 더블클릭/버튼 → 브라우저 전체화면(강의룸 일관).
- * - 공유 수 변화 시 voice-screenshare-changed 이벤트로 AppShell에 분할 on/off 신호.
+ * - 보고 있는 공유(viewingSid)만 크게. 여러 개면 하단 썸네일 스트립으로 빠르게 전환.
+ * - 닫기(X)로 개인이 끌 수 있고, 우측 패널 목록(ScreenShareSelector)으로 다시 켠다.
+ * - 새 공유 시작 시 (닫지 않았으면) 최신 공유 자동 표시.
+ * - 실제로 스테이지가 보일 때만 voice-screenshare-changed(active:true) → AppShell 분할 on.
  */
-export function ScreenShareStage() {
+export function ScreenShareStage({ viewingSid, onSelect, onClose, userClosedRef }: ShareViewProps) {
   const shareTracks = useTracks(
     [{ source: Track.Source.ScreenShare, withPlaceholder: false }],
     { onlySubscribed: true },
   );
   const sids = shareTracks.map((t) => t.publication?.trackSid ?? t.participant.identity);
   const sidKey = sids.join(',');
-
-  const [focused, setFocused] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
 
@@ -45,22 +88,28 @@ export function ScreenShareStage() {
     setSlot(document.getElementById('vc-share-slot'));
   }, [sidKey]);
 
-  // 공유 수 변화를 AppShell에 알림(분할 레이아웃 on/off).
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent('voice-screenshare-changed', { detail: { count: sids.length } }));
-  }, [sidKey]);
+  // 현재 유효하게 보고 있는 공유(목록에 존재할 때만).
+  const viewing = viewingSid && sids.includes(viewingSid) ? viewingSid : null;
 
-  // 포커스 대상 자동 결정(최근 공유 우선, 사용자가 고른 화면은 유지).
-  const focusedSid = pickFocusedScreenShare(sids, focused);
+  // 자동 선택/정리: 공유 없으면 닫힘 플래그 리셋. 안 보고 있고(또는 보던 게 끝남) 사용자가 닫지 않았으면 최신 공유 자동 표시.
   useEffect(() => {
-    if (focusedSid !== focused) setFocused(focusedSid);
-  }, [focusedSid, focused]);
+    if (sids.length === 0) { userClosedRef.current = false; return; }
+    if (viewing) return;
+    if (userClosedRef.current) return;
+    const next = pickFocusedScreenShare(sids, viewingSid);
+    if (next) onSelect(next);
+  }, [sidKey, viewing]);
 
-  if (!slot || shareTracks.length === 0) return null;
+  // 분할 on/off 신호 — 실제로 스테이지가 보일 때만 active.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('voice-screenshare-changed', { detail: { active: !!viewing } }));
+  }, [viewing]);
+
+  if (!slot || !viewing) return null;
 
   const focusedTrack = shareTracks.find(
-    (t) => (t.publication?.trackSid ?? t.participant.identity) === focusedSid,
-  ) ?? shareTracks[shareTracks.length - 1]!;
+    (t) => (t.publication?.trackSid ?? t.participant.identity) === viewing,
+  )!;
 
   return createPortal(
     <div className="flex h-full flex-col bg-[#1a1b1e]">
@@ -72,30 +121,41 @@ export function ScreenShareStage() {
         title="더블클릭하여 전체화면 (ESC로 해제)"
       >
         <ParticipantTile trackRef={focusedTrack} className="!h-full !w-full" />
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); void toggleScreenShareFullscreen(stageRef.current); }}
-          className="absolute right-2 top-2 rounded-md bg-black/50 p-1.5 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover/stage:opacity-100"
-          title="전체화면"
-          aria-label="전체화면"
-        >
-          <Maximize2 size={16} />
-        </button>
         <div className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-2 py-1 text-xs text-white">
           {(focusedTrack.participant.name || focusedTrack.participant.identity)}님의 화면
         </div>
+        <div className="absolute right-2 top-2 flex gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); void toggleScreenShareFullscreen(stageRef.current); }}
+            className="rounded-md bg-black/50 p-1.5 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover/stage:opacity-100"
+            title="전체화면"
+            aria-label="전체화면"
+          >
+            <Maximize2 size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onClose(); }}
+            className="rounded-md bg-black/50 p-1.5 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover/stage:opacity-100"
+            title="공유 화면 닫기"
+            aria-label="공유 화면 닫기"
+          >
+            <X size={16} />
+          </button>
+        </div>
       </div>
-      {/* 썸네일 스트립 — 공유 2개 이상일 때만 */}
+      {/* 썸네일 스트립 — 공유 2개 이상일 때만 (빠른 전환) */}
       {shareTracks.length > 1 && (
         <div className="flex shrink-0 gap-2 overflow-x-auto border-t border-[#202225] p-2">
-          {shareTracks.map((tr, i) => {
+          {shareTracks.map((tr) => {
             const sid = tr.publication?.trackSid ?? tr.participant.identity;
-            const isFocused = sid === focusedSid;
+            const isFocused = sid === viewing;
             return (
               <button
-                key={`${sid}-${i}`}
+                key={sid}
                 type="button"
-                onClick={() => setFocused(sid)}
+                onClick={() => onSelect(sid)}
                 className={`relative aspect-video h-16 shrink-0 overflow-hidden rounded-md transition-shadow ${isFocused ? 'ring-2 ring-green-500' : 'opacity-70 hover:opacity-100'}`}
                 title={tr.participant.name || tr.participant.identity}
               >
