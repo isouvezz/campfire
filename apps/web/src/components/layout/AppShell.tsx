@@ -715,6 +715,7 @@ export function AppShell() {
           {/* 보이스 전체화면 모드 — 메인 영역 전체를 차지 */}
           {voice.connection && isVoiceFullscreen ? (
             <VoicePanel
+              key={voice.connection.roomName}
               token={voice.connection.token}
               serverUrl={voice.connection.livekitUrl}
               channelName={voice.connection.channelName}
@@ -824,6 +825,7 @@ export function AppShell() {
         {/* 보이스 룸 — 하단 패널 (전체화면이 아닐 때만 표시) */}
         {voice.connection && !isVoiceFullscreen && (
           <VoicePanel
+            key={voice.connection.roomName}
             token={voice.connection.token}
             serverUrl={voice.connection.livekitUrl}
             channelName={voice.connection.channelName}
