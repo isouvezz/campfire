@@ -176,13 +176,13 @@ function ParticipantTileWithBadge(props: {
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
       <div
         ref={tileRef}
-        className={`group/tile relative h-full w-full overflow-hidden rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
+        className={`group/tile relative h-full w-full rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
           isPinned ? 'ring-2 ring-orange-500/70' : ''
         } ${dblClickEnabled ? 'cursor-pointer' : ''}`}
         onDoubleClick={dblClickEnabled ? handleDoubleClick : undefined}
         title={tooltip}
       >
-        <ParticipantTile {...tileProps} className="!h-full !w-full" />
+        <ParticipantTile {...tileProps} className="!h-full !w-full overflow-hidden rounded-md" />
         {isCameraTile && trackRef?.participant && (
           <>
             <HandRaisedBadge compact={compact} />
@@ -497,7 +497,7 @@ function FullRoomBody({
       {lectureMode === 'viewer' && (
         <ViewerBanner onSwitchToPublisher={onSwitchToPublisher} />
       )}
-      {showRecording && !participantsOpen && <RaisedHandsPanel />}
+      {showRecording && <RaisedHandsPanel />}
       <ReactionLayer />
       {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
       <div className="flex flex-1 overflow-hidden">
@@ -630,6 +630,8 @@ function MoreActionsMenu({
   muteAllLoading,
   onRemoveAll,
   removeAllLoading,
+  isScreenOn,
+  onToggleScreenShare,
 }: {
   isModerator: boolean;
   layout?: VideoLayout;
@@ -644,6 +646,8 @@ function MoreActionsMenu({
   muteAllLoading: boolean;
   onRemoveAll?: () => void;
   removeAllLoading?: boolean;
+  isScreenOn?: boolean;
+  onToggleScreenShare?: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -669,6 +673,16 @@ function MoreActionsMenu({
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute bottom-full right-0 z-50 mb-2 w-56 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+            {onToggleScreenShare && (
+              <div className="sm:hidden">
+                <MenuItem
+                  icon={isScreenOn ? <MonitorOff size={14} /> : <MonitorUp size={14} />}
+                  label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
+                  active={isScreenOn}
+                  onClick={handle(onToggleScreenShare)}
+                />
+              </div>
+            )}
             {onToggleLayout && (
               <MenuItem
                 icon={layout === 'focus' ? <LayoutGrid size={14} /> : <Focus size={14} />}
@@ -833,6 +847,19 @@ function VideoControlBar({
     }
   }
 
+  function toggleScreenShare() {
+    if (!isScreenOn) {
+      // 첫 클릭 시 소리 공유 안내 — sessionStorage로 세션당 1회만 표시.
+      try {
+        if (!sessionStorage.getItem('campfire:screenshare-audio-hint')) {
+          toast('소리를 같이 송출하려면 "탭" 선택 + "탭 오디오 공유" 체크 (Chrome/Edge만)', 'info');
+          sessionStorage.setItem('campfire:screenshare-audio-hint', '1');
+        }
+      } catch { /* private mode 등 */ }
+    }
+    void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
+  }
+
   async function muteAll() {
     if (!classId || !roomName) return;
     if (!confirm('현재 강의실의 모든 참가자 마이크를 끕니다. 계속할까요?')) return;
@@ -920,18 +947,7 @@ function VideoControlBar({
 
       {/* 화면 공유 — audio: true로 시스템/탭 오디오 함께 캡처 (Chrome/Edge 탭 공유 시 사용자가 "탭 오디오 공유" 체크 필요). */}
       <button
-        onClick={() => {
-          if (!isScreenOn) {
-            // 첫 클릭 시 소리 공유 안내 — sessionStorage로 세션당 1회만 표시.
-            try {
-              if (!sessionStorage.getItem('campfire:screenshare-audio-hint')) {
-                toast('소리를 같이 송출하려면 "탭" 선택 + "탭 오디오 공유" 체크 (Chrome/Edge만)', 'info');
-                sessionStorage.setItem('campfire:screenshare-audio-hint', '1');
-              }
-            } catch { /* private mode 등 */ }
-          }
-          void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
-        }}
+        onClick={toggleScreenShare}
         className={`hidden sm:flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
@@ -976,6 +992,8 @@ function VideoControlBar({
           muteAllLoading={muteAllLoading}
           onRemoveAll={removeAll}
           removeAllLoading={removeAllLoading}
+          isScreenOn={isScreenOn}
+          onToggleScreenShare={toggleScreenShare}
         />
       </div>
 
@@ -1414,8 +1432,10 @@ function ConnectionBanner() {
   if (!info) return null;
   const colorClass = info.isError ? 'bg-red-500/90 text-white' : 'bg-amber-500/90 text-zinc-900';
   return (
-    <div className={`absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
-      {info.message}
+    <div className="flex justify-center px-4 py-1.5">
+      <span className={`rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
+        {info.message}
+      </span>
     </div>
   );
 }

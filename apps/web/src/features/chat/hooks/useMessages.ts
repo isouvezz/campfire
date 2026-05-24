@@ -563,18 +563,23 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     const s = socketRef.current;
     if (s?.connected) {
       s.emit('chat:message:delete', { messageId }, (result: { ok: boolean }) => {
-        if (!result.ok && deleted) {
-          // 실패 시 메시지 복원
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === messageId)) return prev;
-            return [deleted!, ...prev].sort((a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-            );
-          });
+        if (result.ok) {
+          toast('메시지가 삭제되었습니다', 'success');
+        } else {
+          // 실패 시 메시지 복원 + 에러 토스트
+          if (deleted) {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === messageId)) return prev;
+              return [deleted!, ...prev].sort((a, b) =>
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+              );
+            });
+          }
+          toast('메시지를 삭제할 수 없습니다', 'error');
         }
       });
     }
-  }, []);
+  }, [toast]);
 
   // 실패한 메시지 재전송 — 사용자가 직접 retry 버튼 클릭. rate limit 우회 (이미 1회 차단된 송신).
   const retryMessage = useCallback((failedId: string) => {

@@ -9,7 +9,7 @@ import { EmojiPickerButton } from './EmojiPicker';
 import { ChatInput } from './ChatInput';
 import { Avatar } from '@/components/ui/Avatar';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
-import { getRoleColorClass, getMessageDisplayName } from './_lib';
+import { getRoleColorClass, getMessageDisplayName, formatRelativeTime, getEditTextareaRows } from './_lib';
 import type { MessageDto } from '@campfire/shared';
 import { RightSidebarShell } from './RightSidebarShell';
 
@@ -28,16 +28,6 @@ interface ThreadPanelProps {
 }
 
 const noop = () => {};
-
-function formatRelative(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(diff / 60000);
-  if (min < 1) return '방금';
-  if (min < 60) return `${min}분 전`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}시간 전`;
-  return new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-}
 
 function ThreadMessageRow({
   msg, isGroupStart, currentUserId, onUserMentionClick, onGroupMentionClick, getUserStatus, onSendDM, onMention, onEdit, onDelete,
@@ -73,25 +63,27 @@ function ThreadMessageRow({
             <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userRole={msg.userRole ?? undefined} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId ?? ''} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
               <span className={`text-sm font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{getMessageDisplayName(msg.userName)}</span>
             </ClickableUser>
-            <span className="text-[10px] text-zinc-600">{formatRelative(msg.createdAt)}</span>
+            <span className="text-[10px] text-zinc-600">{formatRelativeTime(msg.createdAt)}</span>
             {isEdited && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
           </div>
         )}
 
         {isEditing ? (
           <div className="mt-1">
-            <input
+            <textarea
               autoFocus
-              type="text"
               value={editContent}
               onChange={(e) => setEditContent(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') { onEdit?.(msg.id, editContent.trim()); setIsEditing(false); }
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onEdit?.(msg.id, editContent.trim()); setIsEditing(false); }
                 if (e.key === 'Escape') { setEditContent(msg.content); setIsEditing(false); }
               }}
-              className="w-full rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+              rows={getEditTextareaRows(editContent)}
+              className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
             />
-            <div className="mt-1 text-[10px] text-zinc-600">Enter 저장 · Esc 취소</div>
+            <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+              <span>Enter 저장</span><span>·</span><span>Shift+Enter 줄바꿈</span><span>·</span><span>Escape 취소</span>
+            </div>
           </div>
         ) : (
           <>

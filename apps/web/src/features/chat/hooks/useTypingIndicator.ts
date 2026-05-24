@@ -66,9 +66,16 @@ export function useTypingIndicator(channelId: string | null, socket: Socket | nu
     socket.emit('chat:typing:start', channelId);
   }, [socket, channelId]);
 
+  // 발신: 타이핑 종료 알림 (blur / 언마운트 시 호출)
+  const emitTypingStop = useCallback(() => {
+    if (!socket?.connected || !channelId) return;
+    lastEmitRef.current = 0; // 쓰로틀 리셋 — 다음 입력 시 즉시 재발신 가능
+    socket.emit('chat:typing:stop', channelId);
+  }, [socket, channelId]);
+
   const typingText = formatTypingText(typingUsers);
 
-  return { typingText, emitTyping };
+  return { typingText, emitTyping, emitTypingStop };
 }
 
 function formatTypingText(users: TypingUser[]): string | null {

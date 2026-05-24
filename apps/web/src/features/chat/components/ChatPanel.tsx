@@ -89,7 +89,7 @@ export function ChatPanel({
     retryMessage,
     dismissFailedMessage,
   } = useMessages(channelId, socket, currentUser, targetMessageId);
-  const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
+  const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
@@ -143,6 +143,7 @@ export function ChatPanel({
   );
 
   const userId = session?.user?.id ?? '';
+  const userName = session?.user?.name ?? '';
   const userRole = session?.user?.role ?? '';
 
   // markAsRead 디바운스 — 빠른 메시지 수신 시 API 폭격 방지
@@ -563,6 +564,7 @@ export function ChatPanel({
           messages={messages}
           isLoading={isLoading}
           currentUserId={userId}
+          currentUserName={userName}
           currentUserRole={userRole}
           onEdit={editMessage}
           onDelete={deleteMessage}
@@ -652,6 +654,7 @@ export function ChatPanel({
               setReplyTo(null);
             }}
             onTyping={emitTyping}
+            onTypingStop={emitTypingStop}
             disabled={!channelId}
             classId={classId}
             channelId={channelId}

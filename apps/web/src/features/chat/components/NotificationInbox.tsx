@@ -132,7 +132,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
           if (item.kind === 'mention') {
             const m = item.data;
             const isGroup = m.kind === 'group';
-            const isUnread = isGroup && m.isRead === false;
+            const isUnread = m.isRead === false;
             return (
               <button
                 key={`mention-${isGroup ? m.notificationId ?? m.id : m.id}`}

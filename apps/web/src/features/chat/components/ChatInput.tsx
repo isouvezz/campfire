@@ -30,6 +30,7 @@ function editorToMarkdown(editor: Editor): string {
 interface ChatInputProps {
   onSend: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
   onTyping?: () => void;
+  onTypingStop?: () => void;
   disabled?: boolean;
   classId?: string | null;
   channelId?: string | null;
@@ -50,7 +51,7 @@ export interface ChatInputHandle {
   focus: () => void;
 }
 
-export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId, channelId, channelName, channelType }, ref) {
+export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, onTypingStop, disabled, classId, channelId, channelName, channelType }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [isSending, setIsSending] = useState(false);
   // isSending state는 React batch 때문에 같은 microtask 내 중복 호출 시 stale.
@@ -59,11 +60,16 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // editorProps.handlePaste에서 호출. useEditor는 1회 호출이라 직접 closure로 사용 시 stale.
   const processFilesRef = useRef<(files: File[]) => void>(() => {});
   const [showEmoji, setShowEmoji] = useState(false);
+  const [showLinkPopover, setShowLinkPopover] = useState(false);
+  const [linkInputValue, setLinkInputValue] = useState('');
+  const linkInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const classIdRef = useRef(classId);
   classIdRef.current = classId;
   const onSendRef = useRef(onSend);
   onSendRef.current = onSend;
+  const onTypingStopRef = useRef(onTypingStop);
+  onTypingStopRef.current = onTypingStop;
   const filesRef = useRef(files);
   filesRef.current = files;
 
@@ -118,7 +124,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       Placeholder.configure({
         placeholder: channelName
           ? channelType === 'DM'
-            ? `@ ${channelName}에게 메시지 보내기`
+            ? `@${channelName}에게 메시지 보내기`
             : `# ${channelName}에 메시지 보내기`
           : '메시지를 입력하세요...',
         emptyEditorClass: 'is-editor-empty',
@@ -307,6 +313,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       onTyping?.();
       setCharCount(e.getText().length);
     },
+    onBlur: () => {
+      onTypingStopRef.current?.();
+    },
     editable: !disabled,
     immediatelyRender: false,
   }, [channelId, channelName, channelType]);
@@ -358,6 +367,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       requestAnimationFrame(() => editor.commands.focus());
     }
   }, [editor, disabled, classId]);
+
+  // 언마운트 시 typing-stop 발신 (ghost 인디케이터 방지)
+  useEffect(() => {
+    return () => {
+      onTypingStopRef.current?.();
+    };
+  }, []);
 
   useImperativeHandle(ref, () => ({
     insertText: (text: string) => {
@@ -512,7 +528,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     }
   }, [editor, clearDraft]);
 
-  const hasUploading = files.some((f) => f.uploading);
+  // 아직 결과도 오류도 없는 파일 = 실제로 업로드 중인 파일 (handleSubmit의 가드와 동일 기준)
+  const hasUploading = files.some((f) => !f.result && !f.error);
+  const uploadedFileCount = files.filter((f) => f.result).length;
   const isEmpty = !editor?.getText().trim();
 
   return (
@@ -537,31 +555,43 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       )}
 
       {/* 멘션 팝업 — 사용자 */}
-      {mentionPopup && classId && (
-        <MentionPopupWrapper
-          ref={mentionPopupRef}
-          query={mentionPopup.query}
-          classId={classId}
-          onSelect={(user) => {
-            mentionCommandRef.current?.({ id: user.id, label: user.name });
-            setMentionPopup(null);
-          }}
-          onClose={() => setMentionPopup(null)}
-        />
+      {mentionPopup && (
+        classId ? (
+          <MentionPopupWrapper
+            ref={mentionPopupRef}
+            query={mentionPopup.query}
+            classId={classId}
+            onSelect={(user) => {
+              mentionCommandRef.current?.({ id: user.id, label: user.name });
+              setMentionPopup(null);
+            }}
+            onClose={() => setMentionPopup(null)}
+          />
+        ) : (
+          <div className="absolute bottom-full left-0 mb-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-400 shadow-xl z-50">
+            불러오는 중…
+          </div>
+        )
       )}
 
       {/* 멘션 팝업 — 그룹 (@@) */}
-      {groupMentionPopup && classId && (
-        <GroupMentionPopupWrapper
-          ref={groupMentionPopupRef}
-          query={groupMentionPopup.query}
-          classId={classId}
-          onSelect={(group) => {
-            groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
-            setGroupMentionPopup(null);
-          }}
-          onClose={() => setGroupMentionPopup(null)}
-        />
+      {groupMentionPopup && (
+        classId ? (
+          <GroupMentionPopupWrapper
+            ref={groupMentionPopupRef}
+            query={groupMentionPopup.query}
+            classId={classId}
+            onSelect={(group) => {
+              groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
+              setGroupMentionPopup(null);
+            }}
+            onClose={() => setGroupMentionPopup(null)}
+          />
+        ) : (
+          <div className="absolute bottom-full left-0 mb-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-400 shadow-xl z-50">
+            불러오는 중…
+          </div>
+        )
       )}
 
       {/* 파일 미리보기 */}
@@ -581,7 +611,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               {pf.uploading && (
                 <span className="relative tabular-nums text-zinc-400">{pf.progress ?? 0}%</span>
               )}
-              {pf.error && <span className="relative text-red-400" title={pf.error}>!</span>}
+              {pf.error && <span className="relative text-red-400 text-[10px] leading-tight max-w-[120px] truncate">{pf.error}</span>}
               <button type="button" onClick={() => removeFile(i)} className="text-zinc-500 hover:text-white"><X size={12} /></button>
             </div>
           ))}
@@ -615,8 +645,48 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                   if (multiline) insertCodeBlockFromSelection(editor);
                   else editor.chain().focus().toggleCode().run();
                 }} className={`rounded px-1.5 py-0.5 text-xs ${bs.isCode ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>{'<>'}</button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt('링크 URL'); if (url) editor.chain().focus().setLink({ href: url }).run(); }} title="링크"
-                  className={`rounded px-1.5 py-0.5 text-xs ${bs.isLink ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
+                <span className="relative">
+                  <button type="button" onMouseDown={(e) => {
+                    e.preventDefault();
+                    setLinkInputValue(editor.getAttributes('link')['href'] ?? '');
+                    setShowLinkPopover((v) => !v);
+                    setTimeout(() => linkInputRef.current?.focus(), 0);
+                  }} title="링크"
+                    className={`rounded px-1.5 py-0.5 text-xs ${bs.isLink ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
+                  {showLinkPopover && (
+                    <span className="absolute left-0 top-full mt-1 flex items-center gap-1 rounded border border-zinc-600 bg-[#232428] p-1 shadow-xl z-50" style={{ minWidth: '200px' }}>
+                      <input
+                        ref={linkInputRef}
+                        type="url"
+                        value={linkInputValue}
+                        onChange={(e) => setLinkInputValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (linkInputValue) editor.chain().focus().setLink({ href: linkInputValue }).run();
+                            else editor.chain().focus().unsetLink().run();
+                            setShowLinkPopover(false);
+                          } else if (e.key === 'Escape') {
+                            setShowLinkPopover(false);
+                            editor.commands.focus();
+                          }
+                        }}
+                        placeholder="https://..."
+                        className="flex-1 min-w-0 rounded bg-zinc-700 px-1.5 py-0.5 text-xs text-white placeholder-zinc-500 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          if (linkInputValue) editor.chain().focus().setLink({ href: linkInputValue }).run();
+                          else editor.chain().focus().unsetLink().run();
+                          setShowLinkPopover(false);
+                        }}
+                        className="rounded bg-orange-600 px-1.5 py-0.5 text-xs text-white hover:bg-orange-500"
+                      >확인</button>
+                    </span>
+                  )}
+                </span>
                 <button type="button" onMouseDown={(e) => { e.preventDefault(); if (selectionTouchesCodeBlock(editor)) releaseCodeBlock(editor); else insertCodeBlockFromSelection(editor); }} title="코드블록"
                   className="rounded px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white">{'{ }'}</button>
               </>
@@ -675,8 +745,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
           <button
             type="submit"
-            disabled={(isEmpty && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
-            className={`rounded-md p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || files.filter((f) => f.result).length > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
+            disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
+            className={`rounded-md p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
             aria-label="전송"
           >
             <Send size={18} />

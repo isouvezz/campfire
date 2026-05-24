@@ -51,6 +51,7 @@ interface MessageListProps {
   messages: MessageDto[];
   isLoading: boolean;
   currentUserId: string;
+  currentUserName?: string;
   currentUserRole: string;
   channelId?: string | null;
   onEdit: (messageId: string, content: string) => void;
@@ -79,6 +80,7 @@ const MessageItem = memo(function MessageItem({
   isGroupStart,
   showDateSep,
   currentUserId,
+  currentUserName,
   currentUserRole,
   onEdit,
   onDelete,
@@ -100,6 +102,7 @@ const MessageItem = memo(function MessageItem({
   isGroupStart: boolean;
   showDateSep: boolean;
   currentUserId: string;
+  currentUserName?: string;
   currentUserRole: string;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
@@ -244,7 +247,7 @@ const MessageItem = memo(function MessageItem({
             {canDelete && (
               <>
                 <div className="mx-0.5 h-4 w-px bg-zinc-700/50" />
-                <button onClick={() => { onDelete(msg.id); toast('메시지가 삭제되었습니다', 'success'); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제">
+                <button onClick={() => { onDelete(msg.id); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제">
                   <Trash2 size={16} />
                 </button>
               </>
@@ -322,10 +325,6 @@ const MessageItem = memo(function MessageItem({
               </div>
             )}
 
-            {!isGroupStart && isEdited && !isOptimistic && (
-              <span className="text-[10px] text-zinc-600">(수정됨)</span>
-            )}
-
             {isEditing ? (
               <div className="mt-1">
                 <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
@@ -337,11 +336,16 @@ const MessageItem = memo(function MessageItem({
               </div>
             ) : (
               <>
-                <MarkdownContent
-                  content={msg.content}
-                  onUserMentionClick={onUserMentionClick}
-                  onGroupMentionClick={onGroupMentionClick}
-                />
+                <div className="inline">
+                  <MarkdownContent
+                    content={msg.content}
+                    onUserMentionClick={onUserMentionClick}
+                    onGroupMentionClick={onGroupMentionClick}
+                  />
+                  {!isGroupStart && isEdited && !isOptimistic && (
+                    <span className="ml-1 text-[10px] text-zinc-600">(수정됨)</span>
+                  )}
+                </div>
                 {(() => { const u = extractFirstUrl(msg.content); return u ? <LinkPreview url={u} /> : null; })()}
               </>
             )}
@@ -350,7 +354,7 @@ const MessageItem = memo(function MessageItem({
               <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
             )}
 
-            {!isOptimistic && !isFailed && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} />}
+            {!isOptimistic && !isFailed && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} currentUserName={currentUserName} />}
 
             {isFailed && (
               <div className="mt-1 flex items-center gap-2 text-xs">
@@ -400,13 +404,14 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [newMsgCount, setNewMsgCount] = useState(0);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const isNearBottomRef = useRef(true);
+  const { toast } = useToast();
   // "NEW" 라인 — 채널 진입 시 마지막으로 본 메시지 ID 저장
   const seenBoundaryRef = useRef<string | null>(null);
   const [newLineAfterMsgId, setNewLineAfterMsgId] = useState<string | null>(null);
@@ -520,7 +525,11 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   useEffect(() => {
     if (!targetMessageId || isLoading) return;
     const exists = sorted.some((m) => m.id === targetMessageId);
-    if (!exists) return;
+    if (!exists) {
+      // 로드 완료 후에도 대상 메시지가 없으면 — loadContext가 이미 시도했음. 사용자에게 알림.
+      toast('메시지를 불러올 수 없습니다', 'error');
+      return;
+    }
 
     requestAnimationFrame(() => {
       const el = document.getElementById(`msg-${targetMessageId}`);
@@ -530,7 +539,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
         setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
       }
     });
-  }, [targetMessageId, isLoading, sorted]);
+  }, [targetMessageId, isLoading, sorted, toast]);
 
   // 링크 프리뷰 / 첨부 이미지 로드 완료 시 — 하단 근처면 스크롤 재맞춤.
   // (이미지는 lazy load라 DOM 진입 시점엔 height 0 → 첫 scrollIntoView가 텍스트까지만 내려감)
@@ -641,6 +650,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               isGroupStart={isGroupStart}
               showDateSep={showDateSep}
               currentUserId={currentUserId}
+              currentUserName={currentUserName}
               currentUserRole={currentUserRole}
               onEdit={onEdit}
               onDelete={onDelete}
