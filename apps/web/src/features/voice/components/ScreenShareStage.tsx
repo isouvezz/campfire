@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Track } from 'livekit-client';
-import { ParticipantTile, useTracks } from '@livekit/components-react';
+import { VideoTrack, useTracks, type TrackReference } from '@livekit/components-react';
 import { Maximize2, X, MonitorUp } from 'lucide-react';
 import { pickFocusedScreenShare } from './_lib';
 
@@ -120,7 +120,7 @@ export function ScreenShareStage({ viewingSid, onSelect, onClose, userClosedRef 
         onDoubleClick={() => void toggleScreenShareFullscreen(stageRef.current)}
         title="더블클릭하여 전체화면 (ESC로 해제)"
       >
-        <ParticipantTile trackRef={focusedTrack} className="!h-full !w-full" />
+        <VideoTrack trackRef={focusedTrack as TrackReference} className="!h-full !w-full object-contain" />
         <div className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-2 py-1 text-xs text-white">
           {(focusedTrack.participant.name || focusedTrack.participant.identity)}님의 화면
         </div>
@@ -159,7 +159,7 @@ export function ScreenShareStage({ viewingSid, onSelect, onClose, userClosedRef 
                 className={`relative aspect-video h-16 shrink-0 overflow-hidden rounded-md transition-shadow ${isFocused ? 'ring-2 ring-green-500' : 'opacity-70 hover:opacity-100'}`}
                 title={tr.participant.name || tr.participant.identity}
               >
-                <ParticipantTile trackRef={tr} className="!h-full !w-full" />
+                <VideoTrack trackRef={tr as TrackReference} className="!h-full !w-full object-cover" />
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-[10px] text-white">
                   {tr.participant.name || tr.participant.identity}
                 </span>
