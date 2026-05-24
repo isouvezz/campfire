@@ -127,6 +127,11 @@ export function AppShell() {
     if (!voice.connection) setScreenShareActive(false);
   }, [voice.connection]);
 
+  // 음성 입장 실패 → 사용자에게 토스트 (joinError는 useVoiceChannel가 set)
+  useEffect(() => {
+    if (voice.joinError) toast(voice.joinError, 'error');
+  }, [voice.joinError, toast]);
+
   // 브라우저 알림 권한 요청
   useEffect(() => {
     import('@/lib/browser-notification').then((m) => m.requestNotificationPermission());
@@ -711,7 +716,7 @@ export function AppShell() {
 
         {/* 채팅/영상 메인 + 음성 패널 — md↑에선 가로 배치(음성 우측), 미만에선 세로(음성 하단) */}
         <div className="flex flex-1 flex-col overflow-hidden min-h-0 md:flex-row">
-        <main id="main-content" className="flex flex-1 flex-col overflow-hidden min-w-0" role="main">
+        <main id="main-content" className="relative flex flex-1 flex-col overflow-hidden min-w-0" role="main">
           {/* 보이스 전체화면 모드 — 메인 영역 전체를 차지 */}
           {voice.connection && isVoiceFullscreen ? (
             <VoicePanel
@@ -819,6 +824,10 @@ export function AppShell() {
           </div>
           </div>
           </>
+          )}
+          {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 연결 중 항상 표시(채널/탭 무관). */}
+          {voice.connection && !isVoiceFullscreen && (
+            <div id="vc-controls-slot" className="flex shrink-0 justify-center border-t border-[#202225] bg-[#1e1f22] px-3 py-2" />
           )}
         </main>
 

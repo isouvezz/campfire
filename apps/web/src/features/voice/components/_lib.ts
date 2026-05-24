@@ -1,18 +1,6 @@
-// Pure helpers extracted from VoiceRoom.tsx — track filtering, participant
-// state serialization, and device label fallback. Extracted so the same
-// boundary logic can be unit-tested without a real LiveKit room or DOM.
-//
-// Why: VoiceRoom는 (1) ParticipantStateMonitor의 useEffect deps key, (2) ScreenShare 트랙
-// 필터, (3) 장비 드롭다운 라벨 폴백을 인라인으로 갖고 있었다. 인라인 상태에서는
-// (a) deps key 빌더가 stale 형식으로 바뀌어도 컴파일이 통과해 마이크 인디케이터가 stale로
-// 남거나, (b) ScreenShare가 막 시작/종료되는 race에서 isSubscribed=undefined인 트랙이
-// 그리드에 잠시 검은 타일로 보이는 회귀가 났었다. 이 변환은 모두 _lib로 모아 boundary
-// (빈 label, deviceId 짧음, isSubscribed=undefined, 빈 states 배열)를 명시적으로 회귀
-// 테스트한다.
-
-/** LiveKit `Track.Source.ScreenShare` 값과 일치하는 string literal — _lib는 livekit-client에
- *  의존하지 않도록 기본값을 inline 보유하되, 호출 측에서 enum 값을 그대로 넘기면 그 값을 사용. */
-export const VOICE_SCREEN_SHARE_SOURCE = 'screen_share';
+// Pure helpers extracted from VoiceRoom.tsx — participant state serialization
+// and device label fallback. Extracted so the same boundary logic can be
+// unit-tested without a real LiveKit room or DOM.
 
 export interface VoiceParticipantStateInput {
   identity: string;
@@ -24,28 +12,6 @@ export interface VoiceParticipantState {
   identity: string;
   isMicrophoneEnabled: boolean;
   isSpeaking: boolean;
-}
-
-export interface FilterableTrack {
-  source: string;
-  publication?: { isSubscribed?: boolean };
-}
-
-/**
- * 그리드 표시 트랙 필터 — Camera 등 비-ScreenShare 트랙은 항상 통과,
- * ScreenShare 트랙은 publication.isSubscribed가 명시적으로 true일 때만 포함.
- *
- * Why: 화면 공유가 막 시작/종료되는 race 구간에서 useTracks가 잠깐 isSubscribed=undefined인
- * ScreenShare 트랙을 반환할 수 있다. 그대로 그리드에 그리면 검은 빈 타일이 보였다가
- * 사라지므로, isSubscribed가 truthy일 때만 그리드에 포함한다.
- */
-export function filterVoiceGridTracks<T extends FilterableTrack>(
-  tracks: readonly T[],
-  screenShareSource: string = VOICE_SCREEN_SHARE_SOURCE,
-): T[] {
-  return tracks.filter(
-    (t) => t.source !== screenShareSource || t.publication?.isSubscribed === true,
-  );
 }
 
 /**
@@ -115,4 +81,35 @@ export function filterEnumeratedDevices(
   kind: MediaDeviceKind,
 ): MediaDeviceInfo[] {
   return devices.filter((d) => d.kind === kind && !!d.deviceId);
+}
+
+/** 볼륨을 0~1로 클램프. 비수치(NaN/undefined)는 기본 1. */
+export function clampVolume(v: number): number {
+  if (typeof v !== 'number' || Number.isNaN(v)) return 1;
+  return Math.max(0, Math.min(1, v));
+}
+
+export type StateTone = 'idle' | 'pending' | 'ok' | 'warn' | 'bad';
+
+/** LiveKit ConnectionState 문자열 → 표시 라벨/톤. */
+export function connectionStateLabel(state: string): { text: string; tone: StateTone } {
+  switch (state) {
+    case 'connecting': return { text: '연결 중…', tone: 'pending' };
+    case 'connected': return { text: '연결됨', tone: 'ok' };
+    case 'reconnecting':
+    case 'signalReconnecting': return { text: '재연결 중…', tone: 'warn' };
+    case 'disconnected': return { text: '연결 끊김', tone: 'bad' };
+    default: return { text: '', tone: 'idle' };
+  }
+}
+
+/** LiveKit ConnectionQuality 문자열 → 톤. */
+export function connectionQualityTone(q: string): StateTone {
+  switch (q) {
+    case 'excellent':
+    case 'good': return 'ok';
+    case 'poor': return 'warn';
+    case 'lost': return 'bad';
+    default: return 'idle';
+  }
 }

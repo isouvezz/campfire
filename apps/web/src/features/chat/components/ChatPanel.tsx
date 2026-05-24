@@ -636,6 +636,7 @@ export function ChatPanel({
             게시할 수 있습니다
           </div>
         ) : (
+          <>
           <ChatInput
             ref={chatInputRef}
             onSend={async (content, attachments) => {
@@ -654,6 +655,7 @@ export function ChatPanel({
             channelName={channelName}
             channelType={channelType}
           />
+          </>
         )}
       </div>
 

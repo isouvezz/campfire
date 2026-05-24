@@ -1,7 +1,9 @@
 'use client';
 
-import { ChevronUp, ChevronDown, PhoneOff, Maximize2, Minimize2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronUp, ChevronDown, Maximize2, Minimize2 } from 'lucide-react';
 import { VoiceRoom } from './VoiceRoom';
+import { connectionStateLabel } from './_lib';
 
 interface VoicePanelProps {
   token: string;
@@ -17,6 +19,15 @@ interface VoicePanelProps {
 }
 
 export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullscreen, onToggleExpand, onToggleFullscreen, onLeave, showRecording, classId }: VoicePanelProps) {
+  const [connState, setConnState] = useState<string>('connecting');
+  useEffect(() => {
+    function on(e: Event) { setConnState((e as CustomEvent<{ state: string }>).detail?.state ?? ''); }
+    window.addEventListener('voice-connection-state', on);
+    return () => window.removeEventListener('voice-connection-state', on);
+  }, []);
+  const conn = connectionStateLabel(connState);
+  const toneColor = conn.tone === 'ok' ? 'bg-green-500' : conn.tone === 'warn' ? 'bg-yellow-500' : conn.tone === 'bad' ? 'bg-red-500' : 'bg-zinc-500';
+
   // 전체화면 모드 — 메인 영역 전체를 차지
   if (isFullscreen) {
     return (
@@ -53,11 +64,12 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
 
   // 비전체화면 모드 — md↑: 채팅 우측 사이드 패널(세로), md미만: 기존 하단 패널.
   return (
-    <div className="flex flex-col border-t border-zinc-700 bg-[#232428] md:h-full md:w-[360px] md:shrink-0 md:border-t-0 md:border-l">
+    <div className="flex flex-col border-t border-zinc-700 bg-[#232428] md:h-full md:w-72 md:shrink-0 md:border-t-0 md:border-l">
       <div className="flex items-center justify-between px-3 py-1.5">
         <div className="flex items-center gap-2">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
+          <div className={`h-2 w-2 rounded-full ${toneColor} ${conn.tone === 'pending' || conn.tone === 'warn' ? 'animate-pulse' : ''}`} />
           <span className="text-xs font-medium text-green-400">🔊 {channelName}</span>
+          {conn.text && conn.tone !== 'ok' && <span className="text-[10px] text-zinc-400">{conn.text}</span>}
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -74,13 +86,6 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
             title={isExpanded ? '접기' : '펼치기'}
           >
             {isExpanded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-          </button>
-          <button
-            onClick={onLeave}
-            className="rounded bg-red-600 p-1 text-white hover:bg-red-500 hover:scale-110 transition-all"
-            title="퇴장"
-          >
-            <PhoneOff size={14} />
           </button>
         </div>
       </div>
