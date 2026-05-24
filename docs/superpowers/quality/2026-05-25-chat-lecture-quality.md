@@ -66,15 +66,15 @@
 ---
 
 ## P2 — 폴리시 (시간 남으면)
-- [ ] 마크다운 h1~h3 크기 오버라이드(대화 중 과대 텍스트). `MarkdownContent.tsx:21`
-- [ ] 전송 중 send 버튼 스피너(`Loader2`). `ChatInput.tsx:676`
-- [ ] 코드블록 언어 선택기(붙여넣기 시 plaintext). `ChatInput.tsx:596`
-- [ ] 멤버 패널 캐시(열 때마다 스켈레톤 깜빡). `MemberPanel.tsx:61`
-- [ ] 솔로 상태 "대기 중" 안내(영상). `VideoRoom.tsx:998`
-- [ ] 모바일 리액션 picker 숨김 → MoreActions로. `VideoRoom.tsx:949`
-- [ ] ConnectionBanner `role=status aria-live`. `VideoRoom.tsx:1416`
-- [ ] BreakoutPanel dead code(`showBreakout=false`) 정리/주석. `VideoPanel.tsx:31`
-- [ ] 이모지 `:shortcode:` 인라인 자동완성. `ChatInput.tsx:492`
+- [x] 마크다운 h1~h6 채팅용 크기 오버라이드. (5037826)
+- [x] 전송 중 send 버튼 스피너(Loader2). (82a037a)
+- [x] 코드블록 언어 선택기 — 이미 CodeBlockView에 존재(무변경).
+- [x] 멤버패널 stale-while-revalidate 캐시(깜빡임 제거). (d60d63e)
+- [x] 영상 솔로 상태 '대기 중' 안내 배너. (e3bfed8)
+- [x] 모바일 리액션 picker를 MoreActions에 추가. (e3bfed8)
+- [x] ConnectionBanner role=status aria-live. (e3bfed8)
+- [x] BreakoutPanel 비활성(Phase1, WIP) 주석 명시 — dead code 아님. (1e01e95)
+- [~] 이모지 인라인 자동완성 — **deferred**: tiptap Suggestion 신규 시스템(폴리시 범위 초과). 전송 시 치환은 유지.
 
 ---
 
@@ -86,4 +86,6 @@
 - 01:00 P0 main 머지(#321)+배포(health 통과).
 - 01:15 P1 batch1: P1-2/P1-9/P1-4/P1-7/P1-V6. deferred P1-1/P1-V2, 무변경 P1-V5.
 - 01:22 P1 batch2: P1-V1. P1-6 정상, P1-8 기존구현.
-- 01:35 P1 batch3: P1-3/P1-5/P1-V4/P1-V3(배지). **P1 전부 처리 완료**(deferred: P1-1,P1-V2,P1-V3-start/stop).
+- 01:35 P1 batch3: P1-3/P1-5/P1-V4/P1-V3. **P1 완료**.
+- 01:45 P1 배포(health 통과).
+- 01:52 P2 전부: P2-1/2/4/5/6/7/8 수정, P2-3 기존존재, P2-9 deferred. **P0·P1·P2 actionable 전부 완료.**

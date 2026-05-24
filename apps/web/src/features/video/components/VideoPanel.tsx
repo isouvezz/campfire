@@ -25,10 +25,13 @@ export function VideoPanel({
   classId, connection, isConnecting, error, isActiveTab, socket,
   currentUserId, currentClassRole, onConnect, onDisconnect, onSwitchToVideoTab,
 }: VideoPanelProps) {
-  // 브레이크아웃 룸은 음성 채널로 대체 — UI 숨김 (코드는 보존)
+  // 브레이크아웃룸 — 의도적으로 비활성화 (Phase 1).
+  // 조별 활동은 사이드바 음성 채널로 대체되어 이 UI는 숨김 처리.
+  // 활성화 시: showBreakout = true 로 변경하면 하단 조건부 렌더링이 복구됨.
+  // 훅은 소켓 이벤트 구독(breakout:*) 목적으로 유지; Phase 2 재개 시 제거 검토.
   const breakout = useBreakoutRooms(socket, classId, currentUserId);
   const isInstructor = isManagementRole(currentClassRole);
-  const showBreakout = false; // 비활성화 — 음성 채널로 대체
+  const showBreakout = false;
 
   if (!classId) {
     if (!isActiveTab) return null;

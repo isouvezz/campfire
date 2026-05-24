@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Paperclip, Send, Smile, X } from 'lucide-react';
+import { Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
 import { useEditor, useEditorState, EditorContent, type Editor, ReactNodeViewRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { CodeBlockView } from './CodeBlockView';
@@ -749,7 +749,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             className={`rounded-md p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
             aria-label="전송"
           >
-            <Send size={18} />
+            {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
         </div>
       </div>

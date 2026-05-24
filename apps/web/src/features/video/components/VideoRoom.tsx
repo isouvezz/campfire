@@ -16,6 +16,7 @@ import {
   useConnectionState,
   useConnectionQualityIndicator,
   useRoomContext,
+  useDataChannel,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
@@ -47,17 +48,23 @@ import {
 import {
   clampPipPosition,
   clampPipWidth,
+  encodeReactionPayload,
   exceedsDragThreshold,
   getConnectionBannerInfo,
   getGridPageMetrics,
   getMediaPermissionMessageFromError,
   getMediaPermissionMessageFromFailure,
   getPipDefaultPosition,
+  getReactionSenderName,
   handRaisedAt,
   isHandRaised,
   isPinnedTrackMatch,
   isVisibleScreenShareTrack,
   pipDefaultWidth,
+  REACTION_EMOJIS,
+  REACTION_EVENT,
+  REACTION_LOCAL_SENDER_FALLBACK,
+  REACTION_TOPIC,
 } from './_lib';
 
 /** 모더레이터 확인 모달 — window.confirm() 대체용. 단순 confirm/cancel만 필요. */
@@ -718,6 +725,20 @@ function MoreActionsMenu({
   onToggleScreenShare?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { send } = useDataChannel(REACTION_TOPIC);
+  const { localParticipant } = useLocalParticipant();
+
+  async function sendReaction(emoji: (typeof REACTION_EMOJIS)[number]) {
+    setOpen(false);
+    if (!send) return;
+    try {
+      await send(encodeReactionPayload(emoji), { reliable: false });
+    } catch (err) {
+      console.error('[reaction] send failed', err);
+    }
+    const senderName = getReactionSenderName(localParticipant, REACTION_LOCAL_SENDER_FALLBACK);
+    window.dispatchEvent(new CustomEvent(REACTION_EVENT, { detail: { emoji, senderName } }));
+  }
 
   function handle(fn?: () => void) {
     return () => {
@@ -741,6 +762,22 @@ function MoreActionsMenu({
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute bottom-full right-0 z-50 mb-2 w-56 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+            {/* 모바일 전용 리액션 이모지 행 */}
+            <div className="sm:hidden border-b border-zinc-700/60 px-2 py-1.5">
+              <p className="mb-1 px-1 text-[10px] text-zinc-500">리액션</p>
+              <div className="flex gap-0.5">
+                {REACTION_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => void sendReaction(emoji)}
+                    className="flex-1 rounded py-1 text-xl transition-transform hover:scale-125"
+                    aria-label={`${emoji} 리액션`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
             {onToggleScreenShare && (
               <div className="sm:hidden">
                 <MenuItem
@@ -1152,6 +1189,8 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
     });
   const orderedTracks = [...screenShareSorted, ...cameraSorted];
 
+  const participants = useParticipants();
+
   const { totalPages, safePage: safeCurrentPage, start: pageStart, end: pageEnd } = getGridPageMetrics(
     orderedTracks.length,
     ITEMS_PER_PAGE,
@@ -1160,7 +1199,14 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   const paginatedTracks = orderedTracks.slice(pageStart, pageEnd);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="relative flex flex-1 flex-col overflow-hidden">
+      {participants.length === 1 && (
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center">
+          <span className="rounded-full bg-zinc-800/70 px-4 py-1.5 text-xs text-zinc-400 backdrop-blur-sm">
+            다른 참가자를 기다리는 중…
+          </span>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto p-2">
         {/* 컬럼 수 동적 (4 또는 7) — row는 참가자 수에 맞춰 자동, 각 타일은 16:9 유지 */}
         <div
@@ -1525,7 +1571,7 @@ function ConnectionBanner() {
   if (!info) return null;
   const colorClass = info.isError ? 'bg-red-500/90 text-white' : 'bg-amber-500/90 text-zinc-900';
   return (
-    <div className="flex justify-center px-4 py-1.5">
+    <div role="status" aria-live="polite" className="flex justify-center px-4 py-1.5">
       <span className={`rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
         {info.message}
       </span>

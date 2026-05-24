@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MoreVertical, Users as UsersIcon } from 'lucide-react';
 import { ROLE_LABELS, ROLE_ORDER, isManagementRole, type ClassRole } from '@campfire/shared';
 import { ROLE_ICONS } from '@/lib/role-presentation';
@@ -42,25 +42,37 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const [actionMenu, setActionMenu] = useState<{ userId: string; x: number; y: number } | null>(null);
   const { toast } = useToast();
 
+  // 이미 한 번 fetch한 classId를 기억해 재오픈 시 스켈레톤을 건너뜀 (stale-while-revalidate)
+  const fetchedClassIdRef = useRef<string | null>(null);
+
   const canManage = isManagementRole(currentUserRole) || currentUserRole === 'ADMIN';
 
-  const loadMembers = useCallback(async () => {
-    setIsLoading(true);
+  const loadMembers = useCallback(async (background = false) => {
+    if (!background) setIsLoading(true);
     try {
       const res = await fetch(`/api/v1/classes/${classId}/members`);
       if (res.ok) {
         const json = await res.json() as { data: Member[] };
         setMembers(json.data);
+        fetchedClassIdRef.current = classId;
       }
     } catch {
       // network error — 조용히 실패 (재시도 가능)
     }
-    setIsLoading(false);
+    if (!background) setIsLoading(false);
   }, [classId]);
 
   useEffect(() => {
-    if (isOpen) loadMembers();
-  }, [isOpen, loadMembers]);
+    if (!isOpen) return;
+    // classId가 바뀌면 캐시 무효화 → 스켈레톤 표시
+    if (fetchedClassIdRef.current !== classId) {
+      fetchedClassIdRef.current = null;
+      loadMembers(false);
+    } else {
+      // 같은 classId → 캐시된 데이터를 즉시 보여주면서 백그라운드 갱신
+      loadMembers(true);
+    }
+  }, [isOpen, classId, loadMembers]);
 
   async function handleChangeRole(userId: string, newRole: string) {
     try {
