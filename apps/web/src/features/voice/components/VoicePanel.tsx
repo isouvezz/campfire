@@ -51,9 +51,9 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
     );
   }
 
-  // 하단 패널 모드 (기존)
+  // 비전체화면 모드 — md↑: 채팅 우측 사이드 패널(세로), md미만: 기존 하단 패널.
   return (
-    <div className="border-t border-zinc-700 bg-[#232428]">
+    <div className="flex flex-col border-t border-zinc-700 bg-[#232428] md:h-full md:w-[360px] md:shrink-0 md:border-t-0 md:border-l">
       <div className="flex items-center justify-between px-3 py-1.5">
         <div className="flex items-center gap-2">
           <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
@@ -67,9 +67,10 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
           >
             <Maximize2 size={14} />
           </button>
+          {/* 펼치기/접기는 하단 패널(모바일)에서만 의미 — 우측 세로 패널에선 숨김 */}
           <button
             onClick={onToggleExpand}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="닫기"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white md:hidden" aria-label="닫기"
             title={isExpanded ? '접기' : '펼치기'}
           >
             {isExpanded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
@@ -84,11 +85,10 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, isFullsc
         </div>
       </div>
 
-      {isExpanded && (
-        <div className="h-52 md:h-80">
-          <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} showRecording={showRecording} classId={classId} />
-        </div>
-      )}
+      {/* 모바일: 접으면 숨김/펼치면 h-52. 데스크톱: 항상 표시하며 남은 높이를 채움. */}
+      <div className={isExpanded ? 'h-52 md:flex-1 md:min-h-0' : 'hidden md:block md:flex-1 md:min-h-0'}>
+        <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} showRecording={showRecording} classId={classId} />
+      </div>
     </div>
   );
 }

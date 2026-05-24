@@ -2,12 +2,36 @@ import { describe, it, expect } from 'vitest';
 import {
   VOICE_SCREEN_SHARE_SOURCE,
   filterVoiceGridTracks,
+  pickFocusedScreenShare,
   buildParticipantStatesKey,
   mapVoiceParticipantStates,
   getDeviceFallbackLabel,
   filterEnumeratedDevices,
   type FilterableTrack,
 } from './_lib';
+
+describe('pickFocusedScreenShare', () => {
+  it('공유가 없으면 null', () => {
+    expect(pickFocusedScreenShare([], null)).toBeNull();
+    expect(pickFocusedScreenShare([], 'a')).toBeNull();
+  });
+
+  it('포커스 미설정이면 가장 최근(마지막) 공유 선택', () => {
+    expect(pickFocusedScreenShare(['a', 'b', 'c'], null)).toBe('c');
+  });
+
+  it('현재 포커스가 목록에 있으면 유지', () => {
+    expect(pickFocusedScreenShare(['a', 'b', 'c'], 'a')).toBe('a');
+  });
+
+  it('현재 포커스가 사라졌으면 마지막 공유로 폴백', () => {
+    expect(pickFocusedScreenShare(['b', 'c'], 'a')).toBe('c');
+  });
+
+  it('단일 공유면 그 항목', () => {
+    expect(pickFocusedScreenShare(['only'], null)).toBe('only');
+  });
+});
 
 describe('filterVoiceGridTracks', () => {
   const cam = { source: 'camera', publication: { isSubscribed: true } } satisfies FilterableTrack;

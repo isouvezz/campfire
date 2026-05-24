@@ -49,6 +49,24 @@ export function filterVoiceGridTracks<T extends FilterableTrack>(
 }
 
 /**
+ * 화면공유 스테이지의 포커스 대상(sid)을 결정한다.
+ * - 현재 포커스가 여전히 공유 목록에 있으면 유지(사용자가 고른 화면 보존).
+ * - 없으면(또는 미설정) 목록의 *마지막*(가장 최근 추가) 항목으로 자동 포커스.
+ * - 공유가 없으면 null.
+ *
+ * Why: useTracks가 반환하는 순서는 LiveKit이 트랙을 추가한 순서를 따르므로, 마지막 항목을
+ * "가장 최근 공유"로 간주해 클릭 없이도 새 공유가 자동으로 크게 뜨게 한다.
+ */
+export function pickFocusedScreenShare(
+  sids: readonly string[],
+  currentFocused: string | null,
+): string | null {
+  if (sids.length === 0) return null;
+  if (currentFocused && sids.includes(currentFocused)) return currentFocused;
+  return sids[sids.length - 1] ?? null;
+}
+
+/**
  * ParticipantStateMonitor가 useEffect deps로 사용하는 안정된 key.
  * 동일 입력이면 동일 문자열이 반환되고, identity / isMic / isSpeaking 중 하나라도
  * 바뀌면 key가 달라져 useEffect가 재실행된다 — 형식: `identity:isMicEn:isSpeaking|...`.

@@ -106,8 +106,26 @@ export function AppShell() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
   const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
+  // 음성채널 화면공유 활성 여부 — VoiceRoom의 ScreenShareStage가 voice-screenshare-changed로 통지.
+  // true면 메인을 상단(공유)/하단(채팅)으로 분할.
+  const [screenShareActive, setScreenShareActive] = useState(false);
   const favoriteMutation = useChannelFavorite(selectedClassId);
   const branding = useClassBranding(selectedClassId);
+
+  // 음성채널 화면공유 활성/비활성 → 메인 분할 토글. 룸이 dispatch하는 count로 갱신.
+  useEffect(() => {
+    function onShareChanged(e: Event) {
+      const count = (e as CustomEvent<{ count: number }>).detail?.count ?? 0;
+      setScreenShareActive(count > 0);
+    }
+    window.addEventListener('voice-screenshare-changed', onShareChanged);
+    return () => window.removeEventListener('voice-screenshare-changed', onShareChanged);
+  }, []);
+
+  // 음성 연결 종료 시 분할 해제 (스테이지가 unmount되며 count=0을 못 보낼 수 있음).
+  useEffect(() => {
+    if (!voice.connection) setScreenShareActive(false);
+  }, [voice.connection]);
 
   // 브라우저 알림 권한 요청
   useEffect(() => {
@@ -691,7 +709,9 @@ export function AppShell() {
           </div>
         )}
 
-        <main id="main-content" className="flex-1 overflow-hidden" role="main">
+        {/* 채팅/영상 메인 + 음성 패널 — md↑에선 가로 배치(음성 우측), 미만에선 세로(음성 하단) */}
+        <div className="flex flex-1 flex-col overflow-hidden min-h-0 md:flex-row">
+        <main id="main-content" className="flex flex-1 flex-col overflow-hidden min-w-0" role="main">
           {/* 보이스 전체화면 모드 — 메인 영역 전체를 차지 */}
           {voice.connection && isVoiceFullscreen ? (
             <VoicePanel
@@ -708,6 +728,12 @@ export function AppShell() {
             />
           ) : (
           <>
+          {/* 화면공유 스테이지 슬롯 — VoiceRoom의 ScreenShareStage가 portal로 채운다.
+              공유가 있으면 메인 상단을 분할(채팅은 하단), 없으면 숨김(채팅 풀). 음성 연결 시에만 DOM에 존재. */}
+          {voice.connection && (
+            <div id="vc-share-slot" className={screenShareActive ? 'shrink-0 h-[55%] border-b border-[#202225]' : 'hidden'} />
+          )}
+          <div className="min-h-0 flex-1">
           <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
             {/* 채널 클릭 → router.push 사이의 짧은 윈도우에서 placeholder가 깜빡이는 회귀 방지.
                 - 클래스만 클릭 (URL `/_`): params.channelId === '_' → placeholder 표시 (데일리팝업/타이틀/설명)
@@ -790,6 +816,7 @@ export function AppShell() {
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
             />
           </div>
+          </div>
           </>
           )}
         </main>
@@ -809,6 +836,7 @@ export function AppShell() {
             classId={selectedClassId ?? undefined}
           />
         )}
+        </div>
 
         {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출 (룸 active 시 자동 숨김) */}
         <CameraPiP />
