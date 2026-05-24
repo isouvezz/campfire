@@ -105,7 +105,6 @@ export function AppShell() {
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
-  const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
   // 음성채널 화면공유 활성 여부 — VoiceRoom의 ScreenShareStage가 voice-screenshare-changed로 통지.
   // true면 메인을 상단(공유)/하단(채팅)으로 분할.
   const [screenShareActive, setScreenShareActive] = useState(false);
@@ -717,22 +716,6 @@ export function AppShell() {
         {/* 채팅/영상 메인 + 음성 패널 — md↑에선 가로 배치(음성 우측), 미만에선 세로(음성 하단) */}
         <div className="flex flex-1 flex-col overflow-hidden min-h-0 md:flex-row">
         <main id="main-content" className="relative flex flex-1 flex-col overflow-hidden min-w-0" role="main">
-          {/* 보이스 전체화면 모드 — 메인 영역 전체를 차지 */}
-          {voice.connection && isVoiceFullscreen ? (
-            <VoicePanel
-              key={voice.connection.roomName}
-              token={voice.connection.token}
-              serverUrl={voice.connection.livekitUrl}
-              channelName={voice.connection.channelName}
-              isExpanded={true}
-              isFullscreen={true}
-              onToggleExpand={() => {}}
-              onToggleFullscreen={() => setIsVoiceFullscreen(false)}
-              onLeave={() => { voice.leave(); setIsVoiceFullscreen(false); }}
-              showRecording={isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN'}
-              classId={selectedClassId ?? undefined}
-            />
-          ) : (
           <>
           {/* 화면공유 스테이지 슬롯 — VoiceRoom의 ScreenShareStage가 portal로 채운다.
               공유가 있으면 메인 상단을 분할(채팅은 하단), 없으면 숨김(채팅 풀). 음성 연결 시에만 DOM에 존재. */}
@@ -824,20 +807,17 @@ export function AppShell() {
           </div>
           </div>
           </>
-          )}
         </main>
 
-        {/* 보이스 룸 — 하단 패널 (전체화면이 아닐 때만 표시) */}
-        {voice.connection && !isVoiceFullscreen && (
+        {/* 보이스 룸 — 우측 패널(md↑) / 하단 패널(모바일) */}
+        {voice.connection && (
           <VoicePanel
             key={voice.connection.roomName}
             token={voice.connection.token}
             serverUrl={voice.connection.livekitUrl}
             channelName={voice.connection.channelName}
             isExpanded={isVoicePanelExpanded}
-            isFullscreen={false}
             onToggleExpand={() => setIsVoicePanelExpanded((v) => !v)}
-            onToggleFullscreen={() => setIsVoiceFullscreen(true)}
             onLeave={voice.leave}
             showRecording={isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN'}
             classId={selectedClassId ?? undefined}
