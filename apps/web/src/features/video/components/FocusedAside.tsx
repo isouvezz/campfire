@@ -6,12 +6,13 @@ import { Track } from 'livekit-client';
 import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-client';
 
 /**
- * focus 모드 우측 사이드 패널 — 본인 + 화면공유자 + 최근 발화자 카메라 표시.
+ * focus 모드 우측 사이드 패널 — 전체 참가자를 우선순위 순으로 표시.
  *
  * 표시 대상 (dedupe + 정렬):
  *   1. 본인 (항상 첫 번째)
  *   2. 화면공유 publish 중인 사람들 (본인 제외)
  *   3. 최근 5초 발화한 사람들 (본인 제외)
+ *   4. 나머지 모든 원격 참가자 (silent 포함)
  *
  * 각 row:
  *   - 카메라 publication 있고 not muted → ParticipantTile
@@ -63,6 +64,11 @@ export function FocusedAside() {
       const p = participants.get(id);
       if (!p) continue;
       arr.push(p); seen.add(id);
+    }
+    // 4순위: 나머지 모든 원격 참가자 (silent 포함) — Zoom/Meet처럼 전원 표시
+    for (const p of remoteParticipants) {
+      if (seen.has(p.identity)) continue;
+      arr.push(p); seen.add(p.identity);
     }
     return arr;
   }, [localId, remoteIdsKey, shareIdsKey, speakerIdsKey, localParticipant, remoteParticipants, screenShareTracks, recentSpeakers]);

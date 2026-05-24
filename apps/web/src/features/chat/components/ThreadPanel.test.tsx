@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { ThreadPanel } from './ThreadPanel';
 import type { MessageDto } from '@campfire/shared';
 
@@ -18,17 +18,26 @@ const parent: MessageDto = {
   createdAt: '2026-05-23T00:00:00Z', updatedAt: '2026-05-23T00:00:00Z',
 };
 
+const makeReply = (id: string, content: string): MessageDto => ({
+  id, channelId: 'ch-1', threadId: 'parent-1', userId: 'r-1', userName: '강사', userRole: 'INSTRUCTOR',
+  content, createdAt: '2026-05-23T01:00:00Z', updatedAt: '2026-05-23T01:00:00Z',
+  attachments: [], reactions: [],
+});
+
 describe('ThreadPanel', () => {
   beforeEach(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ data: [{
-        id: 'reply-1', channelId: 'ch-1', threadId: 'parent-1', userId: 'r-1', userName: '강사', userRole: 'INSTRUCTOR',
-        content: '답글내용', createdAt: '2026-05-23T01:00:00Z', updatedAt: '2026-05-23T01:00:00Z',
-        attachments: [{ id: 'a-1', fileName: 'pic.png', fileSize: 1, mimeType: 'image/png', url: 'http://x/pic.png' }],
-        reactions: [],
-      }] }),
+      json: async () => ({
+        data: [{
+          id: 'reply-1', channelId: 'ch-1', threadId: 'parent-1', userId: 'r-1', userName: '강사', userRole: 'INSTRUCTOR',
+          content: '답글내용', createdAt: '2026-05-23T01:00:00Z', updatedAt: '2026-05-23T01:00:00Z',
+          attachments: [{ id: 'a-1', fileName: 'pic.png', fileSize: 1, mimeType: 'image/png', url: 'http://x/pic.png' }],
+          reactions: [],
+        }],
+        meta: { pagination: { nextCursor: null, hasMore: false } },
+      }),
     }) as unknown as typeof fetch;
   });
   afterEach(() => { vi.restoreAllMocks(); cleanup(); });
@@ -43,5 +52,45 @@ describe('ThreadPanel', () => {
     await waitFor(() => screen.getByText('답글내용'));
     expect(screen.getByText('att:pic.png')).toBeTruthy();
     expect(screen.getAllByTestId('reaction-bar').length).toBeGreaterThan(0);
+  });
+
+  it('hasMore=false이면 더 보기 버튼이 없다', async () => {
+    render(<ThreadPanel parentMessage={parent} currentUserId="u-9" onClose={() => {}} />);
+    await waitFor(() => screen.getByText('답글내용'));
+    expect(screen.queryByText('이전 답글 더 보기')).toBeNull();
+  });
+
+  it('hasMore=true이면 더 보기 버튼이 표시되고 클릭 시 이전 답글을 prepend한다', async () => {
+    const olderReply = makeReply('reply-old', '이전 답글');
+    const newerReply = makeReply('reply-new', '최신 답글');
+
+    // 첫 fetch: hasMore=true, cursor=c1
+    // 두 번째 fetch(load-more): cursor=c1으로 이전 답글 반환
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [newerReply], meta: { pagination: { nextCursor: 'c1', hasMore: true } } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [olderReply], meta: { pagination: { nextCursor: null, hasMore: false } } }),
+      });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<ThreadPanel parentMessage={parent} currentUserId="u-9" onClose={() => {}} />);
+    await waitFor(() => screen.getByText('최신 답글'));
+
+    const btn = screen.getByText('이전 답글 더 보기');
+    expect(btn).toBeTruthy();
+
+    fireEvent.click(btn);
+    await waitFor(() => screen.getByText('이전 답글'));
+
+    // 더 보기 버튼은 사라져야 함 (hasMore=false)
+    expect(screen.queryByText('이전 답글 더 보기')).toBeNull();
+
+    // load-more 요청에 cursor 파라미터가 포함되어야 함
+    const secondCall = fetchMock.mock.calls[1] as string[];
+    expect(secondCall[0]).toContain('cursor=c1');
   });
 });

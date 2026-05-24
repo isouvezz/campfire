@@ -45,23 +45,23 @@
 ## P1 — Slack/Discord에 있고 기대되는 동작
 
 ### 채팅
-- [ ] P1-1 채널 목록 멘션 배지(@count)를 일반 unread와 구분 표시. `ChatSidebar`/unread
-- [ ] P1-2 접힌 카테고리에 자식 unread 합계 배지. `ChannelCategorySection`
-- [ ] P1-3 멘션 전용 브라우저 알림(현재는 모든 메시지 동일 발화, 멘션/채널맥락 없음). `AppShell.tsx:219`
-- [ ] P1-4 unread divider("새 메시지" 라인)가 auto-scroll에서 즉시 사라짐 → 명시적 read까지 유지. `MessageList.tsx:504`
-- [ ] P1-5 스레드 답글 100개 초과 잘림(load-more 없음). `ThreadPanel.tsx:139`
-- [ ] P1-6 replyCount 이중 증가(local + socket 둘 다). `useMessages.ts:289,407`
-- [ ] P1-7 새 메시지 인디케이터가 스크롤 영역 내 sticky로 첫 메시지 가림 → 입력창 위 플로팅 pill. `MessageList.tsx:615`
-- [ ] P1-8 idle 자동 감지(비활동 N분 → idle). `usePresence.ts`
-- [ ] P1-9 첫 DM 시작 진입점(목록 0개면 섹션 숨김). `ChatSidebar.tsx:347`
+- [~] P1-1 멘션 배지 — **deferred**: 멘션 카운트가 DB/API/소켓에 없어 백엔드 변경 필요(클라 only 불가).
+- [x] P1-2 접힌 카테고리 unread 합계 배지. (562c333)
+- [x] P1-3 멘션·DM 위주 브라우저 알림(일반 채널 메시지 OS알림 억제, 맥락 타이틀). (a2bd0c4)
+- [x] P1-4 unread divider 초기 auto-scroll에서 안 사라지게 유지. (7198844)
+- [x] P1-5 스레드 cursor load-more('이전 답글 더 보기'). (a23e9ac)
+- [x] P1-6 검증 결과 **정상** — 서버가 `socket.to()`로 sender 제외 broadcast라 이중증가 없음. (무변경)
+- [x] P1-7 새 메시지 인디케이터 스크롤 밖 absolute pill로 이동. (7198844)
+- [x] P1-8 **이미 구현됨**(`useAutoIdle` 5분, 5290f89). (무변경)
+- [x] P1-9 DM 섹션 항상 표시 + 새 메시지(+) 검색 진입점. (562c333)
 
 ### 강의(영상)
-- [ ] P1-V1 focus 모드 사이드바가 발화자/공유자/본인만 → 전체 참가자 스크롤 스트립. `FocusedAside.tsx:42`
-- [ ] P1-V2 스피커(오디오 출력) 기기 선택기 없음. `VideoRoom.tsx:904`
-- [ ] P1-V3 녹화 표시(REC 배지)·시작/중지 컨트롤 없음. (RoomEvent.RecordingStatusChanged)
-- [ ] P1-V4 mute-all/remove가 `window.confirm()` → 프로젝트 모달. `VideoRoom.tsx:838,866`
-- [ ] P1-V5 grid 카메라-off 타일에 이름 라벨 없음. `VideoRoom.tsx:185`
-- [ ] P1-V6 화면공유 타일 소유자 이름 라벨(grid/focus). `VideoRoom.tsx:135`
+- [x] P1-V1 focus 사이드바에 전체 참가자 4순위 추가(우선순위 유지). (1c98b29)
+- [~] P1-V2 스피커 선택 — **deferred**: setSinkId가 RoomAudioRenderer DOM audio에 직접 필요+브라우저 편차(Firefox 미지원). 비자명.
+- [x] P1-V3 REC 배지(RecordingStatusChanged) 표시. 시작/중지는 **deferred**(정책상 강사 수동녹화 불허, admin emergency-stop만). (3c2e727)
+- [x] P1-V4 mute-all/remove window.confirm→ConfirmDialog 모달. (3c2e727)
+- [x] P1-V5 LiveKit ParticipantTile이 이미 이름 메타바 렌더(무변경 확인).
+- [x] P1-V6 화면공유 타일 'OOO님의 화면' 라벨. (6143236)
 
 ---
 
@@ -82,4 +82,8 @@
 - 2026-05-25 00:30 감사 완료(4영역 병렬), 백로그 작성. 루프 시작.
 - 00:38 batch1: M2/M3/V1/V3/V4 (5건)
 - 00:45 batch2: N2/C7 (N1 정상).
-- 00:58 batch3: M1/M4/M5/M6/C1/C2/C3/C4/C6/N3/N4/V2 (12건, C5는 사용중→무변경). **P0 전부 완료.**
+- 00:58 batch3: M1/M4/M5/M6/C1/C2/C3/C4/C6/N3/N4/V2 (12건, C5 사용중→무변경). **P0 전부 완료.**
+- 01:00 P0 main 머지(#321)+배포(health 통과).
+- 01:15 P1 batch1: P1-2/P1-9/P1-4/P1-7/P1-V6. deferred P1-1/P1-V2, 무변경 P1-V5.
+- 01:22 P1 batch2: P1-V1. P1-6 정상, P1-8 기존구현.
+- 01:35 P1 batch3: P1-3/P1-5/P1-V4/P1-V3(배지). **P1 전부 처리 완료**(deferred: P1-1,P1-V2,P1-V3-start/stop).

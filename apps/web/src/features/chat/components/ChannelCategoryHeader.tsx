@@ -16,9 +16,11 @@ interface Props {
   onToggle: () => void;
   /** 우측 액션 슬롯 — 기본 카테고리에서 [+ 채널] [+ 카테고리] 등 표시용 */
   rightActions?: ReactNode;
+  /** collapsed 상태일 때 표시할 자식 채널 unread 합계 */
+  collapsedUnread?: number;
 }
 
-export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, canEdit, onToggle, rightActions }: Props) {
+export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, canEdit, onToggle, rightActions, collapsedUnread }: Props) {
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(name);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -112,6 +114,11 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
       >
         {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
         <span className="truncate">{name}</span>
+        {collapsed && collapsedUnread != null && collapsedUnread > 0 && (
+          <span className="inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#f04747] px-1 text-[9px] font-bold leading-none text-white">
+            {collapsedUnread > 99 ? '99+' : collapsedUnread}
+          </span>
+        )}
       </button>
       {showActions && (
         <div className="flex gap-0.5 invisible group-hover:visible focus-within:visible">

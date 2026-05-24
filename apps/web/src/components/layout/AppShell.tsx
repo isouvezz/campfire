@@ -213,23 +213,38 @@ export function AppShell() {
   toastRef.current = toast;
   const routeChannelIdRef = useRef(routeChannelId);
   routeChannelIdRef.current = routeChannelId;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   useEffect(() => {
     if (!socket) return;
-    function handleNotification(payload: { userName: string; content: string; channelId: string }) {
+    function handleNotification(payload: { userName: string; userId: string; content: string; channelId: string }) {
       import('@/lib/browser-notification').then((m) => {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
         const classId = ch?.classId || selectedClassIdRef.current;
         const url = ch
           ? `/c/${classId}/chat/${payload.channelId}`
           : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
-        if (!isSelfDnd()) {
-          m.showBrowserNotification(
-            `${payload.userName}`,
-            payload.content.substring(0, 100),
-            () => { window.focus(); routerRef.current.push(url); },
-          );
-        }
+
+        if (isSelfDnd()) return;
+
+        const isDm = ch?.type === 'DM' || (!ch && !classId);
+        const currentUserName = sessionRef.current?.user?.name;
+        const isMentioned = currentUserName
+          ? payload.content.includes(`@${currentUserName}`)
+          : false;
+
+        // Slack/Discord 방식: DM·멘션만 OS 알림, 일반 채널 메시지는 조용히 무시
+        if (!isDm && !isMentioned) return;
+
+        const title = isDm
+          ? `${payload.userName}님의 메시지`
+          : `${payload.userName}님이 회원님을 멘션했습니다`;
+        m.showBrowserNotification(
+          title,
+          payload.content.substring(0, 100),
+          () => { window.focus(); routerRef.current.push(url); },
+        );
       });
       // 사이드바 DM 목록 즉시 갱신 — lastMessageAt 반영해 unread 우선 정렬이 즉시 동작
       window.dispatchEvent(new Event('dm-list-refresh'));

@@ -17,6 +17,8 @@ interface Props {
   renderChannel: (channel: ChannelLike) => ReactNode;
   /** 카테고리 헤더 우측 액션 슬롯 — 기본 카테고리 [+ 채널] [+ 카테고리] 등 */
   rightActions?: ReactNode;
+  /** collapsed 상태일 때 헤더에 표시할 자식 채널 unread 합계 */
+  collapsedUnread?: number;
 }
 
 /** Empty-category droppable id format: `empty:${sortableContextId}`.
@@ -46,6 +48,7 @@ export function ChannelCategorySection({
   onToggle,
   renderChannel,
   rightActions,
+  collapsedUnread,
 }: Props) {
   const sortableId = category ? category.id : '__default__';
   const headerName = category ? category.name : '채널';
@@ -60,6 +63,7 @@ export function ChannelCategorySection({
         canEdit={canEdit}
         onToggle={onToggle}
         rightActions={rightActions}
+        collapsedUnread={collapsedUnread}
       />
       {!collapsed && (
         <SortableContext

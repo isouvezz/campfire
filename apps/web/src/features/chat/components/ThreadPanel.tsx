@@ -119,6 +119,9 @@ export function ThreadPanel({
 }: ThreadPanelProps) {
   const [replies, setReplies] = useState<MessageDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const cancelledRef = useRef(false);
   const fetchingRef = useRef(false);
@@ -128,17 +131,37 @@ export function ThreadPanel({
     fetchingRef.current = true;
     try {
       setIsLoading(true);
-      const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=100`);
+      const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=50`);
       if (cancelledRef.current) return;
       if (res.ok) {
-        const json = await res.json() as { data: MessageDto[] };
-        if (!cancelledRef.current) setReplies(json.data);
+        const json = await res.json() as { data: MessageDto[]; meta?: { pagination?: { nextCursor: string | null; hasMore: boolean } } };
+        if (!cancelledRef.current) {
+          setReplies(json.data);
+          setNextCursor(json.meta?.pagination?.nextCursor ?? null);
+          setHasMore(json.meta?.pagination?.hasMore ?? false);
+        }
       }
     } catch { /* network */ } finally {
       fetchingRef.current = false;
       if (!cancelledRef.current) setIsLoading(false);
     }
   }, [parentMessage.id]);
+
+  const loadMore = useCallback(async () => {
+    if (!hasMore || !nextCursor || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=50&cursor=${nextCursor}`);
+      if (res.ok) {
+        const json = await res.json() as { data: MessageDto[]; meta?: { pagination?: { nextCursor: string | null; hasMore: boolean } } };
+        setReplies((prev) => [...json.data, ...prev]);
+        setNextCursor(json.meta?.pagination?.nextCursor ?? null);
+        setHasMore(json.meta?.pagination?.hasMore ?? false);
+      }
+    } catch { /* network */ } finally {
+      setIsLoadingMore(false);
+    }
+  }, [hasMore, nextCursor, isLoadingMore, parentMessage.id]);
 
   useEffect(() => {
     cancelledRef.current = false;
@@ -223,6 +246,17 @@ export function ThreadPanel({
       </div>
 
       <div className="px-3 py-2">
+        {hasMore && (
+          <div className="flex justify-center pb-2">
+            <button
+              onClick={loadMore}
+              disabled={isLoadingMore}
+              className="text-xs text-zinc-400 hover:text-white disabled:opacity-50"
+            >
+              {isLoadingMore ? '불러오는 중…' : '이전 답글 더 보기'}
+            </button>
+          </div>
+        )}
         {!isLoading && replies.length === 0 && (
           <div className="flex flex-col items-center justify-center py-10 text-zinc-500">
             <MessageSquare size={32} className="mb-3 opacity-40" />

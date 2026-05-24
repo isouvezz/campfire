@@ -60,6 +60,69 @@ import {
   pipDefaultWidth,
 } from './_lib';
 
+/** 모더레이터 확인 모달 — window.confirm() 대체용. 단순 confirm/cancel만 필요. */
+function ConfirmDialog({
+  message,
+  onConfirm,
+  onCancel,
+}: {
+  message: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      onClick={onCancel}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-sm leading-relaxed">{message}</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-500"
+          >
+            확인
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 녹화 중일 때 컨트롤바 왼쪽에 표시되는 "● REC" 배지 — 전원(강사·수강생) 모두에게 노출 */
+function RecBadge() {
+  const room = useRoomContext();
+  const [isRecording, setIsRecording] = useState(() => room.isRecording);
+
+  useEffect(() => {
+    const handler = (recording: boolean) => setIsRecording(recording);
+    room.on(RoomEvent.RecordingStatusChanged, handler);
+    return () => { room.off(RoomEvent.RecordingStatusChanged, handler); };
+  }, [room]);
+
+  if (!isRecording) return null;
+  return (
+    <span className="flex items-center gap-1 rounded-full bg-red-600/90 px-2.5 py-1 text-[11px] font-semibold text-white shadow">
+      <span className="animate-pulse">●</span>
+      REC
+    </span>
+  );
+}
+
 interface VideoRoomProps {
   token: string;
   serverUrl: string;
@@ -188,6 +251,11 @@ function ParticipantTileWithBadge(props: {
             <HandRaisedBadge compact={compact} />
             <ParticipantStatusOverlay participant={trackRef.participant} compact={compact} />
           </>
+        )}
+        {isScreenShareTile && trackRef?.participant && (
+          <div className="pointer-events-none absolute bottom-7 left-2 z-20 rounded bg-black/55 px-1.5 py-0.5 text-xs text-white">
+            {(trackRef.participant.name || trackRef.participant.identity)}님의 화면
+          </div>
         )}
       </div>
     </ParticipantContextIfNeeded>
@@ -799,6 +867,8 @@ function VideoControlBar({
   const [muteAllLoading, setMuteAllLoading] = useState(false);
   const [removeAllLoading, setRemoveAllLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // confirm 모달 상태 — null이면 닫힘, 값이 있으면 메시지+실행할 콜백 보관
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
 
   // useLocalParticipant 훅은 attributes 변경에 재렌더를 트리거하지 않으므로 직접 listen
   useEffect(() => {
@@ -862,7 +932,13 @@ function VideoControlBar({
 
   async function muteAll() {
     if (!classId || !roomName) return;
-    if (!confirm('현재 강의실의 모든 참가자 마이크를 끕니다. 계속할까요?')) return;
+    setConfirmState({
+      message: '현재 강의실의 모든 참가자 마이크를 끕니다. 계속할까요?',
+      onConfirm: () => { setConfirmState(null); void doMuteAll(); },
+    });
+  }
+
+  async function doMuteAll() {
     setMuteAllLoading(true);
     try {
       const res = await fetch('/api/v1/livekit/mute-all', {
@@ -890,7 +966,13 @@ function VideoControlBar({
 
   async function removeAll() {
     if (!classId || !roomName) return;
-    if (!confirm('현재 강의실의 모든 참가자를 강제 퇴장시킵니다. 본인은 유지됩니다. 계속할까요?')) return;
+    setConfirmState({
+      message: '현재 강의실의 모든 참가자를 강제 퇴장시킵니다. 본인은 유지됩니다. 계속할까요?',
+      onConfirm: () => { setConfirmState(null); void doRemoveAll(); },
+    });
+  }
+
+  async function doRemoveAll() {
     setRemoveAllLoading(true);
     try {
       const res = await fetch('/api/v1/livekit/remove-all', {
@@ -916,7 +998,10 @@ function VideoControlBar({
   }
 
   return (
+    <>
     <div className="flex flex-nowrap sm:flex-wrap items-center justify-center gap-2 sm:gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
+      {/* 녹화 중 배지 — 모든 참가자에게 표시 */}
+      <RecBadge />
       {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
@@ -1010,6 +1095,14 @@ function VideoControlBar({
 
       <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
+    </>
   );
 }
 

@@ -127,6 +127,42 @@ export const ChatSidebar = memo(function ChatSidebar({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
+  // 새 DM 시작 — 멤버 검색 인라인 UI
+  const [showDmSearch, setShowDmSearch] = useState(false);
+  const [dmSearchQuery, setDmSearchQuery] = useState('');
+  const [dmSearchResults, setDmSearchResults] = useState<{ id: string; name: string; avatarUrl?: string | null }[]>([]);
+  const [dmSearchLoading, setDmSearchLoading] = useState(false);
+
+  useEffect(() => {
+    if (!showDmSearch || !selectedClassId) { setDmSearchResults([]); return; }
+    const trimmed = dmSearchQuery.trim();
+    setDmSearchLoading(true);
+    const controller = new AbortController();
+    fetch(`/api/v1/users/search?q=${encodeURIComponent(trimmed)}&classId=${selectedClassId}`, { signal: controller.signal })
+      .then((r) => r.ok ? r.json() : null)
+      .then((json) => {
+        if (json?.data) setDmSearchResults(json.data as { id: string; name: string; avatarUrl?: string | null }[]);
+      })
+      .catch(() => {})
+      .finally(() => setDmSearchLoading(false));
+    return () => controller.abort();
+  }, [dmSearchQuery, showDmSearch, selectedClassId]);
+
+  const handleStartDm = useCallback(async (targetUserId: string, targetUserName: string) => {
+    setShowDmSearch(false);
+    setDmSearchQuery('');
+    const res = await fetch('/api/v1/dm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetUserId }),
+    });
+    if (res.ok) {
+      const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
+      onDmSelect?.(json.data.channelId, json.data.otherUser.name ?? targetUserName);
+      window.dispatchEvent(new Event('dm-list-refresh'));
+    }
+  }, [onDmSelect]);
+
   const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
 
@@ -343,16 +379,62 @@ export const ChatSidebar = memo(function ChatSidebar({
           </div>
         )}
 
-        {/* DM 섹션 — 목록이 1건 이상일 때만 표시 */}
-        {dmList.length > 0 && (
+        {/* DM 섹션 — 항상 헤더 표시 (빈 목록이어도 새 DM 시작 가능) */}
+        {selectedClassId && (
           <div className="px-2 py-2">
-            <button
-              onClick={() => setDmCollapsed((v) => !v)}
-              className="flex w-full items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
-            >
-              {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
-              <span>다이렉트 메시지</span>
-            </button>
+            <div className="flex items-center gap-1 px-1 py-0.5">
+              <button
+                onClick={() => setDmCollapsed((v) => !v)}
+                className="flex flex-1 items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+              >
+                {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+                <span>다이렉트 메시지</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowDmSearch((v) => !v); setDmSearchQuery(''); }}
+                className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+                title="새 메시지"
+                aria-label="새 메시지"
+              >
+                <Plus size={11} />
+              </button>
+            </div>
+
+            {showDmSearch && (
+              <div className="mt-1 px-1">
+                <input
+                  autoFocus
+                  value={dmSearchQuery}
+                  onChange={(e) => setDmSearchQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { setShowDmSearch(false); setDmSearchQuery(''); } }}
+                  placeholder="멤버 이름 검색..."
+                  className="w-full rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-200 outline-none ring-1 ring-orange-500/50 placeholder:text-zinc-600"
+                />
+                {dmSearchLoading && (
+                  <div className="mt-1 px-1 text-[11px] text-zinc-600">검색 중...</div>
+                )}
+                {!dmSearchLoading && dmSearchResults.length > 0 && (
+                  <ul className="mt-1 max-h-40 overflow-y-auto space-y-px rounded border border-zinc-700 bg-zinc-900 py-1">
+                    {dmSearchResults.map((u) => (
+                      <li key={u.id}>
+                        <button
+                          type="button"
+                          onClick={() => void handleStartDm(u.id, u.name)}
+                          className="flex w-full items-center gap-2 px-2 py-1 text-[12px] text-zinc-300 hover:bg-zinc-700 hover:text-white"
+                        >
+                          <AvatarWithStatus userId={u.id} name={u.name} avatarUrl={u.avatarUrl} size="xs" />
+                          <span className="truncate">{u.name}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!dmSearchLoading && dmSearchQuery.trim() && dmSearchResults.length === 0 && (
+                  <div className="mt-1 px-1 text-[11px] text-zinc-600">결과 없음</div>
+                )}
+              </div>
+            )}
 
             {!dmCollapsed && dmList.length > 0 && (
               <ul className="mt-1 space-y-1.5">
@@ -742,6 +824,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
         collapsed={collapsedIds.has('__default__')}
         canEdit={false}
         onToggle={() => toggleCollapse('__default__')}
+        collapsedUnread={(channelsByCategory.get(null) ?? []).reduce((sum, ch) => sum + (effectiveUnread.get(ch.id) ?? 0), 0)}
         rightActions={canCreateChannel ? (
           <div className="flex gap-0.5">
             <button
@@ -793,6 +876,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
             collapsed={collapsedIds.has(cat.id)}
             canEdit={canCreateChannel}
             onToggle={() => toggleCollapse(cat.id)}
+            collapsedUnread={(channelsByCategory.get(cat.id) ?? []).reduce((sum, ch) => sum + (effectiveUnread.get(ch.id) ?? 0), 0)}
             renderChannel={(ch) => (
               <SortableChannelItem
                 key={ch.id}

@@ -507,9 +507,13 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         });
         setNewMsgCount(0);
-        // 하단에 있으면 NEW 라인 제거 (이미 봤으니)
-        setNewLineAfterMsgId(null);
-        seenBoundaryRef.current = sorted[sorted.length - 1]?.id ?? null;
+        // 초기 진입 자동 스크롤 시엔 NEW 라인 유지 — 사용자가 채널 진입 시
+        // unread 경계를 볼 수 있어야 함. 채널 전환 시에는 채널 변경 effect에서 이미 초기화.
+        // NEW 라인은 초기 로드 이후 실제 새 메시지가 도착했을 때만 제거.
+        if (isInitialScrollDoneRef.current) {
+          setNewLineAfterMsgId(null);
+          seenBoundaryRef.current = sorted[sorted.length - 1]?.id ?? null;
+        }
       } else {
         setNewMsgCount((c) => c + added);
         // 스크롤 올린 상태에서 새 메시지 → NEW 라인 표시
@@ -620,16 +624,6 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
         aria-live="polite"
         aria-label="메시지 목록"
       >
-        {firstUnreadId && (
-          <div className="pointer-events-none sticky top-0 z-20 flex justify-center">
-            <button
-              onClick={() => document.getElementById(`msg-${firstUnreadId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-              className="pointer-events-auto mt-1 flex items-center gap-1 rounded-full bg-orange-500/90 px-3 py-1 text-[11px] font-medium text-white shadow hover:bg-orange-500"
-            >
-              읽지 않은 메시지로 이동 ↑
-            </button>
-          </div>
-        )}
         {sorted.map((msg, i) => {
           const prevMsg = sorted[i - 1];
           const isGroupStart = !isSameGroup(prevMsg, msg);
@@ -673,6 +667,15 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
         })}
         <div ref={bottomRef} />
       </div>
+
+      {firstUnreadId && (
+        <button
+          onClick={() => document.getElementById(`msg-${firstUnreadId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          className="absolute top-2 left-1/2 z-20 -translate-x-1/2 flex items-center gap-1 rounded-full bg-orange-500/90 px-3 py-1 text-[11px] font-medium text-white shadow hover:bg-orange-500 transition-colors"
+        >
+          읽지 않은 메시지로 이동 ↑
+        </button>
+      )}
 
       {showScrollBtn && (
         <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-orange-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-orange-500 transition-colors">
