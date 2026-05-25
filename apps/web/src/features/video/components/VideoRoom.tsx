@@ -128,25 +128,6 @@ function ConfirmDialog({
   );
 }
 
-/** 녹화 중일 때 컨트롤바 왼쪽에 표시되는 "● REC" 배지 — 전원(강사·수강생) 모두에게 노출 */
-function RecBadge() {
-  const room = useRoomContext();
-  const [isRecording, setIsRecording] = useState(() => room.isRecording);
-
-  useEffect(() => {
-    const handler = (recording: boolean) => setIsRecording(recording);
-    room.on(RoomEvent.RecordingStatusChanged, handler);
-    return () => { room.off(RoomEvent.RecordingStatusChanged, handler); };
-  }, [room]);
-
-  if (!isRecording) return null;
-  return (
-    <span className="flex items-center gap-1 rounded-full bg-red-600/90 px-2.5 py-1 text-[11px] font-semibold text-white shadow">
-      <span className="animate-pulse">●</span>
-      REC
-    </span>
-  );
-}
 
 interface VideoRoomProps {
   token: string;
@@ -266,7 +247,9 @@ function ParticipantTileWithBadge(props: {
         ref={tileRef}
         className={`group/tile relative h-full w-full rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
           isPinned ? 'ring-2 ring-orange-500/70' : ''
-        } ${dblClickEnabled ? 'cursor-pointer' : ''}`}
+        } ${dblClickEnabled ? 'cursor-pointer' : ''} ${
+          isScreenShareTile ? '[&_.lk-participant-metadata]:hidden' : ''
+        }`}
         onDoubleClick={dblClickEnabled ? handleDoubleClick : undefined}
         title={tooltip}
       >
@@ -1084,8 +1067,6 @@ function VideoControlBar({
   return (
     <>
     <div className="flex flex-nowrap sm:flex-wrap items-center justify-center gap-2 sm:gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
-      {/* 녹화 중 배지 — 모든 참가자에게 표시 */}
-      <RecBadge />
       {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button

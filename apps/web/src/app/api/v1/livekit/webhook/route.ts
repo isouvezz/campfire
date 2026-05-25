@@ -322,6 +322,11 @@ async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
   // viewer 모드는 강의(VIDEO_LECTURE)에서만 의미. raw identity → userId 추출(FK 보존).
   // 같은 user가 publisher+viewer 동시 입장 시 row 2개 — metaJson.identity로 식별.
   const userId = parseUserId(identity);
+
+  // 비-유저 참가자(녹화 egress 레코더 등)는 dwell 추적 대상 아님 → skip (user FK 위반 방지)
+  const userExists = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+  if (!userExists) return;
+
   const mode: 'publisher' | 'viewer' = type === DwellType.VIDEO_LECTURE && isViewerIdentity(identity) ? 'viewer' : 'publisher';
 
   const identityFilter = type === DwellType.VIDEO_LECTURE
