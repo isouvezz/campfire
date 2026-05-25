@@ -13,9 +13,20 @@ import type { Socket } from 'socket.io-client';
 export function useClassRoom(socket: Socket | null, classId: string | null): void {
   useEffect(() => {
     if (!socket || !classId) return;
-    socket.emit('class:room:join', { classId });
+    const s = socket;
+    const id = classId;
+    s.emit('class:room:join', { classId: id });
+
+    // reconnect 시 서버 소켓이 교체되므로 class:<classId> room 재가입 필요.
+    // useSocket의 connect 핸들러는 chat:channels만 재가입하므로 여기서 직접 처리.
+    function handleReconnect() {
+      s.emit('class:room:join', { classId: id });
+    }
+    s.on('connect', handleReconnect);
+
     return () => {
-      socket.emit('class:room:leave', { classId });
+      s.off('connect', handleReconnect);
+      s.emit('class:room:leave', { classId: id });
     };
   }, [socket, classId]);
 }

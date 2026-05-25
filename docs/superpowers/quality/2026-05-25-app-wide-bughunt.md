@@ -117,3 +117,13 @@
 ## 진행 로그(3·4·5차)
 - 11:43 3차 batch(R3-2~9) → #331. 11:49 4차(R4-1/2/3) → #332.
 - 11:57 5차 batch(R5-1~5): 음성참가자·메시지 접근제어(보안)·검색/멤버. #330+#331 배포 health 통과. R4+R5 묶어 배포 예정.
+## 6차 라운드 (미감사: 소켓 재연결 복원력 + 녹화/admin 잔여)
+> 감사 2건. HIGH만. 구현 전 실제 코드 재확인.
+### 소켓 재연결
+- [x] R6-1(P1) useClassRoom class:room:join 재연결 시 미재발신 → 재연결 후 breakout 이벤트 전부 유실(reload 전까지). connect 리스너로 재join. `hooks/useClassRoom.ts:14-20` (ffb6e75)
+- [x] R6-2(P1) usePresence 재연결 후 presenceMap stale(드롭 중 오프라인된 유저가 계속 온라인). connect 시 맵 클리어+재스냅샷. **단 서버가 reconnect 시 presence:initial 재전송함을 확인 후 적용(아니면 전원오프라인 회귀)**. `hooks/usePresence.ts:17-53` (ffb6e75)
+### admin
+- [x] R6-3(P2) admin recordings handlePreview: getDownloadUrl null(프리사인 실패) 시 모달 조용히 닫힘·피드백 없음. null 가드+에러 토스트. `recordings/page.tsx:149-155` (726a940)
+- [x] R6-4(P2) admin load-test 중지 버튼 in-flight disable 없음 → 폴링 전 더블클릭 시 중복 DELETE. stoppingId 추적+disable. `load-test/_components/RunningJobsTable.tsx:46-79` (726a940)
+
+- 12:05 6차 batch(R6-1~4): 소켓 재연결(클래스룸·presence)·admin(녹화프리뷰·부하테스트). R6-2는 서버 presence:initial 매connect 재전송 확인 후 맵교체 방식.

@@ -151,8 +151,12 @@ export default function RecordingsPage() {
     setPreviewLoading(true);
     setPreviewName(`${r.className} · ${formatStartedAt(r.startedAt)}`);
     const url = await getDownloadUrl(r.id);
-    setPreviewUrl(url);
     setPreviewLoading(false);
+    if (!url) {
+      toast('영상 URL을 가져올 수 없습니다', 'error');
+      return;
+    }
+    setPreviewUrl(url);
   };
 
   const filteredRecordings = recordings; // currently all recordings (filter is server-side via classId param)

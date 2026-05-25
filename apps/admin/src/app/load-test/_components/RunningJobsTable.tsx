@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 type Job = { id: string; bot: { id: string; name: string }; roomName: string; publisherCount: number; startedAt: string | null };
 
-export function RunningJobsTable({ jobs, onStop, loading = false }: { jobs: Job[]; onStop: (id: string) => Promise<void>; loading?: boolean }) {
+export function RunningJobsTable({ jobs, onStop, loading = false, stoppingId = null }: { jobs: Job[]; onStop: (id: string) => Promise<void>; loading?: boolean; stoppingId?: string | null }) {
   const [logOpen, setLogOpen] = useState<string | null>(null);
   const [logText, setLogText] = useState('');
   const [stopTarget, setStopTarget] = useState<Job | null>(null);
@@ -45,7 +45,7 @@ export function RunningJobsTable({ jobs, onStop, loading = false }: { jobs: Job[
                   <td className="p-3 text-right font-mono text-zinc-400">{formatElapsed(elapsedSec)}</td>
                   <td className="p-3 text-right space-x-2">
                     <button onClick={() => openLog(j.id)} className="text-xs text-zinc-400 hover:text-zinc-200">로그</button>
-                    <button onClick={() => setStopTarget(j)} className="text-xs text-red-400 hover:text-red-300">중지</button>
+                    <button onClick={() => setStopTarget(j)} disabled={stoppingId === j.id} className="text-xs text-red-400 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40">중지</button>
                   </td>
                 </tr>
               );
