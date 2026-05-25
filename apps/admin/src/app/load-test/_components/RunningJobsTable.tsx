@@ -1,12 +1,14 @@
 'use client';
 import { useState } from 'react';
 import { formatElapsed } from '../_lib';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 type Job = { id: string; bot: { id: string; name: string }; roomName: string; publisherCount: number; startedAt: string | null };
 
 export function RunningJobsTable({ jobs, onStop, loading = false }: { jobs: Job[]; onStop: (id: string) => Promise<void>; loading?: boolean }) {
   const [logOpen, setLogOpen] = useState<string | null>(null);
   const [logText, setLogText] = useState('');
+  const [stopTarget, setStopTarget] = useState<Job | null>(null);
 
   const openLog = async (id: string) => {
     setLogOpen(id);
@@ -43,7 +45,7 @@ export function RunningJobsTable({ jobs, onStop, loading = false }: { jobs: Job[
                   <td className="p-3 text-right font-mono text-zinc-400">{formatElapsed(elapsedSec)}</td>
                   <td className="p-3 text-right space-x-2">
                     <button onClick={() => openLog(j.id)} className="text-xs text-zinc-400 hover:text-zinc-200">로그</button>
-                    <button onClick={() => onStop(j.id)} className="text-xs text-red-400 hover:text-red-300">중지</button>
+                    <button onClick={() => setStopTarget(j)} className="text-xs text-red-400 hover:text-red-300">중지</button>
                   </td>
                 </tr>
               );
@@ -63,6 +65,20 @@ export function RunningJobsTable({ jobs, onStop, loading = false }: { jobs: Job[
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={!!stopTarget}
+        title="테스트 중지"
+        message={stopTarget ? `'${stopTarget.bot.name}' 봇의 부하 테스트(${stopTarget.roomName})를 중지합니다. 계속할까요?` : ''}
+        confirmText="중지"
+        danger
+        onCancel={() => setStopTarget(null)}
+        onConfirm={() => {
+          if (!stopTarget) return;
+          void onStop(stopTarget.id);
+          setStopTarget(null);
+        }}
+      />
     </section>
   );
 }

@@ -22,8 +22,13 @@ export function useCamera(): void {
       if (!mounted) return;
       try {
         const settings = getMediaSettings();
+        // deviceId가 지정된 경우 facingMode와 동시에 전달하면 mobile에서 OverconstrainedError 또는
+        // 엉뚱한 카메라 선택 문제가 발생하므로 deviceId가 있을 때는 facingMode를 제거한다.
+        const videoConstraint: MediaTrackConstraints = settings.videoInputId
+          ? { deviceId: { ideal: settings.videoInputId } }
+          : { facingMode: 'user' };
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { deviceId: settings.videoInputId, facingMode: 'user' },
+          video: videoConstraint,
         });
         if (!mounted) {
           stream.getTracks().forEach((t) => t.stop());

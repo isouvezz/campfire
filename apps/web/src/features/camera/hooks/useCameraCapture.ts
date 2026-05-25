@@ -58,6 +58,17 @@ async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
     };
   });
 
+  // play() 직후엔 첫 frame이 아직 안 그려진 경우가 있어 검은 JPEG 발생.
+  // requestVideoFrameCallback (Chrome 83+/Safari 15.4+) → 실제 frame 도착까지 대기.
+  // 미지원 브라우저는 requestAnimationFrame → setTimeout 100ms 순서로 fallback.
+  await new Promise<void>((resolve) => {
+    if (typeof (video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => void }).requestVideoFrameCallback === 'function') {
+      (video as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => void }).requestVideoFrameCallback(resolve);
+    } else {
+      requestAnimationFrame(() => setTimeout(resolve, 100));
+    }
+  });
+
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -65,7 +76,8 @@ async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, width, height);
 
-  // resource cleanup
+  // resource cleanup: pause 먼저 → play-abort 에러 억제 후 srcObject 해제
+  video.pause();
   video.srcObject = null;
 
   return new Promise<Blob | null>((resolve) => {

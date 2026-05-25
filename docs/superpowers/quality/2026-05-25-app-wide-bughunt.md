@@ -1,0 +1,60 @@
+# 앱 전체 버그 헌트 백로그 (Slack/Discord 수준 완성도)
+
+> 루프 인계 문서. 오케스트레이터가 미완료 항목을 골라 implementer(worktree 격리)→통합검증→단계별 배포.
+> 목표: 2026-05-25 18:00까지. 자동 머지+배포. **lounge(feature/lounge-map PR #266~#274 진행중)는 충돌 위험으로 제외.**
+> 원칙: surgical만, 니트픽·신규기능 금지, 각 항목 **실제 코드 재확인 후** 수정(감사 오독 가능). 검증: typecheck+해당 eslint+관련 vitest.
+
+## A. 클래스/채널 관리 (web)
+- [x] A1(P0) CreateChannelModal 생성 중 submit 미disable → 더블탭 중복생성. onCreate가 void·await 안 함. `CreateChannelModal.tsx:158,504` (facb3a0)
+- [x] A2(P0) useDeleteChannelCategory `.catch(()=>{})` 무음 + 확인UI를 async 전에 닫음 → 실패해도 모름. `useDeleteChannelCategory.ts:21`, `ChannelCategoryHeader.tsx:79` (facb3a0)
+- [x] A3(P0) useUpdateChannelCategory 동일 무음 실패(중복 이름 등). `useUpdateChannelCategory.ts:31` (facb3a0)
+- [x] A4(P0) DailyPopupTab load 실패 무음 → enabled=true 기본이라 빈 팝업 저장으로 기존 내용 삭제 위험. `tabs/DailyPopupTab.tsx:38` (facb3a0)
+- [ ] A5(P1) ChannelSettingsModal Enter가 공백이름이면 저장 안 하고 조용히 닫힘. `ChannelSettingsModal.tsx:103`
+- [ ] A6(P1) MembersTab `canManageMember`에 'INSTRUCTOR' 하드코딩 → 실제 역할 미반영(매니저가 막힘). `tabs/MembersTab.tsx:109`
+- [ ] A7(P1) GroupsTab 중첩 모달 Escape/focus trap 없음 → Escape가 부모 모달 닫음. `tabs/GroupsTab.tsx:262`
+- [ ] A8(P1) ClassEmptyPlaceholder channelCount>0인데도 daily-popup fetch. `ClassEmptyPlaceholder.tsx:33`
+- [ ] A9(P2) DailyPopupViewer 확인 버튼 in-flight disable 없음. `DailyPopupViewer.tsx:35`
+- [x] A10(P2) LoungeTab onClearCustomMap 실패해도 성공 토스트(서버 미반영). `tabs/LoungeTab.tsx:95` (lounge 관련이나 모달 탭이라 안전하면 처리, 아니면 skip) (facb3a0)
+
+## B. 인증/라우팅/레이아웃 (web)
+- [ ] B1(P0) dead 링크 `/classes/[classId]/groups` → 404(해당 page 없음). GroupMentionPopup href를 `/c/{classId}/chat?settings=groups`로. `GroupMentionPopup.tsx:190`
+- [ ] B2(P1) AppShell `useSearchParams()` Suspense 경계 없음(빌드 경고/정적렌더 이탈). `(app)/layout.tsx`에서 AppShell을 Suspense로. `AppShell.tsx:45`
+- [ ] B3(P1) 클래스 전환 레이스: init effect가 prevClassIdRef를 fetch 이후에 설정 → 동시 fetch 가능. 동기적으로 먼저 설정. `AppShell.tsx:405`
+- [ ] B4(P1) login 성공 시 push+refresh 연속 호출(중복 라운드트립/플래시). refresh 제거. `login/page.tsx:50`
+- [ ] B5(P2) login isLoading 성공 시 미reset(뒤로가기 시 버튼 영구 disable). `login/page.tsx:50`
+- [ ] B6(P2) login aria-invalid 두 입력 공유(한쪽만 틀려도 둘 다 invalid). `login/page.tsx:94,111`
+- [ ] B7(P2) 미등록 사용자 home에서 `/login` redirect → 인증돼 있으면 무한 리다이렉트 위험. `app/page.tsx:17` (재확인 필수)
+- [ ] B8(P2) dead route `channels/channels/[classId]/[channelId]/page.tsx` 정리. 
+
+## C. 관리자 앱 (apps/admin)
+- [x] C1(P0) cron-jobs fetch 경로가 `/api/v1/admin/cron-jobs`(basePath /admin 누락) → 운영 404. `/admin/api/...`로. `cron-jobs/page.tsx:66`, `cron-jobs/[name]/page.tsx:39` (c6f2940)
+- [x] C2(P0) recordings load 실패 무음(빈 테이블). 에러 배너. `recordings/page.tsx:65,77` (c6f2940)
+- [x] C3(P0) load-test 중지(DELETE) 확인 없이 즉시. ConfirmDialog. `load-test/_components/RunningJobsTable.tsx:46` (c6f2940)
+- [ ] C4(P1) recordings abort/delete in-flight disable 없음(중복요청). `recordings/page.tsx:86,102`
+- [ ] C5(P1) classes clone/archive-toggle 확인없음+archive 실패 무음. `classes/page.tsx:82,99`
+- [ ] C6(P1) users 생성 모달 `<form>` 아님 → Enter 미전송. form 래핑+native 검증. `users/page.tsx:326`
+- [ ] C7(P1) class-detail 역할 select 변경 즉시 PATCH(오선택 위험). `classes/[classId]/page.tsx:461`
+- [ ] C8(P1) class-detail activity 로드 실패 시 "불러오는 중…" 영구. 에러상태. `classes/[classId]/page.tsx:514`
+- [ ] C9(P2) DataTable 데이터 변경 시 page 미reset. `components/DataTable.tsx:42`
+- [x] C10(P2) cron 상세 로딩 스켈레톤 없이 "없음" 깜빡. `cron-jobs/[name]/page.tsx:96` (c6f2940)
+- [x] C11(P2) server-health refresh 폴링 중 미disable(동시 fetch). `server-health/page.tsx:364` (c6f2940)
+- [x] C12(P2) broadcast confirm 더블서밋 가능(sending 늦게 set). `broadcast/page.tsx:296` (c6f2940)
+- [x] C13(P2) cron history duration 원시 ms 표기. `cron-jobs/[name]/page.tsx:114` (c6f2940)
+
+## D. 공용 UI / 카메라 / 파일 (web)
+- [x] D1(P0) 카메라 캡처 black-frame(play() 후 즉시 draw, 프레임 미대기). rAF/requestVideoFrameCallback 대기. `useCameraCapture.ts:57` (camera)
+- [x] D2(P0) useCamera getUserMedia에 deviceId+facingMode 동시 → 모바일 OverconstrainedError/엉뚱 카메라. facingMode 제거. `useCamera.ts:26` (camera)
+- [ ] D3(P1) Toast `slideIn` 애니메이션 미정의(무애니). 기존 animate-fade-in 사용 or keyframe 정의. `Toast.tsx:59`
+- [ ] D4(P1) UserProfilePopup 동적 gradient 클래스 purge됨(배너 투명). 정적 맵/safelist. `UserProfilePopup.tsx:42`
+- [ ] D5(P1) 카메라 기기전환 50ms 타이머 vs stream stop 레이스. stop 완료 후 재시작. `CameraDeviceMenu.tsx:52`
+- [~] D6 useCamera 에러 분류 — **deferred**: CameraPermissionState 타입+UI+테스트 cascade(스코프 초과).
+- [ ] D7(P1) media-settings/pip-position 직접 localStorage(래퍼 미사용, CONVENTIONS 7.3). safeLocalStorage. `media-settings.ts:62,79`, `pip-position.ts:15`
+- [ ] D8(P1) Lightbox role=dialog/aria-modal/focus trap 없음. `Lightbox.tsx:49`
+- [ ] D9(P2) Toast 동일 ms id 충돌(둘 다 제거됨). uuid/counter. `Toast.tsx:28`
+- [x] D10(P2) FileAttachment 이미지 onError 폴백 없음(깨진 아이콘). `FileAttachment.tsx:47` (camera)
+- [x] D11(P2) CameraPiP 초기 위치 useLayoutEffect로(offsetWidth 0). `CameraPiP.tsx:89` (camera)
+- [x] D12(P2) DailyPopupViewer/PermissionErrorOverlay role/focus 없음.  (camera)
+
+## 진행 로그
+- 10:05 4영역 감사 → 백로그.
+- 10:30 batch1: A1~A4(facb3a0)·C1~C3(c6f2940)·D1/D2(camera). D6 deferred.

@@ -11,8 +11,9 @@ import { useToast } from '@/components/ui/Toast';
 
 export function DailyPopupTab({ classId }: { classId: string }) {
   const { toast } = useToast();
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   // toolbar active state 갱신을 위한 force-render
   const [, forceRender] = useState(0);
 
@@ -36,20 +37,28 @@ export function DailyPopupTab({ classId }: { classId: string }) {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const res = await fetch(`/api/v1/classes/${classId}/daily-popup`);
-      const json = await res.json();
-      if (cancelled || !editor) return;
-      if (json.data.popup) {
-        setEnabled(json.data.popup.enabled);
-        editor.commands.setContent(json.data.popup.contentJson);
-      } else {
-        setEnabled(true);
-        editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph' }] });
+      try {
+        const res = await fetch(`/api/v1/classes/${classId}/daily-popup`);
+        const json = await res.json();
+        if (cancelled || !editor) return;
+        if (!res.ok) throw new Error(json?.error?.message ?? `불러오기 실패 (${res.status})`);
+        if (json.data.popup) {
+          setEnabled(json.data.popup.enabled);
+          editor.commands.setContent(json.data.popup.contentJson);
+        } else {
+          setEnabled(false);
+          editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph' }] });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : '데이터 불러오기 실패';
+        toast(msg, 'error');
+        setLoadError(true);
       }
     }
     void load();
     return () => { cancelled = true; };
-  }, [classId, editor]);
+  }, [classId, editor, toast]);
 
   async function onAddImage(file: File) {
     const fd = new FormData();
@@ -117,7 +126,8 @@ export function DailyPopupTab({ classId }: { classId: string }) {
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">
         <button
           onClick={onSave}
-          disabled={saving}
+          disabled={saving || loadError}
+          title={loadError ? '데이터 불러오기에 실패해 저장할 수 없습니다' : undefined}
           className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? '저장 중…' : '변경사항 저장'}

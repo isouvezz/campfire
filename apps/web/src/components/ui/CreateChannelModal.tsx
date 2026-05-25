@@ -47,6 +47,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
   const [groups, setGroups] = useState<ClassGroup[]>([]);
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   // 사용자 섹션은 default collapse — 클래스에 50~100명일 때 그룹 영역이 가려지는 문제 방지.
   // filter 입력 시 자동 expand로 검색 결과 노출.
   const [usersExpanded, setUsersExpanded] = useState(false);
@@ -119,6 +120,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     const trimmed = name.trim();
     if (!trimmed) return;
     // 비공개 채널인데 멤버·그룹 0개면 본인만 보이는 고립 채널이 됨 — 사용자 실수 방지 confirm.
@@ -126,36 +128,41 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
       if (!confirm('선택된 멤버·그룹이 없습니다. 본인만 접근 가능한 채널이 생성됩니다. 계속하시겠습니까?')) return;
     }
 
-    // 카테고리 결정: '' = 기본(null), '__new__' = 신규 생성 후 그 id, 그 외 = 기존 id
-    let resolvedCategoryId: string | null = null;
-    if (categorySelect === '__new__') {
-      const newName = newCategoryName.trim();
-      if (!newName) return;
-      try {
-        const res = await createCategory.mutateAsync(newName);
-        resolvedCategoryId = res.category.id;
-      } catch {
-        return;
+    setSubmitting(true);
+    try {
+      // 카테고리 결정: '' = 기본(null), '__new__' = 신규 생성 후 그 id, 그 외 = 기존 id
+      let resolvedCategoryId: string | null = null;
+      if (categorySelect === '__new__') {
+        const newName = newCategoryName.trim();
+        if (!newName) return;
+        try {
+          const res = await createCategory.mutateAsync(newName);
+          resolvedCategoryId = res.category.id;
+        } catch {
+          return;
+        }
+      } else if (categorySelect) {
+        resolvedCategoryId = categorySelect;
       }
-    } else if (categorySelect) {
-      resolvedCategoryId = categorySelect;
-    }
 
-    onCreate({
-      name: trimmed,
-      type,
-      isPrivate,
-      allowManagerBypass: isPrivate ? allowManagerBypass : true,
-      initialMemberIds: isPrivate ? [...selectedMemberIds] : [],
-      initialGroupIds: isPrivate ? [...selectedGroupIds] : [],
-      categoryId: resolvedCategoryId,
-    });
-    setName(''); setType('TEXT'); setIsPrivate(false);
-    setAllowManagerBypass(true);
-    setSelectedMemberIds(new Set()); setSelectedGroupIds(new Set());
-    setFilter(''); setUsers([]); setGroups([]);
-    setCategorySelect(''); setNewCategoryName('');
-    onClose();
+      onCreate({
+        name: trimmed,
+        type,
+        isPrivate,
+        allowManagerBypass: isPrivate ? allowManagerBypass : true,
+        initialMemberIds: isPrivate ? [...selectedMemberIds] : [],
+        initialGroupIds: isPrivate ? [...selectedGroupIds] : [],
+        categoryId: resolvedCategoryId,
+      });
+      setName(''); setType('TEXT'); setIsPrivate(false);
+      setAllowManagerBypass(true);
+      setSelectedMemberIds(new Set()); setSelectedGroupIds(new Set());
+      setFilter(''); setUsers([]); setGroups([]);
+      setCategorySelect(''); setNewCategoryName('');
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function toggleUser(id: string) {
@@ -501,7 +508,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
               </button>
               <button
                 type="submit"
-                disabled={!name.trim() || (categorySelect === '__new__' && !newCategoryName.trim()) || createCategory.isPending}
+                disabled={submitting || !name.trim() || (categorySelect === '__new__' && !newCategoryName.trim()) || createCategory.isPending}
                 className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 채널 만들기

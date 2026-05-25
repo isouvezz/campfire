@@ -45,6 +45,7 @@ export default function RecordingsPage() {
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState<Recording | null>(null);
   const [abortTarget, setAbortTarget] = useState<Recording | null>(null);
@@ -60,13 +61,18 @@ export default function RecordingsPage() {
 
   const loadRecordings = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch(buildRecordingsListUrl(classFilter));
       if (res.ok) {
         const json = await res.json();
         setRecordings(json.data?.recordings ?? []);
+      } else {
+        setLoadError(`녹화 목록을 불러오지 못했습니다 (HTTP ${res.status})`);
       }
-    } catch { /* ignore */ }
+    } catch {
+      setLoadError('네트워크 오류로 녹화 목록을 불러오지 못했습니다');
+    }
     setIsLoading(false);
   }, [classFilter]);
 
@@ -76,8 +82,12 @@ export default function RecordingsPage() {
       if (res.ok) {
         const json = await res.json();
         setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
+      } else {
+        setLoadError(`클래스 목록을 불러오지 못했습니다 (HTTP ${res.status})`);
       }
-    } catch { /* ignore */ }
+    } catch {
+      setLoadError('네트워크 오류로 클래스 목록을 불러오지 못했습니다');
+    }
   }, []);
 
   useEffect(() => { loadClasses(); }, [loadClasses]);
@@ -302,6 +312,13 @@ export default function RecordingsPage() {
           <h1 className="text-2xl font-bold text-white">녹화 관리</h1>
           <p className="mt-1 text-sm text-zinc-500">화상 강의 자동 녹화 — 진행 중 녹화는 응급 정지 가능</p>
         </div>
+
+        {loadError && (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-700/50 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+            <Video size={14} className="shrink-0 text-red-400" />
+            {loadError}
+          </div>
+        )}
 
         <div className="mb-4 flex items-center gap-3">
           <select

@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ChevronDown, ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
 import { useUpdateChannelCategory } from '../hooks/useUpdateChannelCategory';
 import { useDeleteChannelCategory } from '../hooks/useDeleteChannelCategory';
+import { useToast } from '@/components/ui/Toast';
 
 interface Props {
   classId: string;
@@ -24,8 +25,11 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(name);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const update = useUpdateChannelCategory(classId);
   const del = useDeleteChannelCategory(classId);
+  const { toast } = useToast();
 
   const isDefault = categoryId === null;
   const showActions = canEdit && !isDefault;
@@ -44,10 +48,17 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
   const handleSave = () => {
     if (!categoryId) { setEditing(false); return; }
     const trimmed = editName.trim();
-    if (trimmed && trimmed !== name) {
-      update.mutate({ id: categoryId, name: trimmed });
-    }
-    setEditing(false);
+    if (!trimmed || trimmed === name) { setEditing(false); return; }
+    setSaving(true);
+    update.mutate({ id: categoryId, name: trimmed })
+      .then(() => { setEditing(false); })
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : '이름 변경 실패';
+        toast(msg, 'error');
+        setEditName(name);
+        setEditing(false);
+      })
+      .finally(() => { setSaving(false); });
   };
 
   if (editing && categoryId) {
@@ -63,8 +74,9 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
             if (e.key === 'Escape') { setEditName(name); setEditing(false); }
           }}
           autoFocus
+          disabled={saving}
           maxLength={50}
-          className="w-full rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-200 outline-none ring-1 ring-orange-500/50"
+          className="w-full rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-200 outline-none ring-1 ring-orange-500/50 disabled:opacity-60"
         />
       </div>
     );
@@ -76,15 +88,26 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         <span className="flex-1 text-[11px] text-red-400 truncate">"{name}" 삭제?</span>
         <button
           type="button"
-          onClick={() => { del.mutate(categoryId); setConfirmingDelete(false); }}
-          className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-red-500"
+          disabled={deleting}
+          onClick={() => {
+            setDeleting(true);
+            del.mutate(categoryId)
+              .then(() => { setConfirmingDelete(false); })
+              .catch((err: unknown) => {
+                const msg = err instanceof Error ? err.message : '카테고리 삭제 실패';
+                toast(msg, 'error');
+              })
+              .finally(() => { setDeleting(false); });
+          }}
+          className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          삭제
+          {deleting ? '삭제 중…' : '삭제'}
         </button>
         <button
           type="button"
+          disabled={deleting}
           onClick={() => setConfirmingDelete(false)}
-          className="rounded px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200"
+          className="rounded px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
         >
           취소
         </button>
