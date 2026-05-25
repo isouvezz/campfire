@@ -60,3 +60,23 @@
 - 10:30 batch1: A1~A4·C1~C3·D1/D2. D6 deferred.
 - 11:00 batch2: B1~B7·C4~C9·D3/D4/D8/D9/D10.
 - 11:30 batch3: A5~A9·C10~C13·D5/D7/D11/D12·B8. **A10(lounge) skip, D6 deferred 외 백로그 전부 소진.**
+
+## 2차 라운드 (미감사 영역)
+### P0
+- [x] R2-1 DeviceDropdown selectDevice가 `setMicrophoneEnabled(true)` 강제 → 음소거 상태인데 기기선택 시 무단 언뮤트. `features/livekit/components/DeviceDropdown.tsx:25` (395fee8)
+- [x] R2-2 DeviceDropdown devicechange 리스너 없음 → 세션 중 기기 추가 미반영. `DeviceDropdown.tsx:12` (395fee8)
+- [x] R2-3 DeviceDropdown enable 비동기 후 stale 트랙에 setDeviceId(무음실패) → switchActiveDevice/await 후 재취득. `DeviceDropdown.tsx:26` (395fee8)
+- [x] R2-4 DM 생성 handleStartDm 에러/로딩 가드 없음(무음 실패·중복요청). `ChatSidebar.tsx:151` (2e05943)
+- [x] R2-5 (보안) reactions GET 채널 접근검사 누락 → 비공개/타DM 메시지 리액션·반응자 이름 열람 가능. POST와 동일 게이트 추가. `api/v1/messages/[messageId]/reactions/route.ts:79` (e92347f)
+### P1
+- [x] R2-6 DM 딥링크가 목록에 없으면(숨김 DM) dmChannelInfo null → 입력 비활성·안내 없음. 채널 직접 fetch 폴백/빈상태. `AppShell.tsx:487` (2e05943)
+- [ ] R2-7 AutoMessageEditor channelId dep 루프(선택 덮어쓰기) + 중첩모달 ESC가 부모 닫음. `tabs/AutoMessagesTab/AutoMessageEditor.tsx:47,92`
+- [ ] R2-8 ColorTab 저장 실패 시 낙관적 색상 롤백 안 됨. `tabs/ColorTab.tsx:20`
+- [ ] R2-9 LoungeTab 업로드 중 Save 미disable(업로드 전 URL로 저장). disabled에 `||uploading`. `tabs/LoungeTab.tsx:180`
+- [x] R2-10 MediaSettingsModal 카메라 프리뷰 스트림 cleanup 레이스(이전 스트림 미정지). per-effect 로컬 참조. `MediaSettingsModal.tsx:142` (395fee8)
+- [x] R2-11 messages POST attachment fileSize 음수 허용. `Math.max(...,0)` 클램프. `channels/[channelId]/messages/route.ts:209` (395fee8)
+- [~] R2-D1 lounge-chat 라우트 withErrorHandler 미적용 — **deferred**(lounge 영역+핸들러 시그너처 변경, same-origin 스모크 필요).
+
+## 진행 로그(2차)
+- 11:16 2차 감사 → 백로그.
+- 11:30 2차 batch1: R2-1/2/3(livekit)·R2-4/6(DM)·R2-5(보안)/R2-11(api). 남음: R2-7~10(설정탭).

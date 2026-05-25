@@ -490,13 +490,30 @@ export function AppShell() {
     fetch('/api/v1/dm')
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
-        if (!json?.data) return;
+        if (!json?.data) return null;
         const dm = (json.data as { channelId: string; otherUser: { id: string; name: string } }[])
           .find((d) => d.channelId === routeChannelId);
         if (dm) {
           setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
           setSelectedChannelName(dm.otherUser.name);
+          return null;
         }
+        // 숨겨진 DM이거나 목록에 없는 경우 → 채널 직접 조회
+        return fetch(`/api/v1/channels/${routeChannelId}`);
+      })
+      .then((r) => {
+        if (!r) return;
+        if (!r.ok) {
+          setDmChannelInfo({ id: routeChannelId, classId: '', name: '대화를 찾을 수 없습니다', type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: false });
+          return;
+        }
+        return r.json();
+      })
+      .then((json) => {
+        if (!json?.data) return;
+        const ch = json.data as ChannelDto;
+        setDmChannelInfo({ id: ch.id, classId: ch.classId ?? '', name: ch.name, type: 'DM', createdAt: ch.createdAt ?? '', allowManagerBypass: false, canAccessContent: true });
+        setSelectedChannelName(ch.name);
       })
       .catch(() => {});
   }, [routeIsDm, routeChannelId, dmChannelInfo?.id]);

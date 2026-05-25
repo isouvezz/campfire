@@ -206,7 +206,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     try { new URL(a.url); } catch { return null; }
     return {
       fileName: String(a.fileName ?? '').slice(0, 255),
-      fileSize: Math.min(Number(a.fileSize) || 0, maxFileSize),
+      fileSize: Math.min(Math.max(Number(a.fileSize) || 0, 0), maxFileSize),
       mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
       url: a.url,
     };

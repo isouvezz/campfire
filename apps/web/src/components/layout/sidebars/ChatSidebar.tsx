@@ -123,6 +123,9 @@ export const ChatSidebar = memo(function ChatSidebar({
     }
   }, [hideDmTarget]);
 
+  const { toast } = useToast();
+  const creatingDmRef = useRef(false);
+
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
@@ -149,19 +152,29 @@ export const ChatSidebar = memo(function ChatSidebar({
   }, [dmSearchQuery, showDmSearch, selectedClassId]);
 
   const handleStartDm = useCallback(async (targetUserId: string, targetUserName: string) => {
+    if (creatingDmRef.current) return;
+    creatingDmRef.current = true;
     setShowDmSearch(false);
     setDmSearchQuery('');
-    const res = await fetch('/api/v1/dm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId }),
-    });
-    if (res.ok) {
-      const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
-      onDmSelect?.(json.data.channelId, json.data.otherUser.name ?? targetUserName);
-      window.dispatchEvent(new Event('dm-list-refresh'));
+    try {
+      const res = await fetch('/api/v1/dm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId }),
+      });
+      if (res.ok) {
+        const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
+        onDmSelect?.(json.data.channelId, json.data.otherUser.name ?? targetUserName);
+        window.dispatchEvent(new Event('dm-list-refresh'));
+      } else {
+        toast('대화를 시작할 수 없습니다', 'error');
+      }
+    } catch {
+      toast('대화를 시작할 수 없습니다', 'error');
+    } finally {
+      creatingDmRef.current = false;
     }
-  }, [onDmSelect]);
+  }, [onDmSelect, toast]);
 
   const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));

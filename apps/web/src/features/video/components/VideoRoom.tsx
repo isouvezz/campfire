@@ -1068,7 +1068,7 @@ function VideoControlBar({
           <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" participant={localParticipant} /></div>
+        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" /></div>
       </div>
 
       {/* 카메라 */}
@@ -1082,7 +1082,7 @@ function VideoControlBar({
           <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" participant={localParticipant} /></div>
+        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
       </div>
 
       {/* 화면 공유 — audio: true로 시스템/탭 오디오 함께 캡처 (Chrome/Edge 탭 공유 시 사용자가 "탭 오디오 공유" 체크 필요). */}

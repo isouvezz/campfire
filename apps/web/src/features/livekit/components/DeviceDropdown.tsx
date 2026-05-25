@@ -1,16 +1,15 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Track } from 'livekit-client';
-import { useLocalParticipant } from '@livekit/components-react';
+import { useEnsureRoom } from '@livekit/components-react';
 
 /** 장비 선택 드롭다운 (음성 채널과 동일) */
-export function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; participant: ReturnType<typeof useLocalParticipant>['localParticipant'] }) {
+export function DeviceDropdown({ kind }: { kind: MediaDeviceKind }) {
+  const room = useEnsureRoom();
   const [open, setOpen] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
 
-  useEffect(() => {
-    if (!open) return;
+  const refreshDevices = useCallback(() => {
     if (!navigator.mediaDevices?.enumerateDevices) {
       setDevices([]);
       return;
@@ -18,18 +17,27 @@ export function DeviceDropdown({ kind, participant }: { kind: MediaDeviceKind; p
     navigator.mediaDevices.enumerateDevices().then((all) => {
       setDevices(all.filter((d) => d.kind === kind && d.deviceId));
     }).catch(() => setDevices([]));
-  }, [open, kind]);
+  }, [kind]);
+
+  // 드롭다운 열릴 때 목록 갱신
+  useEffect(() => {
+    if (!open) return;
+    refreshDevices();
+  }, [open, refreshDevices]);
+
+  // 기기 연결/해제 시 목록 자동 갱신 (R2-2)
+  useEffect(() => {
+    navigator.mediaDevices?.addEventListener('devicechange', refreshDevices);
+    return () => {
+      navigator.mediaDevices?.removeEventListener('devicechange', refreshDevices);
+    };
+  }, [refreshDevices]);
 
   async function selectDevice(deviceId: string) {
-    if (kind === 'audioinput') {
-      await participant.setMicrophoneEnabled(true);
-      const pub = participant.getTrackPublication(Track.Source.Microphone);
-      if (pub?.track) await pub.track.setDeviceId(deviceId);
-    } else if (kind === 'videoinput') {
-      await participant.setCameraEnabled(true);
-      const pub = participant.getTrackPublication(Track.Source.Camera);
-      if (pub?.track) await pub.track.setDeviceId(deviceId);
-    }
+    // R2-1/R2-3: switchActiveDevice는 뮤트 상태를 변경하지 않고 트랙을 원자적으로 교체함
+    const livekitKind: MediaDeviceKind =
+      kind === 'audioinput' ? 'audioinput' : 'videoinput';
+    await room.switchActiveDevice(livekitKind, deviceId);
     setOpen(false);
   }
 
