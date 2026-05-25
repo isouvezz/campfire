@@ -69,6 +69,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
 
   function closeActionMenu() {
     setActionMenu(null);
+    setKickConfirm(null);
     actionTriggerRef.current?.focus();
     actionTriggerRef.current = null;
   }

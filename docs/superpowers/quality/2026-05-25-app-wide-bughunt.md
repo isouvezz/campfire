@@ -102,3 +102,18 @@
 - [x] R4-1(P1) VideoRoom 마이크/카메라 토글 async 미처리(unhandled rejection·실패 무피드백) → 권한철회/기기점유 시 사용자 모름. catch+toast. `VideoRoom.tsx:1063,1077,1567,1574` (5fbc184)
 - [x] R4-2(P2) FocusedAside useMemo 내부에서 lastSeenRef.delete() 부수효과(React purity 위반, StrictMode/Concurrent서 최근발화자 사라짐). delete를 기존 effect로 이동. `FocusedAside.tsx:131` (9decb9a)
 - [x] R4-3(P2) VideoRoom ViewerBanner.handleSwitch window.confirm(탭 프리즈·iframe서 무동작). 동일파일 ConfirmDialog 패턴으로 — 작은 변경이면 적용, 대규모면 보류. `VideoRoom.tsx:455` (5fbc184)
+
+## 5차 라운드 (미감사: 서버 API 접근제어 + 검색/멤버 플로우)
+> 감사 2건. HIGH만 채택. 구현 전 실제 코드 재확인(특히 서버 게이트는 sibling/wrapper 확인).
+### 서버 API (보안)
+- [x] R5-1(P1,보안) voice participants GET 접근검사 누락 → 비공개 음성채널 참가자(이름/아바타) 비멤버 열람(IDOR). join POST와 동일 게이트(enrollment+private면 channelMember) 추가. `api/v1/voice/[channelId]/participants/route.ts:6-28` (7fe34a7)
+- [x] R5-2(P2,보안) messages PATCH/DELETE 채널접근/enrollment 미검사 → 클래스 이탈자가 보유 messageId로 옛 메시지 수정/삭제 가능. channel messages 핸들러처럼 enrollment 검사 추가. `api/v1/messages/[messageId]/route.ts:7-47,49-86` (7fe34a7)
+### 클라이언트
+- [x] R5-3(P1) SearchModal setIsSearching(false)가 catch 밖 → AbortError 조기 return 시 스피너 영구. finally(+aborted 가드)로 이동. `SearchModal.tsx:134-138` (e1e3b20)
+- [x] R5-4(P1) MembersTab reload가 search 의존으로 매 키입력 fetch(디바운스/취소 없음) → out-of-order로 stale 결과 덮어쓰기. 디바운스+AbortController. `tabs/MembersTab.tsx:36-48` (e1e3b20)
+- [x] R5-5(P2) MemberPanel closeActionMenu가 kickConfirm 미리셋 → 동일유저 재타겟 시 첫클릭 가드 건너뜀(즉시 확인UI). closeActionMenu에 setKickConfirm(null). `MemberPanel.tsx:258-264` (e1e3b20)
+
+
+## 진행 로그(3·4·5차)
+- 11:43 3차 batch(R3-2~9) → #331. 11:49 4차(R4-1/2/3) → #332.
+- 11:57 5차 batch(R5-1~5): 음성참가자·메시지 접근제어(보안)·검색/멤버. #330+#331 배포 health 통과. R4+R5 묶어 배포 예정.

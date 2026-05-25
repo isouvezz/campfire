@@ -134,8 +134,9 @@ export function SearchModal({ isOpen, onClose, onNavigate, channels }: SearchMod
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return;
       setSearchError(true);
+    } finally {
+      if (!controller.signal.aborted) setIsSearching(false);
     }
-    setIsSearching(false);
   }, []);
 
   function handleChange(value: string) {
