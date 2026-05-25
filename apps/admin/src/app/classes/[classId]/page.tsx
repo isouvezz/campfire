@@ -84,9 +84,14 @@ export default function ClassDetailPage() {
 
   // Activity tab state
   const [activityStats, setActivityStats] = useState<{ messageCount: number; todayMessages: number } | null>(null);
+  const [activityError, setActivityError] = useState(false);
 
   // Delete class dialog
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  // Role change confirm dialog
+  const [pendingRoleChange, setPendingRoleChange] = useState<{ enrollmentId: string; newRole: string } | null>(null);
+
   const { toast } = useToast();
 
   const loadClass = useCallback(async () => {
@@ -121,13 +126,16 @@ export default function ClassDetailPage() {
   }, [classId]);
 
   const loadActivity = useCallback(async () => {
+    setActivityError(false);
     try {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}/activity`);
       if (res.ok) {
         const json = await res.json();
         setActivityStats(json.data ?? null);
+      } else {
+        setActivityError(true);
       }
-    } catch { /* ignore */ }
+    } catch { setActivityError(true); }
   }, [classId]);
 
   useEffect(() => {
@@ -252,7 +260,10 @@ export default function ClassDetailPage() {
     return { success: 0, failed: rows.length, errors: [extractClassErrorMessage(json, '요청 실패')] };
   };
 
-  const handleRoleChange = async (enrollmentId: string, newRole: string) => {
+  const handleRoleChange = async () => {
+    if (!pendingRoleChange) return;
+    const { enrollmentId, newRole } = pendingRoleChange;
+    setPendingRoleChange(null);
     try {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}/members/${enrollmentId}`, {
         method: 'PATCH',
@@ -460,7 +471,7 @@ export default function ClassDetailPage() {
                         <div className="flex items-center gap-2">
                           <select
                             value={e.role}
-                            onChange={(ev) => handleRoleChange(e.id, ev.target.value)}
+                            onChange={(ev) => setPendingRoleChange({ enrollmentId: e.id, newRole: ev.target.value })}
                             className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-white focus:outline-none"
                           >
                             {CLASS_ROLES.map((r) => (
@@ -501,7 +512,9 @@ export default function ClassDetailPage() {
         {activeTab === 'activity' && (
           <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
             <h3 className="mb-4 text-sm font-semibold text-white">메시지 통계</h3>
-            {activityStats ? (
+            {activityError ? (
+              <p className="text-sm text-red-400">활동 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
+            ) : activityStats ? (
               <div className="grid grid-cols-2 gap-4">
                 <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                   <div className="text-xs text-zinc-500">전체 메시지</div>
@@ -537,6 +550,15 @@ export default function ClassDetailPage() {
           danger
           onConfirm={handleRemoveMember}
           onCancel={() => setRemoveMemberId(null)}
+        />
+
+        <ConfirmDialog
+          isOpen={!!pendingRoleChange}
+          title="역할 변경"
+          message={`이 멤버의 역할을 '${pendingRoleChange ? (ROLE_LABELS[pendingRoleChange.newRole] ?? pendingRoleChange.newRole) : ''}'로 변경하시겠습니까?`}
+          confirmText="변경"
+          onConfirm={handleRoleChange}
+          onCancel={() => setPendingRoleChange(null)}
         />
 
         <ConfirmDialog

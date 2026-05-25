@@ -187,7 +187,7 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
       {/* 푸터 — 그룹 관리 페이지 링크 */}
       {detail && (
         <Link
-          href={`/classes/${classId}/groups`}
+          href={`/c/${classId}/chat?settings=groups`}
           onClick={onClose}
           className="flex items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35]/50 px-4 py-2 text-[11px] text-zinc-400 transition-colors hover:bg-zinc-800/60 hover:text-white"
         >

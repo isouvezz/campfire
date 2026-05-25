@@ -32,9 +32,10 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
   // CLS 방지: 로드 전엔 4:3 placeholder, 로드 후 실측 비율로 갱신
   const [aspectRatio, setAspectRatio] = useState<string>('4 / 3');
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const isImage = attachment.mimeType.startsWith('image/');
 
-  if (isImage) {
+  if (isImage && !imgError) {
     const containerStyle: CSSProperties = { aspectRatio, maxHeight: 300 };
     return (
       <>
@@ -57,6 +58,7 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
                   setImgLoaded(true);
                   window.dispatchEvent(new CustomEvent('chat-attachment-loaded'));
                 }}
+                onError={() => setImgError(true)}
               />
             </div>
           </button>

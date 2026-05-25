@@ -14,7 +14,12 @@ export default async function Home() {
   });
 
   if (!enrollment) {
-    redirect('/login');
+    // 인증은 됐지만 등록된 클래스가 없는 경우 — /login으로 보내면 루프 발생.
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] text-zinc-400">
+        등록된 클래스가 없습니다. 관리자에게 문의하세요.
+      </div>
+    );
   }
 
   const firstChannel = await prisma.channel.findFirst({

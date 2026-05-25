@@ -406,6 +406,10 @@ export function AppShell() {
     if (initialLoadedRef.current) return;
     initialLoadedRef.current = true;
 
+    // 클래스 전환 effect가 동시에 실행되어 fetch가 경쟁하는 것을 방지하기 위해
+    // routeClassId를 동기적으로 선점 — fetch 완료를 기다리지 않음
+    prevClassIdRef.current = routeClassId ?? null;
+
     // URL에 classId가 있으면 해당 클래스 채널을 init에 위임 — enrollments[0]의 채널이 잠시 보이는 회귀 방지
     const initUrl = routeClassId
       ? `/api/v1/init?classId=${encodeURIComponent(routeClassId)}`

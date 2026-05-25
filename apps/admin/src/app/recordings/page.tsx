@@ -56,6 +56,8 @@ export default function RecordingsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+  const [abortingId, setAbortingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const masterCheckboxRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -95,6 +97,7 @@ export default function RecordingsPage() {
 
   const handleAbort = async () => {
     if (!abortTarget) return;
+    setAbortingId(abortTarget.id);
     try {
       const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(abortTarget.id)}/abort`, {
         method: 'POST',
@@ -106,11 +109,13 @@ export default function RecordingsPage() {
       }
     } catch { toast('정지 실패', 'error'); }
     setAbortTarget(null);
+    setAbortingId(null);
     await loadRecordings();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
     try {
       const res = await fetch('/admin/api/v1/admin/recordings', {
         method: 'DELETE',
@@ -121,6 +126,7 @@ export default function RecordingsPage() {
       else toast('삭제 실패', 'error');
     } catch { toast('삭제 실패', 'error'); }
     setDeleteTarget(null);
+    setDeletingId(null);
     await loadRecordings();
   };
 
@@ -276,7 +282,8 @@ export default function RecordingsPage() {
             {inFlight && (
               <button
                 onClick={() => setAbortTarget(r)}
-                className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400"
+                disabled={abortingId === r.id}
+                className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
                 title="응급 정지 (강의 중인 자동 녹화 강제 종료)"
               >
                 <OctagonAlert size={14} />
@@ -293,7 +300,12 @@ export default function RecordingsPage() {
               </button>
             )}
             {!inFlight && (
-              <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
+              <button
+                onClick={() => setDeleteTarget(r)}
+                disabled={deletingId === r.id}
+                className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-40"
+                title="삭제"
+              >
                 <Trash2 size={14} />
               </button>
             )}

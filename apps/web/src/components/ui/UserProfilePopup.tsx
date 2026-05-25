@@ -38,14 +38,26 @@ function roleColor(role?: string): string {
   }
 }
 
-// 아바타 색상에서 배너 그라데이션 생성
+// 아바타 색상에서 배너 그라데이션 생성 — JIT 퍼지 방지용 정적 맵
+const BANNER_GRADIENT: Record<string, string> = {
+  'bg-red-600':     'from-red-700 to-red-500',
+  'bg-orange-600':  'from-orange-700 to-orange-500',
+  'bg-amber-600':   'from-amber-700 to-amber-500',
+  'bg-emerald-600': 'from-emerald-700 to-emerald-500',
+  'bg-teal-600':    'from-teal-700 to-teal-500',
+  'bg-cyan-600':    'from-cyan-700 to-cyan-500',
+  'bg-blue-600':    'from-blue-700 to-blue-500',
+  'bg-violet-600':  'from-violet-700 to-violet-500',
+  'bg-purple-600':  'from-purple-700 to-purple-500',
+  'bg-pink-600':    'from-pink-700 to-pink-500',
+  'bg-rose-600':    'from-rose-700 to-rose-500',
+  'bg-indigo-600':  'from-indigo-700 to-indigo-500',
+  'bg-zinc-600':    'from-zinc-700 to-zinc-500',
+};
+
 function getBannerGradient(userId: string): string {
   const color = getAvatarColor(userId);
-  // bg-xxx-600 → from-xxx-600 to-xxx-500 변환
-  const base = color.replace('bg-', '');
-  const from = base.replace('-600', '-700');
-  const to = base.replace('-600', '-500');
-  return `from-${from} to-${to}`;
+  return BANNER_GRADIENT[color] ?? 'from-zinc-700 to-zinc-500';
 }
 
 export function UserProfilePopup({

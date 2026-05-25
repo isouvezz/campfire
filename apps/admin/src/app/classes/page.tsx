@@ -36,6 +36,8 @@ export default function ClassesPage() {
   const [createDesc, setCreateDesc] = useState('');
   const [creating, setCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ClassItem | null>(null);
+  const [cloneTarget, setCloneTarget] = useState<ClassItem | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<ClassItem | null>(null);
   const { toast } = useToast();
 
   const loadClasses = useCallback(async () => {
@@ -79,7 +81,10 @@ export default function ClassesPage() {
     setCreating(false);
   };
 
-  const handleClone = async (cls: ClassItem) => {
+  const handleClone = async () => {
+    if (!cloneTarget) return;
+    const cls = cloneTarget;
+    setCloneTarget(null);
     try {
       const res = await fetch(`/admin/api/v1/admin/classes/${cls.id}/clone`, {
         method: 'POST',
@@ -96,15 +101,19 @@ export default function ClassesPage() {
     } catch { toast('클래스 복제 실패', 'error'); }
   };
 
-  const handleArchiveToggle = async (cls: ClassItem) => {
+  const handleArchiveToggle = async () => {
+    if (!archiveTarget) return;
+    const cls = archiveTarget;
+    setArchiveTarget(null);
     try {
-      await fetch(`/admin/api/v1/admin/classes/${cls.id}`, {
+      const res = await fetch(`/admin/api/v1/admin/classes/${cls.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(buildArchiveTogglePayload(cls.isArchived)),
       });
+      if (!res.ok) toast(cls.isArchived ? '보관 해제 실패' : '보관 실패', 'error');
       await loadClasses();
-    } catch { /* ignore */ }
+    } catch { toast(cls.isArchived ? '보관 해제 실패' : '보관 실패', 'error'); }
   };
 
   const handleDelete = async () => {
@@ -140,10 +149,10 @@ export default function ClassesPage() {
           <button onClick={(e) => { e.stopPropagation(); router.push(`/classes/${r.id}`); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-white" title="상세보기">
             <Eye size={14} />
           </button>
-          <button onClick={(e) => { e.stopPropagation(); handleClone(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="복제">
+          <button onClick={(e) => { e.stopPropagation(); setCloneTarget(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-blue-400" title="복제">
             <Copy size={14} />
           </button>
-          <button onClick={(e) => { e.stopPropagation(); handleArchiveToggle(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-yellow-400" title={r.isArchived ? '보관 해제' : '보관'}>
+          <button onClick={(e) => { e.stopPropagation(); setArchiveTarget(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-yellow-400" title={r.isArchived ? '보관 해제' : '보관'}>
             {r.isArchived ? <RotateCcw size={14} /> : <Archive size={14} />}
           </button>
           <button onClick={(e) => { e.stopPropagation(); setDeleteTarget(r); }} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
@@ -242,6 +251,26 @@ export default function ClassesPage() {
           requireInput={deleteTarget?.name}
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
+        />
+
+        <ConfirmDialog
+          isOpen={!!cloneTarget}
+          title="클래스 복제"
+          message={`'${cloneTarget?.name}' 클래스를 복제합니다. 채널 구조가 함께 복사됩니다. 계속할까요?`}
+          confirmText="복제"
+          onConfirm={handleClone}
+          onCancel={() => setCloneTarget(null)}
+        />
+
+        <ConfirmDialog
+          isOpen={!!archiveTarget}
+          title={archiveTarget?.isArchived ? '보관 해제' : '클래스 보관'}
+          message={archiveTarget?.isArchived
+            ? `'${archiveTarget?.name}' 클래스의 보관을 해제하시겠습니까?`
+            : `'${archiveTarget?.name}' 클래스를 보관하시겠습니까? 보관된 클래스는 목록에서 숨겨집니다.`}
+          confirmText={archiveTarget?.isArchived ? '보관 해제' : '보관'}
+          onConfirm={handleArchiveToggle}
+          onCancel={() => setArchiveTarget(null)}
         />
       </main>
     </div>
