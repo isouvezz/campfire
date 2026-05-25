@@ -112,23 +112,28 @@ function useRecentSpeakers(speakingNow: Participant[]): string[] {
     setTick((t) => t + 1);
   }, [speakingNow]);
 
-  // 만료 timer — 5초 윈도우 끝나면 자동 re-render
+  // 만료 timer — 5초 윈도우 끝나면 만료 항목 prune 후 re-render
   useEffect(() => {
     if (lastSeenRef.current.size === 0) return;
     const oldest = Math.min(...lastSeenRef.current.values());
     const expireIn = RECENT_SPEAKER_WINDOW_MS - (Date.now() - oldest);
-    const handle = setTimeout(() => setTick((t) => t + 1), Math.max(100, expireIn));
+    const handle = setTimeout(() => {
+      // committed side-effect: stale entries prune (useMemo 에서 하면 Concurrent 재실행 시 부분 삭제 발생)
+      const cutoff = Date.now() - RECENT_SPEAKER_WINDOW_MS;
+      for (const [id, t] of lastSeenRef.current) {
+        if (t < cutoff) lastSeenRef.current.delete(id);
+      }
+      setTick((t) => t + 1);
+    }, Math.max(100, expireIn));
     return () => clearTimeout(handle);
   }, [tick]);
 
-  // 활성 발화자 추출 (cutoff 지난 entry 도 effect 안에서 삭제하지 않으면 Map 이
-  // 무한 증가. tick 변경마다 prune)
+  // 활성 발화자 추출 — READ-ONLY (mutation 금지, 부수효과 없이 순수 계산)
   return useMemo(() => {
     const cutoff = Date.now() - RECENT_SPEAKER_WINDOW_MS;
     const active: string[] = [];
     for (const [id, t] of lastSeenRef.current) {
       if (t >= cutoff) active.push(id);
-      else lastSeenRef.current.delete(id);
     }
     return active;
     // tick 만 의존 — speakingNow effect 가 tick 증가시키므로 추가 deps 불필요.

@@ -450,27 +450,38 @@ function RaisedHandsPanel() {
  * 본인 publisher device가 활성일 때(자동 viewer 또는 명시 viewer) 노출.
  */
 function ViewerBanner({ onSwitchToPublisher }: { onSwitchToPublisher?: () => void }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   function handleSwitch() {
     if (!onSwitchToPublisher) return;
-    if (!confirm('다른 디바이스의 카메라가 끊깁니다. 이 디바이스로 전환할까요?')) return;
-    onSwitchToPublisher();
+    setConfirmOpen(true);
   }
+
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-zinc-700/60 bg-zinc-800/80 px-4 py-2 text-[12px] text-zinc-300">
-      <span className="flex items-center gap-1.5">
-        <span aria-hidden>📱</span>
-        <span>다른 디바이스에서 카메라 사용 중 · 시청 전용 모드</span>
-      </span>
-      {onSwitchToPublisher && (
-        <button
-          type="button"
-          onClick={handleSwitch}
-          className="rounded-md bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-orange-500"
-        >
-          카메라 모드로 전환
-        </button>
+    <>
+      {confirmOpen && (
+        <ConfirmDialog
+          message="다른 디바이스의 카메라가 끊깁니다. 이 디바이스로 전환할까요?"
+          onConfirm={() => { setConfirmOpen(false); onSwitchToPublisher?.(); }}
+          onCancel={() => setConfirmOpen(false)}
+        />
       )}
-    </div>
+      <div className="flex items-center justify-between gap-3 border-b border-zinc-700/60 bg-zinc-800/80 px-4 py-2 text-[12px] text-zinc-300">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden>📱</span>
+          <span>다른 디바이스에서 카메라 사용 중 · 시청 전용 모드</span>
+        </span>
+        {onSwitchToPublisher && (
+          <button
+            type="button"
+            onClick={handleSwitch}
+            className="rounded-md bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-orange-500"
+          >
+            카메라 모드로 전환
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -961,6 +972,24 @@ function VideoControlBar({
     return () => { localParticipant.off(ParticipantEvent.LocalTrackPublished, apply); };
   }, [localParticipant]);
 
+  async function handleToggleMic() {
+    try {
+      await localParticipant.setMicrophoneEnabled(!isMicOn);
+    } catch (err) {
+      console.error('toggle mic failed:', err);
+      toast('마이크를 변경할 수 없습니다', 'error');
+    }
+  }
+
+  async function handleToggleCam() {
+    try {
+      await localParticipant.setCameraEnabled(!isCamOn);
+    } catch (err) {
+      console.error('toggle cam failed:', err);
+      toast('카메라를 변경할 수 없습니다', 'error');
+    }
+  }
+
   async function toggleHand() {
     try {
       // 손 든 시점을 timestamp로 저장하면 강사 패널에서 손 든 순서대로 정렬할 수 있음
@@ -1060,7 +1089,7 @@ function VideoControlBar({
       {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
-          onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
+          onClick={() => { void handleToggleMic(); }}
           className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
@@ -1074,7 +1103,7 @@ function VideoControlBar({
       {/* 카메라 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
         <button
-          onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
+          onClick={() => { void handleToggleCam(); }}
           className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
@@ -1309,6 +1338,25 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const isMuted = !localParticipant.isMicrophoneEnabled;
   const isCamOff = !localParticipant.isCameraEnabled;
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
+  const { toast: pipToast } = useToast();
+
+  async function handlePipToggleMic() {
+    try {
+      await localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
+    } catch (err) {
+      console.error('pip toggle mic failed:', err);
+      pipToast('마이크를 변경할 수 없습니다', 'error');
+    }
+  }
+
+  async function handlePipToggleCam() {
+    try {
+      await localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled);
+    } catch (err) {
+      console.error('pip toggle cam failed:', err);
+      pipToast('카메라를 변경할 수 없습니다', 'error');
+    }
+  }
 
   // 활성 화면공유 트랙 — 첫 번째 visible 1개만 PIP 위에 stack (다중 공유는 무시).
   // useTracks가 race 구간에 isSubscribed=undefined 트랙을 반환할 수 있으므로 isVisibleScreenShareTrack로 필터.
@@ -1564,14 +1612,14 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
         <div className="text-xs text-zinc-400">{participants.length}명</div>
         <div className="flex gap-1">
           <button
-            onClick={() => localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)}
+            onClick={() => { void handlePipToggleMic(); }}
             className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
-            onClick={() => localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled)}
+            onClick={() => { void handlePipToggleCam(); }}
             className={`rounded p-1.5 ${isCamOff ? 'bg-zinc-700 text-zinc-400' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >

@@ -96,3 +96,9 @@
 - 11:30 2차 batch1: R2-1/2/3(livekit)·R2-4/6(DM)·R2-5(보안)/R2-11(api). #329 배포 health 통과.
 - 11:38 2차 batch2: R2-7~10(설정탭). #330 머지(R3와 묶어 배포 예정).
 - 11:45 3차 감사(음성·실시간·파일/프로필) → R3 백로그. R3-1 P0 오독 기각.
+
+## 4차 라운드 (미감사: 강의 영상룸)
+> 감사 1건. HIGH 컨피던스만 채택. 구현 전 실제 코드 재확인.
+- [x] R4-1(P1) VideoRoom 마이크/카메라 토글 async 미처리(unhandled rejection·실패 무피드백) → 권한철회/기기점유 시 사용자 모름. catch+toast. `VideoRoom.tsx:1063,1077,1567,1574` (5fbc184)
+- [x] R4-2(P2) FocusedAside useMemo 내부에서 lastSeenRef.delete() 부수효과(React purity 위반, StrictMode/Concurrent서 최근발화자 사라짐). delete를 기존 effect로 이동. `FocusedAside.tsx:131` (9decb9a)
+- [x] R4-3(P2) VideoRoom ViewerBanner.handleSwitch window.confirm(탭 프리즈·iframe서 무동작). 동일파일 ConfirmDialog 패턴으로 — 작은 변경이면 적용, 대규모면 보류. `VideoRoom.tsx:455` (5fbc184)
