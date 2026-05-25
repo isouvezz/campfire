@@ -1,0 +1,48 @@
+# 전범위 코드리뷰 루프 (2026-05-25 야간 → 2026-05-26 09:00 KST)
+
+> 루프 인계 문서. 오케스트레이터가 영역별 리뷰 서브에이전트(read-only)로 findings 수집 →
+> SAFE/RISKY 분류 → SAFE는 검증된 팀루프로 수정·배포, RISKY는 누적 후 **루프 종료 무렵(08:00~09:00) 재확인**.
+
+## 정책
+- **목표**: 2026-05-26 09:00 KST까지 전범위 코드리뷰 + 버그 발굴.
+- **배포**: 운영 무위험(SAFE)만 자동 머지+배포. 회귀위험(RISKY)은 보류 → 루프 끝날 때 오너 재확인 후 진행.
+- **원칙**: 니트픽 금지(실 correctness·보안·에러처리·데이터정합·명백한 품질만). 각 항목 실제 코드 재확인. 검증: typecheck+eslint+관련 vitest. 커밋 한글 시작(commitlint).
+- **금지영역(수정=RISKY·보류)**: Prisma migrations, NextAuth core, Socket.io room/event 서버, LiveKit token/webhook, .env, deploy.sh. **lounge**(활성 PR #266~274)는 리뷰만.
+
+## SAFE 판정 기준 (자동 배포 허용)
+- 무음 실패(빈 catch)에 로깅/토스트 추가, 명백한 null/경계 가드, 검증된 dead code 제거,
+  타입 안전성(any 제거), 오타·잘못된 상수, 격리된 소버그+테스트 동행, 누락 import 정리.
+- 기존 동작을 바꾸지 않고 명백히 안전한 것만.
+
+## RISKY 판정 (보류 → 재확인)
+- 인증/권한 게이트, DB 쿼리/스키마 동작 변경, 실시간/소켓/LiveKit, 대규모 리팩터,
+  기존 동작 변경, 금지영역, 회귀 가능성이 조금이라도 있는 것.
+
+---
+
+## Findings (영역별) — 모두 처리 전 실제 코드 재확인 필수(리뷰 오독 가능)
+
+### 1차 웨이브 (chat / web-api / shared-lib / video-voice)
+SAFE 후보:
+- [ ] W1-S1 notification-settings.ts:26 toggleMuteChannel 등 bare localStorage → safeLocalStorage 래퍼. (chat/lib)
+- [ ] W1-S2 kst-date.ts:24 parseKstDateToUtc 잘못된 달력일(2024-02-30) rollover 허용 → 검증 추가.
+- [ ] W1-S3 users/me PATCH statusExpiresAt 무효 날짜문자열 → Invalid Date 저장→500. isNaN 가드.
+- [ ] W1-S4 useMessages editMessage 롤백용 originalContent stale 캡처(빠른 편집 시 새내용으로 롤백). messagesRef로 동기 캡처. **재확인 필요**
+- [ ] W1-S5 tiptap-validation depthExceeded 후 형제 순회 계속(대형 문서 DoS 경미). early-exit. (저가치)
+RISKY(보류):
+- [ ] W1-R1 useMessages handleThreadReplied 송신자 replyCount 이중증가(local event+broadcast). **단 이전 P1-6은 '서버 socket.to()로 sender 제외=정상'으로 결론냈음 — 충돌, 재확인 필수**
+- [ ] W1-R2 ChatPanel markAsRead 타이머가 messages 배열 re-ref마다 리셋 → 활성 채널서 읽음표시 안됨. deps를 messages[0]?.id로.
+- [ ] W1-R3 channel-categories POST position write-race(동시요청 동일 position). $transaction.
+- [ ] W1-R4 recording DELETE: ABORTED 먼저 쓰고 LiveKit 호출 실패 시 500+DB 불일치. 응답 shape.
+- [ ] W1-R5 socket-emitter.ts Redis 재연결 시 dead emitter 캐시 race → broadcast 유실. (realtime infra)
+- [ ] W1-R6 (P0) camera/store isInRoom를 AppShell effect에서 async 설정 → 룸 입장 시 raw getUserMedia와 LiveKit 카메라 동시점유 윈도우. connect 성공 시 동기 설정.
+- [ ] W1-R7 ParticipantStatusOverlay 참가자 인스턴스 교체(재연결) 시 리스너 미갱신 → stale 상태.
+- [ ] W1-R8 VoiceControlBar deafen 핸들러 stale 클로저(재연결 엣지).
+- [ ] W1-R9 useCameraCapture 캡처 타임아웃 시 off-screen <video>+MediaStream 누수(finally 미정리).
+- [ ] W1-R10 FocusedAside Tile이 TrackMuted/Unmuted 미구독 → 카메라 mute 시 타일 stale.
+- [ ] W1-R11 VoiceControlBar 마이크/카메라/화면공유 토글 에러 무처리(무음 실패) → VideoControlBar처럼 try/catch+toast. (R4-1 동일 부류)
+- [ ] W1-R12 unread 라우트 DM `contains: userId` false-positive(부분일치). isDmParticipant 필터. (저빈도)
+- [~] W1-X1 ThreadPanel fetchingRef — 리뷰 에이전트 자체 철회(로직 정상). 무시.
+
+## 진행 로그
+- 22:32 루프 시작, 백로그 작성. 1차 웨이브(4영역) 디스패치 완료.
