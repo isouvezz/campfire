@@ -123,7 +123,7 @@ export function UserProfilePopup({
         userRole={userRole ?? ''}
         userAvatarUrl={userAvatarUrl}
         isOpen={true}
-        onClose={() => { setShowSettings(false); onClose(); }}
+        onClose={() => { setShowSettings(false); }}
         onUpdateProfile={() => {
           window.location.reload();
         }}

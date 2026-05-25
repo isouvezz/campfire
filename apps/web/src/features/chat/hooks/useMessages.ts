@@ -651,6 +651,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   }, []);
 
   // 소켓 재연결 시 실패한 메시지 자동 재전송 (오프라인 큐)
+  // socket을 dep에 포함해 소켓 인스턴스 교체 시 새 인스턴스에도 리스너 등록.
   useEffect(() => {
     const s = socketRef.current;
     if (!s) return;
@@ -667,7 +668,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     s.on('connect', handleReconnect);
     return () => { s.off('connect', handleReconnect); };
-  }, [sendMessage]);
+  }, [socket, sendMessage]);
 
   return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage };
 }

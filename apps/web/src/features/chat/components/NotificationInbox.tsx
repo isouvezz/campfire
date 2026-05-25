@@ -93,7 +93,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
     (a, b) => new Date(b.sortKey).getTime() - new Date(a.sortKey).getTime(),
   );
 
-  const hasUnread = threadNotifications.some((n) => !n.isRead);
+  const hasUnread = threadNotifications.some((n) => !n.isRead) || mentions.some((m) => m.isRead === false);
 
   return (
     <RightSidebarShell

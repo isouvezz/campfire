@@ -13,6 +13,8 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
   // 첫 fetch 완료 여부. false면 호출처가 badge 미렌더로 0→N flash 차단.
   const [loaded, setLoaded] = useState(false);
   const lastReadRef = useRef<Map<string, string>>(new Map());
+  // 클로저 stale 방지용 ref — teardown/재등록 간 메시지 수신 시 activeChannelId가 이전 값으로 고정되는 race 차단.
+  const activeChannelIdRef = useRef(activeChannelId);
 
   // 안읽은 수 조회 — 전역(클래스 무관). 글로벌 DM·클래스 전환에도 카운트 유지.
   const fetchUnread = useCallback(async () => {
@@ -26,6 +28,10 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
     setCounts(map);
     setLoaded(true);
   }, []);
+
+  useEffect(() => {
+    activeChannelIdRef.current = activeChannelId;
+  }, [activeChannelId]);
 
   useEffect(() => {
     fetchUnread();
@@ -51,11 +57,12 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
   }, [fetchUnread]);
 
   // 새 메시지 수신 시 안읽은 수 증가 (활성 채널 제외)
+  // ref로 activeChannelId를 읽어 teardown/재등록 간 stale closure race 방지.
   useEffect(() => {
     if (!socket) return;
 
     function handleNewMessage(payload: { channelId: string; id: string }) {
-      if (payload.channelId === activeChannelId) return;
+      if (payload.channelId === activeChannelIdRef.current) return;
       setCounts((prev) => {
         const next = new Map(prev);
         next.set(payload.channelId, (prev.get(payload.channelId) ?? 0) + 1);
@@ -65,7 +72,7 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
 
     socket.on('chat:message:received', handleNewMessage);
     return () => { socket.off('chat:message:received', handleNewMessage); };
-  }, [socket, activeChannelId]);
+  }, [socket]);
 
   // 활성 채널 변경 시 읽음 처리
   const markAsRead = useCallback(async (channelId: string, messageId: string) => {

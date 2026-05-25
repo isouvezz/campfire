@@ -70,13 +70,29 @@
 - [x] R2-5 (보안) reactions GET 채널 접근검사 누락 → 비공개/타DM 메시지 리액션·반응자 이름 열람 가능. POST와 동일 게이트 추가. `api/v1/messages/[messageId]/reactions/route.ts:79` (e92347f)
 ### P1
 - [x] R2-6 DM 딥링크가 목록에 없으면(숨김 DM) dmChannelInfo null → 입력 비활성·안내 없음. 채널 직접 fetch 폴백/빈상태. `AppShell.tsx:487` (2e05943)
-- [x] R2-7 AutoMessageEditor channelId dep 루프(선택 덮어쓰기) + 중첩모달 ESC가 부모 닫음. `tabs/AutoMessagesTab/AutoMessageEditor.tsx:56,93` (788beea)
+- [x] R2-7 AutoMessageEditor channelId dep 루프(선택 덮어쓰기) + 중첩모달 ESC가 부모 닫음. `components/ui/ClassSettingsModal/tabs/AutoMessagesTab/AutoMessageEditor.tsx:56,93` (788beea)
 - [x] R2-8 ColorTab 저장 실패 시 낙관적 색상 롤백 안 됨. `components/ui/ClassSettingsModal/tabs/ColorTab.tsx:22` (8731ceb)
 - [x] R2-9 LoungeTab 업로드 중 Save 미disable(업로드 전 URL로 저장). `components/ui/ClassSettingsModal/tabs/LoungeTab.tsx:182` (8377cf5)
 - [x] R2-10 MediaSettingsModal 카메라 프리뷰 스트림 cleanup 레이스(이전 스트림 미정지). per-effect 로컬 참조. `components/ui/MediaSettingsModal.tsx:142` (aff971a)
 - [x] R2-11 messages POST attachment fileSize 음수 허용. `Math.max(...,0)` 클램프. `channels/[channelId]/messages/route.ts:209` (e92347f)
 - [~] R2-D1 lounge-chat 라우트 withErrorHandler 미적용 — **deferred**(lounge 영역+핸들러 시그너처 변경, same-origin 스모크 필요).
 
+## 3차 라운드 (미감사: 음성채널·실시간/알림·파일/프로필)
+> 감사 3건 병렬. 각 항목 구현 전 실제 코드 재확인(감사 오독 多 — R3-1 P0가 오독이었음).
+- [~] R3-1 (P0주장) useVoiceChannel join 시 `res.json()` 이중호출 — **오독, 버그 아님**: 214(에러)와 226(성공)은 상호배타 경로라 각 1회만 호출.
+### P1
+- [x] R3-2 ScreenShareStage 자동선택 effect dep에 viewingSid 누락(stale) → 다른 공유 선택 시 엉뚱한 공유로 자동전환 가능. `features/voice/components/ScreenShareStage.tsx:95-101` (3d192e0)
+- [x] R3-3 ProfileSettingsModal 아바타 업로드 중 Save 미disable → 업로드 전 stale URL(null)로 PATCH; ESC가 부모 프로필 팝업까지 닫음. `components/ui/ProfileSettingsModal.tsx:83-119,44,302` (c03f55d)
+- [x] R3-4 DailyPopupTab 이미지 업로드 중 Save 인터록 없음 → 업로드 전 직렬화로 이미지 유실. `components/ui/ClassSettingsModal/tabs/DailyPopupTab.tsx:63-74` (c03f55d)
+- [x] R3-6 useThreadReplyNotifications fetchedRef 1회성 → 재연결/포커스 후 미갱신(stale 배지). connect 리스너로 resync. `hooks/useThreadReplyNotifications.ts:44` (8fa4d1a)
+- [x] R3-7 useUnreadCounts 핸들러 stale closure(채널전환 16ms 윈도우 +1 오집계). activeChannelIdRef로 동기참조. `hooks/useUnreadCounts.ts:57-68` (8fa4d1a)
+### P2
+- [x] R3-5 GeneralTab 브랜딩 업로드 중 Save 미disable → stale URL 덮어쓰기. `components/ui/ClassSettingsModal/tabs/GeneralTab.tsx:28-60,168` (c03f55d)
+- [x] R3-8 useMessages 재연결 자동재시도 리스너 effect dep에 socket 누락 → 소켓 교체 시 미등록(재시도 안됨). `hooks/useMessages.ts:654` (8fa4d1a)
+- [x] R3-9 NotificationInbox hasUnread가 mentions 미포함 → 멘션만 안읽음일 때 '모두 읽음' 버튼 숨김. `NotificationInbox.tsx:96` (8fa4d1a)
+
 ## 진행 로그(2차)
 - 11:16 2차 감사 → 백로그.
-- 11:30 2차 batch1: R2-1/2/3(livekit)·R2-4/6(DM)·R2-5(보안)/R2-11(api). 남음: R2-7~10(설정탭).
+- 11:30 2차 batch1: R2-1/2/3(livekit)·R2-4/6(DM)·R2-5(보안)/R2-11(api). #329 배포 health 통과.
+- 11:38 2차 batch2: R2-7~10(설정탭). #330 머지(R3와 묶어 배포 예정).
+- 11:45 3차 감사(음성·실시간·파일/프로필) → R3 백로그. R3-1 P0 오독 기각.

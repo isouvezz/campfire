@@ -98,7 +98,7 @@ export function ScreenShareStage({ viewingSid, onSelect, onClose, userClosedRef 
     if (userClosedRef.current) return;
     const next = pickFocusedScreenShare(sids, viewingSid);
     if (next) onSelect(next);
-  }, [sidKey, viewing]);
+  }, [sidKey, viewing, viewingSid, onSelect]);
 
   // 분할 on/off 신호 — 실제로 스테이지가 보일 때만 active.
   useEffect(() => {
