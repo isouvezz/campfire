@@ -313,7 +313,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     },
     onUpdate: ({ editor: e }) => {
       onTyping?.();
-      setCharCount(e.getText().length);
+      // 서버는 마크다운 직렬화 문자열 길이로 검증하므로 같은 기준으로 측정.
+      setCharCount(editorToMarkdown(e).length);
     },
     onBlur: () => {
       onTypingStopRef.current?.();
@@ -515,14 +516,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
     sendingRef.current = true;
     setIsSending(true);
-    // editor 비우고 + draft 제거 + filesRef도 즉시 비움 (다음 호출에서 stale 사용 방지).
-    clearDraft();
-    setFiles([]);
-    filesRef.current = [];
-    editor.commands.focus();
 
     try {
       await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
+      // 전송 성공 후에만 초기화 — 실패 시 사용자가 내용을 재확인·재전송할 수 있도록 보존.
+      clearDraft();
+      setFiles([]);
+      filesRef.current = [];
     } finally {
       sendingRef.current = false;
       setIsSending(false);
@@ -758,10 +758,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       </div>
 
       {/* 글자 수 경고만 표시 (단축키 힌트 제거 — 컴팩트화) */}
-      {charCount > 3500 && (
+      {/* 서버 하드캡: ABSOLUTE_MAX_MESSAGE_LENGTH = 2000 (lib/system-settings.ts) */}
+      {charCount > 1700 && (
         <div className="mt-1 px-1 text-right text-[10px]">
-          <span className={charCount > 4000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>
-            {charCount}/4000
+          <span className={charCount > 2000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>
+            {charCount}/2000
           </span>
         </div>
       )}

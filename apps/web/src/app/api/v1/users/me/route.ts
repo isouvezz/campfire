@@ -116,6 +116,9 @@ export const PATCH = withErrorHandler(async (req: Request) => {
   }
 
   if (body.statusEmoji !== undefined) {
+    if (body.statusEmoji !== null && body.statusEmoji.length > 10) {
+      return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Status emoji max 10 chars' } }, { status: 400 });
+    }
     updateData.statusEmoji = body.statusEmoji;
   }
 

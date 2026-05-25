@@ -127,3 +127,10 @@
 - [x] R6-4(P2) admin load-test 중지 버튼 in-flight disable 없음 → 폴링 전 더블클릭 시 중복 DELETE. stoppingId 추적+disable. `load-test/_components/RunningJobsTable.tsx:46-79` (726a940)
 
 - 12:05 6차 batch(R6-1~4): 소켓 재연결(클래스룸·presence)·admin(녹화프리뷰·부하테스트). R6-2는 서버 presence:initial 매connect 재전송 확인 후 맵교체 방식.
+## 7차 라운드 (미감사: 서버 write 정합/검증 + 에디터/날짜)
+> 감사 2건. HIGH·P1↑만. 구현 전 실제 코드 재확인. (8차 시도의 결과지만 백로그 키는 R7)
+- [x] R7-1(P1) users/me PATCH statusEmoji 길이검증 누락(DB VarChar(10)) → 10자 초과 시 500/멀티바이트 손상. statusMessage(>50 가드)처럼 >10 가드. `api/v1/users/me/route.ts:118-119` (9058cfa)
+- [x] R7-2(P1) 봇 유저 2단계 생성(user.create→classBot.create) 비-트랜잭션 → 중도 실패/동시요청 시 고아 BOT User. $transaction 래핑. `api/v1/classes/[classId]/auto-messages/route.ts:100-109`, `api/v1/classes/[classId]/bot/route.ts:66-79` (9058cfa)
+- [x] R7-3(P1) ChatInput가 await send 前 clearDraft → 서버 2000자 거부 시 작성내용 영구 손실. clearContent/clearDraft/setFiles를 send 성공 後로 이동. + UI 상한(4000)/경고(3500)를 서버 ABSOLUTE_MAX_MESSAGE_LENGTH(2000)에 정렬. `ChatInput.tsx:516-525`, `lib/system-settings.ts:5` (f81fd97)
+
+- 12:50 7차 batch(R7-1~3): statusEmoji 길이검증·봇유저 트랜잭션·전송실패 작성내용 손실방지+글자수 서버정렬. 실P1 3건.

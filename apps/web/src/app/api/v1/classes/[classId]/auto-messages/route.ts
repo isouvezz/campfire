@@ -97,16 +97,18 @@ export const POST = withErrorHandler(async (req: Request, { params }: Ctx) => {
   let bot = await prisma.classBot.findUnique({ where: { classId } });
   if (!bot) {
     const passwordHash = await hash(randomUUID(), 12);
-    const botUser = await prisma.user.create({
-      data: {
-        email: `class-bot-${classId}@campfire.internal`,
-        name: `${cls.name} 봇`,
-        passwordHash,
-        globalRole: 'BOT',
-        apiKey: randomUUID(),
-      },
+    bot = await prisma.$transaction(async (tx) => {
+      const botUser = await tx.user.create({
+        data: {
+          email: `class-bot-${classId}@campfire.internal`,
+          name: `${cls.name} 봇`,
+          passwordHash,
+          globalRole: 'BOT',
+          apiKey: randomUUID(),
+        },
+      });
+      return tx.classBot.create({ data: { classId, userId: botUser.id } });
     });
-    bot = await prisma.classBot.create({ data: { classId, userId: botUser.id } });
   }
 
   const created = await prisma.autoMessage.create({
