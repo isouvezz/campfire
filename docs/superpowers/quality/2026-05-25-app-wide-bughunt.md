@@ -134,3 +134,9 @@
 - [x] R7-3(P1) ChatInput가 await send 前 clearDraft → 서버 2000자 거부 시 작성내용 영구 손실. clearContent/clearDraft/setFiles를 send 성공 後로 이동. + UI 상한(4000)/경고(3500)를 서버 ABSOLUTE_MAX_MESSAGE_LENGTH(2000)에 정렬. `ChatInput.tsx:516-525`, `lib/system-settings.ts:5` (f81fd97)
 
 - 12:50 7차 batch(R7-1~3): statusEmoji 길이검증·봇유저 트랜잭션·전송실패 작성내용 손실방지+글자수 서버정렬. 실P1 3건.
+## 8차 라운드 (미감사: 업로드 서버검증 + 봇/공개 엔드포인트)
+> 감사 2건. HIGH·P1↑(보안)만. 백로그 키 R8.
+- [x] R8-1(P1,보안) 메시지/스레드 첨부 url이 신뢰 도메인 검증 없이 저장(`new URL()` 형식체크만) → 외부 URL 주입으로 전 클래스원 IP/지문 수집(img src)·피싱 다운로드카드. **env.oci 기반 정확한 prefix + 로컬 `/uploads/` 화이트리스트**(단순 endsWith .oraclecloud.com은 타 테넌트 스푸핑). `channels/[channelId]/messages/route.ts:206`, `messages/[messageId]/thread/route.ts:187` (69937d5)
+- [x] R8-2(P1,보안) bot/send가 ANNOUNCEMENT 채널 쓰기 역할제한 미적용 → STUDENT급 봇키로 공지 작성(사람 경로는 관리역할 강제). 사람 경로와 동일 역할게이트 미러(관리역할 봇은 허용). `bot/send/route.ts:43-62` (b88521a)
+
+- 13:10 8차 batch(R8-1/2): 첨부 url 신뢰도메인 화이트리스트·봇 공지채널 역할제한. 실 P1 보안 2건.

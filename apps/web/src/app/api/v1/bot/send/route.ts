@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { isManagementRole } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 
 // 봇 메시지 전송 (API 키 인증)
@@ -45,10 +46,14 @@ export const POST = withErrorHandler(async (req: Request) => {
   }
   const botEnrollment = await prisma.enrollment.findUnique({
     where: { userId_classId: { userId: bot.id, classId: channel.classId } },
-    select: { id: true },
+    select: { id: true, role: true },
   });
   if (!botEnrollment) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Bot is not enrolled in this class' } }, { status: 403 });
+  }
+  // 공지 채널: 관리 역할(강사·보조강사·매니저)·어드민만 게시 가능 (사람 경로와 동일)
+  if (channel.type === 'ANNOUNCEMENT' && !isManagementRole(botEnrollment.role)) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 강사·보조강사·매니저만 게시할 수 있습니다' } }, { status: 403 });
   }
   // private 채널이면 ChannelMember 등록도 필요
   if (channel.isPrivate) {

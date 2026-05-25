@@ -6,6 +6,7 @@ import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -203,7 +204,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   const maxFileSize = await getMaxUploadSizeBytes();
   // 첨부파일 검증 — URL 형식, 파일명 길이, 파일 크기 제한
   const attachmentData = rawAttachments?.map((a) => {
-    try { new URL(a.url); } catch { return null; }
+    if (!isAllowedAttachmentUrl(a.url)) return null;
     return {
       fileName: String(a.fileName ?? '').slice(0, 255),
       fileSize: Math.min(Math.max(Number(a.fileSize) || 0, 0), maxFileSize),

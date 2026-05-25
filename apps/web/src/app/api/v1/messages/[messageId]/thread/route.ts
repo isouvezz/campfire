@@ -8,6 +8,7 @@ import { isManagementRole } from '@campfire/shared';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
+import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 
 // 스레드 메시지 목록 조회
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ messageId: string }> }) => {
@@ -184,7 +185,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   // 실제 파일은 /api/v1/upload에서 cap됨 — 이건 client가 보낸 metadata 보호 cap (메인 메시지와 동일)
   const maxFileSize = await getMaxUploadSizeBytes();
   const attachmentData = rawAttachments?.map((a) => {
-    try { new URL(a.url); } catch { return null; }
+    if (!isAllowedAttachmentUrl(a.url)) return null;
     return {
       fileName: String(a.fileName ?? '').slice(0, 255),
       fileSize: Math.min(Math.max(Number(a.fileSize) || 0, 0), maxFileSize),
