@@ -83,6 +83,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const groupMentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
   const mentionPopupRef = useRef<MentionPopupHandle | null>(null);
   const groupMentionPopupRef = useRef<GroupMentionPopupHandle | null>(null);
+  // 자기 폼 참조 — Enter 전송 시 정적 id(getElementById)는 스레드/메인 컴포저가 동시에 있을 때
+  // 첫 번째(메인) 폼을 submit하는 버그가 있어, 이 인스턴스의 폼을 직접 submit한다.
+  const formRef = useRef<HTMLFormElement>(null);
 
   const editor = useEditor({
     extensions: [
@@ -295,8 +298,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         // Enter → 전송 (Shift+Enter는 커스텀 Extension에서 처리)
         if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
-          const form = document.getElementById('chat-input-form');
-          if (form) (form as HTMLFormElement).requestSubmit();
+          formRef.current?.requestSubmit();
           return true;
         }
 
@@ -535,6 +537,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
   return (
     <form
+      ref={formRef}
       id="chat-input-form"
       onSubmit={handleSubmit}
       onDragOver={handleDragOver}
