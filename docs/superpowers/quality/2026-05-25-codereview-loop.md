@@ -64,9 +64,24 @@ RISKY(보류·확인):
 - [~] W2-R4 lounge-chat delete — lounge 제외 skip.
 - [~] W2-X1 useAutoIdle / W2-X2 breakout disconnect — 에이전트 철회/소켓핸들러.
 
+### 3차 웨이브 (API 데이터정합 / React 훅·effect 횡단)
+SAFE:
+- [x] W3-S1 mentions GET: message include에 deletedAt:null 없음 → soft-delete된 멘션 메시지 내용 노출. 필터 추가. `mentions/route.ts:46-64`
+- [x] W3-S3 MessageList targetMessageId 스크롤 effect가 sorted 변경(새 메시지)마다 재실행 → scrollIntoView 반복+setTimeout 누수. scrolledRef 가드+cleanup. `MessageList.tsx:552`
+- [~] W3-S2 MessageList editContent dep — 실사용상 항상 정상(동기 set). 저가치, skip.
+- [~] W3-S4 unread take:100 채널 cap — 클래스당 100+ 채널 드묾. 저가치 보류.
+RISKY(보류·확인):
+- [ ] W3-R2 favorite/channel POST position write-race(동시요청 동일 position). $transaction. (channel-categories R3와 동일부류)
+- [ ] W3-R3 useCameraCapture 소켓 정적 토큰(auth 콜백 아님) → JWT TTL 후 재연결 거부, 장시간 강의서 카메라 캡쳐 무음 중단. useSocket처럼 콜백형. (소켓/auth)
+- [ ] W3-R4 recording DELETE classId 미스코프(admin전역이라 저영향), DM classId 임의 enrollment(저영향), channels/unread N+1(perf). 저우선.
+- [~] W3-R1 (P0주장) channels GET이 학생 필터 → **기각, 오독**: canManageChannelMeta는 공개채널 전원 true(channel-access.ts:46). 학생 정상 수신(테스트·관측 일치).
+
 ## 진행 로그
 - 22:32 루프 시작, 백로그 작성. 1차 웨이브(4영역).
 - 22:48 SAFE 1차(W1-S1/2/3) 머지 #341.
 - 23:15 2차 웨이브(admin/apps-api/설정) findings.
 - 23:35 SAFE 2차(W2-S1~S8) admin 6fe0c31 + web 9b4692e. 배포 consolidation 대기.
 - RISKY 누적(W1-R*, W2-R1/R2/R3, apps/api 소켓핸들러 크래시건) → 08:00~09:00 확인.
+
+- 23:10 3차 웨이브(API정합/React횡단). W3-R1 P0 오독 기각. SAFE-3(W3-S1/S3) c9ee6d9.
+- RISKY 누적: W1-R*, W2-R1(소켓 크래시)/R2/R3, W3-R2(position race)/R3(카메라 소켓토큰)/R4. → 08:00~09:00 확인.

@@ -509,6 +509,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
 
   // 새 메시지 추가 시 하단에 있으면 자동 스크롤, 아니면 카운터 증가 + NEW 라인
   const prevMsgCountRef = useRef(sorted.length);
+  const scrolledForTargetRef = useRef<string | null>(null);
   useEffect(() => {
     const added = sorted.length - prevMsgCountRef.current;
     if (added > 0) {
@@ -538,6 +539,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
   // targetMessageId로 스크롤 이동 + 하이라이트
   useEffect(() => {
     if (!targetMessageId || isLoading) return;
+    // 이미 이 targetMessageId로 스크롤했으면 재실행 방지 (sorted 변경 시 반복 방지)
+    if (scrolledForTargetRef.current === targetMessageId) return;
     const exists = sorted.some((m) => m.id === targetMessageId);
     if (!exists) {
       // 로드 완료 후에도 대상 메시지가 없으면 — loadContext가 이미 시도했음. 사용자에게 알림.
@@ -545,14 +548,19 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
       return;
     }
 
+    scrolledForTargetRef.current = targetMessageId;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
     requestAnimationFrame(() => {
       const el = document.getElementById(`msg-${targetMessageId}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightId(targetMessageId);
-        setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
+        timerId = setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
       }
     });
+    return () => {
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, [targetMessageId, isLoading, sorted, toast]);
 
   // 링크 프리뷰 / 첨부 이미지 로드 완료 시 — 하단 근처면 스크롤 재맞춤.
