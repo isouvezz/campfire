@@ -19,10 +19,11 @@ import { LoungeTab } from './ClassSettingsModal/tabs/LoungeTab';
 interface ClassSettingsModalProps {
   classId: string;
   initialTab?: TabId;
+  viewerRole?: string;
   onClose: () => void;
 }
 
-export function ClassSettingsModal({ classId, initialTab = 'general', onClose }: ClassSettingsModalProps) {
+export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole, onClose }: ClassSettingsModalProps) {
   const [tab, setTab] = useState<TabId>(initialTab);
 
   useEscClose(onClose);
@@ -71,7 +72,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', onClose }:
 
           <main className="flex-1 overflow-y-auto px-5 py-4">
             {tab === 'general' && <GeneralTab classId={classId} />}
-            {tab === 'members' && <MembersTab classId={classId} />}
+            {tab === 'members' && <MembersTab classId={classId} viewerRole={viewerRole} />}
             {tab === 'groups' && <GroupsTab classId={classId} />}
             {tab === 'announcements' && <AnnouncementChannelsTab classId={classId} />}
             {tab === 'daily-popup' && <DailyPopupTab classId={classId} />}

@@ -19,6 +19,14 @@ interface CronJobRun {
   triggeredBy: string;
 }
 
+function formatDuration(ms: number): string {
+  if (ms < 1000) return `${ms} ms`;
+  if (ms < 60000) return `${(ms / 1000).toFixed(1)} s`;
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  return s > 0 ? `${m}m ${s}s` : `${m}m`;
+}
+
 const STATUS_BADGE: Record<CronJobRun['status'], { text: string; cls: string }> = {
   RUNNING: { text: '실행 중', cls: 'bg-blue-900/40 text-blue-300' },
   SUCCESS: { text: '성공', cls: 'bg-green-900/40 text-green-300' },
@@ -93,7 +101,14 @@ export default function CronJobDetailPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800">
-              {runs.length === 0 && !isLoading && (
+              {isLoading && runs.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-zinc-500">
+                    <span className="inline-block h-4 w-48 animate-pulse rounded bg-zinc-800" />
+                  </td>
+                </tr>
+              )}
+              {!isLoading && runs.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-sm text-zinc-500">
                     실행 history가 없습니다
@@ -111,7 +126,7 @@ export default function CronJobDetailPage() {
                       <span className={`rounded px-2 py-0.5 text-[11px] ${badge.cls}`}>{badge.text}</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-zinc-400">{r.triggeredBy}</td>
-                    <td className="px-4 py-3 text-xs text-zinc-400">{r.durationMs != null ? `${r.durationMs} ms` : '—'}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{r.durationMs != null ? formatDuration(r.durationMs) : '—'}</td>
                     <td className="px-4 py-3 text-xs">
                       {r.errorMessage && <div className="text-red-400 break-all">{r.errorMessage}</div>}
                       {r.resultJson && <div className="font-mono text-zinc-500 break-all">{r.resultJson}</div>}

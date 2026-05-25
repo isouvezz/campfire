@@ -872,6 +872,7 @@ export function AppShell() {
         <ClassSettingsModal
           classId={selectedClassId}
           initialTab={classSettingsInitialTab}
+          viewerRole={currentClassRole}
           onClose={() => { setIsClassSettingsOpen(false); setClassSettingsInitialTab(undefined); }}
         />
       )}

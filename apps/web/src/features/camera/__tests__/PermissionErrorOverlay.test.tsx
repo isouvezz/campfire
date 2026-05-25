@@ -38,4 +38,21 @@ describe('PermissionErrorOverlay', () => {
     expect(root.className).toContain('absolute');
     expect(root.className).not.toContain('fixed');
   });
+
+  it('role="dialog" aria-modal="true" + aria-label 포함', () => {
+    const { container } = render(
+      <PermissionErrorOverlay error="x" onClose={() => {}} />,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.getAttribute('role')).toBe('dialog');
+    expect(root.getAttribute('aria-modal')).toBe('true');
+    expect(root.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('Escape 키 → onClose 호출', () => {
+    const onClose = vi.fn();
+    render(<PermissionErrorOverlay error="x" onClose={onClose} />);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });

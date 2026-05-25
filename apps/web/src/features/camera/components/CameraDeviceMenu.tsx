@@ -48,10 +48,34 @@ export function CameraDeviceMenu() {
     const cur = getMediaSettings();
     saveMediaSettings({ ...cur, videoInputId: deviceId });
     setOpen(false);
-    // hook restart 트릭 — userEnabled false → true 토글로 useCamera가 새 deviceId 읽기
-    const { setUserEnabled } = useCameraStore.getState();
+    // hook restart 트릭 — userEnabled false → true 토글로 useCamera가 새 deviceId 읽기.
+    // 기존 트랙이 'ended' 상태가 된 뒤 re-enable해야 OS 카메라 잠금 해제 후 새 getUserMedia 실행됨.
+    // 최대 300ms timeout 보장 (OS가 느린 경우에도 안전).
+    const { setUserEnabled, localStream } = useCameraStore.getState();
+    const tracks = localStream?.getTracks() ?? [];
     setUserEnabled(false);
-    setTimeout(() => setUserEnabled(true), 50);
+    if (tracks.length === 0) {
+      // 스트림이 없으면 즉시 재활성화
+      setUserEnabled(true);
+      return;
+    }
+    let settled = false;
+    function reenable() {
+      if (settled) return;
+      settled = true;
+      setUserEnabled(true);
+    }
+    const timer = setTimeout(reenable, 300);
+    let endedCount = 0;
+    for (const track of tracks) {
+      track.addEventListener('ended', () => {
+        endedCount++;
+        if (endedCount === tracks.length) {
+          clearTimeout(timer);
+          reenable();
+        }
+      }, { once: true });
+    }
   }
 
   return (

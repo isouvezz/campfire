@@ -28,6 +28,10 @@ export function ClassEmptyPlaceholder({ classId, className, classDescription, ch
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (channelCount > 0) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     fetch(`/api/v1/classes/${classId}/daily-popup`)

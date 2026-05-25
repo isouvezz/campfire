@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Camera, CameraOff, Maximize2, Minimize2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useCameraStore } from '../store';
@@ -86,7 +86,8 @@ export function CameraPiP() {
     }
   }, [localStream, minimized]);
 
-  useEffect(() => {
+  // useLayoutEffect: layout이 확정된 뒤 offsetWidth/Height를 읽어야 0이 아닌 실측값 사용 가능.
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const w = el.offsetWidth;

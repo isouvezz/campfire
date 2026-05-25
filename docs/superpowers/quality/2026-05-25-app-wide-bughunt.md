@@ -9,11 +9,11 @@
 - [x] A2(P0) useDeleteChannelCategory `.catch(()=>{})` 무음 + 확인UI를 async 전에 닫음 → 실패해도 모름. `useDeleteChannelCategory.ts:21`, `ChannelCategoryHeader.tsx:79` (facb3a0)
 - [x] A3(P0) useUpdateChannelCategory 동일 무음 실패(중복 이름 등). `useUpdateChannelCategory.ts:31` (facb3a0)
 - [x] A4(P0) DailyPopupTab load 실패 무음 → enabled=true 기본이라 빈 팝업 저장으로 기존 내용 삭제 위험. `tabs/DailyPopupTab.tsx:38` (facb3a0)
-- [ ] A5(P1) ChannelSettingsModal Enter가 공백이름이면 저장 안 하고 조용히 닫힘. `ChannelSettingsModal.tsx:103`
-- [ ] A6(P1) MembersTab `canManageMember`에 'INSTRUCTOR' 하드코딩 → 실제 역할 미반영(매니저가 막힘). `tabs/MembersTab.tsx:109`
-- [ ] A7(P1) GroupsTab 중첩 모달 Escape/focus trap 없음 → Escape가 부모 모달 닫음. `tabs/GroupsTab.tsx:262`
-- [ ] A8(P1) ClassEmptyPlaceholder channelCount>0인데도 daily-popup fetch. `ClassEmptyPlaceholder.tsx:33`
-- [ ] A9(P2) DailyPopupViewer 확인 버튼 in-flight disable 없음. `DailyPopupViewer.tsx:35`
+- [x] A5(P1) ChannelSettingsModal Enter가 공백이름이면 저장 안 하고 조용히 닫힘. `ChannelSettingsModal.tsx:103` (8ffec21)
+- [x] A6(P1) MembersTab `canManageMember`에 'INSTRUCTOR' 하드코딩 → 실제 역할 미반영(매니저가 막힘). `tabs/MembersTab.tsx:109` (8ffec21)
+- [x] A7(P1) GroupsTab 중첩 모달 Escape/focus trap 없음 → Escape가 부모 모달 닫음. `tabs/GroupsTab.tsx:262` (8ffec21)
+- [x] A8(P1) ClassEmptyPlaceholder channelCount>0인데도 daily-popup fetch. `ClassEmptyPlaceholder.tsx:33` (8ffec21)
+- [x] A9(P2) DailyPopupViewer 확인 버튼 in-flight disable 없음. `DailyPopupViewer.tsx:35` (8ffec21)
 - [x] A10(P2) LoungeTab onClearCustomMap 실패해도 성공 토스트(서버 미반영). `tabs/LoungeTab.tsx:95` (lounge 관련이나 모달 탭이라 안전하면 처리, 아니면 skip) (facb3a0)
 
 ## B. 인증/라우팅/레이아웃 (web)
@@ -24,7 +24,7 @@
 - [x] B5(P2) login isLoading 성공 시 미reset(뒤로가기 시 버튼 영구 disable). `login/page.tsx:50` (14e0d6f)
 - [x] B6(P2) login aria-invalid 두 입력 공유(한쪽만 틀려도 둘 다 invalid). `login/page.tsx:94,111` (14e0d6f)
 - [x] B7(P2) 미등록 사용자 home에서 `/login` redirect → 인증돼 있으면 무한 리다이렉트 위험. `app/page.tsx:17` (재확인 필수) (14e0d6f)
-- [ ] B8(P2) dead route `channels/channels/[classId]/[channelId]/page.tsx` 정리. 
+- [x] B8(P2) dead route `channels/channels/[classId]/[channelId]/page.tsx` 정리.  (e1f3ace)
 
 ## C. 관리자 앱 (apps/admin)
 - [x] C1(P0) cron-jobs fetch 경로가 `/api/v1/admin/cron-jobs`(basePath /admin 누락) → 운영 404. `/admin/api/...`로. `cron-jobs/page.tsx:66`, `cron-jobs/[name]/page.tsx:39` (c6f2940)
@@ -46,9 +46,9 @@
 - [x] D2(P0) useCamera getUserMedia에 deviceId+facingMode 동시 → 모바일 OverconstrainedError/엉뚱 카메라. facingMode 제거. `useCamera.ts:26` (camera)
 - [x] D3(P1) Toast `slideIn` 애니메이션 미정의(무애니). 기존 animate-fade-in 사용 or keyframe 정의. `Toast.tsx:59` (d593a86)
 - [x] D4(P1) UserProfilePopup 동적 gradient 클래스 purge됨(배너 투명). 정적 맵/safelist. `UserProfilePopup.tsx:42` (d593a86)
-- [ ] D5(P1) 카메라 기기전환 50ms 타이머 vs stream stop 레이스. stop 완료 후 재시작. `CameraDeviceMenu.tsx:52`
+- [x] D5(P1) 카메라 기기전환 50ms 타이머 vs stream stop 레이스. stop 완료 후 재시작. `CameraDeviceMenu.tsx:52` (e1f3ace)
 - [~] D6 useCamera 에러 분류 — **deferred**: CameraPermissionState 타입+UI+테스트 cascade(스코프 초과).
-- [ ] D7(P1) media-settings/pip-position 직접 localStorage(래퍼 미사용, CONVENTIONS 7.3). safeLocalStorage. `media-settings.ts:62,79`, `pip-position.ts:15`
+- [x] D7(P1) media-settings/pip-position 직접 localStorage(래퍼 미사용, CONVENTIONS 7.3). safeLocalStorage. `media-settings.ts:62,79`, `pip-position.ts:15` (e1f3ace)
 - [x] D8(P1) Lightbox role=dialog/aria-modal/focus trap 없음. `Lightbox.tsx:49` (d593a86)
 - [x] D9(P2) Toast 동일 ms id 충돌(둘 다 제거됨). uuid/counter. `Toast.tsx:28` (d593a86)
 - [x] D10(P2) FileAttachment 이미지 onError 폴백 없음(깨진 아이콘). `FileAttachment.tsx:47` (camera)
@@ -58,4 +58,5 @@
 ## 진행 로그
 - 10:05 4영역 감사 → 백로그.
 - 10:30 batch1: A1~A4·C1~C3·D1/D2. D6 deferred.
-- 11:00 batch2: B1~B7·C4~C9·D3/D4/D8/D9/D10. 남음: A5~A10,B8,C10~C13,D5/D7/D11/D12.
+- 11:00 batch2: B1~B7·C4~C9·D3/D4/D8/D9/D10.
+- 11:30 batch3: A5~A9·C10~C13·D5/D7/D11/D12·B8. **A10(lounge) skip, D6 deferred 외 백로그 전부 소진.**

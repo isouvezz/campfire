@@ -24,7 +24,7 @@ const ROLE_BADGE_CLASS: Record<string, string> = {
   STUDENT: 'bg-zinc-700/60 text-zinc-300',
 };
 
-export function MembersTab({ classId }: { classId: string }) {
+export function MembersTab({ classId, viewerRole }: { classId: string; viewerRole?: string }) {
   const { data: session } = useSession();
   const { toast } = useToast();
   const isAdmin = session?.user?.role === 'ADMIN';
@@ -106,7 +106,7 @@ export function MembersTab({ classId }: { classId: string }) {
 
         {members.map((m) => {
           const isSelf = m.userId === session?.user?.id;
-          const canManage = !isSelf && canManageMember('INSTRUCTOR', m.role, isAdmin);
+          const canManage = !isSelf && canManageMember(viewerRole, m.role, isAdmin);
           const pending = actionPendingUserId === m.userId;
           const roleBadge = ROLE_BADGE_CLASS[m.role] ?? 'bg-zinc-700/60 text-zinc-300';
           return (

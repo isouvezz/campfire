@@ -45,6 +45,32 @@ export function GroupsTab({ classId }: { classId: string }) {
   const [memberSearch, setMemberSearch] = useState('');
   const [savingMembers, setSavingMembers] = useState(false);
 
+  // Esc closes only the innermost nested overlay, not the parent ClassSettingsModal
+  useEffect(() => {
+    if (!showCreate && !editTarget) return;
+    function handler(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setShowCreate(false);
+        setEditTarget(null);
+      }
+    }
+    document.addEventListener('keydown', handler, true);
+    return () => document.removeEventListener('keydown', handler, true);
+  }, [showCreate, editTarget]);
+
+  useEffect(() => {
+    if (!memberTarget) return;
+    function handler(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setMemberTarget(null);
+      }
+    }
+    document.addEventListener('keydown', handler, true);
+    return () => document.removeEventListener('keydown', handler, true);
+  }, [memberTarget]);
+
   const loadClassMembers = useCallback(async () => {
     try {
       const res = await fetch(`/api/v1/classes/${classId}/members`);
@@ -262,7 +288,7 @@ export function GroupsTab({ classId }: { classId: string }) {
       {(showCreate || editTarget) && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => { setShowCreate(false); setEditTarget(null); }} />
-          <div className="relative w-full max-w-md rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
+          <div role="dialog" aria-modal="true" aria-label={editTarget ? '그룹 편집' : '새 그룹 생성'} className="relative w-full max-w-md rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
             <button onClick={() => { setShowCreate(false); setEditTarget(null); }} className="absolute right-4 top-4 text-zinc-500 hover:text-zinc-300">
               <X size={18} />
             </button>
@@ -299,7 +325,7 @@ export function GroupsTab({ classId }: { classId: string }) {
       {memberTarget && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMemberTarget(null)} />
-          <div className="relative w-full max-w-2xl rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
+          <div role="dialog" aria-modal="true" aria-label={`${memberTarget.name} 멤버 관리`} className="relative w-full max-w-2xl rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
             <button onClick={() => setMemberTarget(null)} className="absolute right-4 top-4 text-zinc-500 hover:text-zinc-300">
               <X size={18} />
             </button>

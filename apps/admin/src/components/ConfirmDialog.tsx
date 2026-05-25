@@ -10,6 +10,7 @@ interface ConfirmDialogProps {
   title: string;
   message: string;
   confirmText?: string;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   danger?: boolean;
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmText = '확인',
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   danger = false,
@@ -37,7 +39,7 @@ export function ConfirmDialog({
 
   if (!isOpen) return null;
 
-  const canConfirm = requireInput ? inputValue === requireInput : true;
+  const canConfirm = (requireInput ? inputValue === requireInput : true) && !confirmDisabled;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">

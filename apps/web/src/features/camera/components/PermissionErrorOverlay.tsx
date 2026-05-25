@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { MicOff } from 'lucide-react';
 
 interface Props {
@@ -15,8 +16,21 @@ interface Props {
  * 단 룸 내부 컨텍스트라 `absolute` positioned (CameraOsBlockedModal은 `fixed`).
  */
 export function PermissionErrorOverlay({ error, onClose }: Props) {
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="카메라·마이크 권한 오류"
+      className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm"
+    >
       <div className="max-w-md rounded-lg bg-zinc-900 p-6 text-zinc-100 shadow-xl">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/20">
           <MicOff size={24} className="text-red-400" />
