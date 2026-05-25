@@ -52,6 +52,7 @@ export default function GroupsPage() {
   const [groupMembers, setGroupMembers] = useState<GroupMemberItem[]>([]);
   const [memberSearch, setMemberSearch] = useState('');
   const [savingMembers, setSavingMembers] = useState(false);
+  const [removingUserId, setRemovingUserId] = useState<string | null>(null);
 
   const loadClass = useCallback(async () => {
     try {
@@ -182,6 +183,7 @@ export default function GroupsPage() {
 
   const handleRemoveMember = async (userId: string) => {
     if (!memberTarget) return;
+    setRemovingUserId(userId);
     try {
       const res = await fetch(`/admin/api/v1/admin/classes/${classId}/groups/${memberTarget.id}/members/${userId}`, { method: 'DELETE' });
       if (res.ok) {
@@ -190,6 +192,7 @@ export default function GroupsPage() {
         await loadGroups();
       } else toast('제거 실패', 'error');
     } catch { toast('제거 실패', 'error'); }
+    setRemovingUserId(null);
   };
 
   const memberIds = new Set(groupMembers.map((m) => m.userId));
@@ -342,7 +345,7 @@ export default function GroupsPage() {
                             <div className="truncate text-sm text-white">{m.name}</div>
                             <div className="truncate text-[10px] text-zinc-500">{m.email}</div>
                           </div>
-                          <button onClick={() => handleRemoveMember(m.userId)} className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400" title="제거">
+                          <button onClick={() => handleRemoveMember(m.userId)} disabled={removingUserId === m.userId} className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-40" title="제거">
                             <UserMinus size={13} />
                           </button>
                         </div>

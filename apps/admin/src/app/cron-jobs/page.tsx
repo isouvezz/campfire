@@ -58,6 +58,7 @@ export default function CronJobsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [toggleTarget, setToggleTarget] = useState<{ job: CronJob; nextEnabled: boolean } | null>(null);
   const [triggerTarget, setTriggerTarget] = useState<CronJob | null>(null);
+  const [submittingName, setSubmittingName] = useState<string | null>(null);
   const { toast } = useToast();
 
   const load = useCallback(async () => {
@@ -77,6 +78,7 @@ export default function CronJobsPage() {
   useEffect(() => { void load(); }, [load]);
 
   async function applyToggle(job: CronJob, nextEnabled: boolean): Promise<void> {
+    setSubmittingName(job.name);
     try {
       const res = await fetch(`/api/v1/admin/cron-jobs/${encodeURIComponent(job.name)}`, {
         method: 'PATCH',
@@ -88,10 +90,13 @@ export default function CronJobsPage() {
       await load();
     } catch {
       toast('변경 실패', 'error');
+    } finally {
+      setSubmittingName(null);
     }
   }
 
   async function applyTrigger(job: CronJob): Promise<void> {
+    setSubmittingName(job.name);
     try {
       const res = await fetch(`/api/v1/admin/cron-jobs/${encodeURIComponent(job.name)}/trigger`, { method: 'POST' });
       if (!res.ok) throw new Error('trigger failed');
@@ -100,6 +105,8 @@ export default function CronJobsPage() {
       setTimeout(() => { void load(); }, 1500);
     } catch {
       toast('실행 실패', 'error');
+    } finally {
+      setSubmittingName(null);
     }
   }
 
@@ -176,7 +183,8 @@ export default function CronJobsPage() {
                       <button
                         type="button"
                         onClick={() => setToggleTarget({ job: j, nextEnabled: !j.enabled })}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-0 p-0 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500/40 ${j.enabled ? 'bg-green-600' : 'bg-zinc-600'}`}
+                        disabled={submittingName === j.name}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-0 p-0 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500/40 disabled:cursor-not-allowed disabled:opacity-40 ${j.enabled ? 'bg-green-600' : 'bg-zinc-600'}`}
                         aria-label={j.enabled ? '비활성화' : '활성화'}
                         aria-pressed={j.enabled}
                       >
@@ -189,7 +197,8 @@ export default function CronJobsPage() {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => setTriggerTarget(j)}
-                          className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400"
+                          disabled={submittingName === j.name}
+                          className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
                           title="수동 실행"
                         >
                           <PlayCircle size={14} />

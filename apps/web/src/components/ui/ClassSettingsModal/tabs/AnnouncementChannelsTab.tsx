@@ -14,14 +14,21 @@ export function AnnouncementChannelsTab({ classId }: { classId: string }) {
   const { toast } = useToast();
   const [channels, setChannels] = useState<ChannelRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
-    const res = await fetch(`/api/v1/classes/${classId}/channels`);
-    const json = await res.json();
-    setChannels((json.data ?? []).filter((c: ChannelRow) => c.type === 'TEXT' || c.type === 'ANNOUNCEMENT'));
-    setLoading(false);
+    setLoadError(false);
+    try {
+      const res = await fetch(`/api/v1/classes/${classId}/channels`);
+      const json = await res.json();
+      setChannels((json.data ?? []).filter((c: ChannelRow) => c.type === 'TEXT' || c.type === 'ANNOUNCEMENT'));
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, [classId]);
 
   useEffect(() => {
@@ -64,7 +71,11 @@ export function AnnouncementChannelsTab({ classId }: { classId: string }) {
 
       {loading && <div className="py-6 text-center text-sm text-zinc-500">로딩…</div>}
 
-      {!loading && (
+      {!loading && loadError && (
+        <div className="py-6 text-center text-sm text-red-400">채널 목록을 불러오지 못했습니다.</div>
+      )}
+
+      {!loading && !loadError && (
         <ul className="divide-y divide-[#202225] overflow-hidden rounded-lg bg-[#2c2e35]">
           {channels.length === 0 && (
             <li className="px-4 py-8 text-center text-sm text-zinc-500">전환 가능한 채널 없음</li>

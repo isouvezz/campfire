@@ -194,6 +194,7 @@ export function GroupsTab({ classId }: { classId: string }) {
 
   const handleRemoveMember = async (userId: string) => {
     if (!memberTarget) return;
+    setSavingMembers(true);
     try {
       const res = await fetch(`/api/v1/classes/${classId}/groups/${memberTarget.id}/members/${userId}`, { method: 'DELETE' });
       if (res.ok) {
@@ -202,6 +203,7 @@ export function GroupsTab({ classId }: { classId: string }) {
         await loadGroups();
       } else toast('제거 실패', 'error');
     } catch { toast('제거 실패', 'error'); }
+    setSavingMembers(false);
   };
 
   if (accessDenied) {
@@ -345,7 +347,7 @@ export function GroupsTab({ classId }: { classId: string }) {
                           <div className="truncate text-sm text-white">{m.name}</div>
                           <div className="truncate text-[10px] text-zinc-500">{m.email}</div>
                         </div>
-                        <button onClick={() => handleRemoveMember(m.userId)} className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400" title="제거">
+                        <button onClick={() => handleRemoveMember(m.userId)} disabled={savingMembers} className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400 disabled:opacity-40" title="제거">
                           <UserMinus size={13} />
                         </button>
                       </div>

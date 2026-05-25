@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { generateHTML } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -9,6 +9,24 @@ import { useDailyPopup } from '@/hooks/useDailyPopup';
 export function DailyPopupViewer({ classId }: { classId: string | null }) {
   const { data, markSeen } = useDailyPopup(classId);
   const [marking, setMarking] = useState(false);
+
+  const dismiss = useCallback(async () => {
+    setMarking(true);
+    await markSeen();
+    setMarking(false);
+  }, [markSeen]);
+
+  useEffect(() => {
+    if (!data?.shouldShow) return;
+    function handler(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        void dismiss();
+      }
+    }
+    document.addEventListener('keydown', handler, true);
+    return () => document.removeEventListener('keydown', handler, true);
+  }, [data?.shouldShow, dismiss]);
 
   const html = useMemo(() => {
     if (!data?.popup?.contentJson) return '';
@@ -33,7 +51,7 @@ export function DailyPopupViewer({ classId }: { classId: string | null }) {
         />
         <footer className="flex justify-end gap-2 border-t border-[#202225] px-5 py-3">
           <button
-            onClick={async () => { setMarking(true); await markSeen(); setMarking(false); }}
+            onClick={() => void dismiss()}
             disabled={marking}
             className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >

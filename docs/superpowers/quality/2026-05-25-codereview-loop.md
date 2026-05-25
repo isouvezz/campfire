@@ -24,10 +24,10 @@
 
 ### 1차 웨이브 (chat / web-api / shared-lib / video-voice)
 SAFE 후보:
-- [ ] W1-S1 notification-settings.ts:26 toggleMuteChannel 등 bare localStorage → safeLocalStorage 래퍼. (chat/lib)
-- [ ] W1-S2 kst-date.ts:24 parseKstDateToUtc 잘못된 달력일(2024-02-30) rollover 허용 → 검증 추가.
-- [ ] W1-S3 users/me PATCH statusExpiresAt 무효 날짜문자열 → Invalid Date 저장→500. isNaN 가드.
-- [ ] W1-S4 useMessages editMessage 롤백용 originalContent stale 캡처(빠른 편집 시 새내용으로 롤백). messagesRef로 동기 캡처. **재확인 필요**
+- [x] W1-S1 notification-settings bare localStorage → safeLocalStorage 래퍼. (d7bac78 #341)
+- [x] W1-S2 kst-date parseKstDateToUtc 잘못된 달력일 rollover → 검증. (d7bac78 #341)
+- [x] W1-S3 users/me PATCH statusExpiresAt 무효 날짜 → isNaN 가드. (d7bac78 #341)
+- [~] W1-S4 useMessages editMessage originalContent — **재확인 결과 버그 아님**(setMessages 업데이터가 동기 설정, ack는 네트워크 후라 항상 올바른 롤백). skip.
 - [ ] W1-S5 tiptap-validation depthExceeded 후 형제 순회 계속(대형 문서 DoS 경미). early-exit. (저가치)
 RISKY(보류):
 - [ ] W1-R1 useMessages handleThreadReplied 송신자 replyCount 이중증가(local event+broadcast). **단 이전 P1-6은 '서버 socket.to()로 sender 제외=정상'으로 결론냈음 — 충돌, 재확인 필수**
@@ -44,5 +44,29 @@ RISKY(보류):
 - [ ] W1-R12 unread 라우트 DM `contains: userId` false-positive(부분일치). isDmParticipant 필터. (저빈도)
 - [~] W1-X1 ThreadPanel fetchingRef — 리뷰 에이전트 자체 철회(로직 정상). 무시.
 
+### 2차 웨이브 (admin / apps-api / settings·layout·camera·ui)
+SAFE:
+- [x] W2-S1 admin private-channels load 에러배너 + forceDelete in-flight. (6fe0c31)
+- [x] W2-S2 admin classes delete res.ok 확인. (6fe0c31)
+- [x] W2-S3 admin users loadActivity·settings loadSettings·groups remove 에러/가드. (6fe0c31)
+- [x] W2-S4 admin cron-jobs toggle/trigger in-flight disable. (6fe0c31)
+- [x] W2-S5 AnnouncementChannelsTab reload try/catch (무한스피너 방지). (9b4692e)
+- [x] W2-S6 GroupsTab 멤버 remove in-flight 가드. (9b4692e)
+- [x] W2-S7 DailyPopupViewer ESC 닫기(동일 dismiss 경로). (9b4692e)
+- [x] W2-S8 AppShell handleDeleteChannel 에러 res.json catch. (9b4692e)
+RISKY(보류·확인):
+- [ ] W2-R1 ⚠️(중요) apps/api async 소켓 핸들러 try/catch 누락 → DB blip 시 프로세스 크래시(전체 실시간 다운). class:room:join(presence-handler:94), channel:created/deleted(chat-handler:598,617), breakout:create(breakout-handler:53). 가산적 try/catch지만 소켓핸들러=금지영역. W2-S9(전역핸들러)로 크래시 방어 가능.
+- [ ] W2-S9 (apps/api) 전역 process.on('unhandledRejection') 안전망. **소켓서버 재시작 필요 → W2-R1과 묶어 확인.**
+- [ ] W2-S10 (apps/api) cron-registry update 실패 시 RUNNING 고아+무음. try/finally. (apps/api 재시작)
+- [ ] W2-R2 admin private-channels window.confirm/alert → ConfirmDialog+toast.
+- [ ] W2-R3 admin classes archive 토글 in-flight 가드.
+- [ ] W2-R5 AppShell handleUpdate/DeleteChannel selectedChannel dep churn. 저가치.
+- [~] W2-R4 lounge-chat delete — lounge 제외 skip.
+- [~] W2-X1 useAutoIdle / W2-X2 breakout disconnect — 에이전트 철회/소켓핸들러.
+
 ## 진행 로그
-- 22:32 루프 시작, 백로그 작성. 1차 웨이브(4영역) 디스패치 완료.
+- 22:32 루프 시작, 백로그 작성. 1차 웨이브(4영역).
+- 22:48 SAFE 1차(W1-S1/2/3) 머지 #341.
+- 23:15 2차 웨이브(admin/apps-api/설정) findings.
+- 23:35 SAFE 2차(W2-S1~S8) admin 6fe0c31 + web 9b4692e. 배포 consolidation 대기.
+- RISKY 누적(W1-R*, W2-R1/R2/R3, apps/api 소켓핸들러 크래시건) → 08:00~09:00 확인.

@@ -119,10 +119,11 @@ export default function ClassesPage() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await fetch(`/admin/api/v1/admin/classes/${deleteTarget.id}`, { method: 'DELETE' });
+      const res = await fetch(`/admin/api/v1/admin/classes/${deleteTarget.id}`, { method: 'DELETE' });
+      if (!res.ok) { toast('삭제 실패', 'error'); return; }
       setDeleteTarget(null);
       await loadClasses();
-    } catch { /* ignore */ }
+    } catch { toast('삭제 실패', 'error'); }
   };
 
   const columns: Column<ClassItem>[] = [

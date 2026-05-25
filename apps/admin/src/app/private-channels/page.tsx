@@ -18,15 +18,24 @@ export default function PrivateChannelsAuditPage() {
   const [channels, setChannels] = useState<PrivateChannel[]>([]);
   const [onlyBypassOff, setOnlyBypassOff] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       setLoading(true);
+      setLoadError(null);
       const url = `/admin/api/v1/admin/private-channels${onlyBypassOff ? '?onlyBypassOff=true' : ''}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const json = await res.json();
-        setChannels(json.data);
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          const json = await res.json();
+          setChannels(json.data);
+        } else {
+          setLoadError(`비밀 채널 목록을 불러오지 못했습니다 (HTTP ${res.status})`);
+        }
+      } catch {
+        setLoadError('네트워크 오류로 비밀 채널 목록을 불러오지 못했습니다');
       }
       setLoading(false);
     }
@@ -38,12 +47,14 @@ export default function PrivateChannelsAuditPage() {
     const totalAffected = c.memberCount + c.groupCount;
     const msg = `채널 "${c.name}" 삭제\n클래스: ${c.className}\n자동 우회: ${c.allowManagerBypass ? 'ON' : 'OFF'}\n영향: 사용자 ${c.memberCount}명 + 그룹 ${c.groupCount}개 (총 ${totalAffected})\n\n계속하시겠습니까? 메시지 전부 함께 삭제됩니다.`;
     if (!confirm(msg)) return;
+    setDeletingId(c.id);
     const res = await fetch(`/admin/api/v1/admin/private-channels/${c.id}`, { method: 'DELETE' });
     if (res.ok) {
       setChannels((prev) => prev.filter((x) => x.id !== c.id));
     } else {
       alert('삭제 실패');
     }
+    setDeletingId(null);
   }
 
   return (
@@ -54,6 +65,11 @@ export default function PrivateChannelsAuditPage() {
         <p className="mb-4 text-[12px] text-zinc-500">
           강제 삭제 기록은 <code className="rounded bg-zinc-800 px-1 py-0.5">/audit</code> 페이지 또는 Grafana Explore (Loki audit_log)에서 확인.
         </p>
+        {loadError && (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-700/50 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+            {loadError}
+          </div>
+        )}
         <label className="mb-4 flex items-center gap-2 text-sm text-zinc-300">
           <input
             type="checkbox"
@@ -103,7 +119,8 @@ export default function PrivateChannelsAuditPage() {
                   <td>
                     <button
                       onClick={() => forceDelete(c)}
-                      className="rounded bg-red-500 px-2 py-1 text-xs text-white hover:bg-red-600"
+                      disabled={deletingId === c.id}
+                      className="rounded bg-red-500 px-2 py-1 text-xs text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       강제 삭제
                     </button>

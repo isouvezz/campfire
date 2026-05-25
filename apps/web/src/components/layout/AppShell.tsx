@@ -603,8 +603,8 @@ export function AppShell() {
         socketRef.current?.emit('channel:deleted', { classId: deletedClassId, channelId });
       }
     } else {
-      const err = await res.json() as { error?: { message?: string } };
-      toast(err.error?.message ?? '채널 삭제 실패', 'error');
+      const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      toast(err?.error?.message ?? '채널 삭제 실패', 'error');
     }
   }, [selectedChannel, toast]);
 
