@@ -140,3 +140,9 @@
 - [x] R8-2(P1,보안) bot/send가 ANNOUNCEMENT 채널 쓰기 역할제한 미적용 → STUDENT급 봇키로 공지 작성(사람 경로는 관리역할 강제). 사람 경로와 동일 역할게이트 미러(관리역할 봇은 허용). `bot/send/route.ts:43-62` (b88521a)
 
 - 13:10 8차 batch(R8-1/2): 첨부 url 신뢰도메인 화이트리스트·봇 공지채널 역할제한. 실 P1 보안 2건.
+## 9차 라운드 (미감사: apps/api HTTP + 잔여 web API 라이프사이클)
+> 감사 2건. apps/api HTTP는 클린(P1 없음, terraform 3001 포트룰은 docker 미노출=죽은 룰, 위생debt만). web API 권한상승 2건. 백로그 키 R9.
+- [x] R9-1(P1,보안) classes/[classId]/members DELETE(body형 {userId})가 대상 관리역할 가드 누락 → 매니저/조교가 강사 강퇴 가능. sibling DELETE /members/[userId](:48)엔 `isManagementRole(target.role)→403` 존재. 동일 가드 추가. `classes/[classId]/members/route.ts:201-243` (d7ee11c)
+- [x] R9-2(P1,보안) livekit/participant/_auth requireModerationOver가 viewer suffix 포함 raw identity로 user.findUnique → null로 보호 우회 → 매니저가 강사(viewer mode) mute/remove 가능. parseUserId(identity)로 파싱 후 조회. `livekit/participant/_auth.ts:32-64`(mute/lower-hand 소비). **livekit 디렉터리지만 token/webhook 아닌 모더레이션 권한 로직 — 신중 검증.** (aa0ccad)
+
+- 13:25 9차 batch(R9-1/2): 멤버삭제 대상역할 가드·라이브킷 모더레이션 viewer identity 파싱. 실 P1 권한상승 2건. apps/api HTTP 클린.

@@ -235,6 +235,11 @@ export const DELETE = withErrorHandler(async (req: Request, { params }: { params
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Enrollment not found' } }, { status: 404 });
   }
 
+  // 대상이 관리권한 역할인 경우 어드민만 제거 가능 (권한상승 차단)
+  if (!isAdmin && isManagementRole(target.role)) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '관리권한 역할은 어드민 페이지에서 관리하세요' } }, { status: 403 });
+  }
+
   await prisma.enrollment.delete({
     where: { id: target.id },
   });
