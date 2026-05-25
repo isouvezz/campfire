@@ -70,11 +70,11 @@
 - [x] R2-5 (보안) reactions GET 채널 접근검사 누락 → 비공개/타DM 메시지 리액션·반응자 이름 열람 가능. POST와 동일 게이트 추가. `api/v1/messages/[messageId]/reactions/route.ts:79` (e92347f)
 ### P1
 - [x] R2-6 DM 딥링크가 목록에 없으면(숨김 DM) dmChannelInfo null → 입력 비활성·안내 없음. 채널 직접 fetch 폴백/빈상태. `AppShell.tsx:487` (2e05943)
-- [ ] R2-7 AutoMessageEditor channelId dep 루프(선택 덮어쓰기) + 중첩모달 ESC가 부모 닫음. `tabs/AutoMessagesTab/AutoMessageEditor.tsx:47,92`
-- [ ] R2-8 ColorTab 저장 실패 시 낙관적 색상 롤백 안 됨. `tabs/ColorTab.tsx:20`
-- [ ] R2-9 LoungeTab 업로드 중 Save 미disable(업로드 전 URL로 저장). disabled에 `||uploading`. `tabs/LoungeTab.tsx:180`
-- [x] R2-10 MediaSettingsModal 카메라 프리뷰 스트림 cleanup 레이스(이전 스트림 미정지). per-effect 로컬 참조. `MediaSettingsModal.tsx:142` (395fee8)
-- [x] R2-11 messages POST attachment fileSize 음수 허용. `Math.max(...,0)` 클램프. `channels/[channelId]/messages/route.ts:209` (395fee8)
+- [x] R2-7 AutoMessageEditor channelId dep 루프(선택 덮어쓰기) + 중첩모달 ESC가 부모 닫음. `tabs/AutoMessagesTab/AutoMessageEditor.tsx:56,93` (788beea)
+- [x] R2-8 ColorTab 저장 실패 시 낙관적 색상 롤백 안 됨. `components/ui/ClassSettingsModal/tabs/ColorTab.tsx:22` (8731ceb)
+- [x] R2-9 LoungeTab 업로드 중 Save 미disable(업로드 전 URL로 저장). `components/ui/ClassSettingsModal/tabs/LoungeTab.tsx:182` (8377cf5)
+- [x] R2-10 MediaSettingsModal 카메라 프리뷰 스트림 cleanup 레이스(이전 스트림 미정지). per-effect 로컬 참조. `components/ui/MediaSettingsModal.tsx:142` (aff971a)
+- [x] R2-11 messages POST attachment fileSize 음수 허용. `Math.max(...,0)` 클램프. `channels/[channelId]/messages/route.ts:209` (e92347f)
 - [~] R2-D1 lounge-chat 라우트 withErrorHandler 미적용 — **deferred**(lounge 영역+핸들러 시그너처 변경, same-origin 스모크 필요).
 
 ## 진행 로그(2차)

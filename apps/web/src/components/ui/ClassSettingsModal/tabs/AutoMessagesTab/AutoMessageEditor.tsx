@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -29,6 +29,7 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
   );
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
   const [saving, setSaving] = useState(false);
+  const isNew = useRef(!existing);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -50,10 +51,10 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
       .then((j) => {
         const list = (j?.data ?? []).filter((ch: ChannelDto) => (ch.type === 'TEXT' || ch.type === 'ANNOUNCEMENT') && !ch.isPrivate);
         setChannels(list);
-        if (!existing && list.length > 0 && !channelId) setChannelId(list[0].id);
+        if (isNew.current && list.length > 0) setChannelId((prev) => prev || list[0].id);
       })
       .catch(() => {});
-  }, [classId, existing, channelId]);
+  }, [classId]);
 
   const cron = useMemo(() => toCron(schedule), [schedule]);
   const previewLabel = useMemo(() => formatSchedule(schedule), [schedule]);
@@ -90,7 +91,7 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-fade-in" onClick={onClose}>
-      <div className="flex h-[640px] max-h-[90vh] w-[680px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex h-[640px] max-h-[90vh] w-[680px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}>
         <header className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
           <h3 className="text-base font-semibold text-white">{existing ? '자동 메시지 편집' : '자동 메시지 추가'}</h3>
           <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">

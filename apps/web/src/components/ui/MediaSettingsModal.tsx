@@ -141,6 +141,7 @@ function CameraTab({
   // 트랙이 켜져 있으면 트랙을 미리보기로, 아니면 직접 미디어스트림을 띄움
   useEffect(() => {
     let stopped = false;
+    let localStream: MediaStream | null = null;
 
     async function attach() {
       const video = videoRef.current;
@@ -160,6 +161,7 @@ function CameraTab({
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
+        localStream = stream;
         previewStreamRef.current = stream;
         video.srcObject = stream;
         video.play().catch(() => {});
@@ -174,10 +176,9 @@ function CameraTab({
       stopped = true;
       const v = videoRef.current;
       if (camTrack && v) camTrack.detach(v);
-      const stream = previewStreamRef.current;
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-        previewStreamRef.current = null;
+      if (localStream) {
+        localStream.getTracks().forEach((t) => t.stop());
+        if (previewStreamRef.current === localStream) previewStreamRef.current = null;
       }
       if (v) v.srcObject = null;
     };

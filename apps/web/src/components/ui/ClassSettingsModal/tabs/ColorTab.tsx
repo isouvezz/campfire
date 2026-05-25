@@ -19,12 +19,14 @@ export function ColorTab({ classId }: { classId: string }) {
 
   async function onPick(c: ColorPreset | null) {
     if (saving) return;
+    const prev = selected;
     setSelected(c);
     setSaving(true);
     try {
       await update({ colorPreset: c });
       toast('색상이 적용되었습니다', 'success');
     } catch (e) {
+      setSelected(prev);
       toast(e instanceof Error ? e.message : '저장 실패', 'error');
     } finally {
       setSaving(false);
