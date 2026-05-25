@@ -44,7 +44,7 @@ export default function CronJobDetailPage() {
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`/admin/api/v1/admin/cron-jobs/${encodeURIComponent(name)}/runs?limit=200`);
+      const res = await fetch(`/api/v1/admin/cron-jobs/${encodeURIComponent(name)}/runs?limit=200`);
       if (!res.ok) throw new Error('load failed');
       const json = await res.json() as { data: CronJobRun[] };
       setRuns(json.data);

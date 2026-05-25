@@ -63,7 +63,7 @@ export default function CronJobsPage() {
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/admin/api/v1/admin/cron-jobs');
+      const res = await fetch('/api/v1/admin/cron-jobs');
       if (!res.ok) throw new Error('load failed');
       const json = await res.json() as { data: CronJob[] };
       setJobs(json.data);
@@ -78,7 +78,7 @@ export default function CronJobsPage() {
 
   async function applyToggle(job: CronJob, nextEnabled: boolean): Promise<void> {
     try {
-      const res = await fetch(`/admin/api/v1/admin/cron-jobs/${encodeURIComponent(job.name)}`, {
+      const res = await fetch(`/api/v1/admin/cron-jobs/${encodeURIComponent(job.name)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: nextEnabled }),
@@ -93,7 +93,7 @@ export default function CronJobsPage() {
 
   async function applyTrigger(job: CronJob): Promise<void> {
     try {
-      const res = await fetch(`/admin/api/v1/admin/cron-jobs/${encodeURIComponent(job.name)}/trigger`, { method: 'POST' });
+      const res = await fetch(`/api/v1/admin/cron-jobs/${encodeURIComponent(job.name)}/trigger`, { method: 'POST' });
       if (!res.ok) throw new Error('trigger failed');
       toast('수동 실행 trigger됨', 'success');
       // 결과는 다음 refresh에 반영
