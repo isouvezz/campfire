@@ -110,29 +110,62 @@ export function useCameraCapture(): void {
       reconnectionAttempts: 10,
     });
     socketRef.current = s;
+
+    const STATUS_GRACE_MS = 6000;
+
+    async function reportSkip(jobId: string, classId: string, reason: 'CAMERA_OFF' | 'CAPTURE_FAILED' | 'UPLOAD_FAILED') {
+      try {
+        await fetch('/api/v1/camera-captures/skip', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jobId, classId, reason }),
+        });
+      } catch { /* 보고 실패는 무시 — 캡쳐 본 흐름 방해 금지 */ }
+    }
+
+    async function capturedOnAnyDevice(jobId: string): Promise<boolean> {
+      try {
+        const r = await fetch(`/api/v1/camera-captures/status?jobId=${jobId}`);
+        if (!r.ok) return false;
+        return (await r.json() as { data: { captured: boolean } }).data.captured;
+      } catch { return false; }
+    }
+
     s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
-      const stream = captureStreamRef.current;
-      if (!stream || !userEnabledRef.current) return; // 카메라 OFF → skip
       const classId = readClassIdCookie();
-      if (!classId) return; // class 미진입 → skip
+      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님, 보고/모달 없음
+
+      const stream = captureStreamRef.current;
+      if (!stream || !userEnabledRef.current) {
+        // 카메라 OFF: 다른 기기(폰/태블릿)가 캡쳐 중일 수 있으니 유예 후 확인.
+        await new Promise((r) => setTimeout(r, STATUS_GRACE_MS));
+        if (await capturedOnAnyDevice(payload.jobId)) return; // 다른 기기가 처리 → 모달·스킵 없음
+        useCameraStore.getState().setPendingCaptureModal({ jobId: payload.jobId, classId });
+        return;
+      }
 
       let blob: Blob | null = null;
       try {
         blob = await captureStreamToBlob(stream);
       } catch (err) {
         console.warn('[camera-capture] toBlob failed', err);
+        void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
         return;
       }
-      if (!blob) return;
+      if (!blob) {
+        void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
+        return;
+      }
 
       const fd = new FormData();
       fd.append('jobId', payload.jobId);
       fd.append('classId', classId);
       fd.append('image', blob, `${payload.jobId}.jpg`);
       try {
-        await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
+        const res = await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
+        if (!res.ok) void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
       } catch (err) {
         console.warn('[camera-capture] upload failed', err);
+        void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
       }
     });
 

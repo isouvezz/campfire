@@ -15,12 +15,15 @@ interface CameraStore {
    * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
    */
   captureStream: MediaStream | null;
+  /** 카메라 OFF로 캡쳐 못 했고 다른 기기도 안 찍었을 때 띄울 모달 대상. */
+  pendingCaptureModal: { jobId: string; classId: string } | null;
 
   setLocalStream: (stream: MediaStream | null) => void;
   setPermissionState: (state: CameraPermissionState) => void;
   setIsInRoom: (active: boolean) => void;
   setUserEnabled: (enabled: boolean) => void;
   setCaptureStream: (stream: MediaStream | null) => void;
+  setPendingCaptureModal: (v: { jobId: string; classId: string } | null) => void;
 }
 
 export const useCameraStore = create<CameraStore>((set) => ({
@@ -30,6 +33,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   isInRoom: false,
   userEnabled: true,
   captureStream: null,
+  pendingCaptureModal: null,
 
   // localStream이 변경되면 채팅 모드에서도 captureStream을 mirror.
   // 강의·라운지(isInRoom=true)일 땐 RoomCameraSync가 captureStream을 override함.
@@ -48,4 +52,5 @@ export const useCameraStore = create<CameraStore>((set) => ({
     })),
   setUserEnabled: (userEnabled) => set({ userEnabled }),
   setCaptureStream: (captureStream) => set({ captureStream }),
+  setPendingCaptureModal: (pendingCaptureModal) => set({ pendingCaptureModal }),
 }));
