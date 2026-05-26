@@ -81,6 +81,14 @@ DB가 웹서버와 동거 중(2 vCPU/11GB 단일 호스트). 1000 동접 실운�
 ### 승인 시 다음 단계
 plan Phase 1(terraform apply)→Phase 3(점검윈도우 cutover). 둘 다 사람 게이트로 별도 일정 합의.
 
+### 진행 경과 (2026-05-26)
+- 오너 승인 → `terraform apply -target` 시도(`-target`으로 DB 리소스 4개만, drift 회피).
+- **네트워킹 3개 생성 완료**: `oci_core_route_table.db_private`·`oci_core_security_list.db`·`oci_core_subnet.db_private`(무료, 과금 0, state 반영됨).
+- **❌ DB system은 OCI 서비스 한도로 차단**: `400-LimitExceeded: dbsystem-count`. 테넌시의 PostgreSQL DB System 한도가 0(미사용 서비스 기본).
+- **🔴 필요 조치(오너)**: OCI 콘솔 → Limits, Quotas and Usage → **"PostgreSQL DB System(dbsystem-count)" 한도 증설 요청**(ap-seoul-1). 승인까지 시간 소요 가능.
+- 한도 승인 후 재실행: `cd infra/terraform && terraform apply -target=oci_psql_db_system.campfire`(네트워킹은 이미 있어 DB만 생성). 비번은 tfvars에 기록됨.
+- 현재까지 **발생 과금 없음**(DB 미생성, 네트워킹은 무료).
+
 ## #6 [2026-05-26] 도메인 대신 IP로 리다이렉트 — APP_URL/NEXTAUTH_URL이 IP로 고정
 **Status**: 🟢 Resolved
 **Response**: 2026-05-26 오너 승인 → ① auth.ts `trustHost:true` ② deploy.sh 템플릿 APP_URL을 `PUBLIC_APP_URL`(기본 도메인) ③ 운영 .env APP_URL→`https://campfire.likelion.net`. 배포 후 운영 검증: `campfire.likelion.net/login`→도메인 유지(IP 안 튕김) 확인.
