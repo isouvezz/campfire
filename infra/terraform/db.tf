@@ -66,9 +66,12 @@ resource "oci_psql_db_system" "campfire" {
   instance_memory_size_in_gbs = var.db_memory_gbs     # 32
 
   # storage_details (oci provider 5.47 스키마 기준).
+  # ap-seoul-1은 단일 AD 리전 → regional durability 미지원. AD-local + AD 지정.
+  # HA(instance_count=2)는 같은 AD의 다른 Fault Domain에 standby 배치.
   storage_details {
     system_type           = "OCI_OPTIMIZED_STORAGE"
-    is_regionally_durable = true # 리전 내구성(HA regional placement에 부합)
+    is_regionally_durable = false
+    availability_domain   = data.oci_identity_availability_domains.ads.availability_domains[0].name
     iops                  = var.db_storage_iops # shape/용량에 맞춰 산정
   }
 
