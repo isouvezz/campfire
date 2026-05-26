@@ -121,7 +121,7 @@ export function ScreenShareStage({ viewingSid, onSelect, onClose, userClosedRef 
         title="더블클릭하여 전체화면 (ESC로 해제)"
       >
         <VideoTrack trackRef={focusedTrack as TrackReference} className="!h-full !w-full object-contain" />
-        <div className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-2 py-1 text-xs text-white">
+        <div className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/55 px-2 py-1 text-xs text-white">
           {(focusedTrack.participant.name || focusedTrack.participant.identity)}님의 화면
         </div>
         <div className="absolute right-2 top-2 flex gap-1.5">

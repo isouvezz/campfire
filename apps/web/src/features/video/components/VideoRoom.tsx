@@ -261,7 +261,7 @@ function ParticipantTileWithBadge(props: {
           </>
         )}
         {isScreenShareTile && trackRef?.participant && (
-          <div className="pointer-events-none absolute bottom-7 left-2 z-20 rounded bg-black/55 px-1.5 py-0.5 text-xs text-white">
+          <div className="pointer-events-none absolute bottom-2 left-2 z-20 rounded bg-black/55 px-1.5 py-0.5 text-xs text-white">
             {(trackRef.participant.name || trackRef.participant.identity)}님의 화면
           </div>
         )}
