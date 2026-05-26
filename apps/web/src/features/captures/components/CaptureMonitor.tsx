@@ -3,6 +3,12 @@ import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCaptures } from '../hooks/useCaptures';
 import { CaptureThumb } from './CaptureThumb';
+import type { JobEntry } from '../lib/group-captures';
+
+function fmtTimeKst(iso?: string): string {
+  if (!iso) return '';
+  return new Date(new Date(iso).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+}
 
 function todayKst(): string {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -28,6 +34,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
   const [tab, setTab] = useState<'slot' | 'user'>('slot');
   const [exclude, setExclude] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [viewer, setViewer] = useState<JobEntry | null>(null);
   const { data, loading, error } = useCaptures(baseUrl, date);
 
   const excludeSet = useMemo(
@@ -96,9 +103,9 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
               )}
             </div>
             {!isCollapsed && (
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+              <div className="grid grid-cols-4 gap-1 sm:grid-cols-6 md:grid-cols-8">
                 {job.entries.filter((e) => !excludeSet.has(e.name)).map((e, i) => (
-                  <CaptureThumb key={e.userId} index={i + 1} entry={e} />
+                  <CaptureThumb key={e.userId} index={i + 1} entry={e} onOpen={setViewer} />
                 ))}
               </div>
             )}
@@ -108,15 +115,33 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
         {data && tab === 'user' && data.roster.filter((m) => !excludeSet.has(m.name)).map((m) => (
           <div key={m.userId} className="mb-3">
             <div className="mb-1 text-sm font-medium text-zinc-200">{m.name}</div>
-            <div className="flex gap-2 overflow-x-auto">
+            <div className="flex gap-1 overflow-x-auto">
               {visibleJobs.map((job) => {
                 const e = job.entries.find((x) => x.userId === m.userId);
-                return e ? <div key={job.jobId} className="w-28 shrink-0"><CaptureThumb index={0} entry={e} /></div> : null;
+                return e ? <div key={job.jobId} className="w-40 shrink-0"><CaptureThumb index={0} entry={e} onOpen={setViewer} /></div> : null;
               })}
             </div>
           </div>
         ))}
       </div>
+
+      {viewer && viewer.captureId && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-6" onClick={() => setViewer(null)}>
+          <div className="relative" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={`/api/v1/camera-captures/${viewer.captureId}/image`}
+              alt={viewer.name}
+              className="max-h-[82vh] w-auto rounded-lg shadow-2xl"
+            />
+            <div className="mt-2 text-center text-sm text-white">{viewer.name} · {fmtTimeKst(viewer.capturedAt)}</div>
+            <button
+              onClick={() => setViewer(null)}
+              className="absolute -right-3 -top-3 flex h-8 w-8 items-center justify-center rounded-full bg-zinc-800 text-white hover:bg-zinc-700"
+              aria-label="닫기"
+            >✕</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
