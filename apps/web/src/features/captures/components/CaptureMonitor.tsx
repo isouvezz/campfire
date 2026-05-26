@@ -27,10 +27,23 @@ const SLOT_OPTIONS: { value: string; label: string }[] = (() => {
   return out;
 })();
 
+type ImgSize = 'sm' | 'md' | 'lg';
+// 이미지 크기 → 시간대 그리드 열 수 / 학생 타일 너비 (Tailwind JIT용 리터럴 클래스)
+const SLOT_GRID: Record<ImgSize, string> = {
+  sm: 'grid grid-cols-6 gap-1 sm:grid-cols-8 md:grid-cols-12',
+  md: 'grid grid-cols-4 gap-1 sm:grid-cols-6 md:grid-cols-8',
+  lg: 'grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4',
+};
+const USER_TILE: Record<ImgSize, string> = { sm: 'w-28', md: 'w-40', lg: 'w-56' };
+const SIZE_LABEL: { value: ImgSize; label: string }[] = [
+  { value: 'sm', label: '작게' }, { value: 'md', label: '보통' }, { value: 'lg', label: '크게' },
+];
+
 /** baseUrl: 조회 API 경로. downloadUrl: 다운로드 API 경로(없으면 버튼 숨김). */
 export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; downloadUrl?: string }) {
   const [date, setDate] = useState(todayKst());
   const [slot, setSlot] = useState('all');
+  const [size, setSize] = useState<ImgSize>('md');
   const [tab, setTab] = useState<'slot' | 'user'>('slot');
   const [exclude, setExclude] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -73,6 +86,14 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
           <button onClick={() => setTab('slot')} className={`rounded px-3 py-1 text-sm ${tab === 'slot' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>시간대</button>
           <button onClick={() => setTab('user')} className={`rounded px-3 py-1 text-sm ${tab === 'user' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>학생</button>
         </div>
+        <div className="flex gap-1" role="group" aria-label="이미지 크기">
+          {SIZE_LABEL.map((s) => (
+            <button key={s.value} onClick={() => setSize(s.value)}
+              className={`rounded px-2 py-1 text-xs ${size === s.value ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400 hover:text-zinc-200'}`}>
+              {s.label}
+            </button>
+          ))}
+        </div>
         <input value={exclude} onChange={(e) => setExclude(e.target.value)} placeholder="제외할 사용자명 (스페이스 구분)"
           className="ml-auto w-64 rounded bg-[#2c2e35] px-2 py-1 text-sm text-white placeholder-zinc-600" />
       </div>
@@ -103,7 +124,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
               )}
             </div>
             {!isCollapsed && (
-              <div className="grid grid-cols-4 gap-1 sm:grid-cols-6 md:grid-cols-8">
+              <div className={SLOT_GRID[size]}>
                 {job.entries.filter((e) => !excludeSet.has(e.name)).map((e, i) => (
                   <CaptureThumb key={e.userId} index={i + 1} entry={e} onOpen={setViewer} />
                 ))}
@@ -118,7 +139,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
             <div className="flex gap-1 overflow-x-auto">
               {visibleJobs.map((job) => {
                 const e = job.entries.find((x) => x.userId === m.userId);
-                return e ? <div key={job.jobId} className="w-40 shrink-0"><CaptureThumb index={0} entry={e} onOpen={setViewer} /></div> : null;
+                return e ? <div key={job.jobId} className={`${USER_TILE[size]} shrink-0`}><CaptureThumb index={0} entry={e} onOpen={setViewer} /></div> : null;
               })}
             </div>
           </div>
