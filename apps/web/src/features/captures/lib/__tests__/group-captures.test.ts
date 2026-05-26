@@ -9,7 +9,7 @@ describe('groupByJob', () => {
   it('잡별로 captured/skipped/noResponse 분류', () => {
     const jobs = groupByJob(captures, skips, roster);
     expect(jobs).toHaveLength(1);
-    const j = jobs[0];
+    const j = jobs[0]!;
     expect(j.jobId).toBe('cap-202605261000');
     expect(j.summary).toEqual({ captured: 1, skipped: 1, noResponse: 1 });
     const u1 = j.entries.find((e) => e.userId === 'u1');

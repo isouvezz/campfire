@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { canViewCaptures } from '@/lib/capture-access';
@@ -6,7 +6,7 @@ import { groupByJob, type CaptureRow, type SkipRow, type RosterMember } from '@/
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ classId: string }> }): Promise<NextResponse> {
+export async function GET(req: Request, { params }: { params: Promise<{ classId: string }> }): Promise<NextResponse> {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });

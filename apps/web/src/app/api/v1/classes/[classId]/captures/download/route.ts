@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
@@ -7,7 +7,7 @@ import archiver from 'archiver';
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/;
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ classId: string }> }): Promise<Response> {
+export async function GET(req: Request, { params }: { params: Promise<{ classId: string }> }): Promise<Response> {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'x' } }, { status: 401 });
   const { classId } = await params;
