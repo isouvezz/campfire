@@ -54,7 +54,7 @@ export function ChannelCategorySection({
   const headerName = category ? category.name : '채널';
 
   return (
-    <div className="mb-2 last:mb-0">
+    <div className="mb-4 last:mb-0">
       <ChannelCategoryHeader
         classId={classId}
         categoryId={category?.id ?? null}

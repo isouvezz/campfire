@@ -76,7 +76,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
           autoFocus
           disabled={saving}
           maxLength={50}
-          className="w-full rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-200 outline-none ring-1 ring-orange-500/50 disabled:opacity-60"
+          className="w-full rounded bg-zinc-800 px-1.5 py-0.5 text-[12px] text-zinc-200 outline-none ring-1 ring-orange-500/50 disabled:opacity-60"
         />
       </div>
     );
@@ -132,7 +132,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
       <button
         type="button"
         onClick={onToggle}
-        className="flex flex-1 items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-300"
+        className="flex flex-1 items-center gap-1 text-[12px] text-zinc-500 hover:text-zinc-300"
         aria-label={collapsed ? '펼치기' : '접기'}
       >
         <span className="flex-1 truncate text-left">{name}</span>
