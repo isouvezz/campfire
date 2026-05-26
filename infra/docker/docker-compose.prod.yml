@@ -14,26 +14,38 @@ x-logging: &default-logging
 
 services:
   # --- PostgreSQL ---
-  postgres:
-    image: postgres:16-alpine
-    container_name: campfire-postgres
+  # --- PgBouncer (transaction 풀러) — DB 분리 cutover 후 managed PG 앞단 ---
+  # spec/plan: 2026-05-26-db-separation. 앱은 pgbouncer:5432로 연결(컨테이너 내부 5432 listen).
+  # 상류는 managed PG private endpoint(PG_HOST), TLS verify-full(CA dbsystem.pub 마운트).
+  # ⚠️ cutover 전: PG_HOST(.env) + dbsystem.pub(OCI 콘솔 다운로드) 준비 필요.
+  # ⚠️ edoburu env 변수명(SERVER_TLS_*)은 cutover 시 사용 이미지 README로 최종 확인.
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.23.1-p2
+    container_name: campfire-pgbouncer
     restart: unless-stopped
     logging: *default-logging
     environment:
-      POSTGRES_USER: ${DB_USER:-campfire}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 필수}
-      POSTGRES_DB: ${DB_NAME:-campfire}
-    # base의 '5432:5432'(0.0.0.0)를 호스트 loopback으로 교체 — 외부 0.0.0.0 노출 금지.
-    # docker network 내부 통신은 그대로 동작하고, 호스트에서는 SSH 터널(`-L 5433:127.0.0.1:5432`)로
-    # TablePlus 등 GUI를 붙일 수 있다.
-    # !override 없이 단순 ports 정의는 base list와 concat되어 충돌(address already in use)하므로
-    # 반드시 !override 태그로 base list를 교체해야 한다.
+      # 상류 managed PG
+      DB_HOST: ${PG_HOST:?managed PG private endpoint(FQDN) 필수}
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-campfire}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 필수}
+      DB_NAME: ${DB_NAME:-campfire}
+      # 풀러 설정
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "1000"
+      DEFAULT_POOL_SIZE: "20"
+      AUTH_TYPE: scram-sha-256
+      # 상류 TLS — managed PG는 verify-full 강제
+      SERVER_TLS_SSLMODE: verify-full
+      SERVER_TLS_CA_FILE: /etc/pgbouncer/dbsystem.pub
+    # 앱 접근만 호스트 loopback 노출(진단용). 내부 docker network로 web/api/admin 접속.
     ports: !override
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:6432:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - ./pgbouncer/dbsystem.pub:/etc/pgbouncer/dbsystem.pub:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-campfire}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${DB_USER:-campfire} || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -85,7 +97,7 @@ services:
     logging: *default-logging
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-campfire}?schema=public
+      DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@pgbouncer:5432/${DB_NAME:-campfire}?schema=public&pgbouncer=true
       REDIS_URL: redis://redis:6379
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET 필수}
       AUTH_TRUST_HOST: "true"
@@ -111,7 +123,7 @@ services:
     volumes:
       - uploads-data:/app/apps/web/public/uploads
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -127,7 +139,7 @@ services:
     environment:
       NODE_ENV: production
       API_PORT: "3001"
-      DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-campfire}?schema=public
+      DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@pgbouncer:5432/${DB_NAME:-campfire}?schema=public&pgbouncer=true
       REDIS_URL: redis://redis:6379
       AUTH_SECRET: ${AUTH_SECRET}
       CORS_ORIGIN: ${APP_URL}
@@ -137,7 +149,7 @@ services:
       # web에서 /internal/scheduler/sync 호출 시 x-internal-token 검증.
       INTERNAL_SCHEDULER_TOKEN: ${INTERNAL_SCHEDULER_TOKEN:?INTERNAL_SCHEDULER_TOKEN 필수}
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -152,7 +164,7 @@ services:
     logging: *default-logging
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-campfire}?schema=public
+      DATABASE_URL: postgresql://${DB_USER:-campfire}:${DB_PASSWORD}@pgbouncer:5432/${DB_NAME:-campfire}?schema=public&pgbouncer=true
       REDIS_URL: redis://redis:6379
       AUTH_SECRET: ${AUTH_SECRET}
       AUTH_TRUST_HOST: "true"
@@ -169,7 +181,7 @@ services:
       LOADTEST_AGENT_SECRET: ${LOADTEST_AGENT_SECRET}
       LOADTEST_AGENT_USE_PRIVATE_IP: ${LOADTEST_AGENT_USE_PRIVATE_IP:-false}
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -335,7 +347,7 @@ services:
       - api
 
 volumes:
-  postgres-data:
+  # postgres-data 제거 — DB는 managed PG로 분리(cutover). 구 볼륨은 롤백 윈도우 후 수동 정리.
   redis-data:
   uploads-data:
   prometheus-data:

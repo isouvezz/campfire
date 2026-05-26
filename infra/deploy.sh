@@ -208,12 +208,11 @@ rsync -a --delete --checksum -z --stats -e ssh "$LOCAL_DIR/" "$SSH_USER@$SERVER_
 ssh "$SSH_USER@$SERVER_IP" "tar -c -C $REMOTE_IMG_DIR . | docker load"
 echo "  ✓ 빌드 + 전송 완료"
 
-# --- 5. 데이터 서비스 시작 (postgres, redis) ---
-# Migration이 schema-app drift 위험을 차단해야 하므로 데이터 서비스만 먼저 띄우고,
-# 그 위에서 migration → 나머지 서비스 시작 순으로 진행. 이렇게 하면 비핵심 서비스
-# (cadvisor 등) 시작 실패가 schema 적용을 막지 않는다. ESCALATION #4 (2026-05-07) 대응.
-echo "[5/9] 데이터 서비스 시작 (postgres, redis)..."
-ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env up -d --wait postgres redis"
+# --- 5. 데이터 서비스 시작 (redis) ---
+# DB는 managed PG로 분리(cutover) — postgres 컨테이너 없음. redis만 먼저 띄우고
+# migration(managed PG 직결) → 나머지 서비스 순. ESCALATION #4 (2026-05-07) 대응.
+echo "[5/9] 데이터 서비스 시작 (redis)..."
+ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env up -d --wait redis"
 echo "  ✓ 데이터 서비스 healthy"
 
 # --- 6. DB 마이그레이션 ---
@@ -226,17 +225,15 @@ set -euo pipefail
 cd /opt/campfire/infra/docker
 source .env
 
-# postgres 서비스의 docker network 자동 탐지 (compose project name 의존 회피)
-NETWORK=$(docker inspect campfire-postgres --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | head -1)
-NETWORK="${NETWORK:-docker_default}"
-
-# schema.prisma에 directUrl(env DIRECT_URL)이 있으므로 마이그레이션엔 DIRECT_URL이 필수.
-# 현재는 컨테이너에 직결이라 DATABASE_URL과 동일. DB 분리 cutover 후엔 .env의 DIRECT_URL(managed PG 직결) 사용.
-MIGRATE_URL="${DIRECT_URL:-postgresql://$DB_USER:$DB_PASSWORD@campfire-postgres:5432/$DB_NAME?schema=public}"
-docker run --rm --network="$NETWORK" \
-  -e DATABASE_URL="$MIGRATE_URL" \
-  -e DIRECT_URL="$MIGRATE_URL" \
+# managed PG 직결(DIRECT_URL, .env)로 마이그레이션. transaction 풀러(PgBouncer)는 DDL과
+# 충돌하므로 절대 경유하지 않는다. managed PG는 외부 private endpoint라 host network로 접근하고,
+# DIRECT_URL의 sslrootcert(CA dbsystem.pub) 경로를 컨테이너에 동일 경로로 마운트한다(verify-full).
+: "${DIRECT_URL:?DIRECT_URL(.env, managed PG 직결) 필수}"
+docker run --rm --network host \
+  -e DATABASE_URL="$DIRECT_URL" \
+  -e DIRECT_URL="$DIRECT_URL" \
   -v /opt/campfire/prisma:/app/prisma \
+  -v /opt/campfire/infra/docker/pgbouncer/dbsystem.pub:/opt/campfire/infra/docker/pgbouncer/dbsystem.pub:ro \
   -w /app \
   node:20-alpine sh -c "npm i -g prisma@6 --no-audit --no-fund --silent && prisma migrate deploy"
 
