@@ -88,12 +88,9 @@ async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
 export function useCameraCapture(): void {
   const socketRef = useRef<Socket | null>(null);
   const captureStreamRef = useRef<MediaStream | null>(null);
-  const userEnabledRef = useRef<boolean>(true);
 
   const captureStream = useCameraStore((s) => s.captureStream);
-  const userEnabled = useCameraStore((s) => s.userEnabled);
   captureStreamRef.current = captureStream;
-  userEnabledRef.current = userEnabled;
 
   useEffect(() => {
     // auth 콜백 형식: 초기 연결 및 매 재연결마다 호출되어 fresh 토큰을 발급받음.
@@ -134,8 +131,10 @@ export function useCameraCapture(): void {
       const classId = readClassIdCookie();
       if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님, 보고/모달 없음
 
+      // captureStream이 카메라 유무의 단일 기준 — 채팅은 localStream(userEnabled off면 null),
+      // 룸은 LiveKit 트랙(RoomCameraSync). userEnabled(채팅 토글)는 룸 카메라와 무관하므로 보지 않는다.
       const stream = captureStreamRef.current;
-      if (!stream || !userEnabledRef.current) {
+      if (!stream) {
         // 매니저 이상(강사·보조강사·매니저·ADMIN)은 카메라 OFF 알림 모달·스킵 모두 생략.
         if (useCameraStore.getState().viewerIsManager) return;
         // 카메라 OFF: 다른 기기(폰/태블릿)가 캡쳐 중일 수 있으니 유예 후 확인.
