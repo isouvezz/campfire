@@ -36,6 +36,7 @@ import { useCamera } from '@/features/camera/hooks/useCamera';
 import { useCameraCapture } from '@/features/camera/hooks/useCameraCapture';
 import { useCameraStore } from '@/features/camera/store';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
+import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 
 export function AppShell() {
@@ -894,6 +895,7 @@ export function AppShell() {
         />
       )}
       <DailyPopupViewer classId={selectedClassId} />
+      <CameraPromptModal />
     </div>
   );
 }

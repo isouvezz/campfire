@@ -1,0 +1,36 @@
+'use client';
+import { useCameraStore } from '../store';
+
+/** 캡쳐 시 카메라 OFF + 다른 기기도 미캡쳐일 때 띄우는 강제 모달. 클릭 전까지 유지. */
+export function CameraPromptModal() {
+  const pending = useCameraStore((s) => s.pendingCaptureModal);
+  const setPending = useCameraStore((s) => s.setPendingCaptureModal);
+  if (!pending) return null;
+
+  function enableCamera() {
+    window.dispatchEvent(new CustomEvent('camera-enable-request'));
+    setPending(null);
+  }
+  function skip() {
+    const { jobId, classId } = pending!;
+    void fetch('/api/v1/camera-captures/skip', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId, classId, reason: 'CAMERA_OFF' }),
+    }).catch(() => {});
+    setPending(null);
+  }
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="mx-4 max-w-sm rounded-xl bg-[#2c2e35] p-6 text-center shadow-2xl">
+        <div className="mb-2 text-4xl">📷</div>
+        <h2 className="text-lg font-bold text-white">카메라를 켜 주세요</h2>
+        <p className="mt-2 text-sm text-zinc-400">수업 참여 확인을 위해 카메라가 필요합니다. 다른 기기(폰·태블릿)로 이미 켜져 있다면 이 창은 표시되지 않습니다.</p>
+        <div className="mt-5 flex gap-2">
+          <button onClick={enableCamera} className="flex-1 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500">카메라 켜기</button>
+          <button onClick={skip} className="flex-1 rounded-lg bg-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-600">넘어가기</button>
+        </div>
+      </div>
+    </div>
+  );
+}
