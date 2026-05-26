@@ -1,4 +1,5 @@
 'use client';
+// (measure) rsync 델타 전송량 확인용 변경 — 측정 후 revert 예정
 import { useState, type ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
