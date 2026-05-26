@@ -86,16 +86,19 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
           <button onClick={() => setTab('slot')} className={`rounded px-3 py-1 text-sm ${tab === 'slot' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>시간대</button>
           <button onClick={() => setTab('user')} className={`rounded px-3 py-1 text-sm ${tab === 'user' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>학생</button>
         </div>
-        <div className="flex gap-1" role="group" aria-label="이미지 크기">
-          {SIZE_LABEL.map((s) => (
-            <button key={s.value} onClick={() => setSize(s.value)}
-              className={`rounded px-2 py-1 text-xs ${size === s.value ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400 hover:text-zinc-200'}`}>
-              {s.label}
-            </button>
-          ))}
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-md border border-zinc-700 bg-[#2c2e35] px-1.5 py-0.5" role="group" aria-label="이미지 크기">
+            <span className="px-1 text-xs text-zinc-500">이미지 크기</span>
+            {SIZE_LABEL.map((s) => (
+              <button key={s.value} onClick={() => setSize(s.value)}
+                className={`rounded px-2 py-0.5 text-xs ${size === s.value ? 'bg-orange-600/30 text-orange-100' : 'text-zinc-400 hover:text-zinc-200'}`}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <input value={exclude} onChange={(e) => setExclude(e.target.value)} placeholder="제외할 사용자명 (스페이스 구분)"
+            className="w-64 rounded bg-[#2c2e35] px-2 py-1 text-sm text-white placeholder-zinc-600" />
         </div>
-        <input value={exclude} onChange={(e) => setExclude(e.target.value)} placeholder="제외할 사용자명 (스페이스 구분)"
-          className="ml-auto w-64 rounded bg-[#2c2e35] px-2 py-1 text-sm text-white placeholder-zinc-600" />
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
@@ -127,7 +130,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
             {!isCollapsed && (
               <div className={SLOT_GRID[size]}>
                 {job.entries.filter((e) => !excludeSet.has(e.name)).map((e, i) => (
-                  <CaptureThumb key={e.userId} index={i + 1} entry={e} onOpen={setViewer} />
+                  <CaptureThumb key={e.userId} index={i + 1} entry={e} onOpen={setViewer} compact={size === 'sm'} />
                 ))}
               </div>
             )}
@@ -140,7 +143,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
             <div className="flex gap-1 overflow-x-auto">
               {visibleJobs.map((job) => {
                 const e = job.entries.find((x) => x.userId === m.userId);
-                return e ? <div key={job.jobId} className={`${USER_TILE[size]} shrink-0`}><CaptureThumb index={0} entry={e} onOpen={setViewer} /></div> : null;
+                return e ? <div key={job.jobId} className={`${USER_TILE[size]} shrink-0`}><CaptureThumb index={0} entry={e} onOpen={setViewer} compact={size === 'sm'} /></div> : null;
               })}
             </div>
           </div>

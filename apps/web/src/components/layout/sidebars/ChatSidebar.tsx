@@ -499,9 +499,9 @@ export const ChatSidebar = memo(function ChatSidebar({
           <div className="px-2 pt-1 pb-2">
             <a
               href={`/c/${selectedClassId}/captures`}
-              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-zinc-400 hover:bg-zinc-700/50 hover:text-zinc-200"
+              className="flex items-center justify-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800/60 px-2 py-1.5 text-[13px] text-zinc-300 transition-colors hover:border-zinc-600 hover:bg-zinc-700 hover:text-white"
             >
-              📸 캡쳐 모니터링
+              🖥️ 캡쳐 모니터링
             </a>
           </div>
         )}
