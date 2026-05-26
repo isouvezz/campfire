@@ -40,56 +40,80 @@ A를 먼저 적용해 실측하고, 절감이 부족하면(예: tar 바이트 �
 
 `deploy.sh`는 CONSTITUTION 금지 영역(Review Gate)이므로 외과적 수정만 하고 런타임 검증을 동반한다.
 
-## 설계
+## 구현 중 발견 — 단일 tar rsync 델타는 무효, OCI dir + `--checksum`으로 선회
+
+실측(2026-05-26)으로 **단일 tar에 대한 rsync 델타가 작동하지 않음**을 확인했다:
+
+- `docker save`는 **동일 이미지를 리빌드 없이 2회 저장해도 tar 바이트가 다르다**(byte 143부터 상이).
+  rsync 델타가 `Matched data: 0 bytes` — 전혀 매칭하지 못하고 전체 재전송(`-z` 압축 효과만).
+- 원인: tar 멤버 헤더/정렬 비결정성. macOS 기본 rsync 2.6.9의 약한 델타도 가중.
+
+반면 tar를 **추출한 OCI 레이아웃**은 안정적이다:
+
+- 포맷이 `blobs/sha256/<digest>` — **content-addressed**(파일명 = 내용 sha256).
+- 두 저장본의 blob 파일 목록(이름·크기)이 동일, 큰 layer blob의 mtime도 안정(`1779779011`).
+- 따라서 **디렉터리 단위 rsync + `--checksum`** 이면 안 바뀐 layer는 내용 해시 일치로 skip,
+  바뀐 app layer만 새 digest 파일로 전송. tar 정렬 비결정성·rsync 버전과 무관하게 견고.
+
+실측 결과(동일 내용 2차 전송):
+- 단일 tar `--inplace`: sent **291MB** (무효, `-z` 압축분만)
+- OCI dir `--size-only`: sent **4.5KB** (단, manifest/index가 같은 크기로 바뀌면 stale 위험 → 불채택)
+- OCI dir `--checksum`: **0 files transferred, sent 4.2KB** (채택 — 정확 + near-zero)
+
+Linux 서버에서 `tar -c -C <dir> . | docker load` 라운드트립도 검증 완료(3개 이미지 정상 로드).
+
+## 설계 (최종)
 
 ### 변수 (현 180–182줄 교체)
 
 ```bash
 LOCAL_ENV="/tmp/campfire-deploy-env-$$"
-LOCAL_TAR="/tmp/campfire-images.tar"             # 압축 X, 매 배포 덮어씀, trap에서 정리
-REMOTE_TAR="/opt/campfire/.deploy/images.tar"    # 서버 영속 — rsync 델타 basis
+LOCAL_DIR="/tmp/campfire-images"                 # docker save를 OCI 레이아웃으로 풀어둠. 매 배포 재생성
+REMOTE_DIR="/opt/campfire/.deploy/images"        # 서버 영속 — content-addressed blob 캐시
 ```
 
-- `LOCAL_TAR`은 `.tar.gz` → `.tar`(무압축). gzip은 layer 바이트를 섞어 델타 매칭을 깨므로 제거.
-- `REMOTE_TAR`은 `/tmp`(재부팅 시 소거) → `/opt/campfire/.deploy/`(영속). 다음 배포의 델타 기준이 된다.
-- trap의 임시 파일 정리는 `LOCAL_ENV`, `LOCAL_TAR` 대상 유지. **`REMOTE_TAR`은 정리 대상 아님**(영속).
+- 단일 tar(`*.tar`) → **OCI 레이아웃 디렉터리**. blob은 내용 주소 지정이라 layer 단위 dedup이 견고.
+- `REMOTE_DIR`은 `/opt/campfire/.deploy/`(영속). 다음 배포에서 안 바뀐 blob 재사용.
+- trap 정리 대상: `LOCAL_ENV`, `LOCAL_DIR`(`rm -rf`). **`REMOTE_DIR`은 정리 안 함**(영속).
 
-### 전송 블록 (현 196–201줄 교체)
+### 전송 블록 (현 195–202줄 교체)
 
 ```bash
-echo "  ✓ 로컬 빌드 완료 — save + rsync 델타 전송..."
-docker save docker-web:latest docker-api:latest docker-admin:latest -o "$LOCAL_TAR"
-TAR_SIZE=$(du -h "$LOCAL_TAR" | cut -f1)
-echo "  • tar 크기: $TAR_SIZE — rsync 시작(직전 배포 대비 델타만 전송)"
-ssh "$SSH_USER@$SERVER_IP" "mkdir -p $(dirname "$REMOTE_TAR")"
-rsync --inplace --partial -z --stats -e ssh "$LOCAL_TAR" "$SSH_USER@$SERVER_IP:$REMOTE_TAR"
-ssh "$SSH_USER@$SERVER_IP" "docker load -i $REMOTE_TAR"
+echo "  ✓ 로컬 빌드 완료 — save(OCI dir) + rsync 전송..."
+rm -rf "$LOCAL_DIR" && mkdir -p "$LOCAL_DIR"
+docker save docker-web:latest docker-api:latest docker-admin:latest | tar -x -C "$LOCAL_DIR"
+DIR_SIZE=$(du -sh "$LOCAL_DIR" | cut -f1)
+echo "  • 이미지 크기: $DIR_SIZE — rsync 시작(바뀐 layer blob만 전송)"
+ssh "$SSH_USER@$SERVER_IP" "mkdir -p $REMOTE_DIR"
+rsync -a --delete --checksum -z --stats -e ssh "$LOCAL_DIR/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
+ssh "$SSH_USER@$SERVER_IP" "tar -c -C $REMOTE_DIR . | docker load"
 echo "  ✓ 빌드 + 전송 완료"
 ```
 
 rsync 플래그 의미:
-- `--inplace`: 목적지 파일을 제자리 갱신(2배 공간 불필요, 다음 델타 basis 유지).
-- `--partial`: 전송 중단 시 부분 파일 보존 → 재시도 시 이어받기.
-- `-z`: 전송하는 델타만 압축(파일 자체는 무압축 유지 → 델타 매칭은 raw layer에서).
-- `--stats`: 실제 전송 바이트/speedup를 로그에 출력 → 절감 실측 근거.
+- `-a`: 권한·시간 보존(아카이브 모드).
+- `--delete`: 소스에 없는 옛 blob을 목적지에서 삭제 → `REMOTE_DIR` 무한 증가 방지.
+- `--checksum`: mtime이 아닌 **내용 해시**로 skip 판정. content-addressed blob은 해시 일치로 skip,
+  바뀐 manifest/index(크기 같아도 내용 다름)는 정확히 전송(`--size-only`의 stale 위험 회피).
+- `-z`: 실제 전송하는 파일만 압축.
+- `--stats`: 전송 파일 수/바이트 로그 → 절감 실측 근거.
 
-`docker load` 후 `rm -f $REMOTE_TAR`를 **하지 않는다**(현 200줄과의 차이). 영속 tar가 다음 배포 델타의 basis다.
+`docker load` 후 `REMOTE_DIR`을 **삭제하지 않는다**. 영속 blob 캐시가 다음 배포 dedup의 기준.
 
 ### 흐름
 
-1. 로컬 빌드(기존 191–194줄 유지) → `docker save -o` 무압축 tar 생성.
-2. 서버에 `.deploy` 디렉터리 보장 → rsync가 직전 `REMOTE_TAR`와 비교해 바뀐 블록만 전송.
-3. 서버에서 `docker load -i`로 적재 → 롤백(3.5)이 보존한 `:previous` 태그 체계는 그대로 동작.
+1. 로컬 빌드(기존 191–194줄 유지) → `docker save | tar -x`로 OCI dir 생성.
+2. 서버 `REMOTE_DIR` 보장 → rsync `--checksum`이 안 바뀐 blob skip, 바뀐 layer만 전송.
+3. 서버에서 `tar -c | docker load`로 적재 → 롤백(3.5)이 보존한 `:previous` 태그 체계 그대로 동작.
 
 ## 에러 처리
 
 | 상황 | 동작 |
 |------|------|
-| 최초 배포(서버에 basis 없음) | rsync가 전체 전송(scp와 동일). 이후 배포부터 델타. self-heal. |
-| `/tmp` 재부팅 소거 | `LOCAL_TAR`은 매 배포 재생성이라 무관. `REMOTE_TAR`은 `/opt` 영속. |
-| `REMOTE_TAR` 손상/불일치 | `docker load` 실패 → health 이전 단계라 `set -e`로 fail-fast. 복구: 서버에서 `rm -f $REMOTE_TAR` 후 재배포(전체 전송). |
-| 서버 디스크 부족 | ~1.2GB 상주. 기존 `[+] 디스크 정리` 단계로 관리. rsync `--inplace`라 전송 중 추가 공간 거의 불필요. |
-| rsync 중단 | `--partial`로 부분 파일 보존, 재배포 시 이어받기. |
+| 최초 배포(서버에 basis 없음) | rsync가 전체 blob 전송(scp와 동일). 이후 배포부터 안 바뀐 blob skip. self-heal. |
+| `/tmp` 재부팅 소거 | `LOCAL_DIR`은 매 배포 재생성이라 무관. `REMOTE_DIR`은 `/opt` 영속. |
+| `REMOTE_DIR` 손상/불일치 | `--checksum`이 불일치 blob을 재전송해 자가 치유. 심각 시 `tar/docker load` 실패 → health 이전 단계라 `set -e`로 fail-fast. 복구: 서버 `rm -rf $REMOTE_DIR` 후 재배포(전체 전송). |
+| 서버 디스크 부족 | ~900MB 상주(`--delete`로 옛 blob 정리, 무한증가 없음). 기존 `[+] 디스크 정리` 단계로 관리. |
 
 ## 검증 (Definition of Done)
 
@@ -101,5 +125,5 @@ rsync 플래그 의미:
 
 ## 롤백(이 변경 자체의)
 
-deploy.sh 한 파일 수정이므로 git revert로 즉시 원복 가능. 원복 시 서버의 `REMOTE_TAR`는
-방치해도 무해(다음 scp 방식과 무관). 정리하려면 `rm -f /opt/campfire/.deploy/images.tar`.
+deploy.sh 한 파일 수정이므로 git revert로 즉시 원복 가능. 원복 시 서버의 `REMOTE_DIR`은
+방치해도 무해. 정리하려면 `rm -rf /opt/campfire/.deploy/images`.

@@ -173,15 +173,15 @@ fi
 # 로컬(arm64)에서 빌드 후 image를 압축 전송하는 방식으로 변경:
 #   - arch 일치(둘 다 arm64)하므로 cross-build 불필요
 #   - 서버 CPU 부담 0, 빌드 자체도 Mac 12-core가 훨씬 빠름
-#   - rsync 델타 전송: 직전 배포 tar를 basis로 바뀐 layer만 전송(REMOTE_TAR 영속)
+#   - OCI dir + rsync(--checksum): content-addressed blob 단위 전송, 바뀐 layer만 전송(REMOTE_DIR 영속)
 # compose가 모든 service의 required env(GRAFANA_PASSWORD 등)를 검증하므로
 # 서버 .env 전체를 ssh로 받아 임시 파일로 --env-file에 전달.
 echo "[4/9] Docker 이미지 빌드 (로컬)..."
 LOCAL_ENV="/tmp/campfire-deploy-env-$$"
-LOCAL_TAR="/tmp/campfire-images.tar"             # 무압축 — rsync 델타 매칭 위해 gzip 제거. 매 배포 덮어씀
-REMOTE_TAR="/opt/campfire/.deploy/images.tar"    # 서버 영속 — 다음 배포 rsync 델타 basis
+LOCAL_DIR="/tmp/campfire-images"                 # docker save를 OCI 레이아웃으로 풀어둠. 매 배포 재생성
+REMOTE_DIR="/opt/campfire/.deploy/images"        # 서버 영속 — content-addressed blob 캐시(다음 배포 재사용)
 # 임시 파일은 deploy 종료 시 자동 정리 (위 trap에 추가)
-trap 'rm -rf "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" "$LOCAL_TAR" 2>/dev/null' EXIT
+trap 'rm -rf "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" 2>/dev/null; rm -rf "$LOCAL_DIR" 2>/dev/null' EXIT
 ssh "$SSH_USER@$SERVER_IP" "cat /opt/campfire/infra/docker/.env" > "$LOCAL_ENV"
 chmod 600 "$LOCAL_ENV"
 if ! grep -q '^APP_URL=' "$LOCAL_ENV" || ! grep -q '^LIVEKIT_URL=' "$LOCAL_ENV"; then
@@ -192,13 +192,17 @@ fi
   cd "$PROJECT_ROOT/infra/docker"
   docker compose -f docker-compose.prod.yml --env-file "$LOCAL_ENV" build $BUILD_FLAGS web api admin
 )
-echo "  ✓ 로컬 빌드 완료 — save + rsync 델타 전송..."
-docker save docker-web:latest docker-api:latest docker-admin:latest -o "$LOCAL_TAR"
-TAR_SIZE=$(du -h "$LOCAL_TAR" | cut -f1)
-echo "  • tar 크기: $TAR_SIZE — rsync 시작(직전 배포 대비 델타만 전송)"
-ssh "$SSH_USER@$SERVER_IP" "mkdir -p $(dirname "$REMOTE_TAR")"
-rsync --inplace --partial -z --stats -e ssh "$LOCAL_TAR" "$SSH_USER@$SERVER_IP:$REMOTE_TAR"
-ssh "$SSH_USER@$SERVER_IP" "docker load -i $REMOTE_TAR"
+echo "  ✓ 로컬 빌드 완료 — save(OCI dir) + rsync 전송..."
+# docker save tar는 매 실행 바이트가 달라(rsync 델타 무효) → OCI 레이아웃으로 풀어
+# content-addressed blob(파일명=sha256) 단위로 rsync. 안 바뀐 layer는 --checksum으로 skip,
+# 바뀐 app layer만 새 digest 파일로 전송. --delete로 옛 blob 정리(REMOTE_DIR 무한증가 방지).
+rm -rf "$LOCAL_DIR" && mkdir -p "$LOCAL_DIR"
+docker save docker-web:latest docker-api:latest docker-admin:latest | tar -x -C "$LOCAL_DIR"
+DIR_SIZE=$(du -sh "$LOCAL_DIR" | cut -f1)
+echo "  • 이미지 크기: $DIR_SIZE — rsync 시작(바뀐 layer blob만 전송)"
+ssh "$SSH_USER@$SERVER_IP" "mkdir -p $REMOTE_DIR"
+rsync -a --delete --checksum -z --stats -e ssh "$LOCAL_DIR/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
+ssh "$SSH_USER@$SERVER_IP" "tar -c -C $REMOTE_DIR . | docker load"
 echo "  ✓ 빌드 + 전송 완료"
 
 # --- 5. 데이터 서비스 시작 (postgres, redis) ---
