@@ -61,6 +61,39 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #6 [2026-05-26] 도메인 대신 IP로 리다이렉트 — APP_URL/NEXTAUTH_URL이 IP로 고정
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE] [URGENT]
+**Raised by**: AI (URL 검수 요청)
+**Related**: `infra/deploy.sh:91`, `infra/docker/docker-compose.prod.yml`(92/82/93/133/159), `apps/web/src/lib/auth.ts`, 운영 `.env`(APP_URL)
+
+### Context
+도메인(`https://campfire.likelion.net`) 접속 시 일부 흐름(로그인 후/세션 리다이렉트)이 **IP(`https://152.70.246.166`)로 튕김**. 코드 검수 결과:
+- **앱 코드는 정상** — IP 하드코딩 없음. 네비게이션은 `window.location.origin`·`router.push('/...')`·`new URL('/', nextUrl)`로 현재 URL/요청 기반.
+- **원인은 인프라 환경설정**: `deploy.sh:91`이 `APP_URL=https://$SERVER_IP`(배포 인자=IP)로 APP_URL을 IP로 고정 → docker-compose가 이를 `NEXTAUTH_URL`(:92), `NEXT_PUBLIC_API_URL`(:82/93), `CORS_ORIGIN`(:133), 어드민 `NEXTAUTH_URL`(:159, `${APP_URL}/admin`)에 주입 → **NextAuth의 canonical URL이 IP**라 도메인 접속이어도 IP로 리다이렉트. nginx는 도메인 Host를 전달하지만 NEXTAUTH_URL=IP가 우선.
+
+### The Question
+다음 수정을 승인해 주세요(전부 금지영역이라 미수정 상태):
+1. **`deploy.sh`**: `APP_URL=https://$SERVER_IP` → 도메인 환경변수화. 예: `APP_URL="${PUBLIC_APP_URL:-https://campfire.likelion.net}"` (개발/운영 서버별 `PUBLIC_APP_URL` 주입, 추후 분리 대비).
+2. **`apps/web/src/lib/auth.ts`**: `trustHost: true` 추가 → NextAuth가 고정 NEXTAUTH_URL 대신 요청 Host(현재 URL)를 신뢰 → 도메인/개발 환경 자동 추종(robust).
+3. 운영 `.env`의 `APP_URL`을 도메인으로 갱신(CORS·LiveKit webhook 등 고정분도 도메인).
+
+### Options
+- **A**: ①+②+③ 모두 (정석, dev/prod 분리까지 대비). 작업량 중간, 금지영역 3곳.
+- **B**: ②(trustHost)만 — 코드 1줄, 가장 안전. NextAuth가 요청 Host 추종해 즉시 도메인 리다이렉트. APP_URL 자체는 IP로 남아 CORS/webhook엔 영향(점검 필요).
+- **C**: ①+③(APP_URL 도메인화)만 — env 정합. trustHost 없이도 NEXTAUTH_URL=도메인이라 해결. 단 dev/prod 서버 분리 시 매번 APP_URL 주입 필요.
+
+### Recommendation
+**A** 권장. ②(trustHost)로 "현재 URL 기반" 리다이렉트를 보장하고, ①③으로 CORS·webhook 등 고정 URL을 도메인 env로 정리하면 개발/운영 분리에도 견고. LiveKit webhook URL이 APP_URL 기반인지(내부 IP 사용 중일 수 있음) 적용 시 함께 확인.
+
+### Impact if Delayed
+로그인/세션 리다이렉트가 IP 노출 + self-signed cert 경고 재현 가능성, 도메인 일관성 저하. 기능 자체는 동작하나 UX·신뢰도 영향.
+
+### Workaround
+없음(인프라 설정). 코드 측은 이미 현재 URL 기반이라 추가 작업 불필요.
+
+---
+
 ## #5 [2026-05-26] 카메라 캡쳐 모니터링 — Prisma 마이그레이션 승인 요청
 **Status**: 🟢 Resolved
 **Response**: 2026-05-26 오너 승인 → feat/camera-capture-monitoring main 머지 + deploy.sh로 마이그레이션 적용. 추가 컬럼·테이블 모두 nullable/신규(데이터 손실 없음).
