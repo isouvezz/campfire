@@ -62,7 +62,8 @@ AI의 권장안과 이유.
 ## Active Issues
 
 ## #6 [2026-05-26] 도메인 대신 IP로 리다이렉트 — APP_URL/NEXTAUTH_URL이 IP로 고정
-**Status**: 🔴 Open
+**Status**: 🟢 Resolved
+**Response**: 2026-05-26 오너 승인 → ① auth.ts `trustHost:true` ② deploy.sh 템플릿 APP_URL을 `PUBLIC_APP_URL`(기본 도메인) ③ 운영 .env APP_URL→`https://campfire.likelion.net`. 배포 후 운영 검증: `campfire.likelion.net/login`→도메인 유지(IP 안 튕김) 확인.
 **Tags**: [REVIEW-GATE] [URGENT]
 **Raised by**: AI (URL 검수 요청)
 **Related**: `infra/deploy.sh:91`, `infra/docker/docker-compose.prod.yml`(92/82/93/133/159), `apps/web/src/lib/auth.ts`, 운영 `.env`(APP_URL)
