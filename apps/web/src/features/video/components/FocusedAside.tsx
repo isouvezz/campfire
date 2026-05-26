@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react';
-import { Track } from 'livekit-client';
+import { Track, ParticipantEvent } from 'livekit-client';
 import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-client';
 
 /**
@@ -140,7 +140,31 @@ function useRecentSpeakers(speakingNow: Participant[]): string[] {
   }, [tick]);
 }
 
+const TILE_TRACK_EVENTS: ParticipantEvent[] = [
+  ParticipantEvent.TrackPublished,
+  ParticipantEvent.TrackUnpublished,
+  ParticipantEvent.TrackMuted,
+  ParticipantEvent.TrackUnmuted,
+  ParticipantEvent.LocalTrackPublished,
+  ParticipantEvent.LocalTrackUnpublished,
+];
+
 const Tile = memo(function Tile({ participant }: { participant: LocalParticipant | RemoteParticipant }) {
+  // LiveKit은 participant 객체를 in-place 변경하므로(reference 불변) memo만으론 카메라 토글이
+  // 반영되지 않는다. 트랙 publish/mute 이벤트를 직접 구독해 이 Tile을 강제 re-render.
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const onChange = () => bump((t) => t + 1);
+    for (const evt of TILE_TRACK_EVENTS) {
+      (participant.on as (e: ParticipantEvent, fn: () => void) => Participant)(evt, onChange);
+    }
+    return () => {
+      for (const evt of TILE_TRACK_EVENTS) {
+        (participant.off as (e: ParticipantEvent, fn: () => void) => Participant)(evt, onChange);
+      }
+    };
+  }, [participant]);
+
   const camPub = participant.getTrackPublication(Track.Source.Camera);
   const cameraOn = camPub !== undefined && !camPub.isMuted;
   const name = participant.name || participant.identity;
