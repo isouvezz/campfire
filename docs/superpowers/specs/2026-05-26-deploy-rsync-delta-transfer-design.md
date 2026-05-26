@@ -62,6 +62,23 @@ A를 먼저 적용해 실측하고, 절감이 부족하면(예: tar 바이트 �
 
 Linux 서버에서 `tar -c -C <dir> . | docker load` 라운드트립도 검증 완료(3개 이미지 정상 로드).
 
+### 함정 — `[2/9]` 소스 전송의 `--delete`가 `REMOTE_IMG_DIR`을 지움
+
+구현 후 5회 배포까지 매번 전부 재전송돼 빌드 비결정성을 의심했으나, 계측(`rsync -i`) 결과
+**빌드·save·rsync 모두 정상**이고 blob은 동일했다. 진짜 원인은 별도였다:
+
+- `[2/9] 소스코드 전송`이 `rsync -azP --delete "$PROJECT_ROOT/" → /opt/campfire/`를 수행.
+- 영속 캐시 `/opt/campfire/.deploy/images`는 소스 트리에 없으므로 `--delete`가 **매 배포 삭제**.
+- 따라서 `[4/9]`의 rsync는 항상 빈 basis에 전체 전송.
+- 추가로, 캐시 변수명을 line 11의 기존 `REMOTE_DIR`(=`/opt/campfire`, 소스 전송 대상)과
+  같게 둬 **변수 충돌** 위험도 있었다.
+
+**해결:**
+1. `[2/9]` 제외 목록에 `--exclude='.deploy/'` 추가 → 캐시가 소스 `--delete`에서 보존됨.
+2. 캐시 변수를 `REMOTE_IMG_DIR`로 개명 → line 11 `REMOTE_DIR`과 분리.
+
+검증(수정 후): 무변경 2차 배포 이미지 전송 **291MB → 6.4KB (speedup 139890)**, health 통과.
+
 ## 설계 (최종)
 
 ### 변수 (현 180–182줄 교체)
