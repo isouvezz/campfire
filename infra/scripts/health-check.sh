@@ -16,7 +16,8 @@ cd "$COMPOSE_DIR"
 #    optional: 관측/알림/녹화 — 실패해도 사용자 영향 없으므로 경고만
 # Sprint 1·2 (egress·livekit 호스트 분리) 후 메인 web-1에는 egress/livekit 없음.
 # 두 서비스는 별 호스트 monitoring(prometheus role 라벨)으로 별도 alert.
-critical=(postgres redis web api admin nginx)
+# DB는 managed PG로 분리(2026-05-26) → postgres 컨테이너 없음. 앱은 pgbouncer 경유.
+critical=(redis pgbouncer web api admin nginx)
 optional=(prometheus grafana alertmanager loki promtail)
 
 echo "[health] 컨테이너 상태 확인 (critical=${#critical[@]}, optional=${#optional[@]})"
@@ -26,9 +27,11 @@ while :; do
   ps_output="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps --format '{{.Service}} {{.State}}')"
   bad=()
   for svc in "${critical[@]}"; do
-    state="$(echo "$ps_output" | awk -v s="$svc" '$1==s {print $2}')"
-    if [ "$state" != "running" ]; then
-      bad+=("$svc=${state:-missing}")
+    # 레플리카(web 등)는 여러 행 → 모든 인스턴스가 running이어야 통과.
+    # 행이 없으면(미존재) 또는 running 아닌 행이 하나라도 있으면 실패.
+    states="$(echo "$ps_output" | awk -v s="$svc" '$1==s {print $2}')"
+    if [ -z "$states" ] || printf '%s\n' "$states" | grep -qvx 'running'; then
+      bad+=("$svc=$(printf '%s' "${states:-missing}" | tr '\n' ',')")
     fi
   done
   if [ "${#bad[@]}" -eq 0 ]; then
