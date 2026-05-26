@@ -51,7 +51,7 @@ function ThreadMessageRow({
 
   return (
     <div className="group/reply relative flex gap-3 px-1 py-1">
-      <div className="w-9 flex-shrink-0">
+      <div className="w-7 flex-shrink-0">
         {isGroupStart ? (
           <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userRole={msg.userRole ?? undefined} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId ?? ''} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
             <Avatar userId={msg.userId} name={getMessageDisplayName(msg.userName)} avatarUrl={msg.userAvatarUrl} size="sm" />
@@ -230,18 +230,16 @@ export function ThreadPanel({
       closeLabel="스레드 닫기"
       widthClassName="md:w-[420px]"
       footer={
-        <div className="p-2">
-          <ChatInput
-            onSend={postThreadReply}
-            disabled={false}
-            classId={classId}
-            // draft/placeholder 키 격리 — 메인 채널 컴포저와 같은 channelId면 useChannelDraft
-            // localStorage 키가 겹쳐 입력 중 텍스트가 서로 덮어쓴다. 전송은 parentMessage.id 사용.
-            channelId={`thread:${parentMessage.id}`}
-            channelName={channelName}
-            channelType={channelType}
-          />
-        </div>
+        <ChatInput
+          onSend={postThreadReply}
+          disabled={false}
+          classId={classId}
+          // draft/placeholder 키 격리 — 메인 채널 컴포저와 같은 channelId면 useChannelDraft
+          // localStorage 키가 겹쳐 입력 중 텍스트가 서로 덮어쓴다. 전송은 parentMessage.id 사용.
+          channelId={`thread:${parentMessage.id}`}
+          channelName={channelName}
+          channelType={channelType}
+        />
       }
     >
       <div className="border-b border-[#202225] px-3 py-3">
