@@ -62,7 +62,8 @@ AI의 권장안과 이유.
 ## Active Issues
 
 ## #5 [2026-05-26] 카메라 캡쳐 모니터링 — Prisma 마이그레이션 승인 요청
-**Status**: 🔴 Open
+**Status**: 🟢 Resolved
+**Response**: 2026-05-26 오너 승인 → feat/camera-capture-monitoring main 머지 + deploy.sh로 마이그레이션 적용. 추가 컬럼·테이블 모두 nullable/신규(데이터 손실 없음).
 **Tags**: [REVIEW-GATE]
 **Raised by**: AI (camera-capture-monitoring 구현, Task 1)
 **Related**: `docs/superpowers/plans/2026-05-26-camera-capture-monitoring.md` Task 1, `prisma/migrations/20260526000000_add_capture_skips/migration.sql`, 브랜치 `feat/camera-capture-monitoring`
