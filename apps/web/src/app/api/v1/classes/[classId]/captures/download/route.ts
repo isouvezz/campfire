@@ -3,7 +3,6 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
 import { canViewCaptures } from '@/lib/capture-access';
-import archiver from 'archiver';
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -29,6 +28,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ classId:
     return NextResponse.json({ error: { code: 'STORAGE_ERROR', message: 'OCI not configured' } }, { status: 500 });
   }
 
+  // archiver는 CJS(`export =`) 모듈이라 정적 default import 시 번들에서 default 누락 경고 →
+  // 동적 import의 .default로 함수를 가져온다(S3와 동일 패턴).
+  const archiver = (await import('archiver')).default;
   const { S3Client, GetObjectCommand } = await import('@aws-sdk/client-s3');
   const s3 = new S3Client({
     region: 'us-east-1',
