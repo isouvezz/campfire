@@ -1,7 +1,7 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import { Settings } from 'lucide-react';
+import { Settings, Monitor } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
@@ -138,14 +138,26 @@ export function ProfileFooter({
           </div>
         </button>
         {selectedClassId && canEditClassSettings(enrollmentRole, session?.user?.role === 'ADMIN') && (
-          <button
-            onClick={onOpenClassSettings}
-            className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-            title="클래스 설정"
-            aria-label="클래스 설정 열기"
-          >
-            <Settings size={16} />
-          </button>
+          <>
+            <a
+              href={`/c/${selectedClassId}/captures`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              title="캡쳐 모니터링 (새 탭)"
+              aria-label="캡쳐 모니터링 열기"
+            >
+              <Monitor size={16} />
+            </a>
+            <button
+              onClick={onOpenClassSettings}
+              className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              title="클래스 설정"
+              aria-label="클래스 설정 열기"
+            >
+              <Settings size={16} />
+            </button>
+          </>
         )}
       </div>
 
