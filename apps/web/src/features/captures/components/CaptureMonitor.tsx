@@ -1,5 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCaptures } from '../hooks/useCaptures';
 import { CaptureThumb } from './CaptureThumb';
 
@@ -26,6 +27,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
   const [slot, setSlot] = useState('all');
   const [tab, setTab] = useState<'slot' | 'user'>('slot');
   const [exclude, setExclude] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const { data, loading, error } = useCaptures(baseUrl, date);
 
   const excludeSet = useMemo(
@@ -38,6 +40,16 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
     () => (data?.jobs ?? []).filter((j) => slot === 'all' || j.jobId.slice(-4) === slot),
     [data, slot],
   );
+
+  function toggleCollapse(jobId: string) {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(jobId)) next.delete(jobId); else next.add(jobId);
+      return next;
+    });
+  }
+  const expandAll = () => setCollapsed(new Set());
+  const collapseAll = () => setCollapsed(new Set(visibleJobs.map((j) => j.jobId)));
 
   return (
     <div className="flex h-full flex-col">
@@ -64,21 +76,35 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
         {data && tab === 'slot' && visibleJobs.length === 0 && (
           <p className="text-sm text-zinc-500">해당 시간대에 기록이 없습니다.</p>
         )}
-        {data && tab === 'slot' && visibleJobs.map((job) => (
+        {data && tab === 'slot' && visibleJobs.length > 0 && (
+          <div className="mb-2 flex gap-3 text-xs text-zinc-400">
+            <button onClick={expandAll} className="hover:text-zinc-200">모두 펴기</button>
+            <button onClick={collapseAll} className="hover:text-zinc-200">모두 접기</button>
+          </div>
+        )}
+        {data && tab === 'slot' && visibleJobs.map((job) => {
+          const isCollapsed = collapsed.has(job.jobId);
+          return (
           <div key={job.jobId} className="mb-4 rounded-lg bg-[#26282d] p-3">
             <div className="mb-2 flex items-center justify-between text-sm font-semibold text-white">
-              <span>{job.jobId.slice(-4, -2)}:{job.jobId.slice(-2)} · 캡쳐 {job.summary.captured} / 스킵 {job.summary.skipped} / 무응답 {job.summary.noResponse}</span>
+              <button onClick={() => toggleCollapse(job.jobId)} className="flex items-center gap-1.5 hover:text-orange-200">
+                {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+                <span>{job.jobId.slice(-4, -2)}:{job.jobId.slice(-2)} · 캡쳐 {job.summary.captured} / 스킵 {job.summary.skipped} / 무응답 {job.summary.noResponse}</span>
+              </button>
               {downloadUrl && (
                 <a href={`${downloadUrl}?jobId=${job.jobId}`} className="rounded bg-orange-600/80 px-2 py-1 text-xs text-white">파일로 다운로드</a>
               )}
             </div>
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
-              {job.entries.filter((e) => !excludeSet.has(e.name)).map((e, i) => (
-                <CaptureThumb key={e.userId} index={i + 1} entry={e} />
-              ))}
-            </div>
+            {!isCollapsed && (
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+                {job.entries.filter((e) => !excludeSet.has(e.name)).map((e, i) => (
+                  <CaptureThumb key={e.userId} index={i + 1} entry={e} />
+                ))}
+              </div>
+            )}
           </div>
-        ))}
+          );
+        })}
         {data && tab === 'user' && data.roster.filter((m) => !excludeSet.has(m.name)).map((m) => (
           <div key={m.userId} className="mb-3">
             <div className="mb-1 text-sm font-medium text-zinc-200">{m.name}</div>
