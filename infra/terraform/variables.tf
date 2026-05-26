@@ -104,9 +104,9 @@ variable "db_pg_version" {
 }
 
 variable "db_shape" {
-  description = "managed PG flex shape (PostgreSQL. 접두사 필요). 테넌시 가용·활성: PostgreSQL.VM.Standard.E5.Flex. (E4는 미활성)"
+  description = "managed PG flex shape. OCI가 OCPU/메모리를 붙여 확장(.4.32GB)하므로, state drift(강제 재생성) 방지를 위해 확장형 그대로 사용."
   type        = string
-  default     = "PostgreSQL.VM.Standard.E5.Flex"
+  default     = "PostgreSQL.VM.Standard.E5.Flex.4.32GB"
 }
 
 variable "db_instance_count" {
