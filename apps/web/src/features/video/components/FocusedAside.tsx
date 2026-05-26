@@ -172,7 +172,7 @@ const Tile = memo(function Tile({ participant }: { participant: LocalParticipant
 
   if (cameraOn && camPub) {
     return (
-      <div className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover">
+      <div className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover">
         <ParticipantTile trackRef={{ participant, publication: camPub, source: Track.Source.Camera }} />
       </div>
     );
