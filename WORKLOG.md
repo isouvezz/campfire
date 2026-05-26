@@ -29,6 +29,44 @@
 
 ---
 
+## 2026-05-26 (카메라 캡쳐 모니터링 기능 + 카메라/영상 버그 다수 + UI 폴리시 + 도메인 URL 수정)
+
+### 컨텍스트
+야간 코드리뷰 잔여 검토로 시작 → 라운지 비활성화/UX 수정 → 신규 기능(카메라 캡쳐 모니터링) 브레인스토밍·구현·배포 → 실사용 피드백 기반 카메라/영상 버그 연쇄 수정·운영 검증. 하루 종일 commit 단위로 진행, 12회 배포(전부 health 통과).
+
+### Completed — 신규 기능: 카메라 캡쳐 모니터링
+- **spec→plan→subagent-driven 구현** (`docs/superpowers/specs|plans/2026-05-26-camera-capture-monitoring*`). 10분 자동캡쳐에 **스킵 로깅 + 매니저 조회 페이지 + 카메라 켜기 유도 모달** 추가.
+- 백엔드: `CaptureSkip` 모델(+enum, `Capture` 얼굴인식 nullable 예약) / 게이트헬퍼 `canViewCaptures` / 스킵·status·조회·이미지프록시·zip다운로드 API. TDD, 신규 테스트 39개.
+- 클라이언트: `useCameraCapture` 스킵 자가보고+유예·status·모달, `CameraPromptModal`(전체화면 강제), `camera-enable-request` 핸들러.
+- UI: `/c/[classId]/captures` — **AppShell pathname 패널로 렌더**(`(app)` 레이아웃이 children을 hidden 처리하므로). 시간대/학생 탭, 썸네일 오버레이, 라이트박스, **시간대 다중선택 드롭다운**, **이미지 크기(작게/보통/크게)**, 제외필터, 일괄다운로드. 진입은 **프로필 푸터 설정 옆 🖥️ 버튼(새 탭)**.
+- ⚠️ Prisma 마이그레이션(`20260526000000_add_capture_skips`) — **ESCALATION #5 승인 후 운영 적용**(drift 없음). 어드민 횡단 뷰는 별도 앱 아키텍처라 **후속 분리**([[project_camera_capture_monitoring_wip]]).
+
+### Completed — 카메라/영상 버그 (실사용 검증)
+- **치명: 강의 카메라 켜도 캡쳐 모달 반복** — `RoomCameraSync`가 원격 `trackPublished`만 구독, 본인 `localTrackPublished` 누락 → `captureStream` null 고정. local* 구독 추가. **운영 검증**(카메라 ON 트리거 시 캡쳐 201 업로드+모달 미표시).
+- **강의 우측 영상 타일 카메라 토글 미반영(W1-R10)** — `FocusedAside` Tile이 memo인데 LiveKit이 participant in-place 변경 → 트랙 이벤트 직접 구독으로 강제 재렌더. 운영 토글 검증.
+- `useParticipantEvents`에 Local* 이벤트 추가(ParticipantsPanel). 매니저 이상 카메라 OFF 모달 억제. 모달 트리거의 `userEnabled` 오판 제거(captureStream 단일 기준).
+- → 동일 버그 클래스(LiveKit 로컬 트랙 이벤트 누락) 전수 점검, [[reference_livekit_local_track_events]] 기록.
+
+### Completed — UI/UX 폴리시
+- 라운지 **진입점 비활성화**(설정탭·어드민 nav, `docs/lounge-disabled.md`) — 컴포넌트·백엔드는 보존.
+- 클래스 진입 redirect를 음성→**텍스트 채널 착지**로 수정(`chat/page.tsx`·`page.tsx`, type in [TEXT,ANNOUNCEMENT]).
+- 스레드 헤더·입력창 높이를 채팅과 통일, 아바타 빈공간 제거. 음성 패널 헤더 정렬. 공유화면 "님의 화면" 라벨 좌측하단. 강의 PiP 기본 테두리 orange-500/40.
+- 캡쳐 W1-R1(replyCount 이중증가) **재확인 기각**(오독), 코드리뷰 백로그·메모리 갱신.
+
+### Completed — 도메인 URL (ESCALATION #6, 승인 후)
+- 도메인 접속이 IP(152.70.246.166)로 튕기던 원인 = `deploy.sh` APP_URL=SERVER_IP → docker-compose가 NEXTAUTH_URL 등에 주입. **앱 코드는 현재 URL 기반으로 정상**이었음.
+- `auth.ts` **`trustHost:true`** + `deploy.sh` 템플릿 APP_URL을 `PUBLIC_APP_URL`(기본 도메인) env화 + 운영 .env APP_URL→도메인. **운영 검증**(로그인 리다이렉트 도메인 유지).
+
+### Notes / 재발방지
+- commitlint: subject 대문자 라틴 시작 거부 → 한글 시작(세션 중 수차 재발, [[feedback_commitlint_git_reset]]).
+- deploy.sh **로컬 빌드**라 배포 진행 중 워킹트리 편집 금지(빌드 컨텍스트 오염). 변경은 커밋 후 배포.
+- 땜질 지양: 카메라 모달 버그를 이벤트별로 3번 패치 후에야 근본(RoomCameraSync local 이벤트) 도달 — [[feedback_root_cause_over_patches]].
+
+### 미배포/잔여
+- 없음(전부 배포·검증 완료, main=origin 동기). 어드민 횡단 캡쳐 뷰만 후속 spec.
+
+---
+
 ## 2026-05-22 (활동 데이터 신뢰도 — 감사 + P0·P1·P2 + 운영 배포)
 
 ### 컨텍스트
