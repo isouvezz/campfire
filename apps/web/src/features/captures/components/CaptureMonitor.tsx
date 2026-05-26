@@ -75,7 +75,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-[#202225] px-4 py-3">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-          className="rounded bg-[#2c2e35] px-2 py-1 text-sm text-white" />
+          className="rounded bg-[#2c2e35] px-2 py-1 text-sm text-white [&::-webkit-calendar-picker-indicator]:invert" />
         <select value={slot} onChange={(e) => setSlot(e.target.value)}
           className="rounded bg-[#2c2e35] px-2 py-1 text-sm text-white"
           aria-label="시간대 선택">
@@ -115,9 +115,10 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
           return (
           <div key={job.jobId} className="mb-4 rounded-lg bg-[#26282d] p-3">
             <div className="mb-2 flex items-center justify-between text-sm font-semibold text-white">
-              <button onClick={() => toggleCollapse(job.jobId)} className="flex items-center gap-1.5 hover:text-orange-200">
-                {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-                <span>{job.jobId.slice(-4, -2)}:{job.jobId.slice(-2)} · 캡쳐 {job.summary.captured} / 스킵 {job.summary.skipped} / 무응답 {job.summary.noResponse}</span>
+              <button onClick={() => toggleCollapse(job.jobId)} className="flex items-baseline gap-1.5 hover:text-orange-200">
+                {isCollapsed ? <ChevronRight size={16} className="self-center" /> : <ChevronDown size={16} className="self-center" />}
+                <span>{job.jobId.slice(-4, -2)}:{job.jobId.slice(-2)}</span>
+                <span className="text-xs font-normal text-zinc-400">캡쳐 {job.summary.captured} / 스킵 {job.summary.skipped} / 무응답 {job.summary.noResponse}</span>
               </button>
               {downloadUrl && (
                 <a href={`${downloadUrl}?jobId=${job.jobId}`} className="rounded bg-orange-600/80 px-2 py-1 text-xs text-white">파일로 다운로드</a>
