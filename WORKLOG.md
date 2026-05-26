@@ -29,7 +29,7 @@
 
 ---
 
-## 2026-05-26 (카메라 캡쳐 모니터링 기능 + 카메라/영상 버그 다수 + UI 폴리시 + 도메인 URL 수정)
+## 2026-05-26 (카메라 캡쳐 모니터링 기능 + 카메라/영상 버그 다수 + UI 폴리시 + 도메인 URL + 배포 속도 최적화)
 
 ### 컨텍스트
 야간 코드리뷰 잔여 검토로 시작 → 라운지 비활성화/UX 수정 → 신규 기능(카메라 캡쳐 모니터링) 브레인스토밍·구현·배포 → 실사용 피드백 기반 카메라/영상 버그 연쇄 수정·운영 검증. 하루 종일 commit 단위로 진행, 12회 배포(전부 health 통과).
@@ -57,13 +57,26 @@
 - 도메인 접속이 IP(152.70.246.166)로 튕기던 원인 = `deploy.sh` APP_URL=SERVER_IP → docker-compose가 NEXTAUTH_URL 등에 주입. **앱 코드는 현재 URL 기반으로 정상**이었음.
 - `auth.ts` **`trustHost:true`** + `deploy.sh` 템플릿 APP_URL을 `PUBLIC_APP_URL`(기본 도메인) env화 + 운영 .env APP_URL→도메인. **운영 검증**(로그인 리다이렉트 도메인 유지).
 
+### Completed — 배포 속도 최적화 (rsync 델타, 이번 세션 핵심)
+- 배포 전송 병목(코드 한 줄 바꿔도 full image ~291MB scp) 개선. GHCR 검토했으나 인증 lifecycle 부담으로 보류 → 차선책 **rsync 델타**로 brainstorm→spec→plan→구현.
+- **단일 tar rsync는 무효**(docker save tar 비결정성, `Matched 0`) → **OCI 레이아웃 dir + `rsync --checksum`**로 선회(content-addressed blob 단위, `--size-only`는 manifest stale 위험으로 기각).
+- **진짜 원인 추적(5회 전부 재전송 → 계측)**: `[2/9]` 소스 rsync `--delete`가 영속 캐시 `/opt/campfire/.deploy/images`를 매 배포 삭제 + 변수명 충돌. → `--exclude='.deploy/'` + `REMOTE_IMG_DIR` 분리.
+- **실측**: 무변경 배포 291MB→**6.4KB**(speedup 14만), web 코드 변경 →**89.8MB**(web layer만, api/admin skip). 운영 다회 배포 health 통과.
+- 산출: `infra/deploy.sh`, spec/plan(`2026-05-26-deploy-rsync-delta-transfer-*`), **런북 `infra/DEPLOY.md`**(세션마다 헤매던 절차 정식화), 메모리 3건([[reference_deploy_image_transfer]]·[[project_deploy_dockerfile_layer_split]]·deploy-execution 런북 포인터).
+
+### Completed — UI 추가 폴리시 (사이드바·음성·녹화)
+- **음성 컨트롤바 사라짐**(음성↔강의 탭 왕복 후) — `VoiceControlBar`가 `vc-controls-slot`을 마운트 1회만 잡아 ChatPanel remount 시 떼어진 노드에 portal. `usePathname` 의존으로 경로 변경마다 슬롯 재취득.
+- **녹화 레이아웃 grid→speaker**(발화자 강조, `recording-egress.ts`).
+- 사이드바 카테고리 화살표 **이름 바로 우측으로**(처음 끝으로 보냈다가 정정, 접힘 badge는 ml-auto 우측), 카테고리 간격 8→16px, 카테고리·음성채널·DM 헤더 폰트 12px 통일, DM 접기 화살표 텍스트 우측 이동.
+
 ### Notes / 재발방지
 - commitlint: subject 대문자 라틴 시작 거부 → 한글 시작(세션 중 수차 재발, [[feedback_commitlint_git_reset]]).
 - deploy.sh **로컬 빌드**라 배포 진행 중 워킹트리 편집 금지(빌드 컨텍스트 오염). 변경은 커밋 후 배포.
-- 땜질 지양: 카메라 모달 버그를 이벤트별로 3번 패치 후에야 근본(RoomCameraSync local 이벤트) 도달 — [[feedback_root_cause_over_patches]].
+- 땜질 지양: 카메라 모달 버그를 이벤트별로 3번 패치 후에야 근본(RoomCameraSync local 이벤트) 도달 — [[feedback_root_cause_over_patches]]. 배포 델타도 추측(빌드 비결정성) 대신 `rsync -i` 계측으로 근본(step2 --delete) 확정.
+- 배포 절차는 이제 **`infra/DEPLOY.md`** 런북 한 장으로(명령·health 판정·함정).
 
 ### 미배포/잔여
-- 없음(전부 배포·검증 완료, main=origin 동기). 어드민 횡단 캡쳐 뷰만 후속 spec.
+- 없음(전부 배포·검증 완료, main=origin 동기). 후속: 어드민 횡단 캡쳐 뷰 spec, Dockerfile layer 분리(배포 web 변경분 90MB→수MB, [[project_deploy_dockerfile_layer_split]]).
 
 ---
 
