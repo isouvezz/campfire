@@ -29,9 +29,21 @@
 
 ---
 
-## 2026-05-27 (운영 DB 분리 — 동거 → OCI managed PostgreSQL HA cutover 완료)
+## 2026-05-27 (운영 DB 분리 + 앱 티어 스케일업 — 1000 동접 대비)
 
-### 컨텍스트
+### Completed — 앱 티어 스케일업 (8 OCPU + web 복제)
+- DB 분리 후 **부하 테스트(k6 1000 동접 socket.io)**: 2 OCPU 호스트 load 2.48 포화·connect 10% 실패 → "2코어 경합" 실측 확인(`docs/loadtest-results-2026-05-27.md`).
+- spec/plan(`2026-05-27-app-tier-scaleup*`)→ **메인 호스트 2→8 OCPU/12→48GB in-place resize**(reboot) + **web×2 레플리카**(nginx 도커 DNS resolver LB) + 호스트포트 제거(webhook은 이미 nginx 경유).
+- **api는 ×1 유지** — in-memory 스케줄러 7종 싱글톤 제약(×2면 중복 발사). 구현 중 정정.
+- health-check 레플리카 오판 버그 수정(다중 행 → 전 인스턴스 running 검사) + critical postgres→pgbouncer.
+- **재측정 결과**: connect 실패 10%→**0%**, p95 314→77ms, load 2.48/2코어→**1.49/8코어(~19%)**. ADR-009.
+
+### 미배포/잔여 (스케일업)
+- terraform state-drift(`uploads_lifecycle`·`boot_volume`) import, api 스케줄러 싱글톤화(api 수평확장 시), loadtest VM 분산 정밀 측정, 멀티호스트 HA·redis HA·모니터링 off-host(별도).
+
+---
+
+### 컨텍스트 (DB 분리)
 "DB가 웹서버와 동거 중인데 보안/안정성 괜찮나?" 질문 → 1000 동접 가정 분리 brainstorm→spec→plan→실행. 동거 DB(2vCPU 공유·SPOF·블래스트반경)를 OCI managed PostgreSQL(HA)로 분리.
 
 ### Completed
