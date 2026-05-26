@@ -29,6 +29,55 @@
 
 ---
 
+## 2026-05-26 (STT 파이프라인 Phase 1 PoC 골격 — feature/stt-pipeline-phase1)
+
+### 컨텍스트
+Jigasi → Campfire(LiveKit) 이관 과정에서 STT가 회귀로 사라진 상태. 외부 STT 서비스 `glob-daglo-vosk`를 그대로 재활용하면서, 데이터 플레인은 브라우저 ↔ Daglo 직결로, 컨트롤 플레인만 Campfire API에 흡수하는 구조 (docs/stt-pipeline.md § 2 D1~D10). Phase 1은 풀=1대 가정 PoC 골격.
+
+### Completed
+- **설계 문서**: `docs/stt-pipeline.md` — Part A 회의 어젠다(기술 결정 6개) + Part B 기술 설계 16절. Notion `12. STT 서버 구성 파이프라인` 동기화 완료.
+- **env**: `apps/web/src/lib/env.ts`에 `env.stt.*` 추가 — `enabled`, `dagloPool`(JSON), `callbackSecret`, `healthIntervalSec`, `healthFailThreshold`, `publicEnabled`(`NEXT_PUBLIC_*`).
+- **system_settings**: `isSttEnabled`, `getSttAllowedRoomKinds`, `isSttRecordStudents`, `isSttRequireConsent`, `getSttRetryMaxDelaySec` 헬퍼 + 30s 캐시 TTL 그대로.
+- **stt-pool 라이브러리** (`apps/web/src/lib/stt-pool.ts`):
+  - `parsePoolFromEnv` — env JSON 배열 파싱, 유효성 검증, default maxSlots=3
+  - `seedPool` / `getPool` — Redis `stt:pool` seed/조회
+  - `allocateSlot` — sticky affinity 우선 → free slots 최대 → Lua atomic SADD (race 방지)
+  - `releaseSlot`, `markDagloDown/Up`, `getPoolStatus`
+  - segment_seq INCR(failover 시 +1), session token (24-byte hex) 발급/검증 (Redis HASH, 12h TTL)
+  - `verifyCallbackSignature` — Daglo → Campfire HMAC-SHA256, dev fail-open / prod fail-closed
+- **API 엔드포인트 3개**:
+  - `POST /api/v1/stt/session` — 인증 + 룸 kind 화이트리스트 + Enrollment 권한 검증 + 슬롯 할당
+  - `POST /api/v1/stt/upload-complete` — Daglo callback, signature 검증, 슬롯 회수
+  - `GET /api/v1/stt/health` — admin 전용 풀 상태 조회
+- **클라이언트**:
+  - `apps/web/public/worklets/pcm-encoder.js` — 48k→16k 다운샘플 + PCM16LE 인코딩 AudioWorklet
+  - `apps/web/src/hooks/useStt.ts` — 슬롯 요청 → WS 연결 → PCM 송신 → ws.onclose 시 ring buffer 30s 유지하면서 exponential backoff(1s~5min) 재시도. failover 시 previousDagloId 전달.
+- **인프라**: `infra/docker/docker-compose.stt.yml` (daglo-1만, Phase 2에 daglo-2~4 코멘트), `infra/nginx/stt.conf` (WS upgrade + 4h proxy_timeout)
+- **테스트**: `stt-pool.test.ts` 12 케이스 — env 파싱 변형 7개, HMAC 시그니처 5개. 모두 통과.
+
+### 검증
+- `pnpm --filter @campfire/web exec eslint <stt-files>` — clean (exit 0)
+- `pnpm --filter @campfire/web typecheck` — STT 관련 에러 0. (cameraAlertConfig/cameraState 에러는 prisma generate 미실행 — 우리 작업 외)
+- `pnpm --filter @campfire/web test stt-pool` — 12 passed.
+
+### 의도적으로 deferred (Phase 2)
+- **Prisma 모델** (`SttTranscript/SttSegment/SttFailoverLog/StudentConsent`): schema.prisma는 Review Gate. PoC에선 Redis 슬롯만으로 충분.
+- **LiveKit webhook 분기**: Review Gate. 클라이언트가 unmount 시 ws.close(EOF)로 충분.
+- **헬스체크 워커, Socket.io 페일오버 broadcast, 세그먼트 머지, circuit breaker**: Phase 2.
+- **관리자 패널 `/admin/stt`, 학생 동의 모달**: Phase 3.
+
+### Next
+- 사용자 검토 + PR 생성
+- A4 회의 토픽 5개 확정 (AudioWorklet PoC, ring buffer 정책 A/B/C, sticky 알고리즘, 증설 절차, Daglo 패치 책임자)
+- Phase 2 진입 시 Prisma 모델 추가 PR 별도 (Review Gate 승인)
+
+### Notes
+- 브랜치: `feature/stt-pipeline-phase1` (main 베이스)
+- loadtest 작업은 `chore/loadtest-round1-wip` 브랜치에 별도 박제
+- Daglo 도커 외부 레포 `glob-daglo-vosk`에 `/healthz` + `segment_seq` 보존 + callback POST 패치 필요 (별도 PR)
+
+---
+
 ## 2026-05-22 (활동 데이터 신뢰도 — 감사 + P0·P1·P2 + 운영 배포)
 
 ### 컨텍스트

@@ -61,4 +61,27 @@ export const env = {
     url: optional('INTERNAL_SCHEDULER_URL', 'http://localhost:3001'),
     token: optional('INTERNAL_SCHEDULER_TOKEN', ''),
   },
+
+  /**
+   * STT 파이프라인 (docs/stt-pipeline.md 참조).
+   * 데이터 플레인은 브라우저 ↔ Daglo 도커 직결, 백엔드는 슬롯 분배만 담당.
+   */
+  stt: {
+    /** STT 마스터 스위치. false면 슬롯 할당 API가 503 응답. */
+    enabled: optional('STT_ENABLED', 'false'),
+    /**
+     * Daglo 도커 풀 JSON. 예시:
+     * `[{"id":"daglo-1","url":"wss://stt.campfire.../daglo-1","maxSlots":3}]`
+     * 비어있으면 풀 미구성 — API가 503 응답.
+     */
+    dagloPool: optional('STT_DAGLO_POOL', '[]'),
+    /** Daglo → Campfire callback 검증 시크릿 (HMAC 또는 Bearer). */
+    callbackSecret: optional('STT_CALLBACK_SECRET', ''),
+    /** 풀 헬스체크 주기(초). */
+    healthIntervalSec: optional('STT_HEALTH_INTERVAL_SEC', '30'),
+    /** down 판정 연속 실패 횟수. */
+    healthFailThreshold: optional('STT_HEALTH_FAIL_THRESHOLD', '3'),
+    /** 클라이언트 사이드 게이트 — NEXT_PUBLIC_* 로 번들 inline. */
+    publicEnabled: optional('NEXT_PUBLIC_STT_ENABLED', 'false'),
+  },
 } as const;

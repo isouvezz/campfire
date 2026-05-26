@@ -1,0 +1,71 @@
+# STT 파이프라인 — Daglo 풀 + Nginx 라우터 (docs/stt-pipeline.md § 11 참조).
+#
+# 이 compose는 별도 OCI 호스트(campfire-stt-1, campfire-stt-2)에서 단독 실행.
+# Campfire web/api 서버 호스트와 분리.
+#
+# 시작:
+#   docker compose -f docker-compose.stt.yml up -d
+#
+# Phase 1 PoC: daglo-1만 띄움. Phase 2에서 daglo-2/3/4 추가.
+#
+# 사전 요구사항:
+#   - .env.stt 파일에 DAGLO_API_KEY, OCI 자격증명 등
+#   - glob-daglo-vosk 이미지 빌드 또는 registry pull
+#   - infra/nginx/stt.conf 마운트
+version: '3.9'
+
+services:
+  daglo-1:
+    image: campfire/glob-daglo-vosk:latest
+    container_name: campfire-daglo-1
+    restart: unless-stopped
+    environment:
+      WEBSOCKET_PORT: 2700
+      DAGLO_API_KEY: ${DAGLO_API_KEY}
+      LANGUAGE: 'ko-KR'
+      SAMPLE_RATE: 16000
+      CHUNK_DURATION: 0.5
+      MIN_VOLUME_THRESHOLD: 0.005
+      MAX_RETRY_ATTEMPTS: 3
+      # OCI Object Storage (boto3 S3-compatible)
+      S3_BUCKET: ${STT_OCI_BUCKET:-stt-transcripts}
+      S3_REGION: ${STT_OCI_REGION:-ap-seoul-1}
+      S3_ENDPOINT: ${STT_OCI_ENDPOINT}
+      AWS_ACCESS_KEY_ID: ${STT_OCI_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STT_OCI_SECRET_KEY}
+      CONVERSATION_SAVE_PATH: /data/conversations
+      # Campfire callback
+      CAMPFIRE_CALLBACK_URL: ${CAMPFIRE_CALLBACK_URL}
+      STT_CALLBACK_SECRET: ${STT_CALLBACK_SECRET}
+    volumes:
+      - daglo-1-data:/data/conversations
+    expose:
+      - '2700'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:2700/healthz']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Phase 2에서 추가 인스턴스를 활성화. 동일 DAGLO_API_KEY 공유 OK (D4).
+  # daglo-2:
+  #   image: campfire/glob-daglo-vosk:latest
+  #   container_name: campfire-daglo-2
+  #   ...
+
+  nginx-stt:
+    image: nginx:1.27-alpine
+    container_name: campfire-nginx-stt
+    restart: unless-stopped
+    ports:
+      - '443:443'
+      - '80:80'
+    volumes:
+      - ../nginx/stt.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - daglo-1
+
+volumes:
+  daglo-1-data:

@@ -151,6 +151,96 @@ export async function isMaintenanceMode(): Promise<boolean> {
   }
 }
 
+/**
+ * STT 활성 여부 (env 보다 우선). 운영 중 즉시 끄기용.
+ * default true — env가 false면 env가 게이트로 막으므로 여긴 켜둠.
+ */
+export async function isSttEnabled(): Promise<boolean> {
+  try {
+    const map = await loadAll();
+    const b = readBoolean(map.get('stt.enabled'));
+    if (b === null) return true;
+    return b;
+  } catch {
+    return true;
+  }
+}
+
+export type SttRoomKind = 'video' | 'lounge' | 'voice';
+const ALL_STT_ROOM_KINDS: ReadonlySet<SttRoomKind> = new Set(['video', 'lounge', 'voice']);
+const DEFAULT_STT_ROOM_KINDS: ReadonlySet<SttRoomKind> = new Set(['video']);
+
+/**
+ * STT 활성 룸 종류 화이트리스트. 기본 ["video"]만.
+ * setting 값은 JSON 배열 문자열 또는 콤마 구분 문자열 둘 다 허용.
+ */
+export async function getSttAllowedRoomKinds(): Promise<ReadonlySet<SttRoomKind>> {
+  try {
+    const map = await loadAll();
+    const raw = map.get('stt.allowedRoomKinds');
+    const items = parseStringArray(raw);
+    if (!items) return DEFAULT_STT_ROOM_KINDS;
+    const set = new Set<SttRoomKind>();
+    for (const item of items) {
+      const v = item.trim().toLowerCase();
+      if (ALL_STT_ROOM_KINDS.has(v as SttRoomKind)) set.add(v as SttRoomKind);
+    }
+    return set.size === 0 ? DEFAULT_STT_ROOM_KINDS : set;
+  } catch {
+    return DEFAULT_STT_ROOM_KINDS;
+  }
+}
+
+/** 학생 마이크도 STT할지 여부. 기본 false. */
+export async function isSttRecordStudents(): Promise<boolean> {
+  try {
+    const map = await loadAll();
+    return readBoolean(map.get('stt.recordStudents')) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** 학생 동의 모달 표시 필수 여부. 기본 true. */
+export async function isSttRequireConsent(): Promise<boolean> {
+  try {
+    const map = await loadAll();
+    const b = readBoolean(map.get('stt.requireConsent'));
+    if (b === null) return true;
+    return b;
+  } catch {
+    return true;
+  }
+}
+
+/** 클라이언트 재시도 최대 간격(초). 기본 300. */
+export async function getSttRetryMaxDelaySec(): Promise<number> {
+  try {
+    const map = await loadAll();
+    const n = readNumber(map.get('stt.retryMaxDelaySec'));
+    if (n === null || n <= 0) return 300;
+    return n;
+  } catch {
+    return 300;
+  }
+}
+
+function parseStringArray(raw: unknown): string[] | null {
+  if (Array.isArray(raw)) return raw.filter((x): x is string => typeof x === 'string');
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === 'string');
+    } catch {
+      // fallthrough to comma split
+    }
+  }
+  return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
 export interface PlatformLogo {
   mode: 'text' | 'image';
   text: string;
