@@ -14,7 +14,6 @@ import {
   LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
   LOGIN_CARD_CLASSNAME,
-  LOGIN_REDIRECT_PATH,
   LOGO_BADGE_CLASSNAME,
   LOGO_EMOJI_CLASSNAME,
   NETWORK_ERROR,
@@ -22,6 +21,7 @@ import {
   buildLoginRequestInit,
   getSubmitAriaProps,
   parseLoginErrorMessage,
+  resolveSafeCallbackUrl,
   validateLoginInput,
 } from './_lib';
 
@@ -49,7 +49,9 @@ export default function LoginPage() {
       }
 
       setIsLoading(false);
-      router.push(LOGIN_REDIRECT_PATH);
+      // 로그인 전 접근하려던 경로(callbackUrl)로 복귀 — 없으면 기본 경로. 오픈 리다이렉트 방지 검증.
+      const callbackUrl = resolveSafeCallbackUrl(new URLSearchParams(window.location.search).get('callbackUrl'));
+      router.push(callbackUrl);
     } catch {
       setError(NETWORK_ERROR);
       setIsLoading(false);

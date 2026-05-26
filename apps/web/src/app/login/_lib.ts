@@ -9,6 +9,17 @@ export const NETWORK_ERROR = '서버에 연결할 수 없습니다. 잠시 후 �
 export const LOGIN_API_ENDPOINT = '/api/login';
 export const LOGIN_REDIRECT_PATH = '/';
 
+// 로그인 후 복귀 경로 검증 — 오픈 리다이렉트 방지.
+// 같은 출처 상대경로(단일 '/'로 시작)만 허용하고, 프로토콜-상대(//)·백슬래시 트릭·
+// /login 자기참조는 거부해 기본 경로로 폴백한다.
+export function resolveSafeCallbackUrl(raw: string | null | undefined): string {
+  if (!raw) return LOGIN_REDIRECT_PATH;
+  if (!raw.startsWith('/')) return LOGIN_REDIRECT_PATH;            // 절대/외부 URL 거부
+  if (raw.startsWith('//') || raw.startsWith('/\\')) return LOGIN_REDIRECT_PATH; // 프로토콜-상대 거부
+  if (raw === '/login' || raw.startsWith('/login?') || raw.startsWith('/login/')) return LOGIN_REDIRECT_PATH; // 자기참조 루프 방지
+  return raw;
+}
+
 // 로그인 에러 alert 영역의 DOM id. input의 aria-describedby가 이 id를 참조해
 // 스크린리더가 invalid input을 안내할 때 에러 메시지를 함께 읽어준다.
 export const LOGIN_ERROR_ID = 'login-error';
