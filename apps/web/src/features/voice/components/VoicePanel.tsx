@@ -29,7 +29,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggle
   // md↑: 채팅 우측 사이드 패널(세로), md미만: 하단 패널.
   return (
     <div className="flex flex-col border-t border-zinc-700 bg-[#232428] md:h-full md:w-72 md:shrink-0 md:border-t-0 md:border-l">
-      <div className="flex items-center justify-between px-3 py-1.5">
+      <div className="flex h-12 items-center justify-between border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2">
         <div className="flex items-center gap-2">
           <div className={`h-2 w-2 rounded-full ${toneColor} ${conn.tone === 'pending' || conn.tone === 'warn' ? 'animate-pulse' : ''}`} />
           <span className="text-xs font-medium text-green-400">🔊 {channelName}</span>
