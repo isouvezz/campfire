@@ -135,13 +135,13 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         className="flex flex-1 items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-300"
         aria-label={collapsed ? '펼치기' : '접기'}
       >
-        {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
-        <span className="truncate">{name}</span>
+        <span className="flex-1 truncate text-left">{name}</span>
         {collapsed && collapsedUnread != null && collapsedUnread > 0 && (
           <span className="inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#f04747] px-1 text-[9px] font-bold leading-none text-white">
             {collapsedUnread > 99 ? '99+' : collapsedUnread}
           </span>
         )}
+        {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
       </button>
       {showActions && (
         <div className="flex gap-0.5 invisible group-hover:visible focus-within:visible">
