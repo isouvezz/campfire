@@ -19,6 +19,8 @@
 - `apps/web/src/app/api/v1/camera-captures/skip/__tests__/route.test.ts`
 - `apps/web/src/app/api/v1/camera-captures/[id]/image/route.ts` — 이미지 프록시
 - `apps/web/src/app/api/v1/camera-captures/[id]/image/__tests__/route.test.ts`
+- `apps/web/src/app/api/v1/camera-captures/status/route.ts` — 멀티 디바이스 캡쳐 여부 조회 (+test)
+- `apps/web/src/features/camera/components/CameraPromptModal.tsx` — 카메라 켜기 유도 모달 (+test)
 - `apps/web/src/app/api/v1/classes/[classId]/captures/route.ts` — 클래스 조회
 - `apps/web/src/app/api/v1/classes/[classId]/captures/__tests__/route.test.ts`
 - `apps/web/src/app/api/v1/classes/[classId]/captures/download/route.ts` — 잡 단위 zip
@@ -33,7 +35,11 @@
 
 **수정:**
 - `prisma/schema.prisma` — `CaptureSkip` 모델 + `CaptureSkipReason` enum + `Capture`에 nullable 2컬럼
-- `apps/web/src/features/camera/hooks/useCameraCapture.ts` — 스킵 자가보고 추가
+- `apps/web/src/features/camera/hooks/useCameraCapture.ts` — 스킵 자가보고 + 카메라 OFF 시 유예·status 체크·모달 트리거
+- `apps/web/src/features/camera/store.ts` — `pendingCaptureModal` 상태 추가
+- `apps/web/src/features/camera/hooks/useCamera.ts` — `camera-enable-request` 수신 시 `userEnabled=true`(채팅 카메라 ON)
+- `apps/web/src/features/voice/components/VoiceRoom.tsx`, `apps/web/src/features/video/components/VideoRoom.tsx` — `camera-enable-request` 수신 시 `localParticipant.setCameraEnabled(true)`(룸 카메라 ON)
+- `apps/web/src/components/layout/AppShell.tsx` — `CameraPromptModal` 마운트
 - `apps/web/src/components/layout/sidebars/ChatSidebar.tsx` — "캡쳐 모니터링" 진입(매니저 한정)
 - `apps/admin/src/components/AdminSidebar.tsx` — "캡쳐 모니터링" nav
 
@@ -322,16 +328,117 @@ git add apps/web/src/app/api/v1/camera-captures/skip
 git commit -m "feat(capture): 스킵 보고 엔드포인트(POST /camera-captures/skip)"
 ```
 
-### Task 4: 클라이언트 스킵 자가보고
+### Task 3b: 멀티 디바이스 status 엔드포인트
+
+**Files:**
+- Create: `apps/web/src/app/api/v1/camera-captures/status/route.ts`
+- Test: `apps/web/src/app/api/v1/camera-captures/status/__tests__/route.test.ts`
+
+- [ ] **Step 1: 실패 테스트 작성**
+
+```typescript
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+const { mockAuth, mockPrisma } = vi.hoisted(() => ({
+  mockAuth: vi.fn(),
+  mockPrisma: { capture: { findUnique: vi.fn() } },
+}));
+vi.mock('@/lib/auth', () => ({ auth: mockAuth }));
+vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
+import { GET } from '../route';
+function req(qs: string) { return new Request(`http://x/api/v1/camera-captures/status?${qs}`); }
+
+describe('GET camera-captures status', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockAuth.mockResolvedValue({ user: { id: 'u-1', role: 'USER' } });
+  });
+  it('캡쳐 있으면 captured:true', async () => {
+    mockPrisma.capture.findUnique.mockResolvedValue({ id: 'cap-x' });
+    const res = await GET(req('jobId=cap-202605261000'));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.captured).toBe(true);
+  });
+  it('캡쳐 없으면 captured:false', async () => {
+    mockPrisma.capture.findUnique.mockResolvedValue(null);
+    expect((await (await GET(req('jobId=cap-1'))).json()).data.captured).toBe(false);
+  });
+  it('미인증 401', async () => {
+    mockAuth.mockResolvedValue(null);
+    expect((await GET(req('jobId=cap-1'))).status).toBe(401);
+  });
+  it('jobId 누락 400', async () => {
+    expect((await GET(req(''))).status).toBe(400);
+  });
+});
+```
+
+- [ ] **Step 2: 실패 확인**
+
+Run: `pnpm --filter @campfire/web exec vitest run src/app/api/v1/camera-captures/status/__tests__/route.test.ts`
+Expected: FAIL (GET not defined)
+
+- [ ] **Step 3: 구현**
+
+```typescript
+// apps/web/src/app/api/v1/camera-captures/status/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+const SAFE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export async function GET(req: NextRequest): Promise<NextResponse> {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+  const jobId = req.nextUrl.searchParams.get('jobId');
+  if (!jobId || !SAFE.test(jobId)) {
+    return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'jobId required' } }, { status: 400 });
+  }
+  const captured = await prisma.capture.findUnique({
+    where: { userId_jobId: { userId: session.user.id, jobId } },
+    select: { id: true },
+  });
+  return NextResponse.json({ data: { captured: !!captured } });
+}
+```
+
+- [ ] **Step 4: 통과 확인**
+
+Run: `pnpm --filter @campfire/web exec vitest run src/app/api/v1/camera-captures/status/__tests__/route.test.ts`
+Expected: PASS (4 tests)
+
+- [ ] **Step 5: 커밋**
+
+```bash
+git add apps/web/src/app/api/v1/camera-captures/status
+git commit -m "feat(capture): 멀티 디바이스 캡쳐 여부 status 엔드포인트"
+```
+
+### Task 4: 클라이언트 스킵 자가보고 + 카메라 OFF 모달 트리거
 
 **Files:**
 - Modify: `apps/web/src/features/camera/hooks/useCameraCapture.ts`
+- Modify: `apps/web/src/features/camera/store.ts`
 
-- [ ] **Step 1: 핸들러 내 skip 보고 추가**
+- [ ] **Step 0: 카메라 스토어에 `pendingCaptureModal` 추가**
 
-`useCameraCapture.ts`의 `s.on('camera:capture-request', ...)` 핸들러를 아래로 교체. (classId를 먼저 읽고, 각 실패 지점에서 `reportSkip` 호출. classId 없으면 보고 안 함.)
+`store.ts`의 `CameraStore` 인터페이스에 추가:
+```typescript
+  /** 카메라 OFF로 캡쳐 못 했고 다른 기기도 안 찍었을 때 띄울 모달 대상. */
+  pendingCaptureModal: { jobId: string; classId: string } | null;
+  setPendingCaptureModal: (v: { jobId: string; classId: string } | null) => void;
+```
+초기값 `pendingCaptureModal: null,` + setter `setPendingCaptureModal: (pendingCaptureModal) => set({ pendingCaptureModal }),` 추가.
+
+- [ ] **Step 1: 핸들러 내 skip 보고 + 모달 흐름 추가**
+
+`useCameraCapture.ts`의 `s.on('camera:capture-request', ...)` 핸들러를 아래로 교체. CAMERA_OFF는 즉시 보고하지 않고 유예 후 status 확인 → 미캡쳐면 모달 트리거. (classId 없으면 보고/모달 모두 없음.)
 
 ```typescript
+    const STATUS_GRACE_MS = 6000;
+
     async function reportSkip(jobId: string, classId: string, reason: 'CAMERA_OFF' | 'CAPTURE_FAILED' | 'UPLOAD_FAILED') {
       try {
         await fetch('/api/v1/camera-captures/skip', {
@@ -341,13 +448,25 @@ git commit -m "feat(capture): 스킵 보고 엔드포인트(POST /camera-capture
       } catch { /* 보고 실패는 무시 — 캡쳐 본 흐름 방해 금지 */ }
     }
 
+    async function capturedOnAnyDevice(jobId: string): Promise<boolean> {
+      try {
+        const r = await fetch(`/api/v1/camera-captures/status?jobId=${jobId}`);
+        if (!r.ok) return false;
+        return (await r.json() as { data: { captured: boolean } }).data.captured;
+      } catch { return false; }
+    }
+
     s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
       const classId = readClassIdCookie();
-      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님, 보고 안 함
+      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님, 보고/모달 없음
 
       const stream = captureStreamRef.current;
       if (!stream || !userEnabledRef.current) {
-        void reportSkip(payload.jobId, classId, 'CAMERA_OFF');
+        // 카메라 OFF: 다른 기기(폰/태블릿)가 캡쳐 중일 수 있으니 유예 후 확인.
+        await new Promise((r) => setTimeout(r, STATUS_GRACE_MS));
+        if (await capturedOnAnyDevice(payload.jobId)) return; // 다른 기기가 처리 → 모달·스킵 없음
+        // 아무 기기도 안 켬 → 모달 트리거 (넘어가기 시 모달 컴포넌트가 CAMERA_OFF 스킵 보고)
+        useCameraStore.getState().setPendingCaptureModal({ jobId: payload.jobId, classId });
         return;
       }
 
@@ -386,8 +505,175 @@ Expected: Done (no errors)
 - [ ] **Step 3: 커밋**
 
 ```bash
-git add apps/web/src/features/camera/hooks/useCameraCapture.ts
-git commit -m "feat(capture): 캡쳐 스킵 시 사유 자가보고(CAMERA_OFF/CAPTURE_FAILED/UPLOAD_FAILED)"
+git add apps/web/src/features/camera/hooks/useCameraCapture.ts apps/web/src/features/camera/store.ts
+git commit -m "feat(capture): 스킵 자가보고 + 카메라 OFF 시 유예·status 체크 후 모달 트리거"
+```
+
+### Task 4b: 카메라 켜기 유도 모달
+
+**Files:**
+- Create: `apps/web/src/features/camera/components/CameraPromptModal.tsx`
+- Test: `apps/web/src/features/camera/components/__tests__/CameraPromptModal.test.tsx`
+- Modify: `apps/web/src/components/layout/AppShell.tsx` (마운트)
+
+- [ ] **Step 1: 실패 테스트 작성**
+
+```tsx
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, fireEvent } from '@testing-library/react';
+import { useCameraStore } from '../../store';
+import { CameraPromptModal } from '../CameraPromptModal';
+
+describe('CameraPromptModal', () => {
+  beforeEach(() => {
+    useCameraStore.setState({ pendingCaptureModal: { jobId: 'cap-1', classId: 'c-1' } });
+    vi.restoreAllMocks();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true } as Response)));
+  });
+
+  it('pendingCaptureModal 있으면 두 버튼 렌더', () => {
+    const { getByText } = render(<CameraPromptModal />);
+    expect(getByText('카메라 켜기')).toBeTruthy();
+    expect(getByText('넘어가기')).toBeTruthy();
+  });
+  it('카메라 켜기 → camera-enable-request dispatch + 모달 닫힘', () => {
+    const spy = vi.fn();
+    window.addEventListener('camera-enable-request', spy);
+    const { getByText } = render(<CameraPromptModal />);
+    fireEvent.click(getByText('카메라 켜기'));
+    expect(spy).toHaveBeenCalled();
+    expect(useCameraStore.getState().pendingCaptureModal).toBeNull();
+    window.removeEventListener('camera-enable-request', spy);
+  });
+  it('넘어가기 → 스킵 POST + 모달 닫힘', () => {
+    const { getByText } = render(<CameraPromptModal />);
+    fireEvent.click(getByText('넘어가기'));
+    expect(fetch).toHaveBeenCalledWith('/api/v1/camera-captures/skip', expect.objectContaining({ method: 'POST' }));
+    expect(useCameraStore.getState().pendingCaptureModal).toBeNull();
+  });
+  it('pendingCaptureModal 없으면 아무것도 렌더 안 함', () => {
+    useCameraStore.setState({ pendingCaptureModal: null });
+    const { container } = render(<CameraPromptModal />);
+    expect(container.firstChild).toBeNull();
+  });
+});
+```
+
+- [ ] **Step 2: 실패 확인**
+
+Run: `pnpm --filter @campfire/web exec vitest run src/features/camera/components/__tests__/CameraPromptModal.test.tsx`
+Expected: FAIL
+
+- [ ] **Step 3: 구현**
+
+```tsx
+// apps/web/src/features/camera/components/CameraPromptModal.tsx
+'use client';
+import { useCameraStore } from '../store';
+
+/** 캡쳐 시 카메라 OFF + 다른 기기도 미캡쳐일 때 띄우는 강제 모달. 클릭 전까지 유지. */
+export function CameraPromptModal() {
+  const pending = useCameraStore((s) => s.pendingCaptureModal);
+  const setPending = useCameraStore((s) => s.setPendingCaptureModal);
+  if (!pending) return null;
+
+  function enableCamera() {
+    window.dispatchEvent(new CustomEvent('camera-enable-request'));
+    setPending(null);
+  }
+  function skip() {
+    const { jobId, classId } = pending!;
+    void fetch('/api/v1/camera-captures/skip', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId, classId, reason: 'CAMERA_OFF' }),
+    }).catch(() => {});
+    setPending(null);
+  }
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="mx-4 max-w-sm rounded-xl bg-[#2c2e35] p-6 text-center shadow-2xl">
+        <div className="mb-2 text-4xl">📷</div>
+        <h2 className="text-lg font-bold text-white">카메라를 켜 주세요</h2>
+        <p className="mt-2 text-sm text-zinc-400">수업 참여 확인을 위해 카메라가 필요합니다. 다른 기기(폰·태블릿)로 이미 켜져 있다면 이 창은 표시되지 않습니다.</p>
+        <div className="mt-5 flex gap-2">
+          <button onClick={enableCamera} className="flex-1 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500">카메라 켜기</button>
+          <button onClick={skip} className="flex-1 rounded-lg bg-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-600">넘어가기</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+- [ ] **Step 4: 통과 확인**
+
+Run: `pnpm --filter @campfire/web exec vitest run src/features/camera/components/__tests__/CameraPromptModal.test.tsx`
+Expected: PASS (4 tests)
+
+- [ ] **Step 5: AppShell에 마운트**
+
+`AppShell.tsx`에서 `useCameraCapture();` 호출 근처(컴포넌트 JSX 최상위)에 추가:
+```tsx
+import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
+// ... JSX return 내 최상위에:
+<CameraPromptModal />
+```
+
+- [ ] **Step 6: typecheck + 커밋**
+
+Run: `pnpm --filter @campfire/web typecheck`
+```bash
+git add apps/web/src/features/camera/components/CameraPromptModal.tsx apps/web/src/features/camera/components/__tests__/CameraPromptModal.test.tsx apps/web/src/components/layout/AppShell.tsx
+git commit -m "feat(capture): 카메라 켜기 유도 모달(전체화면 dimmed, 클릭 전 유지)"
+```
+
+### Task 4c: 카메라 켜기 요청 핸들러 (채팅 + 룸)
+
+**Files:**
+- Modify: `apps/web/src/features/camera/hooks/useCamera.ts` (채팅)
+- Modify: `apps/web/src/features/voice/components/VoiceRoom.tsx`, `apps/web/src/features/video/components/VideoRoom.tsx` (룸)
+
+- [ ] **Step 1: 채팅 — useCamera에 리스너 추가**
+
+`useCamera.ts`의 `useEffect` 안에 `camera-enable-request` 리스너 추가(언마운트 시 해제):
+```typescript
+    function onEnableRequest() {
+      // 채팅 모드: 사용자가 끈 카메라를 다시 켠다.
+      useCameraStore.getState().setUserEnabled(true);
+    }
+    window.addEventListener('camera-enable-request', onEnableRequest);
+    // ... 기존 return cleanup에 추가:
+    //   window.removeEventListener('camera-enable-request', onEnableRequest);
+```
+(주의: `isInRoom`이면 `userEnabled`만으론 룸 카메라가 안 켜지므로 룸 컴포넌트가 별도 처리 — Step 2.)
+
+- [ ] **Step 2: 룸 — VoiceRoom/VideoRoom에 LiveKit 카메라 켜기 리스너**
+
+각 룸 컴포넌트(`LiveKitRoom` context 내부, `useLocalParticipant` 사용 가능 위치)에 추가:
+```tsx
+import { useLocalParticipant } from '@livekit/components-react';
+// ...
+const { localParticipant } = useLocalParticipant();
+useEffect(() => {
+  function onEnable() { void localParticipant.setCameraEnabled(true); }
+  window.addEventListener('camera-enable-request', onEnable);
+  return () => window.removeEventListener('camera-enable-request', onEnable);
+}, [localParticipant]);
+```
+(`RoomCameraSync`와 같은 위치에 둘 수 있다. VoiceRoom은 음성 전용이라 카메라 publish가 가능해야 함을 확인 — 불가하면 VoiceRoom은 채팅과 동일하게 PiP 카메라로 fallback.)
+
+- [ ] **Step 3: typecheck + 런타임 확인**
+
+Run: `pnpm --filter @campfire/web typecheck`
+Expected: Done.
+dev에서 카메라 끈 채 트리거 시뮬(또는 강제로 `setPendingCaptureModal` 호출) → 모달 → "카메라 켜기" → 채팅/룸 카메라 ON 확인.
+
+- [ ] **Step 4: 커밋**
+
+```bash
+git add apps/web/src/features/camera/hooks/useCamera.ts apps/web/src/features/voice/components/VoiceRoom.tsx apps/web/src/features/video/components/VideoRoom.tsx
+git commit -m "feat(capture): camera-enable-request 수신 시 채팅/룸 카메라 ON"
 ```
 
 ---
@@ -1278,6 +1564,7 @@ Run: `bash scripts/audit/run.sh camera 2>/dev/null || echo "audit skip"`
 - [ ] **Step 3: 런타임 스모크 (run/verify 스킬)**
 
 dev 또는 운영 QA로: 매니저 계정 `/c/<classId>/captures` → 시간대/학생 탭·이미지 로드·다운로드. 어드민 `/captures` → 클래스 선택·동일 동작. 학생 계정 접근 차단 확인.
+카메라 모달: 카메라 끈 채 캡쳐 트리거(또는 `setPendingCaptureModal` 강제 호출) → 모달 표시 → "카메라 켜기"로 채팅/룸 카메라 ON, "넘어가기"로 스킵 기록 확인. **멀티 디바이스**: 한 기기 카메라 ON + 다른 기기 OFF → OFF 기기에 모달 안 뜨는지 확인(status=captured).
 
 - [ ] **Step 4: WORKLOG 갱신 + ESCALATION 마이그레이션 승인 항목 확인**
 
@@ -1286,6 +1573,7 @@ dev 또는 운영 QA로: 매니저 계정 `/c/<classId>/captures` → 시간대/
 ---
 
 ## Self-Review 결과 (작성자 점검)
-- **Spec 커버리지:** 스킵로깅(Task 3·4), 데이터모델(1), 조회(6), 이미지프록시(7), 다운로드(8), 오버레이(9), 시간대/학생 뷰(10·11), 제외필터(10), 어드민 횡단(12·13). 얼굴인식 제외·nullable 예약(1) — 모두 매핑됨.
-- **Placeholder:** 없음(모든 코드 스텝에 실제 코드). Task 11 Step2·13 Step1a는 코드베이스 구조 확인 후 위치 결정이 필요한 지점이라 명시적 분기로 표기.
-- **타입 일관성:** `JobEntry`/`JobGroup`/`CaptureRow`/`SkipRow`/`RosterMember`가 group-captures에서 정의되고 API·컴포넌트에서 동일 사용. `canViewCaptures(user, classId)` 시그니처 일관.
+- **Spec 커버리지:** 스킵로깅(Task 3·4), 데이터모델(1), 조회(6), 이미지프록시(7), 다운로드(8), 오버레이(9), 시간대/학생 뷰(10·11), 제외필터(10), 어드민 횡단(12·13). 얼굴인식 제외·nullable 예약(1). **카메라 켜기 모달(§4-A): status 엔드포인트(Task 3b), 카메라 OFF 흐름(Task 4), 모달 컴포넌트+AppShell 마운트(Task 4b), 채팅/룸 카메라 켜기 핸들러(Task 4c)** — 모두 매핑됨.
+- **Placeholder:** 없음(모든 코드 스텝에 실제 코드). Task 4c Step2(VoiceRoom 카메라 publish 가능 여부)·Task 11 Step2·13 Step1a는 코드베이스 구조 확인 후 위치/fallback 결정이 필요한 지점이라 명시적 분기로 표기.
+- **타입 일관성:** `JobEntry`/`JobGroup`/`CaptureRow`/`SkipRow`/`RosterMember`가 group-captures에서 정의되고 API·컴포넌트에서 동일 사용. `canViewCaptures(user, classId)` 시그니처 일관. `pendingCaptureModal: { jobId, classId } | null`이 store·useCameraCapture·CameraPromptModal에서 동일 형태.
+- **멀티 디바이스:** `(userId, jobId)` 유니크 기반 status 체크로 다른 기기 캡쳐 시 모달·스킵 모두 억제. 유예 6초로 업로드 지연 흡수.
