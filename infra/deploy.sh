@@ -173,13 +173,13 @@ fi
 # 로컬(arm64)에서 빌드 후 image를 압축 전송하는 방식으로 변경:
 #   - arch 일치(둘 다 arm64)하므로 cross-build 불필요
 #   - 서버 CPU 부담 0, 빌드 자체도 Mac 12-core가 훨씬 빠름
-#   - 매 배포마다 full image 전송 (~500-700MB gzip)
+#   - rsync 델타 전송: 직전 배포 tar를 basis로 바뀐 layer만 전송(REMOTE_TAR 영속)
 # compose가 모든 service의 required env(GRAFANA_PASSWORD 등)를 검증하므로
 # 서버 .env 전체를 ssh로 받아 임시 파일로 --env-file에 전달.
 echo "[4/9] Docker 이미지 빌드 (로컬)..."
 LOCAL_ENV="/tmp/campfire-deploy-env-$$"
-LOCAL_TAR="/tmp/campfire-images-$$.tar.gz"
-REMOTE_TAR="/tmp/campfire-images.tar.gz"
+LOCAL_TAR="/tmp/campfire-images.tar"             # 무압축 — rsync 델타 매칭 위해 gzip 제거. 매 배포 덮어씀
+REMOTE_TAR="/opt/campfire/.deploy/images.tar"    # 서버 영속 — 다음 배포 rsync 델타 basis
 # 임시 파일은 deploy 종료 시 자동 정리 (위 trap에 추가)
 trap 'rm -rf "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" "$LOCAL_TAR" 2>/dev/null' EXIT
 ssh "$SSH_USER@$SERVER_IP" "cat /opt/campfire/infra/docker/.env" > "$LOCAL_ENV"
@@ -192,12 +192,13 @@ fi
   cd "$PROJECT_ROOT/infra/docker"
   docker compose -f docker-compose.prod.yml --env-file "$LOCAL_ENV" build $BUILD_FLAGS web api admin
 )
-echo "  ✓ 로컬 빌드 완료 — 압축 + 전송..."
-docker save docker-web:latest docker-api:latest docker-admin:latest | gzip -1 > "$LOCAL_TAR"
+echo "  ✓ 로컬 빌드 완료 — save + rsync 델타 전송..."
+docker save docker-web:latest docker-api:latest docker-admin:latest -o "$LOCAL_TAR"
 TAR_SIZE=$(du -h "$LOCAL_TAR" | cut -f1)
-echo "  • tar 크기: $TAR_SIZE — scp 시작"
-scp "$LOCAL_TAR" "$SSH_USER@$SERVER_IP:$REMOTE_TAR"
-ssh "$SSH_USER@$SERVER_IP" "gunzip -c $REMOTE_TAR | docker load && rm -f $REMOTE_TAR"
+echo "  • tar 크기: $TAR_SIZE — rsync 시작(직전 배포 대비 델타만 전송)"
+ssh "$SSH_USER@$SERVER_IP" "mkdir -p $(dirname "$REMOTE_TAR")"
+rsync --inplace --partial -z --stats -e ssh "$LOCAL_TAR" "$SSH_USER@$SERVER_IP:$REMOTE_TAR"
+ssh "$SSH_USER@$SERVER_IP" "docker load -i $REMOTE_TAR"
 echo "  ✓ 빌드 + 전송 완료"
 
 # --- 5. 데이터 서비스 시작 (postgres, redis) ---
