@@ -15,7 +15,8 @@ export function canManageMember(
   return isManagementRole(actorRole);
 }
 
-export const TAB_IDS = ['general', 'members', 'groups', 'announcements', 'daily-popup', 'auto-messages', 'activity', 'report', 'color', 'lounge'] as const;
+// [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — 'lounge' 탭 비활성화. 재활성화: 배열 끝에 'lounge' 복원.
+export const TAB_IDS = ['general', 'members', 'groups', 'announcements', 'daily-popup', 'auto-messages', 'activity', 'report', 'color'] as const;
 export type TabId = typeof TAB_IDS[number];
 
 export const TAB_LABELS: Record<TabId, string> = {
@@ -28,5 +29,5 @@ export const TAB_LABELS: Record<TabId, string> = {
   activity: '수강생 현황',
   report: '활동 리포트',
   color: '클래스 색상',
-  lounge: '라운지',
+  // [LOUNGE-DISABLED 2026-05-26] lounge: '라운지',
 };
