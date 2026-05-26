@@ -661,6 +661,13 @@ export function AppShell() {
   // 현재 클래스에서의 역할
   const currentClassRole = useMemo(() => classes.find((c) => c.classId === selectedClassId)?.role, [classes, selectedClassId]);
 
+  // 매니저 이상은 카메라 OFF 알림 모달 미표시 — camera store에 반영
+  useEffect(() => {
+    useCameraStore.getState().setViewerIsManager(
+      session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole),
+    );
+  }, [currentClassRole, session?.user?.role]);
+
   // SearchModal용 채널 목록 메모이제이션
   const searchableChannels = useMemo(() =>
     channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name, classId: c.classId })),

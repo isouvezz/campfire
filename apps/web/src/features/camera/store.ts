@@ -17,6 +17,8 @@ interface CameraStore {
   captureStream: MediaStream | null;
   /** 카메라 OFF로 캡쳐 못 했고 다른 기기도 안 찍었을 때 띄울 모달 대상. */
   pendingCaptureModal: { jobId: string; classId: string } | null;
+  /** 현재 클래스에서 매니저 이상(ADMIN/강사/보조강사/매니저)인지. true면 카메라 OFF 알림 모달 미표시. */
+  viewerIsManager: boolean;
 
   setLocalStream: (stream: MediaStream | null) => void;
   setPermissionState: (state: CameraPermissionState) => void;
@@ -24,6 +26,7 @@ interface CameraStore {
   setUserEnabled: (enabled: boolean) => void;
   setCaptureStream: (stream: MediaStream | null) => void;
   setPendingCaptureModal: (v: { jobId: string; classId: string } | null) => void;
+  setViewerIsManager: (v: boolean) => void;
 }
 
 export const useCameraStore = create<CameraStore>((set) => ({
@@ -34,6 +37,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   userEnabled: true,
   captureStream: null,
   pendingCaptureModal: null,
+  viewerIsManager: false,
 
   // localStream이 변경되면 채팅 모드에서도 captureStream을 mirror.
   // 강의·라운지(isInRoom=true)일 땐 RoomCameraSync가 captureStream을 override함.
@@ -53,4 +57,5 @@ export const useCameraStore = create<CameraStore>((set) => ({
   setUserEnabled: (userEnabled) => set({ userEnabled }),
   setCaptureStream: (captureStream) => set({ captureStream }),
   setPendingCaptureModal: (pendingCaptureModal) => set({ pendingCaptureModal }),
+  setViewerIsManager: (viewerIsManager) => set({ viewerIsManager }),
 }));

@@ -65,7 +65,7 @@ function createMockRoom(local: Participant, remotes: Participant[] = []): {
 }
 
 describe('useParticipantEvents (registry pattern)', () => {
-  it('초기 마운트 시 local + remote 참가자에 4개 default 이벤트 attach', () => {
+  it('초기 마운트 시 local + remote 참가자에 8개 default 이벤트 attach', () => {
     const local = createMockParticipant('user-local');
     const r1 = createMockParticipant('user-1');
     const r2 = createMockParticipant('user-2');
@@ -73,9 +73,9 @@ describe('useParticipantEvents (registry pattern)', () => {
 
     renderHook(() => _useParticipantEventsWithRoom(room));
 
-    expect(local.listenerCount()).toBe(4);
-    expect(r1.listenerCount()).toBe(4);
-    expect(r2.listenerCount()).toBe(4);
+    expect(local.listenerCount()).toBe(8);
+    expect(r1.listenerCount()).toBe(8);
+    expect(r2.listenerCount()).toBe(8);
   });
 
   it('cleanup 시 모든 listener detach (누수 0)', () => {
@@ -84,8 +84,8 @@ describe('useParticipantEvents (registry pattern)', () => {
     const { room } = createMockRoom(local.participant, [r1.participant]);
 
     const { unmount } = renderHook(() => _useParticipantEventsWithRoom(room));
-    expect(local.listenerCount()).toBe(4);
-    expect(r1.listenerCount()).toBe(4);
+    expect(local.listenerCount()).toBe(8);
+    expect(r1.listenerCount()).toBe(8);
 
     unmount();
 
@@ -101,7 +101,7 @@ describe('useParticipantEvents (registry pattern)', () => {
     const newP = createMockParticipant('user-new');
     trigger(RoomEvent.ParticipantConnected, newP.participant);
 
-    expect(newP.listenerCount()).toBe(4);
+    expect(newP.listenerCount()).toBe(8);
   });
 
   it('ParticipantDisconnected 시 listener detach', () => {
@@ -110,7 +110,7 @@ describe('useParticipantEvents (registry pattern)', () => {
     const { room, trigger } = createMockRoom(local.participant, [r1.participant]);
     renderHook(() => _useParticipantEventsWithRoom(room));
 
-    expect(r1.listenerCount()).toBe(4);
+    expect(r1.listenerCount()).toBe(8);
     trigger(RoomEvent.ParticipantDisconnected, r1.participant);
     expect(r1.listenerCount()).toBe(0);
   });
@@ -127,7 +127,7 @@ describe('useParticipantEvents (registry pattern)', () => {
     trigger(RoomEvent.ParticipantConnected, dup.participant);
 
     // 4개 이벤트 x 1셋만 유지
-    expect(dup.listenerCount()).toBe(4);
+    expect(dup.listenerCount()).toBe(8);
   });
 
   it('동일 identity 다른 instance 등장 시 stale instance detach + 신규 attach', () => {
@@ -136,7 +136,7 @@ describe('useParticipantEvents (registry pattern)', () => {
     const { room, trigger } = createMockRoom(local.participant, [oldP.participant]);
     renderHook(() => _useParticipantEventsWithRoom(room));
 
-    expect(oldP.listenerCount()).toBe(4);
+    expect(oldP.listenerCount()).toBe(8);
 
     // 같은 identity로 SDK가 새 instance 생성한 시나리오 (재접속 등)
     const newP = createMockParticipant('user-x');
@@ -144,7 +144,7 @@ describe('useParticipantEvents (registry pattern)', () => {
 
     // 이전 instance는 detach, 새 instance는 attach
     expect(oldP.listenerCount()).toBe(0);
-    expect(newP.listenerCount()).toBe(4);
+    expect(newP.listenerCount()).toBe(8);
   });
 
   it('events 옵션으로 구독 셋 축소', () => {
