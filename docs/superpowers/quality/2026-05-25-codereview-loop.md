@@ -30,7 +30,7 @@ SAFE 후보:
 - [~] W1-S4 useMessages editMessage originalContent — **재확인 결과 버그 아님**(setMessages 업데이터가 동기 설정, ack는 네트워크 후라 항상 올바른 롤백). skip.
 - [ ] W1-S5 tiptap-validation depthExceeded 후 형제 순회 계속(대형 문서 DoS 경미). early-exit. (저가치)
 RISKY(보류):
-- [ ] W1-R1 useMessages handleThreadReplied 송신자 replyCount 이중증가(local event+broadcast). **단 이전 P1-6은 '서버 socket.to()로 sender 제외=정상'으로 결론냈음 — 충돌, 재확인 필수**
+- [~] W1-R1 useMessages handleThreadReplied 송신자 replyCount 이중증가 주장 → **2026-05-26 재확인 결과 버그 아님(오독), 기각.** 증가 경로는 둘뿐: ①로컬 `thread-reply-added`→handleThreadReply(useMessages.ts:414), ②소켓 `chat:thread:replied`→handleThreadReplied(useMessages.ts:295). 송신자는 REST 성공 후 ①(로컬 +1)만 받고, 서버 핸들러(apps/api/src/socket/chat-handler.ts:591)가 `io.to()`가 아닌 **`socket.to()`로 송신자 소켓을 제외** broadcast하므로 ②는 발동 안 함 → 송신자 정확히 +1. 타 참가자는 ②만 받아 +1. 멀티탭도 탭별 ①/② 분리로 일관. 이전 P1-6 '정상' 결론 유지. (리뷰가 `socket.to()` sender 제외를 놓침)
 - [ ] W1-R2 ChatPanel markAsRead 타이머가 messages 배열 re-ref마다 리셋 → 활성 채널서 읽음표시 안됨. deps를 messages[0]?.id로.
 - [ ] W1-R3 channel-categories POST position write-race(동시요청 동일 position). $transaction.
 - [ ] W1-R4 recording DELETE: ABORTED 먼저 쓰고 LiveKit 호출 실패 시 500+DB 불일치. 응답 shape.
