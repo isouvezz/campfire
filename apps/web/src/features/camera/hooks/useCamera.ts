@@ -69,6 +69,12 @@ export function useCamera(): void {
       if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     }
 
+    // camera-enable-request: CameraPromptModal의 "카메라 켜기" 버튼 → 채팅(룸 밖) 컨텍스트에서 카메라 ON
+    function onEnableRequest() {
+      useCameraStore.getState().setUserEnabled(true);
+    }
+    window.addEventListener('camera-enable-request', onEnableRequest);
+
     // 최초 1회 — 즉시 시작 (delay 없음)
     if (shouldRun(useCameraStore.getState())) {
       start();
@@ -91,6 +97,7 @@ export function useCamera(): void {
     return () => {
       mounted = false;
       if (restartTimer) clearTimeout(restartTimer);
+      window.removeEventListener('camera-enable-request', onEnableRequest);
       unsubscribe();
       stop();
     };

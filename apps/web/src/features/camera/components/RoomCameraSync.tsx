@@ -16,6 +16,13 @@ export function RoomCameraSync() {
   const { localParticipant } = useLocalParticipant();
   const setCaptureStream = useCameraStore((s) => s.setCaptureStream);
 
+  // camera-enable-request: CameraPromptModal의 "카메라 켜기" 버튼 → LiveKit 룸 내 카메라 ON
+  useEffect(() => {
+    function onEnable() { void localParticipant.setCameraEnabled(true); }
+    window.addEventListener('camera-enable-request', onEnable);
+    return () => window.removeEventListener('camera-enable-request', onEnable);
+  }, [localParticipant]);
+
   useEffect(() => {
     function sync() {
       const camPub = localParticipant.getTrackPublication(Track.Source.Camera);
