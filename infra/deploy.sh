@@ -88,7 +88,7 @@ if [ ! -f .env ] || grep -q "YOUR_SERVER_IP" .env; then
   INTERNAL_SCHEDULER_TOKEN=$(openssl rand -hex 32)
 
   cat > .env <<EOF
-APP_URL=https://$SERVER_IP
+APP_URL=${PUBLIC_APP_URL:-https://campfire.likelion.net}
 DB_USER=campfire
 DB_PASSWORD=$DB_PASSWORD
 DB_NAME=campfire
