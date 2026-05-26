@@ -89,6 +89,63 @@ variable "subnet_cidr" {
 }
 
 # ============================================
+# managed PostgreSQL (db.tf) — DB 분리
+# ============================================
+variable "db_subnet_cidr" {
+  description = "DB 전용 private subnet CIDR (앱 subnet과 겹치지 않게)"
+  type        = string
+  default     = "10.0.2.0/24"
+}
+
+variable "db_pg_version" {
+  description = "PostgreSQL 메이저 버전(스키마 기준 16)"
+  type        = string
+  default     = "16"
+}
+
+variable "db_shape" {
+  description = "managed PG flex shape (OCPU/메모리 독립 지정)"
+  type        = string
+  default     = "PostgreSQL.VM.Standard.E4.Flex"
+}
+
+variable "db_instance_count" {
+  description = "노드 수 — HA는 2 이상"
+  type        = number
+  default     = 2
+}
+
+variable "db_ocpu_count" {
+  description = "노드당 OCPU"
+  type        = number
+  default     = 4
+}
+
+variable "db_memory_gbs" {
+  description = "노드당 메모리(GB)"
+  type        = number
+  default     = 32
+}
+
+variable "db_storage_iops" {
+  description = "스토리지 IOPS(용량/shape에 맞춰 산정 — apply 전 OCI 권장값 확인)"
+  type        = number
+  default     = 75000
+}
+
+variable "db_admin_username" {
+  description = "managed PG 관리자 계정명"
+  type        = string
+  default     = "campfire_admin"
+}
+
+variable "db_admin_password" {
+  description = "managed PG 관리자 비밀번호 (민감 — tfvars에만, 커밋 금지)"
+  type        = string
+  sensitive   = true
+}
+
+# ============================================
 # Egress 워커 호스트 (ADR-007 Phase 1)
 # ============================================
 variable "egress_worker_count" {
