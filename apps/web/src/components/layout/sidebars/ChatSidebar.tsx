@@ -265,18 +265,6 @@ export const ChatSidebar = memo(function ChatSidebar({
         {/* 강의 entry (사이드바 최상단 — 일반 채널과 구분되는 디자인) */}
         {selectedClassId && <LectureEntry classId={selectedClassId} />}
 
-        {/* 캡쳐 모니터링 — 관리자/강사 전용 */}
-        {selectedClassId && canCreateChannel && (
-          <div className="px-2 pb-1">
-            <a
-              href={`/c/${selectedClassId}/captures`}
-              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-zinc-400 hover:bg-zinc-700/50 hover:text-zinc-200"
-            >
-              📸 캡쳐 모니터링
-            </a>
-          </div>
-        )}
-
         {/* 즐겨찾기 섹션 */}
         {selectedClassId && (
           <FavoritesSection
@@ -503,6 +491,18 @@ export const ChatSidebar = memo(function ChatSidebar({
                 })}
               </ul>
             )}
+          </div>
+        )}
+
+        {/* 캡쳐 모니터링 — 관리자/강사 전용 (DM 아래) */}
+        {selectedClassId && canCreateChannel && (
+          <div className="px-2 pt-1 pb-2">
+            <a
+              href={`/c/${selectedClassId}/captures`}
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-zinc-400 hover:bg-zinc-700/50 hover:text-zinc-200"
+            >
+              📸 캡쳐 모니터링
+            </a>
           </div>
         )}
       </div>
