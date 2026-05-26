@@ -1,6 +1,9 @@
 # dependencies
 node_modules/
 
+# brainstorming visual companion
+.superpowers/
+
 # build
 .next/
 dist/
