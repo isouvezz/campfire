@@ -29,6 +29,29 @@
 
 ---
 
+## 2026-05-27 (운영 DB 분리 — 동거 → OCI managed PostgreSQL HA cutover 완료)
+
+### 컨텍스트
+"DB가 웹서버와 동거 중인데 보안/안정성 괜찮나?" 질문 → 1000 동접 가정 분리 brainstorm→spec→plan→실행. 동거 DB(2vCPU 공유·SPOF·블래스트반경)를 OCI managed PostgreSQL(HA)로 분리.
+
+### Completed
+- **spec/plan**: `docs/superpowers/specs|plans/2026-05-26-db-separation*`. OCI 사전검증(HA 99.99%/RTO<2분/RPO0, PG16, 내장풀러 없음→PgBouncer, private+TLS verify-full, oci_psql_db_system).
+- **terraform**: `db.tf`(private subnet+NSG+managed PG HA) + Prisma `directUrl`(런타임 풀러/마이그레이션 직결 분리). plan 검증 add-only.
+- **apply**: 외부 차단 4개 돌파 — `dbsystem-count` quota(오너 증설)·`E4 미활성`(→E5.Flex)·`isRegionallyDurable` 단일AD(→false+AD)·shape 접두사. `campfire-db` HA 2노드(E5.Flex.4.32GB) 생성.
+- **cutover(점검 윈도우)**: campfire role+DB 생성 → 앱 중단 → pg_dump→managed PG restore(행수 213/9447 일치) → `.env`(PG_HOST/DIRECT_URL) → PgBouncer 도입 compose+deploy.sh를 main에 cherry-pick → 배포. health 전부 통과(drift 없음·적용=41).
+- **검증**: pgbouncer 경유 데이터 일치, 브라우저 로그인·채널·메시지 정상, 콘솔 에러 무해한 404 1건뿐.
+
+### 미배포/잔여 (Phase 5, 안정 확인 후)
+- 구 `campfire-postgres` 컨테이너는 running orphan(롤백 윈도우용) — 안정 후 stop+볼륨 정리.
+- ADR-008(DB 분리) 작성. loadtest 1000·페일오버 드릴 미실시.
+- `feat/db-cutover-prep` 브랜치는 cherry-pick으로 main 반영됨(삭제 가능).
+
+### Notes
+- managed PG: ap-seoul-1, E4 shape 테넌시 미활성(E5만), 단일 AD라 regional durability 불가. terraform state(로컬·gitignored) 유실 주의. [[project_db_separation_cutover_pending]]
+- commitlint이 "DB"/"ESCALATION" 대문자 시작 subject를 다회 거부 → 한글 시작 우회([[feedback_commitlint_git_reset]]).
+
+---
+
 ## 2026-05-26 (카메라 캡쳐 모니터링 기능 + 카메라/영상 버그 다수 + UI 폴리시 + 도메인 URL + 배포 속도 최적화)
 
 ### 컨텍스트

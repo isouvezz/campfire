@@ -62,7 +62,8 @@ AI의 권장안과 이유.
 ## Active Issues
 
 ## #7 [2026-05-26] 운영 DB 분리 — OCI managed PostgreSQL(HA) 비용·진행 승인 요청
-**Status**: 🔴 Open
+**Status**: 🟢 Resolved
+**Response**: 2026-05-27 오너 승인 → 한도 증설 → apply(E5.Flex/단일AD 보정) → cutover 완료. 앱이 managed PG(HA)+PgBouncer 사용 중. health 전부 통과, pgbouncer 경유 데이터(213/9447) 일치, 브라우저 로그인·채널·메시지 정상 검증. 잔여: 구 postgres orphan 정리·ADR-008(Phase 5, 안정 확인 후). [[project_db_separation_cutover_pending]]
 **Tags**: [REVIEW-GATE] [ADR-NEEDED]
 **Raised by**: AI (DB 분리 brainstorm→spec→plan 세션)
 **Related**: spec `docs/superpowers/specs/2026-05-26-db-separation-design.md`, plan `docs/superpowers/plans/2026-05-26-db-separation.md`, ADR-008(예정)
