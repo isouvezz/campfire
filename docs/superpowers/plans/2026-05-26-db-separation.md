@@ -156,13 +156,14 @@ git add prisma/schema.prisma
 git commit -m "feat(db): Prisma directUrl 추가(마이그레이션 직결/런타임 풀러 분리)"
 ```
 
-### Task 2.2: PgBouncer 컨테이너 (A안일 때만; B안이면 생략)
+### Task 2.2: PgBouncer 컨테이너 + CA 인증서 배포
 
-> Phase 0에서 OCI 내장 풀러(B안)로 결정됐으면 이 Task는 **건너뛰고** 접속 문자열만 내장 풀러로 설정.
+> Phase 0 검증 결과 **OCI 내장 풀러 없음 → PgBouncer 확정**(B안 폐기). managed PG는 TLS `verify-full` 강제라 **CA 인증서 `dbsystem.pub`** 를 앱 호스트에 두고 PgBouncer가 검증해야 한다.
 
 **Files:**
 - Modify: `infra/docker/docker-compose.prod.yml` (postgres 블록 제거, pgbouncer 추가)
 - Create: `infra/docker/pgbouncer/pgbouncer.ini`, `infra/docker/pgbouncer/userlist.txt`(템플릿; 실값은 .env/배포 시 주입)
+- 서버 배치: `/opt/campfire/infra/docker/pgbouncer/dbsystem.pub`(OCI 콘솔에서 다운로드, 미커밋 — `.gitignore`/`deploy.sh` exclude 확인)
 
 - [ ] **Step 1: pgbouncer.ini (transaction 모드)**
 
@@ -176,7 +177,8 @@ auth_type = scram-sha-256
 pool_mode = transaction
 max_client_conn = 1000
 default_pool_size = 20
-server_tls_sslmode = require
+server_tls_sslmode = verify-full
+server_tls_ca_file = /etc/pgbouncer/dbsystem.pub
 ```
 
 - [ ] **Step 2: compose에 pgbouncer 서비스 추가 + postgres 제거**
@@ -190,6 +192,7 @@ server_tls_sslmode = require
       PG_HOST: ${PG_HOST:?managed PG private endpoint 필수}
     volumes:
       - ./pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./pgbouncer/dbsystem.pub:/etc/pgbouncer/dbsystem.pub:ro   # OCI managed PG CA (verify-full)
     ports:
       - "127.0.0.1:6432:6432"
     healthcheck:
@@ -260,19 +263,18 @@ Expected: dump 파일 생성, 크기 > 0.
 
 - [ ] **Step 3: managed PG로 restore**
 
-Run: `pg_restore --no-owner --no-privileges -d "postgresql://<admin>@<endpoint>:5432/campfire?sslmode=require" /opt/campfire/backups/cutover-*.dump`
+Run(앱 호스트): `pg_restore --no-owner --no-privileges -d "postgresql://<admin>@<endpoint_fqdn>:5432/campfire?sslmode=verify-full&sslrootcert=/opt/campfire/infra/docker/pgbouncer/dbsystem.pub" /opt/campfire/backups/cutover-*.dump`
 Expected: 에러 없음(또는 무해한 already-exists만). 주요 테이블 행수 sanity:
-`psql "<endpoint>/campfire" -c "select count(*) from users; select count(*) from messages;"` 가 구 DB와 일치.
+`psql "postgresql://<admin>@<endpoint_fqdn>:5432/campfire?sslmode=verify-full&sslrootcert=.../dbsystem.pub" -c "select count(*) from users; select count(*) from messages;"` 가 구 DB와 일치.
 
 - [ ] **Step 4: 서버 `.env` 갱신**
 
 `/opt/campfire/infra/docker/.env`:
 ```
-PG_HOST=<managed PG private endpoint>
-DATABASE_URL=postgresql://campfire:<pw>@127.0.0.1:6432/campfire?sslmode=disable&pgbouncer=true   # 로컬 PgBouncer 경유
-DIRECT_URL=postgresql://campfire:<pw>@<endpoint>:5432/campfire?sslmode=require                    # PG 직결(마이그레이션)
+PG_HOST=<managed PG private endpoint FQDN>
+DATABASE_URL=postgresql://campfire:<pw>@127.0.0.1:6432/campfire?sslmode=disable&pgbouncer=true                          # 로컬 PgBouncer 경유(앱→풀러는 평문)
+DIRECT_URL=postgresql://campfire:<pw>@<endpoint_fqdn>:5432/campfire?sslmode=verify-full&sslrootcert=/opt/campfire/infra/docker/pgbouncer/dbsystem.pub   # PG 직결(마이그레이션, TLS verify-full)
 ```
-(B안 내장 풀러면 DATABASE_URL을 내장 풀러 엔드포인트로.)
 
 - [ ] **Step 5: 배포(전환 반영)**
 

@@ -44,6 +44,32 @@ POC 부하(load 0.13)에선 문제없으나, **1000 동접 실운영** 목표에
 
 확인 결과가 가정과 다르면 spec를 갱신한다.
 
+## ✅ 사전 검증 결과 (2026-05-26, OCI 공식 문서/terraform registry 기준)
+
+| 항목 | 결과 | 출처 |
+|------|------|------|
+| HA/페일오버 | `instance_count` ≥ 2 노드면 **자동 페일오버**(헬스체크/리소스고갈 트리거, 수초 내 standby 승격). **99.99% SLA, RTO < 2분, RPO 0(무손실)**. **regional data placement**로 AD 장애도 견딤 | high-availability.htm |
+| PG 버전 | **14·15·16·17 지원** → 현 스키마 **16 그대로 OK**. 마이너 업글은 유지보수 윈도우에 자동 | upgrades.htm |
+| 내장 풀러 | **없음.** Oracle이 **PgBouncer(transaction 모드) 사용을 직접 권장** → **A안(PgBouncer) 확정**, B안 폐기 | monitoring-troubleshooting-guide |
+| 네트워킹 | **private 전용**(퍼블릭 IP 불가). 앱은 같은 VCN/subnet에서 접속. 외부(로컬 Mac)는 **bastion 포트포워딩** 필요 | connect-to-db.htm |
+| TLS | **필수, `sslmode=verify-full`** + 콘솔에서 받은 **CA 인증서 `dbsystem.pub`** 필요. 포트 5432 | connect-to-db.htm |
+| 백업/PITR | 자동 백업 **일/주/월** 스케줄, 보존 **최대 35일**. 백업은 OCI Object Storage 과금 | backups.htm, billing |
+| terraform | **`oci_psql_db_system`**(provider oracle/oci 7.x). 필수: `shape`·`instance_count`·`db_version`·`storage_details`·`network_details`. flex로 `instance_ocpu_count`·`instance_memory_size_in_gbs` 독립 지정. 엔드포인트는 `oci_psql_db_system_connection_detail` data source | registry oracle/oci |
+| shape | **flex** 예: `PostgreSQL.VM.Standard.E4.Flex` — OCPU·메모리 독립 선택 | registry, pricing |
+
+**확정 사항:**
+- 풀러 = **PgBouncer transaction 모드**(plan Task 2.2 진행, B안 분기 제거).
+- 버전 = **16**.
+- HA = `instance_count=2` + regional placement.
+- 사이징(초기, loadtest로 확정): **4 OCPU / 32GB / storage 256GB(flex) / instance_count=2**, shape `PostgreSQL.VM.Standard.E4.Flex`.
+
+**설계 영향 추가 항목(검증으로 새로 드러남):**
+- **CA 인증서 배포**: `dbsystem.pub`를 앱 호스트에 두고 web/api/PgBouncer가 TLS `verify-full`로 검증하도록 마운트. → plan에 배포 단계 추가 필요.
+- **로컬 접속은 bastion 경유**: cutover의 dump/restore·진단은 앱 호스트(VCN 내)에서 수행하면 직결 가능. 로컬 Mac에서 직접 psql은 bastion 포트포워딩.
+- PgBouncer→PG는 `server_tls_sslmode=verify-full`(+CA), 앱→PgBouncer는 로컬 평문 가능.
+
+**비용:** 메모리 단가 확인됨(≤10GB $0.0194/GB·hr, >10GB 구간 $0.0136/GB·hr 추가). **OCPU/hr·Database Optimized Storage/GB·월 단가는 Oracle 가격 페이지가 봇 차단(403)이라 미확정** → Phase 0 Step 3에서 **OCI Cost Estimator/콘솔로 확정** 후 오너 승인. HA(2노드)는 단일 대비 약 2배.
+
 ## 아키텍처
 
 ```

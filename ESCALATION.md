@@ -61,6 +61,26 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #7 [2026-05-26] 운영 DB 분리 — OCI managed PostgreSQL(HA) 비용·진행 승인 요청
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE] [ADR-NEEDED]
+**Raised by**: AI (DB 분리 brainstorm→spec→plan 세션)
+**Related**: spec `docs/superpowers/specs/2026-05-26-db-separation-design.md`, plan `docs/superpowers/plans/2026-05-26-db-separation.md`, ADR-008(예정)
+
+### Context
+DB가 웹서버와 동거 중(2 vCPU/11GB 단일 호스트). 1000 동접 실운영 목표에서 ①2 vCPU 경합 ②단일 장애점 ③web 침해 시 DB 블래스트 반경 ④리소스 격리 부재가 리스크. **OCI managed PostgreSQL(HA)로 분리** 설계·plan 완료. Phase 0(OCI 사실 검증) 끝냄 — HA(99.99% SLA, RTO<2분, RPO0), PG16 지원, 내장풀러 없음→PgBouncer, private+TLS verify-full, terraform `oci_psql_db_system` 확인.
+
+### The Question
+**terraform `apply`(실 리소스 생성)·운영 cutover 진행 전 비용/사이징 승인.** OCPU·스토리지 정확 단가는 Oracle 가격 페이지 봇 차단으로 미확보 → **오너가 OCI Cost Estimator/콘솔로 월비용 확정** 필요.
+
+### Options
+- **Option A (권장)**: 초기 사이징 **4 OCPU / 32GB / storage 256GB / instance_count=2(HA)**, shape `PostgreSQL.VM.Standard.E4.Flex`. loadtest로 조정. HA는 단일 대비 약 2배 비용.
+- **Option B**: 단일 노드 + PITR로 시작(비용 절반), 트래픽 증가 시 HA 승급. (브레인스토밍에선 HA 선택했으나 비용 보고 재고 가능)
+- **Option C**: 분리 보류, 동거 유지하되 즉시 완화책(off-host 백업 검증 + web/api `mem_limit`)만 적용.
+
+### 승인 시 다음 단계
+plan Phase 1(terraform apply)→Phase 3(점검윈도우 cutover). 둘 다 사람 게이트로 별도 일정 합의.
+
 ## #6 [2026-05-26] 도메인 대신 IP로 리다이렉트 — APP_URL/NEXTAUTH_URL이 IP로 고정
 **Status**: 🟢 Resolved
 **Response**: 2026-05-26 오너 승인 → ① auth.ts `trustHost:true` ② deploy.sh 템플릿 APP_URL을 `PUBLIC_APP_URL`(기본 도메인) ③ 운영 .env APP_URL→`https://campfire.likelion.net`. 배포 후 운영 검증: `campfire.likelion.net/login`→도메인 유지(IP 안 튕김) 확인.
