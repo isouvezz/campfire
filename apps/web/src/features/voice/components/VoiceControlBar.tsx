@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { Track, ParticipantEvent, RoomEvent } from 'livekit-client';
 import type { LocalAudioTrack } from 'livekit-client';
@@ -15,6 +16,7 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
   const { localParticipant } = useLocalParticipant();
   const room = useRoomContext();
   const { toast } = useToast();
+  const pathname = usePathname();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [deafened, setDeafened] = useState(false);
@@ -72,7 +74,9 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
     }
   }
 
-  useEffect(() => { setSlot(document.getElementById('vc-controls-slot')); }, []);
+  // 탭 전환(음성↔강의 등)으로 ChatPanel이 remount되면 vc-controls-slot 노드가 새로 생긴다.
+  // 마운트 1회만 잡으면 옛(떼어진) 노드에 portal되어 컨트롤바가 사라지므로, 경로 변경마다 재취득.
+  useEffect(() => { setSlot(document.getElementById('vc-controls-slot')); }, [pathname]);
 
   const toastRef = useRef(toast); toastRef.current = toast;
   useEffect(() => {
