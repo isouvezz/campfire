@@ -65,10 +65,11 @@ resource "oci_psql_db_system" "campfire" {
   instance_ocpu_count         = var.db_ocpu_count     # 4
   instance_memory_size_in_gbs = var.db_memory_gbs     # 32
 
-  # storage_details: 설치 provider 버전의 스키마로 필드명 확인(아래는 일반형).
+  # storage_details (oci provider 5.47 스키마 기준).
   storage_details {
-    system_type = "OCI_OPTIMIZED_STORAGE"
-    iops        = var.db_storage_iops # shape/용량에 맞춰 산정
+    system_type           = "OCI_OPTIMIZED_STORAGE"
+    is_regionally_durable = true # 리전 내구성(HA regional placement에 부합)
+    iops                  = var.db_storage_iops # shape/용량에 맞춰 산정
   }
 
   network_details {
