@@ -92,7 +92,7 @@ services:
         # NEXT_PUBLIC_* 는 빌드 타임에 정적 파일에 inline되므로 build args로 전달해야 함
         NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL 필수}
         NEXT_PUBLIC_API_URL: ${APP_URL:?APP_URL 필수}
-    container_name: campfire-web
+    # container_name 제거 — 레플리카(deploy.replicas)는 고정 이름 불가. 서비스명 web으로 DNS LB.
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -115,11 +115,8 @@ services:
       # AutoMessage CRUD 직후 api 스케줄러에 in-memory 동기화 요청 (docker network 내부).
       INTERNAL_SCHEDULER_URL: http://api:3001
       INTERNAL_SCHEDULER_TOKEN: ${INTERNAL_SCHEDULER_TOKEN:?INTERNAL_SCHEDULER_TOKEN 필수}
-    # Sprint 2: livekit-1에서 webhook을 web의 /api/v1/livekit/webhook으로 호출.
-    # 별 호스트라 docker network 내부 통신 불가 — private IP binding.
-    # WEB_PRIVATE_BIND 미설정 시 127.0.0.1 fallback (로컬 dev/테스트 안전).
-    ports:
-      - "${WEB_PRIVATE_BIND:-127.0.0.1}:3000:3000"
+    # 레플리카라 호스트 포트 바인딩 제거. LiveKit webhook(별 호스트)은 nginx 경유
+    # (https://<도메인>/api/v1/livekit/webhook → web upstream)로 전환 — livekit 측 URL 갱신 필요.
     volumes:
       - uploads-data:/app/apps/web/public/uploads
     depends_on:
@@ -127,6 +124,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    deploy:
+      replicas: 2
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # --- Socket.io API ---
   api:

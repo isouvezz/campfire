@@ -91,19 +91,9 @@ git commit -m "feat(infra): 메인 호스트 8 OCPU/48GB로 증설(변수 기본
 ```
 (web의 health 경로는 Next.js. 실제 경로가 `/api/health`가 아니면 nginx health나 `/`로 조정 — Step 4 검증에서 확정.)
 
-- [ ] **Step 2: api 서비스 — container_name 제거 + replicas**
+- [ ] **Step 2: api 서비스 — 변경 없음(단일 유지)**
 
-`api:` 서비스에서 `container_name: campfire-api` 삭제, 추가:
-```yaml
-    deploy:
-      replicas: 2
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:3001/health >/dev/null 2>&1 || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-```
-(api `/health`는 deploy.sh `[9/9]`가 이미 쓰는 경로.)
+⚠️ **정정**: api는 in-memory 스케줄러 7종(AutoMessage·카메라캡쳐 트리거 등, `apps/api/src/server.ts`)을 무조건 실행 → replicas 2면 중복 발사 + web sync round-robin 불일치. **api는 container_name·단일 그대로 유지**. (api 수평확장은 스케줄러 싱글톤화 선행, 별도 작업.)
 
 - [ ] **Step 3: admin은 그대로**(replicas 1, container_name 유지).
 
@@ -129,17 +119,15 @@ git commit -m "feat(infra): web/api 레플리카 2 + container_name 제거(호�
 ```
 resolver 127.0.0.11 valid=10s ipv6=off;
 ```
-`campfire-locations.inc`의 proxy_pass를 변수화(컨테이너 IP 변동·레플리카 재해석):
+`campfire-locations.inc`의 **web proxy_pass만** 변수화(레플리카 재해석). api는 단일이라 그대로:
 ```
-# location / (web)
+# location / (web)        — 레플리카 LB
 set $web_backend web:3000;
 proxy_pass http://$web_backend;
-# location /socket.io/ (api)
-set $api_backend api:3001;
-proxy_pass http://$api_backend/socket.io/;
-# location /_next/static/ → http://$web_backend 동일
+# location /_next/static/ — http://$web_backend 동일
+# location /socket.io/ (api) — 단일, 변경 없음: proxy_pass http://api/socket.io/ (campfire-api:3001)
 ```
-(서비스명 `web`/`api`는 도커 임베디드 DNS가 레플리카 IP들로 응답 → 변수 proxy_pass가 매 요청 재해석해 분산. livekit upstream의 placeholder 방식과 구분: 여기선 서비스 DNS 사용.)
+(서비스명 `web`은 도커 임베디드 DNS가 레플리카 IP들로 응답 → 변수 proxy_pass가 매 요청 재해석해 분산. api upstream(`campfire-api`)은 유지.)
 
 - [ ] **Step 2: webhook이 web upstream으로 가는지 확인/명시**
 

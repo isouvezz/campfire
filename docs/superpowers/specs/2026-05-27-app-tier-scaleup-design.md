@@ -19,7 +19,8 @@ DB를 managed PG(HA)로 분리한 뒤에도 **앱 티어가 2 OCPU/12GB 단일 �
 **결정사항(브레인스토밍 확정)**:
 1. 범위 = **수직 증설 + 호스트 내 복제**(멀티 호스트 HA 아님).
 2. 호스트 = `VM.Standard.A1.Flex` **8 OCPU / 48GB**.
-3. 레플리카 = **web×2, api×2, admin×1**.
+3. 레플리카 = **web×2, api×1(유지), admin×1**.
+   - ⚠️ **구현 중 정정(2026-05-27)**: api는 시작 시 in-memory 스케줄러 7종(AutoMessage·카메라캡쳐 트리거·lounge/capture/upload cleanup·voice sync, `apps/api/src/server.ts`)을 무조건 실행 → **api×2면 중복 실행**(AutoMessage·트리거 이중 발사) + web→`/internal/scheduler/sync`가 round-robin으로 한 레플리카에만 도달해 in-memory 상태 불일치. 따라서 **api는 1로 유지**. 부하결과상 api는 1코어의 ~50%(연결 기준)라 단일로 1000 동접 연결 수용 가능. **api 수평확장은 스케줄러 싱글톤화(리더 선출/redis 락)가 선행돼야 하는 별도 작업.** web(stateless SSR)만 복제.
 
 **비목표(YAGNI / 별도 spec)**:
 - 멀티 호스트 HA + OCI Load Balancer(가용성·앱 SPOF 해소) — 별도.
@@ -32,7 +33,7 @@ DB를 managed PG(HA)로 분리한 뒤에도 **앱 티어가 2 OCPU/12GB 단일 �
 [현재]  2 OCPU/12GB 호스트: web×1·api×1·admin×1·nginx·redis·pgbouncer·모니터링7
 [목표]  8 OCPU/48GB 호스트:
           nginx ──(resolver+round-robin)── web×2 (:3000)
-                                        └─ api×2 (:3001)  ← Socket.io(redis 어댑터)
+          nginx ─────────────────────────  api×1 (:3001)  ← Socket.io(redis 어댑터) + in-memory 스케줄러(싱글톤)
           admin×1 · redis · pgbouncer · 모니터링7
 ```
 
@@ -43,21 +44,18 @@ DB를 managed PG(HA)로 분리한 뒤에도 **앱 티어가 2 OCPU/12GB 단일 �
 - shape `VM.Standard.A1.Flex` 유지.
 - ⚠️ OCPU/memory 변경은 OCI에서 **인스턴스 재시작**(수 분 다운타임) → 점검 윈도우.
 
-### 2. web/api 다중 레플리카 (docker-compose.prod.yml)
-- web/api 서비스에서 **`container_name` 제거**(레플리카는 고정 이름 불가) + `deploy: { replicas: 2 }`.
-- admin은 `replicas: 1`(container_name 유지 가능).
-- 도커 임베디드 DNS가 서비스명 `web`/`api`를 레플리카 IP들로 round-robin 해석.
-- web/api healthcheck 추가(레플리카별 준비 판정) — `wget -q -O- http://localhost:3000/api/health` 류(실제 health 경로 확인 후 확정).
+### 2. web 다중 레플리카 (docker-compose.prod.yml)
+- **web** 서비스만 **`container_name` 제거** + `deploy: { replicas: 2 }` + healthcheck. 도커 임베디드 DNS가 서비스명 `web`을 레플리카 IP들로 round-robin.
+- **api·admin은 container_name 유지(단일)** — api는 in-memory 스케줄러 싱글톤 제약(위 정정).
+- web healthcheck: `wget -q -O- http://localhost:3000/ ` (서버 응답 확인; /는 307→login이라도 응답=정상).
 
 ### 3. nginx 내부 LB (infra/nginx/nginx.conf)
-- upstream을 고정 컨테이너명에서 **서비스명 + resolver**로:
+- **web upstream만** 고정 컨테이너명(`campfire-web`)에서 **서비스명 + resolver**로(레플리카 LB):
   ```
-  resolver 127.0.0.11 valid=10s;   # 도커 임베디드 DNS
-  # location 블록에서 변수 업스트림으로 재해석(컨테이너 IP 변동 대응)
-  set $web_upstream web:3000;   proxy_pass http://$web_upstream;
-  set $api_upstream api:3001;   proxy_pass http://$api_upstream;
+  resolver 127.0.0.11 valid=10s ipv6=off;   # 도커 임베디드 DNS
+  set $web_backend web:3000;   proxy_pass http://$web_backend;   # 매 요청 재해석 → 레플리카 분산
   ```
-  (livekit upstream의 DNS 재해석 패턴과 동일 계열)
+- **api upstream은 `campfire-api:3001` 유지**(api 단일, container_name 보존).
 
 ### 4. LiveKit webhook 포트 처리 (까다로운 지점)
 - 현재 web가 호스트에 `127.0.0.1:3000`(또는 `WEB_PRIVATE_BIND:3000`)을 바인딩 — 별 호스트 livekit-1이 web의 `/api/v1/livekit/webhook`을 직접 호출하기 위함.

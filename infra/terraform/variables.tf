@@ -50,15 +50,15 @@ variable "instance_shape" {
 }
 
 variable "instance_ocpus" {
-  description = "OCPU 수 (A1.Flex: 최대 4 무료)"
+  description = "OCPU 수 (A1.Flex). 앱 티어 스케일업(2026-05-27): web×2/api×2 레플리카 수용 위해 8."
   type        = number
-  default     = 2
+  default     = 8
 }
 
 variable "instance_memory_gb" {
-  description = "메모리 GB (A1.Flex: OCPU당 6GB, 최대 24GB 무료)"
+  description = "메모리 GB (A1.Flex: OCPU당 6GB). 8 OCPU → 48GB."
   type        = number
-  default     = 12
+  default     = 48
 }
 
 variable "instance_name" {
