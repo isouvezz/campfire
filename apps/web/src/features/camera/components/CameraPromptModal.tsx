@@ -25,7 +25,7 @@ export function CameraPromptModal() {
       <div className="mx-4 max-w-sm rounded-xl bg-[#2c2e35] p-6 text-center shadow-2xl">
         <div className="mb-2 text-4xl">📷</div>
         <h2 className="text-lg font-bold text-white">카메라를 켜 주세요</h2>
-        <p className="mt-2 text-sm text-zinc-400">수업 참여 확인을 위해 카메라가 필요합니다. 다른 기기(폰·태블릿)로 이미 켜져 있다면 이 창은 표시되지 않습니다.</p>
+        <p className="mt-2 text-sm text-zinc-400">수업 참여 확인을 위해 카메라가 필요합니다. 아래 &lsquo;카메라 켜기&rsquo;를 눌러 주세요.</p>
         <div className="mt-5 flex gap-2">
           <button onClick={enableCamera} className="flex-1 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500">카메라 켜기</button>
           <button onClick={skip} className="flex-1 rounded-lg bg-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-600">넘어가기</button>
