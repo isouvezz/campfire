@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCaptures } from '../hooks/useCaptures';
 import { CaptureThumb } from './CaptureThumb';
@@ -39,10 +39,59 @@ const SIZE_LABEL: { value: ImgSize; label: string }[] = [
   { value: 'sm', label: '작게' }, { value: 'md', label: '보통' }, { value: 'lg', label: '크게' },
 ];
 
+/** 시간대 다중 선택 드롭다운 — 빈 Set이면 '전체 시간'. */
+function SlotFilter({ value, onChange }: { value: Set<string>; onChange: (v: Set<string>) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function onDoc(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+
+  function toggle(v: string) {
+    const next = new Set(value);
+    if (next.has(v)) next.delete(v); else next.add(v);
+    onChange(next);
+  }
+
+  const label = value.size === 0 ? '전체 시간' : `${value.size}개 시간대`;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1 rounded bg-[#2c2e35] px-2 py-1 text-sm text-white"
+        aria-haspopup="true" aria-expanded={open}
+      >
+        {label} <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="absolute left-0 z-30 mt-1 max-h-72 w-40 overflow-y-auto rounded-md border border-zinc-700 bg-[#26282d] p-1 shadow-xl">
+          <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-zinc-200 hover:bg-zinc-700/50">
+            <input type="checkbox" checked={value.size === 0} onChange={() => onChange(new Set())} className="accent-orange-500" />
+            전체 시간
+          </label>
+          <div className="my-1 border-t border-zinc-700/60" />
+          {SLOT_OPTIONS.map((o) => (
+            <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-zinc-200 hover:bg-zinc-700/50">
+              <input type="checkbox" checked={value.has(o.value)} onChange={() => toggle(o.value)} className="accent-orange-500" />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** baseUrl: 조회 API 경로. downloadUrl: 다운로드 API 경로(없으면 버튼 숨김). */
 export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; downloadUrl?: string }) {
   const [date, setDate] = useState(todayKst());
-  const [slot, setSlot] = useState('all');
+  const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
   const [size, setSize] = useState<ImgSize>('md');
   const [tab, setTab] = useState<'slot' | 'user'>('slot');
   const [exclude, setExclude] = useState('');
@@ -57,8 +106,8 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
 
   // 선택한 시간대(HHMM)에 해당하는 잡만 — 'all'이면 전체
   const visibleJobs = useMemo(
-    () => (data?.jobs ?? []).filter((j) => slot === 'all' || j.jobId.slice(-4) === slot),
-    [data, slot],
+    () => (data?.jobs ?? []).filter((j) => selectedSlots.size === 0 || selectedSlots.has(j.jobId.slice(-4))),
+    [data, selectedSlots],
   );
 
   function toggleCollapse(jobId: string) {
@@ -76,12 +125,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
       <div className="flex flex-wrap items-center gap-2 border-b border-[#202225] px-4 py-3">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
           className="rounded bg-[#2c2e35] px-2 py-1 text-sm text-white [&::-webkit-calendar-picker-indicator]:invert" />
-        <select value={slot} onChange={(e) => setSlot(e.target.value)}
-          className="rounded bg-[#2c2e35] px-2 py-1 text-sm text-white"
-          aria-label="시간대 선택">
-          <option value="all">전체 시간</option>
-          {SLOT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <SlotFilter value={selectedSlots} onChange={setSelectedSlots} />
         <div className="flex gap-1">
           <button onClick={() => setTab('slot')} className={`rounded px-3 py-1 text-sm ${tab === 'slot' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>시간대</button>
           <button onClick={() => setTab('user')} className={`rounded px-3 py-1 text-sm ${tab === 'user' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>학생</button>
