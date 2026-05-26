@@ -305,7 +305,7 @@ export const ChatSidebar = memo(function ChatSidebar({
         {/* 보이스 채널 섹션 */}
         {channels.some((ch) => ch.type === 'VOICE') && (
           <div className="px-2 py-2">
-            <div className="flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="flex items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-zinc-500">
               <span>🔊</span>
               <span>음성 채널</span>
             </div>
@@ -398,10 +398,10 @@ export const ChatSidebar = memo(function ChatSidebar({
             <div className="flex items-center gap-1 px-1 py-0.5">
               <button
                 onClick={() => setDmCollapsed((v) => !v)}
-                className="flex flex-1 items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+                className="flex flex-1 items-center gap-1 text-[12px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
               >
-                {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
                 <span>다이렉트 메시지</span>
+                {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
               </button>
               <button
                 type="button"
