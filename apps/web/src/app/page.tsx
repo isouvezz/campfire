@@ -22,8 +22,9 @@ export default async function Home() {
     );
   }
 
+  // 음성(VOICE)·DM이 아닌 텍스트성 채널 중 position 최소 채널로 이동 (음성 채널 착지 방지).
   const firstChannel = await prisma.channel.findFirst({
-    where: { classId: enrollment.classId, type: { not: 'DM' } },
+    where: { classId: enrollment.classId, type: { in: ['TEXT', 'ANNOUNCEMENT'] } },
     orderBy: { position: 'asc' },
     select: { id: true },
   });
