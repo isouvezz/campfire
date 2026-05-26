@@ -3,12 +3,14 @@ import { NextRequest } from 'next/server';
 import { GET, POST } from './route';
 
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }));
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/prisma', () => {
+  const prisma = {
     enrollment: { findUnique: vi.fn() },
     channelCategory: { findMany: vi.fn(), create: vi.fn(), aggregate: vi.fn() },
-  },
-}));
+    $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
+  };
+  return { prisma };
+});
 vi.mock('@campfire/shared', async () => {
   const actual = await vi.importActual<typeof import('@campfire/shared')>('@campfire/shared');
   return { ...actual, isManagementRole: vi.fn() };

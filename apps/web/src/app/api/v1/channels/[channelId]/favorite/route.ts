@@ -46,15 +46,16 @@ export const POST = withErrorHandler(async (_req: Request, ctx: RouteContext) =>
     return NextResponse.json({ data: { favorited: false, position: existing.position } });
   }
 
-  const agg = await prisma.userChannelFavorite.aggregate({
-    where: { userId, channel: { classId: channel.classId } },
-    _max: { position: true },
-  });
-  const nextPosition = (agg._max.position ?? -1) + 1;
-
-  const created = await prisma.userChannelFavorite.create({
-    data: { userId, channelId, position: nextPosition },
-  });
+  const created = await prisma.$transaction(async (tx) => {
+    const agg = await tx.userChannelFavorite.aggregate({
+      where: { userId, channel: { classId: channel.classId } },
+      _max: { position: true },
+    });
+    const nextPosition = (agg._max.position ?? -1) + 1;
+    return tx.userChannelFavorite.create({
+      data: { userId, channelId, position: nextPosition },
+    });
+  }, { isolationLevel: 'Serializable' });
 
   return NextResponse.json({ data: { favorited: true, position: created.position } });
 });

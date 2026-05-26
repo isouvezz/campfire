@@ -161,7 +161,7 @@ export function ChatPanel({
     return () => {
       if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current);
     };
-  }, [channelId, messages, onMarkAsRead]);
+  }, [channelId, messages[0]?.id, onMarkAsRead]);
 
   useEffect(() => {
     // 채널 전환 시 thread + reply 모두 리셋. 이전엔 replyTo가 남아 다른 채널의 메시지로

@@ -96,47 +96,47 @@ export function useCameraCapture(): void {
   userEnabledRef.current = userEnabled;
 
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/socket-token')
-      .then((r) => r.ok ? r.json() as Promise<{ token: string }> : Promise.reject())
-      .then(({ token }) => {
-        if (cancelled) return;
-        const s = io(API_URL, {
-          auth: { token },
-          reconnection: true,
-          reconnectionAttempts: 10,
-        });
-        socketRef.current = s;
-        s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
-          const stream = captureStreamRef.current;
-          if (!stream || !userEnabledRef.current) return; // 카메라 OFF → skip
-          const classId = readClassIdCookie();
-          if (!classId) return; // class 미진입 → skip
+    // auth 콜백 형식: 초기 연결 및 매 재연결마다 호출되어 fresh 토큰을 발급받음.
+    // 정적 객체 형식(`auth: { token }`)은 마운트 시 한 번만 토큰을 가져오므로
+    // 재연결 시 만료된 토큰이 재사용되는 문제가 있음 (W3-R3).
+    const s = io(API_URL, {
+      auth: (cb: (data: { token: string }) => void) => {
+        fetch('/api/socket-token')
+          .then((r) => r.ok ? r.json() as Promise<{ token: string }> : Promise.reject())
+          .then(({ token }) => cb({ token }))
+          .catch(() => cb({ token: '' }));
+      },
+      reconnection: true,
+      reconnectionAttempts: 10,
+    });
+    socketRef.current = s;
+    s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
+      const stream = captureStreamRef.current;
+      if (!stream || !userEnabledRef.current) return; // 카메라 OFF → skip
+      const classId = readClassIdCookie();
+      if (!classId) return; // class 미진입 → skip
 
-          let blob: Blob | null = null;
-          try {
-            blob = await captureStreamToBlob(stream);
-          } catch (err) {
-            console.warn('[camera-capture] toBlob failed', err);
-            return;
-          }
-          if (!blob) return;
+      let blob: Blob | null = null;
+      try {
+        blob = await captureStreamToBlob(stream);
+      } catch (err) {
+        console.warn('[camera-capture] toBlob failed', err);
+        return;
+      }
+      if (!blob) return;
 
-          const fd = new FormData();
-          fd.append('jobId', payload.jobId);
-          fd.append('classId', classId);
-          fd.append('image', blob, `${payload.jobId}.jpg`);
-          try {
-            await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
-          } catch (err) {
-            console.warn('[camera-capture] upload failed', err);
-          }
-        });
-      })
-      .catch(() => {});
+      const fd = new FormData();
+      fd.append('jobId', payload.jobId);
+      fd.append('classId', classId);
+      fd.append('image', blob, `${payload.jobId}.jpg`);
+      try {
+        await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
+      } catch (err) {
+        console.warn('[camera-capture] upload failed', err);
+      }
+    });
 
     return () => {
-      cancelled = true;
       socketRef.current?.disconnect();
       socketRef.current = null;
     };

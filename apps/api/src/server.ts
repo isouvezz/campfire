@@ -264,6 +264,8 @@ async function start(): Promise<void> {
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('unhandledRejection', (err) => console.error('[api] unhandledRejection', err));
+  process.on('uncaughtException', (err) => console.error('[api] uncaughtException', err));
 
   httpServer.listen(config.port, () => {
     // eslint-disable-next-line no-console

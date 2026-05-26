@@ -119,14 +119,6 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     );
   }
 
-  // 새 채널은 맨 뒤에 위치
-  const lastChannel = await prisma.channel.findFirst({
-    where: { classId },
-    orderBy: { position: 'desc' },
-    select: { position: true },
-  });
-  const nextPosition = (lastChannel?.position ?? 0) + 1000;
-
   let result: { channel: Awaited<ReturnType<typeof prisma.channel.create>>; skippedMemberIds: string[] };
   try {
     // 카테고리 검증 — 동일 클래스 소속만 허용
@@ -145,6 +137,14 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     }
 
     result = await prisma.$transaction(async (tx) => {
+      // 새 채널은 맨 뒤에 위치 — tx 안에서 읽어야 동시 생성 race 방지
+      const lastChannel = await tx.channel.findFirst({
+        where: { classId },
+        orderBy: { position: 'desc' },
+        select: { position: true },
+      });
+      const nextPosition = (lastChannel?.position ?? 0) + 1000;
+
       const channel = await tx.channel.create({
         data: {
           classId,
@@ -205,7 +205,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       }
 
       return { channel, skippedMemberIds };
-    });
+    }, { isolationLevel: 'Serializable' });
   } catch (err) {
     if (err instanceof Error && err.message === 'INVALID_GROUP_IDS') {
       return NextResponse.json(

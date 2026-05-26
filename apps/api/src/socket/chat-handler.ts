@@ -596,37 +596,45 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
   // 채널 생성/삭제 알림 — 같은 클래스의 등록 사용자에게만 전송
   socket.on('channel:created', async (data: { classId: string; channel: unknown }) => {
-    if (!data?.classId || typeof data.classId !== 'string') return;
-    const ch = data.channel as { id?: string; isPrivate?: boolean } | null;
-    const channelId = typeof ch?.id === 'string' ? ch.id : null;
-    // 공개 채널만 클래스 전원 room 구독 (비공개는 channel:member:added 경로로만 — 미초대자 노출 방지).
-    const isPublic = channelId !== null && ch?.isPrivate === false;
-    const enrollments = await prisma.enrollment.findMany({
-      where: { classId: data.classId },
-      select: { userId: true },
-    });
-    for (const e of enrollments) {
-      if (e.userId !== socket.user.id) {
-        io.to(`user:${e.userId}`).emit('channel:created', data);
-        if (isPublic) io.in(`user:${e.userId}`).socketsJoin(`channel:${channelId}`);
+    try {
+      if (!data?.classId || typeof data.classId !== 'string') return;
+      const ch = data.channel as { id?: string; isPrivate?: boolean } | null;
+      const channelId = typeof ch?.id === 'string' ? ch.id : null;
+      // 공개 채널만 클래스 전원 room 구독 (비공개는 channel:member:added 경로로만 — 미초대자 노출 방지).
+      const isPublic = channelId !== null && ch?.isPrivate === false;
+      const enrollments = await prisma.enrollment.findMany({
+        where: { classId: data.classId },
+        select: { userId: true },
+      });
+      for (const e of enrollments) {
+        if (e.userId !== socket.user.id) {
+          io.to(`user:${e.userId}`).emit('channel:created', data);
+          if (isPublic) io.in(`user:${e.userId}`).socketsJoin(`channel:${channelId}`);
+        }
       }
+      if (isPublic) socket.join(`channel:${channelId}`);
+    } catch (err) {
+      console.error('[chat-handler] channel:created failed', err);
     }
-    if (isPublic) socket.join(`channel:${channelId}`);
   });
 
   socket.on('channel:deleted', async (data: { classId: string; channelId: string }) => {
-    if (!data?.classId || typeof data.classId !== 'string' || !data?.channelId || typeof data.channelId !== 'string') return;
-    const enrollments = await prisma.enrollment.findMany({
-      where: { classId: data.classId },
-      select: { userId: true },
-    });
-    for (const e of enrollments) {
-      if (e.userId !== socket.user.id) {
-        io.to(`user:${e.userId}`).emit('channel:deleted', data);
+    try {
+      if (!data?.classId || typeof data.classId !== 'string' || !data?.channelId || typeof data.channelId !== 'string') return;
+      const enrollments = await prisma.enrollment.findMany({
+        where: { classId: data.classId },
+        select: { userId: true },
+      });
+      for (const e of enrollments) {
+        if (e.userId !== socket.user.id) {
+          io.to(`user:${e.userId}`).emit('channel:deleted', data);
+        }
       }
+      // 삭제된 채널 room에서 전 소켓 leave.
+      io.in(`channel:${data.channelId}`).socketsLeave(`channel:${data.channelId}`);
+    } catch (err) {
+      console.error('[chat-handler] channel:deleted failed', err);
     }
-    // 삭제된 채널 room에서 전 소켓 leave.
-    io.in(`channel:${data.channelId}`).socketsLeave(`channel:${data.channelId}`);
   });
 
   // 비공개 채널 멤버 초대 알림 — 초대된 사용자에게 채널 목록 갱신 신호 + room 구독
