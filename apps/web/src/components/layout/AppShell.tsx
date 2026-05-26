@@ -13,6 +13,7 @@ import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
+import { CaptureMonitor } from '@/features/captures/components/CaptureMonitor';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
@@ -60,6 +61,7 @@ export function AppShell() {
   const { data: session } = useSession();
   const { toast } = useToast();
   const activeTab = tabFromPathname(pathname);
+  const capturesActive = /^\/c\/[^/]+\/captures(\/|$)/.test(pathname);
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
 
@@ -760,7 +762,7 @@ export function AppShell() {
             <div id="vc-share-slot" className={screenShareActive ? 'shrink-0 h-[55%] border-b border-[#202225]' : 'hidden'} />
           )}
           <div className="min-h-0 flex-1">
-          <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
+          <div className={activeTab === 'chat' && !capturesActive ? 'h-full' : 'hidden'}>
             {/* 채널 클릭 → router.push 사이의 짧은 윈도우에서 placeholder가 깜빡이는 회귀 방지.
                 - 클래스만 클릭 (URL `/_`): params.channelId === '_' → placeholder 표시 (데일리팝업/타이틀/설명)
                 - 채널 클릭 직후 (URL `/{channelId}`): params.channelId === channelId, selectedChannel은 잠깐 null → ChatPanel 렌더 (placeholder 깜빡임 막음)
@@ -842,6 +844,14 @@ export function AppShell() {
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
             />
           </div>
+          {capturesActive && selectedClassId && (
+            <div className="h-full">
+              <CaptureMonitor
+                baseUrl={`/api/v1/classes/${selectedClassId}/captures`}
+                downloadUrl={`/api/v1/classes/${selectedClassId}/captures/download`}
+              />
+            </div>
+          )}
           </div>
           </>
         </main>
