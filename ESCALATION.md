@@ -61,6 +61,25 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #5 [2026-05-26] 카메라 캡쳐 모니터링 — Prisma 마이그레이션 승인 요청
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (camera-capture-monitoring 구현, Task 1)
+**Related**: `docs/superpowers/plans/2026-05-26-camera-capture-monitoring.md` Task 1, `prisma/migrations/20260526000000_add_capture_skips/migration.sql`, 브랜치 `feat/camera-capture-monitoring`
+
+### Context
+캡쳐 스킵 로깅 & 매니저 모니터링 기능 구현 중. Review Gate 영역(Prisma migration)에 해당하는 스키마 변경을 생성했습니다(**DB 미적용 상태**):
+- 신규 `capture_skips` 테이블 + `CaptureSkipReason` enum
+- `captures` 테이블에 nullable `face_confidence`(DOUBLE PRECISION)·`face_box`(JSONB) 컬럼 추가(미래 얼굴인식 placeholder, 현재 write 없음)
+
+### The Question
+이 마이그레이션을 운영에 적용해도 될지 승인 요청. (코드 구현은 마이그레이션 적용 없이 진행 가능 — 적용은 배포 시점에 owner 승인 후.)
+
+### Impact if Delayed
+구현 코드는 계속 빌드 가능하나, 기능 동작/배포는 마이그레이션 적용 전까지 불가.
+
+---
+
 ## #4 [2026-05-07] deploy.sh 부분 실패 시 prisma migrate 침묵 누락
 **Status**: 🟢 Resolved
 **Tags**: [URGENT]
