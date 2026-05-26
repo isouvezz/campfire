@@ -87,7 +87,20 @@ plan Phase 1(terraform apply)→Phase 3(점검윈도우 cutover). 둘 다 사람
 - **❌ DB system은 OCI 서비스 한도로 차단**: `400-LimitExceeded: dbsystem-count`. 테넌시의 PostgreSQL DB System 한도가 0(미사용 서비스 기본).
 - **🔴 필요 조치(오너)**: OCI 콘솔 → Limits, Quotas and Usage → **"PostgreSQL DB System(dbsystem-count)" 한도 증설 요청**(ap-seoul-1). 승인까지 시간 소요 가능.
 - 한도 승인 후 재실행: `cd infra/terraform && terraform apply -target=oci_psql_db_system.campfire`(네트워킹은 이미 있어 DB만 생성). 비번은 tfvars에 기록됨.
-- 현재까지 **발생 과금 없음**(DB 미생성, 네트워킹은 무료).
+
+### ✅ apply 성공 (2026-05-26, 한도 증설 후)
+한도 증설 후 재apply에서 추가 차단 2개를 더 넘겨 **HA PostgreSQL 생성 완료**:
+- `E4 feature 미활성` → shape를 `PostgreSQL.VM.Standard.E5.Flex`로(테넌시 가용·활성).
+- `isRegionallyDurable` 단일 AD(ap-seoul-1) 미지원 → `false` + storage `availability_domain` 지정.
+- 결과: `campfire-db`, **instance_count=2(HA)**, `E5.Flex.4.32GB`(4 OCPU/32GB), private IP `10.0.2.224`(db subnet 10.0.2.0/24). **⚠️ 시간당 과금 시작됨.**
+
+### 남은 단계(cutover, 점검 윈도우)
+1. OCI 콘솔에서 CA 인증서 `dbsystem.pub` 다운로드 → `infra/docker/pgbouncer/`(서버).
+2. 서버 `.env`: `PG_HOST`(엔드포인트), `DIRECT_URL`(managed PG 직결+sslrootcert) 설정.
+3. 점검 윈도우: `pg_dump`(현 컨테이너)→managed PG restore.
+4. `feat/db-cutover-prep` → main 머지 후 배포.
+5. 검증: loadtest 1000·페일오버·복원(plan Phase 4).
+- **Status 갱신**: 비용/한도 게이트 해소, cutover 일정만 남음.
 
 ## #6 [2026-05-26] 도메인 대신 IP로 리다이렉트 — APP_URL/NEXTAUTH_URL이 IP로 고정
 **Status**: 🟢 Resolved
