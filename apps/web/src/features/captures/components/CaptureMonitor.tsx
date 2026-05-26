@@ -1,0 +1,67 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { useCaptures } from '../hooks/useCaptures';
+import { CaptureThumb } from './CaptureThumb';
+
+function todayKst(): string {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** baseUrl: 조회 API 경로. downloadUrl: 다운로드 API 경로(없으면 버튼 숨김). */
+export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; downloadUrl?: string }) {
+  const [date, setDate] = useState(todayKst());
+  const [tab, setTab] = useState<'slot' | 'user'>('slot');
+  const [exclude, setExclude] = useState('');
+  const { data, loading, error } = useCaptures(baseUrl, date);
+
+  const excludeSet = useMemo(
+    () => new Set(exclude.split(/\s+/).map((s) => s.trim()).filter(Boolean)),
+    [exclude],
+  );
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#202225] px-4 py-3">
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
+          className="rounded bg-[#2c2e35] px-2 py-1 text-sm text-white" />
+        <div className="flex gap-1">
+          <button onClick={() => setTab('slot')} className={`rounded px-3 py-1 text-sm ${tab === 'slot' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>시간대</button>
+          <button onClick={() => setTab('user')} className={`rounded px-3 py-1 text-sm ${tab === 'user' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>학생</button>
+        </div>
+        <input value={exclude} onChange={(e) => setExclude(e.target.value)} placeholder="제외할 사용자명 (스페이스 구분)"
+          className="ml-auto w-64 rounded bg-[#2c2e35] px-2 py-1 text-sm text-white placeholder-zinc-600" />
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4">
+        {loading && <p className="text-sm text-zinc-400">불러오는 중…</p>}
+        {error && <p className="text-sm text-red-400">불러오지 못했습니다.</p>}
+        {data && tab === 'slot' && data.jobs.map((job) => (
+          <div key={job.jobId} className="mb-4 rounded-lg bg-[#26282d] p-3">
+            <div className="mb-2 flex items-center justify-between text-sm font-semibold text-white">
+              <span>{job.jobId.slice(-4, -2)}:{job.jobId.slice(-2)} · 캡쳐 {job.summary.captured} / 스킵 {job.summary.skipped} / 무응답 {job.summary.noResponse}</span>
+              {downloadUrl && (
+                <a href={`${downloadUrl}?jobId=${job.jobId}`} className="rounded bg-orange-600/80 px-2 py-1 text-xs text-white">파일로 다운로드</a>
+              )}
+            </div>
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+              {job.entries.filter((e) => !excludeSet.has(e.name)).map((e, i) => (
+                <CaptureThumb key={e.userId} index={i + 1} entry={e} />
+              ))}
+            </div>
+          </div>
+        ))}
+        {data && tab === 'user' && data.roster.filter((m) => !excludeSet.has(m.name)).map((m) => (
+          <div key={m.userId} className="mb-3">
+            <div className="mb-1 text-sm font-medium text-zinc-200">{m.name}</div>
+            <div className="flex gap-2 overflow-x-auto">
+              {data.jobs.map((job) => {
+                const e = job.entries.find((x) => x.userId === m.userId);
+                return e ? <div key={job.jobId} className="w-28 shrink-0"><CaptureThumb index={0} entry={e} /></div> : null;
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
