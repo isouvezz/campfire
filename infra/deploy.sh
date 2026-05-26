@@ -230,8 +230,12 @@ source .env
 NETWORK=$(docker inspect campfire-postgres --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | head -1)
 NETWORK="${NETWORK:-docker_default}"
 
+# schema.prisma에 directUrl(env DIRECT_URL)이 있으므로 마이그레이션엔 DIRECT_URL이 필수.
+# 현재는 컨테이너에 직결이라 DATABASE_URL과 동일. DB 분리 cutover 후엔 .env의 DIRECT_URL(managed PG 직결) 사용.
+MIGRATE_URL="${DIRECT_URL:-postgresql://$DB_USER:$DB_PASSWORD@campfire-postgres:5432/$DB_NAME?schema=public}"
 docker run --rm --network="$NETWORK" \
-  -e DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@campfire-postgres:5432/$DB_NAME?schema=public" \
+  -e DATABASE_URL="$MIGRATE_URL" \
+  -e DIRECT_URL="$MIGRATE_URL" \
   -v /opt/campfire/prisma:/app/prisma \
   -w /app \
   node:20-alpine sh -c "npm i -g prisma@6 --no-audit --no-fund --silent && prisma migrate deploy"
