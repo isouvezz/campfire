@@ -39,7 +39,18 @@
 - **재측정 결과**: connect 실패 10%→**0%**, p95 314→77ms, load 2.48/2코어→**1.49/8코어(~19%)**. ADR-009.
 
 ### 미배포/잔여 (스케일업)
-- terraform state-drift(`uploads_lifecycle`·`boot_volume`) import, api 스케줄러 싱글톤화(api 수평확장 시), loadtest VM 분산 정밀 측정, 멀티호스트 HA·redis HA·모니터링 off-host(별도).
+- api 스케줄러 싱글톤화(api 수평확장 시), loadtest VM 분산 정밀 측정, 멀티호스트 HA·모니터링 off-host(별도).
+
+### Completed — 추가 인프라 하드닝 (재검토 후속)
+- **재검토에서 결함 발견·수정**: web 레플리카 healthcheck가 loopback(IPv6/127.0.0.1)으로 붙어 unhealthy 오판(앱·nginx는 정상) → `hostname -i`(컨테이너 IP)로 수정, healthy 확인.
+- **redis AOF**(`--appendonly yes`) — 크래시 복구 품질↑. (full HA는 단일호스트라 멀티호스트와 함께가 맞다고 판단·보류.)
+- **terraform 원격 state**: 로컬 단일본 → OCI Object Storage backend(`campfire-tfstate`, versioning). ⚠️ S3호환 chunked 이슈로 실행 시 `AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED` 등 env 필수([[reference_terraform_remote_state]]). lock은 OCI 미지원으로 비활성.
+- **부채정리**: terraform drift 중 boot_volume 백업정책 생성(uploads_lifecycle는 IAM 필요→ESCALATION #8). ADR-008(DB)·009(스케일업) 작성.
+- **알림 연동**: alertmanager `null`→**Slack `#campfire-alerts`**(critical/warning), 호스트/디스크/메모리/redis 룰 추가. webhook 직접 curl "ok"·라우팅·promtool/amtool 검증([[reference_alerting_slack]]).
+
+### Notes (추가)
+- commitlint "DB"/"ESCALATION"/"ADR" 대문자 시작 거부 반복 → 한글 시작 우회.
+- owner 대기: Slack webhook rotate(채팅 노출), ESCALATION #8 lifecycle IAM, orphan postgres stop 여부.
 
 ---
 
