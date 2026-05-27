@@ -4,7 +4,7 @@ global:
 # 라우팅 — 현재는 모든 알림을 'null' receiver로 보냄(채널 정책 미정).
 # Slack/이메일 정책 결정 후 receivers에 채널 추가하고 route를 분기하면 됨.
 route:
-  receiver: 'null'
+  receiver: 'slack-notifications'  # 미분류 알림도 누락 없이 Slack로
   group_by: ['alertname', 'component']
   group_wait: 30s
   group_interval: 5m
@@ -12,30 +12,29 @@ route:
   routes:
     - matchers:
         - severity = critical
-      receiver: 'null'  # TODO: Slack #campfire-alerts (정책 결정 후)
+      receiver: 'slack-notifications'  # #campfire-alerts
     - matchers:
         - severity = warning
-      receiver: 'null'  # TODO: Slack #campfire-warnings 또는 이메일
+      receiver: 'slack-notifications'  # #campfire-alerts (critical과 동일 채널)
     - matchers:
         - severity = info
-      receiver: 'null'  # 정보용 — 별도 채널 불필요할 수 있음
+      receiver: 'null'  # 정보용 — 소음 방지로 미발송
 
 receivers:
-  # placeholder — 실제 채널 미연결. AlertManager가 알림을 받긴 하지만 발송 안 함.
-  # /alerts UI(http://<host>/alertmanager/)와 /metrics에서는 정상 확인 가능.
+  # info 등 미발송 대상.
   - name: 'null'
 
-  # 예시 — Slack webhook 정책 결정 후 활성화
-  # - name: 'slack-critical'
-  #   slack_configs:
-  #     - api_url: '${SLACK_WEBHOOK_URL}'
-  #       channel: '#campfire-alerts'
-  #       title: '🔥 [{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
-  #       text: |
-  #         {{ range .Alerts }}
-  #         *{{ .Annotations.summary }}*
-  #         {{ .Annotations.description }}
-  #         {{ end }}
+  # Slack — critical/warning. webhook은 마운트 시크릿 파일(config에 비밀 미포함).
+  - name: 'slack-notifications'
+    slack_configs:
+      - api_url_file: /etc/alertmanager/slack_webhook_url
+        channel: '#campfire-alerts'
+        send_resolved: true
+        title: '{{ if eq .Status "firing" }}🔥{{ else }}✅{{ end }} [{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}*{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          {{ end }}
 
   # 예시 — SMTP 결정 후 활성화
   # - name: 'email-critical'

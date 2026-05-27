@@ -191,3 +191,52 @@ groups:
         annotations:
           summary: "라운지 채팅 분당 > 1000 메시지"
           description: "현재 {{ $value }} msg/min. admin/lounge-chat 페이지에서 패턴 확인."
+
+  # 호스트·인프라 (node-exporter / cadvisor 메트릭). 2026-05-27 추가.
+  - name: campfire-host
+    rules:
+      - alert: HostDown
+        expr: up{job="node-exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: host
+        annotations:
+          summary: "메인 호스트 다운 (node-exporter unreachable)"
+          description: "node-exporter {{ $labels.instance }} 2분간 응답 없음 — 호스트/메트릭 에이전트 점검."
+      - alert: DiskSpaceLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        labels:
+          severity: warning
+          component: host
+        annotations:
+          summary: "루트 디스크 가용 15% 미만"
+          description: "{{ $labels.instance }} / 가용 {{ $value | humanizePercentage }} — 로그/백업/이미지 정리 필요."
+      - alert: DiskSpaceCritical
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.07
+        for: 5m
+        labels:
+          severity: critical
+          component: host
+        annotations:
+          summary: "루트 디스크 가용 7% 미만(긴급)"
+          description: "{{ $labels.instance }} / 가용 {{ $value | humanizePercentage }} — 곧 쓰기 실패 위험."
+      - alert: HostMemoryHigh
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels:
+          severity: warning
+          component: host
+        annotations:
+          summary: "호스트 가용 메모리 10% 미만"
+          description: "{{ $labels.instance }} 가용 메모리 {{ $value | humanizePercentage }}."
+      - alert: RedisDown
+        expr: absent(container_last_seen{name="campfire-redis"}) or (time() - container_last_seen{name="campfire-redis"} > 60)
+        for: 2m
+        labels:
+          severity: critical
+          component: redis
+        annotations:
+          summary: "Redis 컨테이너 다운"
+          description: "campfire-redis 컨테이너가 2분간 안 보임 — 실시간(Socket.io)·녹화 큐 영향."

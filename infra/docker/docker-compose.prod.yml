@@ -290,7 +290,7 @@ services:
 
   # --- AlertManager ---
   # 알림 채널(Slack/이메일) 정책 미정 상태로 컨테이너만 띄움.
-  # alertmanager.yml의 receivers는 전부 'null' — 알림은 수신만 하고 발송은 안 함.
+  # alertmanager: critical/warning → Slack(#campfire-alerts, api_url_file 시크릿), info → null.
   # 정책 결정 후 receivers 추가 + 환경변수로 webhook URL/SMTP 자격증명 주입.
   alertmanager:
     image: prom/alertmanager:latest
@@ -299,6 +299,7 @@ services:
     logging: *default-logging
     volumes:
       - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager/slack_webhook_url:/etc/alertmanager/slack_webhook_url:ro
       - alertmanager-data:/alertmanager
     command:
       - '--config.file=/etc/alertmanager/alertmanager.yml'

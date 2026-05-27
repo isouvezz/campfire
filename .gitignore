@@ -87,3 +87,6 @@ scripts/ralph/runs/
 scripts/audit/baselines/
 !scripts/audit/baselines/.gitkeep
 .worktrees/
+
+# Slack alert webhook (비밀 — 미커밋, 서버 배치)
+infra/docker/alertmanager/slack_webhook_url
