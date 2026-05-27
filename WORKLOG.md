@@ -29,6 +29,107 @@
 
 ---
 
+## 2026-05-27 (STT 파이프라인 — Option B sidecar 결정 + terraform 모듈)
+
+### 컨텍스트
+05-26 골격 검토 중, Jigasi 노션 페이지(`라이브룸 Jigasi 서버 설정 가이드` § 4-3)에서 운영 환경의 STT 업로드가 **Daglo 코드 무수정 + 호스트 systemd 타이머(`upload-stt-s3.sh`)** 로 1년+ 운영되어 온 것을 확인. 설계 D10의 "Daglo 직접 OCI 업로드" 결정을 **Option B(sidecar)** 로 정정. 외부 레포 패치 책임자/일정 합의 자체가 불필요해짐.
+
+### Completed
+- **설계 문서 정정** (`docs/stt-pipeline.md`):
+  - D5/D10 → "Daglo 코드 무수정, sidecar가 OCI 업로드 + Campfire callback"
+  - § 5.1 Daglo 책임 축소 (`/app/conversations`에 JSON만)
+  - § 5.5 OCI 버킷 `campfire-uploads` 재사용 + 경로 컨벤션 `stt/{course}/{yyyy-MM}/json/{yyyy-MM-dd}_{course}_stt_part{N}.json`
+  - § 5.6 호스트 sidecar uploader 절 신설
+  - § 12 Phase 1 체크리스트 갱신 (Daglo 패치 항목 제거)
+  - § 13 변경 이력 + § 16 영향 범위 갱신
+- **terraform 모듈** (`infra/terraform/`):
+  - `stt_hosts.tf` — `stt_host_count` 변수로 OCI VM N대 prov (A1.Flex 4 OCPU / 8 GB)
+  - `cloud-init-stt.yml` — 부팅 시 Docker + awscli + Daglo 컨테이너(`public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6`) + nginx(self-signed TLS) + sidecar systemd 타이머(`/opt/stt/upload-stt-oci.sh` + `stt-uploader-oci.timer` 5min 주기) 자동 구성
+  - `variables.tf` — `stt_*`, `daglo_api_key`, `stt_callback_secret`, `daglo_server` 추가
+  - `outputs.tf` — `stt_public_ips/private_ips/ssh_commands`
+- **인프라 미러본** (코드 리뷰·로컬 dev 용):
+  - `infra/docker/docker-compose.stt.yml` — Jigasi extends 패턴 정렬, 이미지 ECR 0.0.6로 명시
+  - `infra/nginx/stt.conf` — WSS 종단(self-signed 시작 → LE 교체), `/daglo-1` 라우팅, 4h timeout
+
+### 추가 (사용자 결정 — DB 모델 같이 넣기)
+- **Prisma 모델 4개 + enum** (`prisma/schema.prisma`):
+  - `SttTranscript` (강의 단위), `SttSegment` (transcript 내 part), `SttFailoverLog` (Phase 2 wire-up), `StudentConsent` (Phase 3 wire-up)
+  - `SttStatus` enum (IN_PROGRESS/UPLOADED/MERGED/COMPLETED/FAILED)
+  - `Class`에 `sttTranscripts SttTranscript[]` relation, `User`에 `sttConsents StudentConsent[]` relation
+- **마이그레이션** `prisma/migrations/20260527090000_add_stt_pipeline/migration.sql` — CREATE TABLE 4 + CREATE TYPE 1 + 인덱스 5. `deploy.sh [6/9]`가 `DIRECT_URL`로 자동 적용(PgBouncer 우회). CONSTITUTION § 1.2 Tier 2 자율, 파괴적 변경 0.
+- **`upload-complete` route** lazy upsert 로직: 같은 classId의 active(IN_PROGRESS) transcript reuse → 없으면 create / segment upsert by (transcriptId, segmentSeq) 멱등 / transcript.segmentCount·durationMs·messageCount 누계 increment. Phase 2 머지 잡 진입 전까지의 진행 지표 제공.
+- `.gitignore`에 `infra/terraform-loadtest/` 추가 — 매 세션 untracked 노이즈 영구 해소
+
+### 검증
+- terraform 파일은 `terraform validate` 별도 실행 권장 (OCI 자격증명 필요해서 자동 실행 보류)
+- 이미 커밋된 PoC 골격(ae67138)의 `stt-pool` / API / `useStt` 코드는 sidecar 전환에도 무영향 — callback URL·HMAC 시그니처 검증 로직 동일하게 사용
+- `pnpm prisma format` + `prisma validate` 통과
+- `prisma generate` 후 STT route 3종 typecheck 통과 (web 패키지 typecheck의 archiver/@tiptap/extension-link 미설치 에러는 main의 별건)
+
+### Next
+1. 사용자: `terraform.tfvars`에 `stt_host_count=1`, `daglo_api_key`, `stt_callback_secret`(랜덤 32바이트) 채워넣고 `terraform apply`
+2. 사용자: DNS A 레코드 `stt.campfire.likelion.net` → public IP
+3. Campfire `STT_DAGLO_POOL` env 갱신 + 재배포
+4. 강의실 페이지에서 `useStt` 훅 호출 wiring (Review Gate 아님)
+5. 30분 라이브 1건 캡쳐 → OCI 버킷에 `stt/{course}/...` 키 도착 확인 → DoD 검증
+6. ~~Phase 2 진입 시 Prisma 모델 PR 별도~~ — 본 PR에 함께 포함 ✅
+
+### Notes
+- self-signed TLS는 PoC 검증용. 운영 전환 시 `certbot --nginx`로 Let's Encrypt 교체
+- Daglo 외부 레포(`/Users/likelion/Desktop/Glob_project/glob-daglo-vosk`) **수정 없음**
+- 회의 토픽 A4-5(Daglo 패치 책임자) 자체가 불필요 — agenda에서 제거 가능
+
+---
+
+## 2026-05-26 (STT 파이프라인 Phase 1 PoC 골격 — feature/stt-pipeline-phase1)
+
+### 컨텍스트
+Jigasi → Campfire(LiveKit) 이관 과정에서 STT가 회귀로 사라진 상태. 외부 STT 서비스 `glob-daglo-vosk`를 그대로 재활용하면서, 데이터 플레인은 브라우저 ↔ Daglo 직결로, 컨트롤 플레인만 Campfire API에 흡수하는 구조 (docs/stt-pipeline.md § 2 D1~D10). Phase 1은 풀=1대 가정 PoC 골격.
+
+### Completed
+- **설계 문서**: `docs/stt-pipeline.md` — Part A 회의 어젠다(기술 결정 6개) + Part B 기술 설계 16절. Notion `12. STT 서버 구성 파이프라인` 동기화 완료.
+- **env**: `apps/web/src/lib/env.ts`에 `env.stt.*` 추가 — `enabled`, `dagloPool`(JSON), `callbackSecret`, `healthIntervalSec`, `healthFailThreshold`, `publicEnabled`(`NEXT_PUBLIC_*`).
+- **system_settings**: `isSttEnabled`, `getSttAllowedRoomKinds`, `isSttRecordStudents`, `isSttRequireConsent`, `getSttRetryMaxDelaySec` 헬퍼 + 30s 캐시 TTL 그대로.
+- **stt-pool 라이브러리** (`apps/web/src/lib/stt-pool.ts`):
+  - `parsePoolFromEnv` — env JSON 배열 파싱, 유효성 검증, default maxSlots=3
+  - `seedPool` / `getPool` — Redis `stt:pool` seed/조회
+  - `allocateSlot` — sticky affinity 우선 → free slots 최대 → Lua atomic SADD (race 방지)
+  - `releaseSlot`, `markDagloDown/Up`, `getPoolStatus`
+  - segment_seq INCR(failover 시 +1), session token (24-byte hex) 발급/검증 (Redis HASH, 12h TTL)
+  - `verifyCallbackSignature` — Daglo → Campfire HMAC-SHA256, dev fail-open / prod fail-closed
+- **API 엔드포인트 3개**:
+  - `POST /api/v1/stt/session` — 인증 + 룸 kind 화이트리스트 + Enrollment 권한 검증 + 슬롯 할당
+  - `POST /api/v1/stt/upload-complete` — Daglo callback, signature 검증, 슬롯 회수
+  - `GET /api/v1/stt/health` — admin 전용 풀 상태 조회
+- **클라이언트**:
+  - `apps/web/public/worklets/pcm-encoder.js` — 48k→16k 다운샘플 + PCM16LE 인코딩 AudioWorklet
+  - `apps/web/src/hooks/useStt.ts` — 슬롯 요청 → WS 연결 → PCM 송신 → ws.onclose 시 ring buffer 30s 유지하면서 exponential backoff(1s~5min) 재시도. failover 시 previousDagloId 전달.
+- **인프라**: `infra/docker/docker-compose.stt.yml` (daglo-1만, Phase 2에 daglo-2~4 코멘트), `infra/nginx/stt.conf` (WS upgrade + 4h proxy_timeout)
+- **테스트**: `stt-pool.test.ts` 12 케이스 — env 파싱 변형 7개, HMAC 시그니처 5개. 모두 통과.
+
+### 검증
+- `pnpm --filter @campfire/web exec eslint <stt-files>` — clean (exit 0)
+- `pnpm --filter @campfire/web typecheck` — STT 관련 에러 0. (cameraAlertConfig/cameraState 에러는 prisma generate 미실행 — 우리 작업 외)
+- `pnpm --filter @campfire/web test stt-pool` — 12 passed.
+
+### 의도적으로 deferred (Phase 2)
+- **Prisma 모델** (`SttTranscript/SttSegment/SttFailoverLog/StudentConsent`): schema.prisma는 Review Gate. PoC에선 Redis 슬롯만으로 충분.
+- **LiveKit webhook 분기**: Review Gate. 클라이언트가 unmount 시 ws.close(EOF)로 충분.
+- **헬스체크 워커, Socket.io 페일오버 broadcast, 세그먼트 머지, circuit breaker**: Phase 2.
+- **관리자 패널 `/admin/stt`, 학생 동의 모달**: Phase 3.
+
+### Next
+- 사용자 검토 + PR 생성
+- A4 회의 토픽 5개 확정 (AudioWorklet PoC, ring buffer 정책 A/B/C, sticky 알고리즘, 증설 절차, Daglo 패치 책임자)
+- Phase 2 진입 시 Prisma 모델 추가 PR 별도 (Review Gate 승인)
+
+### Notes
+- 브랜치: `feature/stt-pipeline-phase1` (main 베이스)
+- loadtest 작업은 `chore/loadtest-round1-wip` 브랜치에 별도 박제
+- Daglo 도커 외부 레포 `glob-daglo-vosk`에 `/healthz` + `segment_seq` 보존 + callback POST 패치 필요 (별도 PR)
+
+---
+
 ## 2026-05-27 (운영 DB 분리 + 앱 티어 스케일업 — 1000 동접 대비)
 
 ### Completed — 앱 티어 스케일업 (8 OCPU + web 복제)

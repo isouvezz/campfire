@@ -1,0 +1,360 @@
+/**
+ * useStt — STT 슬롯 요청 → Daglo WS 직결 → PCM 송신 → 장애 시 재시도.
+ *
+ * docs/stt-pipeline.md § 5.4, § 6, § 7 참조.
+ *
+ * 동작 흐름:
+ *   1. POST /api/v1/stt/session 으로 wsUrl + sessionToken 획득
+ *   2. AudioContext + AudioWorklet 'pcm-encoder' 셋업
+ *   3. Daglo WS connect → config 메시지 송신 → PCM 청크 송신
+ *   4. ws.onclose 감지 → ring buffer(30s) 유지하면서 재시도 (exponential backoff)
+ *   5. unmount 또는 stop() 호출 시 EOF 송신 + cleanup
+ *
+ * Phase 1 PoC 범위:
+ *   - 슬롯 요청 + WS 연결 + PCM 송신 (정상 흐름)
+ *   - 재연결 + ring buffer
+ *   - 페일오버 (previousDagloId)
+ *   - Phase 2: Socket.io 'stt:failover-needed' 수신 시 강제 재할당, circuit breaker
+ */
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export type SttStatus =
+  | 'idle'
+  | 'requesting'
+  | 'recording'
+  | 'reconnecting'
+  | 'paused'
+  | 'failed';
+
+interface UseSttArgs {
+  /** LiveKit 룸 이름. `class-{id}` / `class-{id}-lounge` / `voice-{id}` */
+  roomName: string;
+  /** STT 송신할 본인 마이크 MediaStreamTrack — LiveKit publish 트랙을 그대로 받음 */
+  micTrack: MediaStreamTrack | null;
+  /** 사용자 표시명 (Daglo config의 user_name). */
+  userName: string;
+  /** 본인 LiveKit participant identity (Daglo config의 participant_id). */
+  participantId: string;
+  /** 강사 여부 (Daglo config의 is_moderator). */
+  isModerator?: boolean;
+  /** 활성화 여부. false면 idle 상태 유지. */
+  enabled: boolean;
+}
+
+interface SessionResponse {
+  data: {
+    wsUrl: string;
+    sessionToken: string;
+    dagloId: string;
+    segmentSeq: number;
+    expiresAt: number;
+    roomKind: string;
+    slotKey: string;
+  };
+}
+
+interface SessionErrorResponse {
+  error: { code: string; message: string };
+}
+
+const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 60_000, 120_000, 300_000] as const;
+function retryDelayAt(index: number): number {
+  const i = Math.max(0, Math.min(index, RETRY_DELAYS_MS.length - 1));
+  return RETRY_DELAYS_MS[i] ?? 300_000;
+}
+const RING_BUFFER_MAX_MS = 30_000;
+const TARGET_SAMPLE_RATE = 16_000;
+const BYTES_PER_SAMPLE = 2;
+
+export function useStt(args: UseSttArgs): {
+  status: SttStatus;
+  lastError: string | null;
+  retryCount: number;
+  stop: () => void;
+} {
+  const [status, setStatus] = useState<SttStatus>('idle');
+  const [lastError, setLastError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const workletRef = useRef<AudioWorkletNode | null>(null);
+  const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const ringBufferRef = useRef<ArrayBuffer[]>([]);
+  const ringBufferBytesRef = useRef<number>(0);
+  const previousDagloIdRef = useRef<string | null>(null);
+  const stoppedRef = useRef<boolean>(false);
+
+  const stop = useCallback(() => {
+    stoppedRef.current = true;
+    abortRef.current?.abort();
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ eof: 1 }));
+      } catch {
+        /* ignore */
+      }
+      ws.close(1000, 'client stop');
+    }
+    wsRef.current = null;
+    workletRef.current?.disconnect();
+    sourceNodeRef.current?.disconnect();
+    void audioCtxRef.current?.close().catch(() => {});
+    workletRef.current = null;
+    sourceNodeRef.current = null;
+    audioCtxRef.current = null;
+    ringBufferRef.current = [];
+    ringBufferBytesRef.current = 0;
+    setStatus('idle');
+  }, []);
+
+  useEffect(() => {
+    if (!args.enabled || !args.micTrack) {
+      stoppedRef.current = false;
+      return;
+    }
+    if (typeof window === 'undefined') return;
+
+    stoppedRef.current = false;
+    const abort = new AbortController();
+    abortRef.current = abort;
+
+    void run({
+      args,
+      abort,
+      setStatus,
+      setLastError,
+      setRetryCount,
+      wsRef,
+      audioCtxRef,
+      workletRef,
+      sourceNodeRef,
+      ringBufferRef,
+      ringBufferBytesRef,
+      previousDagloIdRef,
+      stoppedRef,
+    });
+
+    return () => {
+      stop();
+    };
+    // micTrack reference 변경 시 재시작. 나머지 args field는 의도적으로 dep 제외.
+  }, [args.enabled, args.micTrack, args.roomName, args.participantId, args, stop]);
+
+  return { status, lastError, retryCount, stop };
+}
+
+interface RunCtx {
+  args: UseSttArgs;
+  abort: AbortController;
+  setStatus: (s: SttStatus) => void;
+  setLastError: (s: string | null) => void;
+  setRetryCount: (n: number) => void;
+  wsRef: React.MutableRefObject<WebSocket | null>;
+  audioCtxRef: React.MutableRefObject<AudioContext | null>;
+  workletRef: React.MutableRefObject<AudioWorkletNode | null>;
+  sourceNodeRef: React.MutableRefObject<MediaStreamAudioSourceNode | null>;
+  ringBufferRef: React.MutableRefObject<ArrayBuffer[]>;
+  ringBufferBytesRef: React.MutableRefObject<number>;
+  previousDagloIdRef: React.MutableRefObject<string | null>;
+  stoppedRef: React.MutableRefObject<boolean>;
+}
+
+async function run(ctx: RunCtx): Promise<void> {
+  if (!ctx.args.micTrack) return;
+
+  // 1. AudioContext + Worklet 한 번만 셋업
+  try {
+    await setupAudioPipeline(ctx);
+  } catch (err) {
+    ctx.setStatus('failed');
+    ctx.setLastError(err instanceof Error ? err.message : 'Audio pipeline setup failed');
+    return;
+  }
+
+  let attempt = 0;
+  while (!ctx.abort.signal.aborted && !ctx.stoppedRef.current) {
+    try {
+      ctx.setStatus(attempt === 0 ? 'requesting' : 'reconnecting');
+      const session = await requestSlot({
+        roomName: ctx.args.roomName,
+        isFailover: attempt > 0,
+        previousDagloId: ctx.previousDagloIdRef.current,
+        signal: ctx.abort.signal,
+      });
+
+      ctx.setRetryCount(attempt);
+      ctx.previousDagloIdRef.current = session.data.dagloId;
+      await openWebSocket(ctx, session.data);
+
+      // 정상 연결됐다 끊긴 경우만 여기 도달 (재연결 진행)
+      attempt += 1;
+      const delay = retryDelayAt(attempt - 1);
+      ctx.setStatus('reconnecting');
+      await sleep(delay, ctx.abort.signal);
+    } catch (err) {
+      attempt += 1;
+      ctx.setLastError(err instanceof Error ? err.message : String(err));
+      const delay = retryDelayAt(attempt - 1);
+      ctx.setStatus('paused');
+      try {
+        await sleep(delay, ctx.abort.signal);
+      } catch {
+        return;
+      }
+    }
+  }
+}
+
+async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
+  const audioCtx = new AudioContext();
+  ctx.audioCtxRef.current = audioCtx;
+  await audioCtx.audioWorklet.addModule('/worklets/pcm-encoder.js');
+
+  const stream = new MediaStream([ctx.args.micTrack!]);
+  const source = audioCtx.createMediaStreamSource(stream);
+  ctx.sourceNodeRef.current = source;
+
+  const worklet = new AudioWorkletNode(audioCtx, 'pcm-encoder', {
+    processorOptions: { targetSampleRate: TARGET_SAMPLE_RATE },
+  });
+  ctx.workletRef.current = worklet;
+
+  worklet.port.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
+    const ws = ctx.wsRef.current;
+    const chunk = ev.data;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(chunk);
+    } else {
+      // 끊긴 상태 — ring buffer에 누적
+      pushRingBuffer(ctx, chunk);
+    }
+  };
+
+  source.connect(worklet);
+  // worklet 출력은 destination에 연결하지 않음 (스피커로 나가면 안 됨)
+}
+
+function pushRingBuffer(ctx: RunCtx, chunk: ArrayBuffer): void {
+  ctx.ringBufferRef.current.push(chunk);
+  ctx.ringBufferBytesRef.current += chunk.byteLength;
+  const maxBytes = (TARGET_SAMPLE_RATE * (RING_BUFFER_MAX_MS / 1000)) * BYTES_PER_SAMPLE;
+  while (ctx.ringBufferBytesRef.current > maxBytes && ctx.ringBufferRef.current.length > 0) {
+    const dropped = ctx.ringBufferRef.current.shift();
+    if (dropped) ctx.ringBufferBytesRef.current -= dropped.byteLength;
+  }
+}
+
+function flushRingBuffer(ctx: RunCtx, ws: WebSocket): void {
+  while (ctx.ringBufferRef.current.length > 0) {
+    const chunk = ctx.ringBufferRef.current.shift();
+    if (chunk && ws.readyState === WebSocket.OPEN) {
+      ws.send(chunk);
+    }
+  }
+  ctx.ringBufferBytesRef.current = 0;
+}
+
+async function requestSlot(opts: {
+  roomName: string;
+  isFailover: boolean;
+  previousDagloId: string | null;
+  signal: AbortSignal;
+}): Promise<SessionResponse> {
+  const res = await fetch('/api/v1/stt/session', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      roomName: opts.roomName,
+      isFailover: opts.isFailover,
+      previousDagloId: opts.previousDagloId,
+    }),
+    signal: opts.signal,
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as SessionErrorResponse;
+    const code = body.error?.code ?? 'UNKNOWN';
+    const message = body.error?.message ?? `HTTP ${res.status}`;
+    throw new Error(`[${code}] ${message}`);
+  }
+  return (await res.json()) as SessionResponse;
+}
+
+async function openWebSocket(ctx: RunCtx, session: SessionResponse['data']): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let connected = false;
+    const ws = new WebSocket(session.wsUrl);
+    ws.binaryType = 'arraybuffer';
+    ctx.wsRef.current = ws;
+
+    ws.onopen = () => {
+      connected = true;
+      ctx.setStatus('recording');
+      // Vosk-호환 config 메시지 (text frame)
+      ws.send(
+        JSON.stringify({
+          room_id: session.slotKey,
+          participant_id: ctx.args.participantId,
+          user_name: ctx.args.userName,
+          language: 'ko-KR',
+          sample_rate: TARGET_SAMPLE_RATE,
+          is_moderator: ctx.args.isModerator === true,
+          segment_seq: session.segmentSeq,
+          session_token: session.sessionToken,
+        }),
+      );
+      // 재연결이면 ring buffer flush
+      flushRingBuffer(ctx, ws);
+    };
+
+    ws.onerror = (ev) => {
+      if (!connected) {
+        reject(new Error('WS connection failed'));
+      }
+      console.warn('[useStt] ws error', ev);
+    };
+
+    ws.onclose = (ev) => {
+      ctx.wsRef.current = null;
+      if (ctx.stoppedRef.current) {
+        resolve();
+        return;
+      }
+      if (!connected) {
+        reject(new Error(`WS closed before open: ${ev.code} ${ev.reason}`));
+        return;
+      }
+      // 정상 운영 중 끊김 — 재시도 루프에 흐름 반환
+      ctx.setStatus('reconnecting');
+      resolve();
+    };
+
+    ctx.abort.signal.addEventListener('abort', () => {
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        try {
+          ws.close(1000, 'aborted');
+        } catch {
+          /* ignore */
+        }
+      }
+    });
+  });
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error('aborted'));
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new Error('aborted'));
+    });
+  });
+}
