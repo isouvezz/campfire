@@ -17,6 +17,7 @@ import { useLocalParticipant } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { useEffect } from 'react';
 
+import { env } from '@/lib/env';
 import { useStt } from '@/hooks/useStt';
 
 interface SttBridgeProps {
@@ -28,9 +29,8 @@ interface SttBridgeProps {
 
 export function SttBridge({ enabled, classId, roomName }: SttBridgeProps) {
   // 클라이언트 사이드 env 게이트 — 운영 .env에 NEXT_PUBLIC_STT_ENABLED=true 있어야 활성.
-  // 빌드 타임에 인라인되므로 false인 환경(dev 등)에선 useStt 자체가 idle 유지.
-  // bracket access — tsconfig strict의 noPropertyAccessFromIndexSignature 룰 준수.
-  const clientEnabled = process.env['NEXT_PUBLIC_STT_ENABLED'] === 'true';
+  // env 모듈 경유 (apps/web/src/lib/env.ts) — process.env 직접 참조 금지 룰 준수.
+  const clientEnabled = env.stt.publicEnabled === 'true';
 
   const reallyEnabled = enabled && clientEnabled && !!classId && !!roomName;
 
@@ -54,7 +54,6 @@ export function SttBridge({ enabled, classId, roomName }: SttBridgeProps) {
   // 운영 디버깅용 — Phase 2에서 client-log 모듈로 전송.
   useEffect(() => {
     if (status === 'idle') return;
-    // eslint-disable-next-line no-console
     console.warn('[stt-bridge]', { classId, status, lastError });
   }, [classId, status, lastError]);
 
