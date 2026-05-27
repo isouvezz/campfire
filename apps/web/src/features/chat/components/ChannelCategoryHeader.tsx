@@ -116,7 +116,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
   }
 
   return (
-    <div ref={sortable.setNodeRef} style={style} className="group flex items-center gap-0.5 px-1 py-0.5">
+    <div ref={sortable.setNodeRef} style={style} className="group flex items-center gap-0.5 px-1 py-0.5" data-unread-jump={collapsed && (collapsedUnread ?? 0) > 0 ? '' : undefined}>
       {showActions && (
         <button
           type="button"

@@ -18,6 +18,7 @@ import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 import { isChannelMuted } from '@/lib/notification-settings';
+import { useUnreadJump } from './useUnreadJump';
 
 // notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
 const EMPTY_UNREAD_MAP = new Map<string, number>();
@@ -233,6 +234,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   // 스크롤 위치 보존 — 클래스 단위로 sessionStorage에 마지막 scrollTop 기록.
   // 채널 클릭 → ChatPanel 진입 → 다시 사이드바 보면 이전 위치 복귀.
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const { hasAbove, hasBelow, jumpUp, jumpDown } = useUnreadJump(scrollRef);
   const scrollKey = selectedClassId ? `campfire:sidebar-scroll:${selectedClassId}` : null;
   useEffect(() => {
     if (!scrollKey || !scrollRef.current) return;
@@ -250,8 +252,18 @@ export const ChatSidebar = memo(function ChatSidebar({
 
   return (
     <>
-      {/* 스크롤 영역 */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+      {/* 스크롤 영역 + 안읽음 점프 버튼 */}
+      <div className="relative flex-1 min-h-0">
+        {hasAbove && (
+          <button
+            type="button"
+            onClick={jumpUp}
+            className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-[#f04747] px-3 py-1 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-[#d83c3c]"
+          >
+            ↑ 읽지 않은 항목
+          </button>
+        )}
+        <div ref={scrollRef} className="h-full overflow-y-auto">
         {/* 강의 entry (사이드바 최상단 — 일반 채널과 구분되는 디자인) */}
         {selectedClassId && <LectureEntry classId={selectedClassId} />}
 
@@ -445,7 +457,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                   const dmUnread = effectiveUnread.get(dm.channelId) ?? 0;
                   const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;
                   return (
-                  <li key={dm.channelId} className="group/dm relative">
+                  <li key={dm.channelId} className="group/dm relative" data-unread-jump={hasDmUnread ? '' : undefined}>
                     {hasDmUnread && (
                       <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
                     )}
@@ -484,7 +496,17 @@ export const ChatSidebar = memo(function ChatSidebar({
           </div>
         )}
 
-      </div>
+        </div>   {/* end scroll div */}
+        {hasBelow && (
+          <button
+            type="button"
+            onClick={jumpDown}
+            className="absolute left-1/2 bottom-2 z-20 -translate-x-1/2 rounded-full bg-[#f04747] px-3 py-1 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-[#d83c3c]"
+          >
+            ↓ 읽지 않은 항목 더 보기
+          </button>
+        )}
+      </div>   {/* end relative wrapper */}
 
       {/* 채널 생성 모달 */}
       <CreateChannelModal
@@ -891,7 +913,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
   const hasUnread = unread > 0 && !isActive;
 
   return (
-    <li ref={setNodeRef} style={style} className="group/ch relative" {...attributes} {...(isDraggable ? listeners : {})}>
+    <li ref={setNodeRef} style={style} className="group/ch relative" data-unread-jump={!isActive && (unread > 0 || threadReplyUnread > 0) ? '' : undefined} {...attributes} {...(isDraggable ? listeners : {})}>
       {isActive && (
         <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
       )}
