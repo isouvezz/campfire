@@ -112,6 +112,16 @@ export function useStt(args: UseSttArgs): {
     setStatus('idle');
   }, []);
 
+  // args 객체 자체는 deps에 넣지 않는다 — 매 render마다 부모가 새 객체로 전달하면
+  // effect가 무한 재실행되며 cleanup → setup 레이스가 발생.
+  //   이전 setupAudioPipeline의 `await addModule()`이 resolve 되기 전 cleanup이
+  //   audioCtx.close()를 호출하면, 곧이어 `new AudioWorkletNode(audioCtx, ...)`가
+  //   "No execution context available"로 실패한다.
+  // 따라서 primitive 값만 deps에 두고, 나머지 args field는 매 turn의 최신 값을
+  // ref로 참조해 run()에 전달한다.
+  const argsRef = useRef(args);
+  argsRef.current = args;
+
   useEffect(() => {
     if (!args.enabled || !args.micTrack) {
       stoppedRef.current = false;
@@ -124,7 +134,7 @@ export function useStt(args: UseSttArgs): {
     abortRef.current = abort;
 
     void run({
-      args,
+      argsRef,
       abort,
       setStatus,
       setLastError,
@@ -142,14 +152,15 @@ export function useStt(args: UseSttArgs): {
     return () => {
       stop();
     };
-    // micTrack reference 변경 시 재시작. 나머지 args field는 의도적으로 dep 제외.
-  }, [args.enabled, args.micTrack, args.roomName, args.participantId, args, stop]);
+    // primitive deps만 — micTrack reference 변경 시(켜기/끄기)만 재시작.
+    // userName/isModerator 변경은 무시 (세션 도중 바뀌지 않음).
+  }, [args.enabled, args.micTrack, args.roomName, args.participantId, stop]);
 
   return { status, lastError, retryCount, stop };
 }
 
 interface RunCtx {
-  args: UseSttArgs;
+  argsRef: React.MutableRefObject<UseSttArgs>;
   abort: AbortController;
   setStatus: (s: SttStatus) => void;
   setLastError: (s: string | null) => void;
@@ -165,12 +176,13 @@ interface RunCtx {
 }
 
 async function run(ctx: RunCtx): Promise<void> {
-  if (!ctx.args.micTrack) return;
+  if (!ctx.argsRef.current.micTrack) return;
 
   // 1. AudioContext + Worklet 한 번만 셋업
   try {
     await setupAudioPipeline(ctx);
   } catch (err) {
+    if (ctx.abort.signal.aborted || ctx.stoppedRef.current) return;
     ctx.setStatus('failed');
     ctx.setLastError(err instanceof Error ? err.message : 'Audio pipeline setup failed');
     return;
@@ -181,7 +193,7 @@ async function run(ctx: RunCtx): Promise<void> {
     try {
       ctx.setStatus(attempt === 0 ? 'requesting' : 'reconnecting');
       const session = await requestSlot({
-        roomName: ctx.args.roomName,
+        roomName: ctx.argsRef.current.roomName,
         isFailover: attempt > 0,
         previousDagloId: ctx.previousDagloIdRef.current,
         signal: ctx.abort.signal,
@@ -215,7 +227,20 @@ async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
   ctx.audioCtxRef.current = audioCtx;
   await audioCtx.audioWorklet.addModule('/worklets/pcm-encoder.js');
 
-  const stream = new MediaStream([ctx.args.micTrack!]);
+  // addModule이 비동기인 사이에 cleanup이 audioCtx.close()를 호출했을 수 있다.
+  // 이 상태에서 AudioWorkletNode를 만들면 Chrome이 "No execution context available"
+  // 에러를 던진다. abort/stop 체크로 조기 반환.
+  if (
+    ctx.abort.signal.aborted ||
+    ctx.stoppedRef.current ||
+    audioCtx.state === 'closed'
+  ) {
+    return;
+  }
+
+  const micTrack = ctx.argsRef.current.micTrack;
+  if (!micTrack) return;
+  const stream = new MediaStream([micTrack]);
   const source = audioCtx.createMediaStreamSource(stream);
   ctx.sourceNodeRef.current = source;
 
@@ -298,11 +323,11 @@ async function openWebSocket(ctx: RunCtx, session: SessionResponse['data']): Pro
       ws.send(
         JSON.stringify({
           room_id: session.slotKey,
-          participant_id: ctx.args.participantId,
-          user_name: ctx.args.userName,
+          participant_id: ctx.argsRef.current.participantId,
+          user_name: ctx.argsRef.current.userName,
           language: 'ko-KR',
           sample_rate: TARGET_SAMPLE_RATE,
-          is_moderator: ctx.args.isModerator === true,
+          is_moderator: ctx.argsRef.current.isModerator === true,
           segment_seq: session.segmentSeq,
           session_token: session.sessionToken,
         }),
