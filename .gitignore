@@ -56,6 +56,14 @@ infra/terraform/*.pem
 # loadtest 일회성 작업물 (5/21~22) — tfstate에 secret 평문 포함, 절대 커밋 금지
 infra/terraform-loadtest/
 
+# terraform-stt — STT 전용 별도 state. tfstate/tfvars는 secret 포함, 커밋 금지
+infra/terraform-stt/.terraform/
+infra/terraform-stt/.terraform.lock.hcl
+infra/terraform-stt/terraform.tfstate*
+infra/terraform-stt/terraform.tfvars
+infra/terraform-stt/*.tfplan
+infra/terraform-stt/*.pem
+
 # production secrets
 infra/docker/.env.production
 !infra/docker/.env.production.example

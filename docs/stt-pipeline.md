@@ -675,10 +675,7 @@ enum SttStatus {
 | `prisma/schema.prisma` + `prisma/migrations/20260527090000_add_stt_pipeline/` | 모델 4개 + enum 1개 + Class/User relation | **1** (2026-05-27 추가) |
 | `infra/docker/docker-compose.stt.yml` | 신규 (리뷰용 미러본) | 1 |
 | `infra/nginx/stt.conf` | 신규 (리뷰용 미러본) | 1 |
-| `infra/terraform/stt_hosts.tf` | 신규 (OCI VM prov) | 1 |
-| `infra/terraform/cloud-init-stt.yml` | 신규 (Daglo + nginx + sidecar 부트스트랩) | 1 |
-| `infra/terraform/variables.tf` | `stt_*`·`daglo_api_key`·`stt_callback_secret` 추가 | 1 |
-| `infra/terraform/outputs.tf` | `stt_public_ips` 등 추가 | 1 |
+| `infra/terraform-stt/` (분리 디렉토리) | 신규 — provider/main/variables/outputs/stt_hosts/cloud-init/README/tfvars.example. 운영 인프라(`infra/terraform/`)와 별도 state(`campfire/stt/terraform.tfstate`), VCN/subnet은 data source로 재사용. blast radius 최소화 | 1 |
 | Daglo 도커 (외부 레포) | **수정 없음** — Option B로 sidecar가 대체 | — |
 
 ---
