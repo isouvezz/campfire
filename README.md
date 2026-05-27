@@ -26,8 +26,8 @@
 | 동시 운영 클래스 (피크) | **10개** |
 | 클래스당 인원 | **50~100명** |
 | 피크 동접 | **500~1,000명** (여유 1,200) |
-| 운영 인프라 | OCI A1.Flex 3 hosts — web (2 OCPU/12 GB) + livekit (16 OCPU/64 GB) + egress (24 OCPU/32 GB) |
-| 현재 단계 | **Phase 2 Beta** (라운지 Phase 1~3 완료) |
+| 운영 인프라 | OCI — app host (A1.Flex **8 OCPU/48 GB**, web×2) + **managed PostgreSQL (HA 2노드)** + livekit (16 OCPU/64 GB) + egress (24 OCPU/32 GB) |
+| 현재 단계 | **Phase 2 Beta** → 1,000 동접 production 준비(DB HA 분리·앱 스케일업·알림 연동 완료, 2026-05) |
 
 ---
 
@@ -48,7 +48,9 @@ LiveKit 셀프호스팅 SFU + `@livekit/components-react`. `mode='pip'`로 탭 �
 - **녹화** — LiveKit Egress 별도 호스트, OCI Object Storage 저장
 - **Activity Tracking** Phase 1~3.1 — Auto-IDLE, ChannelDwellSession, 기간별 리포트 + CSV
 
-### 🏖️ 라운지 (spatial audio)
+### 🏖️ 라운지 (spatial audio) — *현재 진입점 비활성*
+> 운영 판단으로 진입점(설정 탭·어드민 nav)을 비활성화한 상태(컴포넌트·백엔드 코드는 보존, `docs/lounge-disabled.md`). 아래는 구현된 기능.
+
 조별 활동용 MMORPG형 spatial 라운지. Canvas 2D + Web Audio + Kenney CC0 자산.
 - **공간 음성/비디오** — PannerNode (desktop) / GainNode (mobile) + 거리 hysteresis + 0.5s debounce
 - **위치 동기화** — LiveKit DataChannel LOSSY 100ms broadcast, 클라이언트 linear interpolation 60fps
@@ -62,9 +64,11 @@ LiveKit 셀프호스팅 SFU + `@livekit/components-react`. `mode='pip'`로 탭 �
 - **30일 cleanup cron** (라운지 채팅, KST 03:00 매일)
 - **DataChannel spoofing 가드** — 수신 측 `participant.identity` 강제 override
 - **권한자 도구 AuditLog** — LOUNGE_WALK_* / LOUNGE_MEGAPHONE_* / LOUNGE_AREA_LISTEN_* / RECORDING_*
-- **Prometheus metrics 9종 + Grafana 대시보드 2개** (campfire-overview, livekit-cluster)
-- **AlertManager 15개 rule** — SFU CPU 70% / packet drop 1% / 라운지 active rooms 8/12 등
-- **LoadTest 시나리오 A~E** — 500명 동시 강의 packet loss <0.2%, 100명 라운지 SFU CPU ~2% 실측
+- **Prometheus + Grafana 대시보드 2개** (campfire-overview, livekit-cluster)
+- **AlertManager → Slack `#campfire-alerts`** (critical/warning) — 알림 룰 ~20개(SFU CPU·packet drop·**HostDown·DiskSpaceLow·RedisDown** 등)
+- **DB 고가용성** — OCI managed PostgreSQL HA(primary+standby, 자동 페일오버) + PgBouncer 풀러, 자동 백업/PITR
+- **앱 티어 스케일업** — 8 OCPU + web×2 (1,000 동접 connect 부하 0% 실패 실측)
+- **LoadTest 시나리오 A~F** — 500명 강의 packet loss <0.2%, web 1,000 동접(k6) 검증
 - **LiveKit Multi-node 사전 준비** — Terraform `count` 상향 + nginx upstream + Runbook (~30분 절차)
 
 ---
@@ -73,32 +77,38 @@ LiveKit 셀프호스팅 SFU + `@livekit/components-react`. `mode='pip'`로 탭 �
 
 ```mermaid
 graph TD
-    User["사용자 브라우저"] -->|HTTPS 443| nginx
-    subgraph web["web-1 (152.70.246.166) — 2 OCPU / 12 GB"]
+    User["사용자 브라우저"] -->|"HTTPS 443 (campfire.likelion.net)"| nginx
+    subgraph web["app host — A1.Flex 8 OCPU / 48 GB"]
         nginx["nginx reverse proxy"]
-        webapp["campfire-web (Next.js) :3000"]
+        webapp["campfire-web ×2 (Next.js) :3000"]
         api["campfire-api (Socket.io) :3001"]
         admin["campfire-admin :3002"]
-        postgres["PostgreSQL 16"]
-        redis["Redis 7"]
-        prom["Prometheus + Grafana + Loki"]
+        pgb["PgBouncer (transaction)"]
+        redis["Redis 7 (AOF)"]
+        prom["Prometheus + Grafana + Loki + AlertManager"]
     end
-    subgraph lk["livekit-1 (10.0.1.188) — 16 OCPU / 64 GB"]
+    subgraph db["OCI managed PostgreSQL (HA)"]
+        pg["primary + standby"]
+    end
+    subgraph lk["livekit-1 — 16 OCPU / 64 GB"]
         livekit["LiveKit SFU :7880"]
     end
-    subgraph egress["egress-1 (10.0.1.136) — 24 OCPU / 32 GB"]
+    subgraph egress["egress-1 — 24 OCPU / 32 GB"]
         egw["LiveKit Egress Worker"]
     end
-    nginx --> webapp
+    nginx -->|"DNS LB"| webapp
     nginx --> api
     nginx --> admin
     nginx -->|proxy /livekit/| livekit
-    webapp --- postgres
+    webapp --- pgb
+    api --- pgb
+    pgb -->|"TLS verify-full"| pg
     webapp --- redis
     api --- redis
-    livekit -->|webhook| webapp
+    livekit -->|webhook| nginx
     egw -->|Redis queue| redis
     egw -->|업로드| oci[("OCI Object Storage")]
+    prom -.->|alerts| slack(["Slack #campfire-alerts"])
 ```
 
 ---
@@ -127,7 +137,7 @@ graph TD
 <tr>
 <td><b>Data</b></td>
 <td>
-  PostgreSQL 16 · Prisma 6.x · Redis 7 · OCI Object Storage
+  OCI managed PostgreSQL 16 (HA) · PgBouncer · Prisma 6.x · Redis 7 · OCI Object Storage
 </td>
 </tr>
 <tr>
@@ -174,16 +184,17 @@ campfire/
 │   ├── schema.prisma     단일 schema (모든 도메인)
 │   └── migrations/       순방향 SQL 마이그레이션
 ├── infra/
-│   ├── terraform/        OCI 인스턴스 정의 (web/livekit/egress)
+│   ├── terraform/        OCI 인프라 (web/livekit/egress·managed PG·VCN·원격 state)
+│   │                     ※ 단일 소스를 likelion-campus/axp-infra-terraform로 이관 중
 │   ├── docker/           Docker Compose · LiveKit · Egress config
 │   ├── nginx/            reverse proxy + LiveKit upstream
-│   ├── prometheus/       scrape config + alert rules (15개)
+│   ├── prometheus/       scrape config + alert rules (~20개)
 │   ├── grafana/          provisioning + dashboards (overview, livekit-cluster)
 │   ├── loadtest/         lk perf 시나리오 A~E + k6 web 시나리오
 │   ├── deploy.sh         단일 배포 스크립트
 │   └── scripts/          health-check 등
 └── docs/
-    ├── adr/              아키텍처 결정 기록 (ADR 001~007)
+    ├── adr/              아키텍처 결정 기록 (ADR 001~009)
     ├── runbook/          노드 추가 절차 등
     └── superpowers/      AI 자율 개발 — specs/, plans/
 ```
@@ -250,8 +261,8 @@ bash infra/deploy.sh <SERVER_IP>
 2. 소스 rsync (`.git`/`.env`/`node_modules` 제외)
 3. `.env` 자동 생성 (없으면)
 4. nginx.conf의 `__LIVEKIT_PRIVATE_IP(S)__` 자동 치환
-5. `docker compose build` + `up -d`
-6. `prisma migrate deploy`
+5. 로컬 빌드 → **OCI-layout rsync 델타 전송**(바뀐 layer만) → `docker load` + `up -d`
+6. `prisma migrate deploy` (managed PG에 `DIRECT_URL` 직결)
 7. health check (컨테이너·엔드포인트·migration drift 검사)
 8. 디스크 정리 (build cache 3일+ / dangling images)
 
@@ -278,7 +289,7 @@ source .env.loadtest
 ./livekit-load-lounge-100p.sh      # 라운지 100명
 ```
 
-[2026-05-08 실측 결과 →](./docs/loadtest-results-2026-05-08.md)
+[2026-05-08](./docs/loadtest-results-2026-05-08.md) · [2026-05-27 (1,000 동접·스케일업)](./docs/loadtest-results-2026-05-27.md) 실측 결과
 
 ---
 
@@ -296,13 +307,13 @@ source .env.loadtest
 - [`ESCALATION.md`](./ESCALATION.md) — 미해결 블로킹
 
 ### 아키텍처 결정
-- [`docs/adr/`](./docs/adr/) — ADR 001~007
+- [`docs/adr/`](./docs/adr/) — ADR 001~009
 - [`docs/superpowers/specs/`](./docs/superpowers/specs/) — 기능 spec
 - [`docs/superpowers/plans/`](./docs/superpowers/plans/) — 구현 plan
 
 ### 운영
 - [`docs/runbook/`](./docs/runbook/) — LiveKit 노드 추가 절차 등
-- [`docs/loadtest-results-2026-05-08.md`](./docs/loadtest-results-2026-05-08.md) — 부하 테스트 결과
+- [`docs/loadtest-results-2026-05-08.md`](./docs/loadtest-results-2026-05-08.md) · [`...2026-05-27.md`](./docs/loadtest-results-2026-05-27.md) — 부하 테스트 결과
 
 ---
 
