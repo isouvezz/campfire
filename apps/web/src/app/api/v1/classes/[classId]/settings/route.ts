@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
-import { isManagementRole, COLOR_PRESETS } from '@campfire/shared';
+import { isManagementRole } from '@campfire/shared';
 
 interface Body {
   name?: unknown;
@@ -11,7 +11,6 @@ interface Body {
   brandingMode?: unknown;
   brandingText?: unknown;
   brandingImage?: unknown;
-  colorPreset?: unknown;
 }
 
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -70,12 +69,6 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     }
     update['brandingImage'] = body.brandingImage;
   }
-  if (body.colorPreset !== undefined) {
-    if (body.colorPreset !== null && !COLOR_PRESETS.includes(body.colorPreset as never)) {
-      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'colorPreset 잘못됨' } }, { status: 400 });
-    }
-    update['colorPreset'] = body.colorPreset;
-  }
 
   // exclusive 강제
   if (update['brandingMode'] === 'text') update['brandingImage'] = null;
@@ -101,7 +94,6 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         brandingMode: updated.brandingMode,
         brandingText: updated.brandingText,
         brandingImage: updated.brandingImage,
-        colorPreset: updated.colorPreset,
       };
       for (const e of enrollments) {
         emitter.to(`user:${e.userId}`).emit('class:settingsUpdated', payload);
@@ -122,7 +114,6 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         brandingMode: updated.brandingMode,
         brandingText: updated.brandingText,
         brandingImage: updated.brandingImage,
-        colorPreset: updated.colorPreset,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       },

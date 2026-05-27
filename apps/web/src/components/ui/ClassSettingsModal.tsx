@@ -6,9 +6,7 @@ import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { TAB_IDS, TAB_LABELS, type TabId } from './ClassSettingsModal/_lib';
 import { GeneralTab } from './ClassSettingsModal/tabs/GeneralTab';
-import { ColorTab } from './ClassSettingsModal/tabs/ColorTab';
 import { MembersTab } from './ClassSettingsModal/tabs/MembersTab';
-import { AnnouncementChannelsTab } from './ClassSettingsModal/tabs/AnnouncementChannelsTab';
 import { GroupsTab } from './ClassSettingsModal/tabs/GroupsTab';
 import { DailyPopupTab } from './ClassSettingsModal/tabs/DailyPopupTab';
 import { AutoMessagesTab } from './ClassSettingsModal/tabs/AutoMessagesTab';
@@ -74,12 +72,10 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
             {tab === 'general' && <GeneralTab classId={classId} />}
             {tab === 'members' && <MembersTab classId={classId} viewerRole={viewerRole} />}
             {tab === 'groups' && <GroupsTab classId={classId} />}
-            {tab === 'announcements' && <AnnouncementChannelsTab classId={classId} />}
             {tab === 'daily-popup' && <DailyPopupTab classId={classId} />}
             {tab === 'auto-messages' && <AutoMessagesTab classId={classId} />}
             {tab === 'activity' && <ClassActivityTab classId={classId} />}
             {tab === 'report' && <ClassActivityReportTab classId={classId} />}
-            {tab === 'color' && <ColorTab classId={classId} />}
             {/* [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — {tab === 'lounge' && <LoungeTab classId={classId} />} */}
           </main>
         </div>

@@ -17,8 +17,6 @@ import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
-import { useEscClose } from '@/hooks/useEscClose';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { isChannelMuted } from '@/lib/notification-settings';
 
 // notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
@@ -99,29 +97,21 @@ export const ChatSidebar = memo(function ChatSidebar({
     return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
   }), [dmList, effectiveUnread]);
 
-  // DM hide (사이드바에서 숨기기) — A 정책 — 본인만 hide
+  // DM hide (사이드바에서 숨기기) — A 정책 — 본인만 hide. x 버튼 클릭 시 즉시 숨김(확인 모달 없음).
   // spec: docs/superpowers/specs/2026-05-08-dm-leave-design.md
-  const [hideDmTarget, setHideDmTarget] = useState<{ channelId: string; userName: string } | null>(null);
-  const [hidingDm, setHidingDm] = useState(false);
-
-  const handleHideDm = useCallback(async () => {
-    if (!hideDmTarget) return;
-    setHidingDm(true);
+  const handleHideDm = useCallback(async (channelId: string) => {
     try {
-      const res = await fetch(`/api/v1/dm/${hideDmTarget.channelId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/v1/dm/${channelId}`, { method: 'DELETE' });
       if (res.ok) {
-        setDmList((prev) => prev.filter((d) => d.channelId !== hideDmTarget.channelId));
+        setDmList((prev) => prev.filter((d) => d.channelId !== channelId));
         window.dispatchEvent(new Event('dm-list-refresh'));
       } else {
         console.error('[ChatSidebar] DM hide failed', await res.text());
       }
     } catch (err) {
       console.error('[ChatSidebar] DM hide network error', err);
-    } finally {
-      setHidingDm(false);
-      setHideDmTarget(null);
     }
-  }, [hideDmTarget]);
+  }, []);
 
   const { toast } = useToast();
   const creatingDmRef = useRef(false);
@@ -479,7 +469,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                     </button>
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); setHideDmTarget({ channelId: dm.channelId, userName: dm.otherUser.name }); }}
+                      onClick={(e) => { e.stopPropagation(); void handleHideDm(dm.channelId); }}
                       className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/dm:opacity-100"
                       title="대화 숨기기"
                       aria-label="대화 숨기기"
@@ -522,68 +512,9 @@ export const ChatSidebar = memo(function ChatSidebar({
         />
       )}
 
-      {/* DM 숨기기 확인 모달 */}
-      {hideDmTarget && (
-        <HideDmConfirmDialog
-          userName={hideDmTarget.userName}
-          hiding={hidingDm}
-          onCancel={() => !hidingDm && setHideDmTarget(null)}
-          onConfirm={handleHideDm}
-        />
-      )}
-
     </>
   );
 });
-
-function HideDmConfirmDialog({ userName, hiding, onCancel, onConfirm }: {
-  userName: string;
-  hiding: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  useEscClose(hiding ? () => {} : onCancel);
-  const focusTrapRef = useFocusTrap<HTMLDivElement>();
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={onCancel}
-    >
-      <div
-        ref={focusTrapRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="DM 숨기기 확인"
-        className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="text-lg font-semibold">대화를 사이드바에서 숨길까요?</h3>
-        <p className="mt-2 text-sm text-zinc-400">
-          <span className="font-medium text-zinc-300">{userName}</span>님과의 대화를 사이드바에서 숨깁니다.
-          메시지는 보존되며, 새 메시지가 오면 다시 나타납니다.
-        </p>
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={hiding}
-            className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-50"
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={hiding}
-            className="rounded bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-          >
-            {hiding ? '숨기는 중...' : '숨기기'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 
 // Extracted to a real component so hooks (useChannelCategories, useState) are valid.

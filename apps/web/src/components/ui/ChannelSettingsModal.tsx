@@ -137,7 +137,7 @@ export function ChannelSettingsModal({
 
             {channelType === 'ANNOUNCEMENT' ? (
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300/80">
-                📢 공지 채널은 클래스마다 1개씩 자동 생성되며 삭제할 수 없습니다.
+                📢 공지 채널은 강사·매니저만 메시지를 작성할 수 있습니다.
               </div>
             ) : (
               <div className="border-t border-zinc-700 pt-4">

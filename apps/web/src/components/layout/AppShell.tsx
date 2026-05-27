@@ -256,7 +256,7 @@ export function AppShell() {
     return () => { socket.off('chat:message:received', handleNotification); };
   }, [socket]);
 
-  // 클래스 설정/채널 type 변경 실시간 수신 → 브랜딩/채널 목록 갱신
+  // 클래스 설정 변경 실시간 수신 → 브랜딩/채널 목록 갱신
   useEffect(() => {
     if (!socket) return;
     function handleSettingsUpdated() {
@@ -265,16 +265,9 @@ export function AppShell() {
         window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
       }
     }
-    function handleChannelTypeChanged() {
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
-      }
-    }
     socket.on('class:settingsUpdated', handleSettingsUpdated);
-    socket.on('channel:typeChanged', handleChannelTypeChanged);
     return () => {
       socket.off('class:settingsUpdated', handleSettingsUpdated);
-      socket.off('channel:typeChanged', handleChannelTypeChanged);
     };
   }, [socket]);
 

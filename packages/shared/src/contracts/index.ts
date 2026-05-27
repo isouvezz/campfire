@@ -83,7 +83,6 @@ export interface ClassDto {
   brandingMode: 'inherit' | 'text' | 'image';
   brandingText: string | null;
   brandingImage: string | null;
-  colorPreset: string | null;
   loungeMapPreset: string;
   loungeMapCustom?: string | null;
   createdAt: string;
@@ -100,15 +99,11 @@ export interface DailyPopupDto {
   updatedAt: string;
 }
 
-export const COLOR_PRESETS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as const;
-export type ColorPreset = typeof COLOR_PRESETS[number];
-
 export interface EnrollmentDto {
   classId: string;
   role: ClassRole;
   className: string;
   description: string | null;
-  colorPreset?: string | null;
 }
 
 export interface ClassBotDto {

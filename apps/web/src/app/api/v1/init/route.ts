@@ -30,7 +30,6 @@ export const GET = withErrorHandler(async (req: Request) => {
     role: e.role,
     className: e.class.name,
     description: e.class.description,
-    colorPreset: e.class.colorPreset,
   }));
 
   let channels: {
