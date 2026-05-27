@@ -1,6 +1,7 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import { CronJobRunStatus } from '@prisma/client';
 import { prisma } from './prisma.js';
+import { cronRunCounter } from './metrics.js';
 
 /**
  * 통합 cron 등록 helper.
@@ -79,6 +80,7 @@ export async function executeCron(name: string, triggeredBy: 'CRON' | 'MANUAL'):
         status: CronJobRunStatus.SKIPPED, triggeredBy,
       },
     });
+    cronRunCounter.inc({ cron_job: name, status: 'SKIPPED' });
     return;
   }
 
@@ -88,6 +90,7 @@ export async function executeCron(name: string, triggeredBy: 'CRON' | 'MANUAL'):
 
   try {
     const result = await fn();
+    cronRunCounter.inc({ cron_job: name, status: 'SUCCESS' });
     const endedAt = new Date();
     try {
       await prisma.cronJobRun.update({
@@ -103,6 +106,7 @@ export async function executeCron(name: string, triggeredBy: 'CRON' | 'MANUAL'):
       console.error('[cron-registry] failed to update run status to SUCCESS', updateErr);
     }
   } catch (err) {
+    cronRunCounter.inc({ cron_job: name, status: 'FAILED' });
     const endedAt = new Date();
     const msg = err instanceof Error ? err.message : String(err);
     try {

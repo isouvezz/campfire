@@ -192,6 +192,28 @@ groups:
           summary: "라운지 채팅 분당 > 1000 메시지"
           description: "현재 {{ $value }} msg/min. admin/lounge-chat 페이지에서 패턴 확인."
 
+      # --- 조용한 실패: cron 작업 실패 ---
+      - alert: CronJobFailed
+        expr: increase(campfire_cron_run_total{status="FAILED"}[15m]) >= 1
+        for: 1m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "cron 작업 실패: {{ $labels.cron_job }}"
+          description: "최근 15분 내 {{ $labels.cron_job }} cron이 FAILED. api 로그 + cron_job_runs.error_message 확인."
+
+      # --- 조용한 실패: 출석 파이프라인 사망 (webhook 전달 중단 등) ---
+      - alert: AttendancePipelineStalled
+        expr: campfire_attendance_pipeline_stalled > 0
+        for: 5m
+        labels:
+          severity: critical
+          component: attendance
+        annotations:
+          summary: "출석 파이프라인 사망 — class {{ $labels.class_id }}"
+          description: "강의 룸 class-{{ $labels.class_id }}에 참가자가 있으나 출석(VIDEO_LECTURE) dwell이 0. LiveKit webhook 전달 점검(livekit.yaml webhook.urls → nginx 인그레스)."
+
   # 호스트·인프라 (node-exporter / cadvisor 메트릭). 2026-05-27 추가.
   - name: campfire-host
     rules:

@@ -20,6 +20,7 @@ import { initCameraCaptureTrigger } from './scheduler/camera-capture-trigger.js'
 import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
 import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-cleanup.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
+import { initAttendancePipelineProbe } from './scheduler/attendance-pipeline-probe.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
 import { cleanupOrphans as cleanupDwellOrphans } from './lib/dwell-session.js';
 import { sweepStalePresence } from './lib/presence-heartbeat.js';
@@ -223,6 +224,13 @@ async function start(): Promise<void> {
     await initVoiceParticipantSyncScheduler();
   } catch (err) {
     console.error('[voice-participant-sync] init failed:', err);
+  }
+
+  // 출석 파이프라인 사망 감지 — 5분마다 probe
+  try {
+    await initAttendancePipelineProbe();
+  } catch (err) {
+    console.error('[attendance-probe] init failed:', err);
   }
 
   // 활동 세션 orphan cleanup — Phase 1 (class 단위)

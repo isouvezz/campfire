@@ -105,3 +105,23 @@ export const loungeMessagesPerMinuteGauge = new Gauge({
   help: '라운지 채팅 메시지 분당 발생 수 (최근 1분 DB count, 1분 주기 갱신)',
   registers: [registry],
 });
+
+// ──────────────────────────────────────────────
+// 조용한 실패 알림 (silent-failure alerting)
+// ──────────────────────────────────────────────
+
+/** cron 작업 실행 종료 수 (status별). cron-registry.executeCron 단일 관문에서 inc. */
+export const cronRunCounter = new Counter({
+  name: 'campfire_cron_run_total',
+  help: 'cron 작업 실행 종료 수 (job·status별)',
+  labelNames: ['cron_job', 'status'] as const,
+  registers: [registry],
+});
+
+/** 출석 파이프라인 사망 룸 (class_id별, 1=stalled). 매 probe 사이클 reset 후 stalled만 set. */
+export const attendancePipelineStalledGauge = new Gauge({
+  name: 'campfire_attendance_pipeline_stalled',
+  help: 'LiveKit 강의 룸에 참가자가 있으나 출석(VIDEO_LECTURE) dwell이 0인 룸 (class_id별)',
+  labelNames: ['class_id'] as const,
+  registers: [registry],
+});

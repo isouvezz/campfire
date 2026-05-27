@@ -218,6 +218,7 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--web.external-url=/prometheus/'
+      - '--web.enable-lifecycle'
     depends_on:
       - alertmanager
 
