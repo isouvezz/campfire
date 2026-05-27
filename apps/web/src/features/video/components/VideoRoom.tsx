@@ -32,6 +32,7 @@ import { PermissionErrorOverlay } from '@/features/camera/components/PermissionE
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
+import { SttBridge } from './SttBridge';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import { useParticipantEvents } from '../hooks/useParticipantEvents';
 import {
@@ -1673,6 +1674,14 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       <RoomAudioRenderer />
       {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
       <RoomCameraSync />
+      {/* STT — 강사 + publisher 모드일 때만 본인 마이크 트랙을 Daglo로 직결 송신.
+          docs/stt-pipeline.md § 5.4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
+      <SttBridge
+        enabled={!!showRecording && lectureMode === 'publisher'}
+        classId={classId}
+        roomName={roomName}
+      />
+
       {mode === 'full' && (
         <FullRoomBody
           onDisconnect={onDisconnect}
