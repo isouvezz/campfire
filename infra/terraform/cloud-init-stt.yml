@@ -1,0 +1,421 @@
+#cloud-config
+# STT 호스트 부팅 시 자동 실행 — docs/stt-pipeline.md Phase 1.
+#
+# 구성:
+#   - Daglo Vosk WS 컨테이너 (ECR 이미지, 코드 무수정)
+#   - Nginx 컨테이너 (self-signed TLS 종단, /daglo-1 → daglo-vosk-server:2700)
+#   - sidecar uploader (systemd timer 5min, awscli + OCI S3-compat 엔드포인트로 sync)
+#
+# 운영 전환 시 수동 단계:
+#   1. DNS A 레코드: stt.campfire.likelion.net → 이 호스트 public IP
+#   2. SSH 후 certbot --nginx로 Let's Encrypt 발급 → self-signed 교체
+#
+# 환경변수는 cloud-init에 평문 주입됨 — base64 인코딩되어 OCI metadata에 저장.
+# OCI Vault / Instance Principal 전환은 follow-up.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - lsb-release
+  - jq
+  - htop
+  - python3-pip
+  - openssl
+
+write_files:
+  # ============================================
+  # Daglo 환경변수 (.env, 0600)
+  # ============================================
+  - path: /opt/stt/.env
+    permissions: '0600'
+    owner: root:root
+    content: |
+      DAGLO_SERVER=${daglo_server}
+      DAGLO_API_KEY=${daglo_api_key}
+      CONVERSATION_SAVE_PATH=/app/conversations
+      PYTHONUNBUFFERED=1
+      TZ=Asia/Seoul
+
+  # ============================================
+  # Daglo docker-compose (Jigasi extends 패턴)
+  # Phase 1: daglo-vosk-server 1대만. Phase 2에 daglo-vosk-server2~4 주석 해제.
+  # ============================================
+  - path: /opt/stt/daglo-vosk-server.base.yml
+    permissions: '0644'
+    owner: root:root
+    content: |
+      version: '3.5'
+      services:
+        daglo-vosk-base:
+          image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+          restart: unless-stopped
+          env_file:
+            - /opt/stt/.env
+          environment:
+            - WEBSOCKET_HOST=0.0.0.0
+          volumes:
+            - /opt/stt/conversations:/app/conversations
+          networks:
+            - stt-net
+      networks:
+        stt-net:
+          external: true
+
+  - path: /opt/stt/docker-compose.yml
+    permissions: '0644'
+    owner: root:root
+    content: |
+      version: '3.5'
+      services:
+        daglo-vosk-server:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server
+          expose:
+            - "2700"
+          environment:
+            - WEBSOCKET_PORT=2700
+          labels:
+            service: daglo-vosk-server-1
+
+        # Phase 2 증설 시 주석 해제 — 동일 인스턴스에 두 번째 슬롯 풀.
+        # daglo-vosk-server2:
+        #   extends:
+        #     file: daglo-vosk-server.base.yml
+        #     service: daglo-vosk-base
+        #   container_name: daglo-vosk-server2
+        #   expose:
+        #     - "2701"
+        #   environment:
+        #     - WEBSOCKET_PORT=2701
+        #   labels:
+        #     service: daglo-vosk-server-2
+
+        nginx:
+          image: nginx:1.27-alpine
+          container_name: stt-nginx
+          restart: unless-stopped
+          ports:
+            - "0.0.0.0:443:443"
+          volumes:
+            - /opt/stt/nginx.conf:/etc/nginx/nginx.conf:ro
+            - /opt/stt/tls:/etc/nginx/tls:ro
+          depends_on:
+            - daglo-vosk-server
+          networks:
+            - stt-net
+
+        node-exporter:
+          image: prom/node-exporter:latest
+          container_name: campfire-node-exporter
+          restart: always
+          network_mode: host
+          pid: host
+          volumes:
+            - /:/host:ro,rslave
+          command:
+            - --path.rootfs=/host
+            - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|rootfs/var/lib/docker)($|/)
+          logging:
+            driver: json-file
+            options:
+              max-size: "5m"
+              max-file: "2"
+
+        cadvisor:
+          image: gcr.io/cadvisor/cadvisor:v0.50.0
+          container_name: campfire-cadvisor
+          restart: always
+          ports:
+            - "8080:8080"
+          volumes:
+            - /:/rootfs:ro
+            - /var/run:/var/run:ro
+            - /sys:/sys:ro
+            - /var/lib/docker/:/var/lib/docker:ro
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+          command:
+            - --docker_only=true
+            - --store_container_labels=false
+            - --disable_metrics=disk,referenced_memory,resctrl,udp,tcp,advtcp,sched,hugetlb,cpu_topology,memory_numa,oom_event,perf_event,process,cpuset
+          logging:
+            driver: json-file
+            options:
+              max-size: "5m"
+              max-file: "2"
+
+      networks:
+        stt-net:
+          external: true
+
+  # ============================================
+  # nginx 설정 — WSS 종단 + /daglo-1 → daglo-vosk-server:2700
+  # ============================================
+  - path: /opt/stt/nginx.conf
+    permissions: '0644'
+    owner: root:root
+    content: |
+      worker_processes auto;
+      events { worker_connections 4096; }
+      http {
+        # 장시간 강의(최대 4h) 대비 proxy timeout.
+        proxy_read_timeout 4h;
+        proxy_send_timeout 4h;
+
+        # WS upgrade 헤더 매핑.
+        map $http_upgrade $connection_upgrade {
+          default upgrade;
+          ''      close;
+        }
+
+        upstream daglo-1 { server daglo-vosk-server:2700; }
+        # upstream daglo-2 { server daglo-vosk-server2:2701; }  # Phase 2
+
+        server {
+          listen 443 ssl;
+          server_name _;
+          ssl_certificate     /etc/nginx/tls/cert.pem;
+          ssl_certificate_key /etc/nginx/tls/key.pem;
+
+          # /healthz — 운영 헬스체크 (Campfire 풀 워커가 폴링, Phase 2).
+          location = /healthz {
+            access_log off;
+            return 200 "ok\n";
+          }
+
+          location /daglo-1 {
+            rewrite ^/daglo-1/?(.*)$ /$1 break;
+            proxy_pass http://daglo-1;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          # Phase 2 — 주석 해제 시 daglo-vosk-server2도 활성화.
+          # location /daglo-2 {
+          #   rewrite ^/daglo-2/?(.*)$ /$1 break;
+          #   proxy_pass http://daglo-2;
+          #   proxy_http_version 1.1;
+          #   proxy_set_header Upgrade $http_upgrade;
+          #   proxy_set_header Connection $connection_upgrade;
+          # }
+        }
+      }
+
+  # ============================================
+  # sidecar uploader 환경변수 (0600)
+  # ============================================
+  - path: /opt/stt/uploader.env
+    permissions: '0600'
+    owner: root:root
+    content: |
+      # OCI S3-compatible endpoint (기존 egress와 동일 방식)
+      OCI_BUCKET=${oci_bucket}
+      OCI_NAMESPACE=${oci_namespace}
+      OCI_REGION=${oci_region}
+      OCI_ENDPOINT=https://${oci_namespace}.compat.objectstorage.${oci_region}.oraclecloud.com
+      OCI_PREFIX=stt
+
+      # awscli 인증 (S3-compat 모드)
+      AWS_ACCESS_KEY_ID=${oci_access_key}
+      AWS_SECRET_ACCESS_KEY=${oci_secret_key}
+      AWS_DEFAULT_REGION=${oci_region}
+
+      # 로컬 경로
+      SRC_BASE=/opt/stt/conversations
+      STATE_DIR=/var/lib/stt-uploader
+
+      # Campfire callback (HMAC-SHA256)
+      CAMPFIRE_API_URL=${campfire_api_url}
+      STT_CALLBACK_SECRET=${stt_callback_secret}
+      DAGLO_ID=daglo-${node_index}
+
+      # 정책
+      STABLE_WAIT_SEC=10
+      PRUNE_AGE_SEC=86400
+      LOG_FILE=/var/log/stt-uploader/stt-uploader.log
+
+  # ============================================
+  # sidecar uploader 스크립트 — Jigasi upload-stt-s3.sh의 OCI 포팅
+  # ============================================
+  - path: /opt/stt/upload-stt-oci.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      #!/usr/bin/env bash
+      # docs/stt-pipeline.md Phase 1 sidecar.
+      # 5분 주기로 /opt/stt/conversations/ 의 안정화된 JSON 파일을
+      # OCI Object Storage(S3-compat)로 업로드 + Campfire callback POST + 24h 후 로컬 정리.
+      set -euo pipefail
+
+      # 환경변수 로드.
+      set -a
+      # shellcheck disable=SC1091
+      source /opt/stt/uploader.env
+      set +a
+
+      mkdir -p "$STATE_DIR" "$(dirname "$LOG_FILE")"
+
+      log() { echo "[$(date +'%F %T')] $*" >> "$LOG_FILE"; }
+
+      log "=== stt-uploader start ==="
+
+      if [ ! -d "$SRC_BASE" ]; then
+        log "SRC_BASE=$SRC_BASE 없음 — Daglo 아직 시작 안 함. skip."
+        exit 0
+      fi
+
+      # 안정화된(>= STABLE_WAIT_SEC 동안 변경 없음) JSON 파일만 후보.
+      find "$SRC_BASE" -type f -name '*.json' -mmin +$((STABLE_WAIT_SEC/60 + 1)) -print0 |
+      while IFS= read -r -d '' file; do
+        # 이미 업로드한 파일은 skip — STATE_DIR에 해시 파일로 마킹.
+        rel="$${file#$SRC_BASE/}"
+        marker="$STATE_DIR/$(echo "$rel" | sed 's|/|_|g').done"
+        [ -f "$marker" ] && continue
+
+        # 경로 컨벤션: {course}/{filename}.json → /stt/{course}/{yyyy-MM}/json/{yyyy-MM-dd}_{course}_stt_part{N}.json
+        course="$(echo "$rel" | awk -F/ '{print $1}')"
+        today="$(date +%F)"           # 2026-05-27
+        month="$(date +%Y-%m)"        # 2026-05
+        seq="$(ls "$STATE_DIR" | grep "^$${course}_seq_" | wc -l)"
+        seq=$((seq + 1))
+        key="$OCI_PREFIX/$${course}/$${month}/json/$${today}_$${course}_stt_part$${seq}.json"
+
+        log "PUT $file -> s3://$OCI_BUCKET/$key"
+        if aws s3 cp "$file" "s3://$OCI_BUCKET/$key" \
+             --endpoint-url "$OCI_ENDPOINT" \
+             --region "$OCI_REGION" >> "$LOG_FILE" 2>&1; then
+
+          touch "$marker"
+          touch "$STATE_DIR/$${course}_seq_$${seq}"
+
+          # Campfire callback (HMAC-SHA256 over body) — Daglo 직접 POST 대체.
+          body=$(jq -n \
+            --arg dagloId "$DAGLO_ID" \
+            --arg course "$course" \
+            --arg ociKey "$key" \
+            --argjson seq "$seq" \
+            --arg uploadedAt "$(date -u +%FT%TZ)" \
+            '{dagloId:$dagloId, course:$course, ociKey:$ociKey, segmentSeq:$seq, uploadedAt:$uploadedAt}')
+
+          sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$STT_CALLBACK_SECRET" | awk '{print $2}')
+
+          if curl -sS -X POST "$CAMPFIRE_API_URL/api/v1/stt/upload-complete" \
+                 -H "Content-Type: application/json" \
+                 -H "X-Stt-Signature: sha256=$sig" \
+                 --data "$body" --max-time 10 >> "$LOG_FILE" 2>&1; then
+            log "callback OK: $key"
+          else
+            log "callback FAIL: $key (재시도는 다음 tick에 marker만 있고 callback retry 별도 로직 필요 — Phase 2)"
+          fi
+        else
+          log "upload FAIL: $file"
+        fi
+      done
+
+      # PRUNE — 24h 이상 된 로컬 파일/마커 정리.
+      find "$SRC_BASE" -type f -name '*.json' -mtime +$((PRUNE_AGE_SEC/86400)) -delete 2>/dev/null || true
+      find "$STATE_DIR" -type f -mtime +$((PRUNE_AGE_SEC/86400)) -delete 2>/dev/null || true
+
+      log "=== stt-uploader done ==="
+
+  # ============================================
+  # systemd unit — 5분 주기 oneshot 타이머
+  # ============================================
+  - path: /etc/systemd/system/stt-uploader-oci.service
+    permissions: '0644'
+    owner: root:root
+    content: |
+      [Unit]
+      Description=STT Uploader to OCI Object Storage (S3-compat)
+      After=network-online.target docker.service
+      Wants=network-online.target
+
+      [Service]
+      Type=oneshot
+      User=root
+      Group=root
+      ExecStart=/opt/stt/upload-stt-oci.sh
+      Nice=10
+
+  - path: /etc/systemd/system/stt-uploader-oci.timer
+    permissions: '0644'
+    owner: root:root
+    content: |
+      [Unit]
+      Description=Run stt-uploader-oci.service periodically (5min)
+
+      [Timer]
+      OnBootSec=60s
+      OnUnitActiveSec=5min
+      AccuracySec=1min
+      Unit=stt-uploader-oci.service
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+
+runcmd:
+  # ============================================
+  # Docker 설치 (egress/livekit과 동일)
+  # ============================================
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - chmod a+r /etc/apt/keyrings/docker.asc
+  - |
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin iptables-persistent
+
+  - usermod -aG docker ubuntu
+
+  # ============================================
+  # awscli (sidecar용, OCI S3-compat 엔드포인트 호출)
+  # ============================================
+  - pip3 install --break-system-packages awscli
+
+  # ============================================
+  # 디렉토리/볼륨/네트워크 준비
+  # ============================================
+  - mkdir -p /opt/stt/conversations /opt/stt/tls /var/lib/stt-uploader /var/log/stt-uploader
+  - chown -R ubuntu:ubuntu /opt/stt/conversations
+  - docker network create stt-net || true
+
+  # ============================================
+  # Self-signed TLS — 운영 전환 시 certbot --nginx로 교체.
+  # ============================================
+  - |
+    openssl req -x509 -nodes -newkey rsa:2048 \
+      -keyout /opt/stt/tls/key.pem -out /opt/stt/tls/cert.pem \
+      -days 365 -subj "/CN=stt.campfire.likelion.net"
+  - chmod 600 /opt/stt/tls/key.pem
+
+  # ============================================
+  # iptables — egress 패턴. 외부는 443/22만, subnet 내부에서 9100/8080.
+  # ============================================
+  - iptables -I INPUT 5 -p tcp --dport 9100 -s 10.0.1.0/24 -j ACCEPT
+  - iptables -I INPUT 6 -p tcp --dport 8080 -s 10.0.1.0/24 -j ACCEPT
+  - netfilter-persistent save
+
+  # ============================================
+  # docker compose up — Daglo + nginx + 관측 컨테이너
+  # ============================================
+  - cd /opt/stt && docker compose up -d
+
+  # ============================================
+  # systemd 타이머 활성화 — 부팅 60s 후 첫 실행, 이후 5분 주기.
+  # ============================================
+  - systemctl daemon-reload
+  - systemctl enable --now stt-uploader-oci.timer
+
+  - touch /opt/stt/.cloud-init-done
+
+final_message: "Campfire STT host ready — cloud-init completed in $UPTIME seconds. Next: DNS A record + certbot for LE TLS."

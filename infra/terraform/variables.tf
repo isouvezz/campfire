@@ -233,3 +233,56 @@ variable "loadtest_generator_boot_volume_gb" {
   type        = number
   default     = 50
 }
+
+# ============================================
+# STT 호스트 (docs/stt-pipeline.md Phase 1)
+# ============================================
+variable "stt_host_count" {
+  type        = number
+  default     = 0
+  description = "STT(Daglo) 호스트 수. 기본 0(비활성). Phase 1: 1대 띄움. Phase 2 증설 시 N으로 상향."
+}
+
+variable "stt_instance_shape" {
+  description = "STT 호스트 shape. A1.Flex 권장 (Always Free 한도 내)."
+  type        = string
+  default     = "VM.Standard.A1.Flex"
+}
+
+variable "stt_instance_ocpus" {
+  description = "STT 호스트 OCPU. Daglo 컨테이너 1개당 ~1 OCPU, 헤드룸 포함 4."
+  type        = number
+  default     = 4
+}
+
+variable "stt_instance_memory_gb" {
+  description = "STT 호스트 메모리 (GB). Daglo Python 프로세스 + nginx + sidecar."
+  type        = number
+  default     = 8
+}
+
+variable "stt_boot_volume_gb" {
+  description = "STT 호스트 부트 볼륨 (GB). conversations/ 로컬 버퍼는 24h 후 정리."
+  type        = number
+  default     = 50
+}
+
+variable "daglo_api_key" {
+  description = "Daglo API Key (인스턴스 간 공유 OK — docs § D4)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "daglo_server" {
+  description = "Daglo gRPC 서버 주소."
+  type        = string
+  default     = "apis.daglo.ai:9081"
+}
+
+variable "stt_callback_secret" {
+  description = "Daglo → Campfire callback HMAC-SHA256 공유 시크릿 (랜덤 32바이트 hex)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}

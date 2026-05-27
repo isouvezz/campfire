@@ -1,71 +1,70 @@
-# STT 파이프라인 — Daglo 풀 + Nginx 라우터 (docs/stt-pipeline.md § 11 참조).
+# STT 호스트 docker-compose — docs/stt-pipeline.md Phase 1 (Option B: sidecar 패턴).
 #
-# 이 compose는 별도 OCI 호스트(campfire-stt-1, campfire-stt-2)에서 단독 실행.
-# Campfire web/api 서버 호스트와 분리.
+# 이 파일은 **코드 리뷰·로컬 dev 용 미러본**입니다.
+# 실제 운영 배포는 `infra/terraform/cloud-init-stt.yml`이 부팅 시 동일 내용을
+# 인라인으로 작성하므로, 이 파일을 직접 STT 호스트에 복사하지 않아도 됩니다.
 #
-# 시작:
-#   docker compose -f docker-compose.stt.yml up -d
+# Daglo 컨테이너는 **코드 무수정** — 외부 ECR 이미지를 그대로 사용.
+# OCI Object Storage 업로드 + Campfire callback은 호스트의 systemd sidecar
+# (`stt-uploader-oci.timer`)가 5분 주기로 처리. Daglo는 `/app/conversations/`에
+# JSON만 떨어뜨림.
 #
-# Phase 1 PoC: daglo-1만 띄움. Phase 2에서 daglo-2/3/4 추가.
-#
-# 사전 요구사항:
-#   - .env.stt 파일에 DAGLO_API_KEY, OCI 자격증명 등
-#   - glob-daglo-vosk 이미지 빌드 또는 registry pull
-#   - infra/nginx/stt.conf 마운트
-version: '3.9'
+# Phase 1: daglo-vosk-server 1대. Phase 2 증설은 daglo-vosk-server2 주석 해제.
+
+version: '3.5'
 
 services:
-  daglo-1:
-    image: campfire/glob-daglo-vosk:latest
-    container_name: campfire-daglo-1
+  daglo-vosk-server:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server
     restart: unless-stopped
+    env_file:
+      - /opt/stt/.env
     environment:
-      WEBSOCKET_PORT: 2700
-      DAGLO_API_KEY: ${DAGLO_API_KEY}
-      LANGUAGE: 'ko-KR'
-      SAMPLE_RATE: 16000
-      CHUNK_DURATION: 0.5
-      MIN_VOLUME_THRESHOLD: 0.005
-      MAX_RETRY_ATTEMPTS: 3
-      # OCI Object Storage (boto3 S3-compatible)
-      S3_BUCKET: ${STT_OCI_BUCKET:-stt-transcripts}
-      S3_REGION: ${STT_OCI_REGION:-ap-seoul-1}
-      S3_ENDPOINT: ${STT_OCI_ENDPOINT}
-      AWS_ACCESS_KEY_ID: ${STT_OCI_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${STT_OCI_SECRET_KEY}
-      CONVERSATION_SAVE_PATH: /data/conversations
-      # Campfire callback
-      CAMPFIRE_CALLBACK_URL: ${CAMPFIRE_CALLBACK_URL}
-      STT_CALLBACK_SECRET: ${STT_CALLBACK_SECRET}
-    volumes:
-      - daglo-1-data:/data/conversations
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2700
     expose:
-      - '2700'
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:2700/healthz']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
+      - "2700"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-1
 
-  # Phase 2에서 추가 인스턴스를 활성화. 동일 DAGLO_API_KEY 공유 OK (D4).
-  # daglo-2:
-  #   image: campfire/glob-daglo-vosk:latest
-  #   container_name: campfire-daglo-2
-  #   ...
+  # Phase 2 증설 시 주석 해제. DAGLO_API_KEY는 공유 OK (docs D4).
+  # daglo-vosk-server2:
+  #   image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+  #   container_name: daglo-vosk-server2
+  #   restart: unless-stopped
+  #   env_file:
+  #     - /opt/stt/.env
+  #   environment:
+  #     - WEBSOCKET_HOST=0.0.0.0
+  #     - WEBSOCKET_PORT=2701
+  #   expose:
+  #     - "2701"
+  #   volumes:
+  #     - /opt/stt/conversations:/app/conversations
+  #   networks:
+  #     - stt-net
+  #   labels:
+  #     service: daglo-vosk-server-2
 
-  nginx-stt:
+  nginx:
     image: nginx:1.27-alpine
-    container_name: campfire-nginx-stt
+    container_name: stt-nginx
     restart: unless-stopped
     ports:
-      - '443:443'
-      - '80:80'
+      - "0.0.0.0:443:443"
     volumes:
-      - ../nginx/stt.conf:/etc/nginx/conf.d/default.conf:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /opt/stt/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/stt/tls:/etc/nginx/tls:ro
     depends_on:
-      - daglo-1
+      - daglo-vosk-server
+    networks:
+      - stt-net
 
-volumes:
-  daglo-1-data:
+networks:
+  stt-net:
+    external: true

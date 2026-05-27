@@ -29,6 +29,47 @@
 
 ---
 
+## 2026-05-27 (STT 파이프라인 — Option B sidecar 결정 + terraform 모듈)
+
+### 컨텍스트
+05-26 골격 검토 중, Jigasi 노션 페이지(`라이브룸 Jigasi 서버 설정 가이드` § 4-3)에서 운영 환경의 STT 업로드가 **Daglo 코드 무수정 + 호스트 systemd 타이머(`upload-stt-s3.sh`)** 로 1년+ 운영되어 온 것을 확인. 설계 D10의 "Daglo 직접 OCI 업로드" 결정을 **Option B(sidecar)** 로 정정. 외부 레포 패치 책임자/일정 합의 자체가 불필요해짐.
+
+### Completed
+- **설계 문서 정정** (`docs/stt-pipeline.md`):
+  - D5/D10 → "Daglo 코드 무수정, sidecar가 OCI 업로드 + Campfire callback"
+  - § 5.1 Daglo 책임 축소 (`/app/conversations`에 JSON만)
+  - § 5.5 OCI 버킷 `campfire-uploads` 재사용 + 경로 컨벤션 `stt/{course}/{yyyy-MM}/json/{yyyy-MM-dd}_{course}_stt_part{N}.json`
+  - § 5.6 호스트 sidecar uploader 절 신설
+  - § 12 Phase 1 체크리스트 갱신 (Daglo 패치 항목 제거)
+  - § 13 변경 이력 + § 16 영향 범위 갱신
+- **terraform 모듈** (`infra/terraform/`):
+  - `stt_hosts.tf` — `stt_host_count` 변수로 OCI VM N대 prov (A1.Flex 4 OCPU / 8 GB)
+  - `cloud-init-stt.yml` — 부팅 시 Docker + awscli + Daglo 컨테이너(`public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6`) + nginx(self-signed TLS) + sidecar systemd 타이머(`/opt/stt/upload-stt-oci.sh` + `stt-uploader-oci.timer` 5min 주기) 자동 구성
+  - `variables.tf` — `stt_*`, `daglo_api_key`, `stt_callback_secret`, `daglo_server` 추가
+  - `outputs.tf` — `stt_public_ips/private_ips/ssh_commands`
+- **인프라 미러본** (코드 리뷰·로컬 dev 용):
+  - `infra/docker/docker-compose.stt.yml` — Jigasi extends 패턴 정렬, 이미지 ECR 0.0.6로 명시
+  - `infra/nginx/stt.conf` — WSS 종단(self-signed 시작 → LE 교체), `/daglo-1` 라우팅, 4h timeout
+
+### 검증
+- terraform 파일은 `terraform validate` 별도 실행 권장 (OCI 자격증명 필요해서 자동 실행 보류)
+- 이미 커밋된 PoC 골격(ae67138)의 `stt-pool` / API / `useStt` 코드는 sidecar 전환에도 무영향 — callback URL·HMAC 시그니처 검증 로직 동일하게 사용
+
+### Next
+1. 사용자: `terraform.tfvars`에 `stt_host_count=1`, `daglo_api_key`, `stt_callback_secret`(랜덤 32바이트) 채워넣고 `terraform apply`
+2. 사용자: DNS A 레코드 `stt.campfire.likelion.net` → public IP
+3. Campfire `STT_DAGLO_POOL` env 갱신 + 재배포
+4. 강의실 페이지에서 `useStt` 훅 호출 wiring (Review Gate 아님)
+5. 30분 라이브 1건 캡쳐 → OCI 버킷에 `stt/{course}/...` 키 도착 확인 → DoD 검증
+6. Phase 2 진입 시 Prisma 모델 PR 별도 (CONSTITUTION § 1.2 Tier 2 자율 — 신규 모델 4개 + enum 1개 + Class/User에 relation 한 줄씩, 파괴적 변경 0건)
+
+### Notes
+- self-signed TLS는 PoC 검증용. 운영 전환 시 `certbot --nginx`로 Let's Encrypt 교체
+- Daglo 외부 레포(`/Users/likelion/Desktop/Glob_project/glob-daglo-vosk`) **수정 없음**
+- 회의 토픽 A4-5(Daglo 패치 책임자) 자체가 불필요 — agenda에서 제거 가능
+
+---
+
 ## 2026-05-26 (STT 파이프라인 Phase 1 PoC 골격 — feature/stt-pipeline-phase1)
 
 ### 컨텍스트

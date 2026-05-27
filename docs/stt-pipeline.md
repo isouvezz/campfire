@@ -93,12 +93,12 @@
 | D2 | **컨트롤 플레인**은 Campfire Next.js API 안에 흡수 (별도 호스트 없음) | 리드 의견(중간서버 불필요)과 합치, 신규 인프라 최소 |
 | D3 | **Daglo 도커 N대 운영** (N = ⌈동시 강의 수 / 3⌉ + 여유) | Daglo API key당 동시 3세션 quota, 인스턴스 분리로 확장 |
 | D4 | **DAGLO_API_KEY는 인스턴스 간 공유**, 추가 발급 불필요 | 실제 운영상 1개 키로 동시 20+ 세션 정상 동작 확인됨. 인스턴스당 3슬롯 제약은 키 quota가 아닌 인스턴스 처리 한계로 추정 |
-| D5 | Daglo 도커는 **거의 손대지 않고** blackbox로 운영 | 검증된 자족형 서비스. `/healthz` 추가, `segment_seq` 보존 정도만 최소 패치 |
+| D5 | Daglo 도커는 **코드 무수정** blackbox로 운영 | 외부 ECR 이미지(`public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6`) 그대로 사용. `/healthz`·`segment_seq`·callback POST는 모두 호스트 sidecar로 처리 — Daglo 패치 0건 (2026-05-27 정정, Jigasi 운영 패턴) |
 | D6 | **화자 분리는 LiveKit participant_id 기반** (Daglo 자동 diarization 비활성) | 우리는 화자별 트랙이 이미 분리돼 있음, 정확도가 더 높음 |
 | D7 | **라이브 자막 미지원** (목표 아님) | 출력은 세션 종료 후 JSON. 요약노트가 진짜 목적 |
 | D8 | 도커 장애 시 **클라이언트 무한 backoff 재시도** + **세그먼트(part) 머지** | 장기 강의 무중단 보장, 세션 중단 없이 다른 도커로 이주 |
 | D9 | 페일오버 시 음성 손실은 **30초 ring buffer 한도**로 수용 | 메모리 안전 / 단순성. 30초 갭은 요약 품질에 영향 미미 |
-| D10 | OCI 업로드는 **Daglo가 직접 수행**, Campfire는 webhook으로 알림만 받음 | 책임 단일화, Campfire는 메타데이터만 관리 |
+| D10 | OCI 업로드는 **호스트 sidecar(systemd 타이머 5min)** 가 수행. Daglo는 `/app/conversations`에 JSON만 떨어뜨림 | Daglo 코드 무수정. Jigasi(`upload-stt-s3.sh` + `stt-uploader-s3.timer`)에서 1년+ 검증된 패턴. awscli + OCI S3-compat 엔드포인트로 sync (2026-05-27 정정) |
 
 ---
 
@@ -189,13 +189,25 @@ flowchart TB
 
 ### 5.1 Daglo 도커 풀 (`glob-daglo-vosk`)
 
-- N대 동시 운영. 각자 독립.
-- 책임: WebSocket 수신 → Daglo gRPC 호출 → JSON 생성 → OCI 업로드.
-- **수정 사항(최소)**:
-  1. `/healthz` HTTP 엔드포인트 추가 (헬스체크용)
-  2. config 메시지의 `segment_seq` 필드를 `session_info`에 보존
-  3. 세션 종료 시 Campfire `/api/v1/stt/upload-complete`로 webhook 호출
-- env: `DAGLO_API_KEY`(인스턴스 공유 OK — 실측 1개 키로 동시 20+ 세션 동작), `S3_BUCKET=stt-transcripts`, OCI 자격증명.
+- N대 동시 운영. 각자 독립. **이미지 코드 무수정** — `public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6` 그대로 사용.
+- 책임: WebSocket 수신 → Daglo gRPC 호출 → `/app/conversations/{room_id}/...json` 디스크 저장.
+- env: `DAGLO_API_KEY`(인스턴스 공유 OK), `DAGLO_SERVER=apis.daglo.ai:9081`, `WEBSOCKET_HOST=0.0.0.0`, `WEBSOCKET_PORT=2700`(/2701/...).
+- OCI 업로드·healthz·callback은 **모두 호스트 sidecar 책임** (§ 5.6).
+
+### 5.6 호스트 sidecar uploader (Option B 핵심)
+
+운영 호스트(`campfire-stt-{N}`)에서 systemd 타이머로 동작. Jigasi 환경의 `upload-stt-s3.sh` + `stt-uploader-s3.timer` 패턴을 OCI Object Storage로 포팅한 것.
+
+- 위치: `/opt/stt/upload-stt-oci.sh` (cloud-init이 작성)
+- 트리거: `stt-uploader-oci.timer` — 부팅 후 60s, 이후 5min 주기
+- 동작:
+  1. `/opt/stt/conversations/**.json` 중 `STABLE_WAIT_SEC` 동안 변경 없는 파일을 후보로
+  2. 이미 업로드한 파일은 `STATE_DIR` 마커로 skip
+  3. `aws s3 cp` + OCI S3-compat endpoint(`https://{ns}.compat.objectstorage.{region}.oraclecloud.com`)로 업로드
+  4. 업로드 성공 시 Campfire `/api/v1/stt/upload-complete`로 HMAC-SHA256(`X-Stt-Signature: sha256=...`) 콜백
+  5. PRUNE — 24h 이상 된 로컬 파일/마커 정리
+- 환경변수: `/opt/stt/uploader.env` (0600), terraform var → cloud-init 인터폴레이션
+- 로그: `/var/log/stt-uploader/stt-uploader.log`
 
 ### 5.2 Campfire Next.js API (신규 엔드포인트)
 
@@ -232,10 +244,12 @@ stt:circuit:{dagloId}            "open"/"half"/"closed" string      30s
 
 ### 5.5 OCI Object Storage
 
-- 버킷: `stt-transcripts`
-- 경로: `transcripts/{yyyy}/{mm}/{dd}/{classId}_{sessionId}_part{N}.json`
-- 라이프사이클: 90일 → Archive, 365일 → Delete.
-- 머지본: `_merged.json`은 별도 prefix `merged/`로.
+- 버킷: **`campfire-uploads`** (기존 운영 버킷 재사용, namespace `cnjym6jpawby`, region `ap-seoul-1`)
+- 경로: **`stt/{course}/{yyyy-MM}/json/{yyyy-MM-dd}_{course}_stt_part{N}.json`**
+  - `{course}`: Daglo가 만든 `/app/conversations/{room_id}/` 디렉토리명 = Campfire `classId`
+  - `{N}`: sidecar가 해당 course에 부여하는 증분 segment_seq (페일오버 시 새 N)
+- 라이프사이클: 기존 `oci_objectstorage_object_lifecycle_policy.uploads_lifecycle`에 STT prefix 룰 추가 예정 (90→archive / 365→delete).
+- 머지본(Phase 2): 별도 prefix `stt/merged/{course}/{yyyy-MM}/`로.
 
 ---
 
@@ -551,12 +565,19 @@ enum SttStatus {
 
 ### Phase 1: PoC (1주)
 
-- [ ] Daglo 도커 1대 띄우기 (`docker-compose.stt.yml`)
-- [ ] Daglo에 `/healthz` 및 `segment_seq` 패치
-- [ ] Campfire `/api/v1/stt/session` 엔드포인트 (단순 버전, 풀=1대 가정)
-- [ ] 클라이언트 hook `useStt` + AudioWorklet PCM 인코더
-- [ ] 강의실 1개에서 강사 마이크 → JSON → OCI 동작 확인
-- [ ] **Definition of Done**: 30분 강의 1건 JSON 100% 캡쳐, OCI 업로드 성공
+> 2026-05-27 Option B(sidecar) 결정 후 갱신. Daglo 코드 패치 0건.
+
+- [x] Campfire `/api/v1/stt/session` 엔드포인트 (단순 버전, 풀=1대 가정) — ae67138
+- [x] 클라이언트 hook `useStt` + AudioWorklet PCM 인코더 — ae67138
+- [x] `stt-pool` 라이브러리 (Lua atomic, HMAC verify, session token) — ae67138
+- [ ] **terraform apply** — `stt_host_count=1` 설정 후 OCI VM 1대 prov
+- [ ] DNS A 레코드 `stt.campfire.likelion.net` → public IP
+- [ ] `STT_DAGLO_POOL` env 설정: `[{"id":"daglo-1","url":"wss://stt.campfire.likelion.net/daglo-1","maxSlots":3}]`
+- [ ] 강의실 1개에서 `useStt` 훅 호출 wiring (강사 마이크 트랙 전달)
+- [ ] AudioWorklet PoC 검증 (회의 토픽 A4-1)
+- [ ] 30분 강의 1건 캡쳐 → sidecar가 5min 주기로 OCI 업로드 → Campfire callback HMAC OK
+- [ ] **Definition of Done**: JSON 100% 캡쳐, OCI 버킷에 `stt/{course}/{yyyy-MM}/json/...` 키로 도착, `SttTranscript` row 생성(Phase 2 Prisma PR 머지 후 (CONSTITUTION § 1.2 Tier 2 자율))
+- [ ] (운영 전환) certbot으로 self-signed → Let's Encrypt 교체
 
 ### Phase 2: 풀화 + 페일오버 (1주)
 
@@ -598,6 +619,8 @@ enum SttStatus {
 | 2026-05-22 | Part A 리드 회의용 기획 배경 섹션 추가 (A1~A10) | 의사결정 자료를 기술 문서와 분리 |
 | 2026-05-22 | A0 "이관 연속성" 프레임 추가, A1/A2/A8/A10에 이관 컨텍스트 반영 | Jigasi→Campfire 이관 회귀를 메우는 작업이라는 핵심 동기 명시 |
 | 2026-05-22 | **Part A를 기술 결정 어젠다 6개로 축소** (A1~A6). 비즈니스 정당화/성공 KPI/대안의 가치 비교 등 제거 | 회의 성격이 보고가 아니라 기술 논의. 카피 빼고 합의 필요 항목만 남김 |
+| **2026-05-27** | **D5/D10 정정 — Option B(sidecar 패턴) 채택**. Daglo 코드 무수정, OCI 업로드·callback은 호스트 systemd 타이머가 5min 주기로. Jigasi 운영 패턴 그대로. § 5.1·5.5·5.6 갱신. terraform 모듈 `stt_hosts.tf` + `cloud-init-stt.yml` 추가 | 외부 레포 패치 책임자/일정 합의 불필요. 1년+ 검증된 운영 패턴 재사용. 디버깅·로그가 호스트 systemd로 일원화 |
+| 2026-05-27 | OCI 버킷을 `stt-transcripts` → `campfire-uploads`(기존)로 통합 + 경로 컨벤션 확정 `stt/{course}/{yyyy-MM}/json/{yyyy-MM-dd}_{course}_stt_part{N}.json` | 사용자(재헌) 요청 경로. 별도 버킷 만들 필요 없음 |
 
 ---
 
@@ -647,9 +670,13 @@ enum SttStatus {
 | `apps/web/public/worklets/pcm-encoder.js` | 신규 | 1 |
 | `apps/api/src/socket/stt-handler.ts` | 신규 | 2 |
 | `apps/web/prisma/schema.prisma` | 모델 4개 추가 | 1, 2 |
-| `infra/docker-compose.stt.yml` | 신규 | 1 |
-| `infra/nginx/stt.conf` | 신규 | 2 |
-| Daglo 도커 (외부 레포) | 최소 패치 (`/healthz`, `segment_seq`, callback) | 1, 2 |
+| `infra/docker/docker-compose.stt.yml` | 신규 (리뷰용 미러본) | 1 |
+| `infra/nginx/stt.conf` | 신규 (리뷰용 미러본) | 1 |
+| `infra/terraform/stt_hosts.tf` | 신규 (OCI VM prov) | 1 |
+| `infra/terraform/cloud-init-stt.yml` | 신규 (Daglo + nginx + sidecar 부트스트랩) | 1 |
+| `infra/terraform/variables.tf` | `stt_*`·`daglo_api_key`·`stt_callback_secret` 추가 | 1 |
+| `infra/terraform/outputs.tf` | `stt_public_ips` 등 추가 | 1 |
+| Daglo 도커 (외부 레포) | **수정 없음** — Option B로 sidecar가 대체 | — |
 
 ---
 

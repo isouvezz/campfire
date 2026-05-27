@@ -91,3 +91,21 @@ output "loadtest_generator_ssh_commands" {
   description = "Load test generator SSH 접속 명령"
   value       = [for ip in oci_core_instance.loadtest_generator[*].public_ip : "ssh ubuntu@${ip}"]
 }
+
+# ============================================
+# STT 호스트 (docs/stt-pipeline.md Phase 1)
+# ============================================
+output "stt_public_ips" {
+  description = "STT 호스트 public IP — DNS A 레코드(stt.campfire.likelion.net) 매핑 + STT_DAGLO_POOL url에 사용"
+  value       = oci_core_instance.stt[*].public_ip
+}
+
+output "stt_private_ips" {
+  description = "STT 호스트 private IP (프로메테우스/디버깅)"
+  value       = oci_core_instance.stt[*].private_ip
+}
+
+output "stt_ssh_commands" {
+  description = "STT 호스트별 SSH 접속 명령"
+  value       = [for ip in oci_core_instance.stt[*].public_ip : "ssh ubuntu@${ip}"]
+}
