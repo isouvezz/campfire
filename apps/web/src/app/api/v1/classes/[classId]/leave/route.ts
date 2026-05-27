@@ -20,7 +20,7 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Not enrolled in this class' } }, { status: 404 });
   }
 
-  // 마지막 관리 권한자(강사·보조강사·매니저)가 탈퇴하면 클래스가 운영 불가 상태가 되므로 차단.
+  // 마지막 매니저가 탈퇴하면 클래스 관리 불가 상태가 되므로 차단. (관리 권한은 매니저 단독 — 2026-05-27)
   if (isManagementRole(enrollment.role)) {
     const managementCount = await prisma.enrollment.count({
       where: { classId, role: { in: [...MANAGEMENT_ROLES] } },

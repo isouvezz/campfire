@@ -45,11 +45,11 @@ describe('canAccessChannelContent', () => {
     expect(await canAccessChannelContent({ ...baseCtx, userRole: 'ADMIN' })).toBe(true);
   });
 
-  it('bypass=true + INSTRUCTOR은 자동 접근', async () => {
+  it('bypass=true + INSTRUCTOR은 자동 접근 불가 (매니저 전용)', async () => {
     mockChannel({ isPrivate: true, allowManagerBypass: true });
     expect(await canAccessChannelContent({
       ...baseCtx, enrollment: { role: 'INSTRUCTOR' },
-    })).toBe(true);
+    })).toBe(false);
   });
 
   it('bypass=false + INSTRUCTOR 비멤버는 차단', async () => {
@@ -104,18 +104,18 @@ describe('canManageChannelMeta', () => {
     vi.mocked(prisma.groupMember.findMany).mockResolvedValue([]);
   });
 
-  it('bypass=false여도 INSTRUCTOR는 메타 통제 가능', async () => {
+  it('bypass=false일 때 INSTRUCTOR는 메타 통제 불가 (매니저 전용)', async () => {
     mockChannel({ isPrivate: true, allowManagerBypass: false });
     expect(await canManageChannelMeta({
       ...baseCtx, enrollment: { role: 'INSTRUCTOR' },
-    })).toBe(true);
+    })).toBe(false);
   });
 
-  it('bypass=false여도 ASSISTANT는 메타 통제 가능', async () => {
+  it('bypass=false일 때 ASSISTANT는 메타 통제 불가 (매니저 전용)', async () => {
     mockChannel({ isPrivate: true, allowManagerBypass: false });
     expect(await canManageChannelMeta({
       ...baseCtx, enrollment: { role: 'ASSISTANT' },
-    })).toBe(true);
+    })).toBe(false);
   });
 
   it('bypass=false여도 MANAGER는 메타 통제 가능', async () => {

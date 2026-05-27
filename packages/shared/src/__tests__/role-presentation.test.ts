@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  ROLE_LABELS,
-  ROLE_ORDER,
-  MANAGEMENT_ROLES,
-  isManagementRole,
-  getRoleLabel,
-} from '../role-presentation';
+import { isManagementRole, isLectureModerator, ROLE_ORDER, ROLE_LABELS, MANAGEMENT_ROLES, getRoleLabel } from '../role-presentation';
 
 describe('role-presentation — 5종 역할 단일 source', () => {
   it('ROLE_LABELS는 5개 역할 모두 정의', () => {
@@ -26,47 +20,8 @@ describe('role-presentation — 5종 역할 단일 source', () => {
     expect(ROLE_LABELS.STUDENT).toBe('수강생');
   });
 
-  it('ROLE_ORDER는 5개 역할 모두 정의', () => {
-    expect(Object.keys(ROLE_ORDER).sort()).toEqual([
-      'ASSISTANT',
-      'INSTRUCTOR',
-      'MANAGER',
-      'MENTOR',
-      'STUDENT',
-    ]);
-  });
-
-  it('ROLE_ORDER 강사 0 → 수강생 4 순서', () => {
-    expect(ROLE_ORDER.INSTRUCTOR).toBe(0);
-    expect(ROLE_ORDER.ASSISTANT).toBe(1);
-    expect(ROLE_ORDER.MANAGER).toBe(2);
-    expect(ROLE_ORDER.MENTOR).toBe(3);
-    expect(ROLE_ORDER.STUDENT).toBe(4);
-  });
-
-  it('MANAGEMENT_ROLES = INSTRUCTOR/ASSISTANT/MANAGER 3개', () => {
-    expect([...MANAGEMENT_ROLES].sort()).toEqual([
-      'ASSISTANT',
-      'INSTRUCTOR',
-      'MANAGER',
-    ]);
-  });
-
-  it.each([
-    ['INSTRUCTOR', true],
-    ['ASSISTANT', true],
-    ['MANAGER', true],
-    ['MENTOR', false],
-    ['STUDENT', false],
-    ['', false],
-    ['UNKNOWN', false],
-  ] as const)('isManagementRole(%s) === %s', (role, expected) => {
-    expect(isManagementRole(role)).toBe(expected);
-  });
-
-  it('isManagementRole 빈/falsy 값 false', () => {
-    expect(isManagementRole(undefined)).toBe(false);
-    expect(isManagementRole(null)).toBe(false);
+  it('MANAGEMENT_ROLES = MANAGER 1개', () => {
+    expect([...MANAGEMENT_ROLES]).toEqual(['MANAGER']);
   });
 
   it('getRoleLabel 5종은 한국어 라벨', () => {
@@ -85,5 +40,29 @@ describe('role-presentation — 5종 역할 단일 source', () => {
     expect(getRoleLabel('')).toBe('');
     expect(getRoleLabel(undefined)).toBe('');
     expect(getRoleLabel(null)).toBe('');
+  });
+});
+
+describe('isManagementRole — MANAGER 단독', () => {
+  it.each([
+    ['MANAGER', true], ['INSTRUCTOR', false], ['ASSISTANT', false],
+    ['MENTOR', false], ['STUDENT', false], [undefined, false],
+  ])('%s → %s', (role, expected) => {
+    expect(isManagementRole(role as string | undefined)).toBe(expected);
+  });
+});
+
+describe('isLectureModerator — 강사·보조·매니저', () => {
+  it.each([
+    ['INSTRUCTOR', true], ['ASSISTANT', true], ['MANAGER', true],
+    ['MENTOR', false], ['STUDENT', false], [undefined, false],
+  ])('%s → %s', (role, expected) => {
+    expect(isLectureModerator(role as string | undefined)).toBe(expected);
+  });
+});
+
+describe('ROLE_ORDER — 표시 순서 불변', () => {
+  it('강사>보조>매니저>멘토>수강생 순', () => {
+    expect(ROLE_ORDER).toEqual({ INSTRUCTOR: 0, ASSISTANT: 1, MANAGER: 2, MENTOR: 3, STUDENT: 4 });
   });
 });

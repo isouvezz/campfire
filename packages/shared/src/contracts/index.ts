@@ -1,7 +1,7 @@
 import type { ClassRole } from '../role-presentation';
 
-export type { ClassRole, ManagementRole } from '../role-presentation';
-export { ROLE_LABELS, ROLE_ORDER, MANAGEMENT_ROLES, RoleSchema, isManagementRole, getRoleLabel } from '../role-presentation';
+export type { ClassRole, ManagementRole, LectureModeratorRole } from '../role-presentation';
+export { ROLE_LABELS, ROLE_ORDER, MANAGEMENT_ROLES, LECTURE_MODERATOR_ROLES, RoleSchema, isManagementRole, isLectureModerator, getRoleLabel } from '../role-presentation';
 
 export interface ApiResponse<T> {
   data: T;

@@ -94,9 +94,17 @@ describe('POST /api/v1/classes/[classId]/lounge-map/upload', () => {
     );
   });
 
-  it('instructor 역할 200', async () => {
+  it('instructor 역할 403 (매니저 전용)', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'USER' } } as never);
     vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'INSTRUCTOR' } as never);
+    const req = await makeRequest(makeFormData('image/png', 100));
+    const res = await POST(req, { params: Promise.resolve({ classId: 'c1' }) });
+    expect(res.status).toBe(403);
+  });
+
+  it('manager 역할 200', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'USER' } } as never);
+    vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'MANAGER' } as never);
     vi.mocked(prisma.class.update).mockResolvedValue({ id: 'c1', loungeMapCustom: '/uploads/class-lounge-map/c1/uuid.png' } as never);
     const req = await makeRequest(makeFormData('image/png', 100));
     const res = await POST(req, { params: Promise.resolve({ classId: 'c1' }) });

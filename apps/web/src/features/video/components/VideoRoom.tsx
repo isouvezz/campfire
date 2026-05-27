@@ -137,6 +137,7 @@ interface VideoRoomProps {
   onDisconnect: () => void;
   onToggleMode?: () => void;
   showRecording?: boolean;
+  canViewAttendance?: boolean;
   classId?: string;
   roomName?: string;
   /** publisher: 카메라/마이크 송출 가능 (1 device 제약). viewer: 시청 전용 (무제한 device). */
@@ -472,6 +473,7 @@ function ViewerBanner({ onSwitchToPublisher }: { onSwitchToPublisher?: () => voi
 function FullRoomBody({
   onDisconnect,
   showRecording,
+  canViewAttendance,
   classId,
   roomName,
   permissionError,
@@ -481,6 +483,7 @@ function FullRoomBody({
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
+  canViewAttendance?: boolean;
   classId?: string;
   roomName?: string;
   permissionError: string | null;
@@ -610,7 +613,7 @@ function FullRoomBody({
         roomName={roomName}
         participantsOpen={participantsOpen}
         onToggleParticipants={() => setParticipantsOpen((v) => !v)}
-        onOpenAttendance={showRecording && classId ? () => setAttendanceOpen(true) : undefined}
+        onOpenAttendance={canViewAttendance && classId ? () => setAttendanceOpen(true) : undefined}
         layout={layout}
         onToggleLayout={toggleLayout}
         birdsEye={birdsEye}
@@ -1637,7 +1640,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1686,6 +1689,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
         <FullRoomBody
           onDisconnect={onDisconnect}
           showRecording={showRecording}
+          canViewAttendance={canViewAttendance}
           classId={classId}
           roomName={roomName}
           permissionError={permissionError}

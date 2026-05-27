@@ -5,10 +5,12 @@ describe('canManagePins', () => {
   it('글로벌 ADMIN은 허용', () => {
     expect(canManagePins('STUDENT', 'ADMIN')).toBe(true);
   });
-  it('INSTRUCTOR/ASSISTANT/MANAGER는 허용', () => {
-    expect(canManagePins('INSTRUCTOR')).toBe(true);
-    expect(canManagePins('ASSISTANT')).toBe(true);
+  it('MANAGER는 허용', () => {
     expect(canManagePins('MANAGER')).toBe(true);
+  });
+  it('INSTRUCTOR/ASSISTANT는 거부 (매니저 전용)', () => {
+    expect(canManagePins('INSTRUCTOR')).toBe(false);
+    expect(canManagePins('ASSISTANT')).toBe(false);
   });
   it('STUDENT는 거부', () => {
     expect(canManagePins('STUDENT')).toBe(false);

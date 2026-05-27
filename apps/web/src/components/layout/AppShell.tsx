@@ -29,7 +29,7 @@ import { TAB_IDS, type TabId as ClassSettingsTabId } from '@/components/ui/Class
 import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
-import { isManagementRole } from '@campfire/shared';
+import { isLectureModerator, isManagementRole } from '@campfire/shared';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useClassBranding } from '@/hooks/useClassBranding';
 import { useAutoIdle } from '@/hooks/useAutoIdle';
@@ -880,7 +880,7 @@ export function AppShell() {
             isExpanded={isVoicePanelExpanded}
             onToggleExpand={() => setIsVoicePanelExpanded((v) => !v)}
             onLeave={voice.leave}
-            showRecording={isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN'}
+            showRecording={isLectureModerator(currentClassRole) || session?.user?.role === 'ADMIN'}
             classId={selectedClassId ?? undefined}
           />
         )}

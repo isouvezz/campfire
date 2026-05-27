@@ -1,7 +1,7 @@
 import type { Server } from 'socket.io';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
-import { isManagementRole } from '@campfire/shared';
+import { isLectureModerator } from '@campfire/shared';
 import { randomUUID } from 'crypto';
 
 interface BreakoutRoom {
@@ -58,7 +58,7 @@ export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket
       const enrollment = await prisma.enrollment.findUnique({
         where: { userId_classId: { userId: socket.user?.id, classId: payload.classId } },
       });
-      if (!enrollment || (!isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN')) return;
+      if (!enrollment || (!isLectureModerator(enrollment.role) && socket.user.role !== 'ADMIN')) return;
 
       // 이미 세션이 있으면 무시
       if (sessions.has(payload.classId)) return;

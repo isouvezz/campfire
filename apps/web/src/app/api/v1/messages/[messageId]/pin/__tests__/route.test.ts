@@ -47,8 +47,15 @@ describe('POST /api/v1/messages/:messageId/pin 권한', () => {
     expect(mockPrisma.message.update).not.toHaveBeenCalled();
   });
 
-  it('INSTRUCTOR는 200 + 토글', async () => {
+  it('INSTRUCTOR는 403 (매니저 전용)', async () => {
     publicTextMessage('INSTRUCTOR');
+    const res = await POST(req(), ctx());
+    expect(res.status).toBe(403);
+    expect(mockPrisma.message.update).not.toHaveBeenCalled();
+  });
+
+  it('MANAGER는 200 + 토글', async () => {
+    publicTextMessage('MANAGER');
     const res = await POST(req(), ctx());
     expect(res.status).toBe(200);
     const json = await res.json();

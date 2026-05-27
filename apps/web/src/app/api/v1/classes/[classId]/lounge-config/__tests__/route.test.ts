@@ -61,9 +61,17 @@ describe('PUT /api/v1/classes/[classId]/lounge-config', () => {
     });
   });
 
-  it('instructor 역할 200', async () => {
+  it('instructor 역할 403 (매니저 전용)', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'USER' } } as never);
     vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'INSTRUCTOR' } as never);
+    const req = new NextRequest('http://t', { method: 'PUT', body: JSON.stringify({ loungeMapPreset: 'office' }) });
+    const res = await PUT(req, { params: Promise.resolve({ classId: 'c1' }) });
+    expect(res.status).toBe(403);
+  });
+
+  it('manager 역할 200', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'USER' } } as never);
+    vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'MANAGER' } as never);
     vi.mocked(prisma.class.update).mockResolvedValue({ id: 'c1', loungeMapPreset: 'office' } as never);
     const req = new NextRequest('http://t', { method: 'PUT', body: JSON.stringify({ loungeMapPreset: 'office' }) });
     const res = await PUT(req, { params: Promise.resolve({ classId: 'c1' }) });

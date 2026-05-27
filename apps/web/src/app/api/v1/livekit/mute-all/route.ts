@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getRoomServiceClient } from '@/lib/livekit';
 import { TrackSource } from 'livekit-server-sdk';
-import { isManagementRole } from '@campfire/shared';
+import { isLectureModerator } from '@campfire/shared';
 
 export const POST = withErrorHandler(async (req: Request) => {
   const session = await auth();
@@ -21,7 +21,7 @@ export const POST = withErrorHandler(async (req: Request) => {
     where: { userId_classId: { userId: session.user.id, classId: body.classId } },
   });
   const isAdmin = session.user.role === 'ADMIN';
-  const isInstructor = isManagementRole(enrollment?.role);
+  const isInstructor = isLectureModerator(enrollment?.role);
   if (!isAdmin && !isInstructor) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Instructor only' } }, { status: 403 });
   }

@@ -38,7 +38,7 @@ async function getChannelMeta(ctx: ChannelAccessContext, needBypass: boolean): P
 
 /**
  * 메타: 채널 목록 노출 / rename / delete / 멤버·그룹 관리 / allowManagerBypass 토글.
- * 토글 OFF여도 운영 역할(INSTRUCTOR/ASSISTANT/MANAGER)은 메타 통제 가능.
+ * 매니저(관리 권한자) + ADMIN만 메타 통제 가능. (강사·보조강사는 관리 권한 없음 — 2026-05-27)
  */
 export async function canManageChannelMeta(ctx: ChannelAccessContext): Promise<boolean> {
   const channel = await getChannelMeta(ctx, false);

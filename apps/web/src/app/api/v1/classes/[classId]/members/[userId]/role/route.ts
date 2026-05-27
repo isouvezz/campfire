@@ -49,7 +49,7 @@ export const PATCH = withErrorHandler(
     }
     if (isManagementRole(target.role)) {
       return NextResponse.json(
-        { error: { code: 'FORBIDDEN', message: '관리권한 역할은 어드민 페이지에서 관리하세요' } },
+        { error: { code: 'FORBIDDEN', message: '매니저는 어드민 페이지에서 관리하세요' } },
         { status: 403 },
       );
     }

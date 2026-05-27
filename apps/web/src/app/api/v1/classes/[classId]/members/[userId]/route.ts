@@ -45,9 +45,10 @@ export const DELETE = withErrorHandler(
         { status: 404 },
       );
     }
+    // 관리 권한자(매니저)는 어드민 페이지에서만 관리. (강사·보조강사는 일반 멤버로 매니저가 관리 가능 — 2026-05-27)
     if (isManagementRole(target.role)) {
       return NextResponse.json(
-        { error: { code: 'FORBIDDEN', message: '관리권한 역할은 어드민 페이지에서 관리하세요' } },
+        { error: { code: 'FORBIDDEN', message: '매니저는 어드민 페이지에서 관리하세요' } },
         { status: 403 },
       );
     }

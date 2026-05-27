@@ -57,8 +57,8 @@ describe('canManageGroups — 5종 역할 매트릭스', () => {
   });
 
   it.each([
-    ['INSTRUCTOR', true],
-    ['ASSISTANT', true],
+    ['INSTRUCTOR', false],  // 매니저 전용으로 변경
+    ['ASSISTANT', false],   // 매니저 전용으로 변경
     ['MANAGER', true],
     ['MENTOR', false],
     ['STUDENT', false],

@@ -101,9 +101,18 @@ describe('GET /api/v1/classes/[classId]/activity/dashboard', () => {
     expect(prisma.dwellSession.findMany).not.toHaveBeenCalled();
   });
 
-  it('INSTRUCTOR enrollment — 200 + heatmap/timeseries/timeline 배열 반환', async () => {
+  it('INSTRUCTOR enrollment — 403 (매니저 전용)', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'USER' } } as never);
     vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'INSTRUCTOR' } as never);
+
+    const res = await GET(makeReq('start=2026-05-01&end=2026-05-08'), makeParams('c1'));
+    expect(res.status).toBe(403);
+    expect(prisma.dwellSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it('MANAGER enrollment — 200 + heatmap/timeseries/timeline 배열 반환', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'USER' } } as never);
+    vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'MANAGER' } as never);
     mockHappyPath();
 
     const res = await GET(makeReq('start=2026-05-01&end=2026-05-08'), makeParams('c1'));

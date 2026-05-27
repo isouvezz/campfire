@@ -4,7 +4,7 @@ import { VideoRoom } from './VideoRoom';
 import { BreakoutRoomView } from './BreakoutRoomView';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
 import { Video } from 'lucide-react';
-import { isManagementRole } from '@campfire/shared';
+import { isLectureModerator, isManagementRole } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
@@ -30,7 +30,8 @@ export function VideoPanel({
   // 활성화 시: showBreakout = true 로 변경하면 하단 조건부 렌더링이 복구됨.
   // 훅은 소켓 이벤트 구독(breakout:*) 목적으로 유지; Phase 2 재개 시 제거 검토.
   const breakout = useBreakoutRooms(socket, classId, currentUserId);
-  const isInstructor = isManagementRole(currentClassRole);
+  const isLectureMod = isLectureModerator(currentClassRole);
+  const canViewAttendance = isManagementRole(currentClassRole);
   const showBreakout = false;
 
   if (!classId) {
@@ -59,7 +60,7 @@ export function VideoPanel({
   }
 
   // 브레이크아웃 활성 + self-select 모드 + 학생이 아직 룸 선택 안 함 (숨김)
-  if (showBreakout && breakout.isActive && breakout.mode === 'self-select' && !breakout.myRoomId && !isInstructor) {
+  if (showBreakout && breakout.isActive && breakout.mode === 'self-select' && !breakout.myRoomId && !isLectureMod) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-8">
         <h2 className="text-lg font-semibold text-white">브레이크아웃 룸에 참여하세요</h2>
@@ -97,7 +98,8 @@ export function VideoPanel({
             onToggleMode={onSwitchToVideoTab}
             // 강사이면서 운영 recording.enabled = true일 때만 녹화 UI 노출.
             // 이전: showRecording={isInstructor}로 녹화 비활성 환경에서도 강사가 손들기 패널 등 모더레이션 UI를 봐서 혼동.
-            showRecording={isInstructor && connection.recordingEnabled}
+            showRecording={isLectureMod && connection.recordingEnabled}
+            canViewAttendance={canViewAttendance}
             classId={classId}
             roomName={connection.roomName}
             lectureMode={connection.mode}

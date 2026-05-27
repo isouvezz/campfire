@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { isManagementRole } from '@campfire/shared';
+import { isLectureModerator } from '@campfire/shared';
 import { parseUserId } from '@/lib/livekit-identity';
 
 export async function requireInstructor(classId: string) {
@@ -13,7 +13,7 @@ export async function requireInstructor(classId: string) {
     where: { userId_classId: { userId: session.user.id, classId } },
   });
   const isAdmin = session.user.role === 'ADMIN';
-  const isInstructor = isManagementRole(enrollment?.role);
+  const isInstructor = isLectureModerator(enrollment?.role);
   if (!isAdmin && !isInstructor) {
     return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Instructor only' } }, { status: 403 }) };
   }
@@ -60,7 +60,7 @@ export async function requireModerationOver(classId: string, targetUserId: strin
     return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: '관리자는 모더레이션 대상이 될 수 없습니다' } }, { status: 403 }) };
   }
   const targetRole = target.enrollments[0]?.role;
-  if (isManagementRole(targetRole)) {
+  if (isLectureModerator(targetRole)) {
     return { error: NextResponse.json({ error: { code: 'FORBIDDEN', message: '강사·보조강사·매니저는 모더레이션 대상이 될 수 없습니다' } }, { status: 403 }) };
   }
 

@@ -1,7 +1,7 @@
 import type { Server } from 'socket.io';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
-import { isManagementRole } from '@campfire/shared';
+import { isLectureModerator } from '@campfire/shared';
 
 /**
  * roomName 형식: `class:{classId}` — enrollment 검증을 위한 구조적 파싱.
@@ -19,7 +19,7 @@ async function isEnrolled(userId: string, classId: string, requireManagement = f
     select: { role: true },
   });
   if (!e) return false;
-  return requireManagement ? isManagementRole(e.role) : true;
+  return requireManagement ? isLectureModerator(e.role) : true;
 }
 
 export function registerVideoHandlers(io: Server, socket: AuthenticatedSocket): void {

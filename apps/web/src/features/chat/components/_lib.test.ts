@@ -631,10 +631,13 @@ describe('canDeleteMessage', () => {
     expect(canDeleteMessage(false, 'ADMIN')).toBe(true);
   });
 
-  it('returns true for management roles (INSTRUCTOR/ASSISTANT/MANAGER) even if not owner', () => {
-    expect(canDeleteMessage(false, 'INSTRUCTOR')).toBe(true);
-    expect(canDeleteMessage(false, 'ASSISTANT')).toBe(true);
+  it('returns true for MANAGER even if not owner', () => {
     expect(canDeleteMessage(false, 'MANAGER')).toBe(true);
+  });
+
+  it('returns false for INSTRUCTOR/ASSISTANT even if not owner (매니저 전용)', () => {
+    expect(canDeleteMessage(false, 'INSTRUCTOR')).toBe(false);
+    expect(canDeleteMessage(false, 'ASSISTANT')).toBe(false);
   });
 
   it('returns false for non-owner MENTOR (mentor cannot delete others\' messages)', () => {
