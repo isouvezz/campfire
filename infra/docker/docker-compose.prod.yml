@@ -128,8 +128,9 @@ services:
     deploy:
       replicas: 2
     healthcheck:
-      # 127.0.0.1 명시 — localhost는 IPv6(::1)로 해석돼 connection refused(Next standalone은 IPv4만 listen).
-      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      # Next standalone이 0.0.0.0가 아닌 컨테이너 IP(HOSTNAME=컨테이너ID)에만 listen → loopback refused.
+      # 컨테이너 자기 IP(hostname -i)로 접속해야 함. nginx는 docker DNS로 이 IP에 붙어 정상.
+      test: ["CMD-SHELL", "wget -q -O- http://$(hostname -i):3000/ >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
