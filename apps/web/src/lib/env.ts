@@ -87,6 +87,6 @@ export const env = {
      * dynamic indexing은 inline 안 되고 런타임 평가 → 클라엔 `process.env`가
      * 비어있어 항상 undefined → fallback 'false'. 그래서 `optional()` 우회.
      * (livekit.publicUrl/api.publicUrl도 같은 문제 가능 — 향후 점검 필요) */
-    publicEnabled: process.env.NEXT_PUBLIC_STT_ENABLED ?? 'false',
+    publicEnabled: process.env['NEXT_PUBLIC_STT_ENABLED'] ?? 'false',
   },
 } as const;
