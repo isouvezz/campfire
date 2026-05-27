@@ -19,6 +19,12 @@ const DEFAULT_EVENTS: readonly ParticipantEvent[] = [
   ParticipantEvent.TrackMuted,
   ParticipantEvent.TrackUnmuted,
   ParticipantEvent.IsSpeakingChanged,
+  // 카메라/화면공유 켜기 = 트랙 publish (mute/unmute가 아님). 본인은 LocalTrackPublished,
+  // 원격은 TrackPublished. 이게 없으면 카메라 ON이 참가자 리스트에 즉시 반영되지 않음.
+  ParticipantEvent.TrackPublished,
+  ParticipantEvent.TrackUnpublished,
+  ParticipantEvent.LocalTrackPublished,
+  ParticipantEvent.LocalTrackUnpublished,
 ];
 
 /**

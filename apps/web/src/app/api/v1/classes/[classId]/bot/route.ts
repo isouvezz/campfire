@@ -63,19 +63,21 @@ export const PUT = withErrorHandler(async (req: Request, { params }: Ctx) => {
 
   if (!bot) {
     const passwordHash = await hash(randomUUID(), 12);
-    const user = await prisma.user.create({
-      data: {
-        email: `class-bot-${classId}@campfire.internal`,
-        name: name ?? `${cls.name} 봇`,
-        passwordHash,
-        globalRole: 'BOT',
-        apiKey: randomUUID(),
-        avatarUrl: avatarUrl ?? null,
-      },
-    });
-    bot = await prisma.classBot.create({
-      data: { classId, userId: user.id },
-      include: { user: true },
+    bot = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: `class-bot-${classId}@campfire.internal`,
+          name: name ?? `${cls.name} 봇`,
+          passwordHash,
+          globalRole: 'BOT',
+          apiKey: randomUUID(),
+          avatarUrl: avatarUrl ?? null,
+        },
+      });
+      return tx.classBot.create({
+        data: { classId, userId: user.id },
+        include: { user: true },
+      });
     });
   } else {
     const update: Record<string, unknown> = {};

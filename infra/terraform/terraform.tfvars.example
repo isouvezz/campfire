@@ -39,6 +39,19 @@ ssh_public_key_path = "~/.ssh/id_rsa.pub"
 # boot_volume_gb     = 50
 
 # ============================================
+# managed PostgreSQL (db.tf) — DB 분리
+# apply 전: db_admin_password 필수 설정. 나머지는 기본값(4 OCPU/32GB/HA 2노드) 사용 가능.
+# 비용/IOPS는 OCI Cost Estimator로 확정 후 조정.
+# ============================================
+db_admin_password = "CHANGE_ME_strong_password"
+# db_subnet_cidr    = "10.0.2.0/24"
+# db_shape          = "PostgreSQL.VM.Standard.E4.Flex"
+# db_instance_count = 2
+# db_ocpu_count     = 4
+# db_memory_gbs     = 32
+# db_storage_iops   = 75000
+
+# ============================================
 # Egress 워커 호스트 (ADR-007 Phase 1)
 # Phase 1 진입 시 egress_worker_count = 1 로 변경 후 terraform apply.
 # ============================================

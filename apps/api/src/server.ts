@@ -17,7 +17,6 @@ import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js'
 import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.js';
 import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
 import { initCameraCaptureTrigger } from './scheduler/camera-capture-trigger.js';
-import { initCameraStateMonitor } from './scheduler/camera-state-monitor.js';
 import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
 import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-cleanup.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
@@ -141,6 +140,28 @@ async function start(): Promise<void> {
     // 사용자별 룸에 join (1:1 알림용 — 채널 초대, 채널 생성 등)
     authedSocket.join(`user:${authedSocket.user.id}`);
 
+    // 서버 주도 구독 — 접근 가능한 모든 채널·DM room에 auto-join.
+    // 클라 join 보강에 의존하던 구조적 결함(reconnect·DM 실시간 누락) 해결.
+    // 주의: socket.join(room 구독)만 추가 — dwell/activity 등 활동 데이터는 일절 건드리지 않음.
+    void (async () => {
+      try {
+        const { prisma } = await import('./lib/prisma.js');
+        const { resolveSubscribedChannelIds } = await import('./socket/subscription.js');
+        const { canAccessChannelContent } = await import('@campfire/shared');
+        const { isDmParticipant } = await import('./lib/dm-name.js');
+        const ids = await resolveSubscribedChannelIds(
+          prisma,
+          authedSocket.user.id,
+          authedSocket.user.role,
+          canAccessChannelContent,
+          isDmParticipant,
+        );
+        for (const id of ids) authedSocket.join(`channel:${id}`);
+      } catch (err) {
+        console.error('[socket] auto-join failed:', err);
+      }
+    })();
+
     registerChatHandlers(io, authedSocket);
     registerPresenceHandlers(io, authedSocket);
     registerVideoHandlers(io, authedSocket);
@@ -181,13 +202,6 @@ async function start(): Promise<void> {
     await initCameraCaptureTrigger(io);
   } catch (err) {
     console.error('[camera-capture] init failed:', err);
-  }
-
-  // 카메라 상태 모니터 — 1분 폴링, enabled 클래스 미점등 알림 + 넛지
-  try {
-    await initCameraStateMonitor(io);
-  } catch (err) {
-    console.error('[camera-state-monitor] init failed:', err);
   }
 
   // 카메라 캡쳐 6개월 보관 정리 — 매일 03:30 KST (lounge-cleanup 03:00 직후)
@@ -250,6 +264,8 @@ async function start(): Promise<void> {
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('unhandledRejection', (err) => console.error('[api] unhandledRejection', err));
+  process.on('uncaughtException', (err) => console.error('[api] uncaughtException', err));
 
   httpServer.listen(config.port, () => {
     // eslint-disable-next-line no-console

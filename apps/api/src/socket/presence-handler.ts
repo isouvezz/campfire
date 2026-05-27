@@ -92,15 +92,19 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
   // enrollment 검증 — dwell broadcast 가 class room 에 fan-out 되므로 enrollment
   // 없으면 다른 클래스의 활동 흐름이 leak.
   socket.on('class:room:join', async (data: { classId?: string }) => {
-    if (typeof data?.classId !== 'string' || data.classId.length === 0) return;
-    if (socket.user.role !== 'ADMIN') {
-      const enrollment = await prisma.enrollment.findUnique({
-        where: { userId_classId: { userId: socket.user.id, classId: data.classId } },
-        select: { id: true },
-      });
-      if (!enrollment) return;
+    try {
+      if (typeof data?.classId !== 'string' || data.classId.length === 0) return;
+      if (socket.user.role !== 'ADMIN') {
+        const enrollment = await prisma.enrollment.findUnique({
+          where: { userId_classId: { userId: socket.user.id, classId: data.classId } },
+          select: { id: true },
+        });
+        if (!enrollment) return;
+      }
+      socket.join(`class:${data.classId}`);
+    } catch (err) {
+      console.error('[presence-handler] class:room:join failed', err);
     }
-    socket.join(`class:${data.classId}`);
   });
   socket.on('class:room:leave', (data: { classId?: string }) => {
     if (typeof data?.classId === 'string' && data.classId.length > 0) {

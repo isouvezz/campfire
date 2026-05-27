@@ -11,8 +11,10 @@ import { useToast } from '@/components/ui/Toast';
 
 export function DailyPopupTab({ classId }: { classId: string }) {
   const { toast } = useToast();
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [isImageUploading, setIsImageUploading] = useState(false);
   // toolbar active state 갱신을 위한 force-render
   const [, forceRender] = useState(0);
 
@@ -36,32 +38,45 @@ export function DailyPopupTab({ classId }: { classId: string }) {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const res = await fetch(`/api/v1/classes/${classId}/daily-popup`);
-      const json = await res.json();
-      if (cancelled || !editor) return;
-      if (json.data.popup) {
-        setEnabled(json.data.popup.enabled);
-        editor.commands.setContent(json.data.popup.contentJson);
-      } else {
-        setEnabled(true);
-        editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph' }] });
+      try {
+        const res = await fetch(`/api/v1/classes/${classId}/daily-popup`);
+        const json = await res.json();
+        if (cancelled || !editor) return;
+        if (!res.ok) throw new Error(json?.error?.message ?? `불러오기 실패 (${res.status})`);
+        if (json.data.popup) {
+          setEnabled(json.data.popup.enabled);
+          editor.commands.setContent(json.data.popup.contentJson);
+        } else {
+          setEnabled(false);
+          editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph' }] });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : '데이터 불러오기 실패';
+        toast(msg, 'error');
+        setLoadError(true);
       }
     }
     void load();
     return () => { cancelled = true; };
-  }, [classId, editor]);
+  }, [classId, editor, toast]);
 
   async function onAddImage(file: File) {
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch(`/api/v1/classes/${classId}/daily-popup/image`, { method: 'POST', body: fd });
-    const json = await res.json();
-    if (!res.ok) {
-      toast(json?.error?.message ?? '이미지 업로드 실패', 'error');
-      return;
+    setIsImageUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`/api/v1/classes/${classId}/daily-popup/image`, { method: 'POST', body: fd });
+      const json = await res.json();
+      if (!res.ok) {
+        toast(json?.error?.message ?? '이미지 업로드 실패', 'error');
+        return;
+      }
+      editor?.chain().focus().setImage({ src: json.data.url }).run();
+      toast('이미지가 삽입되었습니다', 'success');
+    } finally {
+      setIsImageUploading(false);
     }
-    editor?.chain().focus().setImage({ src: json.data.url }).run();
-    toast('이미지가 삽입되었습니다', 'success');
   }
 
   async function onSave() {
@@ -110,14 +125,15 @@ export function DailyPopupTab({ classId }: { classId: string }) {
         활성화 (해제 시 학생에게 노출되지 않음)
       </label>
 
-      {editor && <Toolbar editor={editor} onPickImage={onAddImage} />}
+      {editor && <Toolbar editor={editor} onPickImage={onAddImage} imageUploading={isImageUploading} />}
 
       <EditorContent editor={editor} />
 
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">
         <button
           onClick={onSave}
-          disabled={saving}
+          disabled={saving || loadError || isImageUploading}
+          title={loadError ? '데이터 불러오기에 실패해 저장할 수 없습니다' : undefined}
           className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? '저장 중…' : '변경사항 저장'}
@@ -127,7 +143,7 @@ export function DailyPopupTab({ classId }: { classId: string }) {
   );
 }
 
-function Toolbar({ editor, onPickImage }: { editor: Editor; onPickImage: (file: File) => void }) {
+function Toolbar({ editor, onPickImage, imageUploading }: { editor: Editor; onPickImage: (file: File) => void; imageUploading: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-0.5 rounded-lg bg-[#2c2e35] p-1">
       <ToolbarButton active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} label="굵게">
@@ -151,7 +167,7 @@ function Toolbar({ editor, onPickImage }: { editor: Editor; onPickImage: (file: 
       </ToolbarButton>
       <span className="mx-1 h-5 w-px bg-zinc-700/60" />
       <label
-        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+        className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors ${imageUploading ? 'cursor-not-allowed opacity-50' : 'hover:bg-zinc-700 hover:text-white'}`}
         title="이미지"
         aria-label="이미지 추가"
       >
@@ -160,6 +176,7 @@ function Toolbar({ editor, onPickImage }: { editor: Editor; onPickImage: (file: 
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="hidden"
+          disabled={imageUploading}
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) onPickImage(f);

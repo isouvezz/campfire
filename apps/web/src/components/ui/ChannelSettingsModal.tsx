@@ -100,7 +100,7 @@ export function ChannelSettingsModal({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+                onKeyDown={(e) => { if (e.key === 'Enter') { if (!name.trim() || !hasChanges) return; handleSave(); } }}
                 maxLength={50}
                 className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
               />
@@ -116,7 +116,7 @@ export function ChannelSettingsModal({
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+                onKeyDown={(e) => { if (e.key === 'Enter') { if (!name.trim() || !hasChanges) return; handleSave(); } }}
                 maxLength={200}
                 placeholder="이 채널의 주제를 설명하세요"
                 className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"

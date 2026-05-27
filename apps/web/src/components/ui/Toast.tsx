@@ -25,7 +25,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const addToast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = `toast-${Date.now()}`;
+    const id = crypto.randomUUID();
     setToasts((prev) => [...prev, { id, message, type }]);
 
     setTimeout(() => {
@@ -56,7 +56,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={t.id}
               role="alert"
               className={`flex items-center gap-2 rounded-lg border px-4 py-3 shadow-lg backdrop-blur-sm animate-in slide-in-from-right max-w-[90vw] ${colors[t.type]}`}
-              style={{ animation: 'slideIn 200ms ease-out' }}
             >
               <Icon size={16} className="shrink-0" />
               <span className="text-sm">{t.message}</span>

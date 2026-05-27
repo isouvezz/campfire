@@ -22,8 +22,35 @@ import {
   getInputAriaProps,
   getSubmitAriaProps,
   parseLoginErrorMessage,
+  resolveSafeCallbackUrl,
   validateLoginInput,
 } from './_lib';
+
+describe('resolveSafeCallbackUrl', () => {
+  it('returns the path for a safe same-origin relative URL', () => {
+    expect(resolveSafeCallbackUrl('/c/cls-1/chat/ch-2')).toBe('/c/cls-1/chat/ch-2');
+    expect(resolveSafeCallbackUrl('/admin/recordings?x=1')).toBe('/admin/recordings?x=1');
+  });
+
+  it('falls back to "/" for empty/null', () => {
+    expect(resolveSafeCallbackUrl(null)).toBe('/');
+    expect(resolveSafeCallbackUrl(undefined)).toBe('/');
+    expect(resolveSafeCallbackUrl('')).toBe('/');
+  });
+
+  it('rejects open-redirect vectors (absolute, protocol-relative, backslash)', () => {
+    expect(resolveSafeCallbackUrl('https://evil.com')).toBe('/');
+    expect(resolveSafeCallbackUrl('//evil.com')).toBe('/');
+    expect(resolveSafeCallbackUrl('/\\evil.com')).toBe('/');
+    expect(resolveSafeCallbackUrl('javascript:alert(1)')).toBe('/');
+  });
+
+  it('rejects /login self-reference to avoid redirect loops', () => {
+    expect(resolveSafeCallbackUrl('/login')).toBe('/');
+    expect(resolveSafeCallbackUrl('/login?callbackUrl=/x')).toBe('/');
+    expect(resolveSafeCallbackUrl('/login/')).toBe('/');
+  });
+});
 
 describe('validateLoginInput', () => {
   it('returns empty-input error when both fields blank', () => {

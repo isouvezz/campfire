@@ -297,6 +297,7 @@ export default function BroadcastPage() {
           title="공지 전송 확인"
           message={formatBroadcastConfirmMessage(selectedClassIds.size)}
           confirmText={sending ? '전송 중...' : '전송'}
+          confirmDisabled={sending}
           onConfirm={handleSend}
           onCancel={() => setShowConfirm(false)}
         />

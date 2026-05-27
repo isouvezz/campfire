@@ -58,6 +58,17 @@ async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
     };
   });
 
+  // play() 직후엔 첫 frame이 아직 안 그려진 경우가 있어 검은 JPEG 발생.
+  // requestVideoFrameCallback (Chrome 83+/Safari 15.4+) → 실제 frame 도착까지 대기.
+  // 미지원 브라우저는 requestAnimationFrame → setTimeout 100ms 순서로 fallback.
+  await new Promise<void>((resolve) => {
+    if (typeof (video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => void }).requestVideoFrameCallback === 'function') {
+      (video as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => void }).requestVideoFrameCallback(resolve);
+    } else {
+      requestAnimationFrame(() => setTimeout(resolve, 100));
+    }
+  });
+
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -65,7 +76,8 @@ async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, width, height);
 
-  // resource cleanup
+  // resource cleanup: pause 먼저 → play-abort 에러 억제 후 srcObject 해제
+  video.pause();
   video.srcObject = null;
 
   return new Promise<Blob | null>((resolve) => {
@@ -76,55 +88,89 @@ async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
 export function useCameraCapture(): void {
   const socketRef = useRef<Socket | null>(null);
   const captureStreamRef = useRef<MediaStream | null>(null);
-  const userEnabledRef = useRef<boolean>(true);
 
   const captureStream = useCameraStore((s) => s.captureStream);
-  const userEnabled = useCameraStore((s) => s.userEnabled);
   captureStreamRef.current = captureStream;
-  userEnabledRef.current = userEnabled;
 
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/socket-token')
-      .then((r) => r.ok ? r.json() as Promise<{ token: string }> : Promise.reject())
-      .then(({ token }) => {
-        if (cancelled) return;
-        const s = io(API_URL, {
-          auth: { token },
-          reconnection: true,
-          reconnectionAttempts: 10,
-        });
-        socketRef.current = s;
-        s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
-          const stream = captureStreamRef.current;
-          if (!stream || !userEnabledRef.current) return; // 카메라 OFF → skip
-          const classId = readClassIdCookie();
-          if (!classId) return; // class 미진입 → skip
+    // auth 콜백 형식: 초기 연결 및 매 재연결마다 호출되어 fresh 토큰을 발급받음.
+    // 정적 객체 형식(`auth: { token }`)은 마운트 시 한 번만 토큰을 가져오므로
+    // 재연결 시 만료된 토큰이 재사용되는 문제가 있음 (W3-R3).
+    const s = io(API_URL, {
+      auth: (cb: (data: { token: string }) => void) => {
+        fetch('/api/socket-token')
+          .then((r) => r.ok ? r.json() as Promise<{ token: string }> : Promise.reject())
+          .then(({ token }) => cb({ token }))
+          .catch(() => cb({ token: '' }));
+      },
+      reconnection: true,
+      reconnectionAttempts: 10,
+    });
+    socketRef.current = s;
 
-          let blob: Blob | null = null;
-          try {
-            blob = await captureStreamToBlob(stream);
-          } catch (err) {
-            console.warn('[camera-capture] toBlob failed', err);
-            return;
-          }
-          if (!blob) return;
+    const STATUS_GRACE_MS = 6000;
 
-          const fd = new FormData();
-          fd.append('jobId', payload.jobId);
-          fd.append('classId', classId);
-          fd.append('image', blob, `${payload.jobId}.jpg`);
-          try {
-            await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
-          } catch (err) {
-            console.warn('[camera-capture] upload failed', err);
-          }
+    async function reportSkip(jobId: string, classId: string, reason: 'CAMERA_OFF' | 'CAPTURE_FAILED' | 'UPLOAD_FAILED') {
+      try {
+        await fetch('/api/v1/camera-captures/skip', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jobId, classId, reason }),
         });
-      })
-      .catch(() => {});
+      } catch { /* 보고 실패는 무시 — 캡쳐 본 흐름 방해 금지 */ }
+    }
+
+    async function capturedOnAnyDevice(jobId: string): Promise<boolean> {
+      try {
+        const r = await fetch(`/api/v1/camera-captures/status?jobId=${jobId}`);
+        if (!r.ok) return false;
+        return (await r.json() as { data: { captured: boolean } }).data.captured;
+      } catch { return false; }
+    }
+
+    s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
+      const classId = readClassIdCookie();
+      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님, 보고/모달 없음
+
+      // captureStream이 카메라 유무의 단일 기준 — 채팅은 localStream(userEnabled off면 null),
+      // 룸은 LiveKit 트랙(RoomCameraSync). userEnabled(채팅 토글)는 룸 카메라와 무관하므로 보지 않는다.
+      const stream = captureStreamRef.current;
+      if (!stream) {
+        // 매니저 이상(강사·보조강사·매니저·ADMIN)은 카메라 OFF 알림 모달·스킵 모두 생략.
+        if (useCameraStore.getState().viewerIsManager) return;
+        // 카메라 OFF: 다른 기기(폰/태블릿)가 캡쳐 중일 수 있으니 유예 후 확인.
+        await new Promise((r) => setTimeout(r, STATUS_GRACE_MS));
+        if (await capturedOnAnyDevice(payload.jobId)) return; // 다른 기기가 처리 → 모달·스킵 없음
+        useCameraStore.getState().setPendingCaptureModal({ jobId: payload.jobId, classId });
+        return;
+      }
+
+      let blob: Blob | null = null;
+      try {
+        blob = await captureStreamToBlob(stream);
+      } catch (err) {
+        console.warn('[camera-capture] toBlob failed', err);
+        void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
+        return;
+      }
+      if (!blob) {
+        void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append('jobId', payload.jobId);
+      fd.append('classId', classId);
+      fd.append('image', blob, `${payload.jobId}.jpg`);
+      try {
+        const res = await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
+        if (!res.ok) void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
+      } catch (err) {
+        console.warn('[camera-capture] upload failed', err);
+        void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
+      }
+    });
 
     return () => {
-      cancelled = true;
       socketRef.current?.disconnect();
       socketRef.current = null;
     };

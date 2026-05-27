@@ -1,6 +1,7 @@
 import type { MessageDto } from '@campfire/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  isLikelyCode,
   DEFAULT_SEARCH_FILTERS,
   EMOJI_SHORTCODES,
   FALLBACK_DISPLAY_NAME,
@@ -365,6 +366,18 @@ describe('replaceEmojiShortcodes', () => {
 
   it('handles digit-suffixed keys like :100:', () => {
     expect(replaceEmojiShortcodes('score :100:')).toBe('score 💯');
+  });
+
+  it('코드 펜스(```) 안의 shortcode는 보존한다', () => {
+    expect(replaceEmojiShortcodes('```\nconst x = ":fire:"; // :bug:\n```')).toBe('```\nconst x = ":fire:"; // :bug:\n```');
+  });
+
+  it('인라인 코드(`) 안의 shortcode는 보존한다', () => {
+    expect(replaceEmojiShortcodes('use `:fire:` here')).toBe('use `:fire:` here');
+  });
+
+  it('코드 밖 shortcode는 치환하고 코드 안은 보존한다 (혼합)', () => {
+    expect(replaceEmojiShortcodes(':fire: ```\n:bug:\n``` :rocket:')).toBe('🔥 ```\n:bug:\n``` 🚀');
   });
 });
 
@@ -926,7 +939,7 @@ describe('search constants', () => {
   });
 
   it('DEFAULT_SEARCH_FILTERS는 모든 필터가 비활성', () => {
-    expect(DEFAULT_SEARCH_FILTERS).toEqual({ channel: '', from: '', to: '', hasAttachments: false });
+    expect(DEFAULT_SEARCH_FILTERS).toEqual({ channel: '', from: '', to: '', hasAttachments: false, userId: '' });
   });
 });
 
@@ -1070,6 +1083,7 @@ describe('buildSearchQueryParams', () => {
       from: '2026-04-01',
       to: '2026-04-30',
       hasAttachments: true,
+      userId: '',
     };
     const p = buildSearchQueryParams('hi', f);
     expect(p.get('q')).toBe('hi');
@@ -1092,6 +1106,17 @@ describe('buildSearchQueryParams', () => {
     expect(p.toString()).not.toContain('a&b=c');
     // get은 디코드된 원본 값 반환
     expect(p.get('q')).toBe('a&b=c');
+  });
+
+  it('userId가 truthy면 userId로 set', () => {
+    const f: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, userId: 'u-9' };
+    const p = buildSearchQueryParams('hello', f);
+    expect(p.get('userId')).toBe('u-9');
+  });
+
+  it('userId가 빈 문자열이면 omit', () => {
+    const p = buildSearchQueryParams('hello', DEFAULT_SEARCH_FILTERS);
+    expect(p.has('userId')).toBe(false);
   });
 });
 
@@ -1323,5 +1348,34 @@ describe('partitionMembersByOnline', () => {
     );
     expect(r.online).toHaveLength(3);
     expect(r.offline).toHaveLength(0);
+  });
+});
+
+describe('isLikelyCode', () => {
+  it('들여쓰기 있는 여러 줄 → 코드', () => {
+    expect(isLikelyCode('function f() {\n  return 1;\n}')).toBe(true);
+  });
+  it('코드 토큰 있는 여러 줄 → 코드', () => {
+    expect(isLikelyCode('const a = 1;\nconst b = 2;')).toBe(true);
+  });
+  it('일반 다단락 산문 → 코드 아님', () => {
+    expect(isLikelyCode('안녕하세요 여러분\n오늘 공지드립니다\n참고 바랍니다')).toBe(false);
+  });
+  it('한 줄 → 코드 아님(여러 줄만 대상)', () => {
+    expect(isLikelyCode('const a = 1;')).toBe(false);
+  });
+  // 오탐 방지: 세미콜론·단독 키워드 포함 산문은 코드 아님
+  it('세미콜론 있는 한글 산문 → 코드 아님', () => {
+    expect(isLikelyCode('안녕하세요;\n반갑습니다')).toBe(false);
+  });
+  it('"return" 단어 있는 영어 산문 → 코드 아님', () => {
+    expect(isLikelyCode('Please return the item\nby tomorrow')).toBe(false);
+  });
+  it('"class" 단어 있는 영어 산문 → 코드 아님', () => {
+    expect(isLikelyCode('Our class is great\nsee you there')).toBe(false);
+  });
+  it('화살표/선언+대입/태그 → 코드', () => {
+    expect(isLikelyCode('const f = () => 1;\nf();')).toBe(true);
+    expect(isLikelyCode('<div>\n  hi\n</div>')).toBe(true);
   });
 });

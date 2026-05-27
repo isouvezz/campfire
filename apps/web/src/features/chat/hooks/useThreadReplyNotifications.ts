@@ -90,6 +90,14 @@ export function useThreadReplyNotifications(
     void fetchNotifications();
   }, [currentUserId, fetchNotifications]);
 
+  // reconnect 시 재동기화 — 소켓 끊긴 동안 생성된 알림 복원 (fetchedRef가 막으므로 직접 호출)
+  useEffect(() => {
+    if (!socket) return;
+    const onReconnect = () => { void fetchNotifications(); };
+    socket.on('connect', onReconnect);
+    return () => { socket.off('connect', onReconnect); };
+  }, [socket, fetchNotifications]);
+
   useEffect(() => {
     if (!socket) return;
 

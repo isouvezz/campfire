@@ -12,18 +12,18 @@ import { AnnouncementChannelsTab } from './ClassSettingsModal/tabs/AnnouncementC
 import { GroupsTab } from './ClassSettingsModal/tabs/GroupsTab';
 import { DailyPopupTab } from './ClassSettingsModal/tabs/DailyPopupTab';
 import { AutoMessagesTab } from './ClassSettingsModal/tabs/AutoMessagesTab';
-import { CameraDetectionTab } from './ClassSettingsModal/tabs/CameraDetectionTab';
 import { ClassActivityTab } from './ClassSettingsModal/tabs/ClassActivityTab';
 import { ClassActivityReportTab } from './ClassSettingsModal/tabs/ClassActivityReportTab';
-import { LoungeTab } from './ClassSettingsModal/tabs/LoungeTab';
+// [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — import { LoungeTab } from './ClassSettingsModal/tabs/LoungeTab';
 
 interface ClassSettingsModalProps {
   classId: string;
   initialTab?: TabId;
+  viewerRole?: string;
   onClose: () => void;
 }
 
-export function ClassSettingsModal({ classId, initialTab = 'general', onClose }: ClassSettingsModalProps) {
+export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole, onClose }: ClassSettingsModalProps) {
   const [tab, setTab] = useState<TabId>(initialTab);
 
   useEscClose(onClose);
@@ -72,16 +72,15 @@ export function ClassSettingsModal({ classId, initialTab = 'general', onClose }:
 
           <main className="flex-1 overflow-y-auto px-5 py-4">
             {tab === 'general' && <GeneralTab classId={classId} />}
-            {tab === 'members' && <MembersTab classId={classId} />}
+            {tab === 'members' && <MembersTab classId={classId} viewerRole={viewerRole} />}
             {tab === 'groups' && <GroupsTab classId={classId} />}
             {tab === 'announcements' && <AnnouncementChannelsTab classId={classId} />}
             {tab === 'daily-popup' && <DailyPopupTab classId={classId} />}
             {tab === 'auto-messages' && <AutoMessagesTab classId={classId} />}
-            {tab === 'camera-detection' && <CameraDetectionTab classId={classId} />}
             {tab === 'activity' && <ClassActivityTab classId={classId} />}
             {tab === 'report' && <ClassActivityReportTab classId={classId} />}
             {tab === 'color' && <ColorTab classId={classId} />}
-            {tab === 'lounge' && <LoungeTab classId={classId} />}
+            {/* [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — {tab === 'lounge' && <LoungeTab classId={classId} />} */}
           </main>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LiveKitRoom,
   ParticipantTile,
@@ -16,6 +16,7 @@ import {
   useConnectionState,
   useConnectionQualityIndicator,
   useRoomContext,
+  useDataChannel,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
@@ -31,8 +32,6 @@ import { PermissionErrorOverlay } from '@/features/camera/components/PermissionE
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
-import { CameraNudgeOverlay } from './CameraNudgeOverlay';
-import { CameraStatusModal } from './CameraStatusModal';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import { useParticipantEvents } from '../hooks/useParticipantEvents';
 import {
@@ -49,18 +48,86 @@ import {
 import {
   clampPipPosition,
   clampPipWidth,
+  encodeReactionPayload,
   exceedsDragThreshold,
   getConnectionBannerInfo,
   getGridPageMetrics,
   getMediaPermissionMessageFromError,
   getMediaPermissionMessageFromFailure,
   getPipDefaultPosition,
+  getReactionSenderName,
   handRaisedAt,
   isHandRaised,
   isPinnedTrackMatch,
   isVisibleScreenShareTrack,
   pipDefaultWidth,
+  REACTION_EMOJIS,
+  REACTION_EVENT,
+  REACTION_LOCAL_SENDER_FALLBACK,
+  REACTION_TOPIC,
 } from './_lib';
+
+/** 모더레이터 확인 모달 — window.confirm() 대체용. 단순 confirm/cancel만 필요. */
+function ConfirmDialog({
+  message,
+  onConfirm,
+  onCancel,
+}: {
+  message: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  // 열릴 때 확인 버튼으로 포커스 이동
+  useEffect(() => {
+    confirmRef.current?.focus();
+  }, []);
+
+  // Escape 키로 닫기
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      onClick={onCancel}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-msg"
+        className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p id="confirm-dialog-msg" className="text-sm leading-relaxed">{message}</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+          >
+            취소
+          </button>
+          <button
+            ref={confirmRef}
+            type="button"
+            onClick={onConfirm}
+            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-500"
+          >
+            확인
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 interface VideoRoomProps {
   token: string;
@@ -75,8 +142,6 @@ interface VideoRoomProps {
   lectureMode?: 'publisher' | 'viewer';
   /** viewer가 publisher 모드로 전환 요청 — 기존 publisher device 강제 disconnect됨. */
   onSwitchToPublisher?: () => void;
-  /** 카메라 미점등 넛지 수신용 소켓 (full/pip 무관). */
-  socket?: import('socket.io-client').Socket | null;
 }
 
 
@@ -180,18 +245,25 @@ function ParticipantTileWithBadge(props: {
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
       <div
         ref={tileRef}
-        className={`group/tile relative h-full w-full overflow-hidden rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
+        className={`group/tile relative h-full w-full rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
           isPinned ? 'ring-2 ring-orange-500/70' : ''
-        } ${dblClickEnabled ? 'cursor-pointer' : ''}`}
+        } ${dblClickEnabled ? 'cursor-pointer' : ''} ${
+          isScreenShareTile ? '[&_.lk-participant-metadata]:hidden' : ''
+        }`}
         onDoubleClick={dblClickEnabled ? handleDoubleClick : undefined}
         title={tooltip}
       >
-        <ParticipantTile {...tileProps} className="!h-full !w-full" />
+        <ParticipantTile {...tileProps} className="!h-full !w-full overflow-hidden rounded-md" />
         {isCameraTile && trackRef?.participant && (
           <>
             <HandRaisedBadge compact={compact} />
             <ParticipantStatusOverlay participant={trackRef.participant} compact={compact} />
           </>
+        )}
+        {isScreenShareTile && trackRef?.participant && (
+          <div className="pointer-events-none absolute bottom-2 left-2 z-20 rounded bg-black/55 px-1.5 py-0.5 text-xs text-white">
+            {(trackRef.participant.name || trackRef.participant.identity)}님의 화면
+          </div>
         )}
       </div>
     </ParticipantContextIfNeeded>
@@ -361,27 +433,38 @@ function RaisedHandsPanel() {
  * 본인 publisher device가 활성일 때(자동 viewer 또는 명시 viewer) 노출.
  */
 function ViewerBanner({ onSwitchToPublisher }: { onSwitchToPublisher?: () => void }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   function handleSwitch() {
     if (!onSwitchToPublisher) return;
-    if (!confirm('다른 디바이스의 카메라가 끊깁니다. 이 디바이스로 전환할까요?')) return;
-    onSwitchToPublisher();
+    setConfirmOpen(true);
   }
+
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-zinc-700/60 bg-zinc-800/80 px-4 py-2 text-[12px] text-zinc-300">
-      <span className="flex items-center gap-1.5">
-        <span aria-hidden>📱</span>
-        <span>다른 디바이스에서 카메라 사용 중 · 시청 전용 모드</span>
-      </span>
-      {onSwitchToPublisher && (
-        <button
-          type="button"
-          onClick={handleSwitch}
-          className="rounded-md bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-orange-500"
-        >
-          카메라 모드로 전환
-        </button>
+    <>
+      {confirmOpen && (
+        <ConfirmDialog
+          message="다른 디바이스의 카메라가 끊깁니다. 이 디바이스로 전환할까요?"
+          onConfirm={() => { setConfirmOpen(false); onSwitchToPublisher?.(); }}
+          onCancel={() => setConfirmOpen(false)}
+        />
       )}
-    </div>
+      <div className="flex items-center justify-between gap-3 border-b border-zinc-700/60 bg-zinc-800/80 px-4 py-2 text-[12px] text-zinc-300">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden>📱</span>
+          <span>다른 디바이스에서 카메라 사용 중 · 시청 전용 모드</span>
+        </span>
+        {onSwitchToPublisher && (
+          <button
+            type="button"
+            onClick={handleSwitch}
+            className="rounded-md bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-orange-500"
+          >
+            카메라 모드로 전환
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -414,7 +497,6 @@ function FullRoomBody({
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
   const [birdsEye, setBirdsEye] = useState(false);
   const [attendanceOpen, setAttendanceOpen] = useState(false);
-  const [cameraStatusOpen, setCameraStatusOpen] = useState(false);
 
   // 사용자가 큰 화면으로 핀한 트랙 (본인 화면 한정 — broadcast 아님)
   const [pinned, setPinned] = useState<PinnedTrack>(null);
@@ -502,7 +584,7 @@ function FullRoomBody({
       {lectureMode === 'viewer' && (
         <ViewerBanner onSwitchToPublisher={onSwitchToPublisher} />
       )}
-      {showRecording && !participantsOpen && <RaisedHandsPanel />}
+      {showRecording && <RaisedHandsPanel />}
       <ReactionLayer />
       {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
       <div className="flex flex-1 overflow-hidden">
@@ -528,7 +610,6 @@ function FullRoomBody({
         participantsOpen={participantsOpen}
         onToggleParticipants={() => setParticipantsOpen((v) => !v)}
         onOpenAttendance={showRecording && classId ? () => setAttendanceOpen(true) : undefined}
-        onOpenCameraStatus={showRecording && classId ? () => setCameraStatusOpen(true) : undefined}
         layout={layout}
         onToggleLayout={toggleLayout}
         birdsEye={birdsEye}
@@ -539,9 +620,6 @@ function FullRoomBody({
       )}
       {attendanceOpen && classId && (
         <LectureAttendanceModal classId={classId} onClose={() => setAttendanceOpen(false)} />
-      )}
-      {cameraStatusOpen && classId && (
-        <CameraStatusModal classId={classId} onClose={() => setCameraStatusOpen(false)} />
       )}
     </>
   );
@@ -635,11 +713,12 @@ function MoreActionsMenu({
   onToggleParticipants,
   onOpenSettings,
   onOpenAttendance,
-  onOpenCameraStatus,
   onMuteAll,
   muteAllLoading,
   onRemoveAll,
   removeAllLoading,
+  isScreenOn,
+  onToggleScreenShare,
 }: {
   isModerator: boolean;
   layout?: VideoLayout;
@@ -650,13 +729,28 @@ function MoreActionsMenu({
   onToggleParticipants?: () => void;
   onOpenSettings: () => void;
   onOpenAttendance?: () => void;
-  onOpenCameraStatus?: () => void;
   onMuteAll: () => void;
   muteAllLoading: boolean;
   onRemoveAll?: () => void;
   removeAllLoading?: boolean;
+  isScreenOn?: boolean;
+  onToggleScreenShare?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { send } = useDataChannel(REACTION_TOPIC);
+  const { localParticipant } = useLocalParticipant();
+
+  async function sendReaction(emoji: (typeof REACTION_EMOJIS)[number]) {
+    setOpen(false);
+    if (!send) return;
+    try {
+      await send(encodeReactionPayload(emoji), { reliable: false });
+    } catch (err) {
+      console.error('[reaction] send failed', err);
+    }
+    const senderName = getReactionSenderName(localParticipant, REACTION_LOCAL_SENDER_FALLBACK);
+    window.dispatchEvent(new CustomEvent(REACTION_EVENT, { detail: { emoji, senderName } }));
+  }
 
   function handle(fn?: () => void) {
     return () => {
@@ -680,6 +774,32 @@ function MoreActionsMenu({
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute bottom-full right-0 z-50 mb-2 w-56 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+            {/* 모바일 전용 리액션 이모지 행 */}
+            <div className="sm:hidden border-b border-zinc-700/60 px-2 py-1.5">
+              <p className="mb-1 px-1 text-[10px] text-zinc-500">리액션</p>
+              <div className="flex gap-0.5">
+                {REACTION_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => void sendReaction(emoji)}
+                    className="flex-1 rounded py-1 text-xl transition-transform hover:scale-125"
+                    aria-label={`${emoji} 리액션`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {onToggleScreenShare && (
+              <div className="sm:hidden">
+                <MenuItem
+                  icon={isScreenOn ? <MonitorOff size={14} /> : <MonitorUp size={14} />}
+                  label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
+                  active={isScreenOn}
+                  onClick={handle(onToggleScreenShare)}
+                />
+              </div>
+            )}
             {onToggleLayout && (
               <MenuItem
                 icon={layout === 'focus' ? <LayoutGrid size={14} /> : <Focus size={14} />}
@@ -705,9 +825,6 @@ function MoreActionsMenu({
             )}
             {isModerator && onOpenAttendance && (
               <MenuItem icon={<History size={14} />} label="출입 기록" onClick={handle(onOpenAttendance)} />
-            )}
-            {isModerator && onOpenCameraStatus && (
-              <MenuItem icon={<VideoIcon size={14} />} label="카메라 현황" onClick={handle(onOpenCameraStatus)} />
             )}
             <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
             {isModerator && (
@@ -772,7 +889,6 @@ function VideoControlBar({
   participantsOpen,
   onToggleParticipants,
   onOpenAttendance,
-  onOpenCameraStatus,
   layout,
   onToggleLayout,
   birdsEye,
@@ -785,7 +901,6 @@ function VideoControlBar({
   participantsOpen?: boolean;
   onToggleParticipants?: () => void;
   onOpenAttendance?: () => void;
-  onOpenCameraStatus?: () => void;
   layout?: VideoLayout;
   onToggleLayout?: () => void;
   birdsEye?: boolean;
@@ -801,6 +916,8 @@ function VideoControlBar({
   const [muteAllLoading, setMuteAllLoading] = useState(false);
   const [removeAllLoading, setRemoveAllLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // confirm 모달 상태 — null이면 닫힘, 값이 있으면 메시지+실행할 콜백 보관
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
 
   // useLocalParticipant 훅은 attributes 변경에 재렌더를 트리거하지 않으므로 직접 listen
   useEffect(() => {
@@ -838,6 +955,24 @@ function VideoControlBar({
     return () => { localParticipant.off(ParticipantEvent.LocalTrackPublished, apply); };
   }, [localParticipant]);
 
+  async function handleToggleMic() {
+    try {
+      await localParticipant.setMicrophoneEnabled(!isMicOn);
+    } catch (err) {
+      console.error('toggle mic failed:', err);
+      toast('마이크를 변경할 수 없습니다', 'error');
+    }
+  }
+
+  async function handleToggleCam() {
+    try {
+      await localParticipant.setCameraEnabled(!isCamOn);
+    } catch (err) {
+      console.error('toggle cam failed:', err);
+      toast('카메라를 변경할 수 없습니다', 'error');
+    }
+  }
+
   async function toggleHand() {
     try {
       // 손 든 시점을 timestamp로 저장하면 강사 패널에서 손 든 순서대로 정렬할 수 있음
@@ -849,9 +984,28 @@ function VideoControlBar({
     }
   }
 
+  function toggleScreenShare() {
+    if (!isScreenOn) {
+      // 첫 클릭 시 소리 공유 안내 — sessionStorage로 세션당 1회만 표시.
+      try {
+        if (!sessionStorage.getItem('campfire:screenshare-audio-hint')) {
+          toast('소리를 같이 송출하려면 "탭" 선택 + "탭 오디오 공유" 체크 (Chrome/Edge만)', 'info');
+          sessionStorage.setItem('campfire:screenshare-audio-hint', '1');
+        }
+      } catch { /* private mode 등 */ }
+    }
+    void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
+  }
+
   async function muteAll() {
     if (!classId || !roomName) return;
-    if (!confirm('현재 강의실의 모든 참가자 마이크를 끕니다. 계속할까요?')) return;
+    setConfirmState({
+      message: '현재 강의실의 모든 참가자 마이크를 끕니다. 계속할까요?',
+      onConfirm: () => { setConfirmState(null); void doMuteAll(); },
+    });
+  }
+
+  async function doMuteAll() {
     setMuteAllLoading(true);
     try {
       const res = await fetch('/api/v1/livekit/mute-all', {
@@ -879,7 +1033,13 @@ function VideoControlBar({
 
   async function removeAll() {
     if (!classId || !roomName) return;
-    if (!confirm('현재 강의실의 모든 참가자를 강제 퇴장시킵니다. 본인은 유지됩니다. 계속할까요?')) return;
+    setConfirmState({
+      message: '현재 강의실의 모든 참가자를 강제 퇴장시킵니다. 본인은 유지됩니다. 계속할까요?',
+      onConfirm: () => { setConfirmState(null); void doRemoveAll(); },
+    });
+  }
+
+  async function doRemoveAll() {
     setRemoveAllLoading(true);
     try {
       const res = await fetch('/api/v1/livekit/remove-all', {
@@ -905,11 +1065,12 @@ function VideoControlBar({
   }
 
   return (
+    <>
     <div className="flex flex-nowrap sm:flex-wrap items-center justify-center gap-2 sm:gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
       {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
-          onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
+          onClick={() => { void handleToggleMic(); }}
           className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
@@ -917,13 +1078,13 @@ function VideoControlBar({
           <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" participant={localParticipant} /></div>
+        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" /></div>
       </div>
 
       {/* 카메라 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
         <button
-          onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
+          onClick={() => { void handleToggleCam(); }}
           className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
@@ -931,23 +1092,12 @@ function VideoControlBar({
           <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" participant={localParticipant} /></div>
+        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
       </div>
 
       {/* 화면 공유 — audio: true로 시스템/탭 오디오 함께 캡처 (Chrome/Edge 탭 공유 시 사용자가 "탭 오디오 공유" 체크 필요). */}
       <button
-        onClick={() => {
-          if (!isScreenOn) {
-            // 첫 클릭 시 소리 공유 안내 — sessionStorage로 세션당 1회만 표시.
-            try {
-              if (!sessionStorage.getItem('campfire:screenshare-audio-hint')) {
-                toast('소리를 같이 송출하려면 "탭" 선택 + "탭 오디오 공유" 체크 (Chrome/Edge만)', 'info');
-                sessionStorage.setItem('campfire:screenshare-audio-hint', '1');
-              }
-            } catch { /* private mode 등 */ }
-          }
-          void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
-        }}
+        onClick={toggleScreenShare}
         className={`hidden sm:flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
@@ -988,11 +1138,12 @@ function VideoControlBar({
           onToggleParticipants={onToggleParticipants}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenAttendance={onOpenAttendance}
-          onOpenCameraStatus={onOpenCameraStatus}
           onMuteAll={muteAll}
           muteAllLoading={muteAllLoading}
           onRemoveAll={removeAll}
           removeAllLoading={removeAllLoading}
+          isScreenOn={isScreenOn}
+          onToggleScreenShare={toggleScreenShare}
         />
       </div>
 
@@ -1009,6 +1160,14 @@ function VideoControlBar({
 
       <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
+    </>
   );
 }
 
@@ -1046,17 +1205,25 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   const filteredTracks = tracks.filter((t) => t.source !== Track.Source.ScreenShare || isVisibleScreenShare(t));
 
   // 정렬: 화면 공유 → 본인 카메라 → 나머지 카메라 이름순(한글/영문 혼합 'ko' locale)
-  const screenShareSorted = filteredTracks.filter((t) => t.source === Track.Source.ScreenShare);
-  const cameraSorted = filteredTracks
-    .filter((t) => t.source === Track.Source.Camera)
-    .sort((a, b) => {
-      if (a.participant.isLocal) return -1;
-      if (b.participant.isLocal) return 1;
-      const an = a.participant.name ?? a.participant.identity;
-      const bn = b.participant.name ?? b.participant.identity;
-      return an.localeCompare(bn, 'ko');
-    });
-  const orderedTracks = [...screenShareSorted, ...cameraSorted];
+  // useMemo로 안정화 — 참가자 목록·소스 구성이 바뀔 때만 재정렬
+  const trackIdentityKey = filteredTracks
+    .map((t) => `${t.participant.identity}:${t.source}`)
+    .join(',');
+  const orderedTracks = useMemo(() => {
+    const screenShareSorted = filteredTracks.filter((t) => t.source === Track.Source.ScreenShare);
+    const cameraSorted = filteredTracks
+      .filter((t) => t.source === Track.Source.Camera)
+      .sort((a, b) => {
+        if (a.participant.isLocal) return -1;
+        if (b.participant.isLocal) return 1;
+        const an = a.participant.name ?? a.participant.identity;
+        const bn = b.participant.name ?? b.participant.identity;
+        return an.localeCompare(bn, 'ko');
+      });
+    return [...screenShareSorted, ...cameraSorted];
+  }, [trackIdentityKey]);
+
+  const participants = useParticipants();
 
   const { totalPages, safePage: safeCurrentPage, start: pageStart, end: pageEnd } = getGridPageMetrics(
     orderedTracks.length,
@@ -1066,7 +1233,14 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
   const paginatedTracks = orderedTracks.slice(pageStart, pageEnd);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="relative flex flex-1 flex-col overflow-hidden">
+      {participants.length === 1 && (
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center">
+          <span className="rounded-full bg-zinc-800/70 px-4 py-1.5 text-xs text-zinc-400 backdrop-blur-sm">
+            다른 참가자를 기다리는 중…
+          </span>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto p-2">
         {/* 컬럼 수 동적 (4 또는 7) — row는 참가자 수에 맞춰 자동, 각 타일은 16:9 유지 */}
         <div
@@ -1145,6 +1319,25 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const isMuted = !localParticipant.isMicrophoneEnabled;
   const isCamOff = !localParticipant.isCameraEnabled;
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
+  const { toast: pipToast } = useToast();
+
+  async function handlePipToggleMic() {
+    try {
+      await localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
+    } catch (err) {
+      console.error('pip toggle mic failed:', err);
+      pipToast('마이크를 변경할 수 없습니다', 'error');
+    }
+  }
+
+  async function handlePipToggleCam() {
+    try {
+      await localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled);
+    } catch (err) {
+      console.error('pip toggle cam failed:', err);
+      pipToast('카메라를 변경할 수 없습니다', 'error');
+    }
+  }
 
   // 활성 화면공유 트랙 — 첫 번째 visible 1개만 PIP 위에 stack (다중 공유는 무시).
   // useTracks가 race 구간에 isSubscribed=undefined 트랙을 반환할 수 있으므로 isVisibleScreenShareTrack로 필터.
@@ -1309,7 +1502,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   return (
     <div
       ref={containerRef}
-      className={`fixed z-[90] w-48 select-none overflow-hidden rounded-lg border border-[#ff60004d] bg-[#232428] shadow-2xl sm:w-80 ${
+      className={`fixed z-[90] w-48 select-none overflow-hidden rounded-lg border border-orange-500/40 bg-[#232428] shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
       style={width ? { ...positioned, width } : positioned}
@@ -1400,14 +1593,14 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
         <div className="text-xs text-zinc-400">{participants.length}명</div>
         <div className="flex gap-1">
           <button
-            onClick={() => localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)}
+            onClick={() => { void handlePipToggleMic(); }}
             className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
-            onClick={() => localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled)}
+            onClick={() => { void handlePipToggleCam(); }}
             className={`rounded p-1.5 ${isCamOff ? 'bg-zinc-700 text-zinc-400' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
@@ -1431,13 +1624,15 @@ function ConnectionBanner() {
   if (!info) return null;
   const colorClass = info.isError ? 'bg-red-500/90 text-white' : 'bg-amber-500/90 text-zinc-900';
   return (
-    <div className={`absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
-      {info.message}
+    <div role="status" aria-live="polite" className="flex justify-center px-4 py-1.5">
+      <span className={`rounded-full ${colorClass} px-4 py-1.5 text-xs font-medium shadow-lg`}>
+        {info.message}
+      </span>
     </div>
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, socket }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1474,8 +1669,6 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       <RoomAudioRenderer />
       {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
       <RoomCameraSync />
-      {/* 카메라 미점등 넛지 — full/pip 무관 노출 */}
-      {classId && <CameraNudgeOverlay socket={socket ?? null} classId={classId} />}
       {mode === 'full' && (
         <FullRoomBody
           onDisconnect={onDisconnect}

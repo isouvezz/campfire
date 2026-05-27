@@ -6,9 +6,10 @@ import type { ReactionGroup } from '@campfire/shared';
 interface ReactionBarProps {
   messageId: string;
   initialReactions?: ReactionGroup[];
+  currentUserName?: string;
 }
 
-export function ReactionBar({ messageId, initialReactions }: ReactionBarProps) {
+export function ReactionBar({ messageId, initialReactions, currentUserName }: ReactionBarProps) {
   const [reactions, setReactions] = useState<ReactionGroup[]>(initialReactions ?? []);
   const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -42,21 +43,40 @@ export function ReactionBar({ messageId, initialReactions }: ReactionBarProps) {
     };
   }, [messageId, fetchReactions]);
 
-  function toggleReaction(emoji: string) {
+  const applyOptimisticToggle = useCallback((emoji: string) => {
     setReactions((prev) => {
       const existing = prev.find((r) => r.emoji === emoji);
+      const userName = currentUserName ?? '';
       if (existing) {
         return prev
           .map((r) => r.emoji !== emoji ? r : (r.reacted
-            ? { ...r, count: r.count - 1, reacted: false }
-            : { ...r, count: r.count + 1, reacted: true }))
+            ? { ...r, count: r.count - 1, reacted: false, users: r.users.filter((u) => u !== userName) }
+            : { ...r, count: r.count + 1, reacted: true, users: userName ? [...r.users, userName] : r.users }))
           .filter((r) => r.count > 0);
       }
-      return [...prev, { emoji, count: 1, users: [], reacted: true }];
+      return [...prev, { emoji, count: 1, users: userName ? [userName] : [], reacted: true }];
     });
+  }, [currentUserName]);
 
+  // 호버 이모지피커(EmojiPickerButton)에서 직접 발송한 reaction-toggle-request도 낙관적으로 반영
+  // (EmojiPickerButton은 toggleReaction을 거치지 않고 이벤트만 발송함)
+  // fromBar: true 마커가 있으면 이미 applyOptimisticToggle을 직접 호출했으므로 스킵
+  useEffect(() => {
+    function handleToggleRequest(e: Event) {
+      const detail = (e as CustomEvent).detail as { messageId: string; emoji: string; fromBar?: boolean };
+      if (detail.messageId !== messageId || detail.fromBar) return;
+      applyOptimisticToggle(detail.emoji);
+    }
+    window.addEventListener('reaction-toggle-request', handleToggleRequest);
+    return () => window.removeEventListener('reaction-toggle-request', handleToggleRequest);
+  }, [messageId, applyOptimisticToggle]);
+
+  function toggleReaction(emoji: string) {
+    applyOptimisticToggle(emoji);
+
+    // fromBar: true — ReactionBar가 이미 낙관적 업데이트를 직접 적용했으므로 리스너가 중복 적용 안 하도록
     window.dispatchEvent(new CustomEvent('reaction-toggle-request', {
-      detail: { messageId, emoji },
+      detail: { messageId, emoji, fromBar: true },
     }));
   }
 
@@ -69,6 +89,8 @@ export function ReactionBar({ messageId, initialReactions }: ReactionBarProps) {
           key={r.emoji}
           onClick={() => toggleReaction(r.emoji)}
           title={r.users.join(', ')}
+          aria-pressed={r.reacted}
+          aria-label={`${r.emoji} ${r.count}명, ${r.reacted ? '반응 취소' : '반응 추가'}`}
           className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-all duration-150 hover:scale-105 ${
             r.reacted
               ? 'border-orange-500/50 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20'

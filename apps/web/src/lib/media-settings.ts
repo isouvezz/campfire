@@ -1,5 +1,7 @@
 'use client';
 
+import { safeLocalStorage } from '@/lib/storage';
+
 const KEY = 'campfire:media-settings:v1';
 
 export interface PresetBackground {
@@ -57,9 +59,8 @@ const DEFAULT_SETTINGS: MediaSettings = {
 };
 
 export function getMediaSettings(): MediaSettings {
-  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = safeLocalStorage.getItem(KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<MediaSettings>;
     return {
@@ -75,11 +76,7 @@ export function getMediaSettings(): MediaSettings {
 
 export function saveMediaSettings(patch: Partial<MediaSettings>): MediaSettings {
   const next = { ...getMediaSettings(), ...patch };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // localStorage 쿼터 초과 — 조용히 무시 (사용자 업로드 이미지가 너무 크면 발생 가능하나 URL만 저장하므로 사실상 없음)
-  }
+  safeLocalStorage.setItem(KEY, JSON.stringify(next));
   return next;
 }
 

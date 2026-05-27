@@ -51,50 +51,54 @@ function broadcastUpdate(io: Server, session: BreakoutSession) {
 export function registerBreakoutHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 브레이크아웃 룸 생성 (관리역할: 강사·보조강사·매니저 + ADMIN)
   socket.on('breakout:create', async (payload: { classId: string; roomCount: number; mode: 'assigned' | 'self-select'; durationMinutes?: number }) => {
-    if (!payload?.classId || !payload.roomCount) return;
+    try {
+      if (!payload?.classId || !payload.roomCount) return;
 
-    // 관리역할 확인
-    const enrollment = await prisma.enrollment.findUnique({
-      where: { userId_classId: { userId: socket.user?.id, classId: payload.classId } },
-    });
-    if (!enrollment || (!isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN')) return;
+      // 관리역할 확인
+      const enrollment = await prisma.enrollment.findUnique({
+        where: { userId_classId: { userId: socket.user?.id, classId: payload.classId } },
+      });
+      if (!enrollment || (!isManagementRole(enrollment.role) && socket.user.role !== 'ADMIN')) return;
 
-    // 이미 세션이 있으면 무시
-    if (sessions.has(payload.classId)) return;
+      // 이미 세션이 있으면 무시
+      if (sessions.has(payload.classId)) return;
 
-    const roomCount = Math.min(Math.max(payload.roomCount, 2), 20);
-    const rooms: BreakoutRoom[] = [];
-    for (let i = 0; i < roomCount; i++) {
-      rooms.push({ id: randomUUID(), name: `Room ${i + 1}`, participants: [] });
-    }
+      const roomCount = Math.min(Math.max(payload.roomCount, 2), 20);
+      const rooms: BreakoutRoom[] = [];
+      for (let i = 0; i < roomCount; i++) {
+        rooms.push({ id: randomUUID(), name: `Room ${i + 1}`, participants: [] });
+      }
 
-    const session: BreakoutSession = {
-      classId: payload.classId,
-      instructorId: socket.user?.id,
-      rooms,
-      mode: payload.mode ?? 'self-select',
-      timerEndsAt: payload.durationMinutes ? Date.now() + payload.durationMinutes * 60 * 1000 : null,
-      timerHandle: null,
-      helpRequests: new Set(),
-    };
+      const session: BreakoutSession = {
+        classId: payload.classId,
+        instructorId: socket.user?.id,
+        rooms,
+        mode: payload.mode ?? 'self-select',
+        timerEndsAt: payload.durationMinutes ? Date.now() + payload.durationMinutes * 60 * 1000 : null,
+        timerHandle: null,
+        helpRequests: new Set(),
+      };
 
-    // 타이머 설정
-    if (session.timerEndsAt) {
-      session.timerHandle = setTimeout(() => {
-        closeSession(io, payload.classId);
-      }, payload.durationMinutes! * 60 * 1000);
-    }
+      // 타이머 설정
+      if (session.timerEndsAt) {
+        session.timerHandle = setTimeout(() => {
+          closeSession(io, payload.classId);
+        }, payload.durationMinutes! * 60 * 1000);
+      }
 
-    sessions.set(payload.classId, session);
+      sessions.set(payload.classId, session);
 
-    // 클래스 전체에 알림 (등록된 모든 사용자)
-    const enrollments = await prisma.enrollment.findMany({
-      where: { classId: payload.classId },
-      select: { userId: true },
-    });
-    const state = getState(session);
-    for (const e of enrollments) {
-      io.to(`user:${e.userId}`).emit('breakout:created', state);
+      // 클래스 전체에 알림 (등록된 모든 사용자)
+      const enrollments = await prisma.enrollment.findMany({
+        where: { classId: payload.classId },
+        select: { userId: true },
+      });
+      const state = getState(session);
+      for (const e of enrollments) {
+        io.to(`user:${e.userId}`).emit('breakout:created', state);
+      }
+    } catch (err) {
+      console.error('[breakout-handler] breakout:create failed', err);
     }
   });
 

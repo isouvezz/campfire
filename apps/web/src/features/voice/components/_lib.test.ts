@@ -1,69 +1,35 @@
 import { describe, it, expect } from 'vitest';
 import {
-  VOICE_SCREEN_SHARE_SOURCE,
-  filterVoiceGridTracks,
+  pickFocusedScreenShare,
   buildParticipantStatesKey,
   mapVoiceParticipantStates,
   getDeviceFallbackLabel,
   filterEnumeratedDevices,
-  type FilterableTrack,
+  clampVolume,
+  connectionStateLabel,
+  connectionQualityTone,
 } from './_lib';
 
-describe('filterVoiceGridTracks', () => {
-  const cam = { source: 'camera', publication: { isSubscribed: true } } satisfies FilterableTrack;
-  const camNoPub = { source: 'camera' } satisfies FilterableTrack;
-  const screenSubscribed = {
-    source: 'screen_share',
-    publication: { isSubscribed: true },
-  } satisfies FilterableTrack;
-  const screenUnsubscribed = {
-    source: 'screen_share',
-    publication: { isSubscribed: false },
-  } satisfies FilterableTrack;
-  const screenUndefinedFlag = {
-    source: 'screen_share',
-    publication: {},
-  } satisfies FilterableTrack;
-  const screenNoPub = { source: 'screen_share' } satisfies FilterableTrack;
-
-  it('카메라 등 비-ScreenShare 트랙은 publication 유무와 무관하게 항상 통과', () => {
-    expect(filterVoiceGridTracks([cam, camNoPub])).toEqual([cam, camNoPub]);
+describe('pickFocusedScreenShare', () => {
+  it('공유가 없으면 null', () => {
+    expect(pickFocusedScreenShare([], null)).toBeNull();
+    expect(pickFocusedScreenShare([], 'a')).toBeNull();
   });
 
-  it('ScreenShare는 isSubscribed=true일 때만 포함', () => {
-    expect(filterVoiceGridTracks([screenSubscribed])).toEqual([screenSubscribed]);
+  it('포커스 미설정이면 가장 최근(마지막) 공유 선택', () => {
+    expect(pickFocusedScreenShare(['a', 'b', 'c'], null)).toBe('c');
   });
 
-  it('ScreenShare isSubscribed=false → 그리드에서 제외 (race 중 빈 검은 타일 차단)', () => {
-    expect(filterVoiceGridTracks([screenUnsubscribed])).toEqual([]);
+  it('현재 포커스가 목록에 있으면 유지', () => {
+    expect(pickFocusedScreenShare(['a', 'b', 'c'], 'a')).toBe('a');
   });
 
-  it('ScreenShare isSubscribed=undefined → 제외 (race 중간 상태)', () => {
-    expect(filterVoiceGridTracks([screenUndefinedFlag])).toEqual([]);
+  it('현재 포커스가 사라졌으면 마지막 공유로 폴백', () => {
+    expect(pickFocusedScreenShare(['b', 'c'], 'a')).toBe('c');
   });
 
-  it('ScreenShare publication 자체 없음 → 제외 (잘못된 트랙 reference)', () => {
-    expect(filterVoiceGridTracks([screenNoPub])).toEqual([]);
-  });
-
-  it('카메라 + 구독된 ScreenShare 혼합 — 둘 다 통과', () => {
-    expect(filterVoiceGridTracks([cam, screenSubscribed])).toEqual([cam, screenSubscribed]);
-  });
-
-  it('빈 배열 → 빈 배열', () => {
-    expect(filterVoiceGridTracks([])).toEqual([]);
-  });
-
-  it('VOICE_SCREEN_SHARE_SOURCE 상수가 livekit-client Track.Source.ScreenShare 값과 일치', () => {
-    expect(VOICE_SCREEN_SHARE_SOURCE).toBe('screen_share');
-  });
-
-  it('커스텀 screenShareSource 인자를 받으면 그 값을 기준으로 필터', () => {
-    const customScreen = { source: 'custom_screen', publication: { isSubscribed: false } };
-    const customScreenOk = { source: 'custom_screen', publication: { isSubscribed: true } };
-    expect(filterVoiceGridTracks([customScreen, customScreenOk], 'custom_screen')).toEqual([
-      customScreenOk,
-    ]);
+  it('단일 공유면 그 항목', () => {
+    expect(pickFocusedScreenShare(['only'], null)).toBe('only');
   });
 });
 
@@ -181,5 +147,40 @@ describe('filterEnumeratedDevices', () => {
 
   it('kind 일치 항목 0개 → 빈 배열', () => {
     expect(filterEnumeratedDevices([cam, speaker], 'audioinput')).toEqual([]);
+  });
+});
+
+describe('clampVolume', () => {
+  it('0~1 범위로 클램프', () => {
+    expect(clampVolume(-0.5)).toBe(0);
+    expect(clampVolume(1.5)).toBe(1);
+    expect(clampVolume(0.3)).toBe(0.3);
+  });
+  it('NaN/undefined는 1(기본)로', () => {
+    expect(clampVolume(Number.NaN)).toBe(1);
+    expect(clampVolume(undefined as unknown as number)).toBe(1);
+  });
+});
+
+describe('connectionStateLabel', () => {
+  it('상태 → 라벨/톤 매핑', () => {
+    expect(connectionStateLabel('connecting')).toEqual({ text: '연결 중…', tone: 'pending' });
+    expect(connectionStateLabel('connected')).toEqual({ text: '연결됨', tone: 'ok' });
+    expect(connectionStateLabel('reconnecting')).toEqual({ text: '재연결 중…', tone: 'warn' });
+    expect(connectionStateLabel('disconnected')).toEqual({ text: '연결 끊김', tone: 'bad' });
+  });
+  it('signalReconnecting → 재연결, 알 수 없는 상태 → 빈 라벨', () => {
+    expect(connectionStateLabel('signalReconnecting')).toEqual({ text: '재연결 중…', tone: 'warn' });
+    expect(connectionStateLabel('unknown-x')).toEqual({ text: '', tone: 'idle' });
+  });
+});
+
+describe('connectionQualityTone', () => {
+  it('품질 → 톤', () => {
+    expect(connectionQualityTone('excellent')).toBe('ok');
+    expect(connectionQualityTone('good')).toBe('ok');
+    expect(connectionQualityTone('poor')).toBe('warn');
+    expect(connectionQualityTone('lost')).toBe('bad');
+    expect(connectionQualityTone('unknown')).toBe('idle');
   });
 });

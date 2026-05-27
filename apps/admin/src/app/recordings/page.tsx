@@ -45,6 +45,7 @@ export default function RecordingsPage() {
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState<Recording | null>(null);
   const [abortTarget, setAbortTarget] = useState<Recording | null>(null);
@@ -55,18 +56,25 @@ export default function RecordingsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+  const [abortingId, setAbortingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const masterCheckboxRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const loadRecordings = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch(buildRecordingsListUrl(classFilter));
       if (res.ok) {
         const json = await res.json();
         setRecordings(json.data?.recordings ?? []);
+      } else {
+        setLoadError(`녹화 목록을 불러오지 못했습니다 (HTTP ${res.status})`);
       }
-    } catch { /* ignore */ }
+    } catch {
+      setLoadError('네트워크 오류로 녹화 목록을 불러오지 못했습니다');
+    }
     setIsLoading(false);
   }, [classFilter]);
 
@@ -76,8 +84,12 @@ export default function RecordingsPage() {
       if (res.ok) {
         const json = await res.json();
         setClasses((json.data ?? []).map((c: ClassOption) => ({ id: c.id, name: c.name })));
+      } else {
+        setLoadError(`클래스 목록을 불러오지 못했습니다 (HTTP ${res.status})`);
       }
-    } catch { /* ignore */ }
+    } catch {
+      setLoadError('네트워크 오류로 클래스 목록을 불러오지 못했습니다');
+    }
   }, []);
 
   useEffect(() => { loadClasses(); }, [loadClasses]);
@@ -85,6 +97,7 @@ export default function RecordingsPage() {
 
   const handleAbort = async () => {
     if (!abortTarget) return;
+    setAbortingId(abortTarget.id);
     try {
       const res = await fetch(`/admin/api/v1/admin/recordings/${encodeURIComponent(abortTarget.id)}/abort`, {
         method: 'POST',
@@ -96,11 +109,13 @@ export default function RecordingsPage() {
       }
     } catch { toast('정지 실패', 'error'); }
     setAbortTarget(null);
+    setAbortingId(null);
     await loadRecordings();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
     try {
       const res = await fetch('/admin/api/v1/admin/recordings', {
         method: 'DELETE',
@@ -111,6 +126,7 @@ export default function RecordingsPage() {
       else toast('삭제 실패', 'error');
     } catch { toast('삭제 실패', 'error'); }
     setDeleteTarget(null);
+    setDeletingId(null);
     await loadRecordings();
   };
 
@@ -135,8 +151,12 @@ export default function RecordingsPage() {
     setPreviewLoading(true);
     setPreviewName(`${r.className} · ${formatStartedAt(r.startedAt)}`);
     const url = await getDownloadUrl(r.id);
-    setPreviewUrl(url);
     setPreviewLoading(false);
+    if (!url) {
+      toast('영상 URL을 가져올 수 없습니다', 'error');
+      return;
+    }
+    setPreviewUrl(url);
   };
 
   const filteredRecordings = recordings; // currently all recordings (filter is server-side via classId param)
@@ -266,7 +286,8 @@ export default function RecordingsPage() {
             {inFlight && (
               <button
                 onClick={() => setAbortTarget(r)}
-                className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400"
+                disabled={abortingId === r.id}
+                className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
                 title="응급 정지 (강의 중인 자동 녹화 강제 종료)"
               >
                 <OctagonAlert size={14} />
@@ -283,7 +304,12 @@ export default function RecordingsPage() {
               </button>
             )}
             {!inFlight && (
-              <button onClick={() => setDeleteTarget(r)} className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400" title="삭제">
+              <button
+                onClick={() => setDeleteTarget(r)}
+                disabled={deletingId === r.id}
+                className="rounded p-1.5 text-zinc-500 hover:bg-zinc-700 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-40"
+                title="삭제"
+              >
                 <Trash2 size={14} />
               </button>
             )}
@@ -302,6 +328,13 @@ export default function RecordingsPage() {
           <h1 className="text-2xl font-bold text-white">녹화 관리</h1>
           <p className="mt-1 text-sm text-zinc-500">화상 강의 자동 녹화 — 진행 중 녹화는 응급 정지 가능</p>
         </div>
+
+        {loadError && (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-700/50 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+            <Video size={14} className="shrink-0 text-red-400" />
+            {loadError}
+          </div>
+        )}
 
         <div className="mb-4 flex items-center gap-3">
           <select

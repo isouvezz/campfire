@@ -119,6 +119,92 @@ Jigasi → Campfire(LiveKit) 이관 과정에서 STT가 회귀로 사라진 상�
 
 ---
 
+## 2026-05-27 (운영 DB 분리 + 앱 티어 스케일업 — 1000 동접 대비)
+
+### Completed — 앱 티어 스케일업 (8 OCPU + web 복제)
+- DB 분리 후 **부하 테스트(k6 1000 동접 socket.io)**: 2 OCPU 호스트 load 2.48 포화·connect 10% 실패 → "2코어 경합" 실측 확인(`docs/loadtest-results-2026-05-27.md`).
+- spec/plan(`2026-05-27-app-tier-scaleup*`)→ **메인 호스트 2→8 OCPU/12→48GB in-place resize**(reboot) + **web×2 레플리카**(nginx 도커 DNS resolver LB) + 호스트포트 제거(webhook은 이미 nginx 경유).
+- **api는 ×1 유지** — in-memory 스케줄러 7종 싱글톤 제약(×2면 중복 발사). 구현 중 정정.
+- health-check 레플리카 오판 버그 수정(다중 행 → 전 인스턴스 running 검사) + critical postgres→pgbouncer.
+- **재측정 결과**: connect 실패 10%→**0%**, p95 314→77ms, load 2.48/2코어→**1.49/8코어(~19%)**. ADR-009.
+
+### 미배포/잔여 (스케일업)
+- terraform state-drift(`uploads_lifecycle`·`boot_volume`) import, api 스케줄러 싱글톤화(api 수평확장 시), loadtest VM 분산 정밀 측정, 멀티호스트 HA·redis HA·모니터링 off-host(별도).
+
+---
+
+### 컨텍스트 (DB 분리)
+"DB가 웹서버와 동거 중인데 보안/안정성 괜찮나?" 질문 → 1000 동접 가정 분리 brainstorm→spec→plan→실행. 동거 DB(2vCPU 공유·SPOF·블래스트반경)를 OCI managed PostgreSQL(HA)로 분리.
+
+### Completed
+- **spec/plan**: `docs/superpowers/specs|plans/2026-05-26-db-separation*`. OCI 사전검증(HA 99.99%/RTO<2분/RPO0, PG16, 내장풀러 없음→PgBouncer, private+TLS verify-full, oci_psql_db_system).
+- **terraform**: `db.tf`(private subnet+NSG+managed PG HA) + Prisma `directUrl`(런타임 풀러/마이그레이션 직결 분리). plan 검증 add-only.
+- **apply**: 외부 차단 4개 돌파 — `dbsystem-count` quota(오너 증설)·`E4 미활성`(→E5.Flex)·`isRegionallyDurable` 단일AD(→false+AD)·shape 접두사. `campfire-db` HA 2노드(E5.Flex.4.32GB) 생성.
+- **cutover(점검 윈도우)**: campfire role+DB 생성 → 앱 중단 → pg_dump→managed PG restore(행수 213/9447 일치) → `.env`(PG_HOST/DIRECT_URL) → PgBouncer 도입 compose+deploy.sh를 main에 cherry-pick → 배포. health 전부 통과(drift 없음·적용=41).
+- **검증**: pgbouncer 경유 데이터 일치, 브라우저 로그인·채널·메시지 정상, 콘솔 에러 무해한 404 1건뿐.
+
+### 미배포/잔여 (Phase 5, 안정 확인 후)
+- 구 `campfire-postgres` 컨테이너는 running orphan(롤백 윈도우용) — 안정 후 stop+볼륨 정리.
+- ADR-008(DB 분리) 작성. loadtest 1000·페일오버 드릴 미실시.
+- `feat/db-cutover-prep` 브랜치는 cherry-pick으로 main 반영됨(삭제 가능).
+
+### Notes
+- managed PG: ap-seoul-1, E4 shape 테넌시 미활성(E5만), 단일 AD라 regional durability 불가. terraform state(로컬·gitignored) 유실 주의. [[project_db_separation_cutover_pending]]
+- commitlint이 "DB"/"ESCALATION" 대문자 시작 subject를 다회 거부 → 한글 시작 우회([[feedback_commitlint_git_reset]]).
+
+---
+
+## 2026-05-26 (카메라 캡쳐 모니터링 기능 + 카메라/영상 버그 다수 + UI 폴리시 + 도메인 URL + 배포 속도 최적화)
+
+### 컨텍스트
+야간 코드리뷰 잔여 검토로 시작 → 라운지 비활성화/UX 수정 → 신규 기능(카메라 캡쳐 모니터링) 브레인스토밍·구현·배포 → 실사용 피드백 기반 카메라/영상 버그 연쇄 수정·운영 검증. 하루 종일 commit 단위로 진행, 12회 배포(전부 health 통과).
+
+### Completed — 신규 기능: 카메라 캡쳐 모니터링
+- **spec→plan→subagent-driven 구현** (`docs/superpowers/specs|plans/2026-05-26-camera-capture-monitoring*`). 10분 자동캡쳐에 **스킵 로깅 + 매니저 조회 페이지 + 카메라 켜기 유도 모달** 추가.
+- 백엔드: `CaptureSkip` 모델(+enum, `Capture` 얼굴인식 nullable 예약) / 게이트헬퍼 `canViewCaptures` / 스킵·status·조회·이미지프록시·zip다운로드 API. TDD, 신규 테스트 39개.
+- 클라이언트: `useCameraCapture` 스킵 자가보고+유예·status·모달, `CameraPromptModal`(전체화면 강제), `camera-enable-request` 핸들러.
+- UI: `/c/[classId]/captures` — **AppShell pathname 패널로 렌더**(`(app)` 레이아웃이 children을 hidden 처리하므로). 시간대/학생 탭, 썸네일 오버레이, 라이트박스, **시간대 다중선택 드롭다운**, **이미지 크기(작게/보통/크게)**, 제외필터, 일괄다운로드. 진입은 **프로필 푸터 설정 옆 🖥️ 버튼(새 탭)**.
+- ⚠️ Prisma 마이그레이션(`20260526000000_add_capture_skips`) — **ESCALATION #5 승인 후 운영 적용**(drift 없음). 어드민 횡단 뷰는 별도 앱 아키텍처라 **후속 분리**([[project_camera_capture_monitoring_wip]]).
+
+### Completed — 카메라/영상 버그 (실사용 검증)
+- **치명: 강의 카메라 켜도 캡쳐 모달 반복** — `RoomCameraSync`가 원격 `trackPublished`만 구독, 본인 `localTrackPublished` 누락 → `captureStream` null 고정. local* 구독 추가. **운영 검증**(카메라 ON 트리거 시 캡쳐 201 업로드+모달 미표시).
+- **강의 우측 영상 타일 카메라 토글 미반영(W1-R10)** — `FocusedAside` Tile이 memo인데 LiveKit이 participant in-place 변경 → 트랙 이벤트 직접 구독으로 강제 재렌더. 운영 토글 검증.
+- `useParticipantEvents`에 Local* 이벤트 추가(ParticipantsPanel). 매니저 이상 카메라 OFF 모달 억제. 모달 트리거의 `userEnabled` 오판 제거(captureStream 단일 기준).
+- → 동일 버그 클래스(LiveKit 로컬 트랙 이벤트 누락) 전수 점검, [[reference_livekit_local_track_events]] 기록.
+
+### Completed — UI/UX 폴리시
+- 라운지 **진입점 비활성화**(설정탭·어드민 nav, `docs/lounge-disabled.md`) — 컴포넌트·백엔드는 보존.
+- 클래스 진입 redirect를 음성→**텍스트 채널 착지**로 수정(`chat/page.tsx`·`page.tsx`, type in [TEXT,ANNOUNCEMENT]).
+- 스레드 헤더·입력창 높이를 채팅과 통일, 아바타 빈공간 제거. 음성 패널 헤더 정렬. 공유화면 "님의 화면" 라벨 좌측하단. 강의 PiP 기본 테두리 orange-500/40.
+- 캡쳐 W1-R1(replyCount 이중증가) **재확인 기각**(오독), 코드리뷰 백로그·메모리 갱신.
+
+### Completed — 도메인 URL (ESCALATION #6, 승인 후)
+- 도메인 접속이 IP(152.70.246.166)로 튕기던 원인 = `deploy.sh` APP_URL=SERVER_IP → docker-compose가 NEXTAUTH_URL 등에 주입. **앱 코드는 현재 URL 기반으로 정상**이었음.
+- `auth.ts` **`trustHost:true`** + `deploy.sh` 템플릿 APP_URL을 `PUBLIC_APP_URL`(기본 도메인) env화 + 운영 .env APP_URL→도메인. **운영 검증**(로그인 리다이렉트 도메인 유지).
+
+### Completed — 배포 속도 최적화 (rsync 델타, 이번 세션 핵심)
+- 배포 전송 병목(코드 한 줄 바꿔도 full image ~291MB scp) 개선. GHCR 검토했으나 인증 lifecycle 부담으로 보류 → 차선책 **rsync 델타**로 brainstorm→spec→plan→구현.
+- **단일 tar rsync는 무효**(docker save tar 비결정성, `Matched 0`) → **OCI 레이아웃 dir + `rsync --checksum`**로 선회(content-addressed blob 단위, `--size-only`는 manifest stale 위험으로 기각).
+- **진짜 원인 추적(5회 전부 재전송 → 계측)**: `[2/9]` 소스 rsync `--delete`가 영속 캐시 `/opt/campfire/.deploy/images`를 매 배포 삭제 + 변수명 충돌. → `--exclude='.deploy/'` + `REMOTE_IMG_DIR` 분리.
+- **실측**: 무변경 배포 291MB→**6.4KB**(speedup 14만), web 코드 변경 →**89.8MB**(web layer만, api/admin skip). 운영 다회 배포 health 통과.
+- 산출: `infra/deploy.sh`, spec/plan(`2026-05-26-deploy-rsync-delta-transfer-*`), **런북 `infra/DEPLOY.md`**(세션마다 헤매던 절차 정식화), 메모리 3건([[reference_deploy_image_transfer]]·[[project_deploy_dockerfile_layer_split]]·deploy-execution 런북 포인터).
+
+### Completed — UI 추가 폴리시 (사이드바·음성·녹화)
+- **음성 컨트롤바 사라짐**(음성↔강의 탭 왕복 후) — `VoiceControlBar`가 `vc-controls-slot`을 마운트 1회만 잡아 ChatPanel remount 시 떼어진 노드에 portal. `usePathname` 의존으로 경로 변경마다 슬롯 재취득.
+- **녹화 레이아웃 grid→speaker**(발화자 강조, `recording-egress.ts`).
+- 사이드바 카테고리 화살표 **이름 바로 우측으로**(처음 끝으로 보냈다가 정정, 접힘 badge는 ml-auto 우측), 카테고리 간격 8→16px, 카테고리·음성채널·DM 헤더 폰트 12px 통일, DM 접기 화살표 텍스트 우측 이동.
+
+### Notes / 재발방지
+- commitlint: subject 대문자 라틴 시작 거부 → 한글 시작(세션 중 수차 재발, [[feedback_commitlint_git_reset]]).
+- deploy.sh **로컬 빌드**라 배포 진행 중 워킹트리 편집 금지(빌드 컨텍스트 오염). 변경은 커밋 후 배포.
+- 땜질 지양: 카메라 모달 버그를 이벤트별로 3번 패치 후에야 근본(RoomCameraSync local 이벤트) 도달 — [[feedback_root_cause_over_patches]]. 배포 델타도 추측(빌드 비결정성) 대신 `rsync -i` 계측으로 근본(step2 --delete) 확정.
+- 배포 절차는 이제 **`infra/DEPLOY.md`** 런북 한 장으로(명령·health 판정·함정).
+
+### 미배포/잔여
+- 없음(전부 배포·검증 완료, main=origin 동기). 후속: 어드민 횡단 캡쳐 뷰 spec, Dockerfile layer 분리(배포 web 변경분 90MB→수MB, [[project_deploy_dockerfile_layer_split]]).
+
+---
+
 ## 2026-05-22 (활동 데이터 신뢰도 — 감사 + P0·P1·P2 + 운영 배포)
 
 ### 컨텍스트

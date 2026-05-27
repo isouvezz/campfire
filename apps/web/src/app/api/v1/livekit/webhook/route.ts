@@ -89,8 +89,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // 부정확 회귀 회피 (같은 user의 viewer 입퇴는 별도 카운트 필요).
     const rawIdentity = event.participant?.identity;
     const isViewerMode = rawIdentity ? isViewerIdentity(rawIdentity) : false;
+    // 비-유저 참가자(녹화 egress 레코더 등)는 audit user FK 위반 → 실제 user일 때만 userId 설정
+    // (원본 identity는 아래 details.participantIdentity에 보존).
+    const parsedUserId = rawIdentity ? parseUserId(rawIdentity) : undefined;
+    const auditUserId = parsedUserId
+      ? (await prisma.user.findUnique({ where: { id: parsedUserId }, select: { id: true } }))?.id
+      : undefined;
     await logAudit({
-      userId: rawIdentity ? parseUserId(rawIdentity) : undefined,
+      userId: auditUserId,
       action,
       target: event.room?.name ?? event.egressInfo?.roomName,
       details: {
@@ -322,6 +328,11 @@ async function syncParticipantDwell(event: WebhookEvent): Promise<void> {
   // viewer 모드는 강의(VIDEO_LECTURE)에서만 의미. raw identity → userId 추출(FK 보존).
   // 같은 user가 publisher+viewer 동시 입장 시 row 2개 — metaJson.identity로 식별.
   const userId = parseUserId(identity);
+
+  // 비-유저 참가자(녹화 egress 레코더 등)는 dwell 추적 대상 아님 → skip (user FK 위반 방지)
+  const userExists = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+  if (!userExists) return;
+
   const mode: 'publisher' | 'viewer' = type === DwellType.VIDEO_LECTURE && isViewerIdentity(identity) ? 'viewer' : 'publisher';
 
   const identityFilter = type === DwellType.VIDEO_LECTURE

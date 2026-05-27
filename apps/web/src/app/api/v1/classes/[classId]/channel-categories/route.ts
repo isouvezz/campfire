@@ -70,16 +70,17 @@ export async function POST(
   const name = body.name.trim();
   if (name.length === 0) return err('BAD_REQUEST', 'name 공백 불가', 400);
 
-  const max = await prisma.channelCategory.aggregate({
-    where: { classId },
-    _max: { position: true },
-  });
-  const nextPosition = (max._max.position ?? -1) + 1;
-
   try {
-    const category = await prisma.channelCategory.create({
-      data: { classId, name, position: nextPosition },
-    });
+    const category = await prisma.$transaction(async (tx) => {
+      const max = await tx.channelCategory.aggregate({
+        where: { classId },
+        _max: { position: true },
+      });
+      const nextPosition = (max._max.position ?? -1) + 1;
+      return tx.channelCategory.create({
+        data: { classId, name, position: nextPosition },
+      });
+    }, { isolationLevel: 'Serializable' });
     return NextResponse.json({ category });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {

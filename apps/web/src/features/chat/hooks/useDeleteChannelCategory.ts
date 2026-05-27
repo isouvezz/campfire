@@ -11,16 +11,12 @@ async function del(id: string): Promise<{ ok: true }> {
 }
 
 export function useDeleteChannelCategory(_classId: string) {
-  const mutate = (id: string) => {
-    del(id)
-      .then(() => {
-        // Channels' categoryId was reset to null server-side; refetch both lists.
-        window.dispatchEvent(new CustomEvent(CHANNEL_CATEGORIES_REFETCH_EVENT));
-        window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
-      })
-      .catch(() => {
-        // caller can re-attempt; no automatic refetch on failure
-      });
+  const mutate = (id: string): Promise<void> => {
+    return del(id).then(() => {
+      // Channels' categoryId was reset to null server-side; refetch both lists.
+      window.dispatchEvent(new CustomEvent(CHANNEL_CATEGORIES_REFETCH_EVENT));
+      window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
+    });
   };
 
   return { mutate };

@@ -17,15 +17,15 @@ export function usePresence(socket: Socket | null, currentUserId?: string) {
   useEffect(() => {
     if (!socket) return;
 
-    // 초기 연결 시 현재 온라인 사용자 목록 수신
+    // 초기 연결 및 재연결 시 현재 온라인 사용자 목록 수신.
+    // Map을 교체(replace)하여 소켓 끊김 사이에 쌓인 stale 항목을 제거.
+    // 서버(presence-handler.ts)는 매 소켓 연결마다 presence:initial 전체 스냅샷을 push하므로 안전.
     function handlePresenceInitial(users: { userId: string; status: string; statusMessage: string | null; statusEmoji: string | null }[]) {
-      setPresenceMap((prev) => {
-        const next = new Map(prev);
-        for (const u of users) {
-          next.set(u.userId, { status: u.status, statusMessage: u.statusMessage, statusEmoji: u.statusEmoji });
-        }
-        return next;
-      });
+      const next = new Map<string, UserPresenceInfo>();
+      for (const u of users) {
+        next.set(u.userId, { status: u.status, statusMessage: u.statusMessage, statusEmoji: u.statusEmoji });
+      }
+      setPresenceMap(next);
     }
 
     function handlePresenceUpdate(payload: { userId: string; status: string; statusMessage?: string | null; statusEmoji?: string | null }) {

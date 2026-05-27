@@ -61,6 +61,121 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #8 [2026-05-27] OCI object lifecycle 정책 적용 — object storage 서비스 권한(IAM) 필요
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (인프라 부채정리 — terraform drift)
+**Related**: `infra/terraform/main.tf` `oci_objectstorage_object_lifecycle_policy.uploads_lifecycle`
+
+### Context
+DB 일일 백업(`campfire/db/` 30일 자동삭제) lifecycle 정책이 config엔 있으나 **한 번도 apply 안 됨**(import 시 OCI에 객체 없음 확인). → OCI의 일일 DB 백업이 **30일 자동삭제 없이 누적 중**일 수 있음. terraform apply로 생성 시도했으나 차단:
+`400-InsufficientServicePermissions: Permissions granted to the object storage service principal "objectstorage-ap-seoul-1" to this bucket are insufficient.`
+
+### The Question
+OCI object lifecycle 정책은 **object storage 서비스 프린시펄에 버킷 관리 권한(IAM)** 이 있어야 동작. 콘솔에서 IAM 정책 추가 필요(owner).
+
+### 조치 (owner, 콘솔)
+IAM → Policies에 추가(예):
+`Allow service objectstorage-ap-seoul-1 to manage object-family in compartment <campfire compartment>`
+추가 후 알려주시면 `terraform apply -target=oci_objectstorage_object_lifecycle_policy.uploads_lifecycle`로 적용해 30일 정리 활성화. (그 전까지 백업은 누적 — 디스크/비용 영향 미미하나 방치 X.)
+**참고**: 부트볼륨 백업정책 할당은 같은 정리에서 적용 완료. 이거 하나만 IAM 대기.
+
+## #7 [2026-05-26] 운영 DB 분리 — OCI managed PostgreSQL(HA) 비용·진행 승인 요청
+**Status**: 🟢 Resolved
+**Response**: 2026-05-27 오너 승인 → 한도 증설 → apply(E5.Flex/단일AD 보정) → cutover 완료. 앱이 managed PG(HA)+PgBouncer 사용 중. health 전부 통과, pgbouncer 경유 데이터(213/9447) 일치, 브라우저 로그인·채널·메시지 정상 검증. 잔여: 구 postgres orphan 정리·ADR-008(Phase 5, 안정 확인 후). [[project_db_separation_cutover_pending]]
+**Tags**: [REVIEW-GATE] [ADR-NEEDED]
+**Raised by**: AI (DB 분리 brainstorm→spec→plan 세션)
+**Related**: spec `docs/superpowers/specs/2026-05-26-db-separation-design.md`, plan `docs/superpowers/plans/2026-05-26-db-separation.md`, ADR-008(예정)
+
+### Context
+DB가 웹서버와 동거 중(2 vCPU/11GB 단일 호스트). 1000 동접 실운영 목표에서 ①2 vCPU 경합 ②단일 장애점 ③web 침해 시 DB 블래스트 반경 ④리소스 격리 부재가 리스크. **OCI managed PostgreSQL(HA)로 분리** 설계·plan 완료. Phase 0(OCI 사실 검증) 끝냄 — HA(99.99% SLA, RTO<2분, RPO0), PG16 지원, 내장풀러 없음→PgBouncer, private+TLS verify-full, terraform `oci_psql_db_system` 확인.
+
+### The Question
+**terraform `apply`(실 리소스 생성)·운영 cutover 진행 전 비용/사이징 승인.** OCPU·스토리지 정확 단가는 Oracle 가격 페이지 봇 차단으로 미확보 → **오너가 OCI Cost Estimator/콘솔로 월비용 확정** 필요.
+
+### Options
+- **Option A (권장)**: 초기 사이징 **4 OCPU / 32GB / storage 256GB / instance_count=2(HA)**, shape `PostgreSQL.VM.Standard.E4.Flex`. loadtest로 조정. HA는 단일 대비 약 2배 비용.
+- **Option B**: 단일 노드 + PITR로 시작(비용 절반), 트래픽 증가 시 HA 승급. (브레인스토밍에선 HA 선택했으나 비용 보고 재고 가능)
+- **Option C**: 분리 보류, 동거 유지하되 즉시 완화책(off-host 백업 검증 + web/api `mem_limit`)만 적용.
+
+### 승인 시 다음 단계
+plan Phase 1(terraform apply)→Phase 3(점검윈도우 cutover). 둘 다 사람 게이트로 별도 일정 합의.
+
+### 진행 경과 (2026-05-26)
+- 오너 승인 → `terraform apply -target` 시도(`-target`으로 DB 리소스 4개만, drift 회피).
+- **네트워킹 3개 생성 완료**: `oci_core_route_table.db_private`·`oci_core_security_list.db`·`oci_core_subnet.db_private`(무료, 과금 0, state 반영됨).
+- **❌ DB system은 OCI 서비스 한도로 차단**: `400-LimitExceeded: dbsystem-count`. 테넌시의 PostgreSQL DB System 한도가 0(미사용 서비스 기본).
+- **🔴 필요 조치(오너)**: OCI 콘솔 → Limits, Quotas and Usage → **"PostgreSQL DB System(dbsystem-count)" 한도 증설 요청**(ap-seoul-1). 승인까지 시간 소요 가능.
+- 한도 승인 후 재실행: `cd infra/terraform && terraform apply -target=oci_psql_db_system.campfire`(네트워킹은 이미 있어 DB만 생성). 비번은 tfvars에 기록됨.
+
+### ✅ apply 성공 (2026-05-26, 한도 증설 후)
+한도 증설 후 재apply에서 추가 차단 2개를 더 넘겨 **HA PostgreSQL 생성 완료**:
+- `E4 feature 미활성` → shape를 `PostgreSQL.VM.Standard.E5.Flex`로(테넌시 가용·활성).
+- `isRegionallyDurable` 단일 AD(ap-seoul-1) 미지원 → `false` + storage `availability_domain` 지정.
+- 결과: `campfire-db`, **instance_count=2(HA)**, `E5.Flex.4.32GB`(4 OCPU/32GB), private IP `10.0.2.224`(db subnet 10.0.2.0/24). **⚠️ 시간당 과금 시작됨.**
+
+### 남은 단계(cutover, 점검 윈도우)
+1. OCI 콘솔에서 CA 인증서 `dbsystem.pub` 다운로드 → `infra/docker/pgbouncer/`(서버).
+2. 서버 `.env`: `PG_HOST`(엔드포인트), `DIRECT_URL`(managed PG 직결+sslrootcert) 설정.
+3. 점검 윈도우: `pg_dump`(현 컨테이너)→managed PG restore.
+4. `feat/db-cutover-prep` → main 머지 후 배포.
+5. 검증: loadtest 1000·페일오버·복원(plan Phase 4).
+- **Status 갱신**: 비용/한도 게이트 해소, cutover 일정만 남음.
+
+## #6 [2026-05-26] 도메인 대신 IP로 리다이렉트 — APP_URL/NEXTAUTH_URL이 IP로 고정
+**Status**: 🟢 Resolved
+**Response**: 2026-05-26 오너 승인 → ① auth.ts `trustHost:true` ② deploy.sh 템플릿 APP_URL을 `PUBLIC_APP_URL`(기본 도메인) ③ 운영 .env APP_URL→`https://campfire.likelion.net`. 배포 후 운영 검증: `campfire.likelion.net/login`→도메인 유지(IP 안 튕김) 확인.
+**Tags**: [REVIEW-GATE] [URGENT]
+**Raised by**: AI (URL 검수 요청)
+**Related**: `infra/deploy.sh:91`, `infra/docker/docker-compose.prod.yml`(92/82/93/133/159), `apps/web/src/lib/auth.ts`, 운영 `.env`(APP_URL)
+
+### Context
+도메인(`https://campfire.likelion.net`) 접속 시 일부 흐름(로그인 후/세션 리다이렉트)이 **IP(`https://152.70.246.166`)로 튕김**. 코드 검수 결과:
+- **앱 코드는 정상** — IP 하드코딩 없음. 네비게이션은 `window.location.origin`·`router.push('/...')`·`new URL('/', nextUrl)`로 현재 URL/요청 기반.
+- **원인은 인프라 환경설정**: `deploy.sh:91`이 `APP_URL=https://$SERVER_IP`(배포 인자=IP)로 APP_URL을 IP로 고정 → docker-compose가 이를 `NEXTAUTH_URL`(:92), `NEXT_PUBLIC_API_URL`(:82/93), `CORS_ORIGIN`(:133), 어드민 `NEXTAUTH_URL`(:159, `${APP_URL}/admin`)에 주입 → **NextAuth의 canonical URL이 IP**라 도메인 접속이어도 IP로 리다이렉트. nginx는 도메인 Host를 전달하지만 NEXTAUTH_URL=IP가 우선.
+
+### The Question
+다음 수정을 승인해 주세요(전부 금지영역이라 미수정 상태):
+1. **`deploy.sh`**: `APP_URL=https://$SERVER_IP` → 도메인 환경변수화. 예: `APP_URL="${PUBLIC_APP_URL:-https://campfire.likelion.net}"` (개발/운영 서버별 `PUBLIC_APP_URL` 주입, 추후 분리 대비).
+2. **`apps/web/src/lib/auth.ts`**: `trustHost: true` 추가 → NextAuth가 고정 NEXTAUTH_URL 대신 요청 Host(현재 URL)를 신뢰 → 도메인/개발 환경 자동 추종(robust).
+3. 운영 `.env`의 `APP_URL`을 도메인으로 갱신(CORS·LiveKit webhook 등 고정분도 도메인).
+
+### Options
+- **A**: ①+②+③ 모두 (정석, dev/prod 분리까지 대비). 작업량 중간, 금지영역 3곳.
+- **B**: ②(trustHost)만 — 코드 1줄, 가장 안전. NextAuth가 요청 Host 추종해 즉시 도메인 리다이렉트. APP_URL 자체는 IP로 남아 CORS/webhook엔 영향(점검 필요).
+- **C**: ①+③(APP_URL 도메인화)만 — env 정합. trustHost 없이도 NEXTAUTH_URL=도메인이라 해결. 단 dev/prod 서버 분리 시 매번 APP_URL 주입 필요.
+
+### Recommendation
+**A** 권장. ②(trustHost)로 "현재 URL 기반" 리다이렉트를 보장하고, ①③으로 CORS·webhook 등 고정 URL을 도메인 env로 정리하면 개발/운영 분리에도 견고. LiveKit webhook URL이 APP_URL 기반인지(내부 IP 사용 중일 수 있음) 적용 시 함께 확인.
+
+### Impact if Delayed
+로그인/세션 리다이렉트가 IP 노출 + self-signed cert 경고 재현 가능성, 도메인 일관성 저하. 기능 자체는 동작하나 UX·신뢰도 영향.
+
+### Workaround
+없음(인프라 설정). 코드 측은 이미 현재 URL 기반이라 추가 작업 불필요.
+
+---
+
+## #5 [2026-05-26] 카메라 캡쳐 모니터링 — Prisma 마이그레이션 승인 요청
+**Status**: 🟢 Resolved
+**Response**: 2026-05-26 오너 승인 → feat/camera-capture-monitoring main 머지 + deploy.sh로 마이그레이션 적용. 추가 컬럼·테이블 모두 nullable/신규(데이터 손실 없음).
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (camera-capture-monitoring 구현, Task 1)
+**Related**: `docs/superpowers/plans/2026-05-26-camera-capture-monitoring.md` Task 1, `prisma/migrations/20260526000000_add_capture_skips/migration.sql`, 브랜치 `feat/camera-capture-monitoring`
+
+### Context
+캡쳐 스킵 로깅 & 매니저 모니터링 기능 구현 중. Review Gate 영역(Prisma migration)에 해당하는 스키마 변경을 생성했습니다(**DB 미적용 상태**):
+- 신규 `capture_skips` 테이블 + `CaptureSkipReason` enum
+- `captures` 테이블에 nullable `face_confidence`(DOUBLE PRECISION)·`face_box`(JSONB) 컬럼 추가(미래 얼굴인식 placeholder, 현재 write 없음)
+
+### The Question
+이 마이그레이션을 운영에 적용해도 될지 승인 요청. (코드 구현은 마이그레이션 적용 없이 진행 가능 — 적용은 배포 시점에 owner 승인 후.)
+
+### Impact if Delayed
+구현 코드는 계속 빌드 가능하나, 기능 동작/배포는 마이그레이션 적용 전까지 불가.
+
+---
+
 ## #4 [2026-05-07] deploy.sh 부분 실패 시 prisma migrate 침묵 누락
 **Status**: 🟢 Resolved
 **Tags**: [URGENT]

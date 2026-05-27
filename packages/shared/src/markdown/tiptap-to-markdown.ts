@@ -37,6 +37,10 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
         if (mark.type === 'italic') text = `*${text}*`;
         if (mark.type === 'code') text = `\`${text}\``;
         if (mark.type === 'strike') text = `~~${text}~~`;
+        if (mark.type === 'link') {
+          const href = mark.attrs?.['href'] as string | undefined;
+          if (href) text = `[${text}](${href})`;
+        }
       }
       return text;
     }
@@ -50,8 +54,11 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       const label = (node.attrs?.['label'] as string | undefined) ?? '';
       return `@@${label}`;
     }
-    case 'codeBlock':
-      return '```\n' + children.map(jsonToMarkdown).join('') + '\n```';
+    case 'codeBlock': {
+      const lang = (node.attrs?.['language'] as string | undefined) ?? '';
+      const fenceLang = lang && lang !== 'plaintext' ? lang : '';
+      return '```' + fenceLang + '\n' + children.map(jsonToMarkdown).join('') + '\n```';
+    }
     case 'bulletList':
       return children.map((item) => `- ${jsonToMarkdown(item)}`).join('\n');
     case 'orderedList':

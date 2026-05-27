@@ -18,7 +18,7 @@ import {
   User,
   Bug,
   Lock,
-  MessageSquare,
+  // [LOUNGE-DISABLED 2026-05-26] 라운지 채팅 nav 전용 import — MessageSquare,
   Clock,
   FlaskConical,
 } from 'lucide-react';
@@ -36,7 +36,8 @@ const NAV_ITEMS = [
   { id: 'client-log', label: '클라이언트 로그', href: '/client-log', icon: Bug, badge: 0 },
   { id: 'broadcast', label: '일괄 공지', href: '/broadcast', icon: Megaphone, badge: 0 },
   { id: 'private-channels', label: '비밀 채널 audit', href: '/private-channels', icon: Lock, badge: 0 },
-  { id: 'lounge-chat', label: '라운지 채팅', href: '/lounge-chat', icon: MessageSquare, badge: 0 },
+  // [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — 어드민 nav 비활성화. 재활성화: 아래 줄 복원 + MessageSquare import 복원.
+  // { id: 'lounge-chat', label: '라운지 채팅', href: '/lounge-chat', icon: MessageSquare, badge: 0 },
   { id: 'settings', label: '시스템 설정', href: '/settings', icon: Settings, badge: 0 },
 ] as const;
 

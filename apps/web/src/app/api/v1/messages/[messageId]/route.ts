@@ -18,9 +18,19 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid input' } }, { status: 400 });
   }
 
-  const message = await prisma.message.findUnique({ where: { id: messageId, deletedAt: null } });
+  const message = await prisma.message.findUnique({
+    where: { id: messageId, deletedAt: null },
+    include: { channel: { select: { classId: true } } },
+  });
   if (!message) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: message.channel.classId } },
+  });
+  if (!enrollment && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
   if (message.userId !== session.user.id) {
@@ -54,7 +64,10 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
 
   const { messageId } = await params;
 
-  const message = await prisma.message.findUnique({ where: { id: messageId, deletedAt: null } });
+  const message = await prisma.message.findUnique({
+    where: { id: messageId, deletedAt: null },
+    include: { channel: { select: { classId: true } } },
+  });
   if (!message) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
   }
@@ -63,14 +76,14 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
   let isPrivileged = session.user.role === 'ADMIN';
 
   // 관리 역할(강사·보조강사·매니저)도 소속 클래스 채널의 메시지 삭제 가능 (소켓 핸들러와 동일)
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId: message.channel.classId } },
+  });
+  if (!enrollment && !isPrivileged) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
   if (!isOwner && !isPrivileged) {
-    const channel = await prisma.channel.findUnique({ where: { id: message.channelId }, select: { classId: true } });
-    if (channel?.classId) {
-      const enrollment = await prisma.enrollment.findUnique({
-        where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
-      });
-      if (isManagementRole(enrollment?.role)) isPrivileged = true;
-    }
+    if (isManagementRole(enrollment?.role)) isPrivileged = true;
   }
 
   if (!isOwner && !isPrivileged) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParticipants, useLocalParticipant, useConnectionQualityIndicator } from '@livekit/components-react';
 import { Track, ConnectionQuality, type Participant } from 'livekit-client';
 import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX, MicOff as MicOffMenu, Wifi, WifiOff, MonitorOff } from 'lucide-react';
@@ -185,6 +185,12 @@ function ParticipantRow({
 }) {
   const { quality } = useConnectionQualityIndicator({ participant });
   const [menuOpen, setMenuOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  function closeMenu() {
+    setMenuOpen(false);
+    triggerRef.current?.focus();
+  }
 
   const handRaised = isHandRaised(participant.attributes?.['handRaised']);
   const micOn = participant.isMicrophoneEnabled;
@@ -221,9 +227,12 @@ function ParticipantRow({
       {showActions && (
         <div className="relative">
           <button
+            ref={triggerRef}
             onClick={() => setMenuOpen((v) => !v)}
             className="rounded p-1 text-zinc-500 hover:bg-zinc-700 hover:text-white"
             aria-label="참가자 메뉴"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
           >
             <MoreVertical size={14} />
           </button>
@@ -236,7 +245,7 @@ function ParticipantRow({
               canDisableCam={camOn}
               canStopScreenShare={screenShareOn}
               canLowerHand={handRaised}
-              onClose={() => setMenuOpen(false)}
+              onClose={closeMenu}
             />
           )}
         </div>
@@ -332,11 +341,28 @@ function ParticipantMenu({
     setBusy(false);
   }
 
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+    }
+  }
+
   return (
     <>
-      <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute right-0 top-7 z-50 w-44 overflow-hidden rounded-md border border-zinc-700 bg-zinc-800 shadow-xl">
+      <div
+        className="fixed inset-0 z-40"
+        onClick={onClose}
+        onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      />
+      <div
+        role="menu"
+        aria-label="참가자 관리"
+        className="absolute right-0 top-7 z-50 w-44 overflow-hidden rounded-md border border-zinc-700 bg-zinc-800 shadow-xl"
+        onKeyDown={handleKeyDown}
+      >
         <button
+          role="menuitem"
           disabled={!canMute || busy}
           onClick={() => call('mute', '마이크 끄기', { source: 'microphone' })}
           className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
@@ -344,6 +370,7 @@ function ParticipantMenu({
           <MicOffMenu size={12} /> 마이크 끄기
         </button>
         <button
+          role="menuitem"
           disabled={!canDisableCam || busy}
           onClick={() => call('mute', '카메라 끄기', { source: 'camera' })}
           className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
@@ -352,6 +379,7 @@ function ParticipantMenu({
         </button>
         {canStopScreenShare && (
           <button
+            role="menuitem"
             type="button"
             disabled={busy}
             onClick={() => call('mute', '화면공유 끄기', { source: 'screen_share' })}
@@ -361,6 +389,7 @@ function ParticipantMenu({
           </button>
         )}
         <button
+          role="menuitem"
           disabled={!canLowerHand || busy}
           onClick={() => call('lower-hand', '손 내리기')}
           className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
@@ -369,6 +398,7 @@ function ParticipantMenu({
         </button>
         <div className="border-t border-zinc-700" />
         <button
+          role="menuitem"
           disabled={busy}
           onClick={() => call('remove', '내보내기', { confirmMessage: `${participant.name ?? participant.identity}님을 강의실에서 내보낼까요?` })}
           className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-400 hover:bg-red-500/15 disabled:opacity-40"

@@ -320,18 +320,18 @@ export default function UsersPage() {
                 <X size={18} />
               </button>
               <h3 className="mb-5 text-lg font-semibold text-white">새 유저 생성</h3>
-              <div className="space-y-4">
+              <form onSubmit={(e) => { e.preventDefault(); handleCreate(); }} className="space-y-4">
                 <div>
                   <label className="mb-1 block text-xs text-zinc-500">이름</label>
-                  <input type="text" value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+                  <input required type="text" value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-zinc-500">이메일</label>
-                  <input type="email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+                  <input required type="email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-zinc-500">비밀번호</label>
-                  <input type="password" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+                  <input required type="password" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-zinc-500">역할</label>
@@ -342,12 +342,12 @@ export default function UsersPage() {
                   </select>
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
-                  <button onClick={() => setShowCreateModal(false)} className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-700">취소</button>
-                  <button onClick={handleCreate} disabled={creating} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
+                  <button type="button" onClick={() => setShowCreateModal(false)} className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-700">취소</button>
+                  <button type="submit" disabled={creating} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40">
                     {creating ? '생성 중...' : '생성'}
                   </button>
                 </div>
-              </div>
+              </form>
             </div>
           </div>
         )}

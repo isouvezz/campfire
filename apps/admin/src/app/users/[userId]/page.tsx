@@ -58,6 +58,7 @@ export default function UserDetailPage() {
   const [showResetPw, setShowResetPw] = useState(false);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [activity, setActivity] = useState<ActivityStats | null>(null);
+  const [activityError, setActivityError] = useState<string | null>(null);
 
   // Add to class
   const [addClassId, setAddClassId] = useState('');
@@ -84,13 +85,18 @@ export default function UserDetailPage() {
   }, [userId]);
 
   const loadActivity = useCallback(async () => {
+    setActivityError(null);
     try {
       const res = await fetch(`/admin/api/v1/admin/users/${userId}/activity`);
       if (res.ok) {
         const json = await res.json();
         setActivity(json.data ?? null);
+      } else {
+        setActivityError(`활동 데이터를 불러오지 못했습니다 (HTTP ${res.status})`);
       }
-    } catch { /* ignore */ }
+    } catch {
+      setActivityError('네트워크 오류로 활동 데이터를 불러오지 못했습니다');
+    }
   }, [userId]);
 
   useEffect(() => { loadUser(); loadActivity(); }, [loadUser, loadActivity]);
@@ -307,7 +313,11 @@ export default function UserDetailPage() {
         {/* Activity Section */}
         <div className="rounded-xl border border-zinc-800 bg-[#2c2e35] p-6">
           <h3 className="mb-4 text-sm font-semibold text-white">활동 요약</h3>
-          {activity ? (
+          {activityError ? (
+            <div className="rounded-lg border border-red-700/50 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+              {activityError}
+            </div>
+          ) : activity ? (
             <div className="grid grid-cols-3 gap-4">
               <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4">
                 <div className="text-xs text-zinc-500">메시지 (30일)</div>

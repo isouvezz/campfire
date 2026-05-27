@@ -293,6 +293,7 @@ resource "oci_objectstorage_object_lifecycle_policy" "uploads_lifecycle" {
   # 30일 이전 자동 DELETE — 누적 방지 + 비용 통제.
   rules {
     name        = "postgres-backups-30day-retention"
+    action      = "DELETE" # provider 5.47부터 필수. 주석 의도(30일 후 삭제)와 동일
     is_enabled  = true
     target      = "objects"
     time_amount = 30

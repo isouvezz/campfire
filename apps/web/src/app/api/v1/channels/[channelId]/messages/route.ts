@@ -6,6 +6,7 @@ import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -73,6 +74,26 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     for (const e of enrollments) roleMap.set(e.userId, e.role);
   }
 
+  // 스레드 요약 배치: 로드된 메시지의 답글 참여자(최대 3, 중복 제거)·마지막 답글 시각
+  const parentIds = items.map((m) => m.id);
+  const threadSummary = new Map<string, { lastReplyAt: string; participants: { id: string; name: string; avatarUrl: string | null }[] }>();
+  if (parentIds.length > 0) {
+    const threadReplies = await prisma.message.findMany({
+      where: { threadId: { in: parentIds }, deletedAt: null },
+      orderBy: { createdAt: 'asc' },
+      select: { threadId: true, createdAt: true, user: { select: { id: true, name: true, avatarUrl: true } } },
+    });
+    for (const r of threadReplies) {
+      if (!r.threadId) continue;
+      const cur = threadSummary.get(r.threadId) ?? { lastReplyAt: '', participants: [] };
+      cur.lastReplyAt = r.createdAt.toISOString();
+      if (cur.participants.length < 3 && !cur.participants.some((p) => p.id === r.user.id)) {
+        cur.participants.push({ id: r.user.id, name: r.user.name, avatarUrl: r.user.avatarUrl });
+      }
+      threadSummary.set(r.threadId, cur);
+    }
+  }
+
   const data = items.map((m) => {
     // 반응 집계
     const reactionMap = new Map<string, { count: number; users: string[]; reacted: boolean }>();
@@ -101,6 +122,9 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       replyCount: m._count.replies,
       attachments: m.attachments,
       reactions,
+      threadLastReplyAt: threadSummary.get(m.id)?.lastReplyAt ?? null,
+      threadParticipants: threadSummary.get(m.id)?.participants ?? [],
+      pinnedAt: m.pinnedAt ? m.pinnedAt.toISOString() : null,
     };
   });
 
@@ -180,10 +204,10 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   const maxFileSize = await getMaxUploadSizeBytes();
   // 첨부파일 검증 — URL 형식, 파일명 길이, 파일 크기 제한
   const attachmentData = rawAttachments?.map((a) => {
-    try { new URL(a.url); } catch { return null; }
+    if (!isAllowedAttachmentUrl(a.url)) return null;
     return {
       fileName: String(a.fileName ?? '').slice(0, 255),
-      fileSize: Math.min(Number(a.fileSize) || 0, maxFileSize),
+      fileSize: Math.min(Math.max(Number(a.fileSize) || 0, 0), maxFileSize),
       mimeType: String(a.mimeType ?? 'application/octet-stream').slice(0, 127),
       url: a.url,
     };

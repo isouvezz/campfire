@@ -138,6 +138,7 @@ function NumberStepper({ value, onChange }: { value: string; onChange: (v: strin
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [savingSection, setSavingSection] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -151,6 +152,7 @@ export default function SettingsPage() {
 
   const loadSettings = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch('/admin/api/v1/admin/settings');
       if (res.ok) {
@@ -178,11 +180,15 @@ export default function SettingsPage() {
           console.warn('[settings] livekit.nodes JSON parse 실패', err);
           toast('LiveKit 노드 설정 데이터가 손상됐습니다 — 기본값 사용 중', 'error');
         }
+      } else {
+        setLoadError(`설정을 불러오지 못했습니다 (HTTP ${res.status})`);
       }
     } catch (err) {
       console.warn('[settings] load 실패', err);
+      setLoadError('네트워크 오류로 설정을 불러오지 못했습니다');
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, []);
 
   useEffect(() => { loadSettings(); }, [loadSettings]);
@@ -402,6 +408,12 @@ export default function SettingsPage() {
             새로고침
           </button>
         </div>
+
+        {loadError && (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-700/50 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+            {loadError}
+          </div>
+        )}
 
         {isLoading ? (
           <div className="space-y-6">

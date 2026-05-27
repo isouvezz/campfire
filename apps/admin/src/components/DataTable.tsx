@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Inbox, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface Column<T> {
@@ -41,6 +41,15 @@ export function DataTable<T extends Record<string, any>>({
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(0);
+
+  // Reset to page 0 when data length changes (e.g. after filter/reload)
+  const prevLengthRef = useRef(data.length);
+  useEffect(() => {
+    if (data.length !== prevLengthRef.current) {
+      prevLengthRef.current = data.length;
+      setPage(0);
+    }
+  }, [data.length]);
 
   const sortedData = useMemo(() => {
     if (!sort) return data;

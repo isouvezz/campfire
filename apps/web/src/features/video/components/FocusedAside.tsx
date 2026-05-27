@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ParticipantTile, useLocalParticipant, useRemoteParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react';
-import { Track } from 'livekit-client';
+import { Track, ParticipantEvent } from 'livekit-client';
 import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-client';
 
 /**
- * focus 모드 우측 사이드 패널 — 본인 + 화면공유자 + 최근 발화자 카메라 표시.
+ * focus 모드 우측 사이드 패널 — 전체 참가자를 우선순위 순으로 표시.
  *
  * 표시 대상 (dedupe + 정렬):
  *   1. 본인 (항상 첫 번째)
  *   2. 화면공유 publish 중인 사람들 (본인 제외)
  *   3. 최근 5초 발화한 사람들 (본인 제외)
+ *   4. 나머지 모든 원격 참가자 (silent 포함)
  *
  * 각 row:
  *   - 카메라 publication 있고 not muted → ParticipantTile
@@ -64,6 +65,11 @@ export function FocusedAside() {
       if (!p) continue;
       arr.push(p); seen.add(id);
     }
+    // 4순위: 나머지 모든 원격 참가자 (silent 포함) — Zoom/Meet처럼 전원 표시
+    for (const p of remoteParticipants) {
+      if (seen.has(p.identity)) continue;
+      arr.push(p); seen.add(p.identity);
+    }
     return arr;
   }, [localId, remoteIdsKey, shareIdsKey, speakerIdsKey, localParticipant, remoteParticipants, screenShareTracks, recentSpeakers]);
 
@@ -106,30 +112,59 @@ function useRecentSpeakers(speakingNow: Participant[]): string[] {
     setTick((t) => t + 1);
   }, [speakingNow]);
 
-  // 만료 timer — 5초 윈도우 끝나면 자동 re-render
+  // 만료 timer — 5초 윈도우 끝나면 만료 항목 prune 후 re-render
   useEffect(() => {
     if (lastSeenRef.current.size === 0) return;
     const oldest = Math.min(...lastSeenRef.current.values());
     const expireIn = RECENT_SPEAKER_WINDOW_MS - (Date.now() - oldest);
-    const handle = setTimeout(() => setTick((t) => t + 1), Math.max(100, expireIn));
+    const handle = setTimeout(() => {
+      // committed side-effect: stale entries prune (useMemo 에서 하면 Concurrent 재실행 시 부분 삭제 발생)
+      const cutoff = Date.now() - RECENT_SPEAKER_WINDOW_MS;
+      for (const [id, t] of lastSeenRef.current) {
+        if (t < cutoff) lastSeenRef.current.delete(id);
+      }
+      setTick((t) => t + 1);
+    }, Math.max(100, expireIn));
     return () => clearTimeout(handle);
   }, [tick]);
 
-  // 활성 발화자 추출 (cutoff 지난 entry 도 effect 안에서 삭제하지 않으면 Map 이
-  // 무한 증가. tick 변경마다 prune)
+  // 활성 발화자 추출 — READ-ONLY (mutation 금지, 부수효과 없이 순수 계산)
   return useMemo(() => {
     const cutoff = Date.now() - RECENT_SPEAKER_WINDOW_MS;
     const active: string[] = [];
     for (const [id, t] of lastSeenRef.current) {
       if (t >= cutoff) active.push(id);
-      else lastSeenRef.current.delete(id);
     }
     return active;
     // tick 만 의존 — speakingNow effect 가 tick 증가시키므로 추가 deps 불필요.
   }, [tick]);
 }
 
-function Tile({ participant }: { participant: LocalParticipant | RemoteParticipant }) {
+const TILE_TRACK_EVENTS: ParticipantEvent[] = [
+  ParticipantEvent.TrackPublished,
+  ParticipantEvent.TrackUnpublished,
+  ParticipantEvent.TrackMuted,
+  ParticipantEvent.TrackUnmuted,
+  ParticipantEvent.LocalTrackPublished,
+  ParticipantEvent.LocalTrackUnpublished,
+];
+
+const Tile = memo(function Tile({ participant }: { participant: LocalParticipant | RemoteParticipant }) {
+  // LiveKit은 participant 객체를 in-place 변경하므로(reference 불변) memo만으론 카메라 토글이
+  // 반영되지 않는다. 트랙 publish/mute 이벤트를 직접 구독해 이 Tile을 강제 re-render.
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const onChange = () => bump((t) => t + 1);
+    for (const evt of TILE_TRACK_EVENTS) {
+      (participant.on as (e: ParticipantEvent, fn: () => void) => Participant)(evt, onChange);
+    }
+    return () => {
+      for (const evt of TILE_TRACK_EVENTS) {
+        (participant.off as (e: ParticipantEvent, fn: () => void) => Participant)(evt, onChange);
+      }
+    };
+  }, [participant]);
+
   const camPub = participant.getTrackPublication(Track.Source.Camera);
   const cameraOn = camPub !== undefined && !camPub.isMuted;
   const name = participant.name || participant.identity;
@@ -137,7 +172,7 @@ function Tile({ participant }: { participant: LocalParticipant | RemoteParticipa
 
   if (cameraOn && camPub) {
     return (
-      <div className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover">
+      <div className="aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover">
         <ParticipantTile trackRef={{ participant, publication: camPub, source: Track.Source.Camera }} />
       </div>
     );
@@ -152,4 +187,4 @@ function Tile({ participant }: { participant: LocalParticipant | RemoteParticipa
       <span className="truncate max-w-full px-2 text-[10px]">{name}</span>
     </div>
   );
-}
+});

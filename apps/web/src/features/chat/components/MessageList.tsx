@@ -18,6 +18,7 @@ import {
   formatFullDateTime,
   formatRelativeTime,
   formatReplyCountLabel,
+  formatThreadLastReply,
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
@@ -50,6 +51,7 @@ interface MessageListProps {
   messages: MessageDto[];
   isLoading: boolean;
   currentUserId: string;
+  currentUserName?: string;
   currentUserRole: string;
   channelId?: string | null;
   onEdit: (messageId: string, content: string) => void;
@@ -68,6 +70,7 @@ interface MessageListProps {
   targetMessageId?: string | null;
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
+  canPin?: boolean;
 }
 
 const noop = () => {};
@@ -77,6 +80,7 @@ const MessageItem = memo(function MessageItem({
   isGroupStart,
   showDateSep,
   currentUserId,
+  currentUserName,
   currentUserRole,
   onEdit,
   onDelete,
@@ -92,11 +96,13 @@ const MessageItem = memo(function MessageItem({
   onDismissFailed,
   editRequested,
   onEditRequestHandled,
+  canPin,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
   showDateSep: boolean;
   currentUserId: string;
+  currentUserName?: string;
   currentUserRole: string;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
@@ -112,11 +118,14 @@ const MessageItem = memo(function MessageItem({
   onDismissFailed?: (failedId: string) => void;
   editRequested?: boolean;
   onEditRequestHandled?: () => void;
+  canPin: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
+  const [isPinning, setIsPinning] = useState(false);
   const editRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
+  const firstUrl = useMemo(() => extractFirstUrl(msg.content), [msg.content]);
   const isOptimistic = isOptimisticMessageId(msg.id);
   const isFailed = isFailedMessageId(msg.id);
   const isOwner = msg.userId === currentUserId;
@@ -188,12 +197,12 @@ const MessageItem = memo(function MessageItem({
       >
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
-          <div className="absolute -top-3.5 right-2 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover:flex z-10 animate-fade-in">
-            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장">
+          <div className="absolute -top-3.5 right-2 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover:flex group-focus-within:flex z-10 animate-fade-in">
+            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장" aria-label="답장">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
             </button>
             {isOwner && (
-              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="수정">
+              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="수정" aria-label="수정">
                 <Pencil size={16} />
               </button>
             )}
@@ -213,26 +222,41 @@ const MessageItem = memo(function MessageItem({
             >
               <Link2 size={16} />
             </button>
-            <button
-              onClick={async () => {
-                await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
-                toast('핀이 토글되었습니다', 'success');
-                window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
-              }}
-              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="핀"
-            >
-              <Pin size={16} />
-            </button>
+            {canPin && (
+              <button
+                disabled={isPinning}
+                onClick={async () => {
+                  setIsPinning(true);
+                  try {
+                    const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                    if (res.ok) {
+                      const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
+                      toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
+                    } else {
+                      toast('핀을 변경할 수 없습니다', 'error');
+                    }
+                    window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+                  } finally {
+                    setIsPinning(false);
+                  }
+                }}
+                className={`rounded-md p-1.5 transition-colors hover:bg-zinc-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-400'}`}
+                title={msg.pinnedAt ? '고정 해제' : '고정'}
+                aria-label={msg.pinnedAt ? '고정 해제' : '고정'}
+              >
+                <Pin size={16} />
+              </button>
+            )}
             <EmojiPickerButton onSelect={(emoji) => {
               window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
             }} />
-            <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드">
+            <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드" aria-label="스레드">
               <MessageSquare size={16} />
             </button>
             {canDelete && (
               <>
                 <div className="mx-0.5 h-4 w-px bg-zinc-700/50" />
-                <button onClick={() => { onDelete(msg.id); toast('메시지가 삭제되었습니다', 'success'); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제">
+                <button onClick={() => { onDelete(msg.id); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제" aria-label="삭제">
                   <Trash2 size={16} />
                 </button>
               </>
@@ -289,6 +313,11 @@ const MessageItem = memo(function MessageItem({
           </div>
 
           <div className="min-w-0 flex-1">
+            {msg.pinnedAt && (
+              <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium text-orange-400/80">
+                <Pin size={10} className="fill-current" /> 고정된 메시지
+              </div>
+            )}
             {isGroupStart && (
               <div className="flex items-center gap-1.5 min-w-0">
                 <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
@@ -305,27 +334,29 @@ const MessageItem = memo(function MessageItem({
               </div>
             )}
 
-            {!isGroupStart && isEdited && !isOptimistic && (
-              <span className="text-[10px] text-zinc-600">(수정됨)</span>
-            )}
-
             {isEditing ? (
               <div className="mt-1">
                 <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
                   className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  rows={getEditTextareaRows(editContent)} />
+                  rows={getEditTextareaRows(editContent)}
+                  aria-label="메시지 수정" />
                 <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
                   <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
                 </div>
               </div>
             ) : (
               <>
-                <MarkdownContent
-                  content={msg.content}
-                  onUserMentionClick={onUserMentionClick}
-                  onGroupMentionClick={onGroupMentionClick}
-                />
-                {(() => { const u = extractFirstUrl(msg.content); return u ? <LinkPreview url={u} /> : null; })()}
+                <div className="inline">
+                  <MarkdownContent
+                    content={msg.content}
+                    onUserMentionClick={onUserMentionClick}
+                    onGroupMentionClick={onGroupMentionClick}
+                  />
+                  {!isGroupStart && isEdited && !isOptimistic && (
+                    <span className="ml-1 text-[10px] text-zinc-600">(수정됨)</span>
+                  )}
+                </div>
+                {firstUrl && <LinkPreview url={firstUrl} />}
               </>
             )}
 
@@ -333,7 +364,7 @@ const MessageItem = memo(function MessageItem({
               <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
             )}
 
-            {!isOptimistic && !isFailed && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} />}
+            {!isOptimistic && !isFailed && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} currentUserName={currentUserName} />}
 
             {isFailed && (
               <div className="mt-1 flex items-center gap-2 text-xs">
@@ -348,8 +379,16 @@ const MessageItem = memo(function MessageItem({
             )}
 
             {(msg.replyCount ?? 0) > 0 && (
-              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300 hover:underline">
-                <MessageSquare size={12} /><span>{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
+              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-2 rounded-md border border-transparent px-1.5 py-1 hover:border-zinc-700 hover:bg-[#2b2d31]">
+                <div className="flex -space-x-1.5">
+                  {(msg.threadParticipants ?? []).map((p) => (
+                    <Avatar key={p.id} userId={p.id} name={p.name} avatarUrl={p.avatarUrl} size="xs" />
+                  ))}
+                </div>
+                <span className="text-xs font-medium text-orange-400 hover:underline">{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
+                {msg.threadLastReplyAt && (
+                  <span className="text-[11px] text-zinc-500">마지막 답글 {formatThreadLastReply(msg.threadLastReplyAt)}</span>
+                )}
               </button>
             )}
           </div>
@@ -375,13 +414,14 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [newMsgCount, setNewMsgCount] = useState(0);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const isNearBottomRef = useRef(true);
+  const { toast } = useToast();
   // "NEW" 라인 — 채널 진입 시 마지막으로 본 메시지 ID 저장
   const seenBoundaryRef = useRef<string | null>(null);
   const [newLineAfterMsgId, setNewLineAfterMsgId] = useState<string | null>(null);
@@ -469,6 +509,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
 
   // 새 메시지 추가 시 하단에 있으면 자동 스크롤, 아니면 카운터 증가 + NEW 라인
   const prevMsgCountRef = useRef(sorted.length);
+  const scrolledForTargetRef = useRef<string | null>(null);
   useEffect(() => {
     const added = sorted.length - prevMsgCountRef.current;
     if (added > 0) {
@@ -477,9 +518,13 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         });
         setNewMsgCount(0);
-        // 하단에 있으면 NEW 라인 제거 (이미 봤으니)
-        setNewLineAfterMsgId(null);
-        seenBoundaryRef.current = sorted[sorted.length - 1]?.id ?? null;
+        // 초기 진입 자동 스크롤 시엔 NEW 라인 유지 — 사용자가 채널 진입 시
+        // unread 경계를 볼 수 있어야 함. 채널 전환 시에는 채널 변경 effect에서 이미 초기화.
+        // NEW 라인은 초기 로드 이후 실제 새 메시지가 도착했을 때만 제거.
+        if (isInitialScrollDoneRef.current) {
+          setNewLineAfterMsgId(null);
+          seenBoundaryRef.current = sorted[sorted.length - 1]?.id ?? null;
+        }
       } else {
         setNewMsgCount((c) => c + added);
         // 스크롤 올린 상태에서 새 메시지 → NEW 라인 표시
@@ -494,18 +539,29 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
   // targetMessageId로 스크롤 이동 + 하이라이트
   useEffect(() => {
     if (!targetMessageId || isLoading) return;
+    // 이미 이 targetMessageId로 스크롤했으면 재실행 방지 (sorted 변경 시 반복 방지)
+    if (scrolledForTargetRef.current === targetMessageId) return;
     const exists = sorted.some((m) => m.id === targetMessageId);
-    if (!exists) return;
+    if (!exists) {
+      // 로드 완료 후에도 대상 메시지가 없으면 — loadContext가 이미 시도했음. 사용자에게 알림.
+      toast('메시지를 불러올 수 없습니다', 'error');
+      return;
+    }
 
+    scrolledForTargetRef.current = targetMessageId;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
     requestAnimationFrame(() => {
       const el = document.getElementById(`msg-${targetMessageId}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightId(targetMessageId);
-        setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
+        timerId = setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
       }
     });
-  }, [targetMessageId, isLoading, sorted]);
+    return () => {
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [targetMessageId, isLoading, sorted, toast]);
 
   // 링크 프리뷰 / 첨부 이미지 로드 완료 시 — 하단 근처면 스크롤 재맞춤.
   // (이미지는 lazy load라 DOM 진입 시점엔 height 0 → 첫 scrollIntoView가 텍스트까지만 내려감)
@@ -546,6 +602,12 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
     setShowScrollBtn(false);
     setNewMsgCount(0);
   }
+
+  const firstUnreadId = (() => {
+    if (!newLineAfterMsgId) return null;
+    const idx = sorted.findIndex((_, i) => sorted[i - 1]?.id === newLineAfterMsgId);
+    return idx >= 0 ? (sorted[idx]?.id ?? null) : null;
+  })();
 
   if (isLoading && messages.length === 0) {
     return (
@@ -600,6 +662,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               isGroupStart={isGroupStart}
               showDateSep={showDateSep}
               currentUserId={currentUserId}
+              currentUserName={currentUserName}
               currentUserRole={currentUserRole}
               onEdit={onEdit}
               onDelete={onDelete}
@@ -615,12 +678,22 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserRol
               onDismissFailed={onDismissFailed}
               editRequested={editRequestId === msg.id}
               onEditRequestHandled={() => setEditRequestId(null)}
+              canPin={canPin}
             />
             </div>
           );
         })}
         <div ref={bottomRef} />
       </div>
+
+      {firstUnreadId && (
+        <button
+          onClick={() => document.getElementById(`msg-${firstUnreadId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          className="absolute top-2 left-1/2 z-20 -translate-x-1/2 flex items-center gap-1 rounded-full bg-orange-500/90 px-3 py-1 text-[11px] font-medium text-white shadow hover:bg-orange-500 transition-colors"
+        >
+          읽지 않은 메시지로 이동 ↑
+        </button>
+      )}
 
       {showScrollBtn && (
         <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-orange-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-orange-500 transition-colors">

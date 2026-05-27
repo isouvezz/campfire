@@ -89,7 +89,7 @@ export function ChatPanel({
     retryMessage,
     dismissFailedMessage,
   } = useMessages(channelId, socket, currentUser, targetMessageId);
-  const { typingText, emitTyping } = useTypingIndicator(channelId, socket);
+  const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
@@ -143,6 +143,7 @@ export function ChatPanel({
   );
 
   const userId = session?.user?.id ?? '';
+  const userName = session?.user?.name ?? '';
   const userRole = session?.user?.role ?? '';
 
   // markAsRead 디바운스 — 빠른 메시지 수신 시 API 폭격 방지
@@ -160,7 +161,7 @@ export function ChatPanel({
     return () => {
       if (markAsReadTimerRef.current) clearTimeout(markAsReadTimerRef.current);
     };
-  }, [channelId, messages, onMarkAsRead]);
+  }, [channelId, messages[0]?.id, onMarkAsRead]);
 
   useEffect(() => {
     // 채널 전환 시 thread + reply 모두 리셋. 이전엔 replyTo가 남아 다른 채널의 메시지로
@@ -240,6 +241,8 @@ export function ChatPanel({
   // 비밀 채널 + canAccessContent=false 시 잠금 plate 표시
   const isContentBlocked = isPrivateChannel === true && canAccessContent === false;
   const canManage = session?.user?.role === 'ADMIN' || isManagementRole(classRole);
+  // 핀 권한: 일반 채널은 강사·운영진(canManage), DM은 참가자 양쪽 허용
+  const canManagePins = channelType === 'DM' ? true : canManage;
 
   if (isContentBlocked) {
     return (
@@ -561,6 +564,7 @@ export function ChatPanel({
           messages={messages}
           isLoading={isLoading}
           currentUserId={userId}
+          currentUserName={userName}
           currentUserRole={userRole}
           onEdit={editMessage}
           onDelete={deleteMessage}
@@ -576,6 +580,7 @@ export function ChatPanel({
           targetMessageId={targetMessageId}
           onRetry={retryMessage}
           onDismissFailed={dismissFailedMessage}
+          canPin={canManagePins}
         />
 
         {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
@@ -625,6 +630,9 @@ export function ChatPanel({
           </div>
         )}
 
+        {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 채팅 입력창 바로 위. 비어있으면 숨김(공간 차지 X). */}
+        <div id="vc-controls-slot" className="flex justify-center empty:hidden px-3 py-2" />
+
         {channelType === 'ANNOUNCEMENT' &&
         !isManagementRole(classRole) &&
         session?.user?.role !== 'ADMIN' ? (
@@ -633,6 +641,7 @@ export function ChatPanel({
             게시할 수 있습니다
           </div>
         ) : (
+          <>
           <ChatInput
             ref={chatInputRef}
             onSend={async (content, attachments) => {
@@ -645,12 +654,14 @@ export function ChatPanel({
               setReplyTo(null);
             }}
             onTyping={emitTyping}
+            onTypingStop={emitTypingStop}
             disabled={!channelId}
             classId={classId}
             channelId={channelId}
             channelName={channelName}
             channelType={channelType}
           />
+          </>
         )}
       </div>
 
@@ -658,9 +669,15 @@ export function ChatPanel({
         <ThreadPanel
           parentMessage={threadMessage}
           currentUserId={userId}
+          classId={classId}
+          channelName={channelName}
+          channelType={channelType}
           onClose={() => setThreadMessage(null)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          getUserStatus={getUserStatus}
+          onSendDM={handleSendDm}
+          onMention={handleMention}
         />
       )}
 
@@ -671,6 +688,8 @@ export function ChatPanel({
           onClose={() => setIsPinPanelOpen(false)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          canManage={canManagePins}
+          onJump={(msgId) => { if (channelId) onMentionNavigate?.(channelId, msgId); }}
         />
       )}
 

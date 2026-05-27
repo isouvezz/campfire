@@ -6,8 +6,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // 런타임 — PgBouncer(transaction) 경유
+  directUrl = env("DIRECT_URL")   // 마이그레이션 — managed PG 직결(transaction 풀링은 DDL과 충돌)
 }
 
 // ─── Enums ───────────────────────────────────────────
@@ -44,7 +45,6 @@ enum ChannelType {
 enum NotificationType {
   THREAD_REPLY
   GROUP_MENTION
-  CAMERA_OFF_ALERT
 }
 
 enum RecordingStatus {
@@ -85,16 +85,16 @@ model User {
   apiKey          String?    @unique @map("api_key")
   avatarUrl       String?    @map("avatar_url")
   status          UserStatus @default(ONLINE)
-  statusUpdatedAt DateTime?  @map("status_updated_at")
+  statusUpdatedAt  DateTime?  @map("status_updated_at")
   statusMessage   String?    @map("status_message") @db.VarChar(50)
   statusEmoji     String?    @map("status_emoji") @db.VarChar(10)
-  statusExpiresAt DateTime?  @map("status_expires_at")
-  loungeCharacter String     @default("doux") @map("lounge_character") @db.VarChar(16)
-  loungeColorHue  Int        @default(0) @map("lounge_color_hue")
-  createdAt       DateTime   @default(now()) @map("created_at")
-  isActive        Boolean    @default(true) @map("is_active")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
-  lastHeartbeatAt DateTime?  @map("last_heartbeat_at")
+  statusExpiresAt  DateTime?  @map("status_expires_at")
+  loungeCharacter  String     @default("doux") @map("lounge_character") @db.VarChar(16)
+  loungeColorHue   Int        @default(0) @map("lounge_color_hue")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  isActive         Boolean    @default(true) @map("is_active")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+  lastHeartbeatAt  DateTime?  @map("last_heartbeat_at")
 
   enrollments          Enrollment[]
   messages             Message[]
@@ -118,24 +118,24 @@ model User {
   dwellSessions        DwellSession[]
   loungePositions      LoungePosition[]
   captures             Capture[]
-  cameraStates         CameraState[]
+  captureSkips         CaptureSkip[]
 
   @@map("users")
 }
 
 model Class {
-  id              String   @id @default(uuid())
-  name            String
-  description     String?
-  isArchived      Boolean  @default(false) @map("is_archived")
-  brandingMode    String   @default("inherit") @map("branding_mode")
-  brandingText    String?  @map("branding_text") @db.VarChar(40)
-  brandingImage   String?  @map("branding_image") @db.VarChar(500)
-  colorPreset     String?  @map("color_preset") @db.VarChar(16)
-  loungeMapPreset String   @default("garden") @map("lounge_map_preset") @db.VarChar(16)
-  loungeMapCustom String?  @map("lounge_map_custom") @db.VarChar(64)
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid())
+  name          String
+  description   String?
+  isArchived    Boolean  @default(false) @map("is_archived")
+  brandingMode  String   @default("inherit") @map("branding_mode")
+  brandingText  String?  @map("branding_text") @db.VarChar(40)
+  brandingImage String?  @map("branding_image") @db.VarChar(500)
+  colorPreset   String?  @map("color_preset") @db.VarChar(16)
+  loungeMapPreset  String   @default("garden") @map("lounge_map_preset") @db.VarChar(16)
+  loungeMapCustom  String?  @map("lounge_map_custom") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   enrollments          Enrollment[]
   channels             Channel[]
@@ -152,9 +152,8 @@ model Class {
   dwellSessions        DwellSession[]
   loungePositions      LoungePosition[]
   captures             Capture[]
+  captureSkips         CaptureSkip[]
   loungeMap            LoungeMap?
-  cameraStates         CameraState[]
-  cameraAlertConfig    CameraAlertConfig?
 
   @@map("classes")
 }
@@ -168,11 +167,13 @@ model Capture {
   id         String   @id @default(uuid())
   userId     String   @map("user_id")
   classId    String   @map("class_id")
-  capturedAt DateTime @map("captured_at") // 서버 trigger 시각 (UTC 저장, KST 환산 표시)
-  fileKey    String   @map("file_key") // OCI object key
+  capturedAt DateTime @map("captured_at")  // 서버 trigger 시각 (UTC 저장, KST 환산 표시)
+  fileKey    String   @map("file_key")      // OCI object key
   fileSize   BigInt   @map("file_size")
-  jobId      String   @map("job_id") // 서버 trigger 고유 id, multi-tab dedupe용
-  createdAt  DateTime @default(now()) @map("created_at")
+  jobId          String   @map("job_id")        // 서버 trigger 고유 id, multi-tab dedupe용
+  faceConfidence Float?   @map("face_confidence")
+  faceBox        Json?    @map("face_box")
+  createdAt      DateTime @default(now()) @map("created_at")
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -181,6 +182,29 @@ model Capture {
   @@index([capturedAt])
   @@index([classId, capturedAt(sort: Desc)])
   @@map("captures")
+}
+
+enum CaptureSkipReason {
+  CAMERA_OFF
+  CAPTURE_FAILED
+  UPLOAD_FAILED
+}
+
+model CaptureSkip {
+  id         String            @id @default(uuid())
+  userId     String            @map("user_id")
+  classId    String            @map("class_id")
+  jobId      String            @map("job_id")
+  capturedAt DateTime          @map("captured_at")
+  reason     CaptureSkipReason
+  createdAt  DateTime          @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([classId, capturedAt(sort: Desc)])
+  @@map("capture_skips")
 }
 
 // 클래스 내부 그룹 — 슬랙 user group 패턴. INSTRUCTOR/TA/ADMIN이 생성·관리.
@@ -282,7 +306,7 @@ model Channel {
   isPrivate          Boolean     @default(false) @map("is_private")
   position           Float       @default(0)
   allowManagerBypass Boolean     @default(true) @map("allow_manager_bypass")
-  categoryId         String?     @map("category_id")
+  categoryId         String?           @map("category_id")
   createdAt          DateTime    @default(now()) @map("created_at")
 
   class                Class                 @relation(fields: [classId], references: [id])
@@ -625,8 +649,8 @@ model DwellSession {
   endedAt   DateTime? @map("ended_at")
   metaJson  Json?     @map("meta_json")
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  class Class? @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class     Class?    @relation(fields: [classId], references: [id], onDelete: Cascade)
 
   @@index([userId, startedAt])
   @@index([classId, type, startedAt])
@@ -636,21 +660,22 @@ model DwellSession {
 }
 
 model LoungePosition {
-  id         String             @id @default(cuid())
-  userId     String             @map("user_id")
-  classId    String             @map("class_id")
-  kind       LoungePositionKind @default(SAMPLE)
+  id         String              @id @default(cuid())
+  userId     String              @map("user_id")
+  classId    String              @map("class_id")
+  kind       LoungePositionKind  @default(SAMPLE)
   x          Int
   y          Int
-  capturedAt DateTime           @default(now()) @map("captured_at")
+  capturedAt DateTime            @default(now()) @map("captured_at")
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class      Class               @relation(fields: [classId], references: [id], onDelete: Cascade)
 
   @@unique([userId, classId, kind])
   @@index([classId, capturedAt])
   @@map("lounge_positions")
 }
+
 
 /// 등록된 cron job 메타 — apps/api scheduler들이 init 시 upsert.
 /// spec: docs/superpowers/specs/2026-05-20-cron-admin.md
@@ -680,25 +705,25 @@ enum CronJobRunStatus {
 // ==================================================
 
 model LoungeMap {
-  id      String @id @default(cuid())
-  classId String @unique @map("class_id")
-  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
-  name    String @default("라운지") @db.VarChar(64)
+  id            String    @id @default(cuid())
+  classId       String    @unique @map("class_id")
+  class         Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name          String    @default("라운지") @db.VarChar(64)
 
-  publishedTmj Json?     @map("published_tmj")
-  publishedAt  DateTime? @map("published_at")
-  publishedBy  String?   @map("published_by") @db.VarChar(64)
+  publishedTmj  Json?     @map("published_tmj")
+  publishedAt   DateTime? @map("published_at")
+  publishedBy   String?   @map("published_by") @db.VarChar(64)
 
-  draftTmj Json?     @map("draft_tmj")
-  draftAt  DateTime? @map("draft_at")
+  draftTmj      Json?     @map("draft_tmj")
+  draftAt       DateTime? @map("draft_at")
 
-  derivedMeta Json? @map("derived_meta")
+  derivedMeta   Json?     @map("derived_meta")
 
-  zones    LoungeZone[]
-  versions LoungeMapVersion[]
+  zones         LoungeZone[]
+  versions      LoungeMapVersion[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   @@map("lounge_maps")
 }
@@ -721,21 +746,21 @@ model LoungeZone {
 }
 
 model LoungeTileset {
-  id         String    @id @default(cuid())
-  scope      String    @db.VarChar(8)
-  classId    String?   @map("class_id")
-  name       String    @db.VarChar(64)
-  imageUrl   String    @map("image_url") @db.VarChar(512)
-  tsxUrl     String?   @map("tsx_url") @db.VarChar(512)
-  tileWidth  Int       @map("tile_width")
-  tileHeight Int       @map("tile_height")
-  columns    Int
-  tileCount  Int       @map("tile_count")
-  license    String    @db.VarChar(16)
-  source     String?   @db.VarChar(255)
-  approvedBy String?   @map("approved_by") @db.VarChar(64)
-  approvedAt DateTime? @map("approved_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
+  id            String    @id @default(cuid())
+  scope         String    @db.VarChar(8)
+  classId       String?   @map("class_id")
+  name          String    @db.VarChar(64)
+  imageUrl      String    @map("image_url") @db.VarChar(512)
+  tsxUrl        String?   @map("tsx_url") @db.VarChar(512)
+  tileWidth     Int       @map("tile_width")
+  tileHeight    Int       @map("tile_height")
+  columns       Int
+  tileCount     Int       @map("tile_count")
+  license       String    @db.VarChar(16)
+  source        String?   @db.VarChar(255)
+  approvedBy    String?   @map("approved_by") @db.VarChar(64)
+  approvedAt    DateTime? @map("approved_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
 
   @@unique([scope, name])
   @@index([scope, classId])
@@ -743,12 +768,12 @@ model LoungeTileset {
 }
 
 model LoungeMapVersion {
-  id          String    @id @default(cuid())
-  mapId       String    @map("map_id")
-  map         LoungeMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
-  snapshot    Json
-  publishedBy String    @map("published_by") @db.VarChar(64)
-  publishedAt DateTime  @default(now()) @map("published_at")
+  id            String    @id @default(cuid())
+  mapId         String    @map("map_id")
+  map           LoungeMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  snapshot      Json
+  publishedBy   String    @map("published_by") @db.VarChar(64)
+  publishedAt   DateTime  @default(now()) @map("published_at")
 
   @@index([mapId, publishedAt])
   @@map("lounge_map_versions")
@@ -759,15 +784,15 @@ model LoungeMapVersion {
 // ==================================================
 
 model ChannelCategory {
-  id        String   @id @default(uuid())
-  classId   String   @map("class_id")
-  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
-  name      String   @db.VarChar(50)
+  id        String    @id @default(uuid())
+  classId   String    @map("class_id")
+  class     Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  name      String    @db.VarChar(50)
   position  Float
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
-  channels Channel[]
+  channels  Channel[]
 
   @@unique([classId, name])
   @@index([classId, position])
@@ -795,18 +820,18 @@ model CronJobRun {
 }
 
 model LoadtestBot {
-  id          String   @id
-  name        String
-  publicIp    String   @map("public_ip")
-  privateIp   String?  @map("private_ip")
-  agentPort   Int      @default(8080) @map("agent_port")
-  capacityMax Int      @default(350) @map("capacity_max")
-  enabled     Boolean  @default(true)
-  notes       String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id           String   @id
+  name         String
+  publicIp     String   @map("public_ip")
+  privateIp    String?  @map("private_ip")
+  agentPort    Int      @default(8080) @map("agent_port")
+  capacityMax  Int      @default(350) @map("capacity_max")
+  enabled      Boolean  @default(true)
+  notes        String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
-  jobs LoadtestJob[]
+  jobs         LoadtestJob[]
 
   @@map("loadtest_bots")
 }
@@ -843,49 +868,9 @@ model LoadtestJob {
   createdAt         DateTime            @default(now()) @map("created_at")
   updatedAt         DateTime            @updatedAt @map("updated_at")
 
-  bot LoadtestBot @relation(fields: [botId], references: [id])
+  bot               LoadtestBot         @relation(fields: [botId], references: [id])
 
   @@index([botId, status])
   @@index([createdAt])
   @@map("loadtest_jobs")
-}
-
-/**
- * 강의 카메라 ON/OFF 상태 (클래스+사용자별, 멀티디바이스 집계 결과).
- * 1분 폴링 스케줄러가 listParticipants로 갱신. lastOffAt로 OFF 경과시간 계산,
- * alertedAt로 임계 초과 1회 알림 보장(ON 복귀 시 null).
- * spec: docs/superpowers/specs/2026-05-22-camera-status-monitoring.md
- */
-model CameraState {
-  id        String    @id @default(uuid())
-  classId   String    @map("class_id")
-  userId    String    @map("user_id")
-  isOn      Boolean   @default(true) @map("is_on")
-  lastOffAt DateTime? @map("last_off_at")
-  lastOnAt  DateTime? @map("last_on_at")
-  alertedAt DateTime? @map("alerted_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-
-  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([classId, userId])
-  @@index([classId])
-  @@map("camera_states")
-}
-
-/**
- * 클래스별 카메라 미점등 알림 설정. enabled=false면 폴링/알림/넛지 전부 미동작.
- */
-model CameraAlertConfig {
-  id               String   @id @default(uuid())
-  classId          String   @unique @map("class_id")
-  enabled          Boolean  @default(false)
-  thresholdSec     Int      @default(300) @map("threshold_sec")
-  recipientUserIds String[] @map("recipient_user_ids")
-  updatedAt        DateTime @updatedAt @map("updated_at")
-
-  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
-
-  @@map("camera_alert_configs")
 }

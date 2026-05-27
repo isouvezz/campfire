@@ -5,6 +5,9 @@ import { prisma } from './prisma';
 import './auth.types';
 
 const nextAuth = NextAuth({
+  // 리버스 프록시(nginx) 뒤에서 요청 Host(현재 도메인)를 신뢰해 리다이렉트 base로 사용.
+  // 미설정 시 NEXTAUTH_URL(=APP_URL) 고정값으로 리다이렉트되어 도메인 대신 IP로 튕기던 문제 방지.
+  trustHost: true,
   providers: [
     Credentials({
       credentials: {

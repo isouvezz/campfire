@@ -143,7 +143,20 @@ export const EMOJI_SHORTCODES: Record<string, string> = {
  * `:foo:`) — 사용자가 일반 콜론을 텍스트로 쓸 때 손상되지 않게.
  */
 export function replaceEmojiShortcodes(text: string): string {
-  return text.replace(/:[\w]+:/g, (match) => EMOJI_SHORTCODES[match] ?? match);
+  // 코드 펜스(```...```)·인라인 코드(`...`)는 리터럴 보존 — 코드 안 `:bug:` 같은 토큰이
+  // 이모지로 잘못 치환되지 않도록 코드 외 영역만 치환.
+  const sub = (s: string) => s.replace(/:[\w]+:/g, (m) => EMOJI_SHORTCODES[m] ?? m);
+  const codeSegment = /```[\s\S]*?```|`[^`\n]+`/g;
+  let result = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = codeSegment.exec(text)) !== null) {
+    result += sub(text.slice(lastIndex, match.index)); // 코드 앞 일반 텍스트만 치환
+    result += match[0];                                 // 코드 세그먼트는 그대로
+    lastIndex = match.index + match[0].length;
+  }
+  result += sub(text.slice(lastIndex));
+  return result;
 }
 
 /**
@@ -363,6 +376,17 @@ export function formatReplyCountLabel(count: number): string {
   return `${count}개의 답글`;
 }
 
+/** 스레드 마지막 답글 상대시각 — "방금 전" / "N분 전" / "N시간 전" / 날짜. */
+export function formatThreadLastReply(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return '방금 전';
+  if (min < 60) return `${min}분 전`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}시간 전`;
+  return new Date(iso).toLocaleDateString('ko-KR');
+}
+
 /**
  * MessageItem 외곽 컨테이너 className — 5개 boolean state 조합으로 결정.
  *
@@ -451,6 +475,8 @@ export interface SearchFilters {
   /** YYYY-MM-DD 형식 — `${to}T23:59:59.999Z`로 변환되어 inclusive end-of-day. */
   to: string;
   hasAttachments: boolean;
+  /** 작성자 userId — 빈 문자열이면 미적용. */
+  userId: string;
 }
 
 /** 모달 열림 시점/리셋 시점 기본값 — 모든 필터 비활성. */
@@ -459,6 +485,7 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
   from: '',
   to: '',
   hasAttachments: false,
+  userId: '',
 };
 
 /**
@@ -475,6 +502,7 @@ export function buildSearchQueryParams(query: string, filters: SearchFilters): U
   if (filters.from) params.set('from', filters.from);
   if (filters.to) params.set('to', `${filters.to}${SEARCH_TO_END_OF_DAY_SUFFIX}`);
   if (filters.hasAttachments) params.set('hasAttachments', 'true');
+  if (filters.userId) params.set('userId', filters.userId);
   return params;
 }
 
@@ -483,7 +511,7 @@ export function buildSearchQueryParams(query: string, filters: SearchFilters): U
  * from/to/hasAttachments 중 하나라도 적용 중이면 ● 인디케이터 표시.
  */
 export function hasAdvancedSearchFilter(filters: SearchFilters): boolean {
-  return Boolean(filters.from) || Boolean(filters.to) || filters.hasAttachments;
+  return Boolean(filters.from) || Boolean(filters.to) || filters.hasAttachments || Boolean(filters.userId);
 }
 
 /** 검색 결과 행의 날짜 라벨 — `2026. 5. 9.` 형태 (ko-KR 기본 short date). */
@@ -588,4 +616,27 @@ export function partitionMembersByOnline<T extends { userId: string }>(
     else online.push(m);
   }
   return { online, offline };
+}
+
+/**
+ * 붙여넣은 텍스트가 코드 블록일 가능성(보수적). 여러 줄 + 강한 코드 구조 신호가 있을 때만 true.
+ *
+ * 일반 산문 오인 방지가 최우선: 세미콜론 하나, 중괄호 하나, "return/class" 같은 단독 단어로는
+ * 트리거하지 않는다. 들여쓰기 또는 코드 구조 패턴(줄 끝 중괄호, 화살표 함수, 선언+대입,
+ * 함수/클래스 정의, import/export, 태그)이 있어야 한다. 미탐 시 사용자가 ` { } ` 버튼으로 수동 전환.
+ */
+export function isLikelyCode(text: string): boolean {
+  if (!text.includes('\n')) return false;
+  // 들여쓰기(2칸 이상 또는 탭) — 가장 강한 코드 신호
+  if (/^[ \t]{2,}/m.test(text) || /\t/.test(text)) return true;
+  const signals = [
+    /[{}]\s*$/m,                                        // 줄 끝이 { 또는 } (산문에 드묾)
+    /=>/,                                               // 화살표 함수
+    /\b(const|let|var)\s+[\w$]+\s*=/,                   // 변수 선언+대입
+    /\b(function|class|interface|def)\s+[\w$]+\s*[({]/, // 함수/클래스/인터페이스 정의
+    /\bfunction\s*\(/,                                  // 익명 함수
+    /^\s*(import|export)\b/m,                           // import/export 문
+    /<\/?[A-Za-z][\w-]*[\s/>]/,                         // HTML/JSX 태그
+  ];
+  return signals.some((re) => re.test(text));
 }

@@ -82,7 +82,8 @@ export async function startRoomRecordingIfNeeded(
       const info = await client.startRoomCompositeEgress(
         roomName,
         { file: fileOutput },
-        { layout: 'grid' },
+        // 발화자 강조 — 활성 화자를 크게, 나머지는 썸네일로 합성 (LiveKit 기본 egress 템플릿).
+        { layout: 'speaker' },
       );
 
       // egress_started webhook이 곧 도착해 Recording row를 만들 것이나, race로 누락 방지 위해 미리 marker.

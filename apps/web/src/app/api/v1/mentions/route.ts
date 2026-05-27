@@ -56,6 +56,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
           id: true,
           content: true,
           mentions: true,
+          deletedAt: true,
           user: { select: { id: true, name: true, avatarUrl: true } },
           channel: { select: { id: true, name: true, classId: true } },
         },
@@ -63,9 +64,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     },
   });
 
+  // soft-delete된 메시지가 연결된 알림 제외
+  const activeGroupMentionNotifs = groupMentionNotifs.filter((n) => n.message.deletedAt === null);
+
   // 그룹 mentions JSON에서 그룹 ID 추출 후 그룹명 조회 (UI에 어떤 그룹으로 멘션됐는지 표시)
   const groupIds = new Set<string>();
-  for (const n of groupMentionNotifs) {
+  for (const n of activeGroupMentionNotifs) {
     const ms = (n.message.mentions as { type?: string; groupId?: string }[] | null) ?? [];
     for (const m of ms) {
       if (m.type === 'group' && m.groupId) groupIds.add(m.groupId);
@@ -109,7 +113,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     createdAt: m.createdAt.toISOString(),
   }));
 
-  const groupItems: MentionItem[] = groupMentionNotifs.map((n) => {
+  const groupItems: MentionItem[] = activeGroupMentionNotifs.map((n) => {
     const ms = (n.message.mentions as { type?: string; groupId?: string }[] | null) ?? [];
     const gIds = ms.filter((x) => x.type === 'group' && x.groupId).map((x) => x.groupId!);
     const gNames: string[] = [];

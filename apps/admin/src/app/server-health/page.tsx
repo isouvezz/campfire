@@ -361,7 +361,7 @@ export default function MonitoringPage() {
               )}
             </p>
           </div>
-          <button onClick={loadHealth} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white">
+          <button onClick={loadHealth} disabled={isLoading} className="flex items-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
             <RefreshCw size={14} className={getRefreshIconClass(isLoading)} />
             새로고침
           </button>

@@ -116,11 +116,22 @@ export const PATCH = withErrorHandler(async (req: Request) => {
   }
 
   if (body.statusEmoji !== undefined) {
+    if (body.statusEmoji !== null && body.statusEmoji.length > 10) {
+      return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Status emoji max 10 chars' } }, { status: 400 });
+    }
     updateData.statusEmoji = body.statusEmoji;
   }
 
   if (body.statusExpiresAt !== undefined) {
-    updateData.statusExpiresAt = body.statusExpiresAt ? new Date(body.statusExpiresAt) : null;
+    if (body.statusExpiresAt) {
+      const d = new Date(body.statusExpiresAt);
+      if (isNaN(d.getTime())) {
+        return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '잘못된 날짜' } }, { status: 400 });
+      }
+      updateData.statusExpiresAt = d;
+    } else {
+      updateData.statusExpiresAt = null;
+    }
   }
 
   if (Object.keys(updateData).length === 0) {

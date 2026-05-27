@@ -84,6 +84,44 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const { messageId } = await params;
 
+  // 채널 접근 권한 확인 — POST와 동일한 gate (private 채널·DM에서 비참가자가 반응 목록·반응자 이름 열람 불가)
+  const message = await prisma.message.findUnique({
+    where: { id: messageId, deletedAt: null },
+    select: {
+      id: true,
+      channelId: true,
+      channel: { select: { classId: true, type: true, name: true, isPrivate: true, allowManagerBypass: true } },
+    },
+  });
+
+  if (!message) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
+  }
+
+  if (message.channel.type === 'DM') {
+    if (!isDmParticipant(message.channel.name, session.user.id)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a DM participant' } }, { status: 403 });
+    }
+  } else {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId: message.channel.classId } },
+    });
+    if (!enrollment && session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+    }
+    const allowed = await canAccessChannelContent({
+      channelId: message.channelId,
+      userId: session.user.id,
+      classId: message.channel.classId,
+      enrollment,
+      userRole: session.user.role,
+      channel: { isPrivate: message.channel.isPrivate, allowManagerBypass: message.channel.allowManagerBypass },
+    });
+    if (!allowed) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
+    }
+  }
+
   const reactions = await prisma.reaction.findMany({
     where: { messageId }, take: 100,
     select: { emoji: true, userId: true, user: { select: { name: true } } },

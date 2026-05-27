@@ -69,6 +69,7 @@ rsync -azP --delete \
   --exclude='infra/nginx/ssl/' \
   --exclude='apps/web/public/uploads/' \
   --exclude='infra/prometheus/targets/*.json' \
+  --exclude='.deploy/' \
   "$PROJECT_ROOT/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
 echo "  ✓ 전송 완료"
 
@@ -88,7 +89,7 @@ if [ ! -f .env ] || grep -q "YOUR_SERVER_IP" .env; then
   INTERNAL_SCHEDULER_TOKEN=$(openssl rand -hex 32)
 
   cat > .env <<EOF
-APP_URL=https://$SERVER_IP
+APP_URL=${PUBLIC_APP_URL:-https://campfire.likelion.net}
 DB_USER=campfire
 DB_PASSWORD=$DB_PASSWORD
 DB_NAME=campfire
@@ -173,15 +174,17 @@ fi
 # 로컬(arm64)에서 빌드 후 image를 압축 전송하는 방식으로 변경:
 #   - arch 일치(둘 다 arm64)하므로 cross-build 불필요
 #   - 서버 CPU 부담 0, 빌드 자체도 Mac 12-core가 훨씬 빠름
-#   - 매 배포마다 full image 전송 (~500-700MB gzip)
+#   - OCI dir + rsync(--checksum): content-addressed blob 단위 전송, 바뀐 layer만 전송(REMOTE_IMG_DIR 영속)
 # compose가 모든 service의 required env(GRAFANA_PASSWORD 등)를 검증하므로
 # 서버 .env 전체를 ssh로 받아 임시 파일로 --env-file에 전달.
 echo "[4/9] Docker 이미지 빌드 (로컬)..."
 LOCAL_ENV="/tmp/campfire-deploy-env-$$"
-LOCAL_TAR="/tmp/campfire-images-$$.tar.gz"
-REMOTE_TAR="/tmp/campfire-images.tar.gz"
+LOCAL_DIR="/tmp/campfire-images"                 # docker save를 OCI 레이아웃으로 풀어둠. 매 배포 재생성
+# 주의: line 11 REMOTE_DIR(=/opt/campfire, 소스 전송용)과 충돌 금지 → 별도 변수.
+# 또한 [2/9] 소스 rsync --delete가 /opt/campfire 하위를 지우므로 .deploy/는 거기서 exclude됨.
+REMOTE_IMG_DIR="/opt/campfire/.deploy/images"    # 서버 영속 — content-addressed blob 캐시(다음 배포 재사용)
 # 임시 파일은 deploy 종료 시 자동 정리 (위 trap에 추가)
-trap 'rm -rf "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" "$LOCAL_TAR" 2>/dev/null' EXIT
+trap 'rm -rf "$LOCKDIR" 2>/dev/null; rm -f "$LOCAL_ENV" 2>/dev/null; rm -rf "$LOCAL_DIR" 2>/dev/null' EXIT
 ssh "$SSH_USER@$SERVER_IP" "cat /opt/campfire/infra/docker/.env" > "$LOCAL_ENV"
 chmod 600 "$LOCAL_ENV"
 if ! grep -q '^APP_URL=' "$LOCAL_ENV" || ! grep -q '^LIVEKIT_URL=' "$LOCAL_ENV"; then
@@ -192,20 +195,24 @@ fi
   cd "$PROJECT_ROOT/infra/docker"
   docker compose -f docker-compose.prod.yml --env-file "$LOCAL_ENV" build $BUILD_FLAGS web api admin
 )
-echo "  ✓ 로컬 빌드 완료 — 압축 + 전송..."
-docker save docker-web:latest docker-api:latest docker-admin:latest | gzip -1 > "$LOCAL_TAR"
-TAR_SIZE=$(du -h "$LOCAL_TAR" | cut -f1)
-echo "  • tar 크기: $TAR_SIZE — scp 시작"
-scp "$LOCAL_TAR" "$SSH_USER@$SERVER_IP:$REMOTE_TAR"
-ssh "$SSH_USER@$SERVER_IP" "gunzip -c $REMOTE_TAR | docker load && rm -f $REMOTE_TAR"
+echo "  ✓ 로컬 빌드 완료 — save(OCI dir) + rsync 전송..."
+# docker save tar는 매 실행 바이트가 달라(rsync 델타 무효) → OCI 레이아웃으로 풀어
+# content-addressed blob(파일명=sha256) 단위로 rsync. 안 바뀐 layer는 --checksum으로 skip,
+# 바뀐 app layer만 새 digest 파일로 전송. --delete로 옛 blob 정리(REMOTE_IMG_DIR 무한증가 방지).
+rm -rf "$LOCAL_DIR" && mkdir -p "$LOCAL_DIR"
+docker save docker-web:latest docker-api:latest docker-admin:latest | tar -x -C "$LOCAL_DIR"
+DIR_SIZE=$(du -sh "$LOCAL_DIR" | cut -f1)
+echo "  • 이미지 크기: $DIR_SIZE — rsync 시작(바뀐 layer blob만 전송)"
+ssh "$SSH_USER@$SERVER_IP" "mkdir -p $REMOTE_IMG_DIR"
+rsync -a --delete --checksum -z --stats -e ssh "$LOCAL_DIR/" "$SSH_USER@$SERVER_IP:$REMOTE_IMG_DIR/"
+ssh "$SSH_USER@$SERVER_IP" "tar -c -C $REMOTE_IMG_DIR . | docker load"
 echo "  ✓ 빌드 + 전송 완료"
 
-# --- 5. 데이터 서비스 시작 (postgres, redis) ---
-# Migration이 schema-app drift 위험을 차단해야 하므로 데이터 서비스만 먼저 띄우고,
-# 그 위에서 migration → 나머지 서비스 시작 순으로 진행. 이렇게 하면 비핵심 서비스
-# (cadvisor 등) 시작 실패가 schema 적용을 막지 않는다. ESCALATION #4 (2026-05-07) 대응.
-echo "[5/9] 데이터 서비스 시작 (postgres, redis)..."
-ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env up -d --wait postgres redis"
+# --- 5. 데이터 서비스 시작 (redis) ---
+# DB는 managed PG로 분리(cutover) — postgres 컨테이너 없음. redis만 먼저 띄우고
+# migration(managed PG 직결) → 나머지 서비스 순. ESCALATION #4 (2026-05-07) 대응.
+echo "[5/9] 데이터 서비스 시작 (redis)..."
+ssh "$SSH_USER@$SERVER_IP" "cd /opt/campfire/infra/docker && docker compose -f docker-compose.prod.yml --env-file .env up -d --wait redis"
 echo "  ✓ 데이터 서비스 healthy"
 
 # --- 6. DB 마이그레이션 ---
@@ -218,13 +225,15 @@ set -euo pipefail
 cd /opt/campfire/infra/docker
 source .env
 
-# postgres 서비스의 docker network 자동 탐지 (compose project name 의존 회피)
-NETWORK=$(docker inspect campfire-postgres --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | head -1)
-NETWORK="${NETWORK:-docker_default}"
-
-docker run --rm --network="$NETWORK" \
-  -e DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@campfire-postgres:5432/$DB_NAME?schema=public" \
+# managed PG 직결(DIRECT_URL, .env)로 마이그레이션. transaction 풀러(PgBouncer)는 DDL과
+# 충돌하므로 절대 경유하지 않는다. managed PG는 외부 private endpoint라 host network로 접근하고,
+# DIRECT_URL의 sslrootcert(CA dbsystem.pub) 경로를 컨테이너에 동일 경로로 마운트한다(verify-full).
+: "${DIRECT_URL:?DIRECT_URL(.env, managed PG 직결) 필수}"
+docker run --rm --network host \
+  -e DATABASE_URL="$DIRECT_URL" \
+  -e DIRECT_URL="$DIRECT_URL" \
   -v /opt/campfire/prisma:/app/prisma \
+  -v /opt/campfire/infra/docker/pgbouncer/dbsystem.pub:/opt/campfire/infra/docker/pgbouncer/dbsystem.pub:ro \
   -w /app \
   node:20-alpine sh -c "npm i -g prisma@6 --no-audit --no-fund --silent && prisma migrate deploy"
 

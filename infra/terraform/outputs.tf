@@ -3,6 +3,13 @@ output "instance_public_ip" {
   value       = oci_core_instance.campfire.public_ip
 }
 
+# --- managed PostgreSQL (db.tf) ---
+output "db_connection_detail" {
+  description = "managed PG 접속 상세(엔드포인트 FQDN/IP). DATABASE_URL/DIRECT_URL 구성에 사용."
+  value       = data.oci_psql_db_system_connection_detail.campfire
+  sensitive   = true
+}
+
 output "instance_id" {
   description = "인스턴스 OCID"
   value       = oci_core_instance.campfire.id

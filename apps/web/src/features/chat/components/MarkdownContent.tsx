@@ -44,17 +44,19 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
               </div>
             );
           },
-          code({ className, children, ...props }) {
+          code({ className, children }) {
+            // ...props를 DOM에 spread하지 않음 — react-markdown의 hast `node` 등이 누수돼
+            // <code node="[object Object]">처럼 잘못된 속성이 렌더되던 문제 방지.
             const isInline = !className;
             if (isInline) {
               return (
-                <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-orange-300" {...props}>
+                <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-orange-300">
                   {children}
                 </code>
               );
             }
             return (
-              <code className={className} {...props}>
+              <code className={className}>
                 {children}
               </code>
             );
@@ -92,6 +94,24 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 {children}
               </blockquote>
             );
+          },
+          h1({ children }) {
+            return <h1 className="my-1 text-base font-bold leading-snug">{children}</h1>;
+          },
+          h2({ children }) {
+            return <h2 className="my-1 text-sm font-bold leading-snug">{children}</h2>;
+          },
+          h3({ children }) {
+            return <h3 className="my-0.5 text-sm font-semibold leading-snug">{children}</h3>;
+          },
+          h4({ children }) {
+            return <h4 className="my-0.5 text-sm font-semibold leading-snug text-zinc-400">{children}</h4>;
+          },
+          h5({ children }) {
+            return <h5 className="my-0.5 text-xs font-semibold leading-snug text-zinc-400">{children}</h5>;
+          },
+          h6({ children }) {
+            return <h6 className="my-0.5 text-xs font-medium leading-snug text-zinc-500">{children}</h6>;
           },
         }}
       >

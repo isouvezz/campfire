@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { isManagementRole } from '@campfire/shared';
+import { parseUserId } from '@/lib/livekit-identity';
 
 export async function requireInstructor(classId: string) {
   const session = await auth();
@@ -36,11 +37,14 @@ export async function requireModerationOver(classId: string, targetUserId: strin
   // ADMIN은 모든 target 가능
   if (guard.session.user.role === 'ADMIN') return guard;
 
+  // viewer identity(`userId:viewer-…`)에서 실제 userId 추출
+  const actualUserId = parseUserId(targetUserId);
+
   // 자기 자신은 제한 없음
-  if (targetUserId === guard.session.user.id) return guard;
+  if (actualUserId === guard.session.user.id) return guard;
 
   const target = await prisma.user.findUnique({
-    where: { id: targetUserId },
+    where: { id: actualUserId },
     select: {
       globalRole: true,
       enrollments: { where: { classId }, select: { role: true } },

@@ -14,11 +14,17 @@ export default async function Home() {
   });
 
   if (!enrollment) {
-    redirect('/login');
+    // 인증은 됐지만 등록된 클래스가 없는 경우 — /login으로 보내면 루프 발생.
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] text-zinc-400">
+        등록된 클래스가 없습니다. 관리자에게 문의하세요.
+      </div>
+    );
   }
 
+  // 음성(VOICE)·DM이 아닌 텍스트성 채널 중 position 최소 채널로 이동 (음성 채널 착지 방지).
   const firstChannel = await prisma.channel.findFirst({
-    where: { classId: enrollment.classId, type: { not: 'DM' } },
+    where: { classId: enrollment.classId, type: { in: ['TEXT', 'ANNOUNCEMENT'] } },
     orderBy: { position: 'asc' },
     select: { id: true },
   });

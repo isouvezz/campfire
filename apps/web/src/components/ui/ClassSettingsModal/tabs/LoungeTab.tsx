@@ -179,7 +179,7 @@ export function LoungeTab({ classId }: { classId: string }) {
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">
         <button
           onClick={onSave}
-          disabled={saving}
+          disabled={saving || uploading}
           className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? '저장 중…' : '변경사항 저장'}

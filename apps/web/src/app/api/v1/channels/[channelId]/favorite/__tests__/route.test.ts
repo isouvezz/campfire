@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockAuth, mockPrisma } = vi.hoisted(() => ({
-  mockAuth: vi.fn(),
-  mockPrisma: {
+const { mockAuth, mockPrisma } = vi.hoisted(() => {
+  const mockPrisma = {
     channel: { findUnique: vi.fn() },
     enrollment: { findUnique: vi.fn() },
     userChannelFavorite: {
@@ -11,8 +10,10 @@ const { mockAuth, mockPrisma } = vi.hoisted(() => ({
       create: vi.fn(),
       aggregate: vi.fn(),
     },
-  },
-}));
+    $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma)),
+  };
+  return { mockAuth: vi.fn(), mockPrisma };
+});
 
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));

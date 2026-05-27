@@ -24,14 +24,10 @@ async function update({ id, name, position }: UpdateInput): Promise<{ category: 
 }
 
 export function useUpdateChannelCategory(_classId: string) {
-  const mutate = (input: UpdateInput) => {
-    update(input)
-      .then(() => {
-        window.dispatchEvent(new CustomEvent(CHANNEL_CATEGORIES_REFETCH_EVENT));
-      })
-      .catch(() => {
-        // surfacing is the caller's responsibility; refetch not needed on failure
-      });
+  const mutate = (input: UpdateInput): Promise<void> => {
+    return update(input).then(() => {
+      window.dispatchEvent(new CustomEvent(CHANNEL_CATEGORIES_REFETCH_EVENT));
+    });
   };
 
   return { mutate };

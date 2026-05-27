@@ -71,7 +71,36 @@ describe('CameraDeviceMenu', () => {
     expect(raw).toBeTruthy();
     expect(JSON.parse(raw!)).toMatchObject({ videoInputId: 'cam-B' });
 
-    // userEnabled false → true 패턴 (즉시 false 후 setTimeout으로 true)
+    // localStream이 null이면 (스트림 없음) 즉시 true로 복귀
+    expect(useCameraStore.getState().userEnabled).toBe(true);
+  });
+
+  it('device 선택 + localStream 있음 → userEnabled false, ended 이벤트 후 true 복귀', async () => {
+    const enumerateDevices = vi.fn().mockResolvedValue([
+      { deviceId: 'cam-A', kind: 'videoinput', label: 'A', groupId: '' },
+    ]);
+    vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices } });
+
+    // ended 이벤트를 수동으로 발생시킬 수 있는 mock track
+    const captured: { handler: (() => void) | null } = { handler: null };
+    const mockTrack = {
+      addEventListener: (_event: string, handler: () => void, _opts?: unknown) => { captured.handler = handler; },
+      stop: vi.fn(),
+    };
+    const mockStream = { getTracks: () => [mockTrack] } as unknown as MediaStream;
+    useCameraStore.setState({ localStream: mockStream });
+
+    const { getByRole, findByText } = render(<CameraDeviceMenu />);
+    fireEvent.click(getByRole('button'));
+    const itemA = await findByText('A');
+    fireEvent.click(itemA);
+
+    // 즉시 false (track ended 아직 미발생)
     expect(useCameraStore.getState().userEnabled).toBe(false);
+    expect(captured.handler).not.toBeNull();
+
+    // ended 이벤트 발생 → true 복귀
+    captured.handler!();
+    expect(useCameraStore.getState().userEnabled).toBe(true);
   });
 });

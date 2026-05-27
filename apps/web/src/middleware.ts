@@ -14,9 +14,14 @@ export default auth(async (req) => {
     return; // NextAuth의 기본 처리에 위임
   }
 
-  // 비인증 → NextAuth가 /login 리다이렉트
+  // 비인증 → /login 리다이렉트 (원래 경로를 callbackUrl로 보존해 로그인 후 복귀)
   if (!session?.user) {
-    return; // 기존 auth() 로직 (authorized callback)이 redirect
+    const loginUrl = new URL('/login', nextUrl);
+    const callbackUrl = nextUrl.pathname + nextUrl.search;
+    if (callbackUrl !== '/') {
+      loginUrl.searchParams.set('callbackUrl', callbackUrl);
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
   // 인증된 사용자: 유지보수 모드 체크

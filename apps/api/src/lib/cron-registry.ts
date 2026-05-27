@@ -89,27 +89,35 @@ export async function executeCron(name: string, triggeredBy: 'CRON' | 'MANUAL'):
   try {
     const result = await fn();
     const endedAt = new Date();
-    await prisma.cronJobRun.update({
-      where: { id: run.id },
-      data: {
-        endedAt,
-        durationMs: endedAt.getTime() - startedAt.getTime(),
-        status: CronJobRunStatus.SUCCESS,
-        resultJson: result !== undefined ? JSON.stringify(result).slice(0, RESULT_MAX_LEN) : null,
-      },
-    });
+    try {
+      await prisma.cronJobRun.update({
+        where: { id: run.id },
+        data: {
+          endedAt,
+          durationMs: endedAt.getTime() - startedAt.getTime(),
+          status: CronJobRunStatus.SUCCESS,
+          resultJson: result !== undefined ? JSON.stringify(result).slice(0, RESULT_MAX_LEN) : null,
+        },
+      });
+    } catch (updateErr) {
+      console.error('[cron-registry] failed to update run status to SUCCESS', updateErr);
+    }
   } catch (err) {
     const endedAt = new Date();
     const msg = err instanceof Error ? err.message : String(err);
-    await prisma.cronJobRun.update({
-      where: { id: run.id },
-      data: {
-        endedAt,
-        durationMs: endedAt.getTime() - startedAt.getTime(),
-        status: CronJobRunStatus.FAILED,
-        errorMessage: msg.slice(0, ERROR_MAX_LEN),
-      },
-    });
+    try {
+      await prisma.cronJobRun.update({
+        where: { id: run.id },
+        data: {
+          endedAt,
+          durationMs: endedAt.getTime() - startedAt.getTime(),
+          status: CronJobRunStatus.FAILED,
+          errorMessage: msg.slice(0, ERROR_MAX_LEN),
+        },
+      });
+    } catch (updateErr) {
+      console.error('[cron-registry] failed to update run status to FAILED', updateErr);
+    }
   }
 }
 

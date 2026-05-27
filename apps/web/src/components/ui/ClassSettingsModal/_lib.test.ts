@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { canEditClassSettings, canManageMember, TAB_IDS } from './_lib';
 
 describe('TAB_IDS', () => {
-  it('TAB_IDS includes auto-messages + camera-detection and matches current tab count', () => {
+  it('TAB_IDS includes auto-messages and matches current tab count', () => {
     expect(TAB_IDS).toContain('auto-messages');
-    expect(TAB_IDS).toContain('camera-detection');
-    expect(TAB_IDS).toHaveLength(11);
+    // 라운지 기능 비활성화([LOUNGE-DISABLED])로 'lounge' 탭 제거 → 9개
+    expect(TAB_IDS).not.toContain('lounge');
+    expect(TAB_IDS).toHaveLength(9);
   });
 });
 

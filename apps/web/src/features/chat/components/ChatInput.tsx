@@ -1,16 +1,24 @@
 'use client';
 
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Paperclip, Send, Smile, X } from 'lucide-react';
-import { useEditor, EditorContent, type Editor } from '@tiptap/react';
+import { Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
+import { useEditor, useEditorState, EditorContent, type Editor, ReactNodeViewRenderer } from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
+import { CodeBlockView } from './CodeBlockView';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Mention from '@tiptap/extension-mention';
+import Link from '@tiptap/extension-link';
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import { createLowlight, common } from 'lowlight';
 import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
-import { formatFileSize, replaceEmojiShortcodes } from './_lib';
+import { formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
+import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
+
+const lowlight = createLowlight(common);
 
 const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
 
@@ -22,6 +30,7 @@ function editorToMarkdown(editor: Editor): string {
 interface ChatInputProps {
   onSend: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
   onTyping?: () => void;
+  onTypingStop?: () => void;
   disabled?: boolean;
   classId?: string | null;
   channelId?: string | null;
@@ -42,7 +51,7 @@ export interface ChatInputHandle {
   focus: () => void;
 }
 
-export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, disabled, classId, channelId, channelName, channelType }, ref) {
+export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, onTypingStop, disabled, classId, channelId, channelName, channelType }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [isSending, setIsSending] = useState(false);
   // isSending state는 React batch 때문에 같은 microtask 내 중복 호출 시 stale.
@@ -51,11 +60,16 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // editorProps.handlePaste에서 호출. useEditor는 1회 호출이라 직접 closure로 사용 시 stale.
   const processFilesRef = useRef<(files: File[]) => void>(() => {});
   const [showEmoji, setShowEmoji] = useState(false);
+  const [showLinkPopover, setShowLinkPopover] = useState(false);
+  const [linkInputValue, setLinkInputValue] = useState('');
+  const linkInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const classIdRef = useRef(classId);
   classIdRef.current = classId;
   const onSendRef = useRef(onSend);
   onSendRef.current = onSend;
+  const onTypingStopRef = useRef(onTypingStop);
+  onTypingStopRef.current = onTypingStop;
   const filesRef = useRef(files);
   filesRef.current = files;
 
@@ -69,6 +83,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const groupMentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
   const mentionPopupRef = useRef<MentionPopupHandle | null>(null);
   const groupMentionPopupRef = useRef<GroupMentionPopupHandle | null>(null);
+  // 자기 폼 참조 — Enter 전송 시 정적 id(getElementById)는 스레드/메인 컴포저가 동시에 있을 때
+  // 첫 번째(메인) 폼을 submit하는 버그가 있어, 이 인스턴스의 폼을 직접 submit한다.
+  const formRef = useRef<HTMLFormElement>(null);
 
   const editor = useEditor({
     extensions: [
@@ -90,7 +107,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       }),
       StarterKit.configure({
         hardBreak: false, // Shift+Enter를 splitBlock으로 대체
-        codeBlock: { HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1 overflow-x-auto max-w-full' } },
+        codeBlock: false,
         code: { HTMLAttributes: { class: 'rounded bg-zinc-700/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
         bulletList: { HTMLAttributes: { class: 'ml-4 list-disc' } },
         orderedList: { HTMLAttributes: { class: 'ml-4 list-decimal' } },
@@ -99,10 +116,18 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         italic: { HTMLAttributes: { class: 'italic' } },
         strike: { HTMLAttributes: { class: 'line-through text-zinc-500' } },
       }),
+      CodeBlockLowlight.extend({
+        addNodeView() { return ReactNodeViewRenderer(CodeBlockView); },
+      }).configure({
+        lowlight,
+        defaultLanguage: 'plaintext',
+        HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1 overflow-x-auto max-w-full' },
+      }),
+      Link.configure({ openOnClick: false, autolink: true }),
       Placeholder.configure({
         placeholder: channelName
           ? channelType === 'DM'
-            ? `@ ${channelName}에게 메시지 보내기`
+            ? `@${channelName}에게 메시지 보내기`
             : `# ${channelName}에 메시지 보내기`
           : '메시지를 입력하세요...',
         emptyEditorClass: 'is-editor-empty',
@@ -240,7 +265,22 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             if (file) pasted.push(file);
           }
         }
-        if (pasted.length === 0) return false;
+        if (pasted.length === 0) {
+          // 코드 추정 여러 줄 텍스트 → 단일 코드블록(줄바꿈 보존). 그 외는 기본 동작.
+          const text = (event as ClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+          // 이미 코드블록 안이면 감싸지 않고 기본 동작(코드 라인 그대로 삽입) — 중첩/분할 방지.
+          const { state, dispatch } = _view;
+          let inCodeBlock = false;
+          state.doc.nodesBetween(state.selection.from, state.selection.to, (n) => { if (n.type.name === 'codeBlock') inCodeBlock = true; });
+          if (isLikelyCode(text) && !inCodeBlock) {
+            const cb = state.schema.nodes['codeBlock'];
+            if (cb) {
+              dispatch(state.tr.replaceSelectionWith(cb.create(null, text ? state.schema.text(text) : undefined)));
+              return true;
+            }
+          }
+          return false;
+        }
         processFilesRef.current(pasted);
         return true;
       },
@@ -258,8 +298,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         // Enter → 전송 (Shift+Enter는 커스텀 Extension에서 처리)
         if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
-          const form = document.getElementById('chat-input-form');
-          if (form) (form as HTMLFormElement).requestSubmit();
+          formRef.current?.requestSubmit();
           return true;
         }
 
@@ -274,11 +313,47 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     },
     onUpdate: ({ editor: e }) => {
       onTyping?.();
-      setCharCount(e.getText().length);
+      // 서버는 마크다운 직렬화 문자열 길이로 검증하므로 같은 기준으로 측정.
+      setCharCount(editorToMarkdown(e).length);
+    },
+    onBlur: () => {
+      onTypingStopRef.current?.();
     },
     editable: !disabled,
     immediatelyRender: false,
+  }, [channelId, channelName, channelType]);
+  // deps에 channelId/channelName/channelType — 채널↔DM 전환 또는 channelName이 뒤늦게
+  // 도착할 때 editor를 재생성해 placeholder를 최신화. 없으면 이전 값이 stale하게 남는다.
+
+  // 버블 메뉴 서식 활성 상태 — 선택 변경에 반응형. (BubbleMenu children은 selection 변경만으로
+  // 리렌더되지 않으므로 useEditorState로 구독해야 active 표시·코드블록 분기가 최신화된다.)
+  const bubbleState = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      touchesCodeBlock: e ? selectionTouchesCodeBlock(e) : false,
+      isBold: e?.isActive('bold') ?? false,
+      isItalic: e?.isActive('italic') ?? false,
+      isStrike: e?.isActive('strike') ?? false,
+      isCode: e?.isActive('code') ?? false,
+      isLink: e?.isActive('link') ?? false,
+    }),
   });
+  // editor가 null이면 useEditorState도 null — BubbleMenu는 editor 있을 때만 렌더되나 TS 좁히기용 폴백.
+  const bs = bubbleState ?? { touchesCodeBlock: false, isBold: false, isItalic: false, isStrike: false, isCode: false, isLink: false };
+
+  // 버블 기준 위치를 선택 head(드래그 끝점) 캐럿 좌표에 고정한다.
+  // 기본값은 선택 영역 '전체' 박스라서, 긴 코드블록을 아래로 드래그하면 시작점이 컴포저 스크롤 위로
+  // 사라지며 버블이 화면 최상단까지 끌려 올라간다. head는 항상 보이는 드래그 지점이라 이를 막는다.
+  // getBoundingClientRect를 매 측정마다 새로 계산해 스크롤·선택 변경에도 추적된다.
+  const bubbleReference = useCallback(() => {
+    if (!editor) return null;
+    return {
+      getBoundingClientRect: () => {
+        const c = editor.view.coordsAtPos(editor.state.selection.head);
+        return new DOMRect(c.left, c.top, 0, c.bottom - c.top);
+      },
+    };
+  }, [editor]);
 
   // 채널별 입력 중 임시 저장 — 채널 이동/새로고침 시 텍스트 보존.
   // 전송 성공 시 clearDraft()로 정리.
@@ -295,6 +370,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       requestAnimationFrame(() => editor.commands.focus());
     }
   }, [editor, disabled, classId]);
+
+  // 언마운트 시 typing-stop 발신 (ghost 인디케이터 방지)
+  useEffect(() => {
+    return () => {
+      onTypingStopRef.current?.();
+    };
+  }, []);
 
   useImperativeHandle(ref, () => ({
     insertText: (text: string) => {
@@ -434,14 +516,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
     sendingRef.current = true;
     setIsSending(true);
-    // editor 비우고 + draft 제거 + filesRef도 즉시 비움 (다음 호출에서 stale 사용 방지).
-    clearDraft();
-    setFiles([]);
-    filesRef.current = [];
-    editor.commands.focus();
 
     try {
       await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
+      // 전송 성공 후에만 초기화 — 실패 시 사용자가 내용을 재확인·재전송할 수 있도록 보존.
+      clearDraft();
+      setFiles([]);
+      filesRef.current = [];
     } finally {
       sendingRef.current = false;
       setIsSending(false);
@@ -449,11 +530,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     }
   }, [editor, clearDraft]);
 
-  const hasUploading = files.some((f) => f.uploading);
+  // 아직 결과도 오류도 없는 파일 = 실제로 업로드 중인 파일 (handleSubmit의 가드와 동일 기준)
+  const hasUploading = files.some((f) => !f.result && !f.error);
+  const uploadedFileCount = files.filter((f) => f.result).length;
   const isEmpty = !editor?.getText().trim();
 
   return (
     <form
+      ref={formRef}
       id="chat-input-form"
       onSubmit={handleSubmit}
       onDragOver={handleDragOver}
@@ -474,31 +558,43 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       )}
 
       {/* 멘션 팝업 — 사용자 */}
-      {mentionPopup && classId && (
-        <MentionPopupWrapper
-          ref={mentionPopupRef}
-          query={mentionPopup.query}
-          classId={classId}
-          onSelect={(user) => {
-            mentionCommandRef.current?.({ id: user.id, label: user.name });
-            setMentionPopup(null);
-          }}
-          onClose={() => setMentionPopup(null)}
-        />
+      {mentionPopup && (
+        classId ? (
+          <MentionPopupWrapper
+            ref={mentionPopupRef}
+            query={mentionPopup.query}
+            classId={classId}
+            onSelect={(user) => {
+              mentionCommandRef.current?.({ id: user.id, label: user.name });
+              setMentionPopup(null);
+            }}
+            onClose={() => setMentionPopup(null)}
+          />
+        ) : (
+          <div className="absolute bottom-full left-0 mb-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-400 shadow-xl z-50">
+            불러오는 중…
+          </div>
+        )
       )}
 
       {/* 멘션 팝업 — 그룹 (@@) */}
-      {groupMentionPopup && classId && (
-        <GroupMentionPopupWrapper
-          ref={groupMentionPopupRef}
-          query={groupMentionPopup.query}
-          classId={classId}
-          onSelect={(group) => {
-            groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
-            setGroupMentionPopup(null);
-          }}
-          onClose={() => setGroupMentionPopup(null)}
-        />
+      {groupMentionPopup && (
+        classId ? (
+          <GroupMentionPopupWrapper
+            ref={groupMentionPopupRef}
+            query={groupMentionPopup.query}
+            classId={classId}
+            onSelect={(group) => {
+              groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
+              setGroupMentionPopup(null);
+            }}
+            onClose={() => setGroupMentionPopup(null)}
+          />
+        ) : (
+          <div className="absolute bottom-full left-0 mb-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-400 shadow-xl z-50">
+            불러오는 중…
+          </div>
+        )
       )}
 
       {/* 파일 미리보기 */}
@@ -518,7 +614,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               {pf.uploading && (
                 <span className="relative tabular-nums text-zinc-400">{pf.progress ?? 0}%</span>
               )}
-              {pf.error && <span className="relative text-red-400" title={pf.error}>!</span>}
+              {pf.error && <span className="relative text-red-400 text-[10px] leading-tight max-w-[120px] truncate">{pf.error}</span>}
               <button type="button" onClick={() => removeFile(i)} className="text-zinc-500 hover:text-white"><X size={12} /></button>
             </div>
           ))}
@@ -526,6 +622,80 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       )}
 
       <div className="rounded-lg bg-[#40444b]">
+        {editor && (
+          <BubbleMenu editor={editor} updateDelay={0} getReferencedVirtualElement={bubbleReference} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
+            {bs.touchesCodeBlock ? (
+              // 코드블록에 걸친 선택: 인라인 서식 불가 → 코드블록 해제(줄 단위 단락 환원)만 노출(활성 표시).
+              <button type="button" title="코드블록 해제" onMouseDown={(e) => { e.preventDefault(); releaseCodeBlock(editor); }}
+                className="rounded px-1.5 py-0.5 text-xs bg-zinc-600 text-white">{'{ }'}</button>
+            ) : (
+              <>
+                {([
+                  ['isBold', '굵게', () => editor.chain().focus().toggleBold().run(), 'B'],
+                  ['isItalic', '기울임', () => editor.chain().focus().toggleItalic().run(), 'I'],
+                  ['isStrike', '취소선', () => editor.chain().focus().toggleStrike().run(), 'S'],
+                ] as const).map(([key, title, cmd, label]) => (
+                  <button key={key} type="button" onMouseDown={(e) => { e.preventDefault(); cmd(); }} title={title}
+                    className={`rounded px-1.5 py-0.5 text-xs ${bs[key] ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>
+                    {label}
+                  </button>
+                ))}
+                <button type="button" title="코드" onMouseDown={(e) => {
+                  e.preventDefault();
+                  if (selectionTouchesCodeBlock(editor)) { releaseCodeBlock(editor); return; }
+                  const { from, to } = editor.state.selection;
+                  const multiline = editor.state.doc.textBetween(from, to, '\n').includes('\n');
+                  if (multiline) insertCodeBlockFromSelection(editor);
+                  else editor.chain().focus().toggleCode().run();
+                }} className={`rounded px-1.5 py-0.5 text-xs ${bs.isCode ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>{'<>'}</button>
+                <span className="relative">
+                  <button type="button" onMouseDown={(e) => {
+                    e.preventDefault();
+                    setLinkInputValue(editor.getAttributes('link')['href'] ?? '');
+                    setShowLinkPopover((v) => !v);
+                    setTimeout(() => linkInputRef.current?.focus(), 0);
+                  }} title="링크"
+                    className={`rounded px-1.5 py-0.5 text-xs ${bs.isLink ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
+                  {showLinkPopover && (
+                    <span className="absolute left-0 top-full mt-1 flex items-center gap-1 rounded border border-zinc-600 bg-[#232428] p-1 shadow-xl z-50" style={{ minWidth: '200px' }}>
+                      <input
+                        ref={linkInputRef}
+                        type="url"
+                        value={linkInputValue}
+                        onChange={(e) => setLinkInputValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (linkInputValue) editor.chain().focus().setLink({ href: linkInputValue }).run();
+                            else editor.chain().focus().unsetLink().run();
+                            setShowLinkPopover(false);
+                          } else if (e.key === 'Escape') {
+                            setShowLinkPopover(false);
+                            editor.commands.focus();
+                          }
+                        }}
+                        placeholder="https://..."
+                        className="flex-1 min-w-0 rounded bg-zinc-700 px-1.5 py-0.5 text-xs text-white placeholder-zinc-500 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          if (linkInputValue) editor.chain().focus().setLink({ href: linkInputValue }).run();
+                          else editor.chain().focus().unsetLink().run();
+                          setShowLinkPopover(false);
+                        }}
+                        className="rounded bg-orange-600 px-1.5 py-0.5 text-xs text-white hover:bg-orange-500"
+                      >확인</button>
+                    </span>
+                  )}
+                </span>
+                <button type="button" onMouseDown={(e) => { e.preventDefault(); if (selectionTouchesCodeBlock(editor)) releaseCodeBlock(editor); else insertCodeBlockFromSelection(editor); }} title="코드블록"
+                  className="rounded px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white">{'{ }'}</button>
+              </>
+            )}
+          </BubbleMenu>
+        )}
         <div className="flex items-center gap-1.5 px-3 py-1.5">
           <button
             type="button"
@@ -578,20 +748,21 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
           <button
             type="submit"
-            disabled={(isEmpty && files.filter((f) => f.result).length === 0) || disabled || isSending || hasUploading}
-            className={`rounded-md p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || files.filter((f) => f.result).length > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
+            disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
+            className={`rounded-md p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
             aria-label="전송"
           >
-            <Send size={18} />
+            {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
         </div>
       </div>
 
       {/* 글자 수 경고만 표시 (단축키 힌트 제거 — 컴팩트화) */}
-      {charCount > 3500 && (
+      {/* 서버 하드캡: ABSOLUTE_MAX_MESSAGE_LENGTH = 2000 (lib/system-settings.ts) */}
+      {charCount > 1700 && (
         <div className="mt-1 px-1 text-right text-[10px]">
-          <span className={charCount > 4000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>
-            {charCount}/4000
+          <span className={charCount > 2000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>
+            {charCount}/2000
           </span>
         </div>
       )}

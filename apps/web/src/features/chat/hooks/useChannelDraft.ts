@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { Editor } from '@tiptap/react';
+import { safeLocalStorage } from '@/lib/storage';
 
 const DRAFT_KEY_PREFIX = 'campfire:draft:';
 const SAVE_DEBOUNCE_MS = 500;
@@ -30,14 +31,14 @@ export function useChannelDraft(channelId: string | null, editor: Editor | null)
     if (!channelId || !editor) return;
     if (restoredForChannelRef.current === channelId) return;
 
-    const stored = localStorage.getItem(DRAFT_KEY_PREFIX + channelId);
+    const stored = safeLocalStorage.getItem(DRAFT_KEY_PREFIX + channelId);
     if (stored) {
       try {
         const json = JSON.parse(stored);
         editor.commands.setContent(json);
       } catch {
         // 손상된 draft — 조용히 제거.
-        localStorage.removeItem(DRAFT_KEY_PREFIX + channelId);
+        safeLocalStorage.removeItem(DRAFT_KEY_PREFIX + channelId);
       }
     } else {
       // 채널 전환 시 이전 채널 draft가 editor에 남아있을 수 있어 명시 clear.
@@ -56,13 +57,9 @@ export function useChannelDraft(channelId: string | null, editor: Editor | null)
       debounceRef.current = setTimeout(() => {
         if (!editor) return;
         if (editor.isEmpty) {
-          localStorage.removeItem(DRAFT_KEY_PREFIX + targetChannelId);
+          safeLocalStorage.removeItem(DRAFT_KEY_PREFIX + targetChannelId);
         } else {
-          try {
-            localStorage.setItem(DRAFT_KEY_PREFIX + targetChannelId, JSON.stringify(editor.getJSON()));
-          } catch {
-            // localStorage quota 초과 등 — 저장 실패해도 silent (입력 자체는 영향 없음).
-          }
+          safeLocalStorage.setItem(DRAFT_KEY_PREFIX + targetChannelId, JSON.stringify(editor.getJSON()));
         }
       }, SAVE_DEBOUNCE_MS);
     }
@@ -78,7 +75,7 @@ export function useChannelDraft(channelId: string | null, editor: Editor | null)
   }, [channelId, editor]);
 
   function clearDraft() {
-    if (channelId) localStorage.removeItem(DRAFT_KEY_PREFIX + channelId);
+    if (channelId) safeLocalStorage.removeItem(DRAFT_KEY_PREFIX + channelId);
     if (editor) editor.commands.clearContent();
   }
 

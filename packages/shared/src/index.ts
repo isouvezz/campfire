@@ -11,6 +11,7 @@ export {
   type ChannelMetaInput,
 } from './permissions/channel-access';
 export { canUseLoungePowerTools } from './permissions/lounge-powers';
+export { canManagePins } from './permissions/pin-powers';
 export {
   HEARTBEAT_FRESHNESS_MS,
   kstStartOfToday,

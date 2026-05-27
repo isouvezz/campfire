@@ -1,6 +1,7 @@
 'use client';
 
 import type { PipPosition } from '@/lib/media-settings';
+import { safeLocalStorage } from '@/lib/storage';
 
 /**
  * 카메라 PiP 위치 — 영상 채널 PiP와 별도 localStorage 키 사용.
@@ -10,27 +11,16 @@ const KEY = 'campfire:camera-pip-position:v1';
 const MINIMIZED_KEY = 'campfire:camera-pip-minimized:v1';
 
 export function getCameraPipMinimized(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(MINIMIZED_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return safeLocalStorage.getItem(MINIMIZED_KEY) === '1';
 }
 
 export function setCameraPipMinimized(value: boolean): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(MINIMIZED_KEY, value ? '1' : '0');
-  } catch {
-    /* noop */
-  }
+  safeLocalStorage.setItem(MINIMIZED_KEY, value ? '1' : '0');
 }
 
 export function getCameraPipPosition(): PipPosition | null {
-  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = safeLocalStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     if (
@@ -48,10 +38,5 @@ export function getCameraPipPosition(): PipPosition | null {
 }
 
 export function saveCameraPipPosition(pos: PipPosition): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(pos));
-  } catch {
-    /* quota or private mode — silently ignore */
-  }
+  safeLocalStorage.setItem(KEY, JSON.stringify(pos));
 }

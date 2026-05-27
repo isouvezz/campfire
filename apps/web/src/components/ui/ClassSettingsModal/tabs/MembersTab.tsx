@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { Search, ArrowRight, UserMinus } from 'lucide-react';
 import { getRoleLabel } from '@campfire/shared';
@@ -24,7 +24,7 @@ const ROLE_BADGE_CLASS: Record<string, string> = {
   STUDENT: 'bg-zinc-700/60 text-zinc-300',
 };
 
-export function MembersTab({ classId }: { classId: string }) {
+export function MembersTab({ classId, viewerRole }: { classId: string; viewerRole?: string }) {
   const { data: session } = useSession();
   const { toast } = useToast();
   const isAdmin = session?.user?.role === 'ADMIN';
@@ -32,19 +32,35 @@ export function MembersTab({ classId }: { classId: string }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionPendingUserId, setActionPendingUserId] = useState<string | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     const params = new URLSearchParams();
     if (search) params.set('search', search);
-    const res = await fetch(`/api/v1/classes/${classId}/members?${params.toString()}`);
-    const json = await res.json();
-    setMembers(json.data ?? []);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/v1/classes/${classId}/members?${params.toString()}`, { signal });
+      if (signal.aborted) return;
+      const json = await res.json();
+      setMembers(json.data ?? []);
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
   }, [classId, search]);
 
   useEffect(() => {
-    void reload();
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    debounceRef.current = setTimeout(() => { void reload(controller.signal); }, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      controller.abort();
+    };
   }, [reload]);
 
   async function changeRole(userId: string, role: 'STUDENT' | 'MENTOR') {
@@ -61,7 +77,7 @@ export function MembersTab({ classId }: { classId: string }) {
         return;
       }
       toast(`역할이 ${getRoleLabel(role)}(으)로 변경되었습니다`, 'success');
-      void reload();
+      void reload(new AbortController().signal);
     } finally {
       setActionPendingUserId(null);
     }
@@ -78,7 +94,7 @@ export function MembersTab({ classId }: { classId: string }) {
         return;
       }
       toast(`${name}님이 제외되었습니다`, 'success');
-      void reload();
+      void reload(new AbortController().signal);
     } finally {
       setActionPendingUserId(null);
     }
@@ -106,7 +122,7 @@ export function MembersTab({ classId }: { classId: string }) {
 
         {members.map((m) => {
           const isSelf = m.userId === session?.user?.id;
-          const canManage = !isSelf && canManageMember('INSTRUCTOR', m.role, isAdmin);
+          const canManage = !isSelf && canManageMember(viewerRole, m.role, isAdmin);
           const pending = actionPendingUserId === m.userId;
           const roleBadge = ROLE_BADGE_CLASS[m.role] ?? 'bg-zinc-700/60 text-zinc-300';
           return (

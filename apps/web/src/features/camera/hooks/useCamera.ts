@@ -22,8 +22,13 @@ export function useCamera(): void {
       if (!mounted) return;
       try {
         const settings = getMediaSettings();
+        // deviceId가 지정된 경우 facingMode와 동시에 전달하면 mobile에서 OverconstrainedError 또는
+        // 엉뚱한 카메라 선택 문제가 발생하므로 deviceId가 있을 때는 facingMode를 제거한다.
+        const videoConstraint: MediaTrackConstraints = settings.videoInputId
+          ? { deviceId: { ideal: settings.videoInputId } }
+          : { facingMode: 'user' };
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { deviceId: settings.videoInputId, facingMode: 'user' },
+          video: videoConstraint,
         });
         if (!mounted) {
           stream.getTracks().forEach((t) => t.stop());
@@ -64,6 +69,12 @@ export function useCamera(): void {
       if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     }
 
+    // camera-enable-request: CameraPromptModal의 "카메라 켜기" 버튼 → 채팅(룸 밖) 컨텍스트에서 카메라 ON
+    function onEnableRequest() {
+      useCameraStore.getState().setUserEnabled(true);
+    }
+    window.addEventListener('camera-enable-request', onEnableRequest);
+
     // 최초 1회 — 즉시 시작 (delay 없음)
     if (shouldRun(useCameraStore.getState())) {
       start();
@@ -86,6 +97,7 @@ export function useCamera(): void {
     return () => {
       mounted = false;
       if (restartTimer) clearTimeout(restartTimer);
+      window.removeEventListener('camera-enable-request', onEnableRequest);
       unsubscribe();
       stop();
     };

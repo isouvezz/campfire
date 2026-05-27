@@ -14,15 +14,14 @@ import {
   LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
   LOGIN_CARD_CLASSNAME,
-  LOGIN_REDIRECT_PATH,
   LOGO_BADGE_CLASSNAME,
   LOGO_EMOJI_CLASSNAME,
   NETWORK_ERROR,
   PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
-  getInputAriaProps,
   getSubmitAriaProps,
   parseLoginErrorMessage,
+  resolveSafeCallbackUrl,
   validateLoginInput,
 } from './_lib';
 
@@ -32,6 +31,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [emailBlurred, setEmailBlurred] = useState(false);
+  const [passwordBlurred, setPasswordBlurred] = useState(false);
 
   async function login(e: string, p: string) {
     setError('');
@@ -47,8 +48,10 @@ export default function LoginPage() {
         return;
       }
 
-      router.push(LOGIN_REDIRECT_PATH);
-      router.refresh();
+      setIsLoading(false);
+      // 로그인 전 접근하려던 경로(callbackUrl)로 복귀 — 없으면 기본 경로. 오픈 리다이렉트 방지 검증.
+      const callbackUrl = resolveSafeCallbackUrl(new URLSearchParams(window.location.search).get('callbackUrl'));
+      router.push(callbackUrl);
     } catch {
       setError(NETWORK_ERROR);
       setIsLoading(false);
@@ -60,6 +63,8 @@ export default function LoginPage() {
     const validationError = validateLoginInput(email, password);
     if (validationError) {
       setError(validationError);
+      setEmailBlurred(true);
+      setPasswordBlurred(true);
       return;
     }
     login(email, password);
@@ -88,10 +93,12 @@ export default function LoginPage() {
                 id="email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); }}
+                onBlur={() => setEmailBlurred(true)}
                 required
                 autoComplete="email"
-                {...getInputAriaProps(!!error)}
+                aria-invalid={emailBlurred && !!error}
+                aria-describedby={emailBlurred && !!error ? 'login-error' : undefined}
                 className={INPUT_CLASSNAME}
                 placeholder="you@likelion.org"
               />
@@ -105,10 +112,12 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => { setPassword(e.target.value); }}
+                onBlur={() => setPasswordBlurred(true)}
                 required
                 autoComplete="current-password"
-                {...getInputAriaProps(!!error)}
+                aria-invalid={passwordBlurred && !!error}
+                aria-describedby={passwordBlurred && !!error ? 'login-error' : undefined}
                 className={INPUT_CLASSNAME}
                 placeholder="••••••••"
               />

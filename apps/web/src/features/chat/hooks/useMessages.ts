@@ -6,11 +6,13 @@ import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@
 import type { Socket } from 'socket.io-client';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { isChannelMuted, isSoundEnabled } from '@/lib/notification-settings';
+import { isSelfDnd } from '@/lib/self-status';
 import { useToast } from '@/components/ui/Toast';
 import {
   buildOptimisticMessage,
   checkSendRateLimit,
   isFailedMessageId,
+  isOptimisticMessageId,
   makeFailedId,
   makeTempId,
   trimMessages,
@@ -113,7 +115,13 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
           meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
         };
         if (controller.signal.aborted) return;
-        setMessages(json.data);
+        // 백그라운드 갱신 시 optimistic·failed 메시지 보존 (resyncMessages와 동일 머지 로직)
+        setMessages((prev) => {
+          const pending = prev.filter((m) => isOptimisticMessageId(m.id) || isFailedMessageId(m.id));
+          const serverIds = new Set(json.data.map((m) => m.id));
+          const keptPending = pending.filter((m) => !serverIds.has(m.id));
+          return [...json.data, ...keptPending];
+        });
         cursorRef.current = json.meta.pagination.nextCursor;
         setHasMore(json.meta.pagination.hasMore);
       } catch (e) {
@@ -166,6 +174,25 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     return () => controller.abort();
   }, [targetMessageId, channelId]);
 
+  // 소켓 재연결 시 현재 채널 메시지 리싱크 — 오프라인 구간에 수신된 메시지 보충
+  const resyncMessages = useCallback(async () => {
+    const chId = lastLoadedChannelRef.current;
+    if (!chId) return;
+    try {
+      const res = await fetch(`/api/v1/channels/${chId}/messages?limit=50`);
+      if (!res.ok) return;
+      const json = await res.json() as { data: MessageDto[] };
+      if (lastLoadedChannelRef.current !== chId) return; // await 중 채널 전환 가드
+      setMessages((prev) => {
+        // optimistic(temp)·failed 메시지는 보존, 서버 메시지는 id로 머지(중복 제거)
+        const pending = prev.filter((m) => isOptimisticMessageId(m.id) || isFailedMessageId(m.id));
+        const serverIds = new Set(json.data.map((m) => m.id));
+        const keptPending = pending.filter((m) => !serverIds.has(m.id));
+        return [...json.data, ...keptPending];
+      });
+    } catch { /* non-critical */ }
+  }, []);
+
   // Socket.io 룸 join/leave + reconnect re-join
   useEffect(() => {
     if (!socket || !channelId) return;
@@ -177,14 +204,18 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     };
     joinRoom();
 
-    // reconnect 시 자동 re-join
-    socket.on('connect', joinRoom);
+    // reconnect 시 자동 re-join + 메시지 리싱크 (오프라인 구간 수신 누락 방지)
+    const handleReconnectJoin = () => {
+      joinRoom();
+      void resyncMessages();
+    };
+    socket.on('connect', handleReconnectJoin);
 
     return () => {
-      socket.off('connect', joinRoom);
+      socket.off('connect', handleReconnectJoin);
       socket.emit('chat:channel:leave', channelId);
     };
-  }, [socket, channelId]);
+  }, [socket, channelId, resyncMessages]);
 
   // Socket.io 실시간 메시지 수신 (다른 사용자의 메시지)
   useEffect(() => {
@@ -216,8 +247,8 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         return trimMessages([msg, ...prev]);
       });
 
-      // 탭이 비활성 + 음소거 아닌 채널 + 소리 활성화 시 알림음
-      if (document.hidden && isSoundEnabled() && !isChannelMuted(payload.channelId)) {
+      // 탭이 비활성 + 음소거 아닌 채널 + 소리 활성화 + DND 아닐 때 알림음
+      if (document.hidden && isSoundEnabled() && !isChannelMuted(payload.channelId) && !isSelfDnd()) {
         playNotificationSound();
       }
     }
@@ -240,9 +271,24 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       window.dispatchEvent(new CustomEvent('reaction-updated', { detail: payload }));
     }
 
-    // 핀 변경 → PinPanel에 전파
-    function handlePinChanged(payload: { channelId: string }) {
+    // 핀 변경 → PinPanel에 전파 + 현재 채널이면 타임라인 메시지의 pinnedAt 동기화.
+    // 소켓 이벤트는 messageId/새 상태를 싣지 않으므로 pins를 재조회해 전체 메시지에 반영.
+    // (없으면 토글 직후 배지·핀 활성색이 리로드 전까지 stale)
+    async function handlePinChanged(payload: { channelId: string }) {
       window.dispatchEvent(new CustomEvent('pin-changed', { detail: payload }));
+      if (lastLoadedChannelRef.current !== payload.channelId) return;
+      try {
+        const res = await fetch(`/api/v1/channels/${payload.channelId}/pins`);
+        if (!res.ok) return;
+        const json = await res.json() as { data: { id: string; pinnedAt: string }[] };
+        // await 동안 채널 전환됐으면 다른 채널 메시지에 잘못 반영 방지
+        if (lastLoadedChannelRef.current !== payload.channelId) return;
+        const pinnedMap = new Map(json.data.map((p) => [p.id, p.pinnedAt]));
+        setMessages((prev) => prev.map((m) => {
+          const next = pinnedMap.get(m.id) ?? null;
+          return m.pinnedAt === next ? m : { ...m, pinnedAt: next };
+        }));
+      } catch { /* non-critical: 다음 로드 시 보정 */ }
     }
 
     // 스레드 답글 → replyCount 갱신 + ThreadPanel에 전파
@@ -507,10 +553,30 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
           setMessages((prev) =>
             prev.map((m) => m.id === messageId ? { ...m, content: originalContent } : m),
           );
+          toast('메시지를 수정할 수 없습니다', 'error');
         }
       });
+    } else {
+      // 오프라인: REST 폴백
+      fetch(`/api/v1/messages/${messageId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      }).then((res) => {
+        if (!res.ok) {
+          setMessages((prev) =>
+            prev.map((m) => m.id === messageId ? { ...m, content: originalContent } : m),
+          );
+          toast('메시지를 수정할 수 없습니다', 'error');
+        }
+      }).catch(() => {
+        setMessages((prev) =>
+          prev.map((m) => m.id === messageId ? { ...m, content: originalContent } : m),
+        );
+        toast('메시지를 수정할 수 없습니다', 'error');
+      });
     }
-  }, []);
+  }, [toast]);
 
   const deleteMessage = useCallback((messageId: string) => {
     // 삭제 전 메시지 백업 (실패 시 복원용)
@@ -523,18 +589,52 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     const s = socketRef.current;
     if (s?.connected) {
       s.emit('chat:message:delete', { messageId }, (result: { ok: boolean }) => {
-        if (!result.ok && deleted) {
-          // 실패 시 메시지 복원
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === messageId)) return prev;
-            return [deleted!, ...prev].sort((a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-            );
-          });
+        if (result.ok) {
+          toast('메시지가 삭제되었습니다', 'success');
+        } else {
+          // 실패 시 메시지 복원 + 에러 토스트
+          if (deleted) {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === messageId)) return prev;
+              return [deleted!, ...prev].sort((a, b) =>
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+              );
+            });
+          }
+          toast('메시지를 삭제할 수 없습니다', 'error');
         }
       });
+    } else {
+      // 오프라인: REST 폴백
+      fetch(`/api/v1/messages/${messageId}`, { method: 'DELETE' })
+        .then((res) => {
+          if (res.ok) {
+            toast('메시지가 삭제되었습니다', 'success');
+          } else {
+            if (deleted) {
+              setMessages((prev) => {
+                if (prev.some((m) => m.id === messageId)) return prev;
+                return [deleted!, ...prev].sort((a, b) =>
+                  new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+                );
+              });
+            }
+            toast('메시지를 삭제할 수 없습니다', 'error');
+          }
+        })
+        .catch(() => {
+          if (deleted) {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === messageId)) return prev;
+              return [deleted!, ...prev].sort((a, b) =>
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+              );
+            });
+          }
+          toast('연결이 끊겨 처리할 수 없습니다', 'error');
+        });
     }
-  }, []);
+  }, [toast]);
 
   // 실패한 메시지 재전송 — 사용자가 직접 retry 버튼 클릭. rate limit 우회 (이미 1회 차단된 송신).
   const retryMessage = useCallback((failedId: string) => {
@@ -551,6 +651,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   }, []);
 
   // 소켓 재연결 시 실패한 메시지 자동 재전송 (오프라인 큐)
+  // socket을 dep에 포함해 소켓 인스턴스 교체 시 새 인스턴스에도 리스너 등록.
   useEffect(() => {
     const s = socketRef.current;
     if (!s) return;
@@ -567,7 +668,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     s.on('connect', handleReconnect);
     return () => { s.off('connect', handleReconnect); };
-  }, [sendMessage]);
+  }, [socket, sendMessage]);
 
   return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage };
 }

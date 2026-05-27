@@ -50,15 +50,15 @@ variable "instance_shape" {
 }
 
 variable "instance_ocpus" {
-  description = "OCPU 수 (A1.Flex: 최대 4 무료)"
+  description = "OCPU 수 (A1.Flex). 앱 티어 스케일업(2026-05-27): web×2/api×2 레플리카 수용 위해 8."
   type        = number
-  default     = 2
+  default     = 8
 }
 
 variable "instance_memory_gb" {
-  description = "메모리 GB (A1.Flex: OCPU당 6GB, 최대 24GB 무료)"
+  description = "메모리 GB (A1.Flex: OCPU당 6GB). 8 OCPU → 48GB."
   type        = number
-  default     = 12
+  default     = 48
 }
 
 variable "instance_name" {
@@ -86,6 +86,63 @@ variable "subnet_cidr" {
   description = "Public Subnet CIDR 블록"
   type        = string
   default     = "10.0.1.0/24"
+}
+
+# ============================================
+# managed PostgreSQL (db.tf) — DB 분리
+# ============================================
+variable "db_subnet_cidr" {
+  description = "DB 전용 private subnet CIDR (앱 subnet과 겹치지 않게)"
+  type        = string
+  default     = "10.0.2.0/24"
+}
+
+variable "db_pg_version" {
+  description = "PostgreSQL 메이저 버전(스키마 기준 16)"
+  type        = string
+  default     = "16"
+}
+
+variable "db_shape" {
+  description = "managed PG flex shape. OCI가 OCPU/메모리를 붙여 확장(.4.32GB)하므로, state drift(강제 재생성) 방지를 위해 확장형 그대로 사용."
+  type        = string
+  default     = "PostgreSQL.VM.Standard.E5.Flex.4.32GB"
+}
+
+variable "db_instance_count" {
+  description = "노드 수 — HA는 2 이상"
+  type        = number
+  default     = 2
+}
+
+variable "db_ocpu_count" {
+  description = "노드당 OCPU"
+  type        = number
+  default     = 4
+}
+
+variable "db_memory_gbs" {
+  description = "노드당 메모리(GB)"
+  type        = number
+  default     = 32
+}
+
+variable "db_storage_iops" {
+  description = "스토리지 IOPS(용량/shape에 맞춰 산정 — apply 전 OCI 권장값 확인)"
+  type        = number
+  default     = 75000
+}
+
+variable "db_admin_username" {
+  description = "managed PG 관리자 계정명"
+  type        = string
+  default     = "campfire_admin"
+}
+
+variable "db_admin_password" {
+  description = "managed PG 관리자 비밀번호 (민감 — tfvars에만, 커밋 금지)"
+  type        = string
+  sensitive   = true
 }
 
 # ============================================

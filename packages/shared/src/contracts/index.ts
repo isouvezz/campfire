@@ -67,6 +67,12 @@ export interface MessageDto {
   replyCount?: number;
   attachments?: AttachmentDto[];
   reactions?: ReactionGroup[];
+  /** 고정 시각. null이면 미고정. ISO 문자열. */
+  pinnedAt?: string | null;
+  /** 스레드 마지막 답글 시각(ISO). 답글 없으면 미포함/null. */
+  threadLastReplyAt?: string | null;
+  /** 스레드 참여자(중복 제거, 최대 3명) — 부모 요약 아바타용. */
+  threadParticipants?: { id: string; name: string; avatarUrl?: string | null }[];
 }
 
 export interface ClassDto {

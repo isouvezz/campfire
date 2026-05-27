@@ -70,7 +70,7 @@ export function LoungeControlBar({
           <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" participant={localParticipant} /></div>
+        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" /></div>
       </div>
 
       {/* 카메라 */}
@@ -84,7 +84,7 @@ export function LoungeControlBar({
           <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" participant={localParticipant} /></div>
+        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
       </div>
 
       {/* 캐릭터 변경 */}

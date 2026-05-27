@@ -13,6 +13,7 @@ import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
+import { CaptureMonitor } from '@/features/captures/components/CaptureMonitor';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
@@ -36,6 +37,8 @@ import { useCamera } from '@/features/camera/hooks/useCamera';
 import { useCameraCapture } from '@/features/camera/hooks/useCameraCapture';
 import { useCameraStore } from '@/features/camera/store';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
+import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
+import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 
 export function AppShell() {
   const router = useRouter();
@@ -58,6 +61,7 @@ export function AppShell() {
   const { data: session } = useSession();
   const { toast } = useToast();
   const activeTab = tabFromPathname(pathname);
+  const capturesActive = /^\/c\/[^/]+\/captures(\/|$)/.test(pathname);
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
 
@@ -71,7 +75,7 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
-  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedClassId, selectedChannel?.id ?? null, socket);
+  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket);
   const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
     notifications: threadNotifications,
@@ -104,9 +108,31 @@ export function AppShell() {
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
-  const [isVoiceFullscreen, setIsVoiceFullscreen] = useState(false);
+  // 음성채널 화면공유 활성 여부 — VoiceRoom의 ScreenShareStage가 voice-screenshare-changed로 통지.
+  // true면 메인을 상단(공유)/하단(채팅)으로 분할.
+  const [screenShareActive, setScreenShareActive] = useState(false);
   const favoriteMutation = useChannelFavorite(selectedClassId);
   const branding = useClassBranding(selectedClassId);
+
+  // 음성채널 화면공유 분할 on/off — 스테이지가 실제로 보일 때(active)만 분할.
+  useEffect(() => {
+    function onShareChanged(e: Event) {
+      const active = (e as CustomEvent<{ active: boolean }>).detail?.active ?? false;
+      setScreenShareActive(active);
+    }
+    window.addEventListener('voice-screenshare-changed', onShareChanged);
+    return () => window.removeEventListener('voice-screenshare-changed', onShareChanged);
+  }, []);
+
+  // 음성 연결 종료 시 분할 해제 (스테이지가 unmount되며 count=0을 못 보낼 수 있음).
+  useEffect(() => {
+    if (!voice.connection) setScreenShareActive(false);
+  }, [voice.connection]);
+
+  // 음성 입장 실패 → 사용자에게 토스트 (joinError는 useVoiceChannel가 set)
+  useEffect(() => {
+    if (voice.joinError) toast(voice.joinError, 'error');
+  }, [voice.joinError, toast]);
 
   // 브라우저 알림 권한 요청
   useEffect(() => {
@@ -133,7 +159,9 @@ export function AppShell() {
     function syncStatus(e: Event): void {
       const detail = (e as CustomEvent).detail;
       if (typeof detail?.status === 'string') {
-        setCurrentUserStatus(detail.status.toLowerCase());
+        const s = detail.status.toLowerCase();
+        setCurrentUserStatus(s);
+        setSelfStatus(s);
       }
     }
     window.addEventListener('user-status-change', syncStatus);
@@ -144,7 +172,9 @@ export function AppShell() {
   useEffect(() => {
     fetch('/api/v1/users/me').then((r) => r.json()).then((data) => {
       if (data?.data?.status) {
-        setCurrentUserStatus(String(data.data.status).toLowerCase());
+        const s = String(data.data.status).toLowerCase();
+        setCurrentUserStatus(s);
+        setSelfStatus(s);
       }
     }).catch(() => {});
   }, []);
@@ -186,18 +216,35 @@ export function AppShell() {
   toastRef.current = toast;
   const routeChannelIdRef = useRef(routeChannelId);
   routeChannelIdRef.current = routeChannelId;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   useEffect(() => {
     if (!socket) return;
-    function handleNotification(payload: { userName: string; content: string; channelId: string }) {
+    function handleNotification(payload: { userName: string; userId: string; content: string; channelId: string }) {
       import('@/lib/browser-notification').then((m) => {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
         const classId = ch?.classId || selectedClassIdRef.current;
         const url = ch
           ? `/c/${classId}/chat/${payload.channelId}`
           : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
+
+        if (isSelfDnd()) return;
+
+        const isDm = ch?.type === 'DM' || (!ch && !classId);
+        const currentUserName = sessionRef.current?.user?.name;
+        const isMentioned = currentUserName
+          ? payload.content.includes(`@${currentUserName}`)
+          : false;
+
+        // Slack/Discord 방식: DM·멘션만 OS 알림, 일반 채널 메시지는 조용히 무시
+        if (!isDm && !isMentioned) return;
+
+        const title = isDm
+          ? `${payload.userName}님의 메시지`
+          : `${payload.userName}님이 회원님을 멘션했습니다`;
         m.showBrowserNotification(
-          `${payload.userName}`,
+          title,
           payload.content.substring(0, 100),
           () => { window.focus(); routerRef.current.push(url); },
         );
@@ -362,6 +409,10 @@ export function AppShell() {
     if (initialLoadedRef.current) return;
     initialLoadedRef.current = true;
 
+    // 클래스 전환 effect가 동시에 실행되어 fetch가 경쟁하는 것을 방지하기 위해
+    // routeClassId를 동기적으로 선점 — fetch 완료를 기다리지 않음
+    prevClassIdRef.current = routeClassId ?? null;
+
     // URL에 classId가 있으면 해당 클래스 채널을 init에 위임 — enrollments[0]의 채널이 잠시 보이는 회귀 방지
     const initUrl = routeClassId
       ? `/api/v1/init?classId=${encodeURIComponent(routeClassId)}`
@@ -442,13 +493,30 @@ export function AppShell() {
     fetch('/api/v1/dm')
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
-        if (!json?.data) return;
+        if (!json?.data) return null;
         const dm = (json.data as { channelId: string; otherUser: { id: string; name: string } }[])
           .find((d) => d.channelId === routeChannelId);
         if (dm) {
           setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
           setSelectedChannelName(dm.otherUser.name);
+          return null;
         }
+        // 숨겨진 DM이거나 목록에 없는 경우 → 채널 직접 조회
+        return fetch(`/api/v1/channels/${routeChannelId}`);
+      })
+      .then((r) => {
+        if (!r) return;
+        if (!r.ok) {
+          setDmChannelInfo({ id: routeChannelId, classId: '', name: '대화를 찾을 수 없습니다', type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: false });
+          return;
+        }
+        return r.json();
+      })
+      .then((json) => {
+        if (!json?.data) return;
+        const ch = json.data as ChannelDto;
+        setDmChannelInfo({ id: ch.id, classId: ch.classId ?? '', name: ch.name, type: 'DM', createdAt: ch.createdAt ?? '', allowManagerBypass: false, canAccessContent: true });
+        setSelectedChannelName(ch.name);
       })
       .catch(() => {});
   }, [routeIsDm, routeChannelId, dmChannelInfo?.id]);
@@ -538,8 +606,8 @@ export function AppShell() {
         socketRef.current?.emit('channel:deleted', { classId: deletedClassId, channelId });
       }
     } else {
-      const err = await res.json() as { error?: { message?: string } };
-      toast(err.error?.message ?? '채널 삭제 실패', 'error');
+      const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      toast(err?.error?.message ?? '채널 삭제 실패', 'error');
     }
   }, [selectedChannel, toast]);
 
@@ -593,9 +661,16 @@ export function AppShell() {
   // 현재 클래스에서의 역할
   const currentClassRole = useMemo(() => classes.find((c) => c.classId === selectedClassId)?.role, [classes, selectedClassId]);
 
+  // 매니저 이상은 카메라 OFF 알림 모달 미표시 — camera store에 반영
+  useEffect(() => {
+    useCameraStore.getState().setViewerIsManager(
+      session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole),
+    );
+  }, [currentClassRole, session?.user?.role]);
+
   // SearchModal용 채널 목록 메모이제이션
   const searchableChannels = useMemo(() =>
-    channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name })),
+    channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name, classId: c.classId })),
     [channels],
   );
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
@@ -684,24 +759,17 @@ export function AppShell() {
           </div>
         )}
 
-        <main id="main-content" className="flex-1 overflow-hidden" role="main">
-          {/* 보이스 전체화면 모드 — 메인 영역 전체를 차지 */}
-          {voice.connection && isVoiceFullscreen ? (
-            <VoicePanel
-              token={voice.connection.token}
-              serverUrl={voice.connection.livekitUrl}
-              channelName={voice.connection.channelName}
-              isExpanded={true}
-              isFullscreen={true}
-              onToggleExpand={() => {}}
-              onToggleFullscreen={() => setIsVoiceFullscreen(false)}
-              onLeave={() => { voice.leave(); setIsVoiceFullscreen(false); }}
-              showRecording={isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN'}
-              classId={selectedClassId ?? undefined}
-            />
-          ) : (
+        {/* 채팅/영상 메인 + 음성 패널 — md↑에선 가로 배치(음성 우측), 미만에선 세로(음성 하단) */}
+        <div className="flex flex-1 flex-col overflow-hidden min-h-0 md:flex-row">
+        <main id="main-content" className="relative flex flex-1 flex-col overflow-hidden min-w-0" role="main">
           <>
-          <div className={activeTab === 'chat' ? 'h-full' : 'hidden'}>
+          {/* 화면공유 스테이지 슬롯 — VoiceRoom의 ScreenShareStage가 portal로 채운다.
+              공유가 있으면 메인 상단을 분할(채팅은 하단), 없으면 숨김(채팅 풀). 음성 연결 시에만 DOM에 존재. */}
+          {voice.connection && (
+            <div id="vc-share-slot" className={screenShareActive ? 'shrink-0 h-[55%] border-b border-[#202225]' : 'hidden'} />
+          )}
+          <div className="min-h-0 flex-1">
+          <div className={activeTab === 'chat' && !capturesActive ? 'h-full' : 'hidden'}>
             {/* 채널 클릭 → router.push 사이의 짧은 윈도우에서 placeholder가 깜빡이는 회귀 방지.
                 - 클래스만 클릭 (URL `/_`): params.channelId === '_' → placeholder 표시 (데일리팝업/타이틀/설명)
                 - 채널 클릭 직후 (URL `/{channelId}`): params.channelId === channelId, selectedChannel은 잠깐 null → ChatPanel 렌더 (placeholder 깜빡임 막음)
@@ -783,25 +851,33 @@ export function AppShell() {
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
             />
           </div>
-          </>
+          {capturesActive && selectedClassId && (
+            <div className="h-full">
+              <CaptureMonitor
+                baseUrl={`/api/v1/classes/${selectedClassId}/captures`}
+                downloadUrl={`/api/v1/classes/${selectedClassId}/captures/download`}
+              />
+            </div>
           )}
+          </div>
+          </>
         </main>
 
-        {/* 보이스 룸 — 하단 패널 (전체화면이 아닐 때만 표시) */}
-        {voice.connection && !isVoiceFullscreen && (
+        {/* 보이스 룸 — 우측 패널(md↑) / 하단 패널(모바일) */}
+        {voice.connection && (
           <VoicePanel
+            key={voice.connection.roomName}
             token={voice.connection.token}
             serverUrl={voice.connection.livekitUrl}
             channelName={voice.connection.channelName}
             isExpanded={isVoicePanelExpanded}
-            isFullscreen={false}
             onToggleExpand={() => setIsVoicePanelExpanded((v) => !v)}
-            onToggleFullscreen={() => setIsVoiceFullscreen(true)}
             onLeave={voice.leave}
             showRecording={isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN'}
             classId={selectedClassId ?? undefined}
           />
         )}
+        </div>
 
         {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출 (룸 active 시 자동 숨김) */}
         <CameraPiP />
@@ -831,10 +907,12 @@ export function AppShell() {
         <ClassSettingsModal
           classId={selectedClassId}
           initialTab={classSettingsInitialTab}
+          viewerRole={currentClassRole}
           onClose={() => { setIsClassSettingsOpen(false); setClassSettingsInitialTab(undefined); }}
         />
       )}
       <DailyPopupViewer classId={selectedClassId} />
+      <CameraPromptModal />
     </div>
   );
 }

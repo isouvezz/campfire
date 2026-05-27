@@ -1,8 +1,9 @@
 # Campfire location 정의 — nginx server block(LE 도메인 + selfsigned fallback) 양쪽에서 include.
 
-# Next.js 프론트엔드
+# Next.js 프론트엔드 — web 레플리카 LB(도커 DNS 변수 proxy_pass, 매 요청 재해석)
 location / {
-    proxy_pass http://web;
+    set $web_backend web:3000;
+    proxy_pass http://$web_backend;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
@@ -90,9 +91,10 @@ location /alertmanager/ {
     proxy_set_header X-Real-IP $remote_addr;
 }
 
-# 정적 파일 캐싱
+# 정적 파일 캐싱 — web 레플리카 LB
 location /_next/static/ {
-    proxy_pass http://web;
+    set $web_backend web:3000;
+    proxy_pass http://$web_backend;
     proxy_cache_valid 200 365d;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }

@@ -12,6 +12,48 @@ describe('jsonToMarkdown', () => {
     expect(jsonToMarkdown(json)).toBe('hello');
   });
 
+  it('codeBlock language → ```lang fence', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'codeBlock', attrs: { language: 'typescript' }, content: [{ type: 'text', text: 'const a = 1;' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('```typescript\nconst a = 1;\n```');
+  });
+
+  it('codeBlock plaintext/언어없음 → 언어 없는 ``` fence', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'codeBlock', attrs: { language: 'plaintext' }, content: [{ type: 'text', text: 'plain' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('```\nplain\n```');
+  });
+
+  it('여러 줄 코드블록 → 단일 fence + 줄바꿈 보존', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'codeBlock', attrs: { language: 'javascript' }, content: [{ type: 'text', text: 'const a = 1;\nconst b = 2;\nreturn a + b;' }] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('```javascript\nconst a = 1;\nconst b = 2;\nreturn a + b;\n```');
+  });
+
+  it('link mark → [text](href) 마크다운', () => {
+    const json = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [
+          { type: 'text', text: 'campfire', marks: [{ type: 'link', attrs: { href: 'https://campfire.likelion.net' } }] },
+        ] },
+      ],
+    };
+    expect(jsonToMarkdown(json)).toBe('[campfire](https://campfire.likelion.net)');
+  });
+
   it('paragraph 2개 → \\n\\n로 단락 분리', () => {
     const json = {
       type: 'doc',

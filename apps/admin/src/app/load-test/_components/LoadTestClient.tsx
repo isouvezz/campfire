@@ -28,6 +28,7 @@ export function LoadTestClient() {
   const [runningJobs, setRunningJobs] = useState<Job[]>([]);
   const [recentJobs, setRecentJobs] = useState<Job[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [stoppingId, setStoppingId] = useState<string | null>(null);
   // 초기 로드 상태 — 각 데이터 소스의 첫 응답이 도착했는지. 이후 polling은 skeleton 없이 silent 갱신.
   const [loaded, setLoaded] = useState({ bots: false, targets: false, jobs: false });
 
@@ -79,13 +80,18 @@ export function LoadTestClient() {
   }, [refetch, toast]);
 
   const handleStop = useCallback(async (jobId: string) => {
-    const res = await fetch(`${API}/jobs/${jobId}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      toast(`중지 실패: ${body?.error?.code ?? res.status}`, 'error');
-    } else {
-      toast('중지됨', 'success');
-      await refetch();
+    setStoppingId(jobId);
+    try {
+      const res = await fetch(`${API}/jobs/${jobId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        toast(`중지 실패: ${body?.error?.code ?? res.status}`, 'error');
+      } else {
+        toast('중지됨', 'success');
+        await refetch();
+      }
+    } finally {
+      setStoppingId(null);
     }
   }, [refetch, toast]);
 
@@ -118,7 +124,7 @@ export function LoadTestClient() {
         loadingTargets={!loaded.targets}
       />
 
-      <RunningJobsTable jobs={runningJobs} onStop={handleStop} loading={!loaded.jobs} />
+      <RunningJobsTable jobs={runningJobs} onStop={handleStop} loading={!loaded.jobs} stoppingId={stoppingId} />
       <RecentJobsTable jobs={recentJobs} loading={!loaded.jobs} />
     </div>
   );
