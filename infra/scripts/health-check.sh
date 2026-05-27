@@ -133,8 +133,17 @@ if [ "${SKIP_MIGRATION_DRIFT_CHECK:-0}" = "1" ]; then
   echo "  ⚠ SKIP_MIGRATION_DRIFT_CHECK=1 — drift 검사 건너뜀 (일회용)"
 else
   LOCAL_COUNT="$(find /opt/campfire/prisma/migrations -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d '[:space:]')"
-  DB_COUNT="$(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T postgres \
-      psql -U "${DB_USER:-campfire}" -d "${DB_NAME:-campfire}" -tAc \
+  # DB 분리(2026-05-26 cutover) 이후 실제 운영 DB = managed PG. `docker compose exec postgres`로
+  # 보면 옛 campfire-postgres orphan 컨테이너(롤백 윈도우용, cutover 시점에 동결)를 보게 되어
+  # 항상 stale count → drift 오판 → 자동 롤백 트리거. 2026-05-27 STT 마이그레이션 deploy에서
+  # 적발.
+  # deploy.sh [6/9]와 동일 패턴으로 DIRECT_URL(managed PG 직결) + dbsystem.pub(TLS verify-full)
+  # 마운트해서 진짜 운영 DB의 _prisma_migrations count 조회.
+  # shellcheck disable=SC1090
+  set -a; . "$ENV_FILE"; set +a
+  DB_COUNT="$(docker run --rm --network host \
+      -v /opt/campfire/infra/docker/pgbouncer/dbsystem.pub:/opt/campfire/infra/docker/pgbouncer/dbsystem.pub:ro \
+      postgres:16-alpine psql "$DIRECT_URL" -tAc \
       "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null | tr -d '[:space:]')"
   if [ "$LOCAL_COUNT" = "$DB_COUNT" ] && [ -n "$DB_COUNT" ]; then
     echo "  ✓ migration drift 없음 (적용=$DB_COUNT)"
