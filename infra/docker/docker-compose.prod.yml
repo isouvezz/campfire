@@ -128,7 +128,8 @@ services:
     deploy:
       replicas: 2
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/ >/dev/null 2>&1 || exit 1"]
+      # 127.0.0.1 명시 — localhost는 IPv6(::1)로 해석돼 connection refused(Next standalone은 IPv4만 listen).
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
