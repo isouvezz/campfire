@@ -204,7 +204,7 @@ docker compose  # 로컬 Postgres·Redis
 
 ```bash
 # 1. 클론 + 의존성
-git clone https://github.com/likelion-simu/campfire.git
+git clone https://github.com/likelion-campus/campfire.git
 cd campfire
 pnpm install
 
@@ -342,6 +342,6 @@ source .env.loadtest
 
 **Made by AXP Dev Team · 멋쟁이사자처럼**
 
-[GitHub](https://github.com/likelion-simu/campfire) · [Notion 문서](https://www.notion.so/likelion/36044860a4f480138c0bfade8e97264d)
+[GitHub](https://github.com/likelion-campus/campfire) · [Notion 문서](https://www.notion.so/likelion/36044860a4f480138c0bfade8e97264d)
 
 </div>
