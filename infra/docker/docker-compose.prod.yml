@@ -93,6 +93,8 @@ services:
         # NEXT_PUBLIC_* 는 빌드 타임에 정적 파일에 inline되므로 build args로 전달해야 함
         NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL 필수}
         NEXT_PUBLIC_API_URL: ${APP_URL:?APP_URL 필수}
+        # STT 클라이언트 게이트 — false면 SttBridge가 idle 유지(useStt 호출 안 함).
+        NEXT_PUBLIC_STT_ENABLED: ${NEXT_PUBLIC_STT_ENABLED:-false}
     # container_name 제거 — 레플리카(deploy.replicas)는 고정 이름 불가. 서비스명 web으로 DNS LB.
     restart: unless-stopped
     logging: *default-logging
