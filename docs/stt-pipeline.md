@@ -570,13 +570,15 @@ enum SttStatus {
 - [x] Campfire `/api/v1/stt/session` 엔드포인트 (단순 버전, 풀=1대 가정) — ae67138
 - [x] 클라이언트 hook `useStt` + AudioWorklet PCM 인코더 — ae67138
 - [x] `stt-pool` 라이브러리 (Lua atomic, HMAC verify, session token) — ae67138
+- [x] **Prisma 모델** (`SttTranscript`/`SttSegment`/`SttFailoverLog`/`StudentConsent`) + `SttStatus` enum + 마이그레이션 `20260527090000_add_stt_pipeline` — 2026-05-27 추가 커밋
+- [x] **`upload-complete` route**가 lazy upsert로 transcript row create + segment upsert + 누계 갱신 — 2026-05-27 추가 커밋
 - [ ] **terraform apply** — `stt_host_count=1` 설정 후 OCI VM 1대 prov
 - [ ] DNS A 레코드 `stt.campfire.likelion.net` → public IP
 - [ ] `STT_DAGLO_POOL` env 설정: `[{"id":"daglo-1","url":"wss://stt.campfire.likelion.net/daglo-1","maxSlots":3}]`
 - [ ] 강의실 1개에서 `useStt` 훅 호출 wiring (강사 마이크 트랙 전달)
 - [ ] AudioWorklet PoC 검증 (회의 토픽 A4-1)
 - [ ] 30분 강의 1건 캡쳐 → sidecar가 5min 주기로 OCI 업로드 → Campfire callback HMAC OK
-- [ ] **Definition of Done**: JSON 100% 캡쳐, OCI 버킷에 `stt/{course}/{yyyy-MM}/json/...` 키로 도착, `SttTranscript` row 생성(Phase 2 Prisma PR 머지 후 (CONSTITUTION § 1.2 Tier 2 자율))
+- [ ] **Definition of Done**: JSON 100% 캡쳐, OCI 버킷에 `stt/{course}/{yyyy-MM}/json/...` 키로 도착, **`stt_transcripts` 테이블에 row 1건 + `stt_segments`에 segment N건** 적재 확인
 - [ ] (운영 전환) certbot으로 self-signed → Let's Encrypt 교체
 
 ### Phase 2: 풀화 + 페일오버 (1주)
@@ -621,6 +623,7 @@ enum SttStatus {
 | 2026-05-22 | **Part A를 기술 결정 어젠다 6개로 축소** (A1~A6). 비즈니스 정당화/성공 KPI/대안의 가치 비교 등 제거 | 회의 성격이 보고가 아니라 기술 논의. 카피 빼고 합의 필요 항목만 남김 |
 | **2026-05-27** | **D5/D10 정정 — Option B(sidecar 패턴) 채택**. Daglo 코드 무수정, OCI 업로드·callback은 호스트 systemd 타이머가 5min 주기로. Jigasi 운영 패턴 그대로. § 5.1·5.5·5.6 갱신. terraform 모듈 `stt_hosts.tf` + `cloud-init-stt.yml` 추가 | 외부 레포 패치 책임자/일정 합의 불필요. 1년+ 검증된 운영 패턴 재사용. 디버깅·로그가 호스트 systemd로 일원화 |
 | 2026-05-27 | OCI 버킷을 `stt-transcripts` → `campfire-uploads`(기존)로 통합 + 경로 컨벤션 확정 `stt/{course}/{yyyy-MM}/json/{yyyy-MM-dd}_{course}_stt_part{N}.json` | 사용자(재헌) 요청 경로. 별도 버킷 만들 필요 없음 |
+| **2026-05-27** | **Prisma 모델 4종 + SttStatus enum 추가** (마이그레이션 `20260527090000_add_stt_pipeline`). `upload-complete` route에 lazy upsert 로직(transcript 없으면 create, 있으면 reuse + segment upsert + 누계 갱신). CONSTITUTION § 1.2 Tier 2 자율, 파괴적 변경 0 | Phase 1 DoD에 row 추적 포함. OCI 도착 검증을 OCI 키 + DB row로 양쪽에서 확인 가능. Phase 2(머지·room_finished webhook) 진입 부담 최소화 |
 
 ---
 
@@ -657,7 +660,7 @@ enum SttStatus {
 | `apps/web/src/app/api/v1/stt/upload-complete/route.ts` | 신규 | 1 |
 | `apps/web/src/app/api/v1/stt/health/route.ts` | 신규 | 2 |
 | `apps/web/src/app/api/v1/admin/stt/drain/route.ts` | 신규 | 3 |
-| `apps/web/src/app/api/v1/livekit/webhook/route.ts` | 분기 추가 | 1 |
+| `apps/web/src/app/api/v1/livekit/webhook/route.ts` | 분기 추가 | 2 |
 | `apps/web/src/lib/stt-pool.ts` | 신규 (Lua 슬롯 할당) | 1 |
 | `apps/web/src/lib/stt-pool-health.ts` | 신규 (헬스체크 워커) | 2 |
 | `apps/web/src/lib/stt-merge.ts` | 신규 (세그먼트 머지) | 2 |
@@ -669,7 +672,7 @@ enum SttStatus {
 | `apps/web/src/components/stt/consent-modal.tsx` | 신규 | 3 |
 | `apps/web/public/worklets/pcm-encoder.js` | 신규 | 1 |
 | `apps/api/src/socket/stt-handler.ts` | 신규 | 2 |
-| `apps/web/prisma/schema.prisma` | 모델 4개 추가 | 1, 2 |
+| `prisma/schema.prisma` + `prisma/migrations/20260527090000_add_stt_pipeline/` | 모델 4개 + enum 1개 + Class/User relation | **1** (2026-05-27 추가) |
 | `infra/docker/docker-compose.stt.yml` | 신규 (리뷰용 미러본) | 1 |
 | `infra/nginx/stt.conf` | 신규 (리뷰용 미러본) | 1 |
 | `infra/terraform/stt_hosts.tf` | 신규 (OCI VM prov) | 1 |

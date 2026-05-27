@@ -1,20 +1,28 @@
 /**
  * POST /api/v1/stt/upload-complete
  *
- * Daglo 도커가 세션 종료 + OCI 업로드를 마치면 호출하는 callback.
- * docs/stt-pipeline.md § 5.2, § 6 (T+91min+5s 부근) 참조.
+ * Daglo 호스트의 sidecar uploader가 OCI 업로드를 마치면 호출하는 callback.
+ * docs/stt-pipeline.md § 5.2, § 5.6, § 6 참조.
  *
  * 요청:
- *   { sessionToken, classId, segmentSeq, ociKey, durationMs, messageCount, participantCount }
- *   헤더 X-Stt-Signature: HMAC-SHA256 of `${STT_CALLBACK_SECRET}:${rawBody}`
+ *   { sessionToken, classId, segmentSeq, ociKey, durationMs?, messageCount?,
+ *     participantCount?, startedAt?, endedAt? }
+ *   헤더 X-Stt-Signature: sha256=<HMAC-SHA256 of rawBody using STT_CALLBACK_SECRET>
  *
- * 응답 200: { data: { ok: true } }
+ * 응답 200: { data: { transcriptId, segmentId } }
  *
- * 인증: same-origin 검증 우회 — Daglo 도커 cross-origin이라 자체 시그니처로 인증.
+ * 인증: same-origin 검증 우회 — sidecar(다른 호스트) cross-origin이라 HMAC으로 인증.
  *
- * Phase 1 PoC 범위: 슬롯 회수 + 로깅. Phase 2에서 SttTranscript/SttSegment 레코드 생성.
+ * 동작:
+ *   1. HMAC 시그니처 검증 (prod fail-closed, dev fail-open)
+ *   2. sessionToken verify → classId/dagloId/segmentSeq 추출
+ *   3. SttTranscript lazy upsert (같은 classId의 active(IN_PROGRESS) row reuse, 없으면 신규)
+ *   4. SttSegment row 생성 (transcriptId + segmentSeq unique)
+ *   5. SttTranscript.segmentCount/durationMs/messageCount/participantCount 누적
+ *   6. Redis 슬롯 회수
  */
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { releaseSlot, verifyCallbackSignature, verifySessionToken } from '@/lib/stt-pool';
 
 interface UploadCompleteBody {
@@ -25,6 +33,8 @@ interface UploadCompleteBody {
   durationMs?: number;
   messageCount?: number;
   participantCount?: number;
+  startedAt?: string;
+  endedAt?: string;
 }
 
 export async function POST(req: Request): Promise<NextResponse> {
@@ -75,20 +85,73 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
-  // 슬롯 회수
-  await releaseSlot(body.classId, verified.dagloId);
+  const segmentSeq = body.segmentSeq ?? verified.segmentSeq;
+  const { dagloId } = verified;
 
-  // Phase 1: 콘솔 로깅. Phase 2에서 SttTranscript/SttSegment INSERT.
-  // (logger 모듈 도입 전까지 console.warn으로. info 레벨은 lint 금지)
-  console.warn('[stt:upload-complete]', {
-    classId: body.classId,
-    dagloId: verified.dagloId,
-    segmentSeq: body.segmentSeq ?? verified.segmentSeq,
-    ociKey: body.ociKey,
-    durationMs: body.durationMs,
-    messageCount: body.messageCount,
-    participantCount: body.participantCount,
+  // SttTranscript lazy upsert — 같은 classId의 가장 최근 IN_PROGRESS row reuse, 없으면 신규.
+  // 명시적 종료(COMPLETED 전환)는 Phase 2 LiveKit room_finished webhook이 담당.
+  const transcript = await prisma.$transaction(async (tx) => {
+    const existing = await tx.sttTranscript.findFirst({
+      where: { classId: body.classId!, status: 'IN_PROGRESS' },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (existing) return existing;
+
+    return tx.sttTranscript.create({
+      data: {
+        classId: body.classId!,
+        // PoC sessionId — classId + 시간 기반 단순 식별자. Phase 2에서 sidecar/Daglo가 발급한 ID로 교체.
+        sessionId: `${body.classId}-${Date.now()}`,
+        status: 'IN_PROGRESS',
+      },
+    });
   });
 
-  return NextResponse.json({ data: { ok: true } });
+  // SttSegment upsert by (transcriptId, segmentSeq) — sidecar 재시도가 중복 row 안 만들도록 멱등.
+  const segment = await prisma.sttSegment.upsert({
+    where: {
+      transcriptId_segmentSeq: { transcriptId: transcript.id, segmentSeq },
+    },
+    create: {
+      transcriptId: transcript.id,
+      segmentSeq,
+      dagloId,
+      ociKey: body.ociKey,
+      durationMs: body.durationMs ?? null,
+      messageCount: body.messageCount ?? null,
+      startedAt: body.startedAt ? new Date(body.startedAt) : null,
+      endedAt: body.endedAt ? new Date(body.endedAt) : null,
+    },
+    update: {
+      ociKey: body.ociKey,
+      durationMs: body.durationMs ?? undefined,
+      messageCount: body.messageCount ?? undefined,
+      endedAt: body.endedAt ? new Date(body.endedAt) : undefined,
+    },
+  });
+
+  // Transcript 누계 갱신 — Phase 2 머지 잡 진입 전까지의 진행 지표.
+  await prisma.sttTranscript.update({
+    where: { id: transcript.id },
+    data: {
+      segmentCount: { increment: 1 },
+      durationMs:
+        body.durationMs != null
+          ? { increment: body.durationMs }
+          : undefined,
+      messageCount:
+        body.messageCount != null
+          ? { increment: body.messageCount }
+          : undefined,
+      participantCount: body.participantCount ?? undefined,
+    },
+  });
+
+  // Redis 슬롯 회수 — 다음 강의가 같은 도커 도착하도록.
+  await releaseSlot(body.classId, dagloId);
+
+  return NextResponse.json({
+    data: { transcriptId: transcript.id, segmentId: segment.id },
+  });
 }

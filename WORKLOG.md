@@ -51,9 +51,20 @@
   - `infra/docker/docker-compose.stt.yml` — Jigasi extends 패턴 정렬, 이미지 ECR 0.0.6로 명시
   - `infra/nginx/stt.conf` — WSS 종단(self-signed 시작 → LE 교체), `/daglo-1` 라우팅, 4h timeout
 
+### 추가 (사용자 결정 — DB 모델 같이 넣기)
+- **Prisma 모델 4개 + enum** (`prisma/schema.prisma`):
+  - `SttTranscript` (강의 단위), `SttSegment` (transcript 내 part), `SttFailoverLog` (Phase 2 wire-up), `StudentConsent` (Phase 3 wire-up)
+  - `SttStatus` enum (IN_PROGRESS/UPLOADED/MERGED/COMPLETED/FAILED)
+  - `Class`에 `sttTranscripts SttTranscript[]` relation, `User`에 `sttConsents StudentConsent[]` relation
+- **마이그레이션** `prisma/migrations/20260527090000_add_stt_pipeline/migration.sql` — CREATE TABLE 4 + CREATE TYPE 1 + 인덱스 5. `deploy.sh [6/9]`가 `DIRECT_URL`로 자동 적용(PgBouncer 우회). CONSTITUTION § 1.2 Tier 2 자율, 파괴적 변경 0.
+- **`upload-complete` route** lazy upsert 로직: 같은 classId의 active(IN_PROGRESS) transcript reuse → 없으면 create / segment upsert by (transcriptId, segmentSeq) 멱등 / transcript.segmentCount·durationMs·messageCount 누계 increment. Phase 2 머지 잡 진입 전까지의 진행 지표 제공.
+- `.gitignore`에 `infra/terraform-loadtest/` 추가 — 매 세션 untracked 노이즈 영구 해소
+
 ### 검증
 - terraform 파일은 `terraform validate` 별도 실행 권장 (OCI 자격증명 필요해서 자동 실행 보류)
 - 이미 커밋된 PoC 골격(ae67138)의 `stt-pool` / API / `useStt` 코드는 sidecar 전환에도 무영향 — callback URL·HMAC 시그니처 검증 로직 동일하게 사용
+- `pnpm prisma format` + `prisma validate` 통과
+- `prisma generate` 후 STT route 3종 typecheck 통과 (web 패키지 typecheck의 archiver/@tiptap/extension-link 미설치 에러는 main의 별건)
 
 ### Next
 1. 사용자: `terraform.tfvars`에 `stt_host_count=1`, `daglo_api_key`, `stt_callback_secret`(랜덤 32바이트) 채워넣고 `terraform apply`
@@ -61,7 +72,7 @@
 3. Campfire `STT_DAGLO_POOL` env 갱신 + 재배포
 4. 강의실 페이지에서 `useStt` 훅 호출 wiring (Review Gate 아님)
 5. 30분 라이브 1건 캡쳐 → OCI 버킷에 `stt/{course}/...` 키 도착 확인 → DoD 검증
-6. Phase 2 진입 시 Prisma 모델 PR 별도 (CONSTITUTION § 1.2 Tier 2 자율 — 신규 모델 4개 + enum 1개 + Class/User에 relation 한 줄씩, 파괴적 변경 0건)
+6. ~~Phase 2 진입 시 Prisma 모델 PR 별도~~ — 본 PR에 함께 포함 ✅
 
 ### Notes
 - self-signed TLS는 PoC 검증용. 운영 전환 시 `certbot --nginx`로 Let's Encrypt 교체
