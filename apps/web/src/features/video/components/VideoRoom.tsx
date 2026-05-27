@@ -1206,8 +1206,12 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
 
   // 정렬: 화면 공유 → 본인 카메라 → 나머지 카메라 이름순(한글/영문 혼합 'ko' locale)
   // useMemo로 안정화 — 참가자 목록·소스 구성이 바뀔 때만 재정렬
+  // publication?.trackSid을 key에 포함해야 함 — withPlaceholder:true라 카메라 OFF 참가자는
+  // placeholder(publication 없음)로 오고, 카메라를 켜면 같은 identity·source로 실제 트랙이 온다.
+  // trackSid를 빼면 key가 안 바뀌어 useMemo가 옛 placeholder ref를 유지 → 신규 참가자 카메라가
+  // 검정으로만 보이고 레이아웃 토글(재마운트) 전엔 안 붙는 버그.
   const trackIdentityKey = filteredTracks
-    .map((t) => `${t.participant.identity}:${t.source}`)
+    .map((t) => `${t.participant.identity}:${t.source}:${t.publication?.trackSid ?? ''}`)
     .join(',');
   const orderedTracks = useMemo(() => {
     const screenShareSorted = filteredTracks.filter((t) => t.source === Track.Source.ScreenShare);
