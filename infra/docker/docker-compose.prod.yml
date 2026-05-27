@@ -118,6 +118,13 @@ services:
       # AutoMessage CRUD 직후 api 스케줄러에 in-memory 동기화 요청 (docker network 내부).
       INTERNAL_SCHEDULER_URL: http://api:3001
       INTERNAL_SCHEDULER_TOKEN: ${INTERNAL_SCHEDULER_TOKEN:?INTERNAL_SCHEDULER_TOKEN 필수}
+      # STT 파이프라인 (docs/stt-pipeline.md). 클라이언트 inline은 build arg로 별도 처리.
+      STT_ENABLED: ${STT_ENABLED:-false}
+      STT_DAGLO_POOL: ${STT_DAGLO_POOL:-[]}
+      STT_CALLBACK_SECRET: ${STT_CALLBACK_SECRET:-}
+      STT_HEALTH_INTERVAL_SEC: ${STT_HEALTH_INTERVAL_SEC:-30}
+      STT_HEALTH_FAIL_THRESHOLD: ${STT_HEALTH_FAIL_THRESHOLD:-3}
+      NEXT_PUBLIC_STT_ENABLED: ${NEXT_PUBLIC_STT_ENABLED:-false}
     # 레플리카라 호스트 포트 바인딩 제거. LiveKit webhook(별 호스트)은 nginx 경유
     # (https://<도메인>/api/v1/livekit/webhook → web upstream)로 전환 — livekit 측 URL 갱신 필요.
     volumes:
