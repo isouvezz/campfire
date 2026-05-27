@@ -61,6 +61,25 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #8 [2026-05-27] OCI object lifecycle 정책 적용 — object storage 서비스 권한(IAM) 필요
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (인프라 부채정리 — terraform drift)
+**Related**: `infra/terraform/main.tf` `oci_objectstorage_object_lifecycle_policy.uploads_lifecycle`
+
+### Context
+DB 일일 백업(`campfire/db/` 30일 자동삭제) lifecycle 정책이 config엔 있으나 **한 번도 apply 안 됨**(import 시 OCI에 객체 없음 확인). → OCI의 일일 DB 백업이 **30일 자동삭제 없이 누적 중**일 수 있음. terraform apply로 생성 시도했으나 차단:
+`400-InsufficientServicePermissions: Permissions granted to the object storage service principal "objectstorage-ap-seoul-1" to this bucket are insufficient.`
+
+### The Question
+OCI object lifecycle 정책은 **object storage 서비스 프린시펄에 버킷 관리 권한(IAM)** 이 있어야 동작. 콘솔에서 IAM 정책 추가 필요(owner).
+
+### 조치 (owner, 콘솔)
+IAM → Policies에 추가(예):
+`Allow service objectstorage-ap-seoul-1 to manage object-family in compartment <campfire compartment>`
+추가 후 알려주시면 `terraform apply -target=oci_objectstorage_object_lifecycle_policy.uploads_lifecycle`로 적용해 30일 정리 활성화. (그 전까지 백업은 누적 — 디스크/비용 영향 미미하나 방치 X.)
+**참고**: 부트볼륨 백업정책 할당은 같은 정리에서 적용 완료. 이거 하나만 IAM 대기.
+
 ## #7 [2026-05-26] 운영 DB 분리 — OCI managed PostgreSQL(HA) 비용·진행 승인 요청
 **Status**: 🟢 Resolved
 **Response**: 2026-05-27 오너 승인 → 한도 증설 → apply(E5.Flex/단일AD 보정) → cutover 완료. 앱이 managed PG(HA)+PgBouncer 사용 중. health 전부 통과, pgbouncer 경유 데이터(213/9447) 일치, 브라우저 로그인·채널·메시지 정상 검증. 잔여: 구 postgres orphan 정리·ADR-008(Phase 5, 안정 확인 후). [[project_db_separation_cutover_pending]]
