@@ -51,11 +51,48 @@ export function SttBridge({ enabled, classId, roomName }: SttBridgeProps) {
     enabled: reallyEnabled,
   });
 
-  // 운영 디버깅용 — Phase 2에서 client-log 모듈로 전송.
+  // 디버깅 — 모든 상태 변화를 콘솔 + window.__sttDebug에 노출.
+  // Phase 1 검증 후 idle 상태 출력은 제거할 것 (TODO Phase 2 정리).
   useEffect(() => {
-    if (status === 'idle') return;
-    console.warn('[stt-bridge]', { classId, status, lastError });
-  }, [classId, status, lastError]);
+    const snapshot = {
+      // mount 조건
+      enabled,
+      clientEnabled,
+      reallyEnabled,
+      // identity
+      classId,
+      roomName,
+      userName,
+      participantId,
+      // 트랙
+      hasLocalParticipant: !!localParticipant,
+      hasMicPub: !!micPub,
+      hasMicTrack: !!micTrack,
+      micTrackId: micTrack?.id,
+      micTrackEnabled: micTrack?.enabled,
+      micTrackReadyState: micTrack?.readyState,
+      // useStt 상태
+      status,
+      lastError,
+    };
+    console.warn('[stt-bridge]', snapshot);
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __sttDebug: typeof snapshot }).__sttDebug = snapshot;
+    }
+  }, [
+    enabled,
+    clientEnabled,
+    reallyEnabled,
+    classId,
+    roomName,
+    userName,
+    participantId,
+    localParticipant,
+    micPub,
+    micTrack,
+    status,
+    lastError,
+  ]);
 
   return null;
 }
