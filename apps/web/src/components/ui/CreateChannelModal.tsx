@@ -272,7 +272,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     name="channelType"
                     value="VOICE"
                     checked={type === 'VOICE'}
-                    onChange={() => setType('VOICE')}
+                    onChange={() => { setType('VOICE'); setCategorySelect(''); setNewCategoryName(''); }}
                     className="sr-only"
                   />
                   <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
@@ -315,7 +315,8 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
               </div>
             </div>
 
-            {/* 카테고리 */}
+            {/* 카테고리 — 음성 채널은 카테고리 그룹핑 대상이 아니므로(사이드바 별도 섹션) 숨김 */}
+            {type !== 'VOICE' && (
             <div>
               <label htmlFor="channelCategory" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 카테고리
@@ -346,6 +347,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                 />
               )}
             </div>
+            )}
 
             {/* 비공개 토글 */}
             <div className="rounded-lg bg-[#2c2e35] px-4 py-3">

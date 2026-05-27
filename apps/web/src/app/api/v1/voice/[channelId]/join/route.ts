@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { env } from '@/lib/env';
-import { isManagementRole } from '@campfire/shared';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 
 export const POST = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -16,7 +16,7 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { classId: true, type: true, name: true, isPrivate: true },
+    select: { classId: true, type: true, name: true, isPrivate: true, allowManagerBypass: true },
   });
 
   if (!channel || channel.type !== 'VOICE') {
@@ -32,13 +32,19 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  if (channel.isPrivate && !isManagementRole(enrollment.role) && session.user.role !== 'ADMIN') {
-    const member = await prisma.channelMember.findUnique({
-      where: { channelId_userId: { channelId, userId: session.user.id } },
-    });
-    if (!member) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
-    }
+  // 비공개 채널 접근 검증 — 텍스트 채널과 동일한 canonical 함수 사용.
+  // (기존 자체 channelMember 체크는 그룹 기반 접근·allowManagerBypass 플래그를 누락해
+  //  그룹으로 초대된 사용자가 입장 못 하던 갭이 있었음)
+  const allowed = await canAccessChannelContent({
+    channelId,
+    userId: session.user.id,
+    classId: channel.classId,
+    enrollment,
+    userRole: session.user.role,
+    channel: { isPrivate: channel.isPrivate, allowManagerBypass: channel.allowManagerBypass },
+  });
+  if (!allowed) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
   }
 
   // 참여자 등록
