@@ -95,9 +95,13 @@ variable "daglo_api_key" {
 }
 
 variable "daglo_server" {
-  description = "Daglo gRPC 서버 주소."
+  # Daglo 코드(app/daglo_vosk_server.py:717)는 `grpc.secure_channel(host, creds)`로
+  # 호출 — 포트 명시 안 하면 TLS default(443). 운영 환경 검증된 값은 포트 없는
+  # `apis.daglo.ai`. Dockerfile ARG default는 9081로 박혀있지만 실 운영에선 env_file이
+  # override하므로 이 default가 진짜 운영 값.
+  description = "Daglo gRPC 서버 주소. grpc TLS default 포트(443) 사용."
   type        = string
-  default     = "apis.daglo.ai:9081"
+  default     = "apis.daglo.ai"
 }
 
 variable "stt_callback_secret" {
