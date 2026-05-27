@@ -79,4 +79,4 @@ livekit_host_count        = 0
 # livekit_instance_ocpus     = 16
 # livekit_instance_memory_gb = 64
 # livekit_boot_volume_gb     = 50
-# app_url                    = "https://152.70.246.166"
+# app_url                    = "https://campfire.likelion.net"   # LiveKit webhook 인그레스(nginx). 사설 IP:3000 직결 금지(스케일 시 끊김)

@@ -252,9 +252,12 @@ variable "livekit_boot_volume_gb" {
 }
 
 variable "app_url" {
-  description = "Campfire 외부 도메인 (LiveKit webhook url 등). 예: https://152.70.246.166"
+  # LiveKit webhook은 이 도메인의 /api/v1/livekit/webhook 으로 POST → nginx → web 레플리카(LB).
+  # web×2 스케일업(2026-05-27) 후 web 호스트 포트가 사라지므로, 사설 IP:3000 직결이 아닌
+  # nginx 인그레스(공개 도메인)를 가리켜야 한다. 사설 IP:3000으로 두면 스케일 시 webhook 끊김.
+  description = "Campfire 외부 도메인 (LiveKit webhook url 등). 예: https://campfire.likelion.net"
   type        = string
-  default     = "https://152.70.246.166"
+  default     = "https://campfire.likelion.net"
 }
 
 # ============================================

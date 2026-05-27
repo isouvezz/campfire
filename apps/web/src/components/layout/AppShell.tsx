@@ -479,6 +479,20 @@ export function AppShell() {
     return () => controller.abort();
   }, [selectedClassId]);
 
+  // 음성 채널 목록이 바뀌면(세션 중 신규 생성 등) 폴링 대상 동기화.
+  // init·클래스전환 시에만 fetchParticipants를 호출하면, 그 이후 만들어진 음성 채널은
+  // voiceChannelIdsRef에 없어 폴링·refetch 대상에서 빠지고 본인조차 사이드바에 안 뜬다.
+  // voiceRef로 참조해 deps churn 방지(voice 객체는 매 렌더 새 reference).
+  const voiceChannelIdsKey = channels
+    .filter((c) => c.type === 'VOICE')
+    .map((c) => c.id)
+    .sort()
+    .join(',');
+  useEffect(() => {
+    if (!voiceChannelIdsKey) return;
+    voiceRef.current.fetchParticipants(voiceChannelIdsKey.split(','));
+  }, [voiceChannelIdsKey]);
+
   // selectedChannel 변경 시 channelName 자동 파생
   useEffect(() => {
     if (selectedChannel && !routeIsDm) {
