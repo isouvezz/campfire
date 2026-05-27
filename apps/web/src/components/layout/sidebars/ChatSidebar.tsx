@@ -258,9 +258,9 @@ export const ChatSidebar = memo(function ChatSidebar({
           <button
             type="button"
             onClick={jumpUp}
-            className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full bg-[#f04747] px-3 py-1 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-[#d83c3c]"
+            className="absolute left-1/2 top-2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#f04747] px-3 py-1 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-[#d83c3c]"
           >
-            ↑ 읽지 않은 항목
+            ↑ 읽지 않은 항목 더 보기
           </button>
         )}
         <div ref={scrollRef} className="h-full overflow-y-auto">
@@ -501,7 +501,7 @@ export const ChatSidebar = memo(function ChatSidebar({
           <button
             type="button"
             onClick={jumpDown}
-            className="absolute left-1/2 bottom-2 z-20 -translate-x-1/2 rounded-full bg-[#f04747] px-3 py-1 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-[#d83c3c]"
+            className="absolute left-1/2 bottom-2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#f04747] px-3 py-1 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-[#d83c3c]"
           >
             ↓ 읽지 않은 항목 더 보기
           </button>
