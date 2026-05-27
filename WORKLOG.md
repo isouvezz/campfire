@@ -29,6 +29,30 @@
 
 ---
 
+## 2026-05-27 (STT terraform 분리 — `infra/terraform-stt/`)
+
+### 컨텍스트
+PR #1 머지 후 사용자(재헌) 제안: "STT는 web/db와 데이터 플레인이 직접 통신 안 하니 같은 terraform에 쌍으로 만들 필요 없다. 별도 디렉토리로 분리하자". 동의 — 같은 state는 blast radius 키우고, STT만 만지려고 운영 인프라의 무관한 secret 8개(`db_admin_password`/`livekit_api_*` 등)를 채워야 했음. state 격리 + 운영 인프라 작업과 동시 진행 가능.
+
+### Completed
+- 신규 `infra/terraform-stt/` (provider/main/variables/outputs/stt_hosts/cloud-init/README/tfvars.example) — 운영 VCN/subnet은 data source로 재사용, 별도 backend key(`campfire/stt/terraform.tfstate`)
+- 기존 `infra/terraform/`에서 `stt_hosts.tf`/`cloud-init-stt.yml` 삭제, variables/outputs의 STT 부분 제거
+- `.gitignore`에 `infra/terraform-stt/` secret 패턴 추가, `docs/stt-pipeline.md § 16` 영향 범위 갱신
+
+### 효과
+- STT 작업 시 secret 의존 8개 → 3개, state 잠금 격리, blast radius STT VM 1대로 한정
+
+### 검증
+- `terraform fmt -check` 통과, `cloud-init-stt.yml` yaml syntax OK
+- PR #1의 prisma 마이그레이션은 무관 (DB 변경 없음, terraform 디렉토리 분리만)
+
+### 사용자 다음 액션
+1. `cp infra/terraform-stt/terraform.tfvars.example infra/terraform-stt/terraform.tfvars` + secret 채우기
+2. `cd infra/terraform-stt && export AWS_ACCESS_KEY_ID/SECRET + terraform init + plan + apply`
+3. 이후 DNS, 운영 `.env`, useStt wiring, 30분 E2E 검증
+
+---
+
 ## 2026-05-27 (STT 파이프라인 — Option B sidecar 결정 + terraform 모듈)
 
 ### 컨텍스트

@@ -1,0 +1,35 @@
+# Copy this to `terraform.tfvars` and fill in actual values.
+# `terraform.tfvars` is gitignored. NEVER commit secrets.
+
+# ============================================
+# OCI 인증 (운영 terraform과 동일 값)
+# ============================================
+tenancy_ocid         = "ocid1.tenancy.oc1..xxxxx"
+user_ocid            = "ocid1.user.oc1..xxxxx"
+api_key_fingerprint  = "aa:bb:cc:dd:ee:ff:..."
+api_private_key_path = "~/.oci/campfire_api_key.pem"
+region               = "ap-seoul-1"
+compartment_ocid     = "ocid1.compartment.oc1..xxxxx"
+ssh_public_key_path  = "~/.ssh/id_rsa.pub"
+
+# ============================================
+# STT 호스트
+# ============================================
+stt_host_count = 1
+# stt_instance_ocpus 등은 default 사용 (4 OCPU / 8GB / 50GB)
+
+# ============================================
+# Daglo (외부 STT 서비스)
+# ============================================
+daglo_api_key       = "DAGLO_API_KEY_HERE" # Daglo 콘솔에서 발급
+stt_callback_secret = "STT_CALLBACK_SECRET_HERE" # openssl rand -hex 32 결과
+# campfire_api_url은 default(https://152.70.246.166) 사용
+# daglo_server는 default(apis.daglo.ai:9081) 사용
+
+# ============================================
+# OCI Object Storage (sidecar uploader)
+# ============================================
+oci_namespace  = "cnjym6jpawby" # OCI 콘솔 → Object Storage → 네임스페이스
+oci_access_key = "OCI_S3_ACCESS_KEY_HERE" # Customer Secret Key의 Access Key
+oci_secret_key = "OCI_S3_SECRET_KEY_HERE" # Customer Secret Key의 Secret
+# oci_bucket은 default(campfire-uploads) 사용
