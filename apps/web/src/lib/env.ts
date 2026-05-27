@@ -81,7 +81,12 @@ export const env = {
     healthIntervalSec: optional('STT_HEALTH_INTERVAL_SEC', '30'),
     /** down 판정 연속 실패 횟수. */
     healthFailThreshold: optional('STT_HEALTH_FAIL_THRESHOLD', '3'),
-    /** 클라이언트 사이드 게이트 — NEXT_PUBLIC_* 로 번들 inline. */
-    publicEnabled: optional('NEXT_PUBLIC_STT_ENABLED', 'false'),
+    /** 클라이언트 사이드 게이트 — NEXT_PUBLIC_* 로 번들 inline.
+     * 직접 dot access — Next.js webpack은 `process.env.NEXT_PUBLIC_*`만
+     * string replacement로 클라 번들에 inline함. `process.env[key]` 같은
+     * dynamic indexing은 inline 안 되고 런타임 평가 → 클라엔 `process.env`가
+     * 비어있어 항상 undefined → fallback 'false'. 그래서 `optional()` 우회.
+     * (livekit.publicUrl/api.publicUrl도 같은 문제 가능 — 향후 점검 필요) */
+    publicEnabled: process.env['NEXT_PUBLIC_STT_ENABLED'] ?? 'false',
   },
 } as const;
