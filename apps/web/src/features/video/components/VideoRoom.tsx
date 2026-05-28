@@ -79,7 +79,7 @@ interface VideoRoomProps {
   onToggleMode?: () => void;
   showRecording?: boolean;
   canViewAttendance?: boolean;
-  /** 강의 모더레이터(역할 기준) — 녹화 활성화 여부와 무관하게 학습자 호출 가능. */
+  /** 강의 모더레이터(역할 기준) — 녹화 활성화 여부와 무관하게 수강생 호출 가능. */
   canCallAbsent?: boolean;
   classId?: string;
   roomName?: string;
@@ -794,7 +794,7 @@ function MoreActionsMenu({
                 <div className="my-1 border-t border-zinc-700/60" />
                 <MenuItem
                   icon={<Bell size={14} className="text-blue-400" />}
-                  label="학습자 호출"
+                  label="수강생 호출"
                   onClick={handle(onCallAbsent)}
                 />
               </>
@@ -896,7 +896,7 @@ function VideoControlBar({
   // confirm 모달 상태 — null이면 닫힘, 값이 있으면 메시지+실행할 콜백 보관
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
-  // 학습자 호출 다이얼로그 상태
+  // 수강생 호출 다이얼로그 상태
   const [callDialogOpen, setCallDialogOpen] = useState(false);
   const [callMessage, setCallMessage] = useState('수업이 곧 시작됩니다. 강의실로 들어와 주세요! 🔔');
   const [callSending, setCallSending] = useState(false);
@@ -1179,7 +1179,7 @@ function VideoControlBar({
     {callDialogOpen && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !callSending && setCallDialogOpen(false)}>
         <div role="dialog" aria-modal="true" aria-labelledby="call-absent-title" className="w-full max-w-md rounded-xl border border-[#232428] bg-[#313338] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-          <h3 id="call-absent-title" className="text-sm font-semibold text-white">학습자 호출</h3>
+          <h3 id="call-absent-title" className="text-sm font-semibold text-white">수강생 호출</h3>
           <p className="mt-1 text-xs text-zinc-400">강의에 아직 들어오지 않은 수강생에게 DM으로 호출 메시지를 보냅니다.</p>
           <textarea
             ref={callTextareaRef}
