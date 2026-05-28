@@ -12,6 +12,7 @@ import { registerPresenceHandlers } from './socket/presence-handler.js';
 import { registerVideoHandlers } from './socket/video-handler.js';
 import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
+import { registerLectureCallHandler } from './socket/lecture-call-handler.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
 import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js';
 import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.js';
@@ -168,6 +169,7 @@ async function start(): Promise<void> {
     registerVideoHandlers(io, authedSocket);
     registerVoiceHandlers(io, authedSocket);
     registerBreakoutHandlers(io, authedSocket);
+    registerLectureCallHandler(io, authedSocket);
 
     socket.on('disconnect', (reason) => {
       socketConnectionsGauge.dec();

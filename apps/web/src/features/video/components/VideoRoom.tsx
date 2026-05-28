@@ -20,12 +20,13 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
 import { useToast } from '@/components/ui/Toast';
+import { useSocket } from '@/features/chat/hooks/useSocket';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
@@ -77,6 +78,8 @@ interface VideoRoomProps {
   onToggleMode?: () => void;
   showRecording?: boolean;
   canViewAttendance?: boolean;
+  /** 강의 모더레이터(역할 기준) — 녹화 활성화 여부와 무관하게 학습자 호출 가능. */
+  canCallAbsent?: boolean;
   classId?: string;
   roomName?: string;
   /** publisher: 카메라/마이크 송출 가능 (1 device 제약). viewer: 시청 전용 (무제한 device). */
@@ -413,6 +416,7 @@ function FullRoomBody({
   onDisconnect,
   showRecording,
   canViewAttendance,
+  canCallAbsent,
   classId,
   roomName,
   permissionError,
@@ -423,6 +427,7 @@ function FullRoomBody({
   onDisconnect: () => void;
   showRecording?: boolean;
   canViewAttendance?: boolean;
+  canCallAbsent?: boolean;
   classId?: string;
   roomName?: string;
   permissionError: string | null;
@@ -548,6 +553,7 @@ function FullRoomBody({
       <VideoControlBar
         onDisconnect={onDisconnect}
         showRecording={showRecording}
+        canCallAbsent={canCallAbsent}
         classId={classId}
         roomName={roomName}
         participantsOpen={participantsOpen}
@@ -662,6 +668,7 @@ function MoreActionsMenu({
   removeAllLoading,
   isScreenOn,
   onToggleScreenShare,
+  onCallAbsent,
 }: {
   isModerator: boolean;
   layout?: VideoLayout;
@@ -678,6 +685,7 @@ function MoreActionsMenu({
   removeAllLoading?: boolean;
   isScreenOn?: boolean;
   onToggleScreenShare?: () => void;
+  onCallAbsent?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const { send } = useDataChannel(REACTION_TOPIC);
@@ -770,9 +778,20 @@ function MoreActionsMenu({
               <MenuItem icon={<History size={14} />} label="출입 기록" onClick={handle(onOpenAttendance)} />
             )}
             <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
-            {isModerator && (
+            {onCallAbsent && (
               <>
                 <div className="my-1 border-t border-zinc-700/60" />
+                <MenuItem
+                  icon={<Bell size={14} className="text-blue-400" />}
+                  label="학습자 호출"
+                  onClick={handle(onCallAbsent)}
+                />
+              </>
+            )}
+            {isModerator && (
+              <>
+                {/* call-absent 블록이 이미 구분선을 그렸으면 중복 방지 */}
+                {!onCallAbsent && <div className="my-1 border-t border-zinc-700/60" />}
                 <MenuItem
                   icon={<MicOff size={14} className="text-red-400" />}
                   label="전체 음소거"
@@ -827,6 +846,7 @@ function MenuItem({
 function VideoControlBar({
   onDisconnect,
   showRecording,
+  canCallAbsent,
   classId,
   roomName,
   participantsOpen,
@@ -839,6 +859,7 @@ function VideoControlBar({
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
+  canCallAbsent?: boolean;
   classId?: string;
   roomName?: string;
   participantsOpen?: boolean;
@@ -851,6 +872,7 @@ function VideoControlBar({
 }) {
   const { localParticipant } = useLocalParticipant();
   const { toast } = useToast();
+  const { socket } = useSocket();
   const isMicOn = localParticipant.isMicrophoneEnabled;
   const isCamOn = localParticipant.isCameraEnabled;
   const isScreenOn = localParticipant.isScreenShareEnabled;
@@ -861,6 +883,17 @@ function VideoControlBar({
   const [settingsOpen, setSettingsOpen] = useState(false);
   // confirm 모달 상태 — null이면 닫힘, 값이 있으면 메시지+실행할 콜백 보관
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
+
+  // 학습자 호출 다이얼로그 상태
+  const [callDialogOpen, setCallDialogOpen] = useState(false);
+  const [callMessage, setCallMessage] = useState('수업이 곧 시작됩니다. 강의실로 들어와 주세요! 🔔');
+  const [callSending, setCallSending] = useState(false);
+  const callTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // 호출 다이얼로그가 열리면 메시지 입력란에 포커스
+  useEffect(() => {
+    if (callDialogOpen) callTextareaRef.current?.focus();
+  }, [callDialogOpen]);
 
   // useLocalParticipant 훅은 attributes 변경에 재렌더를 트리거하지 않으므로 직접 listen
   useEffect(() => {
@@ -938,6 +971,25 @@ function VideoControlBar({
       } catch { /* private mode 등 */ }
     }
     void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
+  }
+
+  function sendLectureCall() {
+    if (!classId || !socket || callSending) return;
+    setCallSending(true);
+    socket.emit('lecture:call-absent', { classId, message: callMessage }, (res: { ok?: boolean; sentCount?: number; failCount?: number; error?: string } | undefined) => {
+      setCallSending(false);
+      setCallDialogOpen(false);
+      if (res?.ok) {
+        const count = res.sentCount ?? 0;
+        if (count > 0) {
+          toast(`${count}명에게 호출을 보냈습니다${res.failCount ? ` (${res.failCount}명 실패)` : ''}`, 'success');
+        } else {
+          toast('호출할 대상이 없습니다', 'error');
+        }
+      } else {
+        toast(res?.error ?? '호출 실패', 'error');
+      }
+    });
   }
 
   async function muteAll() {
@@ -1087,6 +1139,7 @@ function VideoControlBar({
           removeAllLoading={removeAllLoading}
           isScreenOn={isScreenOn}
           onToggleScreenShare={toggleScreenShare}
+          onCallAbsent={canCallAbsent ? () => setCallDialogOpen(true) : undefined}
         />
       </div>
 
@@ -1110,6 +1163,26 @@ function VideoControlBar({
         onConfirm={confirmState.onConfirm}
         onCancel={() => setConfirmState(null)}
       />
+    )}
+    {callDialogOpen && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !callSending && setCallDialogOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-labelledby="call-absent-title" className="w-full max-w-md rounded-xl border border-[#232428] bg-[#313338] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <h3 id="call-absent-title" className="text-sm font-semibold text-white">학습자 호출</h3>
+          <p className="mt-1 text-xs text-zinc-400">강의에 아직 들어오지 않은 수강생에게 DM으로 호출 메시지를 보냅니다.</p>
+          <textarea
+            ref={callTextareaRef}
+            value={callMessage}
+            onChange={(e) => setCallMessage(e.target.value)}
+            rows={3}
+            maxLength={500}
+            className="mt-3 w-full resize-none rounded-lg border border-[#232428] bg-[#1e1f22] p-2.5 text-sm text-zinc-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500"
+          />
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => setCallDialogOpen(false)} disabled={callSending} className="rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-zinc-700 disabled:opacity-50">취소</button>
+            <button type="button" onClick={sendLectureCall} disabled={callSending} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{callSending ? '발송 중…' : '발송'}</button>
+          </div>
+        </div>
+      </div>
     )}
     </>
   );
@@ -1589,7 +1662,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1639,6 +1712,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
           onDisconnect={onDisconnect}
           showRecording={showRecording}
           canViewAttendance={canViewAttendance}
+          canCallAbsent={canCallAbsent}
           classId={classId}
           roomName={roomName}
           permissionError={permissionError}

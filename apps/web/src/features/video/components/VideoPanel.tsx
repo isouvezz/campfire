@@ -99,6 +99,8 @@ export function VideoPanel({
             // 강사이면서 운영 recording.enabled = true일 때만 녹화 UI 노출.
             // 이전: showRecording={isInstructor}로 녹화 비활성 환경에서도 강사가 손들기 패널 등 모더레이션 UI를 봐서 혼동.
             showRecording={isLectureMod && connection.recordingEnabled}
+            // 학습자 호출은 녹화 활성화 여부와 무관 — 강의 모더레이터 역할만 게이트.
+            canCallAbsent={isLectureMod}
             canViewAttendance={canViewAttendance}
             classId={classId}
             roomName={connection.roomName}
