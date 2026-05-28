@@ -7,6 +7,8 @@ import { SidebarShell } from './SidebarShell';
 import { ClassDropdown } from './ClassDropdown';
 import { Logo } from './Logo';
 import { ClassHomeButton } from './ClassHomeButton';
+import { MentionToastStack } from './MentionToastStack';
+import { shouldNotifyMention, type MentionToastData } from '@/lib/mention-toast';
 import { ActiveSidebar } from './ActiveSidebar';
 import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
@@ -223,36 +225,69 @@ export function AppShell() {
   const sessionRef = useRef(session);
   sessionRef.current = session;
 
+  // 멘션/DM 인앱 토스트(우측 상단) — 탭이 보일 때. 최대 4개 스택.
+  const [mentionToasts, setMentionToasts] = useState<MentionToastData[]>([]);
+  const dismissMentionToast = useCallback((id: string) => {
+    setMentionToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+  const selectMentionToast = useCallback((t: MentionToastData) => {
+    setMentionToasts((prev) => prev.filter((x) => x.id !== t.id));
+    router.push(t.url);
+  }, [router]);
+
   useEffect(() => {
     if (!socket) return;
-    function handleNotification(payload: { userName: string; userId: string; content: string; channelId: string }) {
-      import('@/lib/browser-notification').then((m) => {
+    function handleNotification(payload: {
+      userName: string; userId: string; content: string; channelId: string;
+      userAvatarUrl?: string | null;
+      mentionedUserIds?: string[]; mentionsEveryone?: boolean; isDirectMessage?: boolean;
+    }) {
+      // 멘션/DM 판정은 서버 권위 신호(isMentionForUser). 현재 채널·DnD는 제외.
+      const notify = shouldNotifyMention({
+        payload,
+        currentUserId: sessionRef.current?.user?.id ?? null,
+        activeChannelId: selectedChannelRef.current?.id ?? null,
+        isDnd: isSelfDnd(),
+      });
+      if (notify) {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
         const classId = ch?.classId || selectedClassIdRef.current;
         const url = ch
           ? `/c/${classId}/chat/${payload.channelId}`
           : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
+        const isDm = payload.isDirectMessage ?? (ch?.type === 'DM' || (!ch && !classId));
 
-        if (isSelfDnd()) return;
-
-        const isDm = ch?.type === 'DM' || (!ch && !classId);
-        const currentUserName = sessionRef.current?.user?.name;
-        const isMentioned = currentUserName
-          ? payload.content.includes(`@${currentUserName}`)
-          : false;
-
-        // Slack/Discord 방식: DM·멘션만 OS 알림, 일반 채널 메시지는 조용히 무시
-        if (!isDm && !isMentioned) return;
-
-        const title = isDm
-          ? `${payload.userName}님의 메시지`
-          : `${payload.userName}님이 회원님을 멘션했습니다`;
-        m.showBrowserNotification(
-          title,
-          payload.content.substring(0, 100),
-          () => { window.focus(); routerRef.current.push(url); },
-        );
-      });
+        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+          // 탭 보임 → 인앱 토스트 (OS 알림은 포커스 시 설계상 억제되므로 이 갭을 메움)
+          const id = `${payload.channelId}:${payload.userId}:${Date.now()}`;
+          setMentionToasts((prev) => [
+            {
+              id,
+              sender: payload.userName,
+              avatarUrl: payload.userAvatarUrl ?? null,
+              senderId: payload.userId,
+              preview: payload.content.substring(0, 140),
+              channelLabel: isDm ? 'DM' : (ch ? `#${ch.name}` : '채널'),
+              isDm,
+              url,
+            },
+            ...prev,
+          ].slice(0, 4));
+          setTimeout(() => { setMentionToasts((prev) => prev.filter((t) => t.id !== id)); }, 6000);
+        } else {
+          // 탭 숨김 → 기존 OS 알림
+          void import('@/lib/browser-notification').then((m) => {
+            const title = isDm
+              ? `${payload.userName}님의 메시지`
+              : `${payload.userName}님이 회원님을 멘션했습니다`;
+            m.showBrowserNotification(
+              title,
+              payload.content.substring(0, 100),
+              () => { window.focus(); routerRef.current.push(url); },
+            );
+          });
+        }
+      }
       // 사이드바 DM 목록 즉시 갱신 — lastMessageAt 반영해 unread 우선 정렬이 즉시 동작
       window.dispatchEvent(new Event('dm-list-refresh'));
     }
@@ -945,6 +980,7 @@ export function AppShell() {
       )}
       <DailyPopupViewer classId={selectedClassId} />
       <CameraPromptModal />
+      <MentionToastStack toasts={mentionToasts} onSelect={selectMentionToast} onDismiss={dismissMentionToast} />
     </div>
   );
 }

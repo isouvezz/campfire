@@ -172,6 +172,16 @@
 - **연관 파일**: `prisma/schema.prisma`, attachment upload route, `FileAttachment.tsx`
 - **추정 공수**: 0.5일 (마이그레이션 비파괴, 기존 데이터는 4:3 fallback 그대로)
 
+### B18. 교차클래스 멘션 실시간 알림 (다중 클래스 스태프)
+- **현황**: 멘션 인앱 토스트(PR #33)·OS 알림은 `chat:message:received` 소켓 이벤트(룸 `channel:{id}`)로 트리거되는데, 클라이언트는 **이번 세션에 방문한 클래스의 채널 룸 + 전체 DM**만 가입한다(`AppShell` init/클래스 전환 시 join). → **방문하지 않은 다른 클래스 채널의 멘션은 실시간 알림이 안 뜸**. 인박스(REST `/api/v1/mentions`, 전 채널 조회)·사이드바 멘션 배지(PR #30)·DM 알림은 정상.
+- **영향 범위**: **다중 클래스 스태프(강사·보조강사·매니저·운영자)만**. 일반 수강생은 1인 1클래스라 무영향 — **저우선 판단 근거**(오너, 2026-05-28).
+- **근본원인**: `/api/v1/init`가 한 클래스(요청 클래스 또는 `enrollments[0]`) 채널만 반환 → 그 클래스 룸만 join. 타 클래스 채널 룸 미가입 → 이벤트 자체 미수신. 인박스는 서버에서 전 채널 조회라 무관하게 쌓임(비대칭).
+- **권장 해법 (옵션 B)**: 멘션 fanout 시 각 수신자의 `user:{userId}` 룸으로 알림 이벤트를 추가 emit. 수신자는 접속 시 자동 가입(`presence-handler.ts` `socket.join(user:{id})`). 채널 룸 가입과 무관·확장성 양호(채널 전체가 아닌 멘션된 소수에게만). 선례: `class:settingsUpdated`·스레드 답글이 이미 user 룸 푸시. **Socket.io room/event = Review Gate라 오너 승인 필요.**
+- **대안 (비추천)**: 로그인 시 전 클래스 채널 룸 일괄 가입 → 일반 메시지까지 fan-out 비용 증가(1000+ 동접 스케일 우려).
+- **연관 파일**: `apps/api/src/socket/` (멘션 fanout 3종 + 신규 user-룸 emit), `apps/web/src/components/layout/AppShell.tsx`(수신 핸들러·토스트), `apps/web/src/lib/mention-toast.ts`
+- **추정 공수**: 0.5~1일 (옵션 B)
+- **트리거**: 스태프의 "다른 클래스 멘션 놓침" 피드백, 또는 다중 클래스 사용 증가
+
 ---
 
 ## 진입 전 체크리스트
@@ -192,6 +202,7 @@
 
 ## 변경 이력
 
+- **2026-05-28**: B18 (교차클래스 멘션 실시간 알림) 추가 — 멘션 인앱 토스트(PR #33) 작업 중 확인된 갭. 학생 1인 1클래스라 저우선, 다중 클래스 스태프만 대상. 권장 해법은 옵션 B(per-user 푸시, Socket.io Review Gate).
 - **2026-04-29**: B17 (채팅 메시지 가상 스크롤) + B17-1 (첨부 이미지 width/height 저장) 추가 — 채팅 초기 스크롤 jank fix(visibility-hidden + aspect-ratio placeholder + LinkPreview skeleton) 후 잔여 개선 항목 보관. B17은 cap 1000+ 또는 사용자 lag 보고가 트리거.
 - **2026-04-29**: B12-1 (CI 워크플로 재도입) 추가 — Session 13 코드 리뷰 후속, ADR-006 머지와 함께 정합성 회복.
 - **2026-04-28**: B9 롤백 자동화·B10 Grafana 프로비저닝 완료, B11 AlertManager 인프라 완료(채널 보류), B12 백업 스크립트 완료(자격증명 대기). 실교육 파일럿 진입 준비.
