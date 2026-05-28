@@ -468,6 +468,8 @@ export interface SearchResult {
   channelName: string;
   userId: string;
   userName: string;
+  userAvatar: string | null;
+  channelType: string;
   content: string;
   createdAt: string;
 }
@@ -520,9 +522,25 @@ export function buildSearchQueryParams(
   return params;
 }
 
-/** 검색 결과 행의 날짜 라벨 — `2026. 5. 9.` 형태 (ko-KR 기본 short date). */
-export function formatSearchResultDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('ko-KR');
+/**
+ * DM 채널명(`dm:{a}:{b}`)에서 상대방(=selfId 아닌 쪽) userId 추출.
+ * 형식 불일치 또는 selfId 미포함이면 null.
+ */
+export function dmPartnerId(channelName: string, selfId: string): string | null {
+  if (!channelName.startsWith('dm:')) return null;
+  const parts = channelName.split(':');
+  if (parts.length !== 3) return null;
+  const a = parts[1] as string;
+  const b = parts[2] as string;
+  if (a === selfId) return b;
+  if (b === selfId) return a;
+  return null;
+}
+
+/** 검색 결과 카드용 날짜+시:분 (초 없음). 예: `2026. 5. 27. 오후 10:31`. */
+export function formatSearchResultDateTime(iso: string): string {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('ko-KR')} ${d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 /** 다음 페이지 검색 결과를 기존 결과에 append, id 기준 중복 제거(순서 보존). */

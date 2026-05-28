@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
+import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import {
   DEFAULT_SEARCH_FILTERS,
   MIN_SEARCH_QUERY_LENGTH,
   SEARCH_PAGE_SIZE,
   buildSearchHighlightPattern,
   buildSearchQueryParams,
-  formatSearchResultDate,
+  formatSearchResultDateTime,
   mergeSearchResults,
   type SearchFilters,
   type SearchResult,
@@ -254,22 +255,31 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
             <p className="mt-1 text-xs text-zinc-600">다른 키워드나 필터로 검색해 보세요</p>
           </div>
         )}
-        {results.map((r) => (
-          <button
-            key={r.id}
-            onClick={() => onNavigate(r.channelId, r.id)}
-            className="block w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-colors hover:bg-[#35373c]"
-          >
-            <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-              <span className="font-medium text-zinc-400">#{r.channelName}</span>
-              <span>·</span>
-              <span>{r.userName}</span>
-              <span>·</span>
-              <span>{formatSearchResultDate(r.createdAt)}</span>
-            </div>
-            <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, highlightPattern)}</div>
-          </button>
-        ))}
+        {results.length > 0 && (
+        <div className="space-y-0.5 px-2 py-2">
+          {results.map((r) => (
+            <button
+              key={r.id}
+              onClick={() => onNavigate(r.channelId, r.id)}
+              className="flex w-full gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[#35373c] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-zinc-500"
+            >
+              <div className="mt-0.5 shrink-0">
+                <AvatarWithStatus userId={r.userId} name={r.userName} avatarUrl={r.userAvatar} size="sm" showStatus={false} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2 text-[11px]">
+                  <span className="shrink-0 font-semibold text-zinc-200">{r.userName}</span>
+                  <span className="min-w-0 truncate text-zinc-400">
+                    {r.channelType === 'DM' ? `@${r.channelName}` : `#${r.channelName}`}
+                  </span>
+                  <span className="ml-auto shrink-0 text-zinc-500">{formatSearchResultDateTime(r.createdAt)}</span>
+                </div>
+                <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, highlightPattern)}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+        )}
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-6 text-sm text-zinc-500">
             <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">

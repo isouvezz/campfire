@@ -35,7 +35,8 @@ import {
   formatFullDateTime,
   formatRelativeTime,
   formatReplyCountLabel,
-  formatSearchResultDate,
+  formatSearchResultDateTime,
+  dmPartnerId,
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
@@ -1120,18 +1121,6 @@ describe('buildSearchQueryParams', () => {
 });
 
 
-describe('formatSearchResultDate', () => {
-  it('ko-KR toLocaleDateString delegate', () => {
-    const iso = '2026-05-09T01:00:00.000Z';
-    expect(formatSearchResultDate(iso)).toBe(new Date(iso).toLocaleDateString('ko-KR'));
-  });
-
-  it('동일 ISO는 동일 결과 (순수 함수)', () => {
-    const iso = '2026-05-09T01:00:00.000Z';
-    expect(formatSearchResultDate(iso)).toBe(formatSearchResultDate(iso));
-  });
-});
-
 describe('MEMBER_ROLE_NAME_COLORS', () => {
   it('5개 role 모두 정의되어 있다', () => {
     expect(Object.keys(MEMBER_ROLE_NAME_COLORS).sort()).toEqual([
@@ -1361,6 +1350,7 @@ describe('isLikelyCode', () => {
 describe('mergeSearchResults', () => {
   const r = (id: string): SearchResult => ({
     id, channelId: 'c1', channelName: 'general', userId: 'u1', userName: '홍길동',
+    userAvatar: null, channelType: 'PUBLIC',
     content: 'hi', createdAt: '2026-05-28T00:00:00.000Z',
   });
 
@@ -1399,5 +1389,30 @@ describe('buildSearchQueryParams opts', () => {
     const p = buildSearchQueryParams('hello', filters, { limit: 30, offset: 0 });
     expect(p.get('limit')).toBe('30');
     expect(p.has('offset')).toBe(false);
+  });
+});
+
+describe('dmPartnerId', () => {
+  it('내가 앞쪽이면 뒤쪽 반환', () => {
+    expect(dmPartnerId('dm:me:other', 'me')).toBe('other');
+  });
+  it('내가 뒤쪽이면 앞쪽 반환', () => {
+    expect(dmPartnerId('dm:other:me', 'me')).toBe('other');
+  });
+  it('내 id가 없으면 null', () => {
+    expect(dmPartnerId('dm:a:b', 'me')).toBeNull();
+  });
+  it('dm 형식이 아니면 null', () => {
+    expect(dmPartnerId('general', 'me')).toBeNull();
+    expect(dmPartnerId('dm:a', 'me')).toBeNull();
+  });
+});
+
+describe('formatSearchResultDateTime', () => {
+  it('날짜+시:분 포함, 초는 미포함', () => {
+    const s = formatSearchResultDateTime('2026-05-27T13:31:05.000Z');
+    expect(s).toContain('2026');
+    expect(s).toMatch(/\d{1,2}:\d{2}/);        // 시:분 존재
+    expect(s).not.toMatch(/\d{1,2}:\d{2}:\d{2}/); // 초 없음
   });
 });

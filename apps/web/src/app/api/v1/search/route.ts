@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getAccessibleChannelIds } from '@/lib/permissions/accessible-channels';
+import { dmPartnerId } from '@/features/chat/components/_lib';
 
 interface SearchResultRow {
   id: string;
@@ -12,7 +13,9 @@ interface SearchResultRow {
   content: string;
   created_at: Date;
   user_name: string;
+  user_avatar: string | null;
   channel_name: string;
+  channel_type: string;
 }
 
 /** 검색어를 tsquery 문자열로 변환 (접두사 매칭) */
@@ -62,7 +65,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const tsQuery = buildTsQuery(q);
 
-  let rawData: { id: string; channelId: string; channelName: string; userId: string; userName: string; content: string; createdAt: string }[];
+  let rawData: { id: string; channelId: string; channelName: string; userId: string; userName: string; userAvatar: string | null; channelType: string; content: string; createdAt: string }[];
 
   // 추가 필터 SQL 조각 — FTS와 ILIKE 두 분기에서 공통 사용.
   const fromFilter = validFrom ? Prisma.sql`AND m.created_at >= ${validFrom}` : Prisma.empty;
@@ -77,7 +80,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       // PostgreSQL FTS 쿼리
       const rows = await prisma.$queryRaw<SearchResultRow[]>`
         SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at,
-               u.name AS user_name, c.name AS channel_name
+               u.name AS user_name, u.avatar_url AS user_avatar,
+               c.name AS channel_name, c.type AS channel_type
         FROM messages m
         JOIN users u ON u.id = m.user_id
         JOIN channels c ON c.id = m.channel_id
@@ -102,6 +106,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
         channelName: r.channel_name,
         userId: r.user_id,
         userName: r.user_name,
+        userAvatar: r.user_avatar,
+        channelType: r.channel_type,
         content: r.content,
         createdAt: r.created_at.toISOString(),
       }));
@@ -114,7 +120,27 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   }
 
   const hasMore = rawData.length > limit;
-  return NextResponse.json({ data: rawData.slice(0, limit), hasMore });
+  const data = rawData.slice(0, limit);
+
+  // DM 결과는 채널명(dm:a:b) 대신 상대방 이름으로 표시.
+  // dmRows는 data와 동일 객체 참조 — d.channelName 변형이 data에 그대로 반영됨(data를 copy로 바꾸지 말 것).
+  const selfId = session.user.id;
+  const dmRows = data.filter((d) => d.channelType === 'DM');
+  if (dmRows.length > 0) {
+    const partnerIds = [...new Set(
+      dmRows.map((d) => dmPartnerId(d.channelName, selfId)).filter((x): x is string => x !== null),
+    )];
+    const partners = partnerIds.length > 0
+      ? await prisma.user.findMany({ where: { id: { in: partnerIds } }, select: { id: true, name: true } })
+      : [];
+    const nameById = new Map(partners.map((p) => [p.id, p.name]));
+    for (const d of dmRows) {
+      const pid = dmPartnerId(d.channelName, selfId);
+      d.channelName = pid ? (nameById.get(pid) ?? 'DM') : 'DM';
+    }
+  }
+
+  return NextResponse.json({ data, hasMore });
 });
 
 /** ILIKE 폴백 검색 */
@@ -137,7 +163,8 @@ async function searchWithLike(
 
   const rows = await prisma.$queryRaw<SearchResultRow[]>`
     SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at,
-           u.name AS user_name, c.name AS channel_name
+           u.name AS user_name, u.avatar_url AS user_avatar,
+           c.name AS channel_name, c.type AS channel_type
     FROM messages m
     JOIN users u ON u.id = m.user_id
     JOIN channels c ON c.id = m.channel_id
@@ -159,6 +186,8 @@ async function searchWithLike(
     channelName: r.channel_name,
     userId: r.user_id,
     userName: r.user_name,
+    userAvatar: r.user_avatar,
+    channelType: r.channel_type,
     content: r.content,
     createdAt: r.created_at.toISOString(),
   }));
