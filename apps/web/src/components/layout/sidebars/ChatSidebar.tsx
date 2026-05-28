@@ -323,9 +323,18 @@ export const ChatSidebar = memo(function ChatSidebar({
               {channels.filter((ch) => ch.type === 'VOICE').map((ch) => {
                 const isActive = voiceActiveChannelId === ch.id;
                 const pList = voiceParticipants?.get(ch.id) ?? [];
+                // unread 억제는 채팅을 보고 있는 채널(selectedChannelId) 기준 — 읽음 처리가 그때 발생.
+                // 통화 참가(isActive·녹색)와는 별개. 일반 텍스트 채널과 동일하게 볼드/배지 표시.
+                const isViewing = selectedChannelId === ch.id;
+                const vHasUnread = (effectiveHasUnread.get(ch.id) ?? false) && !isViewing;
+                const vMention = effectiveUnread.get(ch.id) ?? 0;
+                const showVoiceBadge = vMention > 0 && !isViewing;
                 return (
-                  <li key={ch.id} className="group/voice">
+                  <li key={ch.id} className="group/voice relative" data-unread-jump={vHasUnread ? '' : undefined}>
                     <div className="relative flex items-center">
+                      {vHasUnread && !isActive && (
+                        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
+                      )}
                       <button
                         onClick={() => {
                           if (!isActive) onVoiceJoin?.(ch.id);
@@ -335,11 +344,18 @@ export const ChatSidebar = memo(function ChatSidebar({
                         className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
                             ? 'bg-green-900/30 text-green-400'
-                            : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                            : vHasUnread
+                              ? 'font-semibold text-white hover:bg-[#35373c]'
+                              : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
                         } ${(canCreateChannel && !isActive) || isActive ? 'pr-7' : ''}`}
                       >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
                         <span className="flex-1 text-left">{ch.name}</span>
+                        {showVoiceBadge && (
+                          <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f04747] px-1.5 text-[10px] font-bold leading-none text-white ${canCreateChannel ? 'group-hover/voice:invisible' : ''}`}>
+                            {vMention > 99 ? '99+' : vMention}
+                          </span>
+                        )}
                         {pList.length > 0 && (
                           <span className="text-[10px] text-zinc-600">{pList.length}</span>
                         )}
