@@ -29,6 +29,24 @@
 
 ---
 
+## 2026-05-28 (얼굴인식 기반 자동 presence — 온라인/자리비움)
+
+### Completed (6 task, subagent-driven, #39 위에 rebase)
+- 카메라 ON 중 얼굴 감지 여부로 본인 presence 자동 구동: 감지→온라인(즉시), 연속 1분 미감지→자리 비움. 카메라/얼굴토글 OFF→기존 활동 기반 auto-idle.
+- `useFaceOverlay` detected/absent → 카메라 스토어 `facePresent(true/false/null)` (리포터 훅, 채팅·강의 PiP). `null`이 곧 "검출 비활성" 게이트 → '얼굴 표시' 토글 자동 연동.
+- `decideFacePresenceAction` 순수 함수(dnd/invisible 차단·중복 dispatch 방지) + `useFacePresence` 1분 타이머 컨트롤러. `useAutoIdle`에 `paused` 추가 → 얼굴 구동 중 활동 기반 정지(이중 구동 방지). AppShell `applyAutoStatus`로 두 lane 공통 경로.
+- 신규 라우트/DB/소켓 없음 — 기존 `user-status-change`+`user:status:update`+`PATCH /users/me` 재사용. Review Gate 아님.
+
+### 검증
+- TDD: decideFacePresenceAction 5 + useAutoIdle paused 2(기존 8 보존) + useFacePresence 타이머 4. typecheck/lint 0, 80 테스트, `pnpm build` exit 0.
+- 멀티에이전트 최종 리뷰 APPROVED(이중구동 방지·DND불변·1분타이머·토글게이트·회귀 확인). Minor(useFacePresence 테스트) 반영.
+- 런타임(온라인↔자리비움 전환·DND유지·카메라OFF 복귀)은 로컬 카메라로 후속 확인 권장(1분 대기 필요).
+
+### Branch
+- `feat/face-presence` (origin/main #39 위에 rebase). spec/plan: `docs/superpowers/{specs,plans}/2026-05-28-camera-face-presence*`.
+
+---
+
 ## 2026-05-28 (카메라 얼굴인식 — PiP 실시간 + 캡쳐 모니터링)
 
 ### Completed (7 task, subagent-driven)

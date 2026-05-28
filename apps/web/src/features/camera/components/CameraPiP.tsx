@@ -7,6 +7,7 @@ import { useCameraStore } from '../store';
 import { getCameraPipMinimized, getCameraPipPosition, saveCameraPipPosition, setCameraPipMinimized } from '../lib/pip-position';
 import { clampPipPosition, getPipDefaultPosition } from '@/features/video/components/_lib';
 import { useFaceOverlay } from '../hooks/useFaceOverlay';
+import { useReportFacePresence } from '../hooks/useReportFacePresence';
 import { FaceOverlay } from './FaceOverlay';
 import { getMediaSettings } from '@/lib/media-settings';
 
@@ -49,6 +50,7 @@ export function CameraPiP() {
   const [camVideoEl, setCamVideoEl] = useState<HTMLVideoElement | null>(null);
   useEffect(() => { setCamVideoEl(videoRef.current); });
   const faceState = useFaceOverlay(camVideoEl, overlayEnabled);
+  useReportFacePresence(faceState.status);
 
   // mount 시 minimized preference 로드
   useEffect(() => {

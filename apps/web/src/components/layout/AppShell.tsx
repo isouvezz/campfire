@@ -41,6 +41,7 @@ import { useAutoIdle } from '@/hooks/useAutoIdle';
 import { useCamera } from '@/features/camera/hooks/useCamera';
 import { useCameraCapture } from '@/features/camera/hooks/useCameraCapture';
 import { useCameraStore } from '@/features/camera/store';
+import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
@@ -160,6 +161,7 @@ export function AppShell() {
   // Sidebar.tsx에 이미 userStatus state가 있고 'user-status-change' CustomEvent로 동기화되지만,
   // AppShell에선 별도 state로 hook에 전달.
   const [currentUserStatus, setCurrentUserStatus] = useState<string>('online');
+  const facePresent = useCameraStore((s) => s.facePresent);
 
   useEffect(() => {
     function syncStatus(e: Event): void {
@@ -185,25 +187,25 @@ export function AppShell() {
     }).catch(() => {});
   }, []);
 
+  // 자동 상태 변경 공통 경로: CustomEvent 전파 + 서버 영속. 활동(useAutoIdle)·얼굴(useFacePresence) 공용.
+  const applyAutoStatus = useCallback((next: 'ONLINE' | 'IDLE') => {
+    window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: next } }));
+    fetch('/api/v1/users/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: next }),
+    }).catch(() => {});
+  }, []);
+
+  // 카메라 ON + 얼굴 토글 ON(facePresent !== null)이면 얼굴이 presence를 구동 → 활동 기반 정지.
   useAutoIdle({
     currentStatus: currentUserStatus,
-    onIdle: () => {
-      window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: 'IDLE' } }));
-      fetch('/api/v1/users/me', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'IDLE' }),
-      }).catch(() => {});
-    },
-    onActive: () => {
-      window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: 'ONLINE' } }));
-      fetch('/api/v1/users/me', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'ONLINE' }),
-      }).catch(() => {});
-    },
+    paused: facePresent !== null,
+    onIdle: () => applyAutoStatus('IDLE'),
+    onActive: () => applyAutoStatus('ONLINE'),
   });
+
+  useFacePresence(currentUserStatus, applyAutoStatus);
 
   // ref로 최신값 참조 (stale closure 방지용)
   const channelsRef = useRef(channels);

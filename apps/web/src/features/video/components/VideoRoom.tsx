@@ -33,6 +33,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
 import { useFaceOverlay } from '@/features/camera/hooks/useFaceOverlay';
+import { useReportFacePresence } from '@/features/camera/hooks/useReportFacePresence';
 import { FaceOverlay } from '@/features/camera/components/FaceOverlay';
 import { useCameraStore } from '@/features/camera/store';
 import { ParticipantsPanel } from './ParticipantsPanel';
@@ -1397,6 +1398,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const [faceOverlayEnabled] = useState(() => getMediaSettings().faceOverlayEnabled !== false);
   useEffect(() => { setCamVideoEl(camContainerRef.current?.querySelector('video') ?? null); });
   const faceState = useFaceOverlay(camVideoEl, faceOverlayEnabled);
+  useReportFacePresence(faceState.status);
 
   // 초기 width 복원: 저장값(clamp) → 뷰포트 기반 default(모바일 192 / 데스크탑 320).
   // 자유 리사이즈의 하한은 항상 기본폭(= 현재 제공 크기)이라 저장값도 그 하한으로 clamp.

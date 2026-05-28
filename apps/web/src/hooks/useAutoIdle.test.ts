@@ -105,3 +105,28 @@ describe('useAutoIdle', () => {
     expect(onIdle).not.toHaveBeenCalled();
   });
 });
+
+describe('useAutoIdle paused', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('paused=true면 5분 무활동이어도 onIdle 미호출', () => {
+    const onIdle = vi.fn();
+    const onActive = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'online', onIdle, onActive, paused: true }));
+    act(() => { vi.advanceTimersByTime(6 * 60 * 1000); });
+    expect(onIdle).not.toHaveBeenCalled();
+  });
+
+  it('paused=true면 idle 상태에서 활동해도 onActive 미호출', () => {
+    const onIdle = vi.fn();
+    const onActive = vi.fn();
+    renderHook(() => useAutoIdle({ currentStatus: 'idle', onIdle, onActive, paused: true }));
+    act(() => { window.dispatchEvent(new Event('mousemove')); vi.advanceTimersByTime(2000); });
+    expect(onActive).not.toHaveBeenCalled();
+  });
+});

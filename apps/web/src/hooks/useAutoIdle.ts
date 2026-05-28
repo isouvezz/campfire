@@ -12,6 +12,8 @@ interface UseAutoIdleOptions {
   onIdle: () => void;
   /** 활동 감지 시 호출 (IDLE → ONLINE 전환). IDLE 상태일 때만 실제 emit해야 함 */
   onActive: () => void;
+  /** true면 활동 추적/전환을 정지(얼굴 presence 구동이 우선할 때). */
+  paused?: boolean;
 }
 
 /**
@@ -21,11 +23,13 @@ interface UseAutoIdleOptions {
  * - 활동 시 onActive (status가 idle인 경우에만 실제 effect)
  * - DND/INVISIBLE은 사용자 명시 설정 — 자동 전환 차단
  */
-export function useAutoIdle({ currentStatus, onIdle, onActive }: UseAutoIdleOptions): void {
+export function useAutoIdle({ currentStatus, onIdle, onActive, paused = false }: UseAutoIdleOptions): void {
   const lastActivityAtRef = useRef<number>(Date.now());
   const lastEmitAtRef = useRef<number>(0);
   const statusRef = useRef(currentStatus);
   statusRef.current = currentStatus;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const onIdleRef = useRef(onIdle);
   onIdleRef.current = onIdle;
   const onActiveRef = useRef(onActive);
@@ -36,7 +40,7 @@ export function useAutoIdle({ currentStatus, onIdle, onActive }: UseAutoIdleOpti
       const now = Date.now();
       lastActivityAtRef.current = now;
 
-      if (statusRef.current === 'idle' && now - lastEmitAtRef.current >= THROTTLE_MS) {
+      if (!pausedRef.current && statusRef.current === 'idle' && now - lastEmitAtRef.current >= THROTTLE_MS) {
         lastEmitAtRef.current = now;
         onActiveRef.current();
       }
@@ -54,6 +58,7 @@ export function useAutoIdle({ currentStatus, onIdle, onActive }: UseAutoIdleOpti
 
     const interval = setInterval(() => {
       const status = statusRef.current;
+      if (pausedRef.current) return;
       if (status === 'dnd' || status === 'invisible') return;
       if (status === 'idle') return;
       if (Date.now() - lastActivityAtRef.current >= IDLE_THRESHOLD_MS) {
