@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   LiveKitRoom,
   ParticipantTile,
@@ -688,6 +689,7 @@ function MoreActionsMenu({
   onCallAbsent?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
   const { send } = useDataChannel(REACTION_TOPIC);
   const { localParticipant } = useLocalParticipant();
 
@@ -713,6 +715,7 @@ function MoreActionsMenu({
   return (
     <div className="relative">
       <button
+        ref={btnRef}
         onClick={() => setOpen((v) => !v)}
         aria-label="더보기"
         aria-expanded={open}
@@ -721,10 +724,18 @@ function MoreActionsMenu({
         <MoreHorizontal size={15} />
         <span className="hidden lg:inline">더보기</span>
       </button>
-      {open && (
+      {open && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute bottom-full right-0 z-50 mb-2 w-56 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl">
+          {/* 컨트롤바가 overflow-x-auto라 absolute 드롭다운이 세로로 잘림 → body 포털 + fixed로 회피 */}
+          <div
+            className="fixed z-50 max-h-[calc(100vh-5rem)] w-56 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+            style={(() => {
+              const r = btnRef.current?.getBoundingClientRect();
+              if (!r) return { bottom: 72, right: 16 };
+              return { bottom: window.innerHeight - r.top + 8, right: window.innerWidth - r.right };
+            })()}
+          >
             {/* 모바일 전용 리액션 이모지 행 */}
             <div className="sm:hidden border-b border-zinc-700/60 px-2 py-1.5">
               <p className="mb-1 px-1 text-[10px] text-zinc-500">리액션</p>
@@ -809,7 +820,8 @@ function MoreActionsMenu({
               </>
             )}
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   );
