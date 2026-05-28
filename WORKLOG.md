@@ -29,6 +29,29 @@
 
 ---
 
+## 2026-05-28 (JWT 표시이름·권한 stale 수정 — auth TTL 재동기화)
+
+### Context
+"백엔드 부트캠프 5기 '신매니저' 표시이름 변경 → 채팅은 바뀌나 강의 입장 시 옛 이름" 버그 디버깅. 근본 원인: NextAuth jwt 콜백이 name을 로그인 시 한 번만 박고 갱신 안 함 → 강의/음성/socket-token/breakout이 쓰는 `session.user.name`이 stale. 채팅 히스토리는 DB 조회라 fresh(그래서 "얼추" 맞아 보임).
+
+### Completed
+- `auth-claims.ts` 신규: `resolveJwtClaims`(TTL 5분 DB 재동기화 순수 로직) + 단위테스트 8. NextAuth 초기화와 분리해 테스트 가능.
+- `auth.ts` jwt 콜백을 `resolveJwtClaims` 사용으로 교체 — name·role을 5분 주기로 DB 재조회. 매 요청 DB 조회를 TTL로 제한.
+- role도 함께 재동기화 → 권한 변경 stale(보안)까지 해소.
+
+### 검증
+- typecheck/lint 0, auth-claims 테스트 8 통과.
+- 효과: 이름/권한 변경이 최대 5분 내 강의·음성·소켓 반영, 재로그인 불필요.
+
+### Notes
+- **Review Gate Tier 1(auth 로직)** — 오너 세션 내 승인. 자체 머지 대신 PR(`fix/jwt-name-refresh`)로 검토 요청. ESCALATION #9 참조.
+- 임시 해결(즉시): 해당 계정 재로그인 시 새 JWT로 즉시 반영.
+
+### Branch
+- `fix/jwt-name-refresh` (origin/main 기준)
+
+---
+
 ## 2026-05-28 (매니저용 클래스 녹화 보기 — 읽기 전용)
 
 ### Completed

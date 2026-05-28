@@ -61,6 +61,22 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #9 [2026-05-28] JWT 표시이름·권한 stale — auth.ts jwt 콜백 TTL 재동기화 (Review Gate)
+**Status**: 🟡 In Discussion (오너 세션 내 승인 → PR 검토 대기)
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (표시이름 변경이 강의/음성에 반영 안 되는 버그 디버깅)
+**Related**: `apps/web/src/lib/auth.ts`(jwt 콜백), 신규 `apps/web/src/lib/auth-claims.ts`(+test), PR(브랜치 `fix/jwt-name-refresh`)
+
+### Context
+표시이름(User.name) 변경 시 채팅(메시지 user.name DB 조회)은 갱신되나, 강의(LiveKit)·음성·socket-token·breakout은 `session.user.name`(NextAuth JWT)을 사용 → JWT가 로그인 시점 값으로 동결돼 옛 이름 표시. role도 동일하게 stale(권한 변경 미반영 = 보안 우려). 근본 원인: jwt 콜백이 name을 한 번만 박고 갱신 안 함.
+
+### 변경 (Tier 1 auth 로직 — 오너 승인 필요 영역)
+- jwt 콜백이 `resolveJwtClaims`로 name·role을 **TTL 5분** 주기로 DB 재동기화. 매 요청 DB 조회를 5분 1회로 제한. 로직은 `auth-claims.ts`로 분리해 단위테스트(8).
+- 효과: 이름/권한 변경이 최대 5분 내 강의·음성·소켓까지 반영, 재로그인 불필요.
+
+### 승인 경과
+- 2026-05-28 오너(재헌) 세션 내 구두 승인("A 옵션 TTL 5분으로 진행"). auth 핵심이라 자체 머지 대신 **PR로 올려 검토** 요청. 로그인/세션 회귀 없는지 확인 후 머지 바랍니다.
+
 ## #8 [2026-05-27] OCI object lifecycle 정책 적용 — object storage 서비스 권한(IAM) 필요
 **Status**: 🔴 Open
 **Tags**: [REVIEW-GATE]

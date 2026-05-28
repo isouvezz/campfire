@@ -2,6 +2,7 @@ import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { compare } from 'bcryptjs';
 import { prisma } from './prisma';
+import { resolveJwtClaims } from './auth-claims';
 import './auth.types';
 
 const nextAuth = NextAuth({
@@ -61,22 +62,23 @@ const nextAuth = NextAuth({
       return true;
     },
     async jwt({ token, user }) {
-      if (user) {
-        token['id'] = user.id;
-        token['role'] = user.role;
-        token['name'] = user.name;
-      }
-      // 기존 token에 name이 없는 백워드 호환 — 한 번 DB에서 채워두면 이후 캐시
-      if (token['id'] && !token['name']) {
-        const dbUser = await prisma.user.findUnique({
-          where: { id: token['id'] as string },
-          select: { name: true, globalRole: true },
-        });
-        if (dbUser) {
-          token['name'] = dbUser.name;
-          if (!token['role']) token['role'] = dbUser.globalRole;
-        }
-      }
+      // name·role을 DB와 TTL(5분) 주기로 재동기화 — 표시이름/권한 변경이 재로그인 없이
+      // 세션에 반영되게. 로직은 auth-claims.ts(단위테스트)로 분리.
+      const claims = await resolveJwtClaims(
+        {
+          id: token['id'] as string | undefined,
+          role: token['role'] as string | undefined,
+          name: token['name'] as string | null | undefined,
+          refreshedAt: token['refreshedAt'] as number | undefined,
+        },
+        user?.id ? { id: user.id, role: user.role, name: user.name } : undefined,
+        Date.now(),
+        (id) => prisma.user.findUnique({ where: { id }, select: { name: true, globalRole: true } }),
+      );
+      token['id'] = claims.id;
+      token['role'] = claims.role;
+      token['name'] = claims.name;
+      token['refreshedAt'] = claims.refreshedAt;
       return token;
     },
     session({ session, token }) {
