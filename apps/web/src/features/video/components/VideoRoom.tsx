@@ -32,6 +32,8 @@ import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
+import { useFaceOverlay } from '@/features/camera/hooks/useFaceOverlay';
+import { FaceOverlay } from '@/features/camera/components/FaceOverlay';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
@@ -1385,6 +1387,11 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const [width, setWidth] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
+  const camContainerRef = useRef<HTMLDivElement | null>(null);
+  const [camVideoEl, setCamVideoEl] = useState<HTMLVideoElement | null>(null);
+  const [faceOverlayEnabled] = useState(() => getMediaSettings().faceOverlayEnabled !== false);
+  useEffect(() => { setCamVideoEl(camContainerRef.current?.querySelector('video') ?? null); });
+  const faceState = useFaceOverlay(camVideoEl, faceOverlayEnabled);
 
   // 초기 width 복원: 저장값(clamp) → 뷰포트 기반 default(모바일 192 / 데스크탑 320).
   // 자유 리사이즈의 하한은 항상 기본폭(= 현재 제공 크기)이라 저장값도 그 하한으로 clamp.
@@ -1585,6 +1592,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
         </div>
       ) : (
         <div
+          ref={camContainerRef}
           role="button"
           aria-label="PiP 드래그 핸들"
           className={`relative bg-zinc-800 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
@@ -1609,6 +1617,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
               </div>
             </div>
           )}
+          <FaceOverlay state={faceState} />
           <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
             <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
             <span className="text-[10px] text-white">강의 연결됨</span>

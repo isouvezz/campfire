@@ -6,6 +6,9 @@ import { useSession } from 'next-auth/react';
 import { useCameraStore } from '../store';
 import { getCameraPipMinimized, getCameraPipPosition, saveCameraPipPosition, setCameraPipMinimized } from '../lib/pip-position';
 import { clampPipPosition, getPipDefaultPosition } from '@/features/video/components/_lib';
+import { useFaceOverlay } from '../hooks/useFaceOverlay';
+import { FaceOverlay } from './FaceOverlay';
+import { getMediaSettings } from '@/lib/media-settings';
 
 // 강의 PiPView (VideoRoom.tsx)와 동일 — width만 고정, height는 비디오 영역 + 컨트롤바 stack에 따라 자동.
 // 비디오 영역은 Tailwind `h-28 sm:h-48` (112/192), 컨트롤바는 `px-3 py-2` 자동 높이.
@@ -42,6 +45,10 @@ export function CameraPiP() {
   const [isDragging, setIsDragging] = useState(false);
   const [minimized, setMinimized] = useState(false); // mount 후 localStorage에서 load
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
+  const [overlayEnabled] = useState(() => getMediaSettings().faceOverlayEnabled !== false);
+  const [camVideoEl, setCamVideoEl] = useState<HTMLVideoElement | null>(null);
+  useEffect(() => { setCamVideoEl(videoRef.current); });
+  const faceState = useFaceOverlay(camVideoEl, overlayEnabled);
 
   // mount 시 minimized preference 로드
   useEffect(() => {
@@ -169,7 +176,10 @@ export function CameraPiP() {
         className={`relative h-28 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${minimized ? 'hidden' : ''}`}
       >
         {!isCamOff && localStream ? (
-          <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+          <>
+            <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+            <FaceOverlay state={faceState} />
+          </>
         ) : (
           <div className="flex h-full items-center justify-center text-zinc-500">
             <div className="text-center">

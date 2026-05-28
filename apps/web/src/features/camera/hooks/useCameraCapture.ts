@@ -5,6 +5,8 @@ import { io, type Socket } from 'socket.io-client';
 import { useCameraStore } from '../store';
 import { env } from '@/lib/env';
 import { COOKIE_NAME } from '@/lib/last-active-class';
+import { detectFace } from '../lib/face-detect';
+import type { FaceResult } from '../lib/face-detect-lib';
 
 /**
  * 카메라 자동 캡쳐 trigger 수신 hook. 최상위 layout에 1회 마운트.
@@ -38,7 +40,7 @@ function readClassIdCookie(): string | null {
   return null;
 }
 
-async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
+async function captureStreamToBlob(stream: MediaStream): Promise<{ blob: Blob; face: FaceResult | null } | null> {
   const track = stream.getVideoTracks()[0];
   if (!track) return null;
   const settings = track.getSettings();
@@ -76,13 +78,18 @@ async function captureStreamToBlob(stream: MediaStream): Promise<Blob | null> {
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, width, height);
 
+  let face: FaceResult | null = null;
+  try { face = await detectFace(canvas, width, height); } catch { face = null; }
+
   // resource cleanup: pause 먼저 → play-abort 에러 억제 후 srcObject 해제
   video.pause();
   video.srcObject = null;
 
-  return new Promise<Blob | null>((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/jpeg', JPEG_QUALITY);
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((b) => resolve(b), 'image/jpeg', JPEG_QUALITY);
   });
+  if (!blob) return null;
+  return { blob, face };
 }
 
 export function useCameraCapture(): void {
@@ -144,15 +151,15 @@ export function useCameraCapture(): void {
         return;
       }
 
-      let blob: Blob | null = null;
+      let result: { blob: Blob; face: FaceResult | null } | null = null;
       try {
-        blob = await captureStreamToBlob(stream);
+        result = await captureStreamToBlob(stream);
       } catch (err) {
-        console.warn('[camera-capture] toBlob failed', err);
+        console.warn('[camera-capture] capture failed', err);
         void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
         return;
       }
-      if (!blob) {
+      if (!result) {
         void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
         return;
       }
@@ -160,7 +167,11 @@ export function useCameraCapture(): void {
       const fd = new FormData();
       fd.append('jobId', payload.jobId);
       fd.append('classId', classId);
-      fd.append('image', blob, `${payload.jobId}.jpg`);
+      fd.append('image', result.blob, `${payload.jobId}.jpg`);
+      if (result.face) {
+        fd.append('faceConfidence', String(result.face.score));
+        fd.append('faceBox', JSON.stringify(result.face.box));
+      }
       try {
         const res = await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
         if (!res.ok) void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');

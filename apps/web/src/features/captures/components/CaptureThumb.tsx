@@ -1,5 +1,6 @@
 'use client';
 import type { JobEntry } from '../lib/group-captures';
+import { confidenceToPercent, isFaceDetected } from '../../camera/lib/face-detect-lib';
 
 const REASON_LABEL: Record<string, string> = {
   CAMERA_OFF: '📷 카메라 꺼짐',
@@ -29,6 +30,24 @@ export function CaptureThumb({ index, entry, onOpen, compact }: { index: number;
       ) : (
         <div className="flex h-full w-full items-center justify-center px-1 text-center text-[11px] leading-tight text-zinc-400">
           {entry.status === 'skipped' ? REASON_LABEL[entry.reason ?? ''] : '무응답'}
+        </div>
+      )}
+      {captured && entry.captureId && entry.faceBox && (
+        <div
+          className="pointer-events-none absolute border-2 border-emerald-400/80"
+          style={{
+            left: `${entry.faceBox.x * 100}%`,
+            top: `${entry.faceBox.y * 100}%`,
+            width: `${entry.faceBox.w * 100}%`,
+            height: `${entry.faceBox.h * 100}%`,
+          }}
+        />
+      )}
+      {captured && (
+        <div className="pointer-events-none absolute bottom-0 right-0 z-10 m-1 rounded bg-black/60 px-1 py-0.5 text-[10px] text-white">
+          {isFaceDetected(entry.faceConfidence)
+            ? `${confidenceToPercent(entry.faceConfidence as number)}%`
+            : '얼굴 미인식'}
         </div>
       )}
       <div className={`absolute inset-x-0 top-0 flex justify-between bg-black/55 px-1.5 py-0.5 text-[11px] text-white ${overlayHover}`}>

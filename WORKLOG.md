@@ -29,6 +29,30 @@
 
 ---
 
+## 2026-05-28 (카메라 얼굴인식 — PiP 실시간 + 캡쳐 모니터링)
+
+### Completed (7 task, subagent-driven)
+- 클라이언트 얼굴 검출(MediaPipe Face Detector, WASM self-host, lazy-load). 검출은 각 브라우저에서만 — 서버 추론 0.
+- 채팅/강의 PiP에 본인 카메라 실시간 박스+신뢰도(%) 오버레이(적응형 스로틀·다운스케일, 설정 토글 기본 ON).
+- 10분 캡쳐 시 검출 결과를 `Capture.faceConfidence/faceBox`(기존 예약 컬럼)에 저장. **마이그레이션 없음.**
+- 매니저 모니터링 썸네일에 박스+%·"얼굴 미감지" 배지 + 미감지 수동 필터. **자동 알림/넛지 없음**(롤백된 미점등 감지와 선 긋기).
+- `%`=검출 신뢰도(집중도 아님). 개인정보: 박스 좌표+점수만 저장(임베딩/신원 X), 기존 canViewCaptures 게이트.
+
+### 검증
+- typecheck 0, lint 0, 단위테스트 79(헬퍼 12·캡쳐 라우트 3 신규 포함), `pnpm build` exit 0. MediaPipe는 동적 import로 별도 청크(First Load JS 102KB 불변).
+- 멀티에이전트 최종 리뷰 APPROVED(Critical/Important 0). graceful degradation·로컬카메라 한정·타입안전·알림없음 확인. Minor 3(useEffect no-deps·가드된 as·적응형 단순화) — 비블로킹.
+
+### ⚠️ 머지 전 결정 필요
+- **MediaPipe wasm ~32MB가 git에 커밋됨.** 전달 방식(① 수용 ② Git LFS ③ gitignore+postinstall/prebuild copy ④ CDN) 오너 결정 후 머지. deploy Dockerfile 흐름 영향 있어 임의 변경 보류함.
+
+### Next
+- 위 32MB 결정 → PR 머지 → 배포 후 런타임 QA(저사양/모바일 PiP 끊김, 캡쳐 검출, 모니터링 박스/필터).
+
+### Branch
+- `feat/camera-face-detection` (origin/main 기준). spec/plan: `docs/superpowers/{specs,plans}/2026-05-28-camera-face-detection*`.
+
+---
+
 ## 2026-05-28 (JWT 표시이름·권한 stale 수정 — auth TTL 재동기화)
 
 ### Context

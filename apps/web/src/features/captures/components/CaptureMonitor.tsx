@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useCaptures } from '../hooks/useCaptures';
 import { CaptureThumb } from './CaptureThumb';
 import type { JobEntry } from '../lib/group-captures';
+import { isFaceDetected } from '../../camera/lib/face-detect-lib';
 
 function fmtTimeKst(iso?: string): string {
   if (!iso) return '';
@@ -96,6 +97,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
   const [tab, setTab] = useState<'slot' | 'user'>('slot');
   const [exclude, setExclude] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [faceOnly, setFaceOnly] = useState(false);
   const [viewer, setViewer] = useState<JobEntry | null>(null);
   const { data, loading, error } = useCaptures(baseUrl, date);
 
@@ -130,6 +132,10 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
           <button onClick={() => setTab('slot')} className={`rounded px-3 py-1 text-sm ${tab === 'slot' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>시간대</button>
           <button onClick={() => setTab('user')} className={`rounded px-3 py-1 text-sm ${tab === 'user' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>학생</button>
         </div>
+        <label className="flex items-center gap-1.5 text-[12px] text-zinc-300">
+          <input type="checkbox" checked={faceOnly} onChange={(e) => setFaceOnly(e.target.checked)} className="rounded border-zinc-600 bg-zinc-800" />
+          <span>얼굴 미인식만</span>
+        </label>
         <div className="ml-auto flex items-center gap-2">
           <div className="flex items-center gap-0.5 rounded-md border border-zinc-700 bg-[#2c2e35] px-1.5 py-0.5" role="group" aria-label="이미지 크기">
             <span className="px-1 text-xs text-zinc-500">이미지 크기</span>
@@ -173,9 +179,12 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
             </div>
             {!isCollapsed && (
               <div className={SLOT_GRID[size]}>
-                {job.entries.filter((e) => !excludeSet.has(e.name)).map((e, i) => (
-                  <CaptureThumb key={e.userId} index={i + 1} entry={e} onOpen={setViewer} compact={size === 'sm'} />
-                ))}
+                {job.entries
+                  .filter((e) => !excludeSet.has(e.name))
+                  .filter((e) => !faceOnly || (e.status === 'captured' && !isFaceDetected(e.faceConfidence)))
+                  .map((e, i) => (
+                    <CaptureThumb key={e.userId} index={i + 1} entry={e} onOpen={setViewer} compact={size === 'sm'} />
+                  ))}
               </div>
             )}
           </div>

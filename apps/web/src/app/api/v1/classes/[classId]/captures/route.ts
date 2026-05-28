@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { canViewCaptures } from '@/lib/capture-access';
 import { groupByJob, type CaptureRow, type SkipRow, type RosterMember } from '@/features/captures/lib/group-captures';
+import { parseFaceBox } from '@/features/camera/lib/face-detect-lib';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -26,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ classId:
   const [captures, skips, enrollments] = await Promise.all([
     prisma.capture.findMany({
       where: { classId, capturedAt: { gte: start, lt: end } },
-      select: { id: true, userId: true, jobId: true, capturedAt: true },
+      select: { id: true, userId: true, jobId: true, capturedAt: true, faceConfidence: true, faceBox: true },
       orderBy: { capturedAt: 'asc' },
     }),
     prisma.captureSkip.findMany({
@@ -40,7 +41,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ classId:
   ]);
 
   const roster: RosterMember[] = enrollments.map((e) => ({ userId: e.userId, name: e.user.name }));
-  const capRows: CaptureRow[] = captures.map((c) => ({ id: c.id, userId: c.userId, jobId: c.jobId, capturedAt: c.capturedAt.toISOString() }));
+  const capRows: CaptureRow[] = captures.map((c) => ({
+    id: c.id, userId: c.userId, jobId: c.jobId, capturedAt: c.capturedAt.toISOString(),
+    faceConfidence: c.faceConfidence ?? null,
+    faceBox: parseFaceBox(c.faceBox),
+  }));
   const skipRows: SkipRow[] = skips.map((s) => ({ userId: s.userId, jobId: s.jobId, reason: s.reason, capturedAt: s.capturedAt.toISOString() }));
 
   return NextResponse.json({ data: { jobs: groupByJob(capRows, skipRows, roster), roster } });

@@ -48,6 +48,8 @@ export interface MediaSettings {
   pipPosition?: PipPosition;
   /** 화상 PiP 가로폭(px) — 크기 프리셋 토글로 마지막에 둔 값. 없으면 뷰포트 기반 default */
   pipWidth?: number;
+  /** PiP 실시간 얼굴 오버레이 표시 (기본 ON). */
+  faceOverlayEnabled?: boolean;
 }
 
 const DEFAULT_SETTINGS: MediaSettings = {
@@ -56,6 +58,7 @@ const DEFAULT_SETTINGS: MediaSettings = {
   noiseSuppression: true,
   autoGainControl: false,
   videoLayout: 'focus',
+  faceOverlayEnabled: true,
 };
 
 export function getMediaSettings(): MediaSettings {

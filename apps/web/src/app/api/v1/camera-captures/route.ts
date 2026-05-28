@@ -5,9 +5,11 @@
  * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
  */
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
+import { parseFaceBox } from '@/features/camera/lib/face-detect-lib';
 
 const MAX_IMAGE_BYTES = 2_000_000; // 2 MB 안전 cap (원본 1080p jpeg는 보통 ~300KB)
 
@@ -103,6 +105,14 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: { code: 'STORAGE_ERROR', message: 'upload failed' } }, { status: 500 });
   }
 
+  const rawConfidence = formData.get('faceConfidence');
+  const parsedConfidence = typeof rawConfidence === 'string' ? Number(rawConfidence) : NaN;
+  const faceConfidence = Number.isFinite(parsedConfidence) && parsedConfidence >= 0 && parsedConfidence <= 1
+    ? parsedConfidence
+    : null;
+  const rawBox = formData.get('faceBox');
+  const faceBox = typeof rawBox === 'string' ? parseFaceBox(rawBox) : null;
+
   const capture = await prisma.capture.create({
     data: {
       userId: session.user.id,
@@ -111,6 +121,8 @@ export async function POST(req: Request): Promise<NextResponse> {
       fileKey,
       fileSize: BigInt(image.size),
       jobId,
+      faceConfidence,
+      faceBox: faceBox === null ? Prisma.JsonNull : (faceBox as unknown as Prisma.InputJsonValue),
     },
     select: { id: true },
   });

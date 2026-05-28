@@ -214,6 +214,13 @@ function CameraTab({
         onChange={selectDevice}
         emptyLabel="카메라를 찾을 수 없습니다"
       />
+
+      <ToggleRow
+        label="내 화면 얼굴 표시"
+        description="PiP 카메라 화면에 실시간 얼굴 감지 박스를 표시합니다"
+        checked={settings.faceOverlayEnabled !== false}
+        onChange={(enabled) => onChange({ faceOverlayEnabled: enabled })}
+      />
     </div>
   );
 }

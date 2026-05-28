@@ -101,3 +101,6 @@ scripts/audit/baselines/
 
 # Slack alert webhook (비밀 — 미커밋, 서버 배치)
 infra/docker/alertmanager/slack_webhook_url
+
+# MediaPipe WASM 런타임 — node_modules에서 빌드 시 복사(scripts/copy-mediapipe-wasm.mjs)
+apps/web/public/models/face-detector/wasm/
