@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Inbox, MessageSquare, CheckCheck, Users } from 'lucide-react';
+import { AtSign, Inbox, MessageSquare, CheckCheck, Users } from 'lucide-react';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 import { Avatar } from '@/components/ui/Avatar';
 import { RightSidebarShell } from './RightSidebarShell';
@@ -97,7 +97,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
 
   return (
     <RightSidebarShell
-      icon={<Inbox size={14} />}
+      icon={<AtSign size={14} />}
       title="내 알림"
       onClose={onClose}
       closeLabel="알림 닫기"

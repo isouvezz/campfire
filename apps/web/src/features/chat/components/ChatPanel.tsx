@@ -16,7 +16,7 @@ import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { Bell, BellOff, Inbox, Search, Star } from 'lucide-react';
+import { AtSign, Bell, BellOff, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
@@ -440,7 +440,7 @@ export function ChatPanel({
                   className={`rounded-lg p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="알림"
                 >
-                  <Inbox size={16} />
+                  <AtSign size={16} />
                 </button>
               </Tooltip>
               <Tooltip text={isMuted ? '알림 켜기' : '알림 끄기'}>
