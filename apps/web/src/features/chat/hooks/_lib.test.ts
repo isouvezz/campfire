@@ -11,6 +11,7 @@ import {
   buildOptimisticMessage,
   checkSendRateLimit,
   isFailedMessageId,
+  isMentionForUser,
   isOptimisticMessageId,
   isStableMessageId,
   makeFailedId,
@@ -289,5 +290,34 @@ describe('buildOptimisticMessage', () => {
     const msg = buildOptimisticMessage(baseArgs);
     // 같은 isoNow 인자라 두 필드가 byte-equal한지 검증
     expect(msg.createdAt).toBe(msg.updatedAt);
+  });
+});
+
+describe('isMentionForUser', () => {
+  it('DM 메시지는 항상 카운트', () => {
+    expect(isMentionForUser({ isDirectMessage: true }, 'me')).toBe(true);
+    expect(isMentionForUser({ isDirectMessage: true }, null)).toBe(true);
+  });
+
+  it('@all(mentionsEveryone)이면 카운트', () => {
+    expect(isMentionForUser({ mentionsEveryone: true }, 'me')).toBe(true);
+  });
+
+  it('mentionedUserIds에 내 id 포함 시 카운트', () => {
+    expect(isMentionForUser({ mentionedUserIds: ['a', 'me', 'b'] }, 'me')).toBe(true);
+  });
+
+  it('mentionedUserIds에 내 id 없으면 false', () => {
+    expect(isMentionForUser({ mentionedUserIds: ['a', 'b'] }, 'me')).toBe(false);
+  });
+
+  it('멘션 신호 없으면 false (일반 메시지)', () => {
+    expect(isMentionForUser({}, 'me')).toBe(false);
+    expect(isMentionForUser({ mentionedUserIds: [] }, 'me')).toBe(false);
+  });
+
+  it('currentUserId 없으면 멘션 목록 검사 안 함(DM/@all만 true)', () => {
+    expect(isMentionForUser({ mentionedUserIds: ['me'] }, null)).toBe(false);
+    expect(isMentionForUser({ mentionedUserIds: ['me'] }, undefined)).toBe(false);
   });
 });

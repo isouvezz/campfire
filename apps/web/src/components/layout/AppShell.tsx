@@ -78,7 +78,7 @@ export function AppShell() {
   const { socket, isConnected } = useSocket();
   const socketRef = useRef(socket);
   socketRef.current = socket;
-  const { unreadCounts, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket);
+  const { mentionCounts, hasUnread: hasUnreadByChannel, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket, session?.user?.id ?? null);
   const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
     notifications: threadNotifications,
@@ -330,9 +330,9 @@ export function AppShell() {
     const base = branding.text || 'Campfire';
     if (!unreadLoaded) { document.title = base; return; }
     let total = 0;
-    for (const count of unreadCounts.values()) total += count;
+    for (const count of mentionCounts.values()) total += count;
     document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${base}` : base;
-  }, [unreadCounts, branding.text, unreadLoaded]);
+  }, [mentionCounts, branding.text, unreadLoaded]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
@@ -731,7 +731,8 @@ export function AppShell() {
             selectedClassId,
             channels,
             selectedChannelId: selectedChannel?.id ?? null,
-            unreadCounts,
+            unreadCounts: mentionCounts,
+            hasUnreadByChannel,
             threadReplyUnreadByChannel: threadUnreadByChannel,
             notificationsLoaded,
             userRole,

@@ -22,6 +22,7 @@ import { useUnreadJump } from './useUnreadJump';
 
 // notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
 const EMPTY_UNREAD_MAP = new Map<string, number>();
+const EMPTY_HASUNREAD_MAP = new Map<string, boolean>();
 
 interface DmConversation {
   channelId: string;
@@ -34,7 +35,10 @@ interface ChatSidebarProps {
   selectedClassId: string | null;
   channels: ChannelDto[];
   selectedChannelId: string | null;
+  /** 채널별 멘션 카운트(빨강 배지용). DM은 메시지 전수. */
   unreadCounts: Map<string, number>;
+  /** 채널별 안읽음 여부(흰/볼드용) — 멘션과 무관하게 안읽은 메시지 존재 시 true. */
+  hasUnreadByChannel: Map<string, boolean>;
   threadReplyUnreadByChannel?: Map<string, number>;
   /** unread + thread notification fetch 완료 여부. false면 badge 미렌더로 0→N flash 차단. */
   notificationsLoaded?: boolean;
@@ -67,6 +71,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   channels,
   selectedChannelId,
   unreadCounts,
+  hasUnreadByChannel,
   threadReplyUnreadByChannel,
   notificationsLoaded,
   userRole,
@@ -89,6 +94,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   // notificationsLoaded는 default true (다른 callsite의 위치적 회귀 없게).
   const ready = notificationsLoaded !== false;
   const effectiveUnread = ready ? unreadCounts : EMPTY_UNREAD_MAP;
+  const effectiveHasUnread = ready ? hasUnreadByChannel : EMPTY_HASUNREAD_MAP;
   const effectiveThreadUnread = ready ? threadReplyUnreadByChannel : undefined;
   // unread 우선 정렬 — unread 있는 DM이 최상단, 그 안에서 lastMessageAt desc
   const sortedDmList = useMemo(() => [...dmList].sort((a, b) => {
@@ -276,6 +282,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                 ch={ch}
                 isActive={selectedChannelId === ch.id}
                 unread={effectiveUnread.get(ch.id) ?? 0}
+                hasUnread={effectiveHasUnread.get(ch.id) ?? false}
                 threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
                 canManage={canCreateChannel}
                 isDraggable={true}
@@ -294,6 +301,7 @@ export const ChatSidebar = memo(function ChatSidebar({
             channels={channels}
             selectedChannelId={selectedChannelId}
             effectiveUnread={effectiveUnread}
+            effectiveHasUnread={effectiveHasUnread}
             effectiveThreadUnread={effectiveThreadUnread}
             canCreateChannel={canCreateChannel}
             sensors={sensors}
@@ -545,6 +553,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
   channels,
   selectedChannelId,
   effectiveUnread,
+  effectiveHasUnread,
   effectiveThreadUnread,
   canCreateChannel,
   sensors,
@@ -557,6 +566,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
   channels: ChannelDto[];
   selectedChannelId: string | null;
   effectiveUnread: Map<string, number>;
+  effectiveHasUnread: Map<string, boolean>;
   effectiveThreadUnread: Map<string, number> | undefined;
   canCreateChannel: boolean;
   sensors: ReturnType<typeof useSensors>;
@@ -820,6 +830,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
             ch={ch as ChannelDto}
             isActive={selectedChannelId === ch.id}
             unread={effectiveUnread.get(ch.id) ?? 0}
+            hasUnread={effectiveHasUnread.get(ch.id) ?? false}
             threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
             canManage={canCreateChannel}
             isDraggable={canCreateChannel}
@@ -850,6 +861,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
                 ch={ch as ChannelDto}
                 isActive={selectedChannelId === ch.id}
                 unread={effectiveUnread.get(ch.id) ?? 0}
+                hasUnread={effectiveHasUnread.get(ch.id) ?? false}
                 threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
                 canManage={canCreateChannel}
                 isDraggable={canCreateChannel}
@@ -879,11 +891,14 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
 
 
 const SortableChannelItem = memo(function SortableChannelItem({
-  ch, isActive, unread, threadReplyUnread, canManage, isDraggable, onSelect, onSettings,
+  ch, isActive, unread, hasUnread, threadReplyUnread, canManage, isDraggable, onSelect, onSettings,
 }: {
   ch: ChannelDto;
   isActive: boolean;
+  /** 멘션 카운트 — 빨강 배지 숫자. */
   unread: number;
+  /** 안읽은 메시지 존재 — 흰/볼드. */
+  hasUnread: boolean;
   threadReplyUnread: number;
   canManage: boolean;
   isDraggable: boolean;
@@ -910,14 +925,16 @@ const SortableChannelItem = memo(function SortableChannelItem({
   }, [ch.id]);
 
   const Icon = ch.isPrivate ? Lock : ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
-  const hasUnread = unread > 0 && !isActive;
+  // 볼드/흰색 = 안읽음 존재(hasUnread), 빨강 배지 = 멘션 수(unread). 활성 채널은 둘 다 숨김.
+  const showBold = hasUnread && !isActive;
+  const showBadge = unread > 0 && !isActive;
 
   return (
-    <li ref={setNodeRef} style={style} className="group/ch relative" data-unread-jump={!isActive && (unread > 0 || threadReplyUnread > 0) ? '' : undefined} {...attributes} {...(isDraggable ? listeners : {})}>
+    <li ref={setNodeRef} style={style} className="group/ch relative" data-unread-jump={!isActive && (hasUnread || threadReplyUnread > 0) ? '' : undefined} {...attributes} {...(isDraggable ? listeners : {})}>
       {isActive && (
         <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
       )}
-      {hasUnread && !isActive && (
+      {showBold && (
         <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
       )}
       <div className="relative flex items-center">
@@ -926,7 +943,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
           className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-all duration-150 ${
             isActive
               ? 'bg-[#3a3c42] text-white'
-              : hasUnread
+              : showBold
                 ? 'font-semibold text-white hover:bg-[#35373c]'
                 : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
           } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
@@ -937,7 +954,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
           {threadReplyUnread > 0 && !isActive && (
             <span className={`h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0 ${canManage ? 'group-hover/ch:invisible' : ''}`} title={`스레드 답글 ${threadReplyUnread}개`} />
           )}
-          {hasUnread && (
+          {showBadge && (
             <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full ${muted ? 'bg-zinc-600' : 'bg-[#f04747]'} px-1.5 text-[10px] font-bold leading-none text-white ${canManage ? 'group-hover/ch:invisible' : ''}`}>
               {unread > 99 ? '99+' : unread}
             </span>

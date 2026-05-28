@@ -191,3 +191,29 @@ export function buildOptimisticMessage(args: {
     updatedAt: isoNow,
   };
 }
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 사이드바 멘션 카운트 — 수신 메시지가 "나에 대한 멘션"인지 판정 (순수)
+// ──────────────────────────────────────────────────────────────────────────────
+
+/** chat:message:received payload 중 멘션 판정에 필요한 부분(서버 권위 신호). */
+export interface MentionSignal {
+  mentionedUserIds?: string[];
+  mentionsEveryone?: boolean;
+  isDirectMessage?: boolean;
+}
+
+/**
+ * 수신 메시지가 현재 사용자에게 멘션 카운트를 올려야 하는지 판정.
+ *
+ * 권위 있는 서버 신호로만 판단(본문 이름 문자열 매칭 금지):
+ * - DM 채널 메시지(`isDirectMessage`) → 항상 카운트
+ * - `@all`(`mentionsEveryone`) → 카운트
+ * - 멘션 대상 목록(`mentionedUserIds`, 그룹원∩가시 + @user 검증분)에 내 id 포함 → 카운트
+ */
+export function isMentionForUser(payload: MentionSignal, currentUserId: string | null | undefined): boolean {
+  if (payload.isDirectMessage) return true;
+  if (payload.mentionsEveryone) return true;
+  if (!currentUserId) return false;
+  return Array.isArray(payload.mentionedUserIds) && payload.mentionedUserIds.includes(currentUserId);
+}

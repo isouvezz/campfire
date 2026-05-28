@@ -43,6 +43,7 @@ export const GET = withErrorHandler(async () => {
     where: { type: 'DM', name: { contains: userId } },
     select: { id: true },
   });
+  const dmIdSet = new Set(dmChannels.map((dm) => dm.id));
   for (const dm of dmChannels) channelIds.push(dm.id);
 
   const uniqueIds = [...new Set(channelIds)];
@@ -56,15 +57,36 @@ export const GET = withErrorHandler(async () => {
   });
   const readMap = new Map(readStates.map((rs) => [rs.channelId, rs.lastReadAt]));
 
-  const unreadCounts = await Promise.all(
+  // 채널별 신호 분리:
+  // - hasUnread: lastReadAt 이후 메시지 존재 여부(흰/볼드용).
+  // - mentionCount: 멘션(GROUP/USER) 알림 중 메시지 createdAt > lastReadAt 수(빨강 배지용).
+  //   DM은 멘션 개념 없이 메시지 전수가 카운트(항상 카운트).
+  const data = await Promise.all(
     uniqueIds.map(async (channelId) => {
       const lastReadAt = readMap.get(channelId);
-      const count = lastReadAt
-        ? await prisma.message.count({ where: { channelId, deletedAt: null, createdAt: { gt: lastReadAt } } })
-        : await prisma.message.count({ where: { channelId, deletedAt: null } });
-      return { channelId, unreadCount: count };
+      const msgWhere = lastReadAt
+        ? { channelId, deletedAt: null, createdAt: { gt: lastReadAt } }
+        : { channelId, deletedAt: null };
+      const msgCount = await prisma.message.count({ where: msgWhere });
+      const hasUnread = msgCount > 0;
+
+      if (dmIdSet.has(channelId)) {
+        return { channelId, hasUnread, mentionCount: msgCount };
+      }
+
+      const mentionCount = await prisma.notification.count({
+        where: {
+          userId,
+          channelId,
+          type: { in: ['GROUP_MENTION', 'USER_MENTION'] },
+          message: lastReadAt
+            ? { deletedAt: null, createdAt: { gt: lastReadAt } }
+            : { deletedAt: null },
+        },
+      });
+      return { channelId, hasUnread, mentionCount };
     }),
   );
 
-  return NextResponse.json({ data: unreadCounts });
+  return NextResponse.json({ data });
 });

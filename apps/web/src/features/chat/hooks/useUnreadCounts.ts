@@ -2,30 +2,49 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import { isMentionForUser, type MentionSignal } from './_lib';
 
-interface UnreadCount {
+interface UnreadSignal {
   channelId: string;
-  unreadCount: number;
+  hasUnread: boolean;
+  mentionCount: number;
 }
 
-export function useUnreadCounts(activeChannelId: string | null, socket: Socket | null) {
-  const [counts, setCounts] = useState<Map<string, number>>(new Map());
-  // 첫 fetch 완료 여부. false면 호출처가 badge 미렌더로 0→N flash 차단.
+type IncomingMessage = MentionSignal & { channelId: string; id: string };
+
+/**
+ * 사이드바 안읽음 신호 — 슬랙/디스코드 방식으로 둘로 분리:
+ * - `hasUnread`: 안읽은 메시지가 하나라도 있으면 true → 흰색/볼드 하이라이트.
+ * - `mentionCounts`: 내가 멘션된(그룹/@all/@user) 수 + DM 전수 → 빨강 카운트 배지.
+ *
+ * 읽음 진실원천은 서버 `lastReadAt` 하나. 채널 열면(markAsRead) 둘 다 0으로.
+ * 멘션 카운트 증가는 **서버 권위 신호**(payload의 mentionedUserIds/mentionsEveryone/isDirectMessage)로만 — 이름 문자열 매칭 금지.
+ */
+export function useUnreadCounts(
+  activeChannelId: string | null,
+  socket: Socket | null,
+  currentUserId: string | null,
+) {
+  const [mentionCounts, setMentionCounts] = useState<Map<string, number>>(new Map());
+  const [hasUnread, setHasUnread] = useState<Map<string, boolean>>(new Map());
   const [loaded, setLoaded] = useState(false);
   const lastReadRef = useRef<Map<string, string>>(new Map());
-  // 클로저 stale 방지용 ref — teardown/재등록 간 메시지 수신 시 activeChannelId가 이전 값으로 고정되는 race 차단.
   const activeChannelIdRef = useRef(activeChannelId);
+  const currentUserIdRef = useRef(currentUserId);
+  currentUserIdRef.current = currentUserId;
 
-  // 안읽은 수 조회 — 전역(클래스 무관). 글로벌 DM·클래스 전환에도 카운트 유지.
   const fetchUnread = useCallback(async () => {
     const res = await fetch(`/api/v1/unread`);
     if (!res.ok) { setLoaded(true); return; }
-    const json = await res.json() as { data: UnreadCount[] };
-    const map = new Map<string, number>();
+    const json = await res.json() as { data: UnreadSignal[] };
+    const mentions = new Map<string, number>();
+    const unread = new Map<string, boolean>();
     for (const item of json.data) {
-      map.set(item.channelId, item.unreadCount);
+      if (item.mentionCount > 0) mentions.set(item.channelId, item.mentionCount);
+      if (item.hasUnread) unread.set(item.channelId, true);
     }
-    setCounts(map);
+    setMentionCounts(mentions);
+    setHasUnread(unread);
     setLoaded(true);
   }, []);
 
@@ -34,11 +53,10 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
   }, [activeChannelId]);
 
   useEffect(() => {
-    fetchUnread();
+    void fetchUnread();
   }, [fetchUnread]);
 
-  // reconnect 시 재동기화 — 소켓이 끊긴 동안(ping timeout 등) 놓친 메시지의 unread 복원.
-  // 이게 없으면 "시간 지나면 카운트가 안 뜨는" 증상이 난다.
+  // reconnect 시 재동기화 — 끊긴 동안 놓친 메시지의 신호 복원(누적 increment 드리프트 교정).
   useEffect(() => {
     if (!socket) return;
     const onReconnect = () => { void fetchUnread(); };
@@ -46,8 +64,7 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
     return () => { socket.off('connect', onReconnect); };
   }, [socket, fetchUnread]);
 
-  // 탭 복귀 시 재동기화 — 백그라운드에서 소켓이 살아있어도 브라우저가 이벤트를 throttle해
-  // 놓칠 수 있으므로, 다시 보일 때 전역 unread를 재조회.
+  // 탭 복귀 시 재동기화.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void fetchUnread();
@@ -56,32 +73,46 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [fetchUnread]);
 
-  // 새 메시지 수신 시 안읽은 수 증가 (활성 채널 제외)
-  // ref로 activeChannelId를 읽어 teardown/재등록 간 stale closure race 방지.
+  // 새 메시지 수신 — 활성 채널 제외. hasUnread는 항상, mentionCount는 권위 멘션 신호일 때만.
   useEffect(() => {
     if (!socket) return;
 
-    function handleNewMessage(payload: { channelId: string; id: string }) {
+    function handleNewMessage(payload: IncomingMessage) {
       if (payload.channelId === activeChannelIdRef.current) return;
-      setCounts((prev) => {
+      setHasUnread((prev) => {
+        if (prev.get(payload.channelId)) return prev;
         const next = new Map(prev);
-        next.set(payload.channelId, (prev.get(payload.channelId) ?? 0) + 1);
+        next.set(payload.channelId, true);
         return next;
       });
+      if (isMentionForUser(payload, currentUserIdRef.current)) {
+        setMentionCounts((prev) => {
+          const next = new Map(prev);
+          next.set(payload.channelId, (prev.get(payload.channelId) ?? 0) + 1);
+          return next;
+        });
+      }
     }
 
     socket.on('chat:message:received', handleNewMessage);
     return () => { socket.off('chat:message:received', handleNewMessage); };
   }, [socket]);
 
-  // 활성 채널 변경 시 읽음 처리
+  // 활성 채널 변경 시 읽음 처리 — 두 신호 모두 클리어 + lastReadAt 저장(단일 read 원천).
   const markAsRead = useCallback(async (channelId: string, messageId: string) => {
     if (lastReadRef.current.get(channelId) === messageId) return;
     lastReadRef.current.set(channelId, messageId);
 
-    setCounts((prev) => {
+    setMentionCounts((prev) => {
+      if (!prev.has(channelId)) return prev;
       const next = new Map(prev);
-      next.set(channelId, 0);
+      next.delete(channelId);
+      return next;
+    });
+    setHasUnread((prev) => {
+      if (!prev.has(channelId)) return prev;
+      const next = new Map(prev);
+      next.delete(channelId);
       return next;
     });
 
@@ -92,5 +123,5 @@ export function useUnreadCounts(activeChannelId: string | null, socket: Socket |
     }).catch(() => { /* read mark fail - non-critical */ });
   }, []);
 
-  return { unreadCounts: counts, markAsRead, loaded };
+  return { mentionCounts, hasUnread, markAsRead, loaded };
 }

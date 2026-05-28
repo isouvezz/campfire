@@ -21,11 +21,12 @@ interface FanoutInput {
   userIds: string[];
 }
 
-export async function fanoutUserMentionNotifications(input: FanoutInput): Promise<number> {
+/** 멘션 알림을 생성하고, 알림을 받은(채널 가시) 사용자 id 목록을 반환(브로드캐스트 mentionedUserIds용). */
+export async function fanoutUserMentionNotifications(input: FanoutInput): Promise<string[]> {
   const { messageId, channelId, classId, isPrivateChannel, senderId, userIds } = input;
 
   const candidateIds = Array.from(new Set(userIds)).filter((u) => u !== senderId);
-  if (candidateIds.length === 0) return 0;
+  if (candidateIds.length === 0) return [];
 
   let visibleIds: Set<string>;
   if (isPrivateChannel) {
@@ -61,9 +62,9 @@ export async function fanoutUserMentionNotifications(input: FanoutInput): Promis
   }
 
   const finalIds = candidateIds.filter((id) => visibleIds.has(id));
-  if (finalIds.length === 0) return 0;
+  if (finalIds.length === 0) return [];
 
-  const result = await prisma.notification.createMany({
+  await prisma.notification.createMany({
     data: finalIds.map((userId) => ({
       userId,
       type: 'USER_MENTION' as const,
@@ -74,5 +75,5 @@ export async function fanoutUserMentionNotifications(input: FanoutInput): Promis
     skipDuplicates: true,
   });
 
-  return result.count;
+  return finalIds;
 }

@@ -251,7 +251,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     try {
       const channel = await prisma.channel.findUnique({
         where: { id: parsed.data.channelId },
-        select: { classId: true, isPrivate: true },
+        select: { classId: true, isPrivate: true, type: true },
       });
 
       if (!channel) {
@@ -329,9 +329,12 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 그룹 mention 알림 fanout — 그룹 멤버 ∩ 채널 가시 사용자.
       // private 채널은 ChannelMember 또는 관리역할(INSTRUCTOR/ASSISTANT/MANAGER)/ADMIN만 가시. public 채널은 enrollment.
       // 그룹 멤버 list에서 본인(보낸이) 제외 + 가시 권한 있는 멤버에만 notification 생성.
+      // 브로드캐스트 mentionedUserIds용 — fanout이 채널 가시성으로 필터한 수신자 id.
+      let groupMentionedIds: string[] = [];
+      let userMentionedIds: string[] = [];
       if (validGroupIds.length > 0) {
         try {
-          await fanoutGroupMentionNotifications({
+          groupMentionedIds = await fanoutGroupMentionNotifications({
             messageId: message.id,
             channelId: parsed.data.channelId,
             classId: channel.classId,
@@ -366,7 +369,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 사용자(@) mention 알림 fanout — 멘션 대상 ∩ 채널 가시 사용자. (group/@all과 동일 패턴)
       if (mentionedUserIds.length > 0) {
         try {
-          await fanoutUserMentionNotifications({
+          userMentionedIds = await fanoutUserMentionNotifications({
             messageId: message.id,
             channelId: parsed.data.channelId,
             classId: channel.classId,
@@ -380,6 +383,10 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         }
       }
 
+      // 사이드바 멘션 카운트용 권위 신호 — 그룹/@user 수신자 합집합(발신자는 fanout에서 이미 제외).
+      // @all은 큰 배열 대신 플래그, DM은 수신자 항상 카운트라 플래그.
+      const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
+
       const broadcastPayload = {
         id: message.id,
         channelId: message.channelId,
@@ -390,6 +397,9 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         content: message.content,
         createdAt: message.createdAt.toISOString(),
         attachments: [] as { id: string; fileName: string; fileSize: number; mimeType: string; url: string }[],
+        mentionedUserIds: broadcastMentionedUserIds,
+        mentionsEveryone: hasAllMention,
+        isDirectMessage: channel.type === 'DM',
       };
 
       chatMessagesCounter.inc({ status: 'success' });

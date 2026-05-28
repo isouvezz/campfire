@@ -19,7 +19,8 @@ interface FanoutInput {
   groupIds: string[];
 }
 
-export async function fanoutGroupMentionNotifications(input: FanoutInput): Promise<number> {
+/** 멘션 알림을 생성하고, 알림을 받은(채널 가시) 사용자 id 목록을 반환(브로드캐스트 mentionedUserIds용). */
+export async function fanoutGroupMentionNotifications(input: FanoutInput): Promise<string[]> {
   const { messageId, channelId, classId, isPrivateChannel, senderId, groupIds } = input;
 
   // 1. 그룹 멤버 list (unique union)
@@ -31,7 +32,7 @@ export async function fanoutGroupMentionNotifications(input: FanoutInput): Promi
 
   // 본인 제외
   const candidateIds = uniqueMemberIds.filter((u) => u !== senderId);
-  if (candidateIds.length === 0) return 0;
+  if (candidateIds.length === 0) return [];
 
   // 2. 채널 가시 사용자 set 구성
   let visibleIds: Set<string>;
@@ -80,10 +81,10 @@ export async function fanoutGroupMentionNotifications(input: FanoutInput): Promi
   }
 
   const finalIds = candidateIds.filter((id) => visibleIds.has(id));
-  if (finalIds.length === 0) return 0;
+  if (finalIds.length === 0) return [];
 
   // 3. notification createMany — GROUP_MENTION type
-  const result = await prisma.notification.createMany({
+  await prisma.notification.createMany({
     data: finalIds.map((userId) => ({
       userId,
       type: 'GROUP_MENTION' as const,
@@ -94,5 +95,5 @@ export async function fanoutGroupMentionNotifications(input: FanoutInput): Promi
     skipDuplicates: true,
   });
 
-  return result.count;
+  return finalIds;
 }
