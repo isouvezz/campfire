@@ -316,7 +316,7 @@ export const ChatSidebar = memo(function ChatSidebar({
         {channels.some((ch) => ch.type === 'VOICE') && (
           <div className="px-2 py-2">
             <div className="flex items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-zinc-500">
-              <span>🎥</span>
+              <span>🔊</span>
               <span>화상 채널</span>
             </div>
             <ul className="mt-1 space-y-px">
@@ -789,6 +789,20 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
       onDragEnd={handleDragEnd}
       sensors={sensors}
     >
+      {/* DragOverlay를 맨 앞에 둠 — 끝에 두면 비드래그 시 빈 wrapper가 마지막 카테고리의 last:mb-0를 가로채
+          일반↔화상 채널 섹션 간격이 벌어짐. 위치는 드래그 고스트 렌더에 영향 없음(absolute). */}
+      <DragOverlay>
+        {activeChannel ? (
+          <div className="flex items-center gap-1.5 rounded bg-[#3a3c42] px-2 py-1.5 text-[13px] text-white shadow-lg ring-1 ring-orange-500/40">
+            <Hash size={15} className="opacity-60" />
+            <span className="truncate">{activeChannel.name}</span>
+          </div>
+        ) : activeDragId && categories.some((c) => c.id === activeDragId) ? (
+          <div className="flex items-center gap-1 rounded bg-zinc-900 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200 shadow-lg ring-1 ring-orange-500/40">
+            <span className="truncate">{categories.find((c) => c.id === activeDragId)?.name}</span>
+          </div>
+        ) : null}
+      </DragOverlay>
       {creatingCategory && (
         <div className="mb-2 px-1">
           <input
@@ -888,19 +902,6 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
           />
         ))}
       </SortableContext>
-
-      <DragOverlay>
-        {activeChannel ? (
-          <div className="flex items-center gap-1.5 rounded bg-[#3a3c42] px-2 py-1.5 text-[13px] text-white shadow-lg ring-1 ring-orange-500/40">
-            <Hash size={15} className="opacity-60" />
-            <span className="truncate">{activeChannel.name}</span>
-          </div>
-        ) : activeDragId && categories.some((c) => c.id === activeDragId) ? (
-          <div className="flex items-center gap-1 rounded bg-zinc-900 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200 shadow-lg ring-1 ring-orange-500/40">
-            <span className="truncate">{categories.find((c) => c.id === activeDragId)?.name}</span>
-          </div>
-        ) : null}
-      </DragOverlay>
     </DndContext>
   );
 });
