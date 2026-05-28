@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { getEmitter } from '@/lib/socket-emitter';
 import {
   buildChannelUserMap,
   buildDmChannelName,
@@ -153,6 +154,19 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
           },
         },
       });
+
+      // 새 DM 생성 알림 — 두 참가자의 user 룸으로 dm:created 발신.
+      // 상대방은 init 이후 생긴 이 DM 룸에 미가입 상태이므로, 클라(useMessages handleDmCreated)가
+      // 이를 받아 새 DM 소켓 룸 join + DM 목록 갱신 → 첫 메시지부터 실시간 반영.
+      // (채널의 channel:created 전파와 동일 패턴. emit 실패해도 생성은 성공으로 응답.)
+      try {
+        const emitter = await getEmitter();
+        for (const uid of [session.user.id, validated.targetUserId]) {
+          emitter.to(`user:${uid}`).emit('dm:created', { channelId: channel.id });
+        }
+      } catch (err) {
+        console.error('[dm POST] dm:created emit failed:', err);
+      }
     } catch {
       // 다른 요청이 먼저 생성한 경우 → 기존 채널 조회
       channel = await prisma.channel.findFirst({
