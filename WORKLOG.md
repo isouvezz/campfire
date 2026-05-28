@@ -29,6 +29,25 @@
 
 ---
 
+## 2026-05-29 (강의 전체화면 얼굴 오버레이 + presence)
+
+### Completed (5 task, subagent-driven, 최신 main 기준)
+- 강의 전체화면(FullRoomBody) 본인 카메라 타일에도 얼굴 오버레이·presence 적용(기존엔 채팅/강의 PiP에만 있어 강의 보는 동안 미동작이던 공백 해소).
+- **오프스크린 video 단일 검출**: FullRoomBody의 `useLocalFaceDetection`이 카메라 스토어 captureStream에 바인딩한 숨은 video로 `useFaceOverlay` 1회 실행 + `useReportFacePresence`. 타일 수/레이아웃 무관 단일 검출기·단일 presence writer.
+- 결과를 `LocalFaceContext`로 본인 카메라 타일 3경로에 공유: 포커스 큰 타일=**full**(박스+필), 그리드·조감(VideoParticipants)=**dot**, 포커스 사이드 strip(FocusedAside)=**dot**. `FaceOverlay`에 variant 추가.
+- 토글(faceOverlayEnabled)·카메라 OFF면 검출 안 함. FullRoomBody/PiPView/CameraPiP 상호배타. 신규 라우트/DB/소켓 없음 → Review Gate 아님.
+
+### 검증
+- TDD: FaceOverlay variant 4 + 기존 camera 테스트 = 82 통과. typecheck/lint 0, `pnpm build` exit 0.
+- 멀티에이전트 최종 리뷰 APPROVED(단일검출·본인한정·variant배치·Provider범위·prop누수·회귀·offscreen정리·타입 확인).
+- **Minor(미수정)**: 그리드·조감 본인 타일에서 dot(우상단)이 상태칩(마이크/카메라, 우상단)과 코너 겹침 — 기능 무해. 빈 코너가 없어 추측 이동 대신 런타임 보며 미세조정 권장.
+- 런타임(강의 포커스=박스+필 / 그리드·조감·strip=점 / 1분→자리비움 / 토글OFF→사라짐)은 로컬 카메라로 후속 확인.
+
+### Branch
+- `feat/lecture-face-overlay` (origin/main 기준). spec/plan: `docs/superpowers/{specs,plans}/2026-05-29-lecture-face-overlay*`.
+
+---
+
 ## 2026-05-28 (얼굴인식 기반 자동 presence — 온라인/자리비움)
 
 ### Completed (6 task, subagent-driven, #39 위에 rebase)

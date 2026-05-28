@@ -5,26 +5,33 @@ import type { FaceOverlayState } from '../lib/face-detect-lib';
 
 /**
  * 비디오 위 얼굴 상태 오버레이. 부모는 relative여야 함.
- * - detected: 우상단 "● 온라인" 다크 필(초록 펄스 점) + 초록 박스 + 박스 좌상단 % 태그
- * - absent: 우상단 "● 자리 비움" 다크 필(빨강 펄스 점)
- * - loading: 아무것도 안 그림(검출 준비 전/미지원)
+ * - variant 'full'(기본): 좌상단 "● 온라인 / ● 자리 비움" 다크 필 + 감지 시 초록 박스 + 박스 좌상단 % 태그
+ * - variant 'dot': 좌상단 펄스 점만(초록=온라인/빨강=자리비움), 박스·텍스트 없음 (그리드·조감·strip용)
+ * - loading: 아무것도 안 그림
+ * 우상단은 참가자 상태칩(마이크/카메라) 영역이라 좌상단에 배치.
  */
-export function FaceOverlay({ state }: { state: FaceOverlayState }) {
+export function FaceOverlay({ state, variant = 'full' }: { state: FaceOverlayState; variant?: 'full' | 'dot' }) {
   if (state.status === 'loading') return null;
   const face = state.status === 'detected' ? state.face : null;
   const dotColor = face ? 'bg-emerald-400' : 'bg-red-500';
+
+  const pulseDot = (
+    <span className="relative flex h-2 w-2">
+      <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 [animation-duration:2s] ${dotColor}`} />
+      <span className={`relative inline-flex h-2 w-2 rounded-full ${dotColor}`} />
+    </span>
+  );
+
+  if (variant === 'dot') {
+    return <span className="pointer-events-none absolute left-1 top-1">{pulseDot}</span>;
+  }
+
   return (
     <>
-      {/* 좌상단 상태 필: 다크 라운드 + 펄스 점 + 텍스트(감지=정상 / 미감지=자리 비움) */}
       <div className="pointer-events-none absolute left-1.5 top-1.5 flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-white">
-        <span className="relative flex h-2 w-2">
-          <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 [animation-duration:2s] ${dotColor}`} />
-          <span className={`relative inline-flex h-2 w-2 rounded-full ${dotColor}`} />
-        </span>
+        {pulseDot}
         {face ? '온라인' : '자리 비움'}
       </div>
-
-      {/* 감지 시 박스 + 좌상단 % 태그 */}
       {face && (
         <div
           className="pointer-events-none absolute rounded-sm border-2 border-emerald-400/80"

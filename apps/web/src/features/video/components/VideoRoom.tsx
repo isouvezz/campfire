@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   LiveKitRoom,
@@ -35,6 +35,8 @@ import { PermissionErrorOverlay } from '@/features/camera/components/PermissionE
 import { useFaceOverlay } from '@/features/camera/hooks/useFaceOverlay';
 import { useReportFacePresence } from '@/features/camera/hooks/useReportFacePresence';
 import { FaceOverlay } from '@/features/camera/components/FaceOverlay';
+import { useLocalFaceDetection } from '@/features/camera/hooks/useLocalFaceDetection';
+import { LocalFaceContext } from '@/features/camera/face-overlay-context';
 import { useCameraStore } from '@/features/camera/store';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
@@ -157,10 +159,12 @@ function ParticipantTileWithBadge(props: {
   compact?: boolean;
   isPinned?: boolean;
   onTogglePin?: () => void;
+  faceVariant?: 'full' | 'dot';
 }) {
   const ctxRef = useMaybeTrackRefContext();
   const trackRef = props.trackRef ?? ctxRef;
-  const { compact, isPinned, onTogglePin, ...tileProps } = props;
+  const { compact, isPinned, onTogglePin, faceVariant, ...tileProps } = props;
+  const localFace = useContext(LocalFaceContext);
   const isCameraTile = trackRef?.source === Track.Source.Camera;
   const isScreenShareTile = trackRef?.source === Track.Source.ScreenShare;
   const canPin = !compact && !!trackRef && !!onTogglePin;
@@ -209,6 +213,9 @@ function ParticipantTileWithBadge(props: {
           <>
             <HandRaisedBadge compact={compact} />
             <ParticipantStatusOverlay participant={trackRef.participant} compact={compact} />
+            {trackRef.participant.isLocal && localFace && (
+              <FaceOverlay state={localFace} variant={faceVariant ?? 'dot'} />
+            )}
           </>
         )}
         {isScreenShareTile && trackRef?.participant && (
@@ -444,6 +451,8 @@ function FullRoomBody({
   onSwitchToPublisher?: () => void;
   onNavigateDm?: (targetUserId: string) => void;
 }) {
+  const localFace = useLocalFaceDetection();
+
   // 데스크톱(md+)은 사이드바 기본 열림, 모바일은 닫힘.
   // SSR 안전: 첫 렌더는 false, 마운트 후 matchMedia로 결정 (hydration 불일치 방지).
   const [participantsOpen, setParticipantsOpen] = useState(false);
@@ -536,7 +545,7 @@ function FullRoomBody({
   }
 
   return (
-    <>
+    <LocalFaceContext.Provider value={localFace}>
       <ConnectionBanner />
       {lectureMode === 'viewer' && (
         <ViewerBanner onSwitchToPublisher={onSwitchToPublisher} />
@@ -580,7 +589,7 @@ function FullRoomBody({
       {attendanceOpen && classId && (
         <LectureAttendanceModal classId={classId} onClose={() => setAttendanceOpen(false)} />
       )}
-    </>
+    </LocalFaceContext.Provider>
   );
 }
 
@@ -645,6 +654,7 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
           trackRef={focused}
           isPinned={isPinnedTrack(pinned, focused)}
           onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
+          faceVariant="full"
         />
       </div>
     </div>
@@ -1298,6 +1308,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
                 compact={birdsEye}
                 isPinned={pinned ? isPinnedTrack(pinned, tr) : false}
                 onTogglePin={onTogglePin ? () => onTogglePin(tr.participant.identity, tr.source) : undefined}
+                faceVariant="dot"
               />
             </div>
           ))}
