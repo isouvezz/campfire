@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
-import { isManagementRole } from '@campfire/shared';
+import { isManagementRole, normalizeHomepageUrl } from '@campfire/shared';
 
 interface Body {
   name?: unknown;
@@ -11,6 +11,7 @@ interface Body {
   brandingMode?: unknown;
   brandingText?: unknown;
   brandingImage?: unknown;
+  homepageUrl?: unknown;
 }
 
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -69,6 +70,13 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     }
     update['brandingImage'] = body.brandingImage;
   }
+  if (body.homepageUrl !== undefined) {
+    const normalized = normalizeHomepageUrl(body.homepageUrl);
+    if (!normalized.ok) {
+      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: '홈페이지 URL은 http(s):// 형식, 500자 이하' } }, { status: 400 });
+    }
+    update['homepageUrl'] = normalized.value;
+  }
 
   // exclusive 강제
   if (update['brandingMode'] === 'text') update['brandingImage'] = null;
@@ -94,6 +102,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         brandingMode: updated.brandingMode,
         brandingText: updated.brandingText,
         brandingImage: updated.brandingImage,
+        homepageUrl: updated.homepageUrl,
       };
       for (const e of enrollments) {
         emitter.to(`user:${e.userId}`).emit('class:settingsUpdated', payload);
@@ -114,6 +123,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         brandingMode: updated.brandingMode,
         brandingText: updated.brandingText,
         brandingImage: updated.brandingImage,
+        homepageUrl: updated.homepageUrl,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       },

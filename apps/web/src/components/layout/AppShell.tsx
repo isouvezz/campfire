@@ -5,6 +5,8 @@ import { useRouter, useParams, usePathname, useSearchParams } from 'next/navigat
 import { Menu, Search } from 'lucide-react';
 import { SidebarShell } from './SidebarShell';
 import { ClassDropdown } from './ClassDropdown';
+import { Logo } from './Logo';
+import { ClassHomeButton } from './ClassHomeButton';
 import { ActiveSidebar } from './ActiveSidebar';
 import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
@@ -698,17 +700,23 @@ export function AppShell() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         top={
-          <ClassDropdown
-            classes={classes.map((c) => ({
-              classId: c.classId,
-              className: c.className,
-              role: c.role,
-            }))}
-            currentClassId={selectedClassId}
-            onSelectClass={handleClassSelect}
-            onOpenSettings={openClassSettings}
-            canOpenSettings={canEditClassSettings(currentClassRole, session?.user?.role === 'ADMIN')}
-          />
+          <div className="flex items-stretch">
+            <Logo image={branding.logoImage} className={branding.text} loaded={branding.loaded} />
+            <div className="min-w-0 flex-1">
+              <ClassDropdown
+                classes={classes.map((c) => ({
+                  classId: c.classId,
+                  className: c.className,
+                  role: c.role,
+                }))}
+                currentClassId={selectedClassId}
+                onSelectClass={handleClassSelect}
+                onOpenSettings={openClassSettings}
+                canOpenSettings={canEditClassSettings(currentClassRole, session?.user?.role === 'ADMIN')}
+              />
+            </div>
+            <ClassHomeButton url={branding.homepageUrl} loaded={branding.loaded} />
+          </div>
         }
         bottom={
           <ProfileFooter

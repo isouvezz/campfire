@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { ImagePlus } from 'lucide-react';
+import { normalizeHomepageUrl } from '@campfire/shared';
 import { useClassSettings } from '@/hooks/useClassSettings';
 import { useToast } from '@/components/ui/Toast';
 
@@ -10,9 +11,8 @@ export function GeneralTab({ classId }: { classId: string }) {
   const { toast } = useToast();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [brandingMode, setBrandingMode] = useState<'inherit' | 'text' | 'image'>('inherit');
-  const [brandingText, setBrandingText] = useState('');
   const [brandingImage, setBrandingImage] = useState<string | null>(null);
+  const [homepageUrl, setHomepageUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -20,9 +20,8 @@ export function GeneralTab({ classId }: { classId: string }) {
     if (!data) return;
     setName(data.name);
     setDescription(data.description ?? '');
-    setBrandingMode(data.brandingMode as 'inherit' | 'text' | 'image');
-    setBrandingText(data.brandingText ?? '');
     setBrandingImage(data.brandingImage);
+    setHomepageUrl(data.homepageUrl ?? '');
   }, [data]);
 
   async function onSave() {
@@ -30,14 +29,21 @@ export function GeneralTab({ classId }: { classId: string }) {
       toast('클래스 이름을 입력하세요', 'error');
       return;
     }
+    const normalizedUrl = normalizeHomepageUrl(homepageUrl);
+    if (!normalizedUrl.ok) {
+      toast('홈페이지 URL은 http(s):// 형식이어야 합니다', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await update({
         name: name.trim(),
         description: description.trim() || null,
-        brandingMode,
-        brandingText: brandingMode === 'text' ? brandingText.trim() || null : null,
-        brandingImage: brandingMode === 'image' ? brandingImage : null,
+        // 이미지 전용: 로고 이미지가 있으면 image 모드, 없으면 플랫폼 기본(inherit)으로 폴백.
+        brandingMode: brandingImage ? 'image' : 'inherit',
+        brandingText: null,
+        brandingImage: brandingImage,
+        homepageUrl: normalizedUrl.value,
       });
       toast('저장되었습니다', 'success');
     } catch (e) {
@@ -97,51 +103,34 @@ export function GeneralTab({ classId }: { classId: string }) {
       </div>
 
       <div>
+        <label htmlFor="classHomeUrlInput" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          홈페이지 URL (선택)
+        </label>
+        <input
+          id="classHomeUrlInput"
+          type="url"
+          inputMode="url"
+          maxLength={500}
+          value={homepageUrl}
+          onChange={(e) => setHomepageUrl(e.target.value)}
+          placeholder="https://..."
+          className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+        />
+        <p className="mt-1 text-[10px] text-zinc-600">사이드바 집 아이콘 버튼이 이 주소를 새 창으로 엽니다.</p>
+      </div>
+
+      <div>
         <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">로고</label>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { value: 'inherit', label: '기본 (플랫폼)' },
-              { value: 'text', label: '텍스트' },
-              { value: 'image', label: '이미지' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setBrandingMode(opt.value)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                brandingMode === opt.value
-                  ? 'border-orange-500/40 bg-orange-500/10 text-orange-200'
-                  : 'border-zinc-700 bg-[#2c2e35] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
-        {brandingMode === 'text' && (
-          <input
-            type="text"
-            maxLength={40}
-            value={brandingText}
-            onChange={(e) => setBrandingText(e.target.value)}
-            placeholder="🚀 마이클래스"
-            className="mt-3 w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
-          />
-        )}
-
-        {brandingMode === 'image' && (
-          <div className="mt-3 flex items-center gap-3 rounded-lg bg-[#2c2e35] p-3">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-zinc-700">
-              {brandingImage ? (
-                <img src={brandingImage} alt="현재 로고" className="h-full w-full object-contain" />
-              ) : (
-                <ImagePlus size={20} className="text-zinc-600" />
-              )}
-            </div>
-            <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-3 rounded-lg bg-[#2c2e35] p-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-zinc-700">
+            {brandingImage ? (
+              <img src={brandingImage} alt="현재 로고" className="h-full w-full object-contain" />
+            ) : (
+              <ImagePlus size={20} className="text-zinc-600" />
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-600">
                 <span>{uploading ? '업로드 중…' : brandingImage ? '이미지 교체' : '이미지 업로드'}</span>
                 <input
@@ -156,10 +145,20 @@ export function GeneralTab({ classId }: { classId: string }) {
                   }}
                 />
               </label>
-              <p className="text-[10px] text-zinc-500">JPG, PNG, WEBP · 최대 2MB</p>
+              {brandingImage && (
+                <button
+                  type="button"
+                  onClick={() => setBrandingImage(null)}
+                  disabled={uploading}
+                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-red-300 disabled:opacity-50"
+                >
+                  제거
+                </button>
+              )}
             </div>
+            <p className="text-[10px] text-zinc-500">JPG, PNG, WEBP · 최대 2MB</p>
           </div>
-        )}
+        </div>
       </div>
 
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">

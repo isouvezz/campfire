@@ -83,6 +83,7 @@ export interface ClassDto {
   brandingMode: 'inherit' | 'text' | 'image';
   brandingText: string | null;
   brandingImage: string | null;
+  homepageUrl: string | null;
   loungeMapPreset: string;
   loungeMapCustom?: string | null;
   createdAt: string;

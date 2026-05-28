@@ -132,6 +132,7 @@ model Class {
   brandingMode    String   @default("inherit") @map("branding_mode")
   brandingText    String?  @map("branding_text") @db.VarChar(40)
   brandingImage   String?  @map("branding_image") @db.VarChar(500)
+  homepageUrl     String?  @map("home_url") @db.VarChar(500)
   colorPreset     String?  @map("color_preset") @db.VarChar(16)
   loungeMapPreset String   @default("garden") @map("lounge_map_preset") @db.VarChar(16)
   loungeMapCustom String?  @map("lounge_map_custom") @db.VarChar(64)
