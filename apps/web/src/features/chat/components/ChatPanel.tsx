@@ -644,12 +644,13 @@ export function ChatPanel({
           <>
           <ChatInput
             ref={chatInputRef}
-            onSend={async (content, attachments) => {
+            onSend={async (content, attachments, mentionedUserIds) => {
               await sendMessage(
                 replyTo
                   ? `> ${replyTo.userName}: ${replyTo.content.substring(0, 50)}\n\n${content}`
                   : content,
                 attachments,
+                mentionedUserIds ? { mentionedUserIds } : undefined,
               );
               setReplyTo(null);
             }}

@@ -15,7 +15,7 @@ import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
-import { formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
+import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
 
 const lowlight = createLowlight(common);
@@ -28,7 +28,7 @@ function editorToMarkdown(editor: Editor): string {
 }
 
 interface ChatInputProps {
-  onSend: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => Promise<void>;
+  onSend: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], mentionedUserIds?: string[]) => Promise<void>;
   onTyping?: () => void;
   onTypingStop?: () => void;
   disabled?: boolean;
@@ -510,6 +510,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     let content = editorToMarkdown(editor).trim();
     content = replaceEmojiShortcodes(content);
 
+    // 멘션 노드의 userId 수집 — 본문엔 @이름만 직렬화되므로 권위 있는 멘션 신호는 id로 전달.
+    const mentionedUserIds = collectMentionUserIds(editor.getJSON());
+
     const uploadedFiles = filesRef.current.filter((f) => f.result).map((f) => f.result!);
     const hasUploading = filesRef.current.some((f) => !f.result && !f.error);
     if ((!content && uploadedFiles.length === 0) || hasUploading) return;
@@ -518,7 +521,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     setIsSending(true);
 
     try {
-      await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined);
+      await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined, mentionedUserIds.length > 0 ? mentionedUserIds : undefined);
       // 전송 성공 후에만 초기화 — 실패 시 사용자가 내용을 재확인·재전송할 수 있도록 보존.
       clearDraft();
       setFiles([]);

@@ -173,6 +173,39 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
 
+/**
+ * TipTap 에디터 JSON에서 사용자 멘션(`@`, node type `mention`)의 userId(`attrs.id`)를 수집.
+ *
+ * 직렬화 마크다운은 `@이름`(label)만 남기므로 — 알림·카운트의 **권위 있는 멘션 신호는 id**로
+ * 별도 전달한다(`mentionedUserIds`). 그룹 멘션(`groupMention`)은 슬러그로 별도 처리하므로 제외.
+ * 중복 제거 + 순서 보존, 문자열이 아닌 id는 무시.
+ */
+export function collectMentionUserIds(doc: EditorNode | null | undefined): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  function walk(node: EditorNode | undefined): void {
+    if (!node) return;
+    if (node.type === 'mention') {
+      const id = node.attrs?.['id'];
+      if (typeof id === 'string' && id.length > 0 && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+    if (Array.isArray(node.content)) {
+      for (const child of node.content) walk(child);
+    }
+  }
+  walk(doc ?? undefined);
+  return ids;
+}
+
+interface EditorNode {
+  type?: string;
+  attrs?: Record<string, unknown>;
+  content?: EditorNode[];
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // MessageList scroll/permalink helpers
 // ──────────────────────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
 import { fanoutGroupMentionNotifications } from './group-mention-fanout.js';
 import { fanoutAllMentionNotifications } from './fanout-all-mention.js';
+import { fanoutUserMentionNotifications } from './fanout-user-mention.js';
 import { recordChannelEnter as recordActivityEnter } from '../lib/activity-session.js';
 import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
@@ -304,14 +305,23 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         validGroupIds.push(...groups.map((g) => g.id));
       }
 
+      // 사용자(@) mention — 에디터 멘션 노드 id. 본문엔 @이름만 직렬화되므로 id로 별도 전달받음.
+      // 본인(보낸이)은 멘션 대상에서 제외. 가시성 검증은 fanout에서.
+      const mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter(
+        (id) => id !== socket.user.id,
+      );
+
+      const mentionsData = [
+        ...validGroupIds.map((groupId) => ({ type: 'group' as const, groupId })),
+        ...mentionedUserIds.map((userId) => ({ type: 'user' as const, userId })),
+      ];
+
       const message = await prisma.message.create({
         data: {
           channelId: parsed.data.channelId,
           userId: socket.user.id,
           content: parsed.data.content,
-          mentions: validGroupIds.length > 0
-            ? validGroupIds.map((groupId) => ({ type: 'group' as const, groupId }))
-            : undefined,
+          mentions: mentionsData.length > 0 ? mentionsData : undefined,
         },
         include: { user: { select: { avatarUrl: true } } },
       });
@@ -349,6 +359,23 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
           });
         } catch (err) {
           console.error('[chat-handler] @all fanout failed', err);
+          // 알림 실패해도 메시지는 성공
+        }
+      }
+
+      // 사용자(@) mention 알림 fanout — 멘션 대상 ∩ 채널 가시 사용자. (group/@all과 동일 패턴)
+      if (mentionedUserIds.length > 0) {
+        try {
+          await fanoutUserMentionNotifications({
+            messageId: message.id,
+            channelId: parsed.data.channelId,
+            classId: channel.classId,
+            isPrivateChannel: channel.isPrivate,
+            senderId: socket.user.id,
+            userIds: mentionedUserIds,
+          });
+        } catch (err) {
+          console.error('[chat-handler] user mention fanout failed', err);
           // 알림 실패해도 메시지는 성공
         }
       }

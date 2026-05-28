@@ -6,8 +6,11 @@ import { z } from 'zod';
 export const SendMessageSchema = z.object({
   channelId: z.string().min(1),
   content: z.string().min(1).max(2000),
-  // 그룹 mention 시점에만 사용. 사용자 mention은 미사용. 빈 배열 default.
+  // 그룹 mention 시점에만 사용. 빈 배열 default.
   mentionedGroupIds: z.array(z.string().min(1)).max(20).optional(),
+  // 사용자(@) mention — 에디터 멘션 노드의 userId. 서버가 채널 가시성 재검증 후 USER_MENTION 알림 fanout.
+  // 본문에는 @이름(label)만 직렬화되므로 권위 있는 멘션 신호는 이 id 목록으로 전달.
+  mentionedUserIds: z.array(z.string().min(1)).max(50).optional(),
 });
 
 export type SendMessageInput = z.infer<typeof SendMessageSchema>;

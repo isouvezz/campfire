@@ -1,6 +1,7 @@
 import type { MessageDto } from '@campfire/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  collectMentionUserIds,
   isLikelyCode,
   DEFAULT_SEARCH_FILTERS,
   EMOJI_SHORTCODES,
@@ -1414,5 +1415,74 @@ describe('formatSearchResultDateTime', () => {
     expect(s).toContain('2026');
     expect(s).toMatch(/\d{1,2}:\d{2}/);        // 시:분 존재
     expect(s).not.toMatch(/\d{1,2}:\d{2}:\d{2}/); // 초 없음
+  });
+});
+
+describe('collectMentionUserIds', () => {
+  it('mention 노드의 attrs.id를 수집', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: '안녕 ' },
+            { type: 'mention', attrs: { id: 'u1', label: '김민수' } },
+            { type: 'text', text: ' 그리고 ' },
+            { type: 'mention', attrs: { id: 'u2', label: '이서연' } },
+          ],
+        },
+      ],
+    };
+    expect(collectMentionUserIds(doc)).toEqual(['u1', 'u2']);
+  });
+
+  it('중복 id는 1번만, 순서 보존', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'u1', label: 'A' } }] },
+        { type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'u1', label: 'A' } }] },
+        { type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'u2', label: 'B' } }] },
+      ],
+    };
+    expect(collectMentionUserIds(doc)).toEqual(['u1', 'u2']);
+  });
+
+  it('groupMention 노드는 제외', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'groupMention', attrs: { id: 'g1', label: 'team-leads' } },
+            { type: 'mention', attrs: { id: 'u1', label: '김민수' } },
+          ],
+        },
+      ],
+    };
+    expect(collectMentionUserIds(doc)).toEqual(['u1']);
+  });
+
+  it('id 없는/비문자열 mention은 무시', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [
+          { type: 'mention', attrs: { label: '이름만' } },
+          { type: 'mention', attrs: { id: 123, label: 'num' } },
+          { type: 'mention', attrs: { id: '', label: 'empty' } },
+          { type: 'mention', attrs: { id: 'u9', label: 'ok' } },
+        ] },
+      ],
+    };
+    expect(collectMentionUserIds(doc)).toEqual(['u9']);
+  });
+
+  it('null/빈 문서 → 빈 배열', () => {
+    expect(collectMentionUserIds(null)).toEqual([]);
+    expect(collectMentionUserIds(undefined)).toEqual([]);
+    expect(collectMentionUserIds({ type: 'doc' })).toEqual([]);
   });
 });

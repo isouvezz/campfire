@@ -23,7 +23,7 @@ interface UseMessagesResult {
   isLoading: boolean;
   hasMore: boolean;
   loadMore: () => void;
-  sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean }) => Promise<void>;
+  sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean; mentionedUserIds?: string[] }) => Promise<void>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
   retryMessage: (failedId: string) => void;
@@ -448,7 +448,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       .catch(() => setIsLoading(false));
   }, [isLoading, hasMore]);
 
-  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean }) => {
+  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean; mentionedUserIds?: string[] }) => {
     const ch = lastLoadedChannelRef.current;
     if (!ch) return;
 
@@ -482,7 +482,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     if (s?.connected && !attachments?.length) {
       s.emit(
         'chat:message:send',
-        { channelId: ch, content },
+        { channelId: ch, content, ...(options?.mentionedUserIds?.length ? { mentionedUserIds: options.mentionedUserIds } : {}) },
         (result: { ok: boolean; messageId?: string; userId?: string; userName?: string; userAvatarUrl?: string | null; userRole?: string | null; error?: string }) => {
           if (result.ok && result.messageId) {
             // ack 성공: 낙관적 메시지를 확정된 메시지로 교체
