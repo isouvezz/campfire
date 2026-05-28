@@ -256,12 +256,12 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
           </div>
         )}
         {results.length > 0 && (
-        <div className="space-y-0.5 px-2 py-2">
+        <div className="space-y-2 px-3 py-3">
           {results.map((r) => (
             <button
               key={r.id}
               onClick={() => onNavigate(r.channelId, r.id)}
-              className="flex w-full gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[#35373c] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-zinc-500"
+              className="flex w-full gap-2.5 rounded-xl border border-[#232428] bg-[#2b2d31] px-3.5 py-3 text-left transition-colors hover:border-zinc-600 hover:bg-[#313338] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500"
             >
               <div className="mt-0.5 shrink-0">
                 <AvatarWithStatus userId={r.userId} name={r.userName} avatarUrl={r.userAvatar} size="sm" showStatus={false} />
