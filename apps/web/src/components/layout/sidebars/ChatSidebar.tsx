@@ -308,8 +308,8 @@ export const ChatSidebar = memo(function ChatSidebar({
         {channels.some((ch) => ch.type === 'VOICE') && (
           <div className="px-2 py-2">
             <div className="flex items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-zinc-500">
-              <span>🔊</span>
-              <span>음성 채널</span>
+              <span>🎥</span>
+              <span>화상 채널</span>
             </div>
             <ul className="mt-1 space-y-px">
               {channels.filter((ch) => ch.type === 'VOICE').map((ch) => {

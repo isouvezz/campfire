@@ -106,7 +106,7 @@ export function ClassDropdown({
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.04]"
               >
                 <Settings size={14} className="shrink-0 text-zinc-400" />
-                <span>클래스 설정</span>
+                <span>설정</span>
               </button>
             </div>
           )}

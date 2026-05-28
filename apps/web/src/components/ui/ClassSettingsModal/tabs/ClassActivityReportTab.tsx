@@ -234,11 +234,11 @@ export function ClassActivityReportTab({ classId }: Props) {
               <section data-testid="report-timeseries-section" className="w-full">
                 <ChartSectionHeader
                   title="일별 활동 추이"
-                  subtitle="멤버가 채팅·음성·라운지·강의에 입장한 시각부터 퇴장 시각까지의 시간을 일자별로 합산한 데이터입니다."
+                  subtitle="멤버가 채팅·화상·라운지·강의에 입장한 시각부터 퇴장 시각까지의 시간을 일자별로 합산한 데이터입니다."
                   detail={
                     <>
                       <ul className="mb-2 list-disc space-y-1 pl-4">
-                        <li><span className="text-white">데이터 원천</span> — 채팅 채널·음성 채널·라운지·화상 강의·DM 각각의 입장/퇴장 이벤트</li>
+                        <li><span className="text-white">데이터 원천</span> — 채팅 채널·화상 채널·라운지·화상 강의·DM 각각의 입장/퇴장 이벤트</li>
                         <li><span className="text-white">왼쪽 축 (체류 분)</span> — 일자(KST 자정 기준)별로 모든 멤버의 (퇴장 − 입장) 시간 합산</li>
                         <li><span className="text-white">오른쪽 축 (활동 사용자 명)</span> — 그날 한 번이라도 입장 기록이 있는 고유 멤버 수</li>
                       </ul>
@@ -263,7 +263,7 @@ export function ClassActivityReportTab({ classId }: Props) {
                   detail={
                     <>
                       <ul className="mb-2 list-disc space-y-1 pl-4">
-                        <li><span className="text-white">데이터 원천</span> — 모든 활동(채팅·음성·라운지·강의·DM)의 입장 이벤트</li>
+                        <li><span className="text-white">데이터 원천</span> — 모든 활동(채팅·화상·라운지·강의·DM)의 입장 이벤트</li>
                         <li><span className="text-white">집계 기준</span> — 입장한 <span className="text-white">시각</span>의 요일(일~토)과 시간(0~23시)으로 분류해 체류 시간 합산. 예: 23시 입장해 1시 퇴장한 세션은 <span className="text-white">23시 셀</span>에 합산됩니다 (구간 분산 X)</li>
                         <li><span className="text-white">색 농도</span> — 활동 시간이 많을수록 진한 주황. 가장 어두운 색은 활동 0건</li>
                       </ul>
@@ -284,7 +284,7 @@ export function ClassActivityReportTab({ classId }: Props) {
                         <li>
                           막대 색 = 활동 종류 (
                           <span style={{ color: '#3b82f6' }}>파랑</span> 채팅 /
-                          <span style={{ color: '#a855f7' }}> 보라</span> 음성 /
+                          <span style={{ color: '#a855f7' }}> 보라</span> 화상 /
                           <span style={{ color: '#10b981' }}> 초록</span> 라운지 /
                           <span style={{ color: '#f59e0b' }}> 주황</span> 화상 강의 /
                           <span style={{ color: '#ef4444' }}> 빨강</span> DM)
@@ -307,12 +307,12 @@ export function ClassActivityReportTab({ classId }: Props) {
               <section data-testid="report-popularity-section" className="w-full">
                 <ChartSectionHeader
                   title="활동 종류·채널 인기도"
-                  subtitle="활동 종류 4가지의 누적 체류 시간과 채팅·음성 채널별 인기 순위입니다."
+                  subtitle="활동 종류 4가지의 누적 체류 시간과 채팅·화상 채널별 인기 순위입니다."
                   detail={
                     <>
                       <ul className="mb-2 list-disc space-y-1 pl-4">
-                        <li><span className="text-white">위쪽 차트</span> — 활동 종류(채팅 채널 / 음성 채널 / 라운지 / 화상 강의) 각각에 멤버 전체가 머문 시간 합산</li>
-                        <li><span className="text-white">아래쪽 차트</span> — 채팅·음성 채널별 멤버 전체 체류 시간 순위 (전수 집계, 상위 N개)</li>
+                        <li><span className="text-white">위쪽 차트</span> — 활동 종류(채팅 채널 / 화상 채널 / 라운지 / 화상 강의) 각각에 멤버 전체가 머문 시간 합산</li>
+                        <li><span className="text-white">아래쪽 차트</span> — 채팅·화상 채널별 멤버 전체 체류 시간 순위 (전수 집계, 상위 N개)</li>
                       </ul>
                       <p className="text-zinc-400">라운지·화상 강의는 채널 단위가 아니라서 아래 순위에는 안 들어가고 위쪽 종합 시간에서만 보입니다. DM은 클래스에 속하지 않는 개인 대화라 활동 리포트에서 제외됩니다.</p>
                     </>

@@ -51,7 +51,7 @@ export function buildParticipantsMap(results: readonly { id: string; data: Parti
 }
 
 /** 음성 채널 join 응답 에러 메시지 추출 — null/undefined도 안전. */
-export function extractJoinError(json: unknown, fallback = '음성 채널 참여 실패'): string {
+export function extractJoinError(json: unknown, fallback = '화상 채널 참여 실패'): string {
   if (json && typeof json === 'object' && 'error' in json) {
     const err = (json as { error?: { message?: unknown } }).error;
     if (err && typeof err === 'object' && typeof err.message === 'string' && err.message.length > 0) {

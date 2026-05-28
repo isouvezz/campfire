@@ -40,7 +40,7 @@ export interface ChannelRow {
 // DM은 클래스 무관 전역 dwell이라 클래스 활동 리포트에서 제외 (API 쿼리 단계에서도 제외됨).
 const TYPE_ORDER: { type: Exclude<DwellType, 'DM'>; label: string }[] = [
   { type: 'CHAT_CHANNEL', label: '채팅 채널' },
-  { type: 'VOICE_CHANNEL', label: '음성 채널' },
+  { type: 'VOICE_CHANNEL', label: '화상 채널' },
   { type: 'LOUNGE', label: '라운지' },
   { type: 'VIDEO_LECTURE', label: '화상 강의' },
 ];

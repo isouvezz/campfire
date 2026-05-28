@@ -38,10 +38,10 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="클래스 설정"
+        aria-label="설정"
       >
         <header className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-          <h2 className="text-lg font-semibold text-white">클래스 설정</h2>
+          <h2 className="text-lg font-semibold text-white">설정</h2>
           <button
             onClick={onClose}
             className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white"

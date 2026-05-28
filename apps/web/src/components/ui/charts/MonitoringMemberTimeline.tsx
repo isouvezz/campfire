@@ -29,7 +29,7 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 const TYPE_LABEL: Record<DwellType, string> = {
   CHAT_CHANNEL: '채팅',
-  VOICE_CHANNEL: '음성',
+  VOICE_CHANNEL: '화상',
   LOUNGE: '라운지',
   VIDEO_LECTURE: '강의',
   DM: 'DM',

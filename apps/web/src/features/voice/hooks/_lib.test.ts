@@ -79,21 +79,21 @@ describe('extractJoinError', () => {
   });
 
   it('error.message 없으면 한국어 fallback', () => {
-    expect(extractJoinError({})).toBe('음성 채널 참여 실패');
-    expect(extractJoinError({ error: {} })).toBe('음성 채널 참여 실패');
+    expect(extractJoinError({})).toBe('화상 채널 참여 실패');
+    expect(extractJoinError({ error: {} })).toBe('화상 채널 참여 실패');
   });
 
   it('error.message 빈 문자열도 fallback (의미 없는 토스트 방지)', () => {
-    expect(extractJoinError({ error: { message: '' } })).toBe('음성 채널 참여 실패');
+    expect(extractJoinError({ error: { message: '' } })).toBe('화상 채널 참여 실패');
   });
 
   it('error.message가 string이 아니면 fallback', () => {
-    expect(extractJoinError({ error: { message: 123 } })).toBe('음성 채널 참여 실패');
+    expect(extractJoinError({ error: { message: 123 } })).toBe('화상 채널 참여 실패');
   });
 
   it('null/undefined 입력 안전', () => {
-    expect(extractJoinError(null)).toBe('음성 채널 참여 실패');
-    expect(extractJoinError(undefined)).toBe('음성 채널 참여 실패');
+    expect(extractJoinError(null)).toBe('화상 채널 참여 실패');
+    expect(extractJoinError(undefined)).toBe('화상 채널 참여 실패');
   });
 
   it('커스텀 fallback', () => {

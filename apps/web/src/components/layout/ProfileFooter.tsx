@@ -152,8 +152,8 @@ export function ProfileFooter({
             <button
               onClick={onOpenClassSettings}
               className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-              title="클래스 설정"
-              aria-label="클래스 설정 열기"
+              title="설정"
+              aria-label="설정 열기"
             >
               <Settings size={16} />
             </button>

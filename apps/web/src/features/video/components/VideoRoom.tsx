@@ -711,7 +711,7 @@ function MoreActionsMenu({
         className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 sm:px-3.5 sm:py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
       >
         <MoreHorizontal size={15} />
-        <span className="hidden sm:inline">더보기</span>
+        <span className="hidden lg:inline">더보기</span>
       </button>
       {open && (
         <>
@@ -1009,7 +1009,7 @@ function VideoControlBar({
 
   return (
     <>
-    <div className="flex flex-nowrap sm:flex-wrap items-center justify-center gap-2 sm:gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
+    <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-1.5 overflow-x-auto border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
       {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button
@@ -1018,7 +1018,7 @@ function VideoControlBar({
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
-          <span className="hidden sm:inline">{isMicOn ? '마이크' : '음소거'}</span>
+          <span className="hidden lg:inline">{isMicOn ? '마이크' : '음소거'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
         <div className="hidden sm:block"><DeviceDropdown kind="audioinput" /></div>
@@ -1032,7 +1032,7 @@ function VideoControlBar({
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
-          <span className="hidden sm:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
+          <span className="hidden lg:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
         <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
         <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
@@ -1050,7 +1050,7 @@ function VideoControlBar({
         aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
       >
         {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
-        <span className="hidden sm:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
+        <span className="hidden lg:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
       <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
@@ -1066,7 +1066,7 @@ function VideoControlBar({
         }`}
       >
         <Hand size={15} className={handRaised ? 'animate-pulse' : ''} />
-        <span className="hidden sm:inline">{handRaised ? '손 내리기' : '손 들기'}</span>
+        <span className="hidden lg:inline">{handRaised ? '손 내리기' : '손 들기'}</span>
       </button>
 
       {/* 보조 액션 — ⋯ 더보기 메뉴로 묶음 (강사·수강생 모두 동일 위치) */}
@@ -1098,7 +1098,7 @@ function VideoControlBar({
         aria-label="퇴장"
       >
         <PhoneOff size={15} />
-        <span className="hidden sm:inline">퇴장</span>
+        <span className="hidden lg:inline">퇴장</span>
       </button>
 
       <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />

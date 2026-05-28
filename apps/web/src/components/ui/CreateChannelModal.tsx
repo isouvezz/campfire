@@ -282,9 +282,9 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   </div>
                   <div>
                     <div className={`text-sm font-medium ${type === 'VOICE' ? 'text-white' : 'text-zinc-300'}`}>
-                      음성
+                      화상
                     </div>
-                    <div className="text-xs text-zinc-500">음성, 영상, 화면 공유로 대화할 수 있습니다</div>
+                    <div className="text-xs text-zinc-500">화상, 음성, 화면 공유로 대화할 수 있습니다</div>
                   </div>
                 </label>
               </div>

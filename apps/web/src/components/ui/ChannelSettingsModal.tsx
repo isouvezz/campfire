@@ -64,7 +64,7 @@ export function ChannelSettingsModal({
     onClose();
   }
 
-  const typeLabel = channelType === 'VOICE' ? '음성' : channelType === 'ANNOUNCEMENT' ? '공지' : '텍스트';
+  const typeLabel = channelType === 'VOICE' ? '화상' : channelType === 'ANNOUNCEMENT' ? '공지' : '텍스트';
 
   if (typeof document === 'undefined') return null;
   return createPortal(
