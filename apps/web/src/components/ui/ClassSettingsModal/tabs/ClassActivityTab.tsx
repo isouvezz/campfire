@@ -1,21 +1,38 @@
 'use client';
 
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import type { ActivityMemberDto } from '@campfire/shared';
-import { CurrentLocationCard } from '@/components/ui/CurrentLocationCard';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useClassRoom } from '@/hooks/useClassRoom';
 import { useDwellUpdate } from '@/hooks/useDwellUpdate';
-import { sortMembers } from './ClassActivityTab/_lib';
+import {
+  sortMembers,
+  filterMembersByName,
+  summarizeStatuses,
+  type SortKey,
+  type SortDir,
+} from './ClassActivityTab/_lib';
+import { MemberActivityTable } from './ClassActivityTab/MemberActivityTable';
 
 interface Props {
   classId: string;
 }
 
+/** 컬럼 클릭 시 기본 방향: 이름/상태는 오름차순, 누적/최근활동은 내림차순(많은·최근 먼저). */
+const DEFAULT_DIR: Record<SortKey, SortDir> = {
+  status: 'asc',
+  name: 'asc',
+  activeMs: 'desc',
+  lastActivityAt: 'desc',
+};
+
 export function ClassActivityTab({ classId }: Props) {
   const [members, setMembers] = useState<ActivityMemberDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('status');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
 
   // Phase 4b: socket wire — class room join + dwell:update broadcast 수신.
   const { socket } = useSocket();
@@ -46,6 +63,14 @@ export function ClassActivityTab({ classId }: Props) {
     return () => clearInterval(interval);
   }, [fetchData]);
 
+  // 체류/마지막활동 라벨 보간용 단일 공유 타이머(분 단위 표시 → 30초 tick).
+  // 행마다 타이머를 두지 않아 멤버 수가 많아도 타이머 1개.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30 * 1000);
+    return () => clearInterval(id);
+  }, []);
+
   // Phase 4b: dwell:update broadcast → liveLocations Map으로 realtime overlay.
   const initialMembers = useMemo(
     () =>
@@ -65,6 +90,27 @@ export function ClassActivityTab({ classId }: Props) {
     }));
   }, [members, liveLocations]);
 
+  const summary = useMemo(
+    () => (mergedMembers ? summarizeStatuses(mergedMembers) : { online: 0, idle: 0, offline: 0 }),
+    [mergedMembers],
+  );
+
+  const visibleMembers = useMemo(() => {
+    if (!mergedMembers) return [];
+    return sortMembers(filterMembersByName(mergedMembers, query), sortKey, sortDir);
+  }, [mergedMembers, query, sortKey, sortDir]);
+
+  const handleSort = useCallback((key: SortKey) => {
+    setSortKey((prevKey) => {
+      if (prevKey === key) {
+        setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+        return prevKey;
+      }
+      setSortDir(DEFAULT_DIR[key]);
+      return key;
+    });
+  }, []);
+
   if (error) {
     return <div className="p-4 text-sm text-red-400">{error}</div>;
   }
@@ -79,29 +125,46 @@ export function ClassActivityTab({ classId }: Props) {
     return <div className="p-4 text-sm text-zinc-400">수강생이 아직 없습니다.</div>;
   }
 
-  // 정렬은 status 기준 (idle > online > dnd > offline). 카드 grid로만 변경, 로직 보존.
-  const sorted = sortMembers(mergedMembers);
-
   return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="text-base font-semibold text-white">수강생 현황</h3>
-        <p className="mt-1 text-xs text-zinc-400">
-          오늘 (KST) 기준 활동 통계. 30초마다 자동 갱신됩니다.
-        </p>
-      </div>
-      <div
-        className="grid gap-3"
-        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}
-        role="list"
-        aria-label="수강생 현재 위치 목록"
-      >
-        {sorted.map((m) => (
-          <div key={m.userId} role="listitem">
-            <CurrentLocationCard member={m} />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-semibold text-white">수강생 현황</h3>
+          <p className="mt-0.5 text-xs text-zinc-400">오늘 (KST) 기준 활동 통계. 30초마다 자동 갱신됩니다.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-xs text-zinc-400" aria-label="상태 요약">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden /> {summary.online}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-yellow-500" aria-hidden /> {summary.idle}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-zinc-500" aria-hidden /> {summary.offline}
+            </span>
           </div>
-        ))}
+          <div className="relative">
+            <Search size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-zinc-500" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="이름 검색"
+              aria-label="수강생 이름 검색"
+              className="w-40 rounded-lg bg-[#2c2e35] py-1.5 pl-7 pr-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            />
+          </div>
+        </div>
       </div>
+
+      <MemberActivityTable
+        members={visibleMembers}
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onSort={handleSort}
+        now={now}
+      />
     </div>
   );
 }
