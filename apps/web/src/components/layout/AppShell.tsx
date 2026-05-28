@@ -537,39 +537,47 @@ export function AppShell() {
     }
   }, [selectedChannel, routeIsDm]);
 
-  // DM 직접 접속 시 (새로고침/딥링크) 채널 정보 fetch
+  // DM 직접 접속 시 (새로고침/딥링크) 채널 정보 fetch.
+  // cancellation 가드: DM 전환 시 setDmChannelInfo(낙관적)가 URL(routeChannelId)보다 먼저 커밋되면
+  // 이 effect가 직전 채널을 fetch하게 되는데, 그 응답이 늦게 도착해 옛 채널로 되돌리면 A↔B 플리커가 난다.
+  // routeChannelId가 바뀌면(=cleanup) 이전 fetch 결과는 무시한다.
   useEffect(() => {
     if (!routeIsDm || !routeChannelId || dmChannelInfo?.id === routeChannelId) return;
+    let cancelled = false;
+    const targetChannelId = routeChannelId;
 
     fetch('/api/v1/dm')
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
+        if (cancelled) return null;
         if (!json?.data) return null;
         const dm = (json.data as { channelId: string; otherUser: { id: string; name: string } }[])
-          .find((d) => d.channelId === routeChannelId);
+          .find((d) => d.channelId === targetChannelId);
         if (dm) {
           setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
           setSelectedChannelName(dm.otherUser.name);
           return null;
         }
         // 숨겨진 DM이거나 목록에 없는 경우 → 채널 직접 조회
-        return fetch(`/api/v1/channels/${routeChannelId}`);
+        return fetch(`/api/v1/channels/${targetChannelId}`);
       })
       .then((r) => {
-        if (!r) return;
+        if (cancelled || !r) return;
         if (!r.ok) {
-          setDmChannelInfo({ id: routeChannelId, classId: '', name: '대화를 찾을 수 없습니다', type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: false });
+          setDmChannelInfo({ id: targetChannelId, classId: '', name: '대화를 찾을 수 없습니다', type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: false });
           return;
         }
         return r.json();
       })
       .then((json) => {
-        if (!json?.data) return;
+        if (cancelled || !json?.data) return;
         const ch = json.data as ChannelDto;
         setDmChannelInfo({ id: ch.id, classId: ch.classId ?? '', name: ch.name, type: 'DM', createdAt: ch.createdAt ?? '', allowManagerBypass: false, canAccessContent: true });
         setSelectedChannelName(ch.name);
       })
       .catch(() => {});
+
+    return () => { cancelled = true; };
   }, [routeIsDm, routeChannelId, dmChannelInfo?.id]);
 
   const handleClassSelect = useCallback((classId: string) => {
