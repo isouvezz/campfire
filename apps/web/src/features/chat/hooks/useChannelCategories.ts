@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface ChannelCategory {
   id: string;
@@ -22,13 +22,19 @@ async function fetchCategories(classId: string): Promise<{ categories: ChannelCa
 
 export function useChannelCategories(classId: string) {
   const [data, setData] = useState<{ categories: ChannelCategory[] } | undefined>(undefined);
+  // 클래스 전환 시 옛 classId의 응답이 늦게 도착해 새 클래스 카테고리를 덮어 깜빡이는 것 방지.
+  // 현재 classId와 다른 요청의 결과는 무시한다.
+  const classIdRef = useRef(classId);
+  classIdRef.current = classId;
 
   const refetch = useCallback(async () => {
     if (!classId) return;
     try {
       const json = await fetchCategories(classId);
+      if (classIdRef.current !== classId) return;
       setData(json);
     } catch {
+      if (classIdRef.current !== classId) return;
       setData({ categories: [] });
     }
   }, [classId]);
