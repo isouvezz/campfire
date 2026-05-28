@@ -51,3 +51,18 @@ export async function emitChannelAccessChanged(userIds: string[]): Promise<void>
     emitter.to(`user:${userId}`).emit('channel:access:changed');
   }
 }
+
+/**
+ * 화상(VOICE) 채널 참여자 변동 알림 — channel 룸의 모든 클라이언트가 참여자 목록 re-fetch.
+ *
+ * 정상 입/퇴장은 클라이언트가 직접 socket emit하지만, 탭 강제종료·네트워크 끊김 등
+ * 급작스런 disconnect는 클라이언트 emit이 누락된다. 이때 LiveKit webhook(apps/web)이
+ * ground truth로 DB를 정리하므로, 같은 redis emitter로 이 이벤트도 발행해 방 밖
+ * 관찰자의 사이드바를 즉시 갱신한다(폴링 30초 대기 제거). apps/api voice-handler가
+ * client emit에 대해 보내는 것과 동일한 이벤트/룸 계약.
+ */
+export async function emitVoiceParticipantChanged(channelId: string): Promise<void> {
+  if (!channelId) return;
+  const emitter = await getEmitter();
+  emitter.to(`channel:${channelId}`).emit('voice:participant:changed', { channelId });
+}

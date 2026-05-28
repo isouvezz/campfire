@@ -30,6 +30,7 @@ import { scheduleRecordingRetry, startRoomRecordingIfNeeded } from '@/lib/record
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
 import { parseRoomName } from './parse-room-name';
 import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
+import { emitVoiceParticipantChanged } from '@/lib/socket-emitter';
 
 // 모듈 lazy init — 미설정 환경(테스트·도커 미배포)에서 import 시 throw 방지.
 let cachedReceiver: WebhookReceiver | null = null;
@@ -157,6 +158,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       await syncVoiceParticipantCleanup(event);
     } catch (err) {
       console.error('[livekit-webhook] voice participant cleanup failed', err);
+    }
+  }
+
+  // 음성 채널 참여자 변동 → channel 룸에 voice:participant:changed 브로드캐스트.
+  // 클라이언트 socket emit이 누락되는 급종료(탭 close·네트워크 끊김) 케이스에서도, ground
+  // truth 시점(위 cleanup 직후)에 발행해 방 밖 사이드바 관찰자가 폴링(30초) 대기 없이 갱신.
+  // joined도 포함 — 입장 직후 클라이언트 emit이 socket 미연결로 누락되는 케이스 보강.
+  if (
+    event.event === 'participant_joined' ||
+    event.event === 'participant_left' ||
+    event.event === 'room_finished'
+  ) {
+    try {
+      await broadcastVoiceParticipantChanged(event);
+    } catch (err) {
+      console.error('[livekit-webhook] voice participant broadcast failed', err);
     }
   }
 
@@ -426,6 +443,18 @@ async function syncVoiceParticipantCleanup(event: WebhookEvent): Promise<void> {
       data: { endedAt: new Date() },
     });
   }
+}
+
+/**
+ * 음성 채널 LiveKit 이벤트 → channel 룸에 참여자 변동 broadcast.
+ * 위 syncVoiceParticipantCleanup의 DB 정리 이후 호출되어, 관찰자가 최신 상태를 refetch.
+ */
+async function broadcastVoiceParticipantChanged(event: WebhookEvent): Promise<void> {
+  const roomName = event.room?.name ?? '';
+  if (!roomName) return;
+  const { channelId, kind } = parseRoomName(roomName);
+  if (kind !== 'voice' || !channelId) return;
+  await emitVoiceParticipantChanged(channelId);
 }
 
 // protobuf-es는 enum을 number로 저장 (예: EGRESS_COMPLETE = 3). JSON 직렬화 시 string으로

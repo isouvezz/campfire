@@ -178,6 +178,14 @@ export function useVoiceChannel(socket?: Socket | null) {
     return () => { socket.off('voice:participant:changed', handleParticipantChanged); };
   }, [socket, debouncedFetch]);
 
+  // 소켓 재연결 시 참여자 목록 즉시 재동기화 — 끊김 동안 놓친 join/leave 브로드캐스트 보강.
+  useEffect(() => {
+    if (!socket) return;
+    function handleReconnect() { debouncedFetch(); }
+    socket.on('connect', handleReconnect);
+    return () => { socket.off('connect', handleReconnect); };
+  }, [socket, debouncedFetch]);
+
   // 본인이 voice 채널에 입장한 상태에서 LiveKit SDK가 다른 참가자의 disconnect를
   // 감지하면 즉시 사이드바 refetch. socket 이벤트 누락 또는 webhook race fallback.
   useEffect(() => {
