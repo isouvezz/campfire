@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { VALID_LEVELS, VALID_SOURCES, LIMITS, type ClientLogPayload } from '@/lib/client-log/types';
+import { validate } from './validate';
 
 /**
  * POST /api/v1/client-log
@@ -23,39 +23,6 @@ function checkRateLimit(userId: string): boolean {
   if (entry.count >= RATE_LIMIT_MAX) return false;
   entry.count++;
   return true;
-}
-
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  return !!v && typeof v === 'object' && !Array.isArray(v);
-}
-function optStr(v: unknown, max: number): string | undefined {
-  return typeof v === 'string' && v.length > 0 ? v.slice(0, max) : undefined;
-}
-
-export function validate(body: unknown): ClientLogPayload | null {
-  if (!isPlainObject(body)) return null;
-  const b = body;
-  if (typeof b['level'] !== 'string' || !VALID_LEVELS.has(b['level'])) return null;
-  if (typeof b['source'] !== 'string' || !VALID_SOURCES.has(b['source'])) return null;
-  if (typeof b['message'] !== 'string' || b['message'].length === 0 || b['message'].length > LIMITS.message) return null;
-  if (b['context'] !== undefined && !isPlainObject(b['context'])) return null;
-  if (b['diagnostics'] !== undefined && !isPlainObject(b['diagnostics'])) return null;
-  // diagnostics 크기 상한 — 과대 payload 차단.
-  if (b['diagnostics'] !== undefined && JSON.stringify(b['diagnostics']).length > LIMITS.diagnosticsJson) return null;
-
-  return {
-    level: b['level'] as ClientLogPayload['level'],
-    source: b['source'] as ClientLogPayload['source'],
-    message: b['message'],
-    pathname: optStr(b['pathname'], 500),
-    stack: optStr(b['stack'], LIMITS.stack),
-    fingerprint: optStr(b['fingerprint'], 64),
-    appVersion: optStr(b['appVersion'], 100),
-    browser: optStr(b['browser'], 100),
-    os: optStr(b['os'], 100),
-    diagnostics: b['diagnostics'] as ClientLogPayload['diagnostics'],
-    context: b['context'] as Record<string, unknown> | undefined,
-  };
 }
 
 export const POST = withErrorHandler(async (req: Request) => {

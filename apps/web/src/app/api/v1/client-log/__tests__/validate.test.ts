@@ -1,13 +1,7 @@
 // @vitest-environment node
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
-vi.mock('@/lib/auth', () => ({ auth: vi.fn() }));
-vi.mock('@/lib/prisma', () => ({ prisma: { clientLog: { create: vi.fn() } } }));
-vi.mock('@/lib/api-error', () => ({
-  withErrorHandler: (fn: unknown) => fn,
-}));
-
-import { validate } from '../route';
+import { validate } from '../validate';
 
 describe('client-log validate', () => {
   it('신규 source(runtime)와 진단 필드를 수용', () => {
