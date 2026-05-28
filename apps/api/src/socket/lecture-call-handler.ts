@@ -71,7 +71,8 @@ export function registerLectureCallHandler(io: Server, socket: AuthenticatedSock
       const absentIds = computeAbsentStudentIds(students.map((s) => s.userId), presentIds);
       if (absentIds.length === 0) { ack?.({ ok: true, sentCount: 0, failCount: 0 }); return; }
 
-      const content = sanitizeCallMessage(payload?.message);
+      // 정제된 문구 뒤에 강의 입장 링크 append — MarkdownContent가 클릭 가능한 링크로 렌더(새 탭).
+      const content = `${sanitizeCallMessage(payload?.message)}\n\n[강의 입장하기](/c/${classId}/video)`;
       const caller = await prisma.user.findUnique({ where: { id: socket.user.id }, select: { avatarUrl: true } });
 
       let sentCount = 0;
