@@ -19,11 +19,12 @@ import {
   ROLE_BADGE_COLORS,
   ROLE_COLORS,
   SCROLL_BUTTON_THRESHOLD_PX,
-  SEARCH_DEBOUNCE_MS,
   SEARCH_TO_END_OF_DAY_SUFFIX,
   buildMessageLink,
   buildSearchHighlightPattern,
   buildSearchQueryParams,
+  mergeSearchResults,
+  type SearchResult,
   canDeleteMessage,
   clampMenuPosition,
   computeEditedContent,
@@ -44,7 +45,6 @@ import {
   getRoleBadgeClass,
   getRoleColorClass,
   groupMembersByRole,
-  hasAdvancedSearchFilter,
   isMessageEdited,
   isNearBottom,
   isSameGroup,
@@ -933,10 +933,6 @@ describe('search constants', () => {
     expect(MIN_SEARCH_QUERY_LENGTH).toBe(2);
   });
 
-  it('SEARCH_DEBOUNCE_MS는 300', () => {
-    expect(SEARCH_DEBOUNCE_MS).toBe(300);
-  });
-
   it('SEARCH_TO_END_OF_DAY_SUFFIX는 23:59:59.999Z', () => {
     expect(SEARCH_TO_END_OF_DAY_SUFFIX).toBe('T23:59:59.999Z');
   });
@@ -1123,27 +1119,6 @@ describe('buildSearchQueryParams', () => {
   });
 });
 
-describe('hasAdvancedSearchFilter', () => {
-  it('모든 필터 비활성이면 false', () => {
-    expect(hasAdvancedSearchFilter(DEFAULT_SEARCH_FILTERS)).toBe(false);
-  });
-
-  it('channel만 활성은 false (advanced 영역 아님)', () => {
-    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, channel: 'ch-1' })).toBe(false);
-  });
-
-  it('from 활성이면 true', () => {
-    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, from: '2026-05-01' })).toBe(true);
-  });
-
-  it('to 활성이면 true', () => {
-    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, to: '2026-05-09' })).toBe(true);
-  });
-
-  it('hasAttachments=true면 true', () => {
-    expect(hasAdvancedSearchFilter({ ...DEFAULT_SEARCH_FILTERS, hasAttachments: true })).toBe(true);
-  });
-});
 
 describe('formatSearchResultDate', () => {
   it('ko-KR toLocaleDateString delegate', () => {
@@ -1380,5 +1355,49 @@ describe('isLikelyCode', () => {
   it('화살표/선언+대입/태그 → 코드', () => {
     expect(isLikelyCode('const f = () => 1;\nf();')).toBe(true);
     expect(isLikelyCode('<div>\n  hi\n</div>')).toBe(true);
+  });
+});
+
+describe('mergeSearchResults', () => {
+  const r = (id: string): SearchResult => ({
+    id, channelId: 'c1', channelName: 'general', userId: 'u1', userName: '홍길동',
+    content: 'hi', createdAt: '2026-05-28T00:00:00.000Z',
+  });
+
+  it('빈 prev에 next 추가', () => {
+    expect(mergeSearchResults([], [r('a'), r('b')]).map((x) => x.id)).toEqual(['a', 'b']);
+  });
+
+  it('중복 id 제거하고 순서 보존', () => {
+    const merged = mergeSearchResults([r('a'), r('b')], [r('b'), r('c')]);
+    expect(merged.map((x) => x.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('완전 중복이면 변화 없음', () => {
+    const merged = mergeSearchResults([r('a'), r('b')], [r('a'), r('b')]);
+    expect(merged.map((x) => x.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('buildSearchQueryParams opts', () => {
+  const filters = { channel: '', from: '', to: '', hasAttachments: false, userId: '' };
+
+  it('opts 없으면 limit/offset 미포함 (기존 동작)', () => {
+    const p = buildSearchQueryParams('hello', filters);
+    expect(p.get('q')).toBe('hello');
+    expect(p.has('limit')).toBe(false);
+    expect(p.has('offset')).toBe(false);
+  });
+
+  it('limit/offset 반영', () => {
+    const p = buildSearchQueryParams('hello', filters, { limit: 30, offset: 60 });
+    expect(p.get('limit')).toBe('30');
+    expect(p.get('offset')).toBe('60');
+  });
+
+  it('offset 0이면 offset 미포함', () => {
+    const p = buildSearchQueryParams('hello', filters, { limit: 30, offset: 0 });
+    expect(p.get('limit')).toBe('30');
+    expect(p.has('offset')).toBe(false);
   });
 });

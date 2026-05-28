@@ -424,12 +424,6 @@ export function getMessageItemContainerClassName(opts: {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /**
- * 검색 디바운스 (ms) — 입력 멈춘 후 fetch까지 대기. 너무 짧으면 매 키스트로크마다 요청 폭주,
- * 너무 길면 사용자가 결과를 기다리는 체감 지연이 커진다.
- */
-export const SEARCH_DEBOUNCE_MS = 300;
-
-/**
  * 검색 최소 글자 수 — 1글자만으로는 너무 광범위해 의미 없는 결과가 쏟아진다 (ko-KR
  * 형태소 검색 특성상). UI 힌트("최소 2글자 입력")와 동기화 유지.
  */
@@ -467,6 +461,20 @@ export function buildSearchHighlightPattern(
   return new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
 }
 
+/** 검색 결과 1건 — API 응답 `data[]` 형태. SearchModal/SearchResultsView 공용. */
+export interface SearchResult {
+  id: string;
+  channelId: string;
+  channelName: string;
+  userId: string;
+  userName: string;
+  content: string;
+  createdAt: string;
+}
+
+/** 검색 결과 화면 페이지당 로드 건수(무한 스크롤). */
+export const SEARCH_PAGE_SIZE = 30;
+
 /** 검색 모달 advanced 필터 — 빈 문자열/false면 query string에서 omit. */
 export interface SearchFilters {
   channel: string;
@@ -496,27 +504,38 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
  * - `to`는 `${to}${SEARCH_TO_END_OF_DAY_SUFFIX}`로 변환 (inclusive end-of-day)
  * - `hasAttachments`가 true면 'true' 문자열로 set, false면 omit (서버는 query 유무로 판단)
  */
-export function buildSearchQueryParams(query: string, filters: SearchFilters): URLSearchParams {
+export function buildSearchQueryParams(
+  query: string,
+  filters: SearchFilters,
+  opts: { limit?: number; offset?: number } = {},
+): URLSearchParams {
   const params = new URLSearchParams({ q: query });
   if (filters.channel) params.set('channelId', filters.channel);
   if (filters.from) params.set('from', filters.from);
   if (filters.to) params.set('to', `${filters.to}${SEARCH_TO_END_OF_DAY_SUFFIX}`);
   if (filters.hasAttachments) params.set('hasAttachments', 'true');
   if (filters.userId) params.set('userId', filters.userId);
+  if (opts.limit != null) params.set('limit', String(opts.limit));
+  if (opts.offset) params.set('offset', String(opts.offset)); // offset 0은 omit (첫 페이지)
   return params;
-}
-
-/**
- * advanced 필터 활성 여부 — channel 필터는 별도 노출되므로 제외.
- * from/to/hasAttachments 중 하나라도 적용 중이면 ● 인디케이터 표시.
- */
-export function hasAdvancedSearchFilter(filters: SearchFilters): boolean {
-  return Boolean(filters.from) || Boolean(filters.to) || filters.hasAttachments || Boolean(filters.userId);
 }
 
 /** 검색 결과 행의 날짜 라벨 — `2026. 5. 9.` 형태 (ko-KR 기본 short date). */
 export function formatSearchResultDate(iso: string): string {
   return new Date(iso).toLocaleDateString('ko-KR');
+}
+
+/** 다음 페이지 검색 결과를 기존 결과에 append, id 기준 중복 제거(순서 보존). */
+export function mergeSearchResults(prev: SearchResult[], next: SearchResult[]): SearchResult[] {
+  const seen = new Set(prev.map((x) => x.id));
+  const merged = [...prev];
+  for (const item of next) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
 }
 
 // ─── MemberPanel: 멤버 패널 렌더 helpers ───

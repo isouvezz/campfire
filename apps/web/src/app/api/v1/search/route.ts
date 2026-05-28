@@ -41,6 +41,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   // 'true' 만 truthy로 인정 (빈 문자열·다른 값은 미적용).
   const hasAttachments = req.nextUrl.searchParams.get('hasAttachments') === 'true';
   const limit = Math.min(parseInt(req.nextUrl.searchParams.get('limit') ?? '20', 10) || 20, 50);
+  const offset = Math.max(parseInt(req.nextUrl.searchParams.get('offset') ?? '0', 10) || 0, 0);
 
   // 날짜 필터 검증 — invalid date면 무시.
   const fromDate = fromParam ? new Date(fromParam) : null;
@@ -56,12 +57,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const accessibleChannelIds = await getAccessibleChannelIds(session.user.id, isAdmin);
 
   if (accessibleChannelIds.length === 0) {
-    return NextResponse.json({ data: [] });
+    return NextResponse.json({ data: [], hasMore: false });
   }
 
   const tsQuery = buildTsQuery(q);
 
-  let data: { id: string; channelId: string; channelName: string; userId: string; userName: string; content: string; createdAt: string }[];
+  let rawData: { id: string; channelId: string; channelName: string; userId: string; userName: string; content: string; createdAt: string }[];
 
   // 추가 필터 SQL 조각 — FTS와 ILIKE 두 분기에서 공통 사용.
   const fromFilter = validFrom ? Prisma.sql`AND m.created_at >= ${validFrom}` : Prisma.empty;
@@ -87,12 +88,15 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
           ${fromFilter}
           ${toFilter}
           ${attachmentFilter}
-          AND to_tsvector('simple', m.content) @@ to_tsquery('simple', ${tsQuery})
+          AND (
+            to_tsvector('simple', m.content) @@ to_tsquery('simple', ${tsQuery})
+            OR to_tsvector('simple', u.name) @@ to_tsquery('simple', ${tsQuery})
+          )
         ORDER BY m.created_at DESC
-        LIMIT ${limit}
+        LIMIT ${limit + 1} OFFSET ${offset}
       `;
 
-      data = rows.map((r) => ({
+      rawData = rows.map((r) => ({
         id: r.id,
         channelId: r.channel_id,
         channelName: r.channel_name,
@@ -103,13 +107,14 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       }));
     } catch {
       // FTS 실패 시 ILIKE 폴백
-      data = await searchWithLike(q, accessibleChannelIds, channelId, userId, validFrom, validTo, hasAttachments, limit);
+      rawData = await searchWithLike(q, accessibleChannelIds, channelId, userId, validFrom, validTo, hasAttachments, limit, offset);
     }
   } else {
-    data = await searchWithLike(q, accessibleChannelIds, channelId, userId, validFrom, validTo, hasAttachments, limit);
+    rawData = await searchWithLike(q, accessibleChannelIds, channelId, userId, validFrom, validTo, hasAttachments, limit, offset);
   }
 
-  return NextResponse.json({ data });
+  const hasMore = rawData.length > limit;
+  return NextResponse.json({ data: rawData.slice(0, limit), hasMore });
 });
 
 /** ILIKE 폴백 검색 */
@@ -122,6 +127,7 @@ async function searchWithLike(
   toDate: Date | null,
   hasAttachments: boolean,
   limit: number,
+  offset: number,
 ) {
   const fromFilter = fromDate ? Prisma.sql`AND m.created_at >= ${fromDate}` : Prisma.empty;
   const toFilter = toDate ? Prisma.sql`AND m.created_at <= ${toDate}` : Prisma.empty;
@@ -142,9 +148,9 @@ async function searchWithLike(
       ${fromFilter}
       ${toFilter}
       ${attachmentFilter}
-      AND m.content ILIKE ${'%' + q + '%'}
+      AND (m.content ILIKE ${'%' + q + '%'} OR u.name ILIKE ${'%' + q + '%'})
     ORDER BY m.created_at DESC
-    LIMIT ${limit}
+    LIMIT ${limit + 1} OFFSET ${offset}
   `;
 
   return rows.map((r) => ({

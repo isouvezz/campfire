@@ -18,6 +18,7 @@ import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
+import { SearchResultsView } from '@/features/chat/components/SearchResultsView';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
 import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadReplyNotifications';
 import { VoicePanel } from '@/features/voice/components/VoicePanel';
@@ -99,6 +100,7 @@ export function AppShell() {
     useCameraStore.getState().setIsInRoom(isAnyRoomActive);
   }, [isAnyRoomActive]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchView, setSearchView] = useState<{ query: string } | null>(null);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   // 클래스 설정 모달 — 사이드바(ClassDropdown/ProfileFooter)에서 trigger.
   // Sidebar.tsx에서 hoist (Task 10).
@@ -301,6 +303,11 @@ export function AppShell() {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // 채팅 탭이 아니면 검색 결과 화면 해제 — video/captures 전환 시 stale 결과가 남지 않게.
+  useEffect(() => {
+    if (activeTab !== 'chat' || capturesActive) setSearchView(null);
+  }, [activeTab, capturesActive]);
 
   // `?settings=<tab>` 딥링크 → 클래스 설정 모달 자동 오픈 (선택된 클래스가 있어야 함).
   // 캡처 후 URL에서 query param 제거 — 새로고침해도 다시 안 열림. Sidebar에서 hoist (Task 10).
@@ -529,6 +536,7 @@ export function AppShell() {
   }, [routeIsDm, routeChannelId, dmChannelInfo?.id]);
 
   const handleClassSelect = useCallback((classId: string) => {
+    setSearchView(null);
     // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
     // 채널 목록이 로드되면 첫 채널로 리다이렉트
     router.push(`/c/${classId}/chat`);
@@ -536,6 +544,7 @@ export function AppShell() {
   }, [router]);
 
   const handleChannelSelect = useCallback((channel: ChannelDto) => {
+    setSearchView(null);
     const cId = channel.classId || selectedClassId;
     router.push(`/c/${cId}/chat/${channel.id}`);
     setTargetMessageId(null);
@@ -543,6 +552,7 @@ export function AppShell() {
   }, [router, selectedClassId]);
 
   const handleDmSelect = useCallback((channelId: string, userName: string) => {
+    setSearchView(null);
     setDmChannelInfo({ id: channelId, classId: '', name: userName, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
     setSelectedChannelName(userName);
     if (selectedClassId) {
@@ -781,7 +791,26 @@ export function AppShell() {
                 - 클래스만 클릭 (URL `/_`): params.channelId === '_' → placeholder 표시 (데일리팝업/타이틀/설명)
                 - 채널 클릭 직후 (URL `/{channelId}`): params.channelId === channelId, selectedChannel은 잠깐 null → ChatPanel 렌더 (placeholder 깜빡임 막음)
                 - URL channelId 없음 (params.channelId === undefined): placeholder 표시 */}
-            {selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined) ? (
+            {searchView ? (
+              <SearchResultsView
+                query={searchView.query}
+                classId={selectedClassId}
+                channels={searchableChannels}
+                onNavigate={(channelId, messageId) => {
+                  const ch = channels.find((c) => c.id === channelId);
+                  if (ch) {
+                    router.push(`/c/${ch.classId || selectedClassId}/chat/${channelId}`);
+                  } else if (selectedClassId) {
+                    router.push(`/c/${selectedClassId}/dm/${channelId}`);
+                  } else {
+                    router.push(`/dm/${channelId}`);
+                  }
+                  setTargetMessageId(messageId);
+                  setSearchView(null);
+                }}
+                onClose={() => setSearchView(null)}
+              />
+            ) : selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined) ? (
               <ClassEmptyPlaceholder
                 classId={selectedClassId}
                 className={classes.find((c) => c.classId === selectedClassId)?.className}
@@ -893,18 +922,8 @@ export function AppShell() {
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        channels={searchableChannels}
-        onNavigate={(channelId, messageId) => {
-          const ch = channels.find((c) => c.id === channelId);
-          if (ch) {
-            router.push(`/c/${ch.classId || selectedClassId}/chat/${channelId}`);
-          } else if (selectedClassId) {
-            router.push(`/c/${selectedClassId}/dm/${channelId}`);
-          } else {
-            // DM이나 다른 클래스 채널
-            router.push(`/dm/${channelId}`);
-          }
-          setTargetMessageId(messageId);
+        onSearch={(q) => {
+          setSearchView({ query: q });
           setIsSearchOpen(false);
         }}
       />

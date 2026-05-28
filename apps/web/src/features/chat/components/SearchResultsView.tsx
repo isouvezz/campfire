@@ -1,0 +1,285 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Search, X } from 'lucide-react';
+import {
+  DEFAULT_SEARCH_FILTERS,
+  MIN_SEARCH_QUERY_LENGTH,
+  SEARCH_PAGE_SIZE,
+  buildSearchHighlightPattern,
+  buildSearchQueryParams,
+  formatSearchResultDate,
+  mergeSearchResults,
+  type SearchFilters,
+  type SearchResult,
+} from './_lib';
+
+interface UserSuggestion {
+  id: string;
+  name: string;
+}
+
+interface SearchResultsViewProps {
+  query: string;
+  classId: string | null;
+  channels?: { id: string; name: string }[];
+  onNavigate: (channelId: string, messageId: string) => void;
+  onClose: () => void;
+}
+
+function highlightTerms(content: string, pattern: RegExp | null): ReactNode {
+  if (!pattern) return content;
+  const parts = content.split(pattern);
+  return parts.map((part, i) =>
+    i % 2 === 1
+      ? <mark key={i} className="rounded bg-orange-500/30 px-0.5 text-orange-100">{part}</mark>
+      : <span key={i}>{part}</span>,
+  );
+}
+
+export function SearchResultsView({ query, classId, channels, onNavigate, onClose }: SearchResultsViewProps) {
+  const [filters, setFilters] = useState<SearchFilters>(DEFAULT_SEARCH_FILTERS);
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(false);
+
+  // 작성자 필터 자동완성
+  const [authorQuery, setAuthorQuery] = useState('');
+  const [authorSuggestions, setAuthorSuggestions] = useState<UserSuggestion[]>([]);
+  const [selectedAuthorName, setSelectedAuthorName] = useState('');
+  const [showAuthorDropdown, setShowAuthorDropdown] = useState(false);
+  const authorDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const authorAbortRef = useRef<AbortController | null>(null);
+
+  const highlightPattern = useMemo(() => buildSearchHighlightPattern(query), [query]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const offsetRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const isLoadingRef = useRef(false);
+
+  // offset 0 재검색 (query/filters 변경 시) 또는 다음 페이지(append=true)
+  const runSearch = useCallback(async (append: boolean) => {
+    if (query.trim().length < MIN_SEARCH_QUERY_LENGTH) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const offset = append ? offsetRef.current : 0;
+    isLoadingRef.current = true;
+    setIsLoading(true);
+    setError(false);
+    try {
+      const params = buildSearchQueryParams(query, filters, { limit: SEARCH_PAGE_SIZE, offset });
+      const res = await fetch(`/api/v1/search?${params}`, { signal: controller.signal });
+      if (!res.ok) { setError(true); return; }
+      const json = await res.json() as { data: SearchResult[]; hasMore: boolean };
+      offsetRef.current = offset + json.data.length;
+      setHasMore(json.hasMore);
+      setResults((prev) => (append ? mergeSearchResults(prev, json.data) : json.data));
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      setError(true);
+    } finally {
+      isLoadingRef.current = false;
+      if (!controller.signal.aborted) setIsLoading(false);
+    }
+  }, [query, filters]);
+
+  // query 또는 filters 변경 → offset 0부터 재검색
+  useEffect(() => {
+    offsetRef.current = 0;
+    void runSearch(false);
+    return () => abortRef.current?.abort();
+  }, [runSearch]);
+
+  // 작성자 자동완성 debounce/abort 정리 (언마운트)
+  useEffect(() => {
+    return () => {
+      if (authorDebounceRef.current) clearTimeout(authorDebounceRef.current);
+      authorAbortRef.current?.abort();
+    };
+  }, []);
+
+  // 무한 스크롤
+  function handleScroll() {
+    const el = scrollRef.current;
+    if (!el || isLoadingRef.current || !hasMore) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) {
+      void runSearch(true);
+    }
+  }
+
+  function updateFilter<K extends keyof SearchFilters>(key: K, value: SearchFilters[K]) {
+    setFilters((f) => ({ ...f, [key]: value }));
+  }
+
+  async function fetchAuthorSuggestions(q: string) {
+    if (!q.trim() || !classId) { setAuthorSuggestions([]); setShowAuthorDropdown(false); return; }
+    authorAbortRef.current?.abort();
+    const controller = new AbortController();
+    authorAbortRef.current = controller;
+    try {
+      const params = new URLSearchParams({ q, classId });
+      const res = await fetch(`/api/v1/users/search?${params}`, { signal: controller.signal });
+      if (res.ok) {
+        const json = await res.json() as { data: UserSuggestion[] } | UserSuggestion[];
+        const list = Array.isArray(json) ? json : json.data;
+        setAuthorSuggestions(list);
+        setShowAuthorDropdown(list.length > 0);
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
+  }
+
+  function handleAuthorQueryChange(value: string) {
+    setAuthorQuery(value);
+    if (authorDebounceRef.current) clearTimeout(authorDebounceRef.current);
+    authorDebounceRef.current = setTimeout(() => fetchAuthorSuggestions(value), 200);
+  }
+
+  function selectAuthor(user: UserSuggestion) {
+    setSelectedAuthorName(user.name);
+    setAuthorQuery('');
+    setAuthorSuggestions([]);
+    setShowAuthorDropdown(false);
+    updateFilter('userId', user.id);
+  }
+
+  function clearAuthor() {
+    setSelectedAuthorName('');
+    setAuthorQuery('');
+    updateFilter('userId', '');
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-[#313338]">
+      {/* 헤더 */}
+      <div className="flex items-center gap-2 border-b border-[#202225] px-4 py-3">
+        <Search size={18} className="shrink-0 text-zinc-400" />
+        <div className="min-w-0 flex-1">
+          <span className="text-sm font-semibold text-white">&ldquo;{query}&rdquo;</span>
+          <span className="ml-2 text-xs text-zinc-500">
+            검색 결과 {results.length}건{hasMore ? '+' : ''}
+          </span>
+        </div>
+        <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="검색 닫기">
+          <X size={18} />
+        </button>
+      </div>
+
+      {/* 필터 바 */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#202225]/60 px-4 py-2">
+        <select
+          value={filters.channel}
+          onChange={(e) => updateFilter('channel', e.target.value)}
+          className="rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 focus:outline-none"
+        >
+          <option value="">전체 채널</option>
+          {channels?.map((ch) => <option key={ch.id} value={ch.id}>{ch.name}</option>)}
+        </select>
+        <input
+          type="date"
+          value={filters.from}
+          onChange={(e) => updateFilter('from', e.target.value)}
+          className="rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 focus:outline-none"
+          aria-label="시작일"
+        />
+        <span className="text-[12px] text-zinc-600">~</span>
+        <input
+          type="date"
+          value={filters.to}
+          onChange={(e) => updateFilter('to', e.target.value)}
+          className="rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 focus:outline-none"
+          aria-label="종료일"
+        />
+        {/* 작성자 필터 */}
+        {classId && (
+          <div className="relative">
+            {selectedAuthorName ? (
+              <div className="flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300">
+                <span>작성자: {selectedAuthorName}</span>
+                <button type="button" onClick={clearAuthor} className="text-zinc-500 hover:text-zinc-200" aria-label="작성자 필터 해제">
+                  <X size={12} />
+                </button>
+              </div>
+            ) : (
+              <input
+                type="text"
+                value={authorQuery}
+                onChange={(e) => handleAuthorQueryChange(e.target.value)}
+                onBlur={() => setTimeout(() => setShowAuthorDropdown(false), 150)}
+                placeholder="작성자..."
+                className="w-28 rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 placeholder-zinc-600 focus:outline-none"
+              />
+            )}
+            {showAuthorDropdown && (
+              <div className="absolute left-0 top-full z-10 mt-0.5 min-w-[140px] rounded border border-[#202225] bg-[#2b2d31] shadow-lg">
+                {authorSuggestions.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onMouseDown={() => selectAuthor(u)}
+                    className="block w-full px-3 py-1.5 text-left text-[12px] text-zinc-300 hover:bg-zinc-700"
+                  >
+                    {u.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <label className="flex items-center gap-1.5 text-[12px] text-zinc-300">
+          <input
+            type="checkbox"
+            checked={filters.hasAttachments}
+            onChange={(e) => updateFilter('hasAttachments', e.target.checked)}
+            className="rounded border-zinc-600 bg-zinc-800"
+          />
+          <span>첨부만</span>
+        </label>
+      </div>
+
+      {/* 결과 리스트 */}
+      <div ref={scrollRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
+        {error && (
+          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+            <p className="text-sm font-medium text-red-400">검색에 실패했습니다. 다시 시도해 주세요.</p>
+          </div>
+        )}
+        {!error && results.length === 0 && !isLoading && (
+          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+            <Search size={32} className="mb-3 opacity-30" />
+            <p className="text-sm font-medium">검색 결과가 없습니다</p>
+            <p className="mt-1 text-xs text-zinc-600">다른 키워드나 필터로 검색해 보세요</p>
+          </div>
+        )}
+        {results.map((r) => (
+          <button
+            key={r.id}
+            onClick={() => onNavigate(r.channelId, r.id)}
+            className="block w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-colors hover:bg-[#35373c]"
+          >
+            <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+              <span className="font-medium text-zinc-400">#{r.channelName}</span>
+              <span>·</span>
+              <span>{r.userName}</span>
+              <span>·</span>
+              <span>{formatSearchResultDate(r.createdAt)}</span>
+            </div>
+            <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, highlightPattern)}</div>
+          </button>
+        ))}
+        {isLoading && (
+          <div className="flex items-center justify-center gap-2 py-6 text-sm text-zinc-500">
+            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+              <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+            </svg>
+            불러오는 중...
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
