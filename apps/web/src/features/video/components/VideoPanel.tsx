@@ -19,11 +19,13 @@ interface VideoPanelProps {
   onConnect: (classId: string, mode?: 'auto' | 'publisher' | 'viewer') => void;
   onDisconnect: () => void;
   onSwitchToVideoTab: () => void;
+  /** 참가자 패널 DM 보내기 — 채팅과 동일한 DM 이동(AppShell 주입). */
+  onNavigateDm?: (targetUserId: string) => void;
 }
 
 export function VideoPanel({
   classId, connection, isConnecting, error, isActiveTab, socket,
-  currentUserId, currentClassRole, onConnect, onDisconnect, onSwitchToVideoTab,
+  currentUserId, currentClassRole, onConnect, onDisconnect, onSwitchToVideoTab, onNavigateDm,
 }: VideoPanelProps) {
   // 브레이크아웃룸 — 의도적으로 비활성화 (Phase 1).
   // 조별 활동은 사이드바 음성 채널로 대체되어 이 UI는 숨김 처리.
@@ -106,6 +108,7 @@ export function VideoPanel({
             roomName={connection.roomName}
             lectureMode={connection.mode}
             onSwitchToPublisher={() => onConnect(classId, 'publisher')}
+            onNavigateDm={onNavigateDm}
           />
         </div>
         {/* 브레이크아웃은 숨김 */}

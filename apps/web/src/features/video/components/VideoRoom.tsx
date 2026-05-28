@@ -91,6 +91,8 @@ interface VideoRoomProps {
   lectureMode?: 'publisher' | 'viewer';
   /** viewer가 publisher 모드로 전환 요청 — 기존 publisher device 강제 disconnect됨. */
   onSwitchToPublisher?: () => void;
+  /** 참가자 프로필 팝업의 DM 보내기 — 채팅과 동일한 DM 이동 로직(AppShell 주입). */
+  onNavigateDm?: (targetUserId: string) => void;
 }
 
 
@@ -428,6 +430,7 @@ function FullRoomBody({
   onClearPermissionError,
   lectureMode,
   onSwitchToPublisher,
+  onNavigateDm,
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
@@ -439,6 +442,7 @@ function FullRoomBody({
   onClearPermissionError: () => void;
   lectureMode: 'publisher' | 'viewer';
   onSwitchToPublisher?: () => void;
+  onNavigateDm?: (targetUserId: string) => void;
 }) {
   // 데스크톱(md+)은 사이드바 기본 열림, 모바일은 닫힘.
   // SSR 안전: 첫 렌더는 false, 마운트 후 matchMedia로 결정 (hydration 불일치 방지).
@@ -551,6 +555,7 @@ function FullRoomBody({
             classId={classId}
             roomName={roomName}
             canModerate={showRecording}
+            onNavigateDm={onNavigateDm}
             onClose={() => setParticipantsOpen(false)}
           />
         )}
@@ -1690,7 +1695,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1747,6 +1752,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
           onClearPermissionError={() => setPermissionError(null)}
           lectureMode={lectureMode}
           onSwitchToPublisher={onSwitchToPublisher}
+          onNavigateDm={onNavigateDm}
         />
       )}
       {mode === 'pip' && (

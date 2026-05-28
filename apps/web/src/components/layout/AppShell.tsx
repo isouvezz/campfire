@@ -614,6 +614,22 @@ export function AppShell() {
     setIsSidebarOpen(false);
   }, [router, selectedClassId]);
 
+  // DM 생성 후 해당 DM으로 이동 — 채팅·강의 참가자 패널이 공유하는 단일 경로.
+  // 생성 응답의 channelId로 이동 + 사이드바 갱신 + 상대 실시간 알림(dm:created).
+  const handleNavigateDm = useCallback(async (targetUserId: string) => {
+    const res = await fetch('/api/v1/dm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetUserId }),
+    });
+    if (res.ok) {
+      const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
+      handleDmSelect(json.data.channelId, json.data.otherUser.name);
+      window.dispatchEvent(new Event('dm-list-refresh'));
+      socketRef.current?.emit('dm:created', { targetUserId, channelId: json.data.channelId });
+    }
+  }, [handleDmSelect]);
+
   const creatingRef = useRef(false);
   const handleCreateChannel = useCallback(async (input: {
     name: string;
@@ -910,21 +926,7 @@ export function AppShell() {
                 threadNotifications={threadNotifications}
                 onMarkThreadRead={markThreadRead}
                 onMarkAllThreadRead={markAllThreadRead}
-                onNavigateDm={async (targetUserId) => {
-                  const res = await fetch('/api/v1/dm', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ targetUserId }),
-                  });
-                  if (res.ok) {
-                    const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
-                    handleDmSelect(json.data.channelId, json.data.otherUser.name);
-                    // 사이드바 DM 목록 즉시 갱신
-                    window.dispatchEvent(new Event('dm-list-refresh'));
-                    // 소켓으로 상대방에게 알림
-                    socketRef.current?.emit('dm:created', { targetUserId, channelId: json.data.channelId });
-                  }
-                }}
+                onNavigateDm={handleNavigateDm}
               />
             )}
           </div>
@@ -942,6 +944,7 @@ export function AppShell() {
               onConnect={livekit.connect}
               onDisconnect={livekit.disconnect}
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
+              onNavigateDm={handleNavigateDm}
             />
           </div>
           {capturesActive && selectedClassId && (

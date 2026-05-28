@@ -31,13 +31,14 @@ interface ParticipantsPanelProps {
   roomName?: string;
   /** 강사·관리자 권한 (액션 메뉴 노출) */
   canModerate?: boolean;
+  /** DM 보내기 — 채팅과 동일하게 DM 생성 후 해당 DM으로 이동(AppShell에서 주입). */
+  onNavigateDm?: (targetUserId: string) => void;
   onClose: () => void;
 }
 
-export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: ParticipantsPanelProps) {
+export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm, onClose }: ParticipantsPanelProps) {
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
-  const { toast } = useToast();
   const [members, setMembers] = useState<Record<string, MemberInfo>>({});
   const [popup, setPopup] = useState<{ member: MemberInfo; x: number; y: number } | null>(null);
 
@@ -90,19 +91,11 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onClose }: P
     setPopup({ member: m, x, y });
   }
 
-  async function handleSendDm(targetUserId: string) {
+  // 채팅과 동일하게 DM 생성 + 해당 DM으로 이동(상대 실시간 알림·사이드바 갱신 포함).
+  // 실제 로직은 AppShell의 onNavigateDm에 위임 — DM 경로/소켓/상태를 한 곳에서 관리.
+  function handleSendDm(targetUserId: string) {
     setPopup(null);
-    try {
-      const res = await fetch('/api/v1/dm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUserId }),
-      });
-      if (res.ok) toast('DM 채널이 생성되었습니다', 'success');
-      else toast('DM 생성 실패', 'error');
-    } catch {
-      toast('네트워크 오류', 'error');
-    }
+    onNavigateDm?.(targetUserId);
   }
 
   return (
