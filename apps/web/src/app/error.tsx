@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
+import { clientLog } from '@/lib/client-logger';
 
-export default function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error('[GlobalError]', error);
+    clientLog.error('react', error.message || 'render error', undefined, { stack: error.stack, digest: error.digest });
   }, [error]);
 
   return (

@@ -24,10 +24,17 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const limitParam = url.searchParams.get('limit');
   const limit = Math.min(Math.max(parseInt(limitParam ?? '50', 10) || 50, 1), 200);
 
+  const pathname = url.searchParams.get('pathname');
+  const browser = url.searchParams.get('browser');
+  const appVersion = url.searchParams.get('appVersion');
+
   const where: Record<string, unknown> = {};
   if (level) where['level'] = level;
   if (source) where['source'] = source;
   if (userId) where['userId'] = userId;
+  if (pathname) where['pathname'] = { contains: pathname, mode: 'insensitive' };
+  if (browser) where['browser'] = { contains: browser, mode: 'insensitive' };
+  if (appVersion) where['appVersion'] = appVersion;
 
   if (userQuery && userQuery.trim().length > 0) {
     const q = userQuery.trim();
@@ -60,6 +67,13 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       level: true,
       source: true,
       message: true,
+      pathname: true,
+      fingerprint: true,
+      appVersion: true,
+      browser: true,
+      os: true,
+      stack: true,
+      diagnostics: true,
       context: true,
       createdAt: true,
       user: { select: { name: true, email: true } },

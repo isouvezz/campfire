@@ -517,21 +517,30 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-/// 클라이언트 측 사고/품질 로그 — 트러블슈팅 전용. 90일 retention (PR δ).
+/// 클라이언트 측 사고/품질/에러 로그 — 트러블슈팅 전용. 90일 retention(후속 cron).
 model ClientLog {
-  id        String   @id @default(uuid())
-  userId    String?  @map("user_id")
-  level     String // 'error' | 'warn' | 'info'
-  source    String // 'video' | 'voice' | 'socket' | 'media'
-  message   String   @db.VarChar(500)
-  context   Json?
-  createdAt DateTime @default(now()) @map("created_at")
+  id          String   @id @default(uuid())
+  userId      String?  @map("user_id")
+  level       String // 'error' | 'warn' | 'info'
+  source      String // video|voice|socket|media|runtime|promise|react|network
+  message     String   @db.VarChar(1000)
+  pathname    String?
+  fingerprint String?
+  appVersion  String?  @map("app_version")
+  browser     String?
+  os          String?
+  stack       String?  @db.Text
+  diagnostics Json?
+  context     Json?
+  createdAt   DateTime @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id])
 
   @@index([createdAt(sort: Desc)])
   @@index([userId])
   @@index([source])
+  @@index([pathname])
+  @@index([fingerprint])
   @@map("client_logs")
 }
 

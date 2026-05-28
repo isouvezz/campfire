@@ -56,6 +56,9 @@ export const env = {
     publicUrl: optional('NEXT_PUBLIC_API_URL', 'http://localhost:3001'),
   },
 
+  /** 클라이언트 번들에 inline되는 앱 버전. 빌드 타임 미주입 시 undefined. */
+  appVersion: process.env['NEXT_PUBLIC_APP_VERSION'] || undefined,
+
   /** web → api 내부 호출 (AutoMessage 스케줄러 동기화) */
   internalScheduler: {
     url: optional('INTERNAL_SCHEDULER_URL', 'http://localhost:3001'),

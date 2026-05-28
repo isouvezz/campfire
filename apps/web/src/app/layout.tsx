@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { SessionProvider } from '@/components/providers/SessionProvider';
 import { ToastProvider } from '@/components/ui/Toast';
+import { ClientDiagnostics } from '@/components/ClientDiagnostics';
 import { auth } from '@/lib/auth';
 import { getSiteName } from '@/lib/system-settings';
 import './globals.css';
@@ -57,6 +58,7 @@ export default async function RootLayout({
           본문으로 건너뛰기
         </a>
         <SessionProvider session={session}>
+          <ClientDiagnostics />
           <ToastProvider>{children}</ToastProvider>
         </SessionProvider>
       </body>

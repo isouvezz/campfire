@@ -4,11 +4,11 @@
 // the table or the date pickers.
 
 export type ClientLogLevel = 'error' | 'warn' | 'info';
-export type ClientLogSource = 'video' | 'voice' | 'socket' | 'media';
+export type ClientLogSource = 'video' | 'voice' | 'socket' | 'media' | 'runtime' | 'promise' | 'react' | 'network';
 
 // 'all' is a UI sentinel: "no filter". It is NOT a server-accepted level/source.
 export const LEVELS = ['all', 'error', 'warn', 'info'] as const;
-export const SOURCES = ['all', 'video', 'voice', 'socket', 'media'] as const;
+export const SOURCES = ['all', 'video', 'voice', 'socket', 'media', 'runtime', 'promise', 'react', 'network'] as const;
 
 export type LevelFilter = (typeof LEVELS)[number];
 export type SourceFilter = (typeof SOURCES)[number];
@@ -40,6 +40,9 @@ export interface ClientLogFilter {
   userSearch: string;
   dateFrom: string;
   dateTo: string;
+  pathname: string;
+  browser: string;
+  appVersion: string;
 }
 
 // Build the /admin/api/v1/admin/client-log query string. Each filter is omitted
@@ -52,6 +55,9 @@ export function buildClientLogQueryString(filter: ClientLogFilter): string {
   if (filter.userSearch) params.set('user', filter.userSearch);
   if (filter.dateFrom) params.set('from', filter.dateFrom);
   if (filter.dateTo) params.set('to', filter.dateTo);
+  if (filter.pathname) params.set('pathname', filter.pathname);
+  if (filter.browser) params.set('browser', filter.browser);
+  if (filter.appVersion) params.set('appVersion', filter.appVersion);
   return params.toString();
 }
 

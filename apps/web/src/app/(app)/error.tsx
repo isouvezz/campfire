@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
+import { clientLog } from '@/lib/client-logger';
 
-export default function ChatError({ error, reset }: { error: Error; reset: () => void }) {
+export default function ChatError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error('[ChatError]', error);
+    clientLog.error('react', error.message || 'render error', undefined, { stack: error.stack, digest: error.digest });
   }, [error]);
 
   return (

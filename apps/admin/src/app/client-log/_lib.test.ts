@@ -59,7 +59,7 @@ describe('getLevelBadge', () => {
 });
 
 describe('buildClientLogQueryString', () => {
-  const empty = { level: 'all', source: 'all', userSearch: '', dateFrom: '', dateTo: '' };
+  const empty = { level: 'all', source: 'all', userSearch: '', dateFrom: '', dateTo: '', pathname: '', browser: '', appVersion: '' };
 
   it('omits every filter when all are at no-filter values', () => {
     expect(buildClientLogQueryString(empty)).toBe('');
@@ -77,6 +77,9 @@ describe('buildClientLogQueryString', () => {
         userSearch: '',
         dateFrom: '',
         dateTo: '',
+        pathname: '',
+        browser: '',
+        appVersion: '',
       }),
     ).toBe('level=error&source=video');
   });
@@ -172,5 +175,25 @@ describe('levelOptionLabel / sourceOptionLabel', () => {
   it('non-all values pass through verbatim', () => {
     expect(levelOptionLabel('error')).toBe('error');
     expect(sourceOptionLabel('video')).toBe('video');
+  });
+});
+
+describe('buildClientLogQueryString — 신규 필터', () => {
+  it('pathname·browser·appVersion을 쿼리에 포함', () => {
+    const qs = buildClientLogQueryString({
+      level: 'all', source: 'all', userSearch: '', dateFrom: '', dateTo: '',
+      pathname: '/chat', browser: 'Chrome', appVersion: 'v1',
+    });
+    const p = new URLSearchParams(qs);
+    expect(p.get('pathname')).toBe('/chat');
+    expect(p.get('browser')).toBe('Chrome');
+    expect(p.get('appVersion')).toBe('v1');
+  });
+  it('빈 신규 필터는 생략', () => {
+    const qs = buildClientLogQueryString({
+      level: 'all', source: 'all', userSearch: '', dateFrom: '', dateTo: '',
+      pathname: '', browser: '', appVersion: '',
+    });
+    expect(qs).toBe('');
   });
 });
