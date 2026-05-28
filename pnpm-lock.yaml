@@ -276,6 +276,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1036.0
         version: 3.1036.0
+      '@aws-sdk/s3-request-presigner':
+        specifier: ^3.1037.0
+        version: 3.1037.0
       '@campfire/shared':
         specifier: workspace:*
         version: link:../../packages/shared

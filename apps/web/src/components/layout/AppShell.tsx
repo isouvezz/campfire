@@ -15,7 +15,7 @@ import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
-import { CaptureMonitor } from '@/features/captures/components/CaptureMonitor';
+import { ClassMonitoringView } from '@/features/recordings/components/ClassMonitoringView';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
@@ -897,10 +897,7 @@ export function AppShell() {
           </div>
           {capturesActive && selectedClassId && (
             <div className="h-full">
-              <CaptureMonitor
-                baseUrl={`/api/v1/classes/${selectedClassId}/captures`}
-                downloadUrl={`/api/v1/classes/${selectedClassId}/captures/download`}
-              />
+              <ClassMonitoringView classId={selectedClassId} />
             </div>
           )}
           </div>

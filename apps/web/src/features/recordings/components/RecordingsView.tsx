@@ -1,0 +1,128 @@
+'use client';
+
+import { useState } from 'react';
+import { Play, Download, Film, X } from 'lucide-react';
+import {
+  formatDurationMs,
+  formatFileSize,
+  formatStartedAt,
+  getStatusMeta,
+} from '../_lib';
+import { useRecordings } from '../hooks/useRecordings';
+
+interface RecordingsViewProps {
+  classId: string;
+}
+
+export function RecordingsView({ classId }: RecordingsViewProps) {
+  const { recordings, isLoading, error, reload } = useRecordings(classId);
+  const [playUrl, setPlayUrl] = useState<string | null>(null);
+  const [actionError, setActionError] = useState(false);
+
+  async function fetchUrl(id: string): Promise<string | null> {
+    setActionError(false);
+    try {
+      const res = await fetch(`/api/v1/classes/${classId}/recordings/${id}/download`);
+      if (!res.ok) { setActionError(true); return null; }
+      const json = await res.json() as { data: { url: string } };
+      return json.data.url;
+    } catch {
+      setActionError(true);
+      return null;
+    }
+  }
+
+  async function handlePlay(id: string) {
+    const url = await fetchUrl(id);
+    if (url) setPlayUrl(url);
+  }
+
+  async function handleDownload(id: string) {
+    const url = await fetchUrl(id);
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-[#313338]">
+      {actionError && (
+        <div className="bg-red-900/40 px-4 py-2 text-xs text-red-300">재생 URL을 가져오지 못했습니다. 다시 시도해 주세요.</div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {error && (
+          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+            <p className="text-sm font-medium text-red-400">녹화 목록을 불러오지 못했습니다.</p>
+            <button onClick={reload} className="mt-3 rounded bg-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-600">다시 시도</button>
+          </div>
+        )}
+
+        {!error && !isLoading && recordings.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+            <Film size={32} className="mb-3 opacity-30" />
+            <p className="text-sm font-medium">녹화가 없습니다</p>
+          </div>
+        )}
+
+        {recordings.length > 0 && (
+          <table className="w-full text-left text-sm text-zinc-300">
+            <thead className="sticky top-0 bg-[#2b2d31] text-[11px] uppercase text-zinc-500">
+              <tr>
+                <th className="px-4 py-2 font-medium">시작 시각</th>
+                <th className="px-4 py-2 font-medium">상태</th>
+                <th className="px-4 py-2 font-medium">재생시간</th>
+                <th className="px-4 py-2 font-medium">크기</th>
+                <th className="px-4 py-2 text-right font-medium">재생/다운로드</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recordings.map((r) => {
+                const meta = getStatusMeta(r.status);
+                return (
+                  <tr key={r.id} className="border-b border-[#202225]/50">
+                    <td className="px-4 py-2.5">{formatStartedAt(r.startedAt)}</td>
+                    <td className="px-4 py-2.5">
+                      <span className={`rounded px-2 py-0.5 text-[11px] ${meta.className}`}>{meta.text}</span>
+                    </td>
+                    <td className="px-4 py-2.5 tabular-nums">{formatDurationMs(r.durationMs)}</td>
+                    <td className="px-4 py-2.5 tabular-nums">{formatFileSize(r.fileSize)}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex justify-end gap-1.5">
+                        {r.playable ? (
+                          <>
+                            <button onClick={() => { void handlePlay(r.id); }} className="rounded bg-zinc-700 p-1.5 text-zinc-200 hover:bg-zinc-600" title="재생" aria-label="재생">
+                              <Play size={14} />
+                            </button>
+                            <button onClick={() => { void handleDownload(r.id); }} className="rounded bg-zinc-700 p-1.5 text-zinc-200 hover:bg-zinc-600" title="다운로드" aria-label="다운로드">
+                              <Download size={14} />
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-zinc-600">{r.status === 'FAILED' ? '실패' : '준비 중'}</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+
+        {isLoading && (
+          <div className="flex items-center justify-center gap-2 py-6 text-sm text-zinc-500">불러오는 중...</div>
+        )}
+      </div>
+
+      {playUrl && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4" onClick={() => setPlayUrl(null)}>
+          <div className="relative w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setPlayUrl(null)} className="absolute -top-9 right-0 rounded p-1.5 text-zinc-300 hover:text-white" aria-label="닫기">
+              <X size={20} />
+            </button>
+            <video src={playUrl} controls autoPlay className="max-h-[80vh] w-full rounded-lg bg-black" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

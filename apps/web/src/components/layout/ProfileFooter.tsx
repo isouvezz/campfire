@@ -144,8 +144,8 @@ export function ProfileFooter({
               target="_blank"
               rel="noopener noreferrer"
               className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-              title="캡쳐 모니터링 (새 탭)"
-              aria-label="캡쳐 모니터링 열기"
+              title="클래스 모니터링 (새 탭)"
+              aria-label="클래스 모니터링 열기"
             >
               <Monitor size={16} />
             </a>

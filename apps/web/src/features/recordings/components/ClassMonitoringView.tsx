@@ -1,0 +1,54 @@
+'use client';
+
+import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { CaptureMonitor } from '@/features/captures/components/CaptureMonitor';
+import { RecordingsView } from './RecordingsView';
+
+type Tab = 'captures' | 'recordings';
+
+interface ClassMonitoringViewProps {
+  classId: string;
+}
+
+export function ClassMonitoringView({ classId }: ClassMonitoringViewProps) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const initial: Tab = searchParams.get('tab') === 'recordings' ? 'recordings' : 'captures';
+  const [tab, setTab] = useState<Tab>(initial);
+
+  function selectTab(next: Tab) {
+    setTab(next);
+    const qs = next === 'recordings' ? '?tab=recordings' : '';
+    router.replace(`${pathname}${qs}`);
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-1 border-b border-[#202225] bg-[#2b2d31] px-3">
+        {([['captures', '캡쳐 모니터링'], ['recordings', '녹화']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => selectTab(id)}
+            className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+              tab === id ? 'border-orange-500 text-white' : 'border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1">
+        {tab === 'captures' ? (
+          <CaptureMonitor
+            baseUrl={`/api/v1/classes/${classId}/captures`}
+            downloadUrl={`/api/v1/classes/${classId}/captures/download`}
+          />
+        ) : (
+          <RecordingsView classId={classId} />
+        )}
+      </div>
+    </div>
+  );
+}

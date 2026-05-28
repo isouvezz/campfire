@@ -29,6 +29,23 @@
 
 ---
 
+## 2026-05-28 (매니저용 클래스 녹화 보기 — 읽기 전용)
+
+### Completed
+- 어드민 전용이던 녹화 관리를 캠프파이어 웹에서 **클래스 매니저(+ADMIN)** 가 **자기 클래스 것만** 보기/재생/다운로드(읽기 전용)하도록 추가. 기존 캡쳐 모니터링 화면에 `[캡쳐 모니터링][녹화]` 탭으로 붙임(진입점·권한 게이트·새 탭 패턴 재사용).
+- 신규: web API 2개(`GET /api/v1/classes/[classId]/recordings`, `[id]/download` presigned 15분), `canViewRecordings` 게이트, `recording-download`(OCI presign) 헬퍼, `RecordingsView`/`useRecordings`/`ClassMonitoringView`(탭 래퍼), 표시 헬퍼 `_lib`. `@aws-sdk/s3-request-presigner` 의존성 추가.
+- 어드민 앱·녹화 파이프라인·DB 스키마 **무변경**. 삭제·긴급중지는 어드민 전용 유지. fileKey 원문 미노출(`playable` boolean). download는 `recording.classId===classId` 검증(타 클래스 IDOR 차단).
+
+### 검증
+- TDD: `_lib` 11 + 목록 API 4 + 다운로드 API 6 = 21 테스트 통과. `pnpm typecheck`/신규파일 eslint 0/`pnpm build` exit 0(두 라우트 dynamic 등록, useSearchParams Suspense 에러 없음 — AppShell 선례로 안전).
+- 최종 코드리뷰(서브에이전트) APPROVED: 권한 스코핑·fileKey 은닉·읽기전용·스펙 정합 확인. Minor 1건(presign 실패 502) 반영 커밋.
+- 런타임 검증은 배포 후 매니저 계정으로 확인 예정.
+
+### Branch
+- `worktree-feat+manager-recordings-view` (origin/main 기준). spec/plan: `docs/superpowers/{specs,plans}/2026-05-28-manager-recordings-view*`.
+
+---
+
 ## 2026-05-28 (퇴장 재확인 다이얼로그)
 
 ### Completed
