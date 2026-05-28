@@ -8,7 +8,6 @@
     "dev": "next dev --turbopack --port 3000 --hostname 0.0.0.0",
     "prebuild": "node scripts/copy-mediapipe-wasm.mjs",
     "build": "next build",
-    "postinstall": "node scripts/copy-mediapipe-wasm.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",
