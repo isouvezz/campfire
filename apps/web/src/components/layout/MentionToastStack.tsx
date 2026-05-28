@@ -33,7 +33,7 @@ export function MentionToastStack({ toasts, onSelect, onDismiss }: MentionToastS
           tabIndex={0}
           onClick={() => onSelect(t)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(t); } }}
-          className="flex w-80 max-w-[90vw] cursor-pointer items-start gap-2.5 rounded-lg border border-[#3f4147] bg-[#2c2e35]/95 p-3 shadow-xl backdrop-blur-sm transition-colors animate-in slide-in-from-right hover:bg-[#34363d]"
+          className={`flex w-80 max-w-[90vw] cursor-pointer items-start gap-2.5 rounded-lg border border-[#3f4147] bg-[#2c2e35]/95 p-3 shadow-xl backdrop-blur-sm transition-colors hover:bg-[#34363d] ${t.exiting ? 'animate-mention-toast-out' : 'animate-mention-toast-in'}`}
         >
           <Avatar userId={t.senderId} name={t.sender} avatarUrl={t.avatarUrl} size="sm" />
           <div className="min-w-0 flex-1">

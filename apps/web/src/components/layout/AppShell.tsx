@@ -227,10 +227,13 @@ export function AppShell() {
 
   // 멘션/DM 인앱 토스트(우측 상단) — 탭이 보일 때. 최대 4개 스택.
   const [mentionToasts, setMentionToasts] = useState<MentionToastData[]>([]);
-  const dismissMentionToast = useCallback((id: string) => {
-    setMentionToasts((prev) => prev.filter((t) => t.id !== id));
+  // 사라짐: 즉시 제거하지 않고 exiting 표시 → fade-out 애니메이션(180ms) 후 제거. (220ms = 여유)
+  const beginDismissMentionToast = useCallback((id: string) => {
+    setMentionToasts((prev) => prev.map((t) => (t.id === id ? { ...t, exiting: true } : t)));
+    setTimeout(() => { setMentionToasts((prev) => prev.filter((t) => t.id !== id)); }, 220);
   }, []);
   const selectMentionToast = useCallback((t: MentionToastData) => {
+    // 클릭 시 화면 전환되므로 퇴장 애니메이션 없이 즉시 제거.
     setMentionToasts((prev) => prev.filter((x) => x.id !== t.id));
     router.push(t.url);
   }, [router]);
@@ -273,7 +276,7 @@ export function AppShell() {
             },
             ...prev,
           ].slice(0, 4));
-          setTimeout(() => { setMentionToasts((prev) => prev.filter((t) => t.id !== id)); }, 6000);
+          setTimeout(() => { beginDismissMentionToast(id); }, 6000);
         } else {
           // 탭 숨김 → 기존 OS 알림
           void import('@/lib/browser-notification').then((m) => {
@@ -293,7 +296,7 @@ export function AppShell() {
     }
     socket.on('chat:message:received', handleNotification);
     return () => { socket.off('chat:message:received', handleNotification); };
-  }, [socket]);
+  }, [socket, beginDismissMentionToast]);
 
   // 클래스 설정 변경 실시간 수신 → 브랜딩/채널 목록 갱신
   useEffect(() => {
@@ -988,7 +991,7 @@ export function AppShell() {
       )}
       <DailyPopupViewer classId={selectedClassId} />
       <CameraPromptModal />
-      <MentionToastStack toasts={mentionToasts} onSelect={selectMentionToast} onDismiss={dismissMentionToast} />
+      <MentionToastStack toasts={mentionToasts} onSelect={selectMentionToast} onDismiss={beginDismissMentionToast} />
     </div>
   );
 }

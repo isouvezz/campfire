@@ -17,6 +17,8 @@ export interface MentionToastData {
   isDm: boolean;
   /** 클릭 시 이동할 경로. */
   url: string;
+  /** 퇴장 애니메이션 중 — true면 fade-out 후 곧 제거. */
+  exiting?: boolean;
 }
 
 interface ShouldNotifyParams {

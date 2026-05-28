@@ -229,3 +229,11 @@
 
 .scrollbar-none { scrollbar-width: none; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* 멘션 토스트 — 모션 민감 사용자에겐 슬라이드 없이 즉시(페이드만 사실상 생략) */
+@media (prefers-reduced-motion: reduce) {
+  .animate-mention-toast-in,
+  .animate-mention-toast-out {
+    animation-duration: 0.01ms !important;
+  }
+}

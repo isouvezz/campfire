@@ -56,4 +56,13 @@ describe('MentionToastStack', () => {
     expect(screen.getByText('김민수')).toBeTruthy();
     expect(screen.getByText('이서연')).toBeTruthy();
   });
+
+  it('일반 토스트는 등장 애니, exiting 토스트는 퇴장 애니 클래스', () => {
+    render(<MentionToastStack toasts={[mention, { ...dm, exiting: true }]} onSelect={() => {}} onDismiss={() => {}} />);
+    const inRow = screen.getByText('김민수').closest('[role="button"]');
+    const outRow = screen.getByText('이서연').closest('[role="button"]');
+    expect(inRow?.className).toContain('animate-mention-toast-in');
+    expect(inRow?.className).not.toContain('animate-mention-toast-out');
+    expect(outRow?.className).toContain('animate-mention-toast-out');
+  });
 });

@@ -34,11 +34,22 @@ const config: Config = {
         'fade-in': 'fadeIn 0.2s ease-out',
         'slide-up': 'slideUp 0.2s ease-out',
         'dot-bounce': 'dotBounce 1.4s ease-in-out infinite',
+        // 멘션/DM 인앱 토스트 — 우측에서 슬라이드인(등장) / 오른쪽으로 빠지며 페이드아웃(사라짐)
+        'mention-toast-in': 'mentionToastIn 0.22s ease-out',
+        'mention-toast-out': 'mentionToastOut 0.18s ease-in forwards',
       },
       keyframes: {
         fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
+        },
+        mentionToastIn: {
+          '0%': { opacity: '0', transform: 'translateX(16px)' },
+          '100%': { opacity: '1', transform: 'translateX(0)' },
+        },
+        mentionToastOut: {
+          '0%': { opacity: '1', transform: 'translateX(0)' },
+          '100%': { opacity: '0', transform: 'translateX(16px)' },
         },
         slideUp: {
           '0%': { opacity: '0', transform: 'translateY(8px)' },
