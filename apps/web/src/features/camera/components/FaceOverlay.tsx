@@ -15,8 +15,8 @@ export function FaceOverlay({ state }: { state: FaceOverlayState }) {
   const dotColor = face ? 'bg-emerald-400' : 'bg-red-500';
   return (
     <>
-      {/* 우상단 상태 필: 다크 라운드 + 펄스 점 + 텍스트(감지=정상 / 미감지=자리 비움) */}
-      <div className="pointer-events-none absolute right-1.5 top-1.5 flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-white">
+      {/* 좌상단 상태 필: 다크 라운드 + 펄스 점 + 텍스트(감지=정상 / 미감지=자리 비움) */}
+      <div className="pointer-events-none absolute left-1.5 top-1.5 flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-white">
         <span className="relative flex h-2 w-2">
           <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 [animation-duration:2s] ${dotColor}`} />
           <span className={`relative inline-flex h-2 w-2 rounded-full ${dotColor}`} />

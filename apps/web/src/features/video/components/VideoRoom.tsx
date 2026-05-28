@@ -1630,10 +1630,6 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
             </div>
           )}
           <FaceOverlay state={faceState} />
-          <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5">
-            <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
-            <span className="text-[10px] text-white">강의 연결됨</span>
-          </div>
         </div>
       )}
 
@@ -1645,7 +1641,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
       <div className="absolute bottom-0 left-0 z-20 h-3.5 w-3.5 cursor-nesw-resize" style={{ touchAction: 'none' }} aria-hidden onPointerDown={(e) => onResizeDown(e, true)} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
 
       <div className="flex items-center justify-between px-3 py-2">
-        <div className="text-xs text-zinc-400">{participants.length}명</div>
+        <div className="text-xs text-zinc-400">강의 참여중 {participants.length}명</div>
         <div className="flex gap-1">
           <button
             onClick={() => { void handlePipToggleMic(); }}
