@@ -34,6 +34,7 @@ import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
 import { useFaceOverlay } from '@/features/camera/hooks/useFaceOverlay';
 import { FaceOverlay } from '@/features/camera/components/FaceOverlay';
+import { useCameraStore } from '@/features/camera/store';
 import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
@@ -955,8 +956,10 @@ function VideoControlBar({
   }
 
   async function handleToggleCam() {
+    const next = !isCamOn;
     try {
-      await localParticipant.setCameraEnabled(!isCamOn);
+      await localParticipant.setCameraEnabled(next);
+      useCameraStore.getState().setUserEnabled(next);
     } catch (err) {
       console.error('toggle cam failed:', err);
       toast('카메라를 변경할 수 없습니다', 'error');
@@ -1367,8 +1370,10 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   }
 
   async function handlePipToggleCam() {
+    const next = !localParticipant.isCameraEnabled;
     try {
-      await localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled);
+      await localParticipant.setCameraEnabled(next);
+      useCameraStore.getState().setUserEnabled(next);
     } catch (err) {
       console.error('pip toggle cam failed:', err);
       pipToast('카메라를 변경할 수 없습니다', 'error');

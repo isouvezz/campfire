@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { applyNoiseSuppression, getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 import { DeviceDropdown } from './DeviceDropdown';
+import { useCameraStore } from '@/features/camera/store';
 
 export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
   const { localParticipant } = useLocalParticipant();
@@ -62,8 +63,10 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
     }
   }
   async function handleToggleCam() {
+    const next = !isCamOn;
     try {
-      await localParticipant.setCameraEnabled(!isCamOn);
+      await localParticipant.setCameraEnabled(next);
+      useCameraStore.getState().setUserEnabled(next);
     } catch {
       toast('카메라 전환에 실패했습니다. 장치 권한을 확인하세요.', 'error');
     }
