@@ -29,6 +29,25 @@
 
 ---
 
+## 2026-05-28 (퇴장 재확인 다이얼로그)
+
+### Completed
+- 공통 `ConfirmDialog` 컴포넌트 추출 (`apps/web/src/components/ui/ConfirmDialog.tsx`) — VideoRoom 로컬 정의를 portal+`z-[200]`로 끌어올려 PiP 등 스태킹 컨텍스트 위에 항상 표시, `confirmLabel`/`cancelLabel` 파라미터화. TDD(6 테스트).
+- 강의·강의 PiP·음성채널 퇴장 버튼에 "나가기" 재확인 단계 추가. `onDisconnected`(네트워크 끊김) 경로는 그대로 두고 명시적 버튼 클릭 지점에만 confirm 삽입(의도치 않은 확인창 방지).
+
+### 검증
+- `pnpm typecheck` 통과, 변경 파일 eslint 0, ConfirmDialog 6 + video/voice 218 테스트 통과.
+- 전체 web 테스트의 기존 실패 9파일(api/* DB 연결·useClassRoom 소켓목)은 본 변경과 무관(워크트리 테스트 DB 미가동).
+
+### Next
+- 배포 후 운영에서 런타임 확인(강의/PiP/음성 퇴장 → 확인창 → 나가기).
+- 라운지 PiP(`LoungePiP`)·브레이크아웃 퇴장은 사용자가 "강의/음성"만 지정해 범위 외 — 필요 시 동일 패턴 적용 가능.
+
+### Branch
+- `worktree-feat+leave-confirm-dialog` (origin/main 기준 워크트리)
+
+---
+
 ## 2026-05-27 (STT terraform 분리 — `infra/terraform-stt/`)
 
 ### 컨텍스트

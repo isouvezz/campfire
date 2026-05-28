@@ -8,6 +8,7 @@ import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Settings, PhoneOff
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
 import { clampVolume } from './_lib';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { applyNoiseSuppression, getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 import { DeviceDropdown } from './DeviceDropdown';
@@ -18,6 +19,7 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
   const { toast } = useToast();
   const pathname = usePathname();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [deafened, setDeafened] = useState(false);
   const micBeforeDeafenRef = useRef(false);
@@ -105,6 +107,7 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
   if (!slot) return null;
 
   return createPortal(
+    <>
     <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[#202225] bg-[#2c2e35]/95 px-2 py-1.5 shadow-xl backdrop-blur">
       <div className={`flex items-center rounded-full ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button onClick={() => { void handleToggleMic(); }} className="flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium text-white" aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}>
@@ -131,11 +134,20 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
       <button onClick={() => setSettingsOpen(true)} aria-label="설정" className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 hover:bg-zinc-600 hover:text-white">
         <Settings size={15} /><span className="hidden sm:inline">설정</span>
       </button>
-      <button onClick={onLeave} aria-label="퇴장" className="flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-[13px] font-medium text-white hover:bg-red-500">
+      <button onClick={() => setConfirmLeave(true)} aria-label="퇴장" className="flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-[13px] font-medium text-white hover:bg-red-500">
         <PhoneOff size={15} /><span className="hidden sm:inline">퇴장</span>
       </button>
       <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} cameraOptional />
-    </div>,
+    </div>
+    {confirmLeave && (
+      <ConfirmDialog
+        message="음성 채널에서 나가시겠습니까?"
+        confirmLabel="나가기"
+        onConfirm={() => { setConfirmLeave(false); onLeave(); }}
+        onCancel={() => setConfirmLeave(false)}
+      />
+    )}
+    </>,
     slot,
   );
 }

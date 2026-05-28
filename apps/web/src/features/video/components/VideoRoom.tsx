@@ -27,6 +27,7 @@ import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
 import { useToast } from '@/components/ui/Toast';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
 import { ParticipantsPanel } from './ParticipantsPanel';
@@ -67,68 +68,6 @@ import {
   REACTION_LOCAL_SENDER_FALLBACK,
   REACTION_TOPIC,
 } from './_lib';
-
-/** 모더레이터 확인 모달 — window.confirm() 대체용. 단순 confirm/cancel만 필요. */
-function ConfirmDialog({
-  message,
-  onConfirm,
-  onCancel,
-}: {
-  message: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const confirmRef = useRef<HTMLButtonElement>(null);
-
-  // 열릴 때 확인 버튼으로 포커스 이동
-  useEffect(() => {
-    confirmRef.current?.focus();
-  }, []);
-
-  // Escape 키로 닫기
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [onCancel]);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-      onClick={onCancel}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="confirm-dialog-msg"
-        className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <p id="confirm-dialog-msg" className="text-sm leading-relaxed">{message}</p>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-          >
-            취소
-          </button>
-          <button
-            ref={confirmRef}
-            type="button"
-            onClick={onConfirm}
-            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-500"
-          >
-            확인
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 
 interface VideoRoomProps {
   token: string;
@@ -921,7 +860,7 @@ function VideoControlBar({
   const [removeAllLoading, setRemoveAllLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // confirm 모달 상태 — null이면 닫힘, 값이 있으면 메시지+실행할 콜백 보관
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
   // useLocalParticipant 훅은 attributes 변경에 재렌더를 트리거하지 않으므로 직접 listen
   useEffect(() => {
@@ -1154,7 +1093,7 @@ function VideoControlBar({
       {/* 퇴장 */}
       <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
       <button
-        onClick={onDisconnect}
+        onClick={() => setConfirmState({ message: '강의에서 나가시겠습니까?', onConfirm: () => { setConfirmState(null); onDisconnect(); }, confirmLabel: '나가기' })}
         className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-red-600 sm:px-4 sm:py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
         aria-label="퇴장"
       >
@@ -1167,6 +1106,7 @@ function VideoControlBar({
     {confirmState && (
       <ConfirmDialog
         message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
         onConfirm={confirmState.onConfirm}
         onCancel={() => setConfirmState(null)}
       />
@@ -1328,6 +1268,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const isCamOff = !localParticipant.isCameraEnabled;
   const camTrack = localParticipant.getTrackPublication(Track.Source.Camera);
   const { toast: pipToast } = useToast();
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   async function handlePipToggleMic() {
     try {
@@ -1617,11 +1558,19 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           <button onClick={onMaximize} className="rounded bg-zinc-700 p-1.5 text-zinc-300 hover:bg-zinc-600" title="전체화면">
             <Maximize2 size={14} />
           </button>
-          <button onClick={onClose} className="rounded bg-red-600 p-1.5 text-white hover:bg-red-500" title="퇴장">
+          <button onClick={() => setConfirmLeave(true)} className="rounded bg-red-600 p-1.5 text-white hover:bg-red-500" title="퇴장">
             <X size={14} />
           </button>
         </div>
       </div>
+      {confirmLeave && (
+        <ConfirmDialog
+          message="강의에서 나가시겠습니까?"
+          confirmLabel="나가기"
+          onConfirm={() => { setConfirmLeave(false); onClose(); }}
+          onCancel={() => setConfirmLeave(false)}
+        />
+      )}
     </div>
   );
 }
