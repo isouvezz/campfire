@@ -4,6 +4,7 @@ export * from './events/index';
 export * from './security/index';
 export * from './markdown/index';
 export * from './role-presentation';
+export { parseContentMentions } from './mentions';
 export {
   canManageChannelMeta,
   canAccessChannelContent,

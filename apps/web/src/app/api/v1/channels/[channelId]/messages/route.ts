@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { SendMessageSchema, isManagementRole } from '@campfire/shared';
+import { SendMessageSchema, isManagementRole, parseContentMentions } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
+import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -213,11 +214,24 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     };
   }).filter((a): a is NonNullable<typeof a> => a !== null);
 
+  // 멘션 — 소켓 경로(chat-handler)와 동일하게 본문 @@slug/@all 파싱 + 클라가 보낸 @user id. 본인 제외.
+  const { groupSlugs, mentionsEveryone } = parseContentMentions(parsed.data.content);
+  const validGroups = groupSlugs.length > 0
+    ? await prisma.group.findMany({ where: { classId: channel.classId, slug: { in: groupSlugs } }, select: { id: true } })
+    : [];
+  const validGroupIds = validGroups.map((g) => g.id);
+  const mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter((id) => id !== session.user.id);
+  const mentionsData = [
+    ...validGroupIds.map((groupId) => ({ type: 'group' as const, groupId })),
+    ...mentionedUserIds.map((userId) => ({ type: 'user' as const, userId })),
+  ];
+
   const message = await prisma.message.create({
     data: {
       channelId,
       userId: session.user.id,
       content: parsed.data.content,
+      mentions: mentionsData.length > 0 ? mentionsData : undefined,
       ...(attachmentData && attachmentData.length > 0 ? {
         attachments: {
           create: attachmentData.map((a) => ({
@@ -235,6 +249,28 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     },
   });
 
+  // 멘션 알림 fanout — 소켓 경로와 동일 규칙. 알림 실패해도 메시지는 성공.
+  // 브로드캐스트 mentionedUserIds = 그룹+@user 수신자(가시 필터됨). @all은 flag로 전달.
+  let groupMentionedIds: string[] = [];
+  let userMentionedIds: string[] = [];
+  const fanoutCtx = {
+    messageId: message.id,
+    channelId,
+    classId: channel.classId,
+    isPrivateChannel: channel.isPrivate,
+    senderId: session.user.id,
+  };
+  try {
+    [groupMentionedIds, userMentionedIds] = await Promise.all([
+      fanoutGroupMentions(fanoutCtx, validGroupIds),
+      fanoutUserMentions(fanoutCtx, mentionedUserIds),
+    ]);
+    if (mentionsEveryone) await fanoutAllMentions(fanoutCtx);
+  } catch (err) {
+    console.error('[messages POST] mention fanout failed:', err);
+  }
+  const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
+
   // 다른 사용자에게 실시간 broadcast (REST 경로 = 첨부파일 메시지가 주 케이스)
   // 본인은 REST 응답으로 직접 메시지를 받으므로 본인 제외 위해 socket-handler 본인 emit 제외 패턴과 일관되게
   // user:{senderId} room을 제외하고 channel:{channelId} room에 발행 (수신자 측에서 자기 메시지면 무시).
@@ -251,6 +287,9 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       content: message.content,
       createdAt: message.createdAt.toISOString(),
       attachments: message.attachments,
+      mentionedUserIds: broadcastMentionedUserIds,
+      mentionsEveryone,
+      isDirectMessage: channel.type === 'DM',
     });
   } catch (err) {
     console.error('[messages POST] socket broadcast failed:', err);

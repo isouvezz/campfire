@@ -519,7 +519,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     const res = await fetch(`/api/v1/channels/${ch}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content, ...(attachments ? { attachments } : {}) }),
+      body: JSON.stringify({
+        content,
+        ...(attachments ? { attachments } : {}),
+        ...(options?.mentionedUserIds?.length ? { mentionedUserIds: options.mentionedUserIds } : {}),
+      }),
     });
 
     if (res.ok) {

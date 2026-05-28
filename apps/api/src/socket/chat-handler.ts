@@ -1,6 +1,6 @@
 import type { Server } from 'socket.io';
 import { Prisma } from '@prisma/client';
-import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent } from '@campfire/shared';
+import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
@@ -285,10 +285,9 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         }
       }
 
-      // 그룹 mention 검증 — content의 @@슬러그 패턴 자동 추출 (자동완성 ui는 후속 pr).
+      // 그룹 mention 검증 — content의 @@슬러그 패턴 자동 추출 (소켓/REST 공용 파서).
       // 클라이언트가 명시적 mentionedGroupIds 보내면 합집합. 같은 클래스 그룹만 허용.
-      const slugMatches = parsed.data.content.match(/@@([a-z0-9][a-z0-9-]{0,38}[a-z0-9]|[a-z0-9])/g);
-      const slugsFromContent = slugMatches ? Array.from(new Set(slugMatches.map((m) => m.slice(2).toLowerCase()))) : [];
+      const slugsFromContent = parseContentMentions(parsed.data.content).groupSlugs;
       const explicitGroupIds = parsed.data.mentionedGroupIds ?? [];
       const validGroupIds: string[] = [];
       if (slugsFromContent.length > 0 || explicitGroupIds.length > 0) {
@@ -350,7 +349,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
       // @all mention 감지 — 누구나 사용 가능, public/private 채널 모두에서 채널 가시 사용자에게 fanout.
       // spec: docs/superpowers/specs/2026-05-11-chat-ux-fixes-design.md §3
-      const hasAllMention = /(^|\s)@all(\s|$)/.test(parsed.data.content);
+      const hasAllMention = parseContentMentions(parsed.data.content).mentionsEveryone;
       if (hasAllMention) {
         try {
           await fanoutAllMentionNotifications({
