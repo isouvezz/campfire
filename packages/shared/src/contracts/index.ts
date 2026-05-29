@@ -86,6 +86,7 @@ export interface ClassDto {
   homepageUrl: string | null;
   loungeMapPreset: string;
   loungeMapCustom?: string | null;
+  cameraCaptureEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -105,6 +106,7 @@ export interface EnrollmentDto {
   role: ClassRole;
   className: string;
   description: string | null;
+  cameraCaptureEnabled: boolean;
 }
 
 export interface ClassBotDto {
