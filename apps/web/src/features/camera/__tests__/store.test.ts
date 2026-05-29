@@ -9,6 +9,7 @@ describe('useCameraStore', () => {
       permissionState: 'unknown',
       isInRoom: false,
       userEnabled: true,
+      monitoringEnabled: true,
     });
   });
 
@@ -54,5 +55,11 @@ describe('useCameraStore', () => {
     expect(useCameraStore.getState().userEnabled).toBe(false);
     useCameraStore.getState().setUserEnabled(true);
     expect(useCameraStore.getState().userEnabled).toBe(true);
+  });
+
+  it('monitoringEnabled 기본 true, setMonitoringEnabled로 변경', () => {
+    expect(useCameraStore.getState().monitoringEnabled).toBe(true);
+    useCameraStore.getState().setMonitoringEnabled(false);
+    expect(useCameraStore.getState().monitoringEnabled).toBe(false);
   });
 });
