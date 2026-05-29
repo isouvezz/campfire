@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDataChannel, useLocalParticipant } from '@livekit/components-react';
 import { Smile } from 'lucide-react';
+import { PortalPopover } from '@/components/ui/PortalPopover';
 import {
   decodeReactionPayload,
   encodeReactionPayload,
@@ -75,6 +76,7 @@ export function ReactionLayer() {
 
 export function ReactionPicker() {
   const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
   const { send } = useDataChannel(REACTION_TOPIC);
   const { localParticipant } = useLocalParticipant();
 
@@ -92,17 +94,10 @@ export function ReactionPicker() {
     window.dispatchEvent(new CustomEvent(REACTION_EVENT, { detail: { emoji, senderName } }));
   }
 
-  // ESC로 닫기
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [open]);
-
   return (
     <div className="relative">
       <button
+        ref={btnRef}
         onClick={() => setOpen((v) => !v)}
         aria-label="리액션"
         aria-expanded={open}
@@ -111,23 +106,24 @@ export function ReactionPicker() {
         <Smile size={15} />
         <span className="hidden sm:inline">리액션</span>
       </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute bottom-full left-1/2 z-50 mb-2 flex -translate-x-1/2 gap-1 rounded-full border border-zinc-700 bg-zinc-800 px-2 py-1.5 shadow-xl">
-            {REACTION_EMOJIS.map((emoji) => (
-              <button
-                key={emoji}
-                onClick={() => void pick(emoji)}
-                className="rounded-full px-2 py-1 text-2xl transition-transform hover:scale-125"
-                aria-label={`${emoji} 리액션`}
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      <PortalPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={btnRef}
+        align="center"
+        panelClassName="flex gap-1 rounded-full border border-zinc-700 bg-zinc-800 px-2 py-1.5 shadow-xl"
+      >
+        {REACTION_EMOJIS.map((emoji) => (
+          <button
+            key={emoji}
+            onClick={() => void pick(emoji)}
+            className="rounded-full px-2 py-1 text-2xl transition-transform hover:scale-125"
+            aria-label={`${emoji} 리액션`}
+          >
+            {emoji}
+          </button>
+        ))}
+      </PortalPopover>
     </div>
   );
 }
