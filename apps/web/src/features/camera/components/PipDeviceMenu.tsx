@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
+import { PortalPopover } from '@/components/ui/PortalPopover';
 import { useCameraStore } from '../store';
 
 /**
@@ -12,8 +13,10 @@ import { useCameraStore } from '../store';
  * - 마이크 라벨이 비어 있으면(권한 미부여) getUserMedia({audio:true})로 권한을 1회 얻어
  *   라벨을 채운 뒤 트랙을 즉시 해제(채팅엔 마이크 스트림 유지 안 함, 미리보기 없음).
  * - 카메라 선택: videoInputId 저장 + userEnabled false→true 토글로 useCamera 재시작
- *   (기존 CameraDeviceMenu 트릭 이식 — 트랙 ended 대기/최대 300ms 안전장치).
+ *   (트랙 ended 대기/최대 300ms 안전장치).
  * - 마이크 선택: audioInputId 저장만(채팅엔 마이크 트랙이 없어 재시작 불필요).
+ * - 드롭다운은 PortalPopover로 렌더 — PiP 컨테이너의 overflow-hidden 클리핑을 회피.
+ *   PiP가 z-[90]이라 패널에 !z-[100]을 줘 그 위로 띄운다.
  */
 export function PipDeviceMenu() {
   const [open, setOpen] = useState(false);
@@ -21,7 +24,7 @@ export function PipDeviceMenu() {
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [camId, setCamId] = useState<string | undefined>(() => getMediaSettings().videoInputId);
   const [micId, setMicId] = useState<string | undefined>(() => getMediaSettings().audioInputId);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -53,18 +56,6 @@ export function PipDeviceMenu() {
     return () => {
       cancelled = true;
     };
-  }, [open]);
-
-  // 외부 클릭으로 닫기
-  useEffect(() => {
-    if (!open) return;
-    function onDocClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
   }, [open]);
 
   function selectCamera(deviceId: string) {
@@ -110,8 +101,9 @@ export function PipDeviceMenu() {
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
+        ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="rounded p-1.5 bg-zinc-700 text-zinc-300 hover:bg-zinc-600"
@@ -120,44 +112,48 @@ export function PipDeviceMenu() {
       >
         <Settings size={14} />
       </button>
-      {open && (
-        <div className="absolute bottom-full right-0 z-[95] mb-1 min-w-[220px] rounded-lg border border-zinc-700 bg-zinc-900 p-1 text-sm text-zinc-100 shadow-xl">
-          <div className="px-3 py-1 text-xs font-semibold text-zinc-500">카메라</div>
-          {cams.length === 0 ? (
-            <div className="px-3 py-1.5 text-zinc-500">카메라 없음</div>
-          ) : (
-            cams.map((d) => (
-              <button
-                key={d.deviceId}
-                type="button"
-                onClick={() => selectCamera(d.deviceId)}
-                className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-zinc-800 ${
-                  d.deviceId === camId ? 'text-orange-400' : ''
-                }`}
-              >
-                <span className="truncate">{d.label || `카메라 ${d.deviceId.slice(0, 6)}`}</span>
-              </button>
-            ))
-          )}
-          <div className="mt-1 px-3 py-1 text-xs font-semibold text-zinc-500">마이크</div>
-          {mics.length === 0 ? (
-            <div className="px-3 py-1.5 text-zinc-500">마이크 없음</div>
-          ) : (
-            mics.map((d) => (
-              <button
-                key={d.deviceId}
-                type="button"
-                onClick={() => selectMic(d.deviceId)}
-                className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-zinc-800 ${
-                  d.deviceId === micId ? 'text-orange-400' : ''
-                }`}
-              >
-                <span className="truncate">{d.label || `마이크 ${d.deviceId.slice(0, 6)}`}</span>
-              </button>
-            ))
-          )}
-        </div>
-      )}
+      <PortalPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={btnRef}
+        align="right"
+        panelClassName="!z-[100] min-w-[220px] rounded-lg border border-zinc-700 bg-zinc-900 p-1 text-sm text-zinc-100 shadow-xl"
+      >
+        <div className="px-3 py-1 text-xs font-semibold text-zinc-500">카메라</div>
+        {cams.length === 0 ? (
+          <div className="px-3 py-1.5 text-zinc-500">카메라 없음</div>
+        ) : (
+          cams.map((d) => (
+            <button
+              key={d.deviceId}
+              type="button"
+              onClick={() => selectCamera(d.deviceId)}
+              className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-zinc-800 ${
+                d.deviceId === camId ? 'text-orange-400' : ''
+              }`}
+            >
+              <span className="truncate">{d.label || `카메라 ${d.deviceId.slice(0, 6)}`}</span>
+            </button>
+          ))
+        )}
+        <div className="mt-1 px-3 py-1 text-xs font-semibold text-zinc-500">마이크</div>
+        {mics.length === 0 ? (
+          <div className="px-3 py-1.5 text-zinc-500">마이크 없음</div>
+        ) : (
+          mics.map((d) => (
+            <button
+              key={d.deviceId}
+              type="button"
+              onClick={() => selectMic(d.deviceId)}
+              className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-zinc-800 ${
+                d.deviceId === micId ? 'text-orange-400' : ''
+              }`}
+            >
+              <span className="truncate">{d.label || `마이크 ${d.deviceId.slice(0, 6)}`}</span>
+            </button>
+          ))
+        )}
+      </PortalPopover>
     </div>
   );
 }
