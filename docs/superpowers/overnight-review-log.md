@@ -64,4 +64,12 @@
 - [LOW] csrf.ts 테스트 부재 → 경계 케이스 테스트.
 - [INFO] getAssignableRoles MANAGER→INSTRUCTOR는 스펙상 의도(권한상승 아님).
 
-### Iter 5 (예정) — shared SAFE-TO-FIX 순수함수 보완(markdown/mentions/schema/csrf) + 테스트
+### Iter 5 ✅ — shared 순수함수 보완 (커밋 6a393d1f)
+- tiptap-to-markdown: javascript:/data: href 링크화 차단(주입 방어), codeBlock language fence 탈출 방지.
+- mentions: @all 뒤 구두점 인식(@all!/@all,), 단어 일부는 제외 유지.
+- channel schema: name trim+max(50)·공백only 차단, description max(500).
+- 단위테스트 +9(markdown/mentions). typecheck/lint clean.
+- (csrf F7 테스트는 다음 기회 — 우선 breadth 진행)
+
+### Iter 6 (예정) — video/livekit + presence/camera 도메인 리뷰
+- LiveKit token/webhook·Socket room/event는 Review-Gate(로그만). UI/클라이언트 로직·순수 유틸만 안전 보완.
