@@ -37,5 +37,17 @@
 - Redis 끊김 시 stale client 영구실패 → cached Promise + error/end reset(stt-pool 패턴). connect 경합 해소. (커밋 3527fe28)
 - 남은 SSO 후속(낮은 우선): rate-limit, publicOrigin/prismaDeps 공용화, enrollment를 route로 이동(provider-agnostic). breadth 우선이라 후순위.
 
-### Iter 3 (예정) — 인접 인증 영역 리뷰 (auth.ts / middleware / /api/login / admin auth)
-- 서브에이전트 적대적 리뷰 → 안전 보완. 이후 chat/socket → video/livekit → presence/camera → api scheduler → shared/admin.
+### Iter 3 ✅ — 인접 인증 영역 적대적 리뷰 (발견사항만 기록 — 자동수정 안 함)
+**경계 준수:** 발견된 결함이 전부 NextAuth core(auth.ts/auth-claims) / 스키마 마이그레이션 / 인증 영역이라, "Review Gate·NextAuth core 위험 변경 금지(리뷰만)" 원칙에 따라 **자동 수정하지 않고 아침 승인 대상으로 기록.** 모두 **기존(pre-existing) 이슈** — 오늘 SSO 작업이 만든 것 아님(SSO 코드는 깨끗하다고 리뷰 확인).
+
+**🔴 아침 승인 후 처리 권장 (우선순위순):**
+- **[CRITICAL] C1 — admin 앱 권한 게이트 부재**: `apps/admin/src/lib/auth.ts` authorized()가 `role==='ADMIN'` 체크 안 함 + admin 앱에 middleware.ts 없음. web와 admin이 **동일 AUTH_SECRET·동일 쿠키명** 사용 → 일반 USER가 web 로그인 쿠키로 `/admin` UI 페이지 접근 가능(일부 API는 403로 막히나 페이지 렌더됨). **Fix**: authorized()에서 ADMIN 체크 + admin middleware.ts 추가.
+- **[HIGH] H1 — isActive 미체크**: 모든 로그인 경로(web authorize, /api/login, admin, SSO)가 `isActive=false`(비활성/정지) 사용자를 거르지 않음. **Fix**: 각 로그인 쿼리에 isActive 포함·거부.
+- **[HIGH] H2 — 삭제 사용자 세션 미폐기 + DB thrash**: auth-claims에서 fetchUser=null일 때 refreshedAt 갱신 안 해 매 요청 DB 조회 + 세션 최대 30일 유효. **Fix**: null 시 token.id 무효화 + refreshedAt 갱신.
+- **[HIGH] H3 — rate-limit web×2 우회**: /api/login·admin rate-limit이 프로세스 메모리라 web×2서 2배 허용 + 성공 시 카운터 리셋(다른 계정 brute-force budget 회복). **Fix**: Redis 기반(jti-store 패턴 재사용), 성공-리셋 제거.
+- **[MEDIUM] M1 비밀번호 변경 후 기존 세션 미폐기 / M2 로그인 timing 사용자 enumeration(미발견 시 bcrypt skip) / M3 callbackUrl 검증 client-only / M4 admin authorized redirect가 nextUrl.origin(trust-host) 사용.**
+- **[LOW] L3 — admin /api/login의 `AUTH_SECRET ?? ''` 빈 시크릿 폴백**(미설정 시 위조 가능): required 패턴으로. / L2 auth-claims select에 isActive 없음.
+
+→ H2/M1은 스키마(passwordChangedAt/sessionVersion) 추가 필요 = 마이그레이션 Review Gate. C1/H1/H3 등은 auth core 수정 = 아침 검토 후.
+
+### Iter 4 (예정) — 비-인증 도메인 (chat/socket부터): 여기선 안전 보완까지 진행
