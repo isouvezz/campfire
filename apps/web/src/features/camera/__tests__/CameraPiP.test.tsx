@@ -16,6 +16,7 @@ function resetStore() {
     permissionState: 'unknown',
     isInRoom: false,
     userEnabled: true,
+    monitoringEnabled: true,
   });
 }
 
@@ -73,5 +74,18 @@ describe('CameraPiP', () => {
     const { getByRole } = render(<CameraPiP />);
     // OFF 상태(기본)
     expect(getByRole('button', { name: '카메라 켜기' })).toBeTruthy();
+  });
+
+  it('monitoringEnabled=false + 카메라 OFF → PIP 미렌더 (자동 노출 금지)', () => {
+    useCameraStore.setState({ monitoringEnabled: false, localEnabled: false, userEnabled: false, isInRoom: false });
+    const { container } = render(<CameraPiP />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('monitoringEnabled=false 이지만 수동으로 켠 경우(userEnabled+localEnabled) → PIP 렌더', () => {
+    const fakeStream = {} as MediaStream;
+    useCameraStore.setState({ monitoringEnabled: false, localStream: fakeStream, localEnabled: true, userEnabled: true, isInRoom: false });
+    const { getByText } = render(<CameraPiP />);
+    expect(getByText('내 카메라')).toBeTruthy();
   });
 });

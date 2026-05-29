@@ -751,6 +751,12 @@ export function AppShell() {
     );
   }, [currentClassRole, session?.user?.role]);
 
+  useEffect(() => {
+    const flag = classes.find((c) => c.classId === selectedClassId)?.cameraCaptureEnabled;
+    // 클래스 정보 로드 전(undefined)에는 기본 ON 유지.
+    useCameraStore.getState().setMonitoringEnabled(flag !== false);
+  }, [classes, selectedClassId]);
+
   // SearchModal용 채널 목록 메모이제이션
   const searchableChannels = useMemo(() =>
     channels.filter((c) => c.type !== 'DM' && c.type !== 'VOICE').map((c) => ({ id: c.id, name: c.name, classId: c.classId })),

@@ -38,6 +38,7 @@ export function CameraPiP() {
   const userEnabled = useCameraStore((s) => s.userEnabled);
   const localEnabled = useCameraStore((s) => s.localEnabled);
   const setUserEnabled = useCameraStore((s) => s.setUserEnabled);
+  const monitoringEnabled = useCameraStore((s) => s.monitoringEnabled);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -148,6 +149,9 @@ export function CameraPiP() {
 
   // isInRoom일 때는 강의 PiP가 별도 노출됨. 채팅 PiP 숨김.
   if (isInRoom) return null;
+
+  // 클래스 모니터링 OFF면 자동 노출 금지. 단 사용자가 수동으로 켠 경우(userEnabled+localEnabled)는 노출.
+  if (!monitoringEnabled && !(userEnabled && localEnabled)) return null;
 
   const isCamOff = !userEnabled || !localEnabled;
   const userName = session?.user?.name ?? '';

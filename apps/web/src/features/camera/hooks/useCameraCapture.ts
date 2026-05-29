@@ -138,6 +138,9 @@ export function useCameraCapture(): void {
       const classId = readClassIdCookie();
       if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님, 보고/모달 없음
 
+      // 클래스가 카메라 캡쳐를 비활성화했으면 캡쳐·난입 모달 모두 생략.
+      if (!useCameraStore.getState().monitoringEnabled) return;
+
       // captureStream이 카메라 유무의 단일 기준 — 채팅은 localStream(userEnabled off면 null),
       // 룸은 LiveKit 트랙(RoomCameraSync). userEnabled(채팅 토글)는 룸 카메라와 무관하므로 보지 않는다.
       const stream = captureStreamRef.current;
