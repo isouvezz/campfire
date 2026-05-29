@@ -16,9 +16,10 @@ export const DELETE = withErrorHandler(async (_req: NextRequest, ctx: RouteConte
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { type: true },
+    select: { type: true, classId: true },
   });
-  if (!channel) {
+  // URL의 classId로 스코프 검증 — 다른 클래스의 채널을 id만으로 삭제하는 것 방지.
+  if (!channel || channel.classId !== classId) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
   }
   if (channel.type === 'ANNOUNCEMENT') {
