@@ -2,6 +2,40 @@
 
 브랜치: `review/overnight-improvements` (origin/main 기준). **배포·머지 금지 — 검증 통과분만 브랜치 커밋, 아침 승인 후 배포.**
 
+---
+
+## ☀️ 아침 종합 요약 (먼저 읽으세요)
+
+밤새 캠프파이어 전 도메인을 서브에이전트로 적대적 리뷰했습니다. **검증된 안전 보완은 브랜치에 커밋(머지/배포 안 함), 위험·민감·동작변경은 아래 "결정 필요"에 정리.** 전체 typecheck 5/5·lint 0 errors·새 테스트 회귀 0 확인, 그리고 모든 야간 변경을 별도 서브에이전트로 메타 재검증("머지 안전" 결론).
+
+### ✅ 적용 완료 (브랜치 커밋, 검토 후 머지 가능) — 코드 12 + 테스트 5종
+보안·정합성 중심:
+1. **SSO 하드닝** (5e2d6785): exp 필수화(없으면 jti TTL 후 replay), jti TTL을 토큰 exp 기반, open-redirect 차단(publicOrigin), **ADMIN email 자동연결 차단**, 고아링크 fail-closed, P2002 경합 재시도, 빈 claim/토큰길이 가드. +테스트
+2. SSO jti-store Redis 재접속 견고화 (3527fe28)
+3. **채널 그룹 ACL 권한상승 수정** (da52a408): 일반 학생이 그룹 접근 변경 가능했던 것 차단
+4. shared 보안: markdown javascript: href·fence 주입 방어, @all 구두점 인식, 채널명 검증 (6a393d1f) +테스트
+5. camera/video 방어: DeviceDropdown 멈춤·MediaStream 누수 (f3f5ca6f)
+6. api 스케줄러 신뢰성: presence sweep 부분실패 격리, graceful shutdown 시 cron 정지 (187b24ab)
+7. **DM 메시지 작성자 수정/삭제 버그** 수정 (6d4866d5)
+8. localStorage/sessionStorage 직접접근 → 래퍼(규칙 준수) (73aa7f1f, f5f19e95) +테스트
+9. admin 클래스 멤버/채널 classId 스코핑 (3015eef9)
+10. CSRF 경계 테스트 추가 (679e23ad)
+
+### 🔴 결정 필요 (자동수정 보류 — Review-Gate/민감/동작변경, 우선순위순)
+- **[CRITICAL] C1 — admin 앱 권한 게이트 부재**: web와 admin이 동일 AUTH_SECRET·쿠키명 → 일반 USER가 web 쿠키로 `/admin` UI 접근 가능. admin authorized()에 ADMIN 체크 + middleware.ts 추가 필요. (Iter 3)
+- **[HIGH] isActive 미체크**: 비활성/정지 사용자가 모든 경로로 로그인 가능. (Iter 3)
+- **[HIGH] 삭제 사용자 세션 미폐기 + DB thrash** / **rate-limit web×2 우회**(프로세스 메모리). (Iter 3)
+- **[MED] presence useFacePresence 타이밍**(간헐 감지 시 IDLE 지연) — 민감 영역이라 검토 후. (Iter 9)
+- 기타: SSO iss/aud 검증(likelion 협의 후), 비번변경 후 세션폐기, settings 키 allowlist, cron overlap guard, upload findMany 페이지네이션 등. 각 Iter 로그 참조.
+> 대부분 NextAuth core / 스키마 마이그레이션이라 owner 승인 후 처리 권장. 전부 **기존(pre-existing) 이슈** — 오늘 SSO 작업이 만든 것 아님.
+
+### 권장 다음 단계
+1. 이 요약 + 각 Iter 로그 확인 → ✅ 항목 검토 후 main 머지 결정.
+2. 🔴 항목(특히 C1)은 우선순위대로 별도 처리(승인 후).
+3. 배포는 깨신 뒤 승인받고. (likelion SSO는 시크릿 주입 + likelion 토큰 발급 전까지 dormant 유지 가능 — `docs/likelion-sso-integration.md` 참조)
+
+---
+
 ## 경계
 - prod 배포·main 머지·운영 데이터/시크릿 변경 금지.
 - Review Gate(적용된 마이그레이션, NextAuth core, deploy.sh) 위험 변경 금지(리뷰만).
@@ -146,3 +180,5 @@
 - 미세 개선 1건 반영: resolve P2002 catch에 원인 로깅 추가(관측성, 커밋 위).
 
 ### Iter 15+ (예정) — 마무리(아침 종합 요약 작성) / 추가 안전 보완 여지 탐색
+
+### Iter 15 ✅ — 아침 종합 요약 작성 (로그 최상단 ☀️ 섹션)
