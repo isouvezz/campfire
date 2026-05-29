@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canManageChannelMeta } from '@/lib/permissions/channel-access';
+import { isManagementRole } from '@campfire/shared';
 import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 export const DELETE = withErrorHandler(async (
@@ -32,6 +33,10 @@ export const DELETE = withErrorHandler(async (
   });
   if (!allowed) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot manage groups' } }, { status: 403 });
+  }
+  // 그룹 ACL '변경'은 관리 역할(MANAGER/ADMIN)로 한 번 더 게이트(members 라우트와 동일).
+  if (!isManagementRole(enrollment?.role) && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only managers can manage channel groups' } }, { status: 403 });
   }
 
   // 제거 전 그룹 멤버 조회 (삭제 후에는 접근 불가)
