@@ -35,6 +35,9 @@ const nextAuth = NextAuth({
         // 관리자만 로그인 허용
         if (user.globalRole !== 'ADMIN') return null;
 
+        // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
+        if (!user.passwordHash) return null;
+
         const valid = await compare(password, user.passwordHash);
         if (!valid) return null;
 

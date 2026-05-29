@@ -30,6 +30,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Admin access only' }, { status: 403 });
     }
 
+    if (!user.passwordHash) {
+      // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+
     const valid = await compare(password, user.passwordHash);
     if (!valid) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
