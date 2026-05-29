@@ -18,6 +18,7 @@ export interface ResolvedUser {
 /** 수렴 로직이 의존하는 데이터 연산 — 실제 구현은 prisma, 테스트는 mock 주입. */
 export interface ResolveDeps {
   findIdentity(provider: AuthProvider, externalId: string): Promise<{ userId: string } | null>;
+  findUserById(id: string): Promise<ResolvedUser | null>;
   findUserByEmail(email: string): Promise<ResolvedUser | null>;
   createUser(data: { email: string; name: string }): Promise<ResolvedUser>;
   linkIdentity(provider: AuthProvider, externalId: string, userId: string): Promise<void>;
@@ -36,9 +37,10 @@ export async function resolveExternalLogin(input: ExternalUserInput, deps: Resol
 
   const linked = await deps.findIdentity(input.provider, input.externalId);
   if (linked) {
-    const byEmail = await deps.findUserByEmail(input.email);
-    // 링크가 가리키는 사용자를 신뢰. email 조회는 동일 사용자일 때 표시정보 보강용.
-    user = byEmail && byEmail.id === linked.userId ? byEmail : { id: linked.userId, name: input.name, email: input.email, role: 'USER' };
+    // 링크가 가리키는 campfire 사용자를 userId로 직접 조회 — 실제 name/role/email(권한 포함)을 신뢰.
+    // (email로 조회하면 외부 email이 바뀐 경우 권한/표시정보가 어긋난다.)
+    const byId = await deps.findUserById(linked.userId);
+    user = byId ?? { id: linked.userId, name: input.name, email: input.email, role: 'USER' };
   } else {
     const existing = await deps.findUserByEmail(input.email);
     if (existing) {

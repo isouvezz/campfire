@@ -8,9 +8,10 @@ export default auth(async (req) => {
   const { nextUrl } = req;
   const session = req.auth;
 
-  // /maintenance, /login, /api 는 항상 접근 허용
+  // /maintenance, /login, /api, /sso 는 항상 접근 허용
+  // (/sso/*는 외부 SSO 핸드오프 진입점 — 미인증 사용자가 들어오므로 auth 가드에서 제외)
   const path = nextUrl.pathname;
-  if (path === '/maintenance' || path === '/login' || path.startsWith('/api')) {
+  if (path === '/maintenance' || path === '/login' || path.startsWith('/api') || path.startsWith('/sso')) {
     return; // NextAuth의 기본 처리에 위임
   }
 

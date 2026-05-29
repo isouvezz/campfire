@@ -15,6 +15,10 @@ const prismaDeps: ResolveDeps = {
       where: { provider_externalId: { provider, externalId } },
       select: { userId: true },
     }),
+  findUserById: (id) =>
+    prisma.user
+      .findUnique({ where: { id }, select: { id: true, name: true, email: true, globalRole: true } })
+      .then((u) => (u ? { id: u.id, name: u.name, email: u.email, role: u.globalRole } : null)),
   findUserByEmail: (email) =>
     prisma.user
       .findUnique({ where: { email }, select: { id: true, name: true, email: true, globalRole: true } })

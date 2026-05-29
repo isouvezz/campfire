@@ -12,6 +12,7 @@ const input: ExternalUserInput = {
 function deps(overrides: Partial<ResolveDeps>): ResolveDeps {
   return {
     findIdentity: vi.fn().mockResolvedValue(null),
+    findUserById: vi.fn().mockResolvedValue(null),
     findUserByEmail: vi.fn().mockResolvedValue(null),
     createUser: vi.fn().mockResolvedValue({ id: 'new-user', name: '홍길동', email: input.email, role: 'USER' }),
     linkIdentity: vi.fn().mockResolvedValue(undefined),
@@ -21,12 +22,15 @@ function deps(overrides: Partial<ResolveDeps>): ResolveDeps {
 }
 
 describe('resolveExternalLogin', () => {
-  it('기존 링크가 있으면 그 사용자를 반환하고 새로 만들지 않는다', async () => {
+  it('기존 링크가 있으면 userId로 조회한 실제 사용자(권한 포함)를 반환하고 새로 만들지 않는다', async () => {
     const d = deps({
       findIdentity: vi.fn().mockResolvedValue({ userId: 'linked-user' }),
+      // 외부 email과 다른 email·ADMIN 권한을 가진 실제 계정
+      findUserById: vi.fn().mockResolvedValue({ id: 'linked-user', name: '관리자', email: 'admin@campfire.net', role: 'ADMIN' }),
     });
     const result = await resolveExternalLogin(input, d);
-    expect(result.id).toBe('linked-user');
+    expect(result).toEqual({ id: 'linked-user', name: '관리자', email: 'admin@campfire.net', role: 'ADMIN' });
+    expect(d.findUserById).toHaveBeenCalledWith('linked-user');
     expect(d.createUser).not.toHaveBeenCalled();
     expect(d.linkIdentity).not.toHaveBeenCalled();
   });
