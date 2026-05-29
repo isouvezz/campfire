@@ -92,4 +92,14 @@
 - [MED] BUG-2 upload-orphan-cleanup `attachment.findMany` 무바운드 → 데이터 증가 시 OOM. cursor 페이지네이션 권장(현 Phase1 규모선 비긴급).
 - [LOW] BUG-5 dwell/activity cleanupOrphans N+1 update → updateMany 배치 권장(비긴급).
 
-### Iter 8 (예정) — 비-인증 API 라우트 + UI 컴포넌트 리뷰
+### Iter 8 ✅ — 비-인증 API 라우트 인가/SSRF 리뷰
+대부분 라우트 양호(SSRF unfurl 잘 방어, search/users/notifications/upload/bot 적절히 스코프됨 — 평가 결과 긍정적).
+**적용(커밋 6d4866d5):**
+- [MED] messages/[messageId] PATCH/DELETE: 작성자에게도 채널 classId enrollment 요구 → DM classId가 상대 클래스면 작성자가 본인 메시지 수정/삭제 못함(403). 작성자는 enrollment 무관 처리 가능하도록 수정(비-작성자 삭제는 관리역할 유지).
+
+**아침 검토(저위험/설계의존):**
+- [INFO] dm GET·unread의 DM 스코핑이 `name contains userId`(UUID substring 이론적 오탐) → accessible-channels처럼 `dm:${id}:`/`:${id}` 앵커드 권장.
+- [LOW] dm POST: targetUserId 존재/동일클래스 검증 없음(임의 UUID로 DM 채널 생성 가능) — 설계 의도(전체 사용자 DM 허용?) 확인 후.
+- [INFO] upload: MIME을 client Content-Type 신뢰(magic-bytes 미검사) — 저장 확장자가 UUID.ext라 실행위험 낮음, 추적만.
+
+### Iter 9 (예정) — UI 컴포넌트/클라이언트 훅 리뷰(접근성·상태·렌더 버그)
