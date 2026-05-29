@@ -2,9 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { isManagementRole } from '@campfire/shared';
-
-const ALLOWED_TARGET_ROLES = new Set(['STUDENT', 'MENTOR']);
+import { RoleSchema, getAssignableRoles, type ClassRole } from '@campfire/shared';
 
 export const PATCH = withErrorHandler(
   async (req: Request, { params }: { params: Promise<{ classId: string; userId: string }> }) => {
@@ -19,24 +17,15 @@ export const PATCH = withErrorHandler(
     const { classId, userId } = await params;
     const isAdmin = session.user.role === 'ADMIN';
 
-    if (!isAdmin) {
-      const actor = await prisma.enrollment.findUnique({
-        where: { userId_classId: { userId: session.user.id, classId } },
-      });
-      if (!actor || !isManagementRole(actor.role)) {
-        return NextResponse.json(
-          { error: { code: 'FORBIDDEN', message: 'management+ 권한 필요' } },
-          { status: 403 },
-        );
-      }
-    }
-
-    if (userId === session.user.id) {
+    const body = (await req.json().catch(() => ({}))) as { role?: unknown };
+    const parsed = RoleSchema.safeParse(body.role);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: { code: 'BAD_REQUEST', message: '자기 자신의 역할은 변경할 수 없습니다' } },
+        { error: { code: 'VALIDATION_ERROR', message: '유효한 역할이 아닙니다' } },
         { status: 400 },
       );
     }
+    const newRole: ClassRole = parsed.data;
 
     const target = await prisma.enrollment.findUnique({
       where: { userId_classId: { userId, classId } },
@@ -47,25 +36,29 @@ export const PATCH = withErrorHandler(
         { status: 404 },
       );
     }
-    if (isManagementRole(target.role)) {
-      return NextResponse.json(
-        { error: { code: 'FORBIDDEN', message: '매니저는 어드민 페이지에서 관리하세요' } },
-        { status: 403 },
-      );
-    }
 
-    const body = (await req.json().catch(() => ({}))) as { role?: unknown };
-    const newRole = typeof body.role === 'string' ? body.role : '';
-    if (!ALLOWED_TARGET_ROLES.has(newRole)) {
+    const actor = isAdmin
+      ? null
+      : await prisma.enrollment.findUnique({
+          where: { userId_classId: { userId: session.user.id, classId } },
+        });
+
+    const assignable = getAssignableRoles({
+      isAdmin,
+      actorRole: actor?.role,
+      targetRole: target.role,
+      isSelf: userId === session.user.id,
+    });
+    if (!assignable.includes(newRole)) {
       return NextResponse.json(
-        { error: { code: 'BAD_REQUEST', message: '역할은 STUDENT or MENTOR' } },
-        { status: 400 },
+        { error: { code: 'FORBIDDEN', message: '이 역할로 변경할 권한이 없습니다' } },
+        { status: 403 },
       );
     }
 
     const updated = await prisma.enrollment.update({
       where: { userId_classId: { userId, classId } },
-      data: { role: newRole as 'STUDENT' | 'MENTOR' },
+      data: { role: newRole },
     });
 
     return NextResponse.json({

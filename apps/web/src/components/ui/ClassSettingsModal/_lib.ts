@@ -5,16 +5,6 @@ export function canEditClassSettings(role: string | undefined, isAdmin: boolean)
   return isManagementRole(role);
 }
 
-export function canManageMember(
-  actorRole: string | undefined,
-  targetRole: string | undefined,
-  isAdmin: boolean,
-): boolean {
-  if (isManagementRole(targetRole)) return false;
-  if (isAdmin) return true;
-  return isManagementRole(actorRole);
-}
-
 // [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — 'lounge' 탭 비활성화. 재활성화: 배열 끝에 'lounge' 복원.
 export const TAB_IDS = ['general', 'members', 'groups', 'daily-popup', 'auto-messages', 'activity', 'report'] as const;
 export type TabId = typeof TAB_IDS[number];
