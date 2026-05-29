@@ -116,5 +116,7 @@
 ### Iter 10 ✅ — safeSessionStorage 래퍼 + 마이그레이션 (커밋 f5f19e95)
 - lib/storage.ts에 safeSessionStorage 추가(safeLocalStorage 대칭), VideoRoom/VoiceControlBar/ChatSidebar 8곳 직접 sessionStorage → 래퍼(CLAUDE.md 금지 규칙 준수). 단위테스트 +3. 잔여 직접접근 0.
 
-### Iter 11+ (예정) — admin 앱 리뷰, csrf 테스트(F7), 그리고 SSO 2차 정밀 패스
+### Iter 11 ✅ — CSRF 테스트 9건 추가(기존 로직 정확 확인, 무위험)
+
+### Iter 12+ (예정) — admin 앱 리뷰 + SSO 2차 정밀 패스
 **페이스:** ~25분 간격 유지, 10am까지. 누적 보완 10건.
