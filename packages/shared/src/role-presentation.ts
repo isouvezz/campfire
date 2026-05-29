@@ -42,3 +42,29 @@ export function getRoleLabel(role: string | undefined | null): string {
   if (!role) return '';
   return ROLE_LABELS[role as ClassRole] ?? role;
 }
+
+const ALL_ROLES: ClassRole[] = ['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'];
+
+/**
+ * actor가 대상(target)에게 부여할 수 있는 역할 목록.
+ * UI(드롭다운 선택지)와 API(검증)가 공유하는 단일 권한 규칙.
+ * - 자기 자신: 변경 불가
+ * - ADMIN: 5역할 전부(매니저 포함)
+ * - 매니저: 매니저 미만(강사·보조강사·멘토·수강생)만, 단 대상이 매니저면 불가
+ * - 그 외: 권한 없음
+ */
+export function getAssignableRoles(params: {
+  isAdmin: boolean;
+  actorRole: string | undefined | null;
+  targetRole: string | undefined | null;
+  isSelf: boolean;
+}): ClassRole[] {
+  const { isAdmin, actorRole, targetRole, isSelf } = params;
+  if (isSelf) return [];
+  if (isAdmin) return [...ALL_ROLES];
+  if (isManagementRole(actorRole)) {
+    if (isManagementRole(targetRole)) return [];
+    return ['INSTRUCTOR', 'ASSISTANT', 'MENTOR', 'STUDENT'];
+  }
+  return [];
+}
