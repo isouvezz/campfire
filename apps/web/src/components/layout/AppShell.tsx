@@ -303,7 +303,12 @@ export function AppShell() {
   // 클래스 설정 변경 실시간 수신 → 브랜딩/채널 목록 갱신
   useEffect(() => {
     if (!socket) return;
-    function handleSettingsUpdated() {
+    function handleSettingsUpdated(payload?: { classId?: string; cameraCaptureEnabled?: boolean }) {
+      // 카메라 캡쳐 토글 즉시 반영 — classes 갱신 시 monitoringEnabled effect가 재실행됨.
+      if (payload?.classId && typeof payload.cameraCaptureEnabled === 'boolean') {
+        const { classId, cameraCaptureEnabled } = payload;
+        setClasses((prev) => prev.map((c) => (c.classId === classId ? { ...c, cameraCaptureEnabled } : c)));
+      }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('campfire:class-branding:refresh'));
         window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
@@ -750,6 +755,12 @@ export function AppShell() {
       session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole),
     );
   }, [currentClassRole, session?.user?.role]);
+
+  useEffect(() => {
+    const flag = classes.find((c) => c.classId === selectedClassId)?.cameraCaptureEnabled;
+    // 클래스 정보 로드 전(undefined)에는 기본 ON 유지.
+    useCameraStore.getState().setMonitoringEnabled(flag !== false);
+  }, [classes, selectedClassId]);
 
   // SearchModal용 채널 목록 메모이제이션
   const searchableChannels = useMemo(() =>

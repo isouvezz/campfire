@@ -19,6 +19,9 @@ interface CameraStore {
   pendingCaptureModal: { jobId: string; classId: string } | null;
   /** 현재 클래스에서 매니저 이상(ADMIN/강사/보조강사/매니저)인지. true면 카메라 OFF 알림 모달 미표시. */
   viewerIsManager: boolean;
+  /** 현재 클래스의 카메라 자동 캡쳐 모니터링 사용 여부(기본 true). false면 자동 시작·캡쳐·난입 모달 중단. */
+  monitoringEnabled: boolean;
+  setMonitoringEnabled: (v: boolean) => void;
   /** 본인 카메라 얼굴 검출 상태. true=감지, false=미감지, null=검출 비활성(카메라/토글 OFF). presence 자동 구동 신호. */
   facePresent: boolean | null;
   setFacePresent: (v: boolean | null) => void;
@@ -41,6 +44,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   captureStream: null,
   pendingCaptureModal: null,
   viewerIsManager: false,
+  monitoringEnabled: true,
   facePresent: null,
 
   // localStream이 변경되면 채팅 모드에서도 captureStream을 mirror.
@@ -62,5 +66,6 @@ export const useCameraStore = create<CameraStore>((set) => ({
   setCaptureStream: (captureStream) => set({ captureStream }),
   setPendingCaptureModal: (pendingCaptureModal) => set({ pendingCaptureModal }),
   setViewerIsManager: (viewerIsManager) => set({ viewerIsManager }),
+  setMonitoringEnabled: (monitoringEnabled) => set({ monitoringEnabled }),
   setFacePresent: (facePresent) => set({ facePresent }),
 }));

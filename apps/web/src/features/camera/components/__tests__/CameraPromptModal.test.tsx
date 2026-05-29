@@ -7,7 +7,7 @@ import { CameraPromptModal } from '../CameraPromptModal';
 describe('CameraPromptModal', () => {
   afterEach(() => cleanup());
   beforeEach(() => {
-    useCameraStore.setState({ pendingCaptureModal: { jobId: 'cap-1', classId: 'c-1' } });
+    useCameraStore.setState({ pendingCaptureModal: { jobId: 'cap-1', classId: 'c-1' }, monitoringEnabled: true });
     vi.restoreAllMocks();
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true } as Response)));
   });
@@ -34,6 +34,11 @@ describe('CameraPromptModal', () => {
   });
   it('pendingCaptureModal 없으면 아무것도 렌더 안 함', () => {
     useCameraStore.setState({ pendingCaptureModal: null });
+    const { container } = render(<CameraPromptModal />);
+    expect(container.firstChild).toBeNull();
+  });
+  it('monitoringEnabled=false면 pending이 set돼 있어도 미렌더', () => {
+    useCameraStore.setState({ pendingCaptureModal: { jobId: 'cap-1', classId: 'c-1' }, monitoringEnabled: false });
     const { container } = render(<CameraPromptModal />);
     expect(container.firstChild).toBeNull();
   });

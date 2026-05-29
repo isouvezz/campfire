@@ -83,6 +83,15 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
+  // 클래스가 카메라 캡쳐를 비활성화했으면 거부(클라 게이팅 우회 방지)
+  const cls = await prisma.class.findUnique({
+    where: { id: classId },
+    select: { cameraCaptureEnabled: true },
+  });
+  if (!cls?.cameraCaptureEnabled) {
+    return NextResponse.json({ error: { code: 'CAPTURE_DISABLED', message: 'Camera capture disabled for this class' } }, { status: 403 });
+  }
+
   // dedupe — 같은 (userId, jobId) 중복 응답 (multi-tab) 방지
   const existing = await prisma.capture.findUnique({
     where: { userId_jobId: { userId: session.user.id, jobId } },

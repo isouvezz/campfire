@@ -10,6 +10,7 @@ import { useFaceOverlay } from '../hooks/useFaceOverlay';
 import { useReportFacePresence } from '../hooks/useReportFacePresence';
 import { FaceOverlay } from './FaceOverlay';
 import { getMediaSettings } from '@/lib/media-settings';
+import { PipDeviceMenu } from './PipDeviceMenu';
 
 // 강의 PiPView (VideoRoom.tsx)와 동일 — width만 고정, height는 비디오 영역 + 컨트롤바 stack에 따라 자동.
 // 비디오 영역은 Tailwind `h-28 sm:h-48` (112/192), 컨트롤바는 `px-3 py-2` 자동 높이.
@@ -37,6 +38,7 @@ export function CameraPiP() {
   const userEnabled = useCameraStore((s) => s.userEnabled);
   const localEnabled = useCameraStore((s) => s.localEnabled);
   const setUserEnabled = useCameraStore((s) => s.setUserEnabled);
+  const monitoringEnabled = useCameraStore((s) => s.monitoringEnabled);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -148,6 +150,9 @@ export function CameraPiP() {
   // isInRoom일 때는 강의 PiP가 별도 노출됨. 채팅 PiP 숨김.
   if (isInRoom) return null;
 
+  // 클래스 모니터링 OFF면 자동 노출 금지. 단 사용자가 수동으로 켠 경우(userEnabled+localEnabled)는 노출.
+  if (!monitoringEnabled && !(userEnabled && localEnabled)) return null;
+
   const isCamOff = !userEnabled || !localEnabled;
   const userName = session?.user?.name ?? '';
   const initial = userName.charAt(0) || '?';
@@ -218,6 +223,7 @@ export function CameraPiP() {
           <div className="text-xs text-zinc-400">내 카메라</div>
         </div>
         <div className="flex gap-1">
+          <PipDeviceMenu />
           <button
             onClick={toggleMinimized}
             className="rounded p-1.5 bg-zinc-700 text-zinc-300 hover:bg-zinc-600"

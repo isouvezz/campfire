@@ -4,6 +4,7 @@ const { mockAuth, mockPrisma } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockPrisma: {
     enrollment: { findUnique: vi.fn() },
+    class: { findUnique: vi.fn() },
     capture: { findUnique: vi.fn(), create: vi.fn() },
   },
 }));
@@ -28,6 +29,7 @@ describe('POST camera-captures faceConfidence/faceBox 저장', () => {
     vi.resetAllMocks();
     mockAuth.mockResolvedValue({ user: { id: 'u1' } });
     mockPrisma.enrollment.findUnique.mockResolvedValue({ userId: 'u1' });
+    mockPrisma.class.findUnique.mockResolvedValue({ cameraCaptureEnabled: true });
     mockPrisma.capture.findUnique.mockResolvedValue(null);
     mockPrisma.capture.create.mockResolvedValue({ id: 'cap1' });
   });
@@ -52,5 +54,13 @@ describe('POST camera-captures faceConfidence/faceBox 저장', () => {
     const arg = mockPrisma.capture.create.mock.calls[0]![0];
     expect(arg.data.faceConfidence).toBeNull();
     expect(arg.data.faceBox).toBe(Prisma.JsonNull);
+  });
+
+  it('클래스가 카메라 캡쳐 비활성이면 403 CAPTURE_DISABLED', async () => {
+    mockPrisma.class.findUnique.mockResolvedValue({ cameraCaptureEnabled: false });
+    const res = await POST(req(form()));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('CAPTURE_DISABLED');
+    expect(mockPrisma.capture.create).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,9 @@ import { useCameraStore } from '../store';
 export function CameraPromptModal() {
   const pending = useCameraStore((s) => s.pendingCaptureModal);
   const setPending = useCameraStore((s) => s.setPendingCaptureModal);
+  const monitoringEnabled = useCameraStore((s) => s.monitoringEnabled);
   if (!pending) return null;
+  if (!monitoringEnabled) return null;
 
   function enableCamera() {
     window.dispatchEvent(new CustomEvent('camera-enable-request'));
