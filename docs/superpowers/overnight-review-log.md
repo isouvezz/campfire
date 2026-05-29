@@ -82,4 +82,14 @@
 - [MED] BUG-7 useCamera.ts: store subscribe의 직접 start() 경합 시 getUserMedia 이중 획득 → 첫 MediaStream 누수. acquiring 가드.
 - [LOW] BUG-9 VideoRoom PiPView: 화면공유 중 detached video에 useFaceOverlay 루프(무해하나 낭비). BUG-10 VoiceControlBar deafen effect deps 누락.
 
-### Iter 7 (예정) — api 스케줄러/cron + 비-인증 API 라우트 리뷰
+### Iter 7 ✅ — api 스케줄러/cron/lib 리뷰
+**적용(커밋 187b24ab):**
+- presence-heartbeat: closeAllForUser 개별 try/catch(한 사용자 실패가 나머지 OFFLINE 사용자 dwell 마감 중단 방지).
+- cron-registry stopAllCronTasks() + shutdown 호출(graceful 종료 중 node-cron tick 발화 방지).
+
+**아침 검토 권장(동작/스케일):**
+- [MED] BUG-1 cron-registry overlap guard 부재 — 장기 실행 job(voice-participant-sync 등)이 tick 간격 초과 시 중복 실행(멱등이나 부하 2배). guardedInterval처럼 in-flight 가드 추가 권장(동작 변경이라 보류).
+- [MED] BUG-2 upload-orphan-cleanup `attachment.findMany` 무바운드 → 데이터 증가 시 OOM. cursor 페이지네이션 권장(현 Phase1 규모선 비긴급).
+- [LOW] BUG-5 dwell/activity cleanupOrphans N+1 update → updateMany 배치 권장(비긴급).
+
+### Iter 8 (예정) — 비-인증 API 라우트 + UI 컴포넌트 리뷰
