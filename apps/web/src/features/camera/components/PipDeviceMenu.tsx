@@ -33,6 +33,7 @@ export function PipDeviceMenu() {
         return;
       }
       let all = await navigator.mediaDevices.enumerateDevices();
+      if (cancelled) return;
       const micList = all.filter((d) => d.kind === 'audioinput' && d.deviceId);
       const needLabel = micList.length > 0 && micList.every((d) => !d.label);
       if (needLabel && navigator.mediaDevices.getUserMedia) {
