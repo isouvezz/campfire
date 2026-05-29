@@ -120,3 +120,13 @@
 
 ### Iter 12+ (예정) — admin 앱 리뷰 + SSO 2차 정밀 패스
 **페이스:** ~25분 간격 유지, 10am까지. 누적 보완 10건.
+
+### Iter 12 ✅ — admin 앱 API 라우트 인가 리뷰 (42개 라우트 전부 ADMIN 게이트 일관 확인 — 긍정적)
+**적용(커밋 위):**
+- [MOD] F1/F2: admin classes/[classId]/members/[memberId] PATCH·DELETE, channels/[channelId] DELETE가 id만으로 동작 → URL classId와 다른 클래스 리소스 변경/삭제 가능(스코핑 부정확). classId 일치 검증 추가.
+
+**아침 검토:**
+- [LOW] F3 settings PATCH 키 allowlist 없음 → admin이 임의/위험 키(maintenance.mode, auth.maxLoginAttempts 등) 주입 가능. allowlist 권장(불완전 시 정상설정 깨질 위험이라 자동수정 보류).
+- [INFO] reset-password 응답에 평문 임시비번(설계상). admin-to-admin 스코프 외엔 권한상승 경로 없음 확인.
+
+### Iter 13+ (예정) — SSO 2차 정밀 패스 / 누적 보완 통합 검증
