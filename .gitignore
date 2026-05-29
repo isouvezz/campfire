@@ -89,6 +89,7 @@ infra/loadtest/.env.loadtest
 .claude/ralph-status.local.json
 .claude/audit-loop.local.json
 .claude/scheduled_tasks.lock
+.claude/worktrees/
 skills-lock.json
 
 # ralph fresh-context run logs (large, transient)
