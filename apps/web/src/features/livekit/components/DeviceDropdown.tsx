@@ -39,7 +39,12 @@ export function DeviceDropdown({ kind }: { kind: MediaDeviceKind }) {
     // R2-1/R2-3: switchActiveDevice는 뮤트 상태를 변경하지 않고 트랙을 원자적으로 교체함
     const livekitKind: MediaDeviceKind =
       kind === 'audioinput' ? 'audioinput' : 'videoinput';
-    await room.switchActiveDevice(livekitKind, deviceId);
+    try {
+      await room.switchActiveDevice(livekitKind, deviceId);
+    } catch (err) {
+      // 장치 교체 실패(예: enumerate 직후 분리)해도 드롭다운은 닫아 멈춤 방지.
+      console.warn('[DeviceDropdown] switchActiveDevice 실패:', err);
+    }
     setOpen(false);
   }
 
