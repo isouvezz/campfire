@@ -14,6 +14,8 @@ export function parseContentMentions(content: string): {
   const groupSlugs = slugMatches
     ? Array.from(new Set(slugMatches.map((m) => m.slice(2).toLowerCase())))
     : [];
-  const mentionsEveryone = /(^|\s)@all(\s|$)/.test(content);
+  // @all 뒤에 단어문자가 아니면(공백·구두점·끝) 매칭 — `@all!`, `@all,` 등도 인식. `me@all.com`은
+  // 앞 경계(^|\s)로 여전히 제외(@ 앞이 단어문자라 매칭 안 됨).
+  const mentionsEveryone = /(^|\s)@all(?!\w)/.test(content);
   return { groupSlugs, mentionsEveryone };
 }

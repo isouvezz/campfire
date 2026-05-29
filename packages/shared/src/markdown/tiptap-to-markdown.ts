@@ -39,7 +39,8 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
         if (mark.type === 'strike') text = `~~${text}~~`;
         if (mark.type === 'link') {
           const href = mark.attrs?.['href'] as string | undefined;
-          if (href) text = `[${text}](${href})`;
+          // http/https만 링크화 — javascript:/data: 등 위험 스킴은 텍스트로 둔다(마크다운 주입 방지).
+          if (href && /^https?:\/\//i.test(href)) text = `[${text}](${href})`;
         }
       }
       return text;
@@ -56,7 +57,8 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
     }
     case 'codeBlock': {
       const lang = (node.attrs?.['language'] as string | undefined) ?? '';
-      const fenceLang = lang && lang !== 'plaintext' ? lang : '';
+      // fence 탈출 방지: language attr에서 백틱·개행 제거(`\n```` 주입 차단).
+      const fenceLang = (lang && lang !== 'plaintext' ? lang : '').replace(/[`\r\n]/g, '');
       return '```' + fenceLang + '\n' + children.map(jsonToMarkdown).join('') + '\n```';
     }
     case 'bulletList':
