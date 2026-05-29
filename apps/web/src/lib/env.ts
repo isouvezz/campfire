@@ -29,6 +29,11 @@ export const env = {
     nextauthUrl: optional('NEXTAUTH_URL', ''),
   },
 
+  sso: {
+    /** likelion 핸드오프 토큰 HS256 검증 시크릿. 미설정 시 SSO 입장만 깨지므로 lazy required. */
+    likelionSecret: () => required('LIKELION_SSO_SECRET'),
+  },
+
   livekit: {
     apiKey: () => required('LIVEKIT_API_KEY'),
     apiSecret: () => required('LIVEKIT_API_SECRET'),

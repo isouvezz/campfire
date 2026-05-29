@@ -29,6 +29,30 @@
 
 ---
 
+## 2026-05-29 (likelion SSO 핸드오프 + 멀티 프로바이더 인증)
+
+### Completed (브랜치 `feature/likelion-sso-handoff`, subagent-driven, 미머지)
+- **설계·계획**: glob-web/glob-rusk(likelion auth)/glob-saas-site 전반 조사 → spec + plan 작성·커밋. likelion auth가 사실상 중앙 OAuth/OIDC IdP, SaaS는 그 위 멀티테넌트 first-party 레이어임을 규명.
+- **핸드오프 방식 A 구현**: bootcamp이 서명한 HS256 토큰을 `campfire.likelion.net/sso/likelion?t=`로 넘기면 검증→jti 1회용→신원수렴→세션쿠키→`/c/:classId` 입장.
+- **스키마**: `external_identities` 테이블 + `AuthProvider` enum, `users.password_hash` nullable. 오프라인 마이그레이션 파일 생성(미적용).
+- **모듈(TDD)**: `verifyLikelionToken`(6), `consumeJti` Redis 1회용(3), `resolveExternalLogin` 수렴 link/email/new+enrollment(5). 세션쿠키 `issueSessionCookie` 추출(/api/login과 공유).
+- **가드**: SSO 전용(passwordHash null) 계정 password 로그인·변경 차단 3곳(auth.ts, /api/login, me/password — 계획 누락분 포함).
+
+### 검증
+- web lint 0 errors(5 warnings 기존 무관), typecheck clean, SSO+auth 단위테스트 22/22 통과.
+
+### Blocked / 대기
+- ESCALATION #10: [REVIEW-GATE] 마이그레이션 적용·NextAuth 인접 변경 승인, likelion 측 토큰 발급+서명 합의, `LIKELION_SSO_SECRET` 운영 주입.
+
+### Next
+- 오너 승인 후 마이그레이션 적용 + 시크릿 주입 → likelion 측 토큰 발급 합의 → E2E(`/sso/likelion?t=`) 검증.
+- SaaS 연동(백엔드가 OAuth/JWKS/introspection 중 하나 제공 시 `/sso/saas` 추가).
+
+### Notes
+- 사고·교훈: T2를 맡은 haiku 서브에이전트가 상대경로를 자기 cwd(메인 repo)로 해석해 `main`에 잉여 커밋을 흘림 → main을 `901fe1c3`로 reset해 정리(다른 세션 작업 무사), 이후 서브에이전트는 절대경로+git 금지·컨트롤러 커밋으로 전환.
+
+---
+
 ## 2026-05-29 (UI/UX 마무리 배치 — 수강생 호출·PiP 상태·사이드바)
 
 ### Completed

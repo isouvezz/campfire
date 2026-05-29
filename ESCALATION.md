@@ -61,6 +61,34 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #10 [2026-05-29] likelion SSO 핸드오프 — prod 배포됨(dormant), 활성화는 외부 합의 대기
+**Status**: 🟡 In Discussion (오너 세션 내 승인으로 prod 배포 완료, 활성화 대기)
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (session: feature/likelion-sso-handoff)
+**Related**: spec `docs/superpowers/specs/2026-05-29-likelion-sso-handoff-design.md`, plan `docs/superpowers/plans/2026-05-29-likelion-sso-handoff.md`, PR #46
+
+### Context
+bootcamp.likelion.net에서 서명된 핸드오프 토큰으로 campfire에 원버튼 입장(계정 있으면 로그인, 없으면 자동가입+수강등록)하는 likelion SSO를 구현했다. 멀티 프로바이더 입구(LOCAL/LIKELION/SAAS)를 두되 세션은 기존 NextAuth JWT로 통일.
+
+**2026-05-30 업데이트 — prod 배포 완료(dormant):** 코드+마이그레이션이 prod(campfire.likelion.net)에 배포됨. `external_identities` 테이블 + `password_hash` nullable **DB 적용 완료**(migration drift 없음, 적용=47). `/sso/likelion` 라우트 live(토큰 없으면 `/login?error=sso` 공개도메인 리다이렉트 확인). **단 `LIKELION_SSO_SECRET` 미주입이라 토큰 동반 요청은 500 → 기능 dormant(일반 사용자 영향 없음).** 배포 과정 사고: 워크트리 배포가 rsync --delete로 서버 시크릿(dbsystem.pub·slack_webhook_url) 삭제 → 복구 완료([[reference_deploy_from_worktree_wipes_secrets]]).
+
+### 완료 (배포됨)
+- ✅ Prisma 마이그레이션 운영 적용 (`external_identities` + `AuthProvider` enum + `password_hash` DROP NOT NULL).
+- ✅ NextAuth 인접 변경(passwordHash null 가드 4곳: web auth.ts/login/me-password + admin auth.ts/login) + 세션쿠키 헬퍼 추출.
+- ✅ `/sso/likelion` 라우트 배포, 공개도메인 리다이렉트.
+
+### 활성화에 남은 것 (외부/ops — 이거 전까지 dormant)
+1. **`LIKELION_SSO_SECRET` 운영 env 주입** — 없으면 토큰 동반 요청 500.
+2. **likelion 백엔드 합의/구현**: bootcamp 측이 핸드오프 토큰 **발급+HS256 서명** / 시크릿 공유 / payload 필드(`sub,email,name,classId,role?,iat,exp,jti`) 확정 / campfire `classId` ↔ likelion 강의 식별자 매핑 주체.
+
+### SaaS (후속, 별도 트랙)
+glob-saas-site는 현재 third-party SSO 불가(first-party email/pw 로그인만, public 키/JWKS 미노출). SaaS 연동하려면 백엔드가 (1) OAuth/OIDC authorize, (2) JWKS/public 키, (3) 서버-to-서버 introspection 중 하나 + 핸드오프 서명을 제공해야 함. 코드는 provider 추상화(`resolveExternalLogin`)로 `/sso/saas` 추가만 하면 재사용 가능하게 설계됨.
+
+### Impact if Delayed
+코드는 빌드/머지 가능하나, 마이그레이션 적용·시크릿 공유·likelion 측 토큰 발급 전까지 실제 입장은 불가.
+
+---
+
 ## #9 [2026-05-28] JWT 표시이름·권한 stale — auth.ts jwt 콜백 TTL 재동기화 (Review Gate)
 **Status**: 🟡 In Discussion (오너 세션 내 승인 → PR 검토 대기)
 **Tags**: [REVIEW-GATE]

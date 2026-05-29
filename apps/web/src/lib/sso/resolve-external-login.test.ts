@@ -1,0 +1,67 @@
+import { describe, it, expect, vi } from 'vitest';
+import { resolveExternalLogin, type ResolveDeps, type ExternalUserInput } from './resolve-external-login';
+
+const input: ExternalUserInput = {
+  provider: 'LIKELION',
+  externalId: '12345',
+  email: 'user@likelion.net',
+  name: '홍길동',
+  classId: 'class-1',
+};
+
+function deps(overrides: Partial<ResolveDeps>): ResolveDeps {
+  return {
+    findIdentity: vi.fn().mockResolvedValue(null),
+    findUserById: vi.fn().mockResolvedValue(null),
+    findUserByEmail: vi.fn().mockResolvedValue(null),
+    createUser: vi.fn().mockResolvedValue({ id: 'new-user', name: '홍길동', email: input.email, role: 'USER' }),
+    linkIdentity: vi.fn().mockResolvedValue(undefined),
+    upsertEnrollment: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+}
+
+describe('resolveExternalLogin', () => {
+  it('기존 링크가 있으면 userId로 조회한 실제 사용자(권한 포함)를 반환하고 새로 만들지 않는다', async () => {
+    const d = deps({
+      findIdentity: vi.fn().mockResolvedValue({ userId: 'linked-user' }),
+      // 외부 email과 다른 email·ADMIN 권한을 가진 실제 계정
+      findUserById: vi.fn().mockResolvedValue({ id: 'linked-user', name: '관리자', email: 'admin@campfire.net', role: 'ADMIN' }),
+    });
+    const result = await resolveExternalLogin(input, d);
+    expect(result).toEqual({ id: 'linked-user', name: '관리자', email: 'admin@campfire.net', role: 'ADMIN' });
+    expect(d.findUserById).toHaveBeenCalledWith('linked-user');
+    expect(d.createUser).not.toHaveBeenCalled();
+    expect(d.linkIdentity).not.toHaveBeenCalled();
+  });
+
+  it('링크 없고 email이 기존 User와 같으면 그 계정에 자동연결한다', async () => {
+    const d = deps({
+      findUserByEmail: vi.fn().mockResolvedValue({ id: 'existing', name: '홍길동', email: input.email, role: 'USER' }),
+    });
+    const result = await resolveExternalLogin(input, d);
+    expect(result.id).toBe('existing');
+    expect(d.linkIdentity).toHaveBeenCalledWith('LIKELION', '12345', 'existing');
+    expect(d.createUser).not.toHaveBeenCalled();
+  });
+
+  it('링크도 email도 없으면 신규 생성 후 연결한다', async () => {
+    const d = deps({});
+    const result = await resolveExternalLogin(input, d);
+    expect(result.id).toBe('new-user');
+    expect(d.createUser).toHaveBeenCalledWith({ email: input.email, name: input.name });
+    expect(d.linkIdentity).toHaveBeenCalledWith('LIKELION', '12345', 'new-user');
+  });
+
+  it('classId가 있으면 Enrollment를 upsert한다', async () => {
+    const d = deps({});
+    await resolveExternalLogin(input, d);
+    expect(d.upsertEnrollment).toHaveBeenCalledWith('new-user', 'class-1');
+  });
+
+  it('classId가 없으면 Enrollment를 만들지 않는다', async () => {
+    const d = deps({});
+    await resolveExternalLogin({ ...input, classId: undefined }, d);
+    expect(d.upsertEnrollment).not.toHaveBeenCalled();
+  });
+});

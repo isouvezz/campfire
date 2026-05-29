@@ -75,13 +75,18 @@ enum LoungePositionKind {
   SAMPLE
 }
 
+enum AuthProvider {
+  LIKELION
+  SAAS
+}
+
 // ─── Models ──────────────────────────────────────────
 
 model User {
   id              String     @id @default(uuid())
   email           String     @unique
   name            String
-  passwordHash    String     @map("password_hash")
+  passwordHash    String?    @map("password_hash")
   globalRole      GlobalRole @default(USER) @map("global_role")
   apiKey          String?    @unique @map("api_key")
   avatarUrl       String?    @map("avatar_url")
@@ -121,8 +126,22 @@ model User {
   captures            Capture[]
   captureSkips        CaptureSkip[]
   sttConsents         StudentConsent[]
+  externalIdentities  ExternalIdentity[]
 
   @@map("users")
+}
+
+model ExternalIdentity {
+  id         String       @id @default(uuid())
+  provider   AuthProvider
+  externalId String       @map("external_id")
+  userId     String       @map("user_id")
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  @@unique([provider, externalId])
+  @@index([userId])
+  @@map("external_identities")
 }
 
 model Class {
