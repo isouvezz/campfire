@@ -12,6 +12,7 @@ interface Body {
   brandingText?: unknown;
   brandingImage?: unknown;
   homepageUrl?: unknown;
+  cameraCaptureEnabled?: unknown;
 }
 
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -78,6 +79,13 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     update['homepageUrl'] = normalized.value;
   }
 
+  if (body.cameraCaptureEnabled !== undefined) {
+    if (typeof body.cameraCaptureEnabled !== 'boolean') {
+      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'cameraCaptureEnabled은 boolean' } }, { status: 400 });
+    }
+    update['cameraCaptureEnabled'] = body.cameraCaptureEnabled;
+  }
+
   // exclusive 강제
   if (update['brandingMode'] === 'text') update['brandingImage'] = null;
   if (update['brandingMode'] === 'image') update['brandingText'] = null;
@@ -124,6 +132,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         brandingText: updated.brandingText,
         brandingImage: updated.brandingImage,
         homepageUrl: updated.homepageUrl,
+        cameraCaptureEnabled: updated.cameraCaptureEnabled,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       },
