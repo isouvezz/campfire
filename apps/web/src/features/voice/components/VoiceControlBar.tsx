@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { safeSessionStorage } from '@/lib/storage';
 import { createPortal } from 'react-dom';
 import { Track, ParticipantEvent, RoomEvent } from 'livekit-client';
 import type { LocalAudioTrack } from 'livekit-client';
@@ -86,9 +87,9 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
   const toastRef = useRef(toast); toastRef.current = toast;
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('campfire:mic-off-hint')) return;
+      if (safeSessionStorage.getItem('campfire:mic-off-hint')) return;
       toastRef.current('마이크가 꺼진 채로 입장했습니다. 발언하려면 마이크 버튼을 켜주세요.', 'info');
-      sessionStorage.setItem('campfire:mic-off-hint', '1');
+      safeSessionStorage.setItem('campfire:mic-off-hint', '1');
     } catch { /* private mode */ }
   }, []);
 

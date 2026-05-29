@@ -14,6 +14,15 @@ function guard(): Storage | null {
   }
 }
 
+function sessionGuard(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export const safeLocalStorage = {
   getItem(key: string): string | null {
     try {
@@ -32,6 +41,30 @@ export const safeLocalStorage = {
   removeItem(key: string): void {
     try {
       guard()?.removeItem(key);
+    } catch {
+      // 조용히 무시
+    }
+  },
+};
+
+export const safeSessionStorage = {
+  getItem(key: string): string | null {
+    try {
+      return sessionGuard()?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  },
+  setItem(key: string, value: string): void {
+    try {
+      sessionGuard()?.setItem(key, value);
+    } catch {
+      // quota 초과 또는 스토리지 차단 — 조용히 무시
+    }
+  },
+  removeItem(key: string): void {
+    try {
+      sessionGuard()?.removeItem(key);
     } catch {
       // 조용히 무시
     }
