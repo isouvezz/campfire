@@ -177,7 +177,8 @@ export function useCameraCapture(): void {
       }
       try {
         const res = await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
-        if (!res.ok) void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
+        // 403은 클래스가 캡쳐를 비활성화한 정책 거부 — 업로드 실패 skip으로 기록하지 않는다.
+        if (!res.ok && res.status !== 403) void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
       } catch (err) {
         console.warn('[camera-capture] upload failed', err);
         void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');

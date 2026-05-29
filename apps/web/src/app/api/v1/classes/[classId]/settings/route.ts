@@ -111,6 +111,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         brandingText: updated.brandingText,
         brandingImage: updated.brandingImage,
         homepageUrl: updated.homepageUrl,
+        cameraCaptureEnabled: updated.cameraCaptureEnabled,
       };
       for (const e of enrollments) {
         emitter.to(`user:${e.userId}`).emit('class:settingsUpdated', payload);
