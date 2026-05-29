@@ -136,8 +136,9 @@ model Class {
   homepageUrl     String?  @map("home_url") @db.VarChar(500)
   colorPreset     String?  @map("color_preset") @db.VarChar(16)
   loungeMapPreset String   @default("garden") @map("lounge_map_preset") @db.VarChar(16)
-  loungeMapCustom String?  @map("lounge_map_custom") @db.VarChar(64)
-  createdAt       DateTime @default(now()) @map("created_at")
+  loungeMapCustom      String?  @map("lounge_map_custom") @db.VarChar(64)
+  cameraCaptureEnabled Boolean  @default(true) @map("camera_capture_enabled")
+  createdAt            DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   enrollments       Enrollment[]
