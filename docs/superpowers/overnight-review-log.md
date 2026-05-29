@@ -130,3 +130,12 @@
 - [INFO] reset-password 응답에 평문 임시비번(설계상). admin-to-admin 스코프 외엔 권한상승 경로 없음 확인.
 
 ### Iter 13+ (예정) — SSO 2차 정밀 패스 / 누적 보완 통합 검증
+
+### Iter 13 ✅ — 누적 통합 검증 (코드 변경 없음, 검증만)
+12건 커밋 통합 상태 확인:
+- 전체 typecheck **5/5 패키지 통과**, lint **0 errors**(경고만, 기존 베이스라인 카운트 동일).
+- api 테스트 52 통과, shared 통과.
+- web: 실패 테스트 3건 = 전부 기존 베이스라인(useClassRoom socket emit ×2, thread attachments) — **새 회귀 0**.
+→ 브랜치 review/overnight-improvements는 아침 검토/머지에 적합한 상태.
+
+### Iter 14+ (예정) — SSO 2차 정밀 패스 + 아침 종합 요약 준비
