@@ -10,6 +10,7 @@ import { useFaceOverlay } from '../hooks/useFaceOverlay';
 import { useReportFacePresence } from '../hooks/useReportFacePresence';
 import { FaceOverlay } from './FaceOverlay';
 import { getMediaSettings } from '@/lib/media-settings';
+import { PipDeviceMenu } from './PipDeviceMenu';
 
 // 강의 PiPView (VideoRoom.tsx)와 동일 — width만 고정, height는 비디오 영역 + 컨트롤바 stack에 따라 자동.
 // 비디오 영역은 Tailwind `h-28 sm:h-48` (112/192), 컨트롤바는 `px-3 py-2` 자동 높이.
@@ -218,6 +219,7 @@ export function CameraPiP() {
           <div className="text-xs text-zinc-400">내 카메라</div>
         </div>
         <div className="flex gap-1">
+          <PipDeviceMenu />
           <button
             onClick={toggleMinimized}
             className="rounded p-1.5 bg-zinc-700 text-zinc-300 hover:bg-zinc-600"

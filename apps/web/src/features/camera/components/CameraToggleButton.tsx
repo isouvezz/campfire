@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Camera, CameraOff } from 'lucide-react';
 import { useCameraStore } from '../store';
 import { CameraOsBlockedModal } from './CameraOsBlockedModal';
-import { CameraDeviceMenu } from './CameraDeviceMenu';
 
 /**
  * AppShell 상단 영구 카메라 토글 버튼.
@@ -51,7 +50,6 @@ export function CameraToggleButton() {
         <button onClick={handleClick} className={buttonClass} aria-label={label} title={label}>
           <Icon size={18} />
         </button>
-        {!isBlocked && <CameraDeviceMenu />}
       </div>
       {modalOpen && <CameraOsBlockedModal onClose={() => setModalOpen(false)} />}
     </>
