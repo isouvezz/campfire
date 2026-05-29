@@ -34,6 +34,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
       homepageUrl: cls.homepageUrl,
       loungeMapPreset: cls.loungeMapPreset,
       loungeMapCustom: cls.loungeMapCustom ?? null,
+      cameraCaptureEnabled: cls.cameraCaptureEnabled,
       createdAt: cls.createdAt.toISOString(),
       updatedAt: cls.updatedAt.toISOString(),
     },

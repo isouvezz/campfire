@@ -30,6 +30,7 @@ export const GET = withErrorHandler(async (req: Request) => {
     role: e.role,
     className: e.class.name,
     description: e.class.description,
+    cameraCaptureEnabled: e.class.cameraCaptureEnabled,
   }));
 
   let channels: {
