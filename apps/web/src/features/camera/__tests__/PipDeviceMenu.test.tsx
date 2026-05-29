@@ -116,4 +116,31 @@ describe('PipDeviceMenu', () => {
     expect(stop).toHaveBeenCalled();
     expect(enumerateDevices).toHaveBeenCalledTimes(2);
   });
+
+  it('권한 전이라 마이크 deviceId가 비어도 권한 요청 후 마이크 표시', async () => {
+    // 마이크 권한 전 Chrome은 audioinput의 deviceId/label을 빈 문자열로 마스킹한다.
+    // 이때도 권한을 요청해 실제 목록을 드러내야 한다.
+    const enumerateDevices = vi.fn()
+      .mockResolvedValueOnce([
+        { deviceId: 'cam1', kind: 'videoinput', label: '내장 카메라', groupId: '' },
+        { deviceId: '', kind: 'audioinput', label: '', groupId: 'g1' },
+        { deviceId: '', kind: 'audioinput', label: '', groupId: 'g2' },
+      ])
+      .mockResolvedValueOnce([
+        { deviceId: 'cam1', kind: 'videoinput', label: '내장 카메라', groupId: '' },
+        { deviceId: 'mic-1', kind: 'audioinput', label: '마이크 A', groupId: 'g1' },
+        { deviceId: 'mic-2', kind: 'audioinput', label: '마이크 B', groupId: 'g2' },
+      ]);
+    const stop = vi.fn();
+    const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] });
+    vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices, getUserMedia } });
+
+    const { getByLabelText, findByText } = render(<PipDeviceMenu />);
+    fireEvent.click(getByLabelText('카메라·마이크 변경'));
+
+    expect(await findByText('마이크 A')).toBeTruthy();
+    expect(await findByText('마이크 B')).toBeTruthy();
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(enumerateDevices).toHaveBeenCalledTimes(2);
+  });
 });

@@ -38,8 +38,11 @@ export function PipDeviceMenu() {
       let all = await navigator.mediaDevices.enumerateDevices();
       if (cancelled) return;
       const micList = all.filter((d) => d.kind === 'audioinput' && d.deviceId);
-      const needLabel = micList.length > 0 && micList.every((d) => !d.label);
-      if (needLabel && navigator.mediaDevices.getUserMedia) {
+      // 마이크 권한 전 Chrome은 audioinput의 deviceId/label을 빈 문자열로 마스킹하므로
+      // 위 필터 결과가 비어버린다. 사용 가능한 마이크가 없거나(=권한 전) 라벨이 비어 있으면
+      // 권한을 1회 요청해 실제 목록을 드러낸다. (마이크가 정말 없으면 getUserMedia가 던지고 catch)
+      const needPermission = micList.length === 0 || micList.every((d) => !d.label);
+      if (needPermission && navigator.mediaDevices.getUserMedia) {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           stream.getTracks().forEach((t) => t.stop());

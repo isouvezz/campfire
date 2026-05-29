@@ -20,16 +20,26 @@ export function useCamera(): void {
 
     async function start() {
       if (!mounted) return;
+      const settings = getMediaSettings();
       try {
-        const settings = getMediaSettings();
-        // deviceId가 지정된 경우 facingMode와 동시에 전달하면 mobile에서 OverconstrainedError 또는
-        // 엉뚱한 카메라 선택 문제가 발생하므로 deviceId가 있을 때는 facingMode를 제거한다.
-        const videoConstraint: MediaTrackConstraints = settings.videoInputId
-          ? { deviceId: { ideal: settings.videoInputId } }
-          : { facingMode: 'user' };
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: videoConstraint,
-        });
+        // 지정된 카메라로 전환하려면 exact가 필요하다. ideal은 비강제 선호라 Chrome이
+        // 기존/기본 카메라를 그대로 두는 경우가 있어 실제로 전환되지 않는다.
+        // (deviceId가 있을 때는 facingMode를 제거 — 동시 전달 시 mobile에서 OverconstrainedError)
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: settings.videoInputId
+              ? { deviceId: { exact: settings.videoInputId } }
+              : { facingMode: 'user' },
+          });
+        } catch (err) {
+          // 저장된 카메라가 사라진 경우(OverconstrainedError) 기본 카메라로 폴백.
+          if (settings.videoInputId && (err as Error).name === 'OverconstrainedError') {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+          } else {
+            throw err;
+          }
+        }
         if (!mounted) {
           stream.getTracks().forEach((t) => t.stop());
           return;
