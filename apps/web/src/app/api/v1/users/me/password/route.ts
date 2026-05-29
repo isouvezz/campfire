@@ -44,6 +44,14 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'User not found' } }, { status: 404 });
   }
 
+  if (!user.passwordHash) {
+    // 외부(SSO) 전용 계정 — 자체 비밀번호가 없어 비밀번호 변경 불가.
+    return NextResponse.json(
+      { error: { code: 'NO_PASSWORD', message: 'SSO 계정은 비밀번호를 변경할 수 없습니다' } },
+      { status: 400 },
+    );
+  }
+
   const ok = await compare(body.currentPassword, user.passwordHash);
   if (!ok) {
     return NextResponse.json(
