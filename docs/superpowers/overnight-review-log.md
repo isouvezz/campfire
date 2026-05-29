@@ -139,3 +139,10 @@
 → 브랜치 review/overnight-improvements는 아침 검토/머지에 적합한 상태.
 
 ### Iter 14+ (예정) — SSO 2차 정밀 패스 + 아침 종합 요약 준비
+
+### Iter 14 ✅ — 야간 변경 메타 적대적 검증 (자기 변경 회귀 점검)
+누적 12건 코드 변경(diff origin/main..HEAD)을 별도 서브에이전트로 적대적 검증:
+- **결론: 전부 정확·회귀 없음·머지 안전.** @all 정규식, jti TTL 공식, publicOrigin NEXTAUTH_URL 파싱, P2002 재시도(루프/오반환 없음), messages 인가(작성자만 mutation 도달 확인), markdown 링크/fence 정규식, admin classId 스코핑 — 모두 의미·동작 정확.
+- 미세 개선 1건 반영: resolve P2002 catch에 원인 로깅 추가(관측성, 커밋 위).
+
+### Iter 15+ (예정) — 마무리(아침 종합 요약 작성) / 추가 안전 보완 여지 탐색
