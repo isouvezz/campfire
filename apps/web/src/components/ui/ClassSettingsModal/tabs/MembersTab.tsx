@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Search, UserMinus, ChevronDown } from 'lucide-react';
+import { Search, UserMinus, ChevronDown, Check } from 'lucide-react';
 import { getRoleLabel, getAssignableRoles, RoleSchema, type ClassRole } from '@campfire/shared';
 import { getRoleIcon } from '@/lib/role-presentation';
 import { useToast } from '@/components/ui/Toast';
+import { PortalPopover } from '@/components/ui/PortalPopover';
 
 interface Member {
   userId: string;
@@ -24,6 +25,7 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionPendingUserId, setActionPendingUserId] = useState<string | null>(null);
+  const [openRoleUserId, setOpenRoleUserId] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -149,6 +151,8 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
                 role={m.role}
                 assignable={assignable}
                 disabled={pending}
+                open={openRoleUserId === m.userId}
+                onOpenChange={(o) => setOpenRoleUserId(o ? m.userId : null)}
                 onSelect={(next) => { if (next !== m.role) void changeRole(m.userId, next); }}
               />
               {canManage ? (
@@ -184,17 +188,35 @@ function RoleSelect({
   role,
   assignable,
   disabled,
+  open,
+  onOpenChange,
   onSelect,
 }: {
   role: string;
   assignable: ClassRole[];
   disabled: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onSelect: (next: ClassRole) => void;
 }) {
+  const btnRef = useRef<HTMLButtonElement>(null);
   const badge = ROLE_BADGE_CLASS[role] ?? 'bg-zinc-700/60 text-zinc-300';
   const canChange = assignable.length > 0;
   // 선택지: 부여 가능 역할 + 현재 역할(중복 제거, ClassRole 표시 순서 유지)
   const items = RoleSchema.options.filter((r) => assignable.includes(r) || r === role);
+
+  // 열린 채 스크롤하면 닫는다 (떠다니는 패널이 화면 밖으로 새는 것 방지)
+  useEffect(() => {
+    if (!open) return;
+    const close = () => onOpenChange(false);
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [open, onOpenChange]);
+
+  // 작업 중(pending)이 되면 닫는다
+  useEffect(() => {
+    if (disabled && open) onOpenChange(false);
+  }, [disabled, open, onOpenChange]);
 
   // 권한 없음 → 변경 불가, 정적 배지만 표시
   if (!canChange) {
@@ -206,30 +228,43 @@ function RoleSelect({
     );
   }
 
-  // 배지 위에 투명한 네이티브 <select>를 겹쳐, 위치·단일 open·스크롤은 브라우저가 처리.
+  // 커스텀 드롭다운: 모든 OS에서 동일한 다크 테마·작은 폰트. 단일 open은 부모(openRoleUserId)가 보장.
   return (
-    <div className={`relative inline-flex shrink-0 ${disabled ? 'opacity-50' : ''}`}>
-      <span
-        aria-hidden
-        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium ${badge}`}
+    <div className="relative shrink-0">
+      <button
+        ref={btnRef}
+        onClick={() => onOpenChange(!open)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled}
+        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-80 disabled:opacity-50 ${badge}`}
       >
         {getRoleIcon(role)}
         {getRoleLabel(role)}
-        <ChevronDown size={11} className="opacity-60" />
-      </span>
-      <select
-        aria-label="역할 변경"
-        value={role}
-        disabled={disabled}
-        onChange={(e) => onSelect(e.target.value as ClassRole)}
-        className="absolute inset-0 w-full cursor-pointer opacity-0 disabled:cursor-default"
+        <ChevronDown size={11} />
+      </button>
+      <PortalPopover
+        open={open}
+        onClose={() => onOpenChange(false)}
+        anchorRef={btnRef}
+        align="right"
+        panelClassName="w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
       >
-        {items.map((r) => (
-          <option key={r} value={r}>
-            {getRoleLabel(r)}
-          </option>
-        ))}
-      </select>
+        <div role="menu">
+          {items.map((r) => (
+            <button
+              key={r}
+              role="menuitem"
+              onClick={() => { onOpenChange(false); onSelect(r); }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-200 hover:bg-zinc-700"
+            >
+              {getRoleIcon(r)}
+              <span className="flex-1">{getRoleLabel(r)}</span>
+              {r === role && <Check size={12} className="text-zinc-400" />}
+            </button>
+          ))}
+        </div>
+      </PortalPopover>
     </div>
   );
 }
