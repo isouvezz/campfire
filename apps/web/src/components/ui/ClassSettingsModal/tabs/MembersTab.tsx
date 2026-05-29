@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Search, UserMinus, Check, ChevronDown } from 'lucide-react';
+import { Search, UserMinus, ChevronDown } from 'lucide-react';
 import { getRoleLabel, getAssignableRoles, RoleSchema, type ClassRole } from '@campfire/shared';
 import { getRoleIcon } from '@/lib/role-presentation';
 import { useToast } from '@/components/ui/Toast';
-import { PortalPopover } from '@/components/ui/PortalPopover';
 
 interface Member {
   userId: string;
@@ -192,19 +191,13 @@ function RoleSelect({
   disabled: boolean;
   onSelect: (next: ClassRole) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (disabled) setOpen(false);
-  }, [disabled]);
-  const btnRef = useRef<HTMLButtonElement>(null);
   const badge = ROLE_BADGE_CLASS[role] ?? 'bg-zinc-700/60 text-zinc-300';
-  const interactive = assignable.length > 0 && !disabled;
+  const canChange = assignable.length > 0;
+  // 선택지: 부여 가능 역할 + 현재 역할(중복 제거, ClassRole 표시 순서 유지)
+  const items = RoleSchema.options.filter((r) => assignable.includes(r) || r === role);
 
-  // 드롭다운에 보여줄 역할: 부여 가능 역할 + 현재 역할(중복 제거, ClassRole 순서 유지)
-  const order = RoleSchema.options;
-  const items = order.filter((r) => assignable.includes(r) || r === role);
-
-  if (!interactive) {
+  // 권한 없음 → 변경 불가, 정적 배지만 표시
+  if (!canChange) {
     return (
       <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium ${badge}`}>
         {getRoleIcon(role)}
@@ -213,42 +206,30 @@ function RoleSelect({
     );
   }
 
+  // 배지 위에 투명한 네이티브 <select>를 겹쳐, 위치·단일 open·스크롤은 브라우저가 처리.
   return (
-    <div className="relative shrink-0">
-      <button
-        ref={btnRef}
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={disabled}
-        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-80 disabled:opacity-50 ${badge}`}
+    <div className={`relative inline-flex shrink-0 ${disabled ? 'opacity-50' : ''}`}>
+      <span
+        aria-hidden
+        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium ${badge}`}
       >
         {getRoleIcon(role)}
         {getRoleLabel(role)}
-        <ChevronDown size={11} />
-      </button>
-      <PortalPopover
-        open={open}
-        onClose={() => setOpen(false)}
-        anchorRef={btnRef}
-        align="right"
-        panelClassName="w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+        <ChevronDown size={11} className="opacity-60" />
+      </span>
+      <select
+        aria-label="역할 변경"
+        value={role}
+        disabled={disabled}
+        onChange={(e) => onSelect(e.target.value as ClassRole)}
+        className="absolute inset-0 w-full cursor-pointer opacity-0 disabled:cursor-default"
       >
-        <div role="menu">
-          {items.map((r) => (
-            <button
-              key={r}
-              role="menuitem"
-              onClick={() => { setOpen(false); onSelect(r); }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-200 hover:bg-zinc-700"
-            >
-              {getRoleIcon(r)}
-              <span className="flex-1">{getRoleLabel(r)}</span>
-              {r === role && <Check size={12} className="text-zinc-400" />}
-            </button>
-          ))}
-        </div>
-      </PortalPopover>
+        {items.map((r) => (
+          <option key={r} value={r}>
+            {getRoleLabel(r)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
