@@ -13,6 +13,7 @@ export function GeneralTab({ classId }: { classId: string }) {
   const [description, setDescription] = useState('');
   const [brandingImage, setBrandingImage] = useState<string | null>(null);
   const [homepageUrl, setHomepageUrl] = useState('');
+  const [cameraCaptureEnabled, setCameraCaptureEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -22,6 +23,7 @@ export function GeneralTab({ classId }: { classId: string }) {
     setDescription(data.description ?? '');
     setBrandingImage(data.brandingImage);
     setHomepageUrl(data.homepageUrl ?? '');
+    setCameraCaptureEnabled(data.cameraCaptureEnabled);
   }, [data]);
 
   async function onSave() {
@@ -44,6 +46,7 @@ export function GeneralTab({ classId }: { classId: string }) {
         brandingText: null,
         brandingImage: brandingImage,
         homepageUrl: normalizedUrl.value,
+        cameraCaptureEnabled,
       });
       toast('저장되었습니다', 'success');
     } catch (e) {
@@ -159,6 +162,22 @@ export function GeneralTab({ classId }: { classId: string }) {
             <p className="text-[10px] text-zinc-500">JPG, PNG, WEBP · 최대 2MB</p>
           </div>
         </div>
+      </div>
+
+      <div>
+        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          카메라 자동 캡쳐
+        </label>
+        <label className="flex cursor-pointer items-center gap-3 rounded-lg bg-[#2c2e35] p-3">
+          <input
+            type="checkbox"
+            checked={cameraCaptureEnabled}
+            onChange={(e) => setCameraCaptureEnabled(e.target.checked)}
+            className="h-4 w-4 accent-orange-500"
+          />
+          <span className="text-sm text-zinc-200">이 클래스에서 카메라 자동 시작·출석 캡쳐 사용</span>
+        </label>
+        <p className="mt-1 text-[10px] text-zinc-600">끄면 이 클래스에서 카메라가 자동으로 켜지지 않고 자동 캡쳐·알림이 중단됩니다.</p>
       </div>
 
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">
