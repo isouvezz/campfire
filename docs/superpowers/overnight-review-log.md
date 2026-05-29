@@ -33,5 +33,9 @@
 - iss/aud 검증 강제 — likelion이 claim 추가해야 함(지금 넣으면 현 토큰 다 깨짐). → 연동 문서 권고로 이관 예정.
 - rate-limit(/sso/likelion), jti-store 재접속 견고화(stt-pool 패턴), 구조 리팩터(publicOrigin/prismaDeps 공용화, enrollment를 route로 이동해 provider-agnostic화, dead role 필드) → Iter 2.
 
-### Iter 2 (예정) — SSO 잔여 품질/견고성 + 인접 인증 영역
-- jti-store 재접속(error/end reset), rate-limit, 구조 리팩터, 그 후 auth.ts/login/middleware → 이후 chat/video/presence...
+### Iter 2 ✅ — jti-store Redis 재접속 견고화
+- Redis 끊김 시 stale client 영구실패 → cached Promise + error/end reset(stt-pool 패턴). connect 경합 해소. (커밋 3527fe28)
+- 남은 SSO 후속(낮은 우선): rate-limit, publicOrigin/prismaDeps 공용화, enrollment를 route로 이동(provider-agnostic). breadth 우선이라 후순위.
+
+### Iter 3 (예정) — 인접 인증 영역 리뷰 (auth.ts / middleware / /api/login / admin auth)
+- 서브에이전트 적대적 리뷰 → 안전 보완. 이후 chat/socket → video/livekit → presence/camera → api scheduler → shared/admin.
