@@ -61,6 +61,29 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #10 [2026-05-29] likelion SSO 핸드오프 — Review Gate(마이그레이션·NextAuth 인접) + 외부 합의
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (session: feature/likelion-sso-handoff)
+**Related**: spec `docs/superpowers/specs/2026-05-29-likelion-sso-handoff-design.md`, plan `docs/superpowers/plans/2026-05-29-likelion-sso-handoff.md`
+
+### Context
+bootcamp.likelion.net에서 서명된 핸드오프 토큰으로 campfire에 원버튼 입장(계정 있으면 로그인, 없으면 자동가입+수강등록)하는 likelion SSO를 구현했다. 멀티 프로바이더 입구(LOCAL/LIKELION/SAAS)를 두되 세션은 기존 NextAuth JWT로 통일. 코드는 워크트리 `feature/likelion-sso-handoff`에 완료(테스트 통과), **DB 미적용**.
+
+### The Question (승인/합의 필요)
+1. **[REVIEW-GATE] Prisma 마이그레이션 적용 승인**: 신규 `external_identities` 테이블 + `AuthProvider` enum, `users.password_hash` **DROP NOT NULL**(외부 전용 계정용). 마이그레이션 파일 `prisma/migrations/*_add_external_identity/` 생성 완료, 운영 적용은 owner 승인 후.
+2. **[REVIEW-GATE] NextAuth 인접 변경**: `auth.ts`/`/api/login`/`/api/v1/users/me/password`에 passwordHash null 가드 추가(SSO 전용 계정 password 로그인·변경 차단). 세션 쿠키 발급 로직을 `session-cookie.ts`로 추출(쿠키명·옵션 동일, 동작 보존).
+3. **likelion 백엔드 합의**: bootcamp 측이 핸드오프 토큰 **발급+HS256 서명** 구현 / `LIKELION_SSO_SECRET` 공유 / payload 필드(`sub,email,name,classId,role?,iat,exp,jti`) 확정 / campfire `classId` ↔ likelion 강의 식별자 매핑 주체.
+4. **운영 env**: `LIKELION_SSO_SECRET` 운영 주입 경로.
+
+### SaaS (후속, 별도 트랙)
+glob-saas-site는 현재 third-party SSO 불가(first-party email/pw 로그인만, public 키/JWKS 미노출). SaaS 연동하려면 백엔드가 (1) OAuth/OIDC authorize, (2) JWKS/public 키, (3) 서버-to-서버 introspection 중 하나 + 핸드오프 서명을 제공해야 함. 코드는 provider 추상화(`resolveExternalLogin`)로 `/sso/saas` 추가만 하면 재사용 가능하게 설계됨.
+
+### Impact if Delayed
+코드는 빌드/머지 가능하나, 마이그레이션 적용·시크릿 공유·likelion 측 토큰 발급 전까지 실제 입장은 불가.
+
+---
+
 ## #9 [2026-05-28] JWT 표시이름·권한 stale — auth.ts jwt 콜백 TTL 재동기화 (Review Gate)
 **Status**: 🟡 In Discussion (오너 세션 내 승인 → PR 검토 대기)
 **Tags**: [REVIEW-GATE]
