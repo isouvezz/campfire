@@ -16,6 +16,7 @@ function resetStore() {
     permissionState: 'unknown',
     isInRoom: false,
     userEnabled: true,
+    monitoringEnabled: true,
   });
 }
 
@@ -201,6 +202,31 @@ describe('useCamera', () => {
     expect(getUserMedia).toHaveBeenNthCalledWith(2, { video: { facingMode: 'user' } });
     expect(useCameraStore.getState().localStream).toBe(stream);
     expect(useCameraStore.getState().permissionState).toBe('granted');
+  });
+
+  it('monitoringEnabled=false면 마운트 시 자동 getUserMedia 안 함', async () => {
+    const getUserMedia = vi.fn().mockResolvedValue(makeStream());
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    useCameraStore.setState({ monitoringEnabled: false });
+
+    renderHook(() => useCamera());
+    await act(async () => { await Promise.resolve(); });
+
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('monitoringEnabled=false라도 사용자가 수동 토글하면 시작', async () => {
+    const getUserMedia = vi.fn().mockResolvedValue(makeStream());
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    useCameraStore.setState({ monitoringEnabled: false, userEnabled: false });
+
+    renderHook(() => useCamera());
+    await act(async () => { await Promise.resolve(); });
+    expect(getUserMedia).not.toHaveBeenCalled();
+
+    act(() => useCameraStore.getState().setUserEnabled(true));
+    await act(async () => { await Promise.resolve(); });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
   });
 
   it('unmount 시 stream cleanup', async () => {

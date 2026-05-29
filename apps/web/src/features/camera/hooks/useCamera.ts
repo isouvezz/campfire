@@ -85,16 +85,23 @@ export function useCamera(): void {
     }
     window.addEventListener('camera-enable-request', onEnableRequest);
 
-    // 최초 1회 — 즉시 시작 (delay 없음)
-    if (shouldRun(useCameraStore.getState())) {
+    // 최초 1회 — 즉시 시작. monitoringEnabled=false면 자동 시작 안 함(수동 토글로만 켜짐).
+    if (shouldRun(useCameraStore.getState()) && useCameraStore.getState().monitoringEnabled) {
       start();
     }
 
-    // isInRoom 또는 userEnabled 변화만 watch
     const unsubscribe = useCameraStore.subscribe((s, prev) => {
-      if (s.isInRoom === prev.isInRoom && s.userEnabled === prev.userEnabled) return;
-      if (shouldRun(s)) {
-        // 룸 leave (isInRoom 변화로 진입) → delay 후 start. 단 userEnabled false → true만 변화한 경우엔 즉시 start.
+      const changed =
+        s.isInRoom !== prev.isInRoom ||
+        s.userEnabled !== prev.userEnabled ||
+        s.monitoringEnabled !== prev.monitoringEnabled;
+      if (!changed) return;
+
+      // 사용자가 방금 명시적으로 켠 경우(false→true)는 monitoring과 무관하게 시작 허용.
+      const userJustEnabled = !prev.userEnabled && s.userEnabled;
+      const allowAuto = s.monitoringEnabled || userJustEnabled;
+
+      if (shouldRun(s) && allowAuto) {
         const isLeavingRoom = prev.isInRoom && !s.isInRoom;
         if (isLeavingRoom) scheduleStart();
         else start();
