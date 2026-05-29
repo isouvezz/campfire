@@ -33,4 +33,19 @@ describe('FaceOverlay variant', () => {
     const { container } = render(<FaceOverlay state={{ status: 'loading', face: null, misses: 0 }} variant="dot" />);
     expect(container.firstChild).toBeNull();
   });
+
+  it('박스가 컨테이너 경계를 넘으면 clamp (left+width ≤ 100%, top+height ≤ 100%)', () => {
+    const overflow: FaceOverlayState = {
+      status: 'detected',
+      face: { score: 0.9, box: { x: 0.8, y: 0.9, w: 0.5, h: 0.4 } },
+      misses: 0,
+    };
+    const { container } = render(<FaceOverlay state={overflow} />);
+    const box = container.querySelector('.border-emerald-400\\/80') as HTMLElement;
+    expect(box).toBeTruthy();
+    expect(box.style.left).toBe('80%');
+    expect(box.style.width).toBe('20%'); // min(0.5, 1-0.8)
+    expect(box.style.top).toBe('90%');
+    expect(box.style.height).toBe('10%'); // min(0.4, 1-0.9)
+  });
 });

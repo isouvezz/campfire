@@ -32,21 +32,31 @@ export function FaceOverlay({ state, variant = 'full' }: { state: FaceOverlaySta
         {pulseDot}
         {face ? '온라인' : '자리 비움'}
       </div>
-      {face && (
-        <div
-          className="pointer-events-none absolute rounded-sm border-2 border-emerald-400/80"
-          style={{
-            left: `${face.box.x * 100}%`,
-            top: `${face.box.y * 100}%`,
-            width: `${face.box.w * 100}%`,
-            height: `${face.box.h * 100}%`,
-          }}
-        >
-          <span className="absolute left-0 top-0 -translate-y-full rounded-t bg-emerald-500/90 px-1 text-[10px] font-medium leading-tight text-white">
-            {confidenceToPercent(face.score)}%
-          </span>
-        </div>
-      )}
+      {face && (() => {
+        // 박스를 컨테이너(0~1) 안으로 clamp. toNormalizedBox는 x·y·w·h를 각각 clamp하지만
+        // x+w·y+h 합이 1을 넘을 수 있어 하단 컨트롤바 위로 넘치므로 너비·높이를 잘라 가둔다.
+        const bx = Math.min(Math.max(face.box.x, 0), 1);
+        const by = Math.min(Math.max(face.box.y, 0), 1);
+        const bw = Math.min(Math.max(face.box.w, 0), 1 - bx);
+        const bh = Math.min(Math.max(face.box.h, 0), 1 - by);
+        // 부동소수 잡음(예: 1-0.8=0.199999…) 제거 — 소수 2자리 %로 반올림.
+        const pct = (n: number) => `${Math.round(n * 10000) / 100}%`;
+        return (
+          <div
+            className="pointer-events-none absolute rounded-sm border-2 border-emerald-400/80"
+            style={{
+              left: pct(bx),
+              top: pct(by),
+              width: pct(bw),
+              height: pct(bh),
+            }}
+          >
+            <span className="absolute left-0 top-0 -translate-y-full rounded-t bg-emerald-500/90 px-1 text-[10px] font-medium leading-tight text-white">
+              {confidenceToPercent(face.score)}%
+            </span>
+          </div>
+        );
+      })()}
     </>
   );
 }

@@ -11,8 +11,9 @@ export interface RawDetection {
   boundingBox: { originX: number; originY: number; width: number; height: number };
 }
 
-/** faceConfidence가 이 값 이상이면 "얼굴 감지됨"으로 본다. */
-export const FACE_DETECTED_THRESHOLD = 0.5;
+/** faceConfidence가 이 값 이상이면 "얼굴 감지됨"으로 본다.
+ *  0.6: BlazeFace 실제 얼굴은 보통 0.7↑, 컵 등 비얼굴 오탐(예: 0.32)을 거르는 마진. */
+export const FACE_DETECTED_THRESHOLD = 0.6;
 
 function clamp01(n: number): number {
   if (n < 0) return 0;

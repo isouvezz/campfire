@@ -180,7 +180,7 @@ export function CameraPiP() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         style={{ touchAction: 'none' }}
-        className={`relative h-28 bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${minimized ? 'hidden' : ''}`}
+        className={`relative h-28 overflow-hidden bg-zinc-800 sm:h-48 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${minimized ? 'hidden' : ''}`}
       >
         {!isCamOff && localStream ? (
           <>

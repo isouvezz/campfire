@@ -53,6 +53,11 @@ describe('isFaceDetected', () => {
     expect(isFaceDetected(null)).toBe(false);
     expect(isFaceDetected(undefined)).toBe(false);
   });
+  it('임계값은 0.6이라 0.5는 미감지', () => {
+    expect(FACE_DETECTED_THRESHOLD).toBe(0.6);
+    expect(isFaceDetected(0.5)).toBe(false);
+    expect(isFaceDetected(0.59)).toBe(false);
+  });
 });
 
 describe('parseFaceBox', () => {
