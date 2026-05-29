@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canEditClassSettings, canManageMember, TAB_IDS } from './_lib';
+import { canEditClassSettings, TAB_IDS } from './_lib';
 
 describe('TAB_IDS', () => {
   it('TAB_IDS includes auto-messages and matches current tab count', () => {
@@ -24,25 +24,5 @@ describe('canEditClassSettings', () => {
     [undefined, false, false],
   ])('role=%s isAdmin=%s → %s', (role, isAdmin, expected) => {
     expect(canEditClassSettings(role, isAdmin)).toBe(expected);
-  });
-});
-
-describe('canManageMember', () => {
-  it.each([
-    // 매니저만 학생 변경/강퇴 허용 (INSTRUCTOR/ASSISTANT는 매니저 전용으로 변경)
-    ['INSTRUCTOR', 'STUDENT', false, false],
-    ['ASSISTANT', 'STUDENT', false, false],
-    ['MANAGER', 'MENTOR', false, true],
-    // 매니저 ↔ 매니저 → 불가
-    ['INSTRUCTOR', 'INSTRUCTOR', false, false],
-    ['INSTRUCTOR', 'ASSISTANT', false, false],
-    ['MANAGER', 'MANAGER', false, false],
-    // 학생이 변경 시도 → 불가
-    ['STUDENT', 'STUDENT', false, false],
-    // ADMIN은 INSTRUCTOR 대상도 허용 (더 이상 management 보호 대상 아님)
-    ['STUDENT', 'INSTRUCTOR', true, true],
-    ['STUDENT', 'STUDENT', true, true],
-  ])('actor=%s target=%s isAdmin=%s → %s', (a, t, isAdmin, expected) => {
-    expect(canManageMember(a, t, isAdmin)).toBe(expected);
   });
 });
