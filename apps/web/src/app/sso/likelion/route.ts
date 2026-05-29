@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
-import { verifyLikelionToken, HandoffTokenError } from '@/lib/sso/handoff-token';
+import { verifyLikelionToken } from '@/lib/sso/handoff-token';
 import { consumeJti, getRedisJtiStore } from '@/lib/sso/jti-store';
 import { resolveExternalLogin, type ResolveDeps } from '@/lib/sso/resolve-external-login';
 import { issueSessionCookie } from '@/lib/session-cookie';
@@ -23,9 +23,12 @@ const prismaDeps: ResolveDeps = {
     prisma.user
       .findUnique({ where: { email }, select: { id: true, name: true, email: true, globalRole: true } })
       .then((u) => (u ? { id: u.id, name: u.name, email: u.email, role: u.globalRole } : null)),
-  createUser: (data) =>
+  createUserWithIdentity: (provider, externalId, data) =>
     prisma.user
-      .create({ data: { email: data.email, name: data.name } })
+      .create({
+        data: { email: data.email, name: data.name, externalIdentities: { create: { provider, externalId } } },
+        select: { id: true, name: true, email: true, globalRole: true },
+      })
       .then((u) => ({ id: u.id, name: u.name, email: u.email, role: u.globalRole })),
   linkIdentity: async (provider, externalId, userId) => {
     await prisma.externalIdentity.create({ data: { provider, externalId, userId } });
@@ -54,45 +57,60 @@ function publicOrigin(req: NextRequest): string {
 
 export async function GET(req: NextRequest) {
   const origin = publicOrigin(req);
-  const token = req.nextUrl.searchParams.get('t');
   const loginUrl = new URL('/login?error=sso', origin);
+  const token = req.nextUrl.searchParams.get('t');
 
   if (!token) return NextResponse.redirect(loginUrl);
 
-  let claims;
+  // 시크릿 미설정 = 기능 dormant. 500 대신 graceful 리다이렉트.
+  let secret: string;
   try {
-    claims = verifyLikelionToken(token, env.sso.likelionSecret(), Date.now());
-  } catch (err) {
-    if (err instanceof HandoffTokenError) {
-      console.warn('[sso:likelion] token rejected:', err.message);
-      return NextResponse.redirect(loginUrl);
-    }
-    throw err;
-  }
-
-  // jti 1회용 소비 — 재사용 공격 차단
-  const store = await getRedisJtiStore();
-  if (!(await consumeJti(store, claims.jti, JTI_TTL_SEC))) {
-    console.warn('[sso:likelion] jti reuse blocked:', claims.jti);
+    secret = env.sso.likelionSecret();
+  } catch {
+    console.warn('[sso:likelion] LIKELION_SSO_SECRET 미설정 — dormant, 로그인으로 리다이렉트');
     return NextResponse.redirect(loginUrl);
   }
 
-  const user = await resolveExternalLogin(
-    {
-      provider: 'LIKELION',
-      externalId: claims.sub,
-      email: claims.email,
-      name: claims.name,
-      classId: claims.classId,
-    },
-    prismaDeps,
-  );
+  // 토큰 검증 실패(서명·만료·형식·필수claim) → 사유는 로깅, 사용자는 로그인으로.
+  let claims;
+  try {
+    claims = verifyLikelionToken(token, secret, Date.now());
+  } catch (err) {
+    console.warn('[sso:likelion] token rejected:', err instanceof Error ? err.message : err);
+    return NextResponse.redirect(loginUrl);
+  }
 
-  await issueSessionCookie(user);
-  await logAudit({ userId: user.id, action: 'SSO_LOGIN', target: 'LIKELION', details: { classId: claims.classId } });
+  // 검증 이후의 모든 예기치 못한 오류(Redis 장애, DB 오류 등)는 fail-closed로 로그인 리다이렉트.
+  try {
+    // jti 1회용 소비 — 재사용 공격 차단. Redis 장애 시에도 throw → 아래 catch에서 fail-closed.
+    const store = await getRedisJtiStore();
+    if (!(await consumeJti(store, claims.jti, JTI_TTL_SEC))) {
+      console.warn('[sso:likelion] jti reuse blocked:', claims.jti);
+      return NextResponse.redirect(loginUrl);
+    }
 
-  const dest = claims.classId
-    ? new URL(`/c/${claims.classId}`, origin)
-    : new URL('/', origin);
-  return NextResponse.redirect(dest);
+    // classId 유효성 검사 — 존재하지 않는 class면 수강등록을 건너뛰고 홈으로(로그인은 성공).
+    let classId = claims.classId;
+    if (classId) {
+      const cls = await prisma.class.findUnique({ where: { id: classId }, select: { id: true } });
+      if (!cls) {
+        console.warn('[sso:likelion] 알 수 없는 classId — 수강등록 생략:', classId);
+        classId = undefined;
+      }
+    }
+
+    const user = await resolveExternalLogin(
+      { provider: 'LIKELION', externalId: claims.sub, email: claims.email, name: claims.name, classId },
+      prismaDeps,
+    );
+
+    await issueSessionCookie(user);
+    await logAudit({ userId: user.id, action: 'SSO_LOGIN', target: 'LIKELION', details: { classId } });
+
+    const dest = classId ? new URL(`/c/${classId}`, origin) : new URL('/', origin);
+    return NextResponse.redirect(dest);
+  } catch (err) {
+    console.error('[sso:likelion] unexpected error:', err);
+    return NextResponse.redirect(loginUrl);
+  }
 }
