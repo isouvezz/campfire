@@ -60,9 +60,10 @@ export async function resolveExternalLogin(input: ExternalUserInput, deps: Resol
       // User + ExternalIdentity 원자적 생성 (둘 중 하나만 남는 부분상태 방지).
       try {
         user = await deps.createUserWithIdentity(input.provider, input.externalId, { email: input.email, name: input.name });
-      } catch {
+      } catch (err) {
         // 동시 신규 로그인 경합: 다른 요청이 먼저 같은 email/identity를 만들었을 수 있다(unique 위반).
-        // 재조회해서 그 계정으로 수렴 — 한 번 실패해도 로그인이 깨지지 않게.
+        // 재조회해서 그 계정으로 수렴 — 한 번 실패해도 로그인이 깨지지 않게. (관측성 위해 원인 로깅)
+        console.warn('[sso] createUserWithIdentity 실패, 경합 재조회 시도:', err instanceof Error ? err.message : err);
         const raced = await deps.findIdentity(input.provider, input.externalId);
         const racedUser = raced ? await deps.findUserById(raced.userId) : await deps.findUserByEmail(input.email);
         if (!racedUser) throw new Error('[sso] createUserWithIdentity 실패 후 재조회 불가');
