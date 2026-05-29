@@ -71,5 +71,15 @@
 - 단위테스트 +9(markdown/mentions). typecheck/lint clean.
 - (csrf F7 테스트는 다음 기회 — 우선 breadth 진행)
 
-### Iter 6 (예정) — video/livekit + presence/camera 도메인 리뷰
-- LiveKit token/webhook·Socket room/event는 Review-Gate(로그만). UI/클라이언트 로직·순수 유틸만 안전 보완.
+### Iter 6 ✅ — video/livekit/camera/presence 리뷰
+**적용(커밋 f3f5ca6f, 동작-보존 방어만):**
+- DeviceDropdown switchActiveDevice try/catch(실패 시 드롭다운 멈춤 방지).
+- useCameraCapture 타임아웃 시 off-screen video srcObject 해제(MediaStream 누수 방지).
+
+**아침 검토 권장 (동작 변경 — 카메라/영상은 민감·롤백 이력·헤드리스 검증 불가라 자동수정 보류):**
+- [HIGH] BUG-5 voice/DeviceDropdown.tsx: 장치 교체 시 `setMicrophoneEnabled(true)`/`setCameraEnabled(true)` 강제 → 뮤트/카메라OFF 상태가 풀림. livekit/DeviceDropdown처럼 switchActiveDevice 사용 권장.
+- [MED] BUG-4 useCameraCapture: capture-request 핸들러가 unmount 후에도 완주(STATUS_GRACE_MS 타이머·fetch). active 플래그로 abort.
+- [MED] BUG-7 useCamera.ts: store subscribe의 직접 start() 경합 시 getUserMedia 이중 획득 → 첫 MediaStream 누수. acquiring 가드.
+- [LOW] BUG-9 VideoRoom PiPView: 화면공유 중 detached video에 useFaceOverlay 루프(무해하나 낭비). BUG-10 VoiceControlBar deafen effect deps 누락.
+
+### Iter 7 (예정) — api 스케줄러/cron + 비-인증 API 라우트 리뷰
