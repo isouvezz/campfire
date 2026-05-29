@@ -39,9 +39,23 @@ const prismaDeps: ResolveDeps = {
   },
 };
 
+/**
+ * 리버스 프록시(nginx) 뒤에서 공개 도메인 origin을 구한다.
+ * plain route handler의 req.nextUrl.origin은 내부 컨테이너 호스트(예: container-id:3000)라
+ * 그대로 리다이렉트하면 브라우저가 따라갈 수 없다. NextAuth(trustHost)와 동일하게
+ * forwarded 헤더를 신뢰한다.
+ */
+function publicOrigin(req: NextRequest): string {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
+  if (!host) return req.nextUrl.origin;
+  const proto = req.headers.get('x-forwarded-proto') ?? req.nextUrl.protocol.replace(':', '');
+  return `${proto}://${host}`;
+}
+
 export async function GET(req: NextRequest) {
+  const origin = publicOrigin(req);
   const token = req.nextUrl.searchParams.get('t');
-  const loginUrl = new URL('/login?error=sso', req.nextUrl.origin);
+  const loginUrl = new URL('/login?error=sso', origin);
 
   if (!token) return NextResponse.redirect(loginUrl);
 
@@ -78,7 +92,7 @@ export async function GET(req: NextRequest) {
   await logAudit({ userId: user.id, action: 'SSO_LOGIN', target: 'LIKELION', details: { classId: claims.classId } });
 
   const dest = claims.classId
-    ? new URL(`/c/${claims.classId}`, req.nextUrl.origin)
-    : new URL('/', req.nextUrl.origin);
+    ? new URL(`/c/${claims.classId}`, origin)
+    : new URL('/', origin);
   return NextResponse.redirect(dest);
 }
