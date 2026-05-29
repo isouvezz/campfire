@@ -43,7 +43,7 @@ export function getRoleLabel(role: string | undefined | null): string {
   return ROLE_LABELS[role as ClassRole] ?? role;
 }
 
-const ALL_ROLES: ClassRole[] = ['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'];
+const ALL_ROLES: readonly ClassRole[] = RoleSchema.options;
 
 /**
  * actor가 대상(target)에게 부여할 수 있는 역할 목록.

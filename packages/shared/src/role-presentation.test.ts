@@ -33,5 +33,14 @@ describe('getAssignableRoles', () => {
     expect(
       getAssignableRoles({ isAdmin: false, actorRole: null, targetRole: 'STUDENT', isSelf: false }),
     ).toEqual([]);
+    expect(
+      getAssignableRoles({ isAdmin: false, actorRole: 'INSTRUCTOR', targetRole: 'STUDENT', isSelf: false }),
+    ).toEqual([]);
+  });
+
+  it('isSelf가 관리역할 판정보다 먼저 단락된다', () => {
+    expect(
+      getAssignableRoles({ isAdmin: false, actorRole: 'MANAGER', targetRole: 'STUDENT', isSelf: true }),
+    ).toEqual([]);
   });
 });
