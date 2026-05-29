@@ -113,5 +113,8 @@
 - [LOW] sessionStorage 직접접근(VideoRoom/VoiceControlBar/ChatSidebar) — safeSessionStorage 래퍼가 없음. 래퍼 추가+마이그레이션 권장(인프라 갭).
 - [LOW] useBreakoutRooms handleUpdated가 currentUserId를 ref 아닌 인자로 클로저 / useMessages loadMore unmount 가드 부재.
 
-### Iter 10+ (예정) — 더 넓은 패스(admin 앱·shared csrf 테스트·sessionStorage 래퍼 등) — 지속가능 페이스로
-**페이스 조정:** 주요 도메인 1차 커버 완료(보완 9건). 토큰 효율 위해 이터레이션 간격을 늘려(~25분) 10am까지 지속. 루프는 유지.
+### Iter 10 ✅ — safeSessionStorage 래퍼 + 마이그레이션 (커밋 f5f19e95)
+- lib/storage.ts에 safeSessionStorage 추가(safeLocalStorage 대칭), VideoRoom/VoiceControlBar/ChatSidebar 8곳 직접 sessionStorage → 래퍼(CLAUDE.md 금지 규칙 준수). 단위테스트 +3. 잔여 직접접근 0.
+
+### Iter 11+ (예정) — admin 앱 리뷰, csrf 테스트(F7), 그리고 SSO 2차 정밀 패스
+**페이스:** ~25분 간격 유지, 10am까지. 누적 보완 10건.
