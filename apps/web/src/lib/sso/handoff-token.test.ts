@@ -54,4 +54,18 @@ describe('verifyLikelionToken', () => {
   it('형식이 깨진 문자열은 거부한다', () => {
     expect(() => verifyLikelionToken('not-a-jwt', SECRET, NOW * 1000)).toThrow(HandoffTokenError);
   });
+
+  it('exp 누락 시 거부한다 (jti TTL 후 무기한 재사용 방지)', () => {
+    const { exp: _omit, ...noExp } = validClaims;
+    expect(() => verifyLikelionToken(sign(noExp), SECRET, NOW * 1000)).toThrow(HandoffTokenError);
+  });
+
+  it('빈 문자열 email은 거부한다', () => {
+    expect(() => verifyLikelionToken(sign({ ...validClaims, email: '' }), SECRET, NOW * 1000)).toThrow(HandoffTokenError);
+  });
+
+  it('숫자형 sub는 문자열로 변환해 허용한다', () => {
+    const claims = verifyLikelionToken(sign({ ...validClaims, sub: 12345 }), SECRET, NOW * 1000);
+    expect(claims.sub).toBe('12345');
+  });
 });

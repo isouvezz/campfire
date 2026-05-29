@@ -74,4 +74,33 @@ describe('resolveExternalLogin', () => {
     expect(result.id).toBe('new-user');
     expect(d.upsertEnrollment).toHaveBeenCalled();
   });
+
+  it('email이 ADMIN 계정과 일치하면 자동연결하지 않고 거부한다 (권한 탈취 방어)', async () => {
+    const d = deps({
+      findUserByEmail: vi.fn().mockResolvedValue({ id: 'admin', name: '관리자', email: input.email, role: 'ADMIN' }),
+    });
+    await expect(resolveExternalLogin(input, d)).rejects.toThrow();
+    expect(d.linkIdentity).not.toHaveBeenCalled();
+  });
+
+  it('링크는 있는데 사용자가 없으면(고아 레코드) 합성 세션 대신 거부한다', async () => {
+    const d = deps({
+      findIdentity: vi.fn().mockResolvedValue({ userId: 'gone' }),
+      findUserById: vi.fn().mockResolvedValue(null),
+    });
+    await expect(resolveExternalLogin(input, d)).rejects.toThrow();
+  });
+
+  it('동시 신규생성 경합으로 생성이 실패하면 재조회해서 그 계정으로 수렴한다', async () => {
+    // createUserWithIdentity가 unique 위반으로 throw → 다른 요청이 만든 계정을 재조회.
+    const racedUser = { id: 'raced', name: '홍길동', email: input.email, role: 'USER' };
+    const d = deps({
+      createUserWithIdentity: vi.fn().mockRejectedValue(new Error('Unique constraint failed')),
+      // 첫 findIdentity는 null(신규로 진입), 재조회 시엔 경합 상대가 만든 링크가 보임.
+      findIdentity: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'raced' }),
+      findUserById: vi.fn().mockResolvedValue(racedUser),
+    });
+    const result = await resolveExternalLogin(input, d);
+    expect(result.id).toBe('raced');
+  });
 });

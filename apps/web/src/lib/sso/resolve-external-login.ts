@@ -40,15 +40,34 @@ export async function resolveExternalLogin(input: ExternalUserInput, deps: Resol
   if (linked) {
     // 링크가 가리키는 campfire 사용자를 userId로 직접 조회 — 실제 name/role/email(권한 포함)을 신뢰.
     const byId = await deps.findUserById(linked.userId);
-    user = byId ?? { id: linked.userId, name: input.name, email: input.email, role: 'USER' };
+    if (!byId) {
+      // 링크는 있는데 사용자가 없음(고아 ExternalIdentity — onDelete:Cascade상 정상 경로엔 없음, DB 정합성 사고).
+      // JWT claim으로 USER 세션을 합성하면 권한 강등/위조 위험 → fail-closed로 거부.
+      throw new Error(`[sso] orphaned ExternalIdentity: userId=${linked.userId} not found`);
+    }
+    user = byId;
   } else {
     const existing = await deps.findUserByEmail(input.email);
     if (existing) {
+      // email 자동연결. 단 권한 계정(ADMIN)에는 SSO로 자동 연결 금지 — 외부 토큰 발급자가
+      // 임의 email로 admin 계정을 탈취하는 것을 차단(권한 상승 방어). 연결은 명시적 절차로만.
+      if (existing.role === 'ADMIN') {
+        throw new Error('[sso] ADMIN 계정은 SSO 자동연결 불가');
+      }
       await deps.linkIdentity(input.provider, input.externalId, existing.id);
       user = existing;
     } else {
       // User + ExternalIdentity 원자적 생성 (둘 중 하나만 남는 부분상태 방지).
-      user = await deps.createUserWithIdentity(input.provider, input.externalId, { email: input.email, name: input.name });
+      try {
+        user = await deps.createUserWithIdentity(input.provider, input.externalId, { email: input.email, name: input.name });
+      } catch {
+        // 동시 신규 로그인 경합: 다른 요청이 먼저 같은 email/identity를 만들었을 수 있다(unique 위반).
+        // 재조회해서 그 계정으로 수렴 — 한 번 실패해도 로그인이 깨지지 않게.
+        const raced = await deps.findIdentity(input.provider, input.externalId);
+        const racedUser = raced ? await deps.findUserById(raced.userId) : await deps.findUserByEmail(input.email);
+        if (!racedUser) throw new Error('[sso] createUserWithIdentity 실패 후 재조회 불가');
+        user = racedUser;
+      }
     }
   }
 

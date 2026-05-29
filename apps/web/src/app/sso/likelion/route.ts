@@ -7,7 +7,10 @@ import { resolveExternalLogin, type ResolveDeps } from '@/lib/sso/resolve-extern
 import { issueSessionCookie } from '@/lib/session-cookie';
 import { logAudit } from '@/lib/audit';
 
-const JTI_TTL_SEC = 120; // 토큰 exp(60s)보다 길게 — 만료 전 재사용 차단
+/** jti 키를 토큰 만료보다 이만큼 더 살려둔다(시계 오차 여유). jti TTL은 토큰 exp 기반으로 산출. */
+const JTI_TTL_GRACE_SEC = 30;
+/** ?t= 토큰 최대 길이(과대 입력으로 인한 jwt.verify CPU 낭비 차단). */
+const MAX_TOKEN_LEN = 4096;
 
 const prismaDeps: ResolveDeps = {
   findIdentity: (provider, externalId) =>
@@ -49,6 +52,16 @@ const prismaDeps: ResolveDeps = {
  * forwarded 헤더를 신뢰한다.
  */
 function publicOrigin(req: NextRequest): string {
+  // 신뢰된 설정값(NEXTAUTH_URL)을 우선 사용 — 클라이언트가 위조 가능한 x-forwarded-host로
+  // 리다이렉트 대상을 외부 도메인으로 조작(open redirect)하는 것을 차단한다.
+  const configured = env.auth.nextauthUrl;
+  if (configured.startsWith('http')) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      /* 설정값이 깨졌으면 아래 폴백 */
+    }
+  }
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
   if (!host) return req.nextUrl.origin;
   const proto = req.headers.get('x-forwarded-proto') ?? req.nextUrl.protocol.replace(':', '');
@@ -60,7 +73,7 @@ export async function GET(req: NextRequest) {
   const loginUrl = new URL('/login?error=sso', origin);
   const token = req.nextUrl.searchParams.get('t');
 
-  if (!token) return NextResponse.redirect(loginUrl);
+  if (!token || token.length > MAX_TOKEN_LEN) return NextResponse.redirect(loginUrl);
 
   // 시크릿 미설정 = 기능 dormant. 500 대신 graceful 리다이렉트.
   let secret: string;
@@ -84,7 +97,10 @@ export async function GET(req: NextRequest) {
   try {
     // jti 1회용 소비 — 재사용 공격 차단. Redis 장애 시에도 throw → 아래 catch에서 fail-closed.
     const store = await getRedisJtiStore();
-    if (!(await consumeJti(store, claims.jti, JTI_TTL_SEC))) {
+    // jti 키 TTL을 토큰 exp 기반으로 산출 — 토큰이 살아있는 동안 jti도 항상 살아있게 해
+    // (issuer가 exp를 바꿔도) 만료 전 재사용 창이 열리지 않도록 한다.
+    const jtiTtlSec = Math.max(claims.exp - Math.floor(Date.now() / 1000) + JTI_TTL_GRACE_SEC, JTI_TTL_GRACE_SEC);
+    if (!(await consumeJti(store, claims.jti, jtiTtlSec))) {
       console.warn('[sso:likelion] jti reuse blocked:', claims.jti);
       return NextResponse.redirect(loginUrl);
     }

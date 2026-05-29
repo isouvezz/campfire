@@ -48,9 +48,12 @@ export function verifyLikelionToken(token: string, secret: string, nowMs: number
   const c = decoded as Record<string, unknown>;
   const sub = typeof c['sub'] === 'string' ? c['sub'] : typeof c['sub'] === 'number' ? String(c['sub']) : undefined;
   if (!sub) throw new HandoffTokenError('missing sub');
-  if (typeof c['email'] !== 'string') throw new HandoffTokenError('missing email');
-  if (typeof c['name'] !== 'string') throw new HandoffTokenError('missing name');
-  if (typeof c['jti'] !== 'string') throw new HandoffTokenError('missing jti');
+  if (typeof c['email'] !== 'string' || c['email'].length === 0) throw new HandoffTokenError('missing email');
+  if (typeof c['name'] !== 'string' || c['name'].length === 0) throw new HandoffTokenError('missing name');
+  if (typeof c['jti'] !== 'string' || c['jti'].length === 0) throw new HandoffTokenError('missing jti');
+  // exp 필수: jsonwebtoken은 exp가 없으면 만료 검증을 건너뛴다. exp 없는 토큰은 jti 1회용
+  // TTL이 만료된 뒤 무기한 재사용 가능하므로(replay) 반드시 요구한다.
+  if (typeof c['exp'] !== 'number') throw new HandoffTokenError('missing exp');
 
   return {
     sub,
@@ -59,7 +62,7 @@ export function verifyLikelionToken(token: string, secret: string, nowMs: number
     classId: typeof c['classId'] === 'string' ? c['classId'] : undefined,
     role: typeof c['role'] === 'string' ? c['role'] : undefined,
     iat: typeof c['iat'] === 'number' ? c['iat'] : 0,
-    exp: typeof c['exp'] === 'number' ? c['exp'] : 0,
+    exp: c['exp'],
     jti: c['jti'],
   };
 }
