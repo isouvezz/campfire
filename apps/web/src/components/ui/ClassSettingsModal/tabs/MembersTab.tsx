@@ -60,10 +60,15 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
     members.find((m) => m.userId === session?.user?.id)?.role ?? viewerRole;
 
   async function changeRole(userId: string, role: ClassRole) {
-    const prev = members;
+    const original = members.find((m) => m.userId === userId)?.role;
     // 낙관적 업데이트
     setMembers((list) => list.map((m) => (m.userId === userId ? { ...m, role } : m)));
     setActionPendingUserId(userId);
+    const rollback = () => {
+      if (original !== undefined) {
+        setMembers((list) => list.map((m) => (m.userId === userId ? { ...m, role: original } : m)));
+      }
+    };
     try {
       const res = await fetch(`/api/v1/classes/${classId}/members/${userId}/role`, {
         method: 'PATCH',
@@ -71,14 +76,14 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
         body: JSON.stringify({ role }),
       });
       if (!res.ok) {
-        setMembers(prev); // 롤백
+        rollback();
         const j = await res.json().catch(() => null);
         toast(j?.error?.message ?? '역할 변경 실패', 'error');
         return;
       }
       toast(`역할이 ${getRoleLabel(role)}(으)로 변경되었습니다`, 'success');
     } catch {
-      setMembers(prev); // 롤백
+      rollback();
       toast('네트워크 오류로 역할 변경 실패', 'error');
     } finally {
       setActionPendingUserId(null);
@@ -188,6 +193,9 @@ function RoleSelect({
   onSelect: (next: ClassRole) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
   const btnRef = useRef<HTMLButtonElement>(null);
   const badge = ROLE_BADGE_CLASS[role] ?? 'bg-zinc-700/60 text-zinc-300';
   const interactive = assignable.length > 0 && !disabled;
@@ -226,18 +234,20 @@ function RoleSelect({
         align="right"
         panelClassName="w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
       >
-        {items.map((r) => (
-          <button
-            key={r}
-            role="menuitem"
-            onClick={() => { setOpen(false); onSelect(r); }}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-200 hover:bg-zinc-700"
-          >
-            {getRoleIcon(r)}
-            <span className="flex-1">{getRoleLabel(r)}</span>
-            {r === role && <Check size={12} className="text-zinc-400" />}
-          </button>
-        ))}
+        <div role="menu">
+          {items.map((r) => (
+            <button
+              key={r}
+              role="menuitem"
+              onClick={() => { setOpen(false); onSelect(r); }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-200 hover:bg-zinc-700"
+            >
+              {getRoleIcon(r)}
+              <span className="flex-1">{getRoleLabel(r)}</span>
+              {r === role && <Check size={12} className="text-zinc-400" />}
+            </button>
+          ))}
+        </div>
       </PortalPopover>
     </div>
   );
