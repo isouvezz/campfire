@@ -53,6 +53,8 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
   const selectShare = useCallback((sid: string) => { userClosedRef.current = false; setViewingSid(sid); }, []);
   const closeShare = useCallback(() => { userClosedRef.current = true; setViewingSid(null); }, []);
 
+  const ms = getMediaSettings();
+
   return (
     <LiveKitRoom
       token={token}
@@ -61,8 +63,11 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       onDisconnected={onLeave}
       options={{
         // AGC는 노트북 화이트 노이즈 원인이라 사용자 설정 default OFF (MediaSettings에서 켤 수 있음).
+        // videoInputId·audioInputId: 채팅 PiP에서 미리 고른 장치를 입장 시 capture 기본 장치로 적용.
+        videoCaptureDefaults: ms.videoInputId ? { deviceId: ms.videoInputId } : undefined,
         audioCaptureDefaults: {
-          autoGainControl: getMediaSettings().autoGainControl,
+          ...(ms.audioInputId ? { deviceId: ms.audioInputId } : {}),
+          autoGainControl: ms.autoGainControl,
           echoCancellation: true,
           noiseSuppression: true,
         },

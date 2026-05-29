@@ -1702,6 +1702,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
     if (message) setPermissionError(message);
   }
 
+  const ms = getMediaSettings();
+
   return (
     <LiveKitRoom
       token={token}
@@ -1716,8 +1718,11 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       options={{
         // echoCancellation·noiseSuppression은 항상 ON. AGC는 노트북 마이크 화이트 노이즈 증폭 원인이라
         // 사용자 설정 default OFF — 음량 부족 시 MediaSettings에서 켜기.
+        // videoInputId·audioInputId: 채팅 PiP에서 미리 고른 장치를 입장 시 capture 기본 장치로 적용.
+        videoCaptureDefaults: ms.videoInputId ? { deviceId: ms.videoInputId } : undefined,
         audioCaptureDefaults: {
-          autoGainControl: getMediaSettings().autoGainControl,
+          ...(ms.audioInputId ? { deviceId: ms.audioInputId } : {}),
+          autoGainControl: ms.autoGainControl,
           echoCancellation: true,
           noiseSuppression: true,
         },
