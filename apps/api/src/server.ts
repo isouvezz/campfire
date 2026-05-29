@@ -20,6 +20,7 @@ import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
 import { initCameraCaptureTrigger } from './scheduler/camera-capture-trigger.js';
 import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
 import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-cleanup.js';
+import { stopAllCronTasks } from './lib/cron-registry.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
 import { initAttendancePipelineProbe } from './scheduler/attendance-pipeline-probe.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
@@ -268,6 +269,7 @@ async function start(): Promise<void> {
     stopHeartbeatSweep();
     stopDwellCleanup();
     stopActivityCleanup();
+    stopAllCronTasks(); // node-cron 작업도 정지 — 종료 중 tick 발화 방지
     httpServer.close(() => process.exit(0));
     // close가 hang하면 5s 후 강제 종료
     setTimeout(() => process.exit(0), 5_000).unref();

@@ -135,6 +135,11 @@ export async function unregisterCron(name: string): Promise<void> {
   registry.delete(name);
 }
 
+/** graceful shutdown용 — 등록된 모든 node-cron task 정지(종료 중 tick 발화 방지). registry fn은 보존. */
+export function stopAllCronTasks(): void {
+  for (const task of tasks.values()) task.stop();
+}
+
 /** 테스트용 — registry 초기화. */
 export function _resetCronRegistry(): void {
   for (const task of tasks.values()) task.stop();
