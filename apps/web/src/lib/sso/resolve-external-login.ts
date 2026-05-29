@@ -20,17 +20,18 @@ export interface ResolveDeps {
   findIdentity(provider: AuthProvider, externalId: string): Promise<{ userId: string } | null>;
   findUserById(id: string): Promise<ResolvedUser | null>;
   findUserByEmail(email: string): Promise<ResolvedUser | null>;
-  createUser(data: { email: string; name: string }): Promise<ResolvedUser>;
+  /** User + ExternalIdentity를 한 번에(원자적으로) 생성 — 고아 레코드 방지. */
+  createUserWithIdentity(provider: AuthProvider, externalId: string, data: { email: string; name: string }): Promise<ResolvedUser>;
   linkIdentity(provider: AuthProvider, externalId: string, userId: string): Promise<void>;
   upsertEnrollment(userId: string, classId: string): Promise<void>;
 }
 
 /**
  * 외부 신원을 campfire User로 수렴한다.
- * 1) 기존 링크 → 그 사용자
+ * 1) 기존 링크 → userId로 실제 사용자 조회 (권한·표시정보 신뢰)
  * 2) email 일치 기존 User → 자동연결
- * 3) 없으면 신규 생성 + 연결
- * classId가 있으면 Enrollment upsert.
+ * 3) 없으면 신규 생성 + 연결 (원자적)
+ * classId가 있으면 Enrollment upsert — 단 best-effort(실패해도 로그인은 성공).
  */
 export async function resolveExternalLogin(input: ExternalUserInput, deps: ResolveDeps): Promise<ResolvedUser> {
   let user: ResolvedUser;
@@ -38,7 +39,6 @@ export async function resolveExternalLogin(input: ExternalUserInput, deps: Resol
   const linked = await deps.findIdentity(input.provider, input.externalId);
   if (linked) {
     // 링크가 가리키는 campfire 사용자를 userId로 직접 조회 — 실제 name/role/email(권한 포함)을 신뢰.
-    // (email로 조회하면 외부 email이 바뀐 경우 권한/표시정보가 어긋난다.)
     const byId = await deps.findUserById(linked.userId);
     user = byId ?? { id: linked.userId, name: input.name, email: input.email, role: 'USER' };
   } else {
@@ -47,14 +47,18 @@ export async function resolveExternalLogin(input: ExternalUserInput, deps: Resol
       await deps.linkIdentity(input.provider, input.externalId, existing.id);
       user = existing;
     } else {
-      const created = await deps.createUser({ email: input.email, name: input.name });
-      await deps.linkIdentity(input.provider, input.externalId, created.id);
-      user = created;
+      // User + ExternalIdentity 원자적 생성 (둘 중 하나만 남는 부분상태 방지).
+      user = await deps.createUserWithIdentity(input.provider, input.externalId, { email: input.email, name: input.name });
     }
   }
 
   if (input.classId) {
-    await deps.upsertEnrollment(user.id, input.classId);
+    // 수강등록은 best-effort — 실패(예: 존재하지 않는 class 등)해도 로그인 자체는 성공시킨다.
+    try {
+      await deps.upsertEnrollment(user.id, input.classId);
+    } catch (err) {
+      console.warn('[sso] enrollment 실패(로그인은 계속):', err instanceof Error ? err.message : err);
+    }
   }
 
   return user;

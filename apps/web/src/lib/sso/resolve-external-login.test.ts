@@ -14,7 +14,7 @@ function deps(overrides: Partial<ResolveDeps>): ResolveDeps {
     findIdentity: vi.fn().mockResolvedValue(null),
     findUserById: vi.fn().mockResolvedValue(null),
     findUserByEmail: vi.fn().mockResolvedValue(null),
-    createUser: vi.fn().mockResolvedValue({ id: 'new-user', name: '홍길동', email: input.email, role: 'USER' }),
+    createUserWithIdentity: vi.fn().mockResolvedValue({ id: 'new-user', name: '홍길동', email: input.email, role: 'USER' }),
     linkIdentity: vi.fn().mockResolvedValue(undefined),
     upsertEnrollment: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -31,7 +31,7 @@ describe('resolveExternalLogin', () => {
     const result = await resolveExternalLogin(input, d);
     expect(result).toEqual({ id: 'linked-user', name: '관리자', email: 'admin@campfire.net', role: 'ADMIN' });
     expect(d.findUserById).toHaveBeenCalledWith('linked-user');
-    expect(d.createUser).not.toHaveBeenCalled();
+    expect(d.createUserWithIdentity).not.toHaveBeenCalled();
     expect(d.linkIdentity).not.toHaveBeenCalled();
   });
 
@@ -42,15 +42,16 @@ describe('resolveExternalLogin', () => {
     const result = await resolveExternalLogin(input, d);
     expect(result.id).toBe('existing');
     expect(d.linkIdentity).toHaveBeenCalledWith('LIKELION', '12345', 'existing');
-    expect(d.createUser).not.toHaveBeenCalled();
+    expect(d.createUserWithIdentity).not.toHaveBeenCalled();
   });
 
-  it('링크도 email도 없으면 신규 생성 후 연결한다', async () => {
+  it('링크도 email도 없으면 User+Identity를 원자적으로 생성한다', async () => {
     const d = deps({});
     const result = await resolveExternalLogin(input, d);
     expect(result.id).toBe('new-user');
-    expect(d.createUser).toHaveBeenCalledWith({ email: input.email, name: input.name });
-    expect(d.linkIdentity).toHaveBeenCalledWith('LIKELION', '12345', 'new-user');
+    expect(d.createUserWithIdentity).toHaveBeenCalledWith('LIKELION', '12345', { email: input.email, name: input.name });
+    // 원자 생성이므로 별도 linkIdentity 호출은 없다.
+    expect(d.linkIdentity).not.toHaveBeenCalled();
   });
 
   it('classId가 있으면 Enrollment를 upsert한다', async () => {
@@ -63,5 +64,14 @@ describe('resolveExternalLogin', () => {
     const d = deps({});
     await resolveExternalLogin({ ...input, classId: undefined }, d);
     expect(d.upsertEnrollment).not.toHaveBeenCalled();
+  });
+
+  it('Enrollment가 실패해도 로그인(사용자 반환)은 성공한다 (best-effort)', async () => {
+    const d = deps({
+      upsertEnrollment: vi.fn().mockRejectedValue(new Error('class not found')),
+    });
+    const result = await resolveExternalLogin(input, d);
+    expect(result.id).toBe('new-user');
+    expect(d.upsertEnrollment).toHaveBeenCalled();
   });
 });
