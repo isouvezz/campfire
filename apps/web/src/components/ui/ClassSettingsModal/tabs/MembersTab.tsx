@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Search, ArrowRight, UserMinus } from 'lucide-react';
-import { getRoleLabel } from '@campfire/shared';
-import { canManageMember } from '../_lib';
+import { Search, UserMinus, Check, ChevronDown } from 'lucide-react';
+import { getRoleLabel, getAssignableRoles, RoleSchema, type ClassRole } from '@campfire/shared';
+import { getRoleIcon } from '@/lib/role-presentation';
 import { useToast } from '@/components/ui/Toast';
+import { PortalPopover } from '@/components/ui/PortalPopover';
 
 interface Member {
   userId: string;
@@ -15,14 +16,6 @@ interface Member {
   role: string;
   joinedAt: string;
 }
-
-const ROLE_BADGE_CLASS: Record<string, string> = {
-  INSTRUCTOR: 'bg-orange-500/15 text-orange-300',
-  ASSISTANT: 'bg-amber-500/15 text-amber-300',
-  MANAGER: 'bg-sky-500/15 text-sky-300',
-  MENTOR: 'bg-emerald-500/15 text-emerald-300',
-  STUDENT: 'bg-zinc-700/60 text-zinc-300',
-};
 
 export function MembersTab({ classId, viewerRole }: { classId: string; viewerRole?: string }) {
   const { data: session } = useSession();
@@ -63,7 +56,13 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
     };
   }, [reload]);
 
-  async function changeRole(userId: string, role: 'STUDENT' | 'MENTOR') {
+  const viewerRoleResolved =
+    members.find((m) => m.userId === session?.user?.id)?.role ?? viewerRole;
+
+  async function changeRole(userId: string, role: ClassRole) {
+    const prev = members;
+    // 낙관적 업데이트
+    setMembers((list) => list.map((m) => (m.userId === userId ? { ...m, role } : m)));
     setActionPendingUserId(userId);
     try {
       const res = await fetch(`/api/v1/classes/${classId}/members/${userId}/role`, {
@@ -72,12 +71,15 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
         body: JSON.stringify({ role }),
       });
       if (!res.ok) {
+        setMembers(prev); // 롤백
         const j = await res.json().catch(() => null);
         toast(j?.error?.message ?? '역할 변경 실패', 'error');
         return;
       }
       toast(`역할이 ${getRoleLabel(role)}(으)로 변경되었습니다`, 'success');
-      void reload(new AbortController().signal);
+    } catch {
+      setMembers(prev); // 롤백
+      toast('네트워크 오류로 역할 변경 실패', 'error');
     } finally {
       setActionPendingUserId(null);
     }
@@ -122,9 +124,14 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
 
         {members.map((m) => {
           const isSelf = m.userId === session?.user?.id;
-          const canManage = !isSelf && canManageMember(viewerRole, m.role, isAdmin);
+          const assignable = getAssignableRoles({
+            isAdmin,
+            actorRole: viewerRoleResolved,
+            targetRole: m.role,
+            isSelf,
+          });
+          const canManage = assignable.length > 0;
           const pending = actionPendingUserId === m.userId;
-          const roleBadge = ROLE_BADGE_CLASS[m.role] ?? 'bg-zinc-700/60 text-zinc-300';
           return (
             <li key={m.userId} className="flex items-center gap-3 px-4 py-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-sm font-semibold text-white">
@@ -134,50 +141,104 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
                 <div className="truncate text-sm font-medium text-zinc-100">{m.name}</div>
                 <div className="truncate text-[11px] text-zinc-500">{m.email}</div>
               </div>
-              <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-medium ${roleBadge}`}>
-                {getRoleLabel(m.role)}
-              </span>
+              <RoleSelect
+                role={m.role}
+                assignable={assignable}
+                disabled={pending}
+                onSelect={(next) => { if (next !== m.role) void changeRole(m.userId, next); }}
+              />
               {canManage ? (
-                <div className="flex shrink-0 gap-1">
-                  {m.role === 'STUDENT' && (
-                    <button
-                      onClick={() => changeRole(m.userId, 'MENTOR')}
-                      disabled={pending}
-                      className="inline-flex items-center gap-1 rounded-md bg-zinc-700/70 px-2 py-1 text-[11px] text-zinc-100 transition-colors hover:bg-zinc-600 disabled:opacity-50"
-                    >
-                      <ArrowRight size={11} />
-                      <span>멘토</span>
-                    </button>
-                  )}
-                  {m.role === 'MENTOR' && (
-                    <button
-                      onClick={() => changeRole(m.userId, 'STUDENT')}
-                      disabled={pending}
-                      className="inline-flex items-center gap-1 rounded-md bg-zinc-700/70 px-2 py-1 text-[11px] text-zinc-100 transition-colors hover:bg-zinc-600 disabled:opacity-50"
-                    >
-                      <ArrowRight size={11} />
-                      <span>학생</span>
-                    </button>
-                  )}
-                  <button
-                    onClick={() => kick(m.userId, m.name)}
-                    disabled={pending}
-                    title="강퇴"
-                    aria-label={`${m.name} 강퇴`}
-                    className="inline-flex items-center gap-1 rounded-md border border-red-600/30 px-2 py-1 text-[11px] text-red-400 transition-colors hover:bg-red-600/10 disabled:opacity-50"
-                  >
-                    <UserMinus size={11} />
-                  </button>
-                </div>
+                <button
+                  onClick={() => kick(m.userId, m.name)}
+                  disabled={pending}
+                  title="강퇴"
+                  aria-label={`${m.name} 강퇴`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-600/30 px-2 py-1 text-[11px] text-red-400 transition-colors hover:bg-red-600/10 disabled:opacity-50"
+                >
+                  <UserMinus size={11} />
+                </button>
               ) : (
-                <span className="shrink-0 text-[10px] text-zinc-600">
-                  {isSelf ? '본인' : '어드민에서 관리'}
-                </span>
+                <span className="shrink-0 text-[10px] text-zinc-600">{isSelf ? '본인' : ''}</span>
               )}
             </li>
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+const ROLE_BADGE_CLASS: Record<string, string> = {
+  INSTRUCTOR: 'bg-orange-500/15 text-orange-300',
+  ASSISTANT: 'bg-amber-500/15 text-amber-300',
+  MANAGER: 'bg-sky-500/15 text-sky-300',
+  MENTOR: 'bg-emerald-500/15 text-emerald-300',
+  STUDENT: 'bg-zinc-700/60 text-zinc-300',
+};
+
+function RoleSelect({
+  role,
+  assignable,
+  disabled,
+  onSelect,
+}: {
+  role: string;
+  assignable: ClassRole[];
+  disabled: boolean;
+  onSelect: (next: ClassRole) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const badge = ROLE_BADGE_CLASS[role] ?? 'bg-zinc-700/60 text-zinc-300';
+  const interactive = assignable.length > 0 && !disabled;
+
+  // 드롭다운에 보여줄 역할: 부여 가능 역할 + 현재 역할(중복 제거, ClassRole 순서 유지)
+  const order = RoleSchema.options;
+  const items = order.filter((r) => assignable.includes(r) || r === role);
+
+  if (!interactive) {
+    return (
+      <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium ${badge}`}>
+        {getRoleIcon(role)}
+        {getRoleLabel(role)}
+      </span>
+    );
+  }
+
+  return (
+    <div className="relative shrink-0">
+      <button
+        ref={btnRef}
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled}
+        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-80 disabled:opacity-50 ${badge}`}
+      >
+        {getRoleIcon(role)}
+        {getRoleLabel(role)}
+        <ChevronDown size={11} />
+      </button>
+      <PortalPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={btnRef}
+        align="right"
+        panelClassName="w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+      >
+        {items.map((r) => (
+          <button
+            key={r}
+            role="menuitem"
+            onClick={() => { setOpen(false); onSelect(r); }}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-200 hover:bg-zinc-700"
+          >
+            {getRoleIcon(r)}
+            <span className="flex-1">{getRoleLabel(r)}</span>
+            {r === role && <Check size={12} className="text-zinc-400" />}
+          </button>
+        ))}
+      </PortalPopover>
     </div>
   );
 }
