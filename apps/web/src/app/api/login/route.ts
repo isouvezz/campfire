@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import { compare } from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { cookies } from 'next/headers';
-import { encode } from 'next-auth/jwt';
-import { env } from '@/lib/env';
+import { issueSessionCookie } from '@/lib/session-cookie';
 import { getMaxLoginAttempts } from '@/lib/system-settings';
 
 // 로그인 시도 제한 (IP 기반, 메모리)
@@ -60,29 +58,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
     }
 
-    const secret = env.auth.secret();
-
-    const isSecure = env.auth.nextauthUrl.startsWith('https');
-    const cookieName = isSecure ? '__Secure-authjs.session-token' : 'authjs.session-token';
-
-    const token = await encode({
-      token: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.globalRole,
-      },
-      secret,
-      salt: cookieName,
-    });
-
-    const cookieStore = await cookies();
-    cookieStore.set(cookieName, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60,
-      secure: isSecure,
+    await issueSessionCookie({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.globalRole,
     });
 
     // 감사 로그
