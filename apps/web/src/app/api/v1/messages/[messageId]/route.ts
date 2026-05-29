@@ -26,13 +26,8 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
   }
 
-  const enrollment = await prisma.enrollment.findUnique({
-    where: { userId_classId: { userId: session.user.id, classId: message.channel.classId } },
-  });
-  if (!enrollment && session.user.role !== 'ADMIN') {
-    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
-  }
-
+  // 수정은 작성자만 가능. 작성자는 채널 classId enrollment 여부와 무관하게 본인 메시지 수정 가능
+  // (DM 채널 classId가 상대 참가자의 클래스일 수 있어, enrollment 검사는 작성자를 잘못 403 처리했음).
   if (message.userId !== session.user.id) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not authorized' } }, { status: 403 });
   }
@@ -75,14 +70,12 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
   const isOwner = message.userId === session.user.id;
   let isPrivileged = session.user.role === 'ADMIN';
 
-  // 관리 역할(강사·보조강사·매니저)도 소속 클래스 채널의 메시지 삭제 가능 (소켓 핸들러와 동일)
-  const enrollment = await prisma.enrollment.findUnique({
-    where: { userId_classId: { userId: session.user.id, classId: message.channel.classId } },
-  });
-  if (!enrollment && !isPrivileged) {
-    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
-  }
+  // 작성자는 enrollment 무관하게 본인 메시지 삭제 가능(DM classId가 상대 클래스일 수 있음).
+  // 비-작성자가 삭제하려면 해당 클래스 관리 역할(강사·보조강사·매니저)이어야 함(소켓 핸들러와 동일).
   if (!isOwner && !isPrivileged) {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId: message.channel.classId } },
+    });
     if (isManagementRole(enrollment?.role)) isPrivileged = true;
   }
 
