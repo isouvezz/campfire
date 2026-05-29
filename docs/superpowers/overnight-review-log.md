@@ -102,4 +102,16 @@
 - [LOW] dm POST: targetUserId 존재/동일클래스 검증 없음(임의 UUID로 DM 채널 생성 가능) — 설계 의도(전체 사용자 DM 허용?) 확인 후.
 - [INFO] upload: MIME을 client Content-Type 신뢰(magic-bytes 미검사) — 저장 확장자가 UUID.ext라 실행위험 낮음, 추적만.
 
-### Iter 9 (예정) — UI 컴포넌트/클라이언트 훅 리뷰(접근성·상태·렌더 버그)
+### Iter 9 ✅ — 클라이언트 상태(zustand/훅) 로직 리뷰
+스토어/훅 대부분 견고(useSocket·usePresence·useCamera·lounge 훅 등 clean — 평가 긍정적).
+**적용(커밋 73aa7f1f):**
+- localStorage 직접접근 2곳(category-collapse-storage, device-id) → safeLocalStorage 래퍼(CLAUDE.md 금지 규칙 준수).
+
+**아침 검토(저위험/민감/UI-coupled):**
+- [MED] useFacePresence: `facePresent===null`일 때 awaySinceRef 리셋 → 간헐 감지 시 IDLE 전환 무한 지연 가능. presence 타이밍은 민감(롤백 이력)이라 자동수정 보류, 검토 권장.
+- [MED] useMessages editMessage: rollback의 originalContent가 setMessages 업데이터에서 캡쳐 → concurrent 모드서 stale 가능. messagesRef에서 선캡쳐 권장(현 React 모드선 거의 무영향).
+- [LOW] sessionStorage 직접접근(VideoRoom/VoiceControlBar/ChatSidebar) — safeSessionStorage 래퍼가 없음. 래퍼 추가+마이그레이션 권장(인프라 갭).
+- [LOW] useBreakoutRooms handleUpdated가 currentUserId를 ref 아닌 인자로 클로저 / useMessages loadMore unmount 가드 부재.
+
+### Iter 10+ (예정) — 더 넓은 패스(admin 앱·shared csrf 테스트·sessionStorage 래퍼 등) — 지속가능 페이스로
+**페이스 조정:** 주요 도메인 1차 커버 완료(보완 9건). 토큰 효율 위해 이터레이션 간격을 늘려(~25분) 10am까지 지속. 루프는 유지.
