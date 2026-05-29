@@ -50,4 +50,18 @@
 
 → H2/M1은 스키마(passwordChangedAt/sessionVersion) 추가 필요 = 마이그레이션 Review Gate. C1/H1/H3 등은 auth core 수정 = 아침 검토 후.
 
-### Iter 4 (예정) — 비-인증 도메인 (chat/socket부터): 여기선 안전 보완까지 진행
+### Iter 4 ✅ — packages/shared 순수 로직 리뷰 + 권한상승 버그 수정
+**적용(커밋 da52a408):**
+- **[HIGH] 채널 그룹 ACL 권한상승** — `canManageChannelMeta`가 공개 채널/사설 멤버에 가시성으로 true → 그룹 POST/DELETE가 이것만 검사해 일반 학생이 그룹 접근 변경 가능. members 라우트처럼 `isManagementRole+ADMIN` 2차 게이트 추가(typecheck/lint 통과, 검증된 패턴 미러링).
+  - 후속: 그룹 라우트 단위테스트(auth/prisma mock) 추가 권장 — 오버나이트선 typecheck+패턴검증으로 갈음.
+
+**SAFE-TO-FIX 발견(Iter 5에서 적용 예정 — 순수함수·테스트가능):**
+- [MED] tiptap-to-markdown: `javascript:` href 통과(admin broadcast 경로 XSS 잠재) → http/https만 허용.
+- [MED] tiptap-to-markdown: codeBlock language에 `\n`/백틱 주입 시 fence 탈출 → fenceLang sanitize.
+- [LOW] mentions `@all` 뒤 구두점(`@all!`) false negative → 우경계 확장.
+- [LOW] CreateChannelSchema.name 공백-only 통과 → `.trim().min(1)`.
+- [LOW] PatchChannelSchema name/description max 없음 → max 추가.
+- [LOW] csrf.ts 테스트 부재 → 경계 케이스 테스트.
+- [INFO] getAssignableRoles MANAGER→INSTRUCTOR는 스펙상 의도(권한상승 아님).
+
+### Iter 5 (예정) — shared SAFE-TO-FIX 순수함수 보완(markdown/mentions/schema/csrf) + 테스트
