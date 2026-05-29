@@ -21,7 +21,7 @@ export const PATCH = withErrorHandler(
     const parsed = RoleSchema.safeParse(body.role);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: { code: 'BAD_REQUEST', message: '유효한 역할이 아닙니다' } },
+        { error: { code: 'VALIDATION_ERROR', message: '유효한 역할이 아닙니다' } },
         { status: 400 },
       );
     }
