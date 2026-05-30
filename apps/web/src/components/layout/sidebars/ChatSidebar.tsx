@@ -15,6 +15,7 @@ import { FavoritesSection } from '../FavoritesSection';
 import { LectureEntry } from './LectureEntry';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
+import { NewDmModal } from '@/components/ui/NewDmModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
@@ -121,58 +122,12 @@ export const ChatSidebar = memo(function ChatSidebar({
     }
   }, []);
 
-  const { toast } = useToast();
-  const creatingDmRef = useRef(false);
-
   const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
-  // 새 DM 시작 — 멤버 검색 인라인 UI
-  const [showDmSearch, setShowDmSearch] = useState(false);
-  const [dmSearchQuery, setDmSearchQuery] = useState('');
-  const [dmSearchResults, setDmSearchResults] = useState<{ id: string; name: string; avatarUrl?: string | null }[]>([]);
-  const [dmSearchLoading, setDmSearchLoading] = useState(false);
-
-  useEffect(() => {
-    if (!showDmSearch || !selectedClassId) { setDmSearchResults([]); return; }
-    const trimmed = dmSearchQuery.trim();
-    setDmSearchLoading(true);
-    const controller = new AbortController();
-    fetch(`/api/v1/users/search?q=${encodeURIComponent(trimmed)}&classId=${selectedClassId}`, { signal: controller.signal })
-      .then((r) => r.ok ? r.json() : null)
-      .then((json) => {
-        if (json?.data) setDmSearchResults(json.data as { id: string; name: string; avatarUrl?: string | null }[]);
-      })
-      .catch(() => {})
-      .finally(() => setDmSearchLoading(false));
-    return () => controller.abort();
-  }, [dmSearchQuery, showDmSearch, selectedClassId]);
-
-  const handleStartDm = useCallback(async (targetUserId: string, targetUserName: string) => {
-    if (creatingDmRef.current) return;
-    creatingDmRef.current = true;
-    setShowDmSearch(false);
-    setDmSearchQuery('');
-    try {
-      const res = await fetch('/api/v1/dm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUserId }),
-      });
-      if (res.ok) {
-        const json = await res.json() as { data: { channelId: string; otherUser: { name: string } } };
-        onDmSelect?.(json.data.channelId, json.data.otherUser.name ?? targetUserName);
-        window.dispatchEvent(new Event('dm-list-refresh'));
-      } else {
-        toast('대화를 시작할 수 없습니다', 'error');
-      }
-    } catch {
-      toast('대화를 시작할 수 없습니다', 'error');
-    } finally {
-      creatingDmRef.current = false;
-    }
-  }, [onDmSelect, toast]);
+  // 새 DM 시작 — 별도 모달(NewDmModal)
+  const [showNewDmModal, setShowNewDmModal] = useState(false);
 
   const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
@@ -432,7 +387,7 @@ export const ChatSidebar = memo(function ChatSidebar({
               </button>
               <button
                 type="button"
-                onClick={() => { setShowDmSearch((v) => !v); setDmSearchQuery(''); }}
+                onClick={() => setShowNewDmModal(true)}
                 className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
                 title="새 메시지"
                 aria-label="새 메시지"
@@ -440,41 +395,6 @@ export const ChatSidebar = memo(function ChatSidebar({
                 <Plus size={11} />
               </button>
             </div>
-
-            {showDmSearch && (
-              <div className="mt-1 px-1">
-                <input
-                  autoFocus
-                  value={dmSearchQuery}
-                  onChange={(e) => setDmSearchQuery(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { setShowDmSearch(false); setDmSearchQuery(''); } }}
-                  placeholder="멤버 이름 검색..."
-                  className="w-full rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-200 outline-none ring-1 ring-orange-500/50 placeholder:text-zinc-600"
-                />
-                {dmSearchLoading && (
-                  <div className="mt-1 px-1 text-[11px] text-zinc-600">검색 중...</div>
-                )}
-                {!dmSearchLoading && dmSearchResults.length > 0 && (
-                  <ul className="mt-1 max-h-40 overflow-y-auto space-y-px rounded border border-zinc-700 bg-zinc-900 py-1">
-                    {dmSearchResults.map((u) => (
-                      <li key={u.id}>
-                        <button
-                          type="button"
-                          onClick={() => void handleStartDm(u.id, u.name)}
-                          className="flex w-full items-center gap-2 px-2 py-1 text-[12px] text-zinc-300 hover:bg-zinc-700 hover:text-white"
-                        >
-                          <AvatarWithStatus userId={u.id} name={u.name} avatarUrl={u.avatarUrl} size="xs" />
-                          <span className="truncate">{u.name}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!dmSearchLoading && dmSearchQuery.trim() && dmSearchResults.length === 0 && (
-                  <div className="mt-1 px-1 text-[11px] text-zinc-600">결과 없음</div>
-                )}
-              </div>
-            )}
 
             {!dmCollapsed && dmList.length > 0 && (
               <ul className="mt-1 space-y-1.5">
@@ -556,6 +476,16 @@ export const ChatSidebar = memo(function ChatSidebar({
           onClose={() => setSettingsChannel(null)}
           onUpdate={(id, name, desc) => { onUpdateChannel?.(id, name, desc); setSettingsChannel(null); }}
           onDelete={(id) => { onDeleteChannel?.(id); setSettingsChannel(null); }}
+        />
+      )}
+
+      {/* 새 메시지(DM) 모달 */}
+      {selectedClassId && (
+        <NewDmModal
+          open={showNewDmModal}
+          classId={selectedClassId}
+          onClose={() => setShowNewDmModal(false)}
+          onStarted={(channelId, name) => onDmSelect?.(channelId, name)}
         />
       )}
 
