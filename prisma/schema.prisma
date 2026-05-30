@@ -99,6 +99,8 @@ model User {
   loungeColorHue  Int        @default(0) @map("lounge_color_hue")
   createdAt       DateTime   @default(now()) @map("created_at")
   isActive        Boolean    @default(true) @map("is_active")
+  // 비밀번호 변경/리셋 시 +1 → 발급 시점 버전과 불일치하는 기존 JWT 세션을 무효화(M1).
+  sessionVersion  Int        @default(0) @map("session_version")
   updatedAt       DateTime   @updatedAt @map("updated_at")
   lastHeartbeatAt DateTime?  @map("last_heartbeat_at")
 

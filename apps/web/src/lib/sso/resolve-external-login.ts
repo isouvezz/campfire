@@ -13,6 +13,7 @@ export interface ResolvedUser {
   name: string;
   email: string;
   role: string;
+  sessionVersion: number;
 }
 
 /** 수렴 로직이 의존하는 데이터 연산 — 실제 구현은 prisma, 테스트는 mock 주입. */

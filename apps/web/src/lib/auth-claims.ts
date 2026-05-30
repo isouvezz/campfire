@@ -20,18 +20,22 @@ export interface JwtClaims {
   name?: string | null;
   /** 마지막으로 DB와 동기화한 시각(ms). 없으면 stale로 간주(백워드 호환). */
   refreshedAt?: number;
+  /** 발급 시점의 세션 버전. DB 값과 불일치하면 무효화(비번 변경 후 세션 폐기, M1). */
+  sessionVersion?: number;
 }
 
 export interface ClaimUser {
   id: string;
   role?: string | null;
   name?: string | null;
+  sessionVersion?: number;
 }
 
 export interface ClaimDbUser {
   name: string;
   globalRole: string;
   isActive: boolean;
+  sessionVersion: number;
 }
 
 /**
@@ -52,6 +56,7 @@ export async function resolveJwtClaims(
     token.id = user.id;
     token.role = user.role ?? undefined;
     token.name = user.name ?? undefined;
+    token.sessionVersion = user.sessionVersion;
     token.refreshedAt = now;
     return token;
   }
@@ -65,6 +70,11 @@ export async function resolveJwtClaims(
       // 반환하면 세션 쿠키가 폐기되어 최대 30일짜리 좀비 세션이 끊긴다(H2). 또한 매 요청
       // DB 재조회(thrash)도 무효화로 끝난다.
       if (!dbUser || !dbUser.isActive) {
+        return null;
+      }
+      // 비밀번호 변경/리셋으로 DB 세션 버전이 올라가 토큰의 발급시점 버전과 다르면 무효화(M1).
+      // 옛 토큰(sessionVersion 없음)은 백워드 호환으로 통과 — 재로그인/만료 시 버전을 갖게 됨.
+      if (typeof token.sessionVersion === 'number' && token.sessionVersion !== dbUser.sessionVersion) {
         return null;
       }
       token.name = dbUser.name;

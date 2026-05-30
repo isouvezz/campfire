@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
+import { issueSessionCookie } from '@/lib/session-cookie';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -61,9 +62,20 @@ export const POST = withErrorHandler(async (req: Request) => {
   }
 
   const newHash = await hash(body.newPassword, 12);
-  await prisma.user.update({
+  // sessionVersion +1 → 발급 시점 버전이 다른 기존 세션(다른 기기 등)을 모두 무효화(M1).
+  const updated = await prisma.user.update({
     where: { id: user.id },
-    data: { passwordHash: newHash },
+    data: { passwordHash: newHash, sessionVersion: { increment: 1 } },
+    select: { name: true, globalRole: true, sessionVersion: true },
+  });
+
+  // 변경을 수행한 현재 세션은 새 버전 쿠키로 재발급해 유지(다른 세션만 폐기).
+  await issueSessionCookie({
+    id: user.id,
+    name: updated.name,
+    email: user.email,
+    role: updated.globalRole,
+    sessionVersion: updated.sessionVersion,
   });
 
   await logAudit({

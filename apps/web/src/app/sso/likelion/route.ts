@@ -20,19 +20,19 @@ const prismaDeps: ResolveDeps = {
     }),
   findUserById: (id) =>
     prisma.user
-      .findUnique({ where: { id }, select: { id: true, name: true, email: true, globalRole: true } })
-      .then((u) => (u ? { id: u.id, name: u.name, email: u.email, role: u.globalRole } : null)),
+      .findUnique({ where: { id }, select: { id: true, name: true, email: true, globalRole: true, sessionVersion: true } })
+      .then((u) => (u ? { id: u.id, name: u.name, email: u.email, role: u.globalRole, sessionVersion: u.sessionVersion } : null)),
   findUserByEmail: (email) =>
     prisma.user
-      .findUnique({ where: { email }, select: { id: true, name: true, email: true, globalRole: true } })
-      .then((u) => (u ? { id: u.id, name: u.name, email: u.email, role: u.globalRole } : null)),
+      .findUnique({ where: { email }, select: { id: true, name: true, email: true, globalRole: true, sessionVersion: true } })
+      .then((u) => (u ? { id: u.id, name: u.name, email: u.email, role: u.globalRole, sessionVersion: u.sessionVersion } : null)),
   createUserWithIdentity: (provider, externalId, data) =>
     prisma.user
       .create({
         data: { email: data.email, name: data.name, externalIdentities: { create: { provider, externalId } } },
-        select: { id: true, name: true, email: true, globalRole: true },
+        select: { id: true, name: true, email: true, globalRole: true, sessionVersion: true },
       })
-      .then((u) => ({ id: u.id, name: u.name, email: u.email, role: u.globalRole })),
+      .then((u) => ({ id: u.id, name: u.name, email: u.email, role: u.globalRole, sessionVersion: u.sessionVersion })),
   linkIdentity: async (provider, externalId, userId) => {
     await prisma.externalIdentity.create({ data: { provider, externalId, userId } });
   },
