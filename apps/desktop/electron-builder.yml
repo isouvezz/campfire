@@ -1,0 +1,35 @@
+appId: net.likelion.campfire
+productName: Campfire
+copyright: © likelion
+afterSign: notarize.cjs
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - build/icon.*
+protocols:
+  - name: Campfire
+    schemes: [campfire]
+mac:
+  category: public.app-category.education
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+    - { target: zip, arch: [arm64, x64] }   # zip = 자동업데이트 피드용 필수
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: Campfire 화상 강의에서 카메라를 사용합니다.
+    NSMicrophoneUsageDescription: Campfire 화상 강의에서 마이크를 사용합니다.
+win:
+  target:
+    - { target: nsis, arch: [x64] }
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+publish:
+  provider: generic
+  url: https://objectstorage.ap-seoul-1.oraclecloud.com/n/<namespace>/b/campfire-desktop/o   # OCI 버킷 공개 URL prefix
