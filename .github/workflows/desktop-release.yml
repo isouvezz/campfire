@@ -1,0 +1,39 @@
+name: desktop-release
+on:
+  push:
+    tags: ['desktop-v*']
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-14, platform: mac }
+          - { os: windows-2022, platform: win }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @campfire/desktop build
+      - name: Build + publish (mac)
+        if: matrix.platform == 'mac'
+        run: pnpm --filter @campfire/desktop dist --publish always
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          OCI_PUBLISH_URL: ${{ secrets.OCI_PUBLISH_URL }}
+      - name: Build + publish (win)
+        if: matrix.platform == 'win'
+        run: pnpm --filter @campfire/desktop dist --publish always
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          OCI_PUBLISH_URL: ${{ secrets.OCI_PUBLISH_URL }}
+# electron-builder `generic` publish는 S3 호환 업로드가 아니므로, OCI 업로드는
+# `--publish never` + 별도 `oci os object put` 스텝으로 교체 가능. 토큰/엔드포인트
+# 확정 시 결정 — 둘 중 동작하는 쪽으로.
