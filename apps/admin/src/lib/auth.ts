@@ -1,7 +1,7 @@
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
-import { compare } from 'bcryptjs';
 import { prisma } from './prisma';
+import { verifyPassword } from './auth-password';
 
 declare module 'next-auth' {
   interface User { role?: string; }
@@ -35,19 +35,14 @@ const nextAuth = NextAuth({
         const password = credentials.password as string;
 
         const user = await prisma.user.findUnique({ where: { email } });
-        if (!user) return null;
 
-        // 비활성/정지 계정 차단
-        if (!user.isActive) return null;
+        // 사용자 부재 시에도 bcrypt 비교를 수행해 응답시간을 균일화한다(timing enumeration 방지, M2).
+        const valid = await verifyPassword(password, user?.passwordHash);
 
-        // 관리자만 로그인 허용
-        if (user.globalRole !== 'ADMIN') return null;
-
-        // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
-        if (!user.passwordHash) return null;
-
-        const valid = await compare(password, user.passwordHash);
-        if (!valid) return null;
+        // 부재·비활성·비-ADMIN·SSO 전용(비번 없음)·비번 불일치 — 모두 동일하게 거부(존재/역할 비노출).
+        if (!user || !user.isActive || user.globalRole !== 'ADMIN' || !user.passwordHash || !valid) {
+          return null;
+        }
 
         return { id: user.id, email: user.email, name: user.name, role: user.globalRole };
       },
@@ -61,7 +56,12 @@ const nextAuth = NextAuth({
       const isAdmin = session?.user?.role === 'ADMIN';
       // basePath=/admin: nextUrl.pathname은 basePath 포함 전체 경로
       if (nextUrl.pathname.endsWith('/login')) {
-        if (isAdmin) return Response.redirect(new URL('/admin', nextUrl.origin));
+        if (isAdmin) {
+          // 신뢰 origin(설정된 NEXTAUTH_URL)으로 리다이렉트 — 요청 Host(nextUrl.origin)는
+          // trustHost 환경에서 위조 가능하므로 신뢰하지 않는다(open redirect 방지, M4).
+          const base = process.env['NEXTAUTH_URL'] || nextUrl.origin;
+          return Response.redirect(new URL('/admin', base));
+        }
         return true; // 익명/비-ADMIN은 로그인 페이지 노출(로그인 자체는 authorize에서 ADMIN만 통과)
       }
       return isAdmin; // ADMIN 아니면 차단 → NextAuth가 signIn(/login)으로 리다이렉트
@@ -89,6 +89,16 @@ const nextAuth = NextAuth({
     session({ session, token }) {
       if (session.user) { session.user.id = token['id'] as string; session.user.role = token['role'] as string; }
       return session;
+    },
+    redirect({ url, baseUrl }) {
+      // open redirect 방지(M3) — 상대경로 또는 같은 출처만 허용, 외부/위조 URL은 baseUrl로 폴백.
+      if (url.startsWith('/')) return `${baseUrl}${url}`;
+      try {
+        if (new URL(url).origin === baseUrl) return url;
+      } catch {
+        // malformed URL — baseUrl로 폴백
+      }
+      return baseUrl;
     },
   },
   pages: { signIn: '/login' },

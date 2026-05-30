@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { compare } from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
+import { verifyPassword } from '@/lib/auth-password';
 import { cookies } from 'next/headers';
 import { encode } from 'next-auth/jwt';
 import { logAudit } from '@/lib/audit';
@@ -21,31 +21,22 @@ export async function POST(req: Request) {
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
+
+    // 사용자 부재 시에도 bcrypt 비교를 수행해 응답시간을 균일화한다(timing enumeration 방지, M2).
+    const valid = await verifyPassword(password, user?.passwordHash);
+
+    // 부재·비활성·비-ADMIN·SSO 전용(비번 없음)·비번 불일치 — 모두 동일 401로 거부.
+    // (비-ADMIN을 403으로 따로 응답하면 계정 존재·역할이 노출되므로 401로 통일, M2.)
+    if (!user || !user.isActive || user.globalRole !== 'ADMIN' || !user.passwordHash || !valid) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
-    // 비활성/정지 계정 차단
-    if (!user.isActive) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    // L3: AUTH_SECRET 미설정 시 빈 문자열로 폴백하면 누구나 토큰을 위조할 수 있으므로 거부.
+    const secret = process.env['AUTH_SECRET'];
+    if (!secret) {
+      console.error('[admin:login] AUTH_SECRET 미설정 — 토큰 발급 불가');
+      return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 });
     }
-
-    // ADMIN만 허용
-    if (user.globalRole !== 'ADMIN') {
-      return NextResponse.json({ error: 'Admin access only' }, { status: 403 });
-    }
-
-    if (!user.passwordHash) {
-      // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-    }
-
-    const valid = await compare(password, user.passwordHash);
-    if (!valid) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-    }
-
-    const secret = process.env['AUTH_SECRET'] ?? '';
     const isSecure = (process.env['NEXTAUTH_URL'] ?? '').startsWith('https');
     const cookieName = isSecure ? '__Secure-authjs.session-token' : 'authjs.session-token';
 
