@@ -31,6 +31,7 @@ export interface ClaimUser {
 export interface ClaimDbUser {
   name: string;
   globalRole: string;
+  isActive: boolean;
 }
 
 /**
@@ -38,13 +39,14 @@ export interface ClaimDbUser {
  * @param user   로그인 직후에만 전달되는 인증 사용자 (이후 호출은 undefined)
  * @param now    현재 시각(ms) — 테스트 주입용
  * @param fetchUser  id로 DB 사용자 조회 (의존성 주입 — 테스트/prisma 분리)
+ * @returns 갱신된 claim, 또는 세션 무효화 시 null(삭제·비활성 사용자)
  */
 export async function resolveJwtClaims(
   token: JwtClaims,
   user: ClaimUser | undefined,
   now: number,
   fetchUser: (id: string) => Promise<ClaimDbUser | null>,
-): Promise<JwtClaims> {
+): Promise<JwtClaims | null> {
   // 로그인: authorize가 이미 DB를 거쳤으므로 그대로 채우고 동기화 시각 기록.
   if (user) {
     token.id = user.id;
@@ -59,11 +61,15 @@ export async function resolveJwtClaims(
     const stale = !token.name || now - (token.refreshedAt ?? 0) > JWT_CLAIM_TTL_MS;
     if (stale) {
       const dbUser = await fetchUser(token.id);
-      if (dbUser) {
-        token.name = dbUser.name;
-        token.role = dbUser.globalRole;
-        token.refreshedAt = now;
+      // 삭제(null)·비활성 사용자 → 세션 무효화. null을 받은 jwt 콜백이 NextAuth에 null을
+      // 반환하면 세션 쿠키가 폐기되어 최대 30일짜리 좀비 세션이 끊긴다(H2). 또한 매 요청
+      // DB 재조회(thrash)도 무효화로 끝난다.
+      if (!dbUser || !dbUser.isActive) {
+        return null;
       }
+      token.name = dbUser.name;
+      token.role = dbUser.globalRole;
+      token.refreshedAt = now;
     }
   }
 
