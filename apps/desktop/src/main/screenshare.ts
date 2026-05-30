@@ -9,10 +9,13 @@ export function configureScreenShare(): void {
 
   ses.setDisplayMediaRequestHandler(
     (_request, callback) => {
-      desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
-        const screen = sources.find((s) => s.id.startsWith('screen:')) ?? sources[0];
-        callback(screen ? { video: screen } : {});
-      });
+      desktopCapturer
+        .getSources({ types: ['screen', 'window'] })
+        .then((sources) => {
+          const screen = sources.find((s) => s.id.startsWith('screen:')) ?? sources[0];
+          callback(screen ? { video: screen } : {});
+        })
+        .catch(() => callback({}));
     },
     // macOS에서 가능하면 OS 네이티브 SCContentSharingPicker 사용(소스 선택 UI).
     { useSystemPicker: true },

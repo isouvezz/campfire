@@ -11,7 +11,14 @@ export function registerBadge(): void {
     if (process.platform === 'win32') {
       const win = getMainWindow();
       if (!win) return;
-      win.setOverlayIcon(n > 0 ? nativeImage.createEmpty() : null, n > 0 ? `${n} unread` : '');
+      if (n > 0) {
+        const dot = nativeImage.createFromDataURL(
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR42mNgGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFAwLAACUmwHB0e1tQQAAAABJRU5ErkJggg==',
+        );
+        win.setOverlayIcon(dot, `${n} unread`);
+      } else {
+        win.setOverlayIcon(null, '');
+      }
     }
   });
 }

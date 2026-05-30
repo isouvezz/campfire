@@ -10,7 +10,7 @@ export function getMainWindow(): BrowserWindow | null {
   return mainWindow;
 }
 
-export function createMainWindow(): BrowserWindow {
+export function createMainWindow(startPath?: string): BrowserWindow {
   const state = windowStateKeeper({ defaultWidth: 1280, defaultHeight: 800 });
 
   mainWindow = new BrowserWindow({
@@ -53,7 +53,13 @@ export function createMainWindow(): BrowserWindow {
 
   mainWindow.webContents.on('did-fail-load', (_e, code, _desc, validatedURL) => {
     if (code === -3) return; // aborted (정상 네비)
-    if (validatedURL.startsWith(APP_URL)) {
+    let failedOrigin = '';
+    try {
+      failedOrigin = new URL(validatedURL).origin;
+    } catch {
+      failedOrigin = '';
+    }
+    if (failedOrigin === new URL(APP_URL).origin) {
       const errorPage = path.join(__dirname, 'renderer', 'error.html');
       void mainWindow?.loadFile(errorPage, { query: { retry: APP_URL } });
     }
@@ -67,7 +73,7 @@ export function createMainWindow(): BrowserWindow {
     }
   });
 
-  void mainWindow.loadURL(APP_URL);
+  void mainWindow.loadURL(startPath ? APP_URL.replace(/\/$/, '') + startPath : APP_URL);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

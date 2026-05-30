@@ -10,9 +10,10 @@ import {
   handleDeepLink,
   extractDeepLinkFromArgv,
 } from './deeplink';
+import { parseDeepLink } from './deeplink-parse';
 import { registerBadge } from './badge';
 import { registerNotifications } from './notifications';
-import { enableAutoLaunch } from './autolaunch';
+import { enableAutoLaunchOnce } from './autolaunch';
 import { initAutoUpdater } from './updater';
 
 // 단일 인스턴스 — 2차 기동은 기존 창 포커스 + 딥링크 디스패치.
@@ -35,15 +36,16 @@ if (!gotLock) {
   app.whenReady().then(() => {
     configureSessionPermissions();
     configureScreenShare();
-    createMainWindow();
+    // Windows 콜드스타트(프로토콜 기동) 딥링크는 창 생성 전에 계산해 startPath로 전달(이중 로드 방지).
+    const initialDeepLink = extractDeepLinkFromArgv(process.argv);
+    const initialRoute = initialDeepLink ? parseDeepLink(initialDeepLink) : null;
+    createMainWindow(initialRoute?.webPath);
     buildAppMenu();
     createTray();
     registerBadge();
     registerNotifications();
-    enableAutoLaunch(true);
+    enableAutoLaunchOnce();
     initAutoUpdater();
-    // Windows 콜드스타트(프로토콜 기동) argv 처리.
-    handleDeepLink(extractDeepLinkFromArgv(process.argv));
 
     app.on('activate', () => {
       if (!require('electron').BrowserWindow.getAllWindows().length) createMainWindow();
