@@ -266,8 +266,14 @@ export function AppShell() {
           : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
         const isDm = payload.isDirectMessage ?? (ch?.type === 'DM' || (!ch && !classId));
 
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          // 탭 보임 → 인앱 토스트 (OS 알림은 포커스 시 설계상 억제되므로 이 갭을 메움)
+        // 창이 보이고 + 실제 포커스(활성 창)일 때만 인앱 토스트.
+        // visibilityState만 보면 다른 앱 뒤에 가려진(=포커스 아님) 창도 'visible'이라
+        // 토스트가 안 보이는 배경 창에 떠 버린다. hasFocus()로 "지금 캠프파이어를 보고 있나"를
+        // 정확히 판정 → 그 외(최소화·숨김·포커스 아님)엔 OS 알림(슬랙형 우상단 배너).
+        const isActivelyViewing =
+          typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus();
+        if (isActivelyViewing) {
+          // 보고 있는 중 → 인앱 토스트 (OS 알림은 포커스 시 설계상 억제되므로 이 갭을 메움)
           const id = `${payload.channelId}:${payload.userId}:${Date.now()}`;
           setMentionToasts((prev) => [
             {
@@ -284,7 +290,7 @@ export function AppShell() {
           ].slice(0, 4));
           setTimeout(() => { beginDismissMentionToast(id); }, 6000);
         } else {
-          // 탭 숨김 → 기존 OS 알림
+          // 최소화·숨김·포커스 아님 → OS 알림(슬랙형 우상단 배너)
           void import('@/lib/browser-notification').then((m) => {
             const title = isDm
               ? `${payload.userName}님의 메시지`
