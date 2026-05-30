@@ -34,6 +34,7 @@
 | 전송 방식 | 링크 복사(이메일 발송 없음) |
 | 링크 유형 | 재사용(만료 + revoke) |
 | 역할 | 생성 시 선택, 역할별 링크. 생성자의 `getAssignableRoles` 범위 이내 |
+| 만료 | 생성 시 **직접 날짜 지정(필수)**. 과거 불가, 상한 cap(최대 now+365일). 무기한 없음 |
 | 계정 없는 외부인 | 토큰 게이트 가입 허용(이름+이메일+비번). 입력 이메일이 기존 계정이면 가입 거부→로그인 유도 |
 
 ## 4. 설계
@@ -68,10 +69,11 @@ model ClassInvitation {
 
 기존 members route의 권한 패턴(`isManagementRole` + escalation 가드)을 그대로 따른다.
 
-- **`POST /api/v1/classes/:classId/invitations`** — body `{ role }`.
+- **`POST /api/v1/classes/:classId/invitations`** — body `{ role, expiresAt }` (ISO 8601).
   - 권한: 해당 클래스 MANAGER 또는 글로벌 ADMIN.
   - **역할 가드**: `role`이 생성자의 `getAssignableRoles(globalRole, enrollmentRole)` 범위 이내여야 함(아니면 403). (members route와 동일: 비ADMIN은 MANAGER 역할 초대 불가.)
-  - 토큰 생성 + `expiresAt = now + 7일` + DB insert. 반환 `{ id, token, url, role, expiresAt }`.
+  - **만료 검증**: `expiresAt`은 필수 · 미래여야 함 · `now + MAX_INVITE_DAYS(365)` 이하. 위반 시 400. (무기한 없음.)
+  - 토큰 생성 + DB insert. 반환 `{ id, token, url, role, expiresAt }`.
 - **`GET /api/v1/classes/:classId/invitations`** — 활성(미폐기·미만료) 목록. 권한 동일.
 - **`DELETE /api/v1/classes/:classId/invitations/:id`** — `revokedAt = now`. 권한 동일.
 
@@ -101,7 +103,7 @@ model ClassInvitation {
 
 ### 4.5 관리 UI
 - **ClassSettingsModal 멤버 탭**에 "초대 링크" 섹션 추가:
-  - 역할 선택(생성자 assignable 범위) + "링크 만들기" → 생성된 링크 **복사 버튼**.
+  - 역할 선택(생성자 assignable 범위) + **만료 날짜 선택(date picker, 필수, 기본값 7일 후 제안, 최대 1년)** + "링크 만들기" → 생성된 링크 **복사 버튼**.
   - 활성 링크 목록(역할·만료·생성일) + 각 항목 **폐기(revoke)** 버튼.
 
 ## 5. 데이터 흐름
@@ -127,7 +129,7 @@ model ClassInvitation {
 
 ## 7. 테스트 계획
 - 토큰 생성/검증 유틸(랜덤·만료·revoke 판정) 단위 테스트.
-- `POST /invitations` 권한·역할 가드(비ADMIN MANAGER 초대 403, assignable 위반 403).
+- `POST /invitations` 권한·역할 가드(비ADMIN MANAGER 초대 403, assignable 위반 403), 만료 검증(과거/상한초과 400, 정상 통과).
 - `GET /invitations/:token` 만료/폐기/정상.
 - `POST accept`: 세션O 등록, 신규가입 생성+등록, 기존 이메일 409, 이미 멤버 no-op.
 - 멤버탭 초대 섹션 렌더·생성·복사·폐기(컴포넌트 테스트).
