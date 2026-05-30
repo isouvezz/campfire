@@ -13,6 +13,7 @@ import {
 import { registerBadge } from './badge';
 import { registerNotifications } from './notifications';
 import { enableAutoLaunch } from './autolaunch';
+import { initAutoUpdater } from './updater';
 
 // 단일 인스턴스 — 2차 기동은 기존 창 포커스 + 딥링크 디스패치.
 const gotLock = app.requestSingleInstanceLock();
@@ -40,6 +41,7 @@ if (!gotLock) {
     registerBadge();
     registerNotifications();
     enableAutoLaunch(true);
+    initAutoUpdater();
     // Windows 콜드스타트(프로토콜 기동) argv 처리.
     handleDeepLink(extractDeepLinkFromArgv(process.argv));
 
