@@ -1,2 +1,22 @@
-// placeholder — replaced in Task 5
-export {};
+import { contextBridge, ipcRenderer } from 'electron';
+import { IPC } from '../main/ipc';
+
+const api = {
+  isDesktop: true as const,
+  appVersion: process.env['CAMPFIRE_APP_VERSION'] ?? '',
+  /** 웹 → 메인: 미읽음 수 네이티브 뱃지. */
+  setBadge(count: number): void {
+    ipcRenderer.send(IPC.setBadge, Math.max(0, Math.floor(count)));
+  },
+  /** 메인 → 웹: campfire:// 딥링크 도착(라우팅 경로 전달). */
+  onDeepLink(cb: (path: string) => void): void {
+    ipcRenderer.on(IPC.deepLink, (_e, p: string) => cb(p));
+  },
+  /** 메인 → 웹: 네이티브 알림 클릭(해당 경로로 네비). */
+  onNotificationActivated(cb: (path: string) => void): void {
+    ipcRenderer.on(IPC.notificationActivated, (_e, p: string) => cb(p));
+  },
+};
+
+export type CampfireDesktopApi = typeof api;
+contextBridge.exposeInMainWorld('campfireDesktop', api);
