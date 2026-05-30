@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { it, expect, vi, beforeEach } from 'vitest';
 const { mockAuth, mockPrisma, mockIssue, mockHash } = vi.hoisted(() => ({
   mockAuth: vi.fn(), mockIssue: vi.fn(), mockHash: vi.fn(),
   mockPrisma: { classInvitation: { findUnique: vi.fn(), update: vi.fn() }, enrollment: { findUnique: vi.fn(), create: vi.fn() }, user: { findUnique: vi.fn(), create: vi.fn() } },

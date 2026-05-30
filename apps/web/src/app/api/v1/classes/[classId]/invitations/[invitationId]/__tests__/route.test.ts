@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { it, expect, vi, beforeEach } from 'vitest';
 const { mockAuth, mockPrisma } = vi.hoisted(() => ({ mockAuth: vi.fn(), mockPrisma: { enrollment: { findUnique: vi.fn() }, classInvitation: { updateMany: vi.fn() } } }));
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));

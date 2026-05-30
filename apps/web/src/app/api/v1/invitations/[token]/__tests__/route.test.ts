@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { it, expect, vi, beforeEach } from 'vitest';
 const { mockPrisma } = vi.hoisted(() => ({ mockPrisma: { classInvitation: { findUnique: vi.fn() } } }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 import { GET } from '../route';

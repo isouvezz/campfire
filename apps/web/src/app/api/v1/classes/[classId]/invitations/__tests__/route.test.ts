@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { it, expect, vi, beforeEach } from 'vitest';
 const { mockAuth, mockPrisma } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockPrisma: { enrollment: { findUnique: vi.fn() }, classInvitation: { create: vi.fn(), findMany: vi.fn() } },
@@ -6,7 +6,7 @@ const { mockAuth, mockPrisma } = vi.hoisted(() => ({
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 vi.mock('@/lib/env', () => ({ env: { auth: { nextauthUrl: 'https://campfire.likelion.net' } } }));
-import { POST, GET } from '../route';
+import { POST } from '../route';
 
 const ctx = { params: Promise.resolve({ classId: 'c1' }) };
 const future = new Date(Date.now() + 7 * 86400_000).toISOString();
