@@ -182,7 +182,7 @@ export function ProfileFooter({
           userId={userId}
           userName={userName}
           userEmail={session?.user?.email ?? ''}
-          userRole={session?.user?.role ?? ''}
+          userRole={enrollmentRole ?? ''}
           userAvatarUrl={resolvedAvatarUrl}
           isOpen={true}
           onClose={() => setShowProfileSettings(false)}
