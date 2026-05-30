@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { compare } from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
+import { verifyPassword } from '@/lib/auth-password';
 import { issueSessionCookie } from '@/lib/session-cookie';
 import { getMaxLoginAttempts } from '@/lib/system-settings';
 import { redisRateLimit } from '@/lib/redis-rate-limit';
@@ -27,22 +27,12 @@ export async function POST(req: Request) {
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
-    }
 
-    if (!user.isActive) {
-      // 비활성/정지 계정 — 로그인 차단.
-      return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
-    }
+    // 사용자 부재 시에도 bcrypt 비교를 수행해 응답시간을 균일화한다(timing enumeration 방지, M2).
+    const valid = await verifyPassword(password, user?.passwordHash);
 
-    if (!user.passwordHash) {
-      // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
-      return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
-    }
-
-    const valid = await compare(password, user.passwordHash);
-    if (!valid) {
+    // 부재·비활성·SSO 전용(비번 없음)·비번 불일치 — 모두 동일 응답으로 거부(존재 여부 비노출).
+    if (!user || !user.isActive || !user.passwordHash || !valid) {
       return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
     }
 

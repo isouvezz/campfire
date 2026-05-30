@@ -1,7 +1,7 @@
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
-import { compare } from 'bcryptjs';
 import { prisma } from './prisma';
+import { verifyPassword } from './auth-password';
 import { resolveJwtClaims } from './auth-claims';
 import './auth.types';
 
@@ -27,23 +27,11 @@ const nextAuth = NextAuth({
           where: { email },
         });
 
-        if (!user) {
-          return null;
-        }
+        // 사용자 부재 시에도 bcrypt 비교를 수행해 응답시간을 균일화한다(timing enumeration 방지, M2).
+        const isPasswordValid = await verifyPassword(password, user?.passwordHash);
 
-        if (!user.isActive) {
-          // 비활성/정지 계정 — 로그인 차단.
-          return null;
-        }
-
-        if (!user.passwordHash) {
-          // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
-          return null;
-        }
-
-        const isPasswordValid = await compare(password, user.passwordHash);
-
-        if (!isPasswordValid) {
+        // 부재·비활성·SSO 전용(비번 없음)·비번 불일치 — 모두 동일하게 거부(존재 여부 비노출).
+        if (!user || !user.isActive || !user.passwordHash || !isPasswordValid) {
           return null;
         }
 
@@ -100,6 +88,17 @@ const nextAuth = NextAuth({
         session.user.name = token['name'] as string;
       }
       return session;
+    },
+    redirect({ url, baseUrl }) {
+      // open redirect 방지(M3) — 클라이언트가 보낸 callbackUrl을 서버에서도 검증.
+      // 상대경로(/...) 또는 같은 출처만 허용하고, 외부/위조 URL은 baseUrl로 폴백한다.
+      if (url.startsWith('/')) return `${baseUrl}${url}`;
+      try {
+        if (new URL(url).origin === baseUrl) return url;
+      } catch {
+        // malformed URL — baseUrl로 폴백
+      }
+      return baseUrl;
     },
   },
   pages: {
