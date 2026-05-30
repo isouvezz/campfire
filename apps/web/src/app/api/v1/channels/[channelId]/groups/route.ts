@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canManageChannelMeta } from '@/lib/permissions/channel-access';
+import { isManagementRole } from '@campfire/shared';
 import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 const AddGroupsSchema = z.object({
@@ -42,6 +43,11 @@ export const POST = withErrorHandler(async (
   });
   if (!allowed) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot manage groups' } }, { status: 403 });
+  }
+  // canManageChannelMeta는 공개 채널/사설 멤버에게 '가시성'으로 true를 줄 수 있어, 그룹 ACL '변경'은
+  // 관리 역할(MANAGER/ADMIN)로 한 번 더 게이트한다(members 라우트와 동일). 일반 학생의 ACL 변경 차단.
+  if (!isManagementRole(enrollment?.role) && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only managers can manage channel groups' } }, { status: 403 });
   }
 
   // 클래스 소속 검증

@@ -24,6 +24,12 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx: RouteContext
     );
   }
 
+  // URL의 classId로 스코프 검증 — 다른 클래스의 enrollment를 id만으로 변경하는 것 방지(스코핑 정확성).
+  const existing = await prisma.enrollment.findUnique({ where: { id: memberId }, select: { classId: true } });
+  if (!existing || existing.classId !== classId) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Member not found in this class' } }, { status: 404 });
+  }
+
   const enrollment = await prisma.enrollment.update({
     where: { id: memberId },
     data: { role: parsedRole.data },
@@ -42,6 +48,12 @@ export const DELETE = withErrorHandler(async (_req: NextRequest, ctx: RouteConte
   }
 
   const { classId, memberId } = await ctx.params;
+
+  // URL의 classId로 스코프 검증 — 다른 클래스의 enrollment를 id만으로 삭제하는 것 방지.
+  const existing = await prisma.enrollment.findUnique({ where: { id: memberId }, select: { classId: true } });
+  if (!existing || existing.classId !== classId) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Member not found in this class' } }, { status: 404 });
+  }
 
   await prisma.enrollment.delete({ where: { id: memberId } });
 

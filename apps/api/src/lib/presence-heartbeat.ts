@@ -68,7 +68,13 @@ export async function sweepStalePresence(): Promise<{
 
   let closedDwells = 0;
   for (const { id } of rows) {
-    closedDwells += await closeAllForUser(id, 'heartbeat_timeout');
+    // 한 사용자 dwell 마감 실패가 나머지 사용자 처리를 막지 않게(이미 OFFLINE 전환 완료).
+    // 못 닫은 세션은 다음 orphan cleanup이 보완한다.
+    try {
+      closedDwells += await closeAllForUser(id, 'heartbeat_timeout');
+    } catch (err) {
+      console.error('[presence-heartbeat] closeAllForUser 실패 user=' + id, err);
+    }
   }
 
   return { transitioned: rows.length, closedDwells };

@@ -2,6 +2,7 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PortalPopover } from '@/components/ui/PortalPopover';
+import { safeSessionStorage } from '@/lib/storage';
 import {
   LiveKitRoom,
   ParticipantTile,
@@ -932,9 +933,9 @@ function VideoControlBar({
   toastRef.current = toast;
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('campfire:mic-off-hint')) return;
+      if (safeSessionStorage.getItem('campfire:mic-off-hint')) return;
       toastRef.current('마이크가 꺼진 채로 입장했습니다. 발언하려면 마이크 버튼을 켜주세요.', 'info');
-      sessionStorage.setItem('campfire:mic-off-hint', '1');
+      safeSessionStorage.setItem('campfire:mic-off-hint', '1');
     } catch { /* private mode */ }
   }, []);
 
@@ -989,9 +990,9 @@ function VideoControlBar({
     if (!isScreenOn) {
       // 첫 클릭 시 소리 공유 안내 — sessionStorage로 세션당 1회만 표시.
       try {
-        if (!sessionStorage.getItem('campfire:screenshare-audio-hint')) {
+        if (!safeSessionStorage.getItem('campfire:screenshare-audio-hint')) {
           toast('소리를 같이 송출하려면 "탭" 선택 + "탭 오디오 공유" 체크 (Chrome/Edge만)', 'info');
-          sessionStorage.setItem('campfire:screenshare-audio-hint', '1');
+          safeSessionStorage.setItem('campfire:screenshare-audio-hint', '1');
         }
       } catch { /* private mode 등 */ }
     }

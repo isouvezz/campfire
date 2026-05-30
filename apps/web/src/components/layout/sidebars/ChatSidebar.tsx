@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings, FolderPlus, Plus, BellOff } from 'lucide-react';
+import { safeSessionStorage } from '@/lib/storage';
 import { DndContext, DragOverlay, closestCorners, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useSortable, arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
@@ -245,12 +246,12 @@ export const ChatSidebar = memo(function ChatSidebar({
   useEffect(() => {
     if (!scrollKey || !scrollRef.current) return;
     const saved = (() => {
-      try { return parseInt(sessionStorage.getItem(scrollKey) ?? '0', 10) || 0; } catch { return 0; }
+      try { return parseInt(safeSessionStorage.getItem(scrollKey) ?? '0', 10) || 0; } catch { return 0; }
     })();
     scrollRef.current.scrollTop = saved;
     const el = scrollRef.current;
     function onScroll() {
-      try { sessionStorage.setItem(scrollKey!, String(el.scrollTop)); } catch { /* private mode */ }
+      try { safeSessionStorage.setItem(scrollKey!, String(el.scrollTop)); } catch { /* private mode */ }
     }
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => { el.removeEventListener('scroll', onScroll); };

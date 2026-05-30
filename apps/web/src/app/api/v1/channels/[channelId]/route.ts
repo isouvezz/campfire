@@ -8,8 +8,8 @@ import { canManageChannelMeta } from '@/lib/permissions/channel-access';
 import { emitChannelAccessChanged } from '@/lib/socket-emitter';
 
 const PatchChannelSchema = z.object({
-  name: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
+  name: z.string().trim().min(1).max(50).optional(),
+  description: z.string().max(500).nullable().optional(),
   position: z.number().int().optional(),
   allowManagerBypass: z.boolean().optional(),
   categoryId: z.string().nullable().optional(),

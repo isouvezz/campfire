@@ -53,7 +53,12 @@ async function captureStreamToBlob(stream: MediaStream): Promise<{ blob: Blob; f
   video.muted = true;
   video.playsInline = true;
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('video load timeout')), 3000);
+    const timer = setTimeout(() => {
+      // 타임아웃 시에도 stream 참조를 끊어 off-screen video 누수 방지(성공 경로의 cleanup은 미도달).
+      video.pause();
+      video.srcObject = null;
+      reject(new Error('video load timeout'));
+    }, 3000);
     video.onloadedmetadata = () => {
       clearTimeout(timer);
       void video.play().then(() => resolve()).catch(() => resolve());

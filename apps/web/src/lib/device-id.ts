@@ -9,6 +9,8 @@
  * SSR-safe: typeof window 체크.
  */
 
+import { safeLocalStorage } from '@/lib/storage';
+
 const STORAGE_KEY = 'campfire:deviceId';
 // localStorage 차단(시크릿 모드/스토리지 quota 등) 시 module-scope 캐시로 세션 내 일관성 유지.
 // 같은 페이지 lifetime 동안엔 같은 deviceId 반환 → token route 'auto' mode 결정 정확.
@@ -19,19 +21,11 @@ let memoryDeviceId: string | null = null;
 export function getDeviceId(): string {
   if (typeof window === 'undefined') return 'server';
   if (memoryDeviceId) return memoryDeviceId;
-  let id = '';
-  try {
-    id = window.localStorage.getItem(STORAGE_KEY) ?? '';
-  } catch {
-    /* private mode / storage 제한 */
-  }
+  // safeLocalStorage가 private mode/스토리지 차단을 내부 처리(실패 시 null) → memoryDeviceId로 세션 일관성.
+  let id = safeLocalStorage.getItem(STORAGE_KEY) ?? '';
   if (!id) {
     id = generateUuid();
-    try {
-      window.localStorage.setItem(STORAGE_KEY, id);
-    } catch {
-      /* 스토리지 쓰기 실패 — memoryDeviceId 캐시로 세션 일관성 유지 */
-    }
+    safeLocalStorage.setItem(STORAGE_KEY, id);
   }
   memoryDeviceId = id;
   return id;

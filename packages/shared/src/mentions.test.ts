@@ -1,0 +1,30 @@
+import { describe, it, expect } from 'vitest';
+import { parseContentMentions } from './mentions';
+
+describe('parseContentMentions — @all', () => {
+  it('공백/끝 경계의 @all을 인식한다', () => {
+    expect(parseContentMentions('@all').mentionsEveryone).toBe(true);
+    expect(parseContentMentions('여러분 @all 확인').mentionsEveryone).toBe(true);
+  });
+
+  it('@all 뒤 구두점(@all!, @all,)도 인식한다', () => {
+    expect(parseContentMentions('@all!').mentionsEveryone).toBe(true);
+    expect(parseContentMentions('공지 @all, 확인').mentionsEveryone).toBe(true);
+    expect(parseContentMentions('@all.').mentionsEveryone).toBe(true);
+  });
+
+  it('단어 일부인 @all은 오탐하지 않는다', () => {
+    expect(parseContentMentions('me@all.com').mentionsEveryone).toBe(false);
+    expect(parseContentMentions('@allteam').mentionsEveryone).toBe(false);
+  });
+});
+
+describe('parseContentMentions — 그룹 슬러그', () => {
+  it('@@slug를 파싱하고 중복 제거한다', () => {
+    expect(parseContentMentions('@@team-a hi @@team-a').groupSlugs).toEqual(['team-a']);
+  });
+
+  it('멘션 없으면 빈 배열', () => {
+    expect(parseContentMentions('일반 메시지').groupSlugs).toEqual([]);
+  });
+});

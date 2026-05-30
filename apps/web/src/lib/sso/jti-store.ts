@@ -15,20 +15,43 @@ export async function consumeJti(store: JtiStore, jti: string, ttlSec: number): 
   return store.setIfAbsent(`sso:jti:${jti}`, ttlSec);
 }
 
-let client: RedisClientType | undefined;
+// 연결을 Promise로 캐시. error/end 또는 connect 실패 시 null로 리셋해 다음 호출이 새 client를
+// 만들도록 한다(Redis 재시작/끊김 후에도 자가 복구). stt-pool.ts와 동일 패턴.
+let cachedClient: Promise<RedisClientType> | null = null;
 
-/** 운영(web×2) 공유용 Redis 기반 JtiStore. socket-emitter.ts와 동일한 createClient 패턴. */
+function getClient(): Promise<RedisClientType> {
+  if (cachedClient) return cachedClient;
+  const create = async (): Promise<RedisClientType> => {
+    const client: RedisClientType = createClient({ url: env.redis.url });
+    client.on('error', (err: Error) => {
+      console.error('[sso:jti-store] redis error:', err.message);
+      cachedClient = null;
+    });
+    client.on('end', () => {
+      cachedClient = null;
+    });
+    await client.connect();
+    return client;
+  };
+  cachedClient = create().catch((err: unknown) => {
+    cachedClient = null;
+    throw err;
+  });
+  return cachedClient;
+}
+
+/** 운영(web×2) 공유용 Redis 기반 JtiStore. */
 export async function getRedisJtiStore(): Promise<JtiStore> {
-  if (!client) {
-    client = createClient({ url: env.redis.url }) as RedisClientType;
-    client.on('error', (err: Error) => console.error('[sso:jti-store]', err.message));
-  }
-  if (!client.isOpen) await client.connect();
-  const c = client;
+  const client = await getClient();
   return {
     async setIfAbsent(key: string, ttlSec: number) {
-      const res = await c.set(key, '1', { NX: true, EX: ttlSec });
+      const res = await client.set(key, '1', { NX: true, EX: ttlSec });
       return res === 'OK';
     },
   };
+}
+
+/** test-only: cached client 초기화. */
+export function _resetForTests(): void {
+  cachedClient = null;
 }
