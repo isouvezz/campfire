@@ -19,6 +19,7 @@ import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { ClassMonitoringView } from '@/features/recordings/components/ClassMonitoringView';
 import { useSocket } from '@/features/chat/hooks/useSocket';
+import { useSustainedDisconnect } from '@/features/chat/hooks/useSustainedDisconnect';
 import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
@@ -79,6 +80,8 @@ export function AppShell() {
     : channels.find((ch) => ch.id === routeChannelId) ?? null;
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
   const { socket, isConnected } = useSocket();
+  // 끊김 배너는 미연결이 2.5s 이상 지속될 때만 — 초기 연결 핸드셰이크·짧은 재연결 블립엔 숨김.
+  const showDisconnectBanner = useSustainedDisconnect(!!socket && !isConnected);
   const socketRef = useRef(socket);
   socketRef.current = socket;
   const { mentionCounts, hasUnread: hasUnreadByChannel, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket, session?.user?.id ?? null);
@@ -849,8 +852,8 @@ export function AppShell() {
           </button>
         </div>
 
-        {/* 소켓 연결 해제 배너 */}
-        {socket && !isConnected && (
+        {/* 소켓 연결 해제 배너 — 지속 미연결(2.5s↑)일 때만, 초기 연결/짧은 블립은 숨김 */}
+        {showDisconnectBanner && (
           <div className="flex items-center justify-center gap-2 bg-red-900/60 px-4 py-1.5 text-xs text-red-200 animate-fade-in">
             <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
