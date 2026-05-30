@@ -132,7 +132,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
       <button
         type="button"
         onClick={onToggle}
-        className="flex flex-1 items-center gap-1 text-[12px] text-zinc-500 hover:text-zinc-300"
+        className="flex flex-1 items-center gap-1 text-[12px] text-zinc-400 hover:text-zinc-200"
         aria-label={collapsed ? '펼치기' : '접기'}
       >
         <span className="truncate text-left">{name}</span>
