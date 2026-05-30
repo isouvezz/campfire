@@ -4,6 +4,10 @@ import { ToastProvider } from '@/components/Toast';
 import { getSiteName } from '@/lib/system-settings';
 import './globals.css';
 
+// admin 전 페이지를 동적 렌더로 강제 — 정적 prerender + s-maxage 캐시가 nginx에서 미들웨어를
+// 우회해 비-ADMIN에게 대시보드 셸이 노출되던 문제(C1) 차단. 매 요청이 미들웨어 게이트를 거친다.
+export const dynamic = 'force-dynamic';
+
 export async function generateMetadata(): Promise<Metadata> {
   const siteName = await getSiteName();
   return {
