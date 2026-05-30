@@ -35,14 +35,16 @@ export function useChannelDraft(channelId: string | null, editor: Editor | null)
     if (stored) {
       try {
         const json = JSON.parse(stored);
-        editor.commands.setContent(json);
+        // emitUpdate:false — 프로그램적 복원은 onUpdate(=타이핑 신호)를 발생시키면 안 됨.
+        // TipTap v3는 기본 emitUpdate:true라, 안 끄면 채널 진입만으로 "입력 중"이 발신됨.
+        editor.commands.setContent(json, { emitUpdate: false });
       } catch {
         // 손상된 draft — 조용히 제거.
         safeLocalStorage.removeItem(DRAFT_KEY_PREFIX + channelId);
       }
     } else {
       // 채널 전환 시 이전 채널 draft가 editor에 남아있을 수 있어 명시 clear.
-      editor.commands.clearContent();
+      editor.commands.clearContent(false); // emitUpdate:false
     }
     restoredForChannelRef.current = channelId;
   }, [channelId, editor]);
@@ -76,7 +78,7 @@ export function useChannelDraft(channelId: string | null, editor: Editor | null)
 
   function clearDraft() {
     if (channelId) safeLocalStorage.removeItem(DRAFT_KEY_PREFIX + channelId);
-    if (editor) editor.commands.clearContent();
+    if (editor) editor.commands.clearContent(false); // emitUpdate:false — 전송 후 클리어가 타이핑으로 잡히지 않게
   }
 
   return { clearDraft };
