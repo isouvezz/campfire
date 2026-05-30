@@ -46,6 +46,7 @@ import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
+import { isDesktop, onDesktopNavigate, pushBadge } from '@/lib/desktop-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -372,15 +373,33 @@ export function AppShell() {
     }
   }, [searchParams, selectedClassId]);
 
+  // 총 안읽은 수 — 문서 타이틀과 데스크톱 뱃지가 공유하는 단일 집계값.
+  const totalUnreadCount = useMemo(() => {
+    let total = 0;
+    for (const count of mentionCounts.values()) total += count;
+    return total;
+  }, [mentionCounts]);
+
   // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반). branding loaded 전엔 default Campfire.
   // unreadLoaded 전엔 base만 — 0→N flash로 title이 깜빡이는 것 방지.
   useEffect(() => {
     const base = branding.text || 'Campfire';
     if (!unreadLoaded) { document.title = base; return; }
-    let total = 0;
-    for (const count of mentionCounts.values()) total += count;
-    document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${base}` : base;
-  }, [mentionCounts, branding.text, unreadLoaded]);
+    document.title = totalUnreadCount > 0 ? `(${totalUnreadCount > 99 ? '99+' : totalUnreadCount}) ${base}` : base;
+  }, [totalUnreadCount, branding.text, unreadLoaded]);
+
+  // 데스크톱 셸 연동(가산) — 웹에선 isDesktop()=false라 전부 no-op.
+  // 딥링크/알림 클릭 → 라우팅.
+  useEffect(() => {
+    if (!isDesktop()) return;
+    onDesktopNavigate((path) => router.push(path));
+  }, [router]);
+  // 총 안읽은 수 → 네이티브 뱃지(unreadLoaded 후에만 — 0→N flash 방지).
+  useEffect(() => {
+    if (!isDesktop()) return;
+    if (!unreadLoaded) return;
+    pushBadge(totalUnreadCount);
+  }, [totalUnreadCount, unreadLoaded]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
