@@ -32,6 +32,9 @@ const nextAuth = NextAuth({
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user) return null;
 
+        // 비활성/정지 계정 차단
+        if (!user.isActive) return null;
+
         // 관리자만 로그인 허용
         if (user.globalRole !== 'ADMIN') return null;
 

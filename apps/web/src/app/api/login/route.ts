@@ -48,6 +48,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
     }
 
+    if (!user.isActive) {
+      // 비활성/정지 계정 — 로그인 차단.
+      return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
+    }
+
     if (!user.passwordHash) {
       // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
       return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
