@@ -105,6 +105,7 @@ model User {
   lastHeartbeatAt DateTime?  @map("last_heartbeat_at")
 
   enrollments         Enrollment[]
+  createdInvitations  ClassInvitation[] @relation("UserCreatedInvitations")
   messages            Message[]
   readStates          ChannelReadState[]
   reactions           Reaction[]
@@ -163,6 +164,7 @@ model Class {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   enrollments       Enrollment[]
+  invitations       ClassInvitation[]
   channels          Channel[]
   channelCategories ChannelCategory[]
   attendance        Attendance[]
@@ -994,4 +996,21 @@ model StudentConsent {
   @@unique([userId, classId])
   @@index([classId])
   @@map("student_consents")
+}
+
+model ClassInvitation {
+  id          String    @id @default(uuid())
+  classId     String    @map("class_id")
+  role        ClassRole
+  token       String    @unique
+  createdById String    @map("created_by_id")
+  expiresAt   DateTime  @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  usedCount   Int       @default(0) @map("used_count")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  class       Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation("UserCreatedInvitations", fields: [createdById], references: [id])
+
+  @@index([classId])
+  @@map("class_invitations")
 }
