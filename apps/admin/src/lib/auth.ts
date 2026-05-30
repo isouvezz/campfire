@@ -48,14 +48,15 @@ const nextAuth = NextAuth({
   session: { strategy: 'jwt' },
   callbacks: {
     authorized({ auth: session, request: { nextUrl } }) {
-      const isLoggedIn = !!session?.user;
+      // ADMIN 역할만 admin 앱 페이지 접근 허용. web과 동일 AUTH_SECRET·쿠키명을 쓰므로,
+      // role 체크 없이 isLoggedIn만 보면 일반 USER의 web 세션 쿠키로 admin 페이지가 열린다.
+      const isAdmin = session?.user?.role === 'ADMIN';
       // basePath=/admin: nextUrl.pathname은 basePath 포함 전체 경로
       if (nextUrl.pathname.endsWith('/login')) {
-        if (isLoggedIn) return Response.redirect(new URL('/admin', nextUrl.origin));
-        return true;
+        if (isAdmin) return Response.redirect(new URL('/admin', nextUrl.origin));
+        return true; // 익명/비-ADMIN은 로그인 페이지 노출(로그인 자체는 authorize에서 ADMIN만 통과)
       }
-      if (!isLoggedIn) return false;
-      return true;
+      return isAdmin; // ADMIN 아니면 차단 → NextAuth가 signIn(/login)으로 리다이렉트
     },
     jwt({ token, user }) {
       if (user) { token['id'] = user.id; token['role'] = user.role; }
