@@ -1,4 +1,4 @@
-import { compare } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 
 // 사용자 부재·비밀번호 없음일 때도 동일 비용의 bcrypt 비교를 수행하기 위한 더미 해시.
 // 이게 없으면 존재하지 않는 이메일은 compare를 건너뛰어 빨리 응답 → 응답시간 차이로
@@ -19,4 +19,9 @@ export async function verifyPassword(
     return false;
   }
   return compare(password, hash);
+}
+
+/** 비밀번호를 bcrypt로 해싱(cost 10). 회원가입·비번설정 경로에서 사용. */
+export async function hashPassword(password: string): Promise<string> {
+  return hash(password, 10);
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { hashSync } from 'bcryptjs';
-import { verifyPassword } from './auth-password';
+import { verifyPassword, hashPassword } from './auth-password';
 
 describe('verifyPassword (M2 timing guard)', () => {
   it('올바른 비밀번호 → true', async () => {
@@ -19,5 +19,14 @@ describe('verifyPassword (M2 timing guard)', () => {
 
   it('hash가 undefined(SSO 전용 계정) → false', async () => {
     expect(await verifyPassword('anything', undefined)).toBe(false);
+  });
+});
+
+describe('hashPassword', () => {
+  it('해시 후 verifyPassword로 검증된다', async () => {
+    const hash = await hashPassword('s3cret-pw');
+    expect(hash).toMatch(/^\$2[aby]\$/);
+    expect(await verifyPassword('s3cret-pw', hash)).toBe(true);
+    expect(await verifyPassword('wrong', hash)).toBe(false);
   });
 });
