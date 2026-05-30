@@ -1,0 +1,65 @@
+import { BrowserWindow, shell } from 'electron';
+import path from 'node:path';
+import windowStateKeeper from 'electron-window-state';
+import { APP_URL, ALLOWED_ORIGINS } from './config';
+import { isInAppUrl } from './url-allow';
+
+let mainWindow: BrowserWindow | null = null;
+
+export function getMainWindow(): BrowserWindow | null {
+  return mainWindow;
+}
+
+export function createMainWindow(): BrowserWindow {
+  const state = windowStateKeeper({ defaultWidth: 1280, defaultHeight: 800 });
+
+  mainWindow = new BrowserWindow({
+    x: state.x,
+    y: state.y,
+    width: state.width,
+    height: state.height,
+    minWidth: 940,
+    minHeight: 600,
+    backgroundColor: '#1e1f22',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      partition: 'persist:campfire',
+    },
+  });
+
+  state.manage(mainWindow);
+  mainWindow.once('ready-to-show', () => mainWindow?.show());
+
+  // 외부(비-Campfire) 링크는 기본 브라우저로, 같은 origin은 in-app 유지.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!isInAppUrl(url, ALLOWED_ORIGINS)) {
+      void shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    return { action: 'allow' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!isInAppUrl(url, ALLOWED_ORIGINS)) {
+      event.preventDefault();
+      void shell.openExternal(url);
+    }
+  });
+
+  void mainWindow.loadURL(APP_URL);
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+  return mainWindow;
+}
+
+/** 창을 복원·포커스(딥링크/2차 기동/알림 클릭 공용). */
+export function focusMainWindow(): void {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.focus();
+}
