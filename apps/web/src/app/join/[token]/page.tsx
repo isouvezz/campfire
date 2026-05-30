@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 
 interface InviteInfo { classId: string; className: string; role: string }
-const ROLE_LABEL: Record<string, string> = { INSTRUCTOR: '강사', ASSISTANT: '조교', MANAGER: '매니저', MENTOR: '멘토', STUDENT: '수강생' };
 
 export default function JoinPage() {
   const router = useRouter();
@@ -41,7 +41,7 @@ export default function JoinPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4">
       <div className="w-full max-w-sm rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl">
         <h1 className="text-lg font-bold text-white">{info!.className}</h1>
-        <p className="mt-1 text-sm text-zinc-400"><span className="text-orange-400">{ROLE_LABEL[info!.role] ?? info!.role}</span>(으)로 초대되었습니다.</p>
+        <p className="mt-1 text-sm text-zinc-400"><span className="text-orange-400">{ROLE_LABELS[info!.role as ClassRole] ?? info!.role}</span>(으)로 초대되었습니다.</p>
         {error && <div role="alert" className="mt-4 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-400">{error}</div>}
         {loggedIn === true ? (
           <button onClick={() => accept()} disabled={busy} className="mt-5 w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">
