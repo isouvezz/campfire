@@ -1,5 +1,4 @@
 import type { Server } from 'socket.io';
-import { Prisma } from '@prisma/client';
 import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
@@ -132,15 +131,16 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     });
     const enrollmentMap = new Map(enrollments.map((e) => [e.classId, e.role]));
 
-    // 통과된 채널만 dwell 생성 — VOICE는 voice-handler 일임.
-    interface JoinedChannel { id: string; classId: string | null; type: 'TEXT' | 'ANNOUNCEMENT' | 'DM'; }
-    const joinedForDwell: JoinedChannel[] = [];
+    // 배치 join은 실시간 메시지 수신용 socket.join만 수행한다.
+    // 체류(dwell)는 "실제 보고 있는 단일 채널"에서만 생성해야 정확하다(chat:channel:join 경로,
+    // closeOtherTargetsOfSameType로 한 번에 하나만 열림). 과거엔 배치가 구독 채널마다 dwell을
+    // 병렬로 열어 체류 시간이 채널 수만큼(20~70배) 과집계됐음(2026-05-31 수정).
+    let firstClassId: string | null = null;
 
     for (const ch of channels) {
       if (ch.type === 'DM') {
         if (isDmParticipant(ch.name, socket.user.id)) {
           socket.join(`channel:${ch.id}`);
-          joinedForDwell.push({ id: ch.id, classId: null, type: 'DM' });
         }
         continue;
       }
@@ -161,69 +161,18 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       }
 
       socket.join(`channel:${ch.id}`);
-      if (ch.type === 'TEXT' || ch.type === 'ANNOUNCEMENT') {
-        joinedForDwell.push({ id: ch.id, classId: ch.classId, type: ch.type });
+      if (!firstClassId && (ch.type === 'TEXT' || ch.type === 'ANNOUNCEMENT')) {
+        firstClassId = ch.classId;
       }
-      // VOICE는 voice-handler가 dwell 담당 — 여기서는 socket.join만.
+      // VOICE는 voice-handler, 체류 dwell은 단일 join이 담당 — 배치는 socket.join만.
     }
 
-    // 통합 dwell_sessions — 부분 성공 차단 위해 prisma.$transaction으로 일괄 create.
-    // 배치 내 같은 type 다수 채널이 동시에 열려있는 게 정상 (각 채널이 별 row) — closeOther 옵션 불필요.
-    // idempotency: reconnect/단일 join 중복 등으로 이미 열린 (type,targetId)는 skip (중복 orphan 방지).
-    if (joinedForDwell.length > 0) {
-      const existingOpen = await prisma.dwellSession.findMany({
-        where: {
-          userId: socket.user.id,
-          endedAt: null,
-          targetId: { in: joinedForDwell.map((c) => c.id) },
-        },
-        select: { type: true, targetId: true },
-      });
-      const openKeys = new Set(existingOpen.map((e) => `${e.type}:${e.targetId}`));
-      const toCreate = joinedForDwell.filter(
-        (ch) => !openKeys.has(`${ch.type === 'DM' ? 'DM' : 'CHAT_CHANNEL'}:${ch.id}`),
-      );
-      const ops = toCreate.map((ch) =>
-        prisma.dwellSession.create({
-          data: {
-            userId: socket.user.id,
-            classId: ch.classId,
-            type: ch.type === 'DM' ? 'DM' : 'CHAT_CHANNEL',
-            targetId: ch.id,
-            metaJson: Prisma.JsonNull,
-          },
-        }),
-      );
-
+    // 활동 세션(클래스 체류)만 진입 기록 — 체류 dwell은 단일 join에서 생성.
+    if (firstClassId) {
       try {
-        if (ops.length > 0) await prisma.$transaction(ops);
-
-        // 첫 채널의 classId로 activity-session 진입 (기존 동작 유지).
-        const firstClassId = joinedForDwell.find((c) => c.classId)?.classId;
-        if (firstClassId) {
-          try {
-            await recordActivityEnter(socket.user.id, firstClassId);
-          } catch (err) {
-            console.error('[activity-session] batch recordChannelEnter failed:', err);
-          }
-        }
-
-        // 트랜잭션 성공 후 broadcast (각 채널마다 dwell:update).
-        const nowIso = new Date().toISOString();
-        for (const ch of joinedForDwell) {
-          emitDwellUpdate(io, {
-            userId: socket.user.id,
-            classId: ch.classId,
-            type: ch.type === 'DM' ? 'DM' : 'CHAT_CHANNEL',
-            targetId: ch.id,
-            action: 'open',
-            startedAt: nowIso,
-            endedAt: null,
-          });
-        }
+        await recordActivityEnter(socket.user.id, firstClassId);
       } catch (err) {
-        console.error('[chat:channels:join-batch] dwell transaction failed:', err);
-        // 트랜잭션 실패해도 socket.join은 이미 적용 — 다음 단일 join 시 dwell 보정됨.
+        console.error('[activity-session] batch recordChannelEnter failed:', err);
       }
     }
   });
