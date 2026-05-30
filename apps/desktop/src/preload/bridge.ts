@@ -16,6 +16,10 @@ const api = {
   onNotificationActivated(cb: (path: string) => void): void {
     ipcRenderer.on(IPC.notificationActivated, (_e, p: string) => cb(p));
   },
+  /** 웹 → 메인: 알림 클릭 시 창 포커스 + 해당 경로 라우팅 요청. */
+  focusAndNavigate(path: string): void {
+    ipcRenderer.send(IPC.focusAndNavigate, path);
+  },
 };
 
 export type CampfireDesktopApi = typeof api;

@@ -1,4 +1,4 @@
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow, shell, app } from 'electron';
 import path from 'node:path';
 import windowStateKeeper from 'electron-window-state';
 import { APP_URL, ALLOWED_ORIGINS } from './config';
@@ -32,7 +32,9 @@ export function createMainWindow(): BrowserWindow {
   });
 
   state.manage(mainWindow);
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.once('ready-to-show', () => {
+    if (!process.argv.includes('--hidden')) mainWindow?.show();
+  });
 
   // 외부(비-Campfire) 링크는 기본 브라우저로, 같은 origin은 in-app 유지.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -46,6 +48,14 @@ export function createMainWindow(): BrowserWindow {
     if (!isInAppUrl(url, ALLOWED_ORIGINS)) {
       event.preventDefault();
       void shell.openExternal(url);
+    }
+  });
+
+  mainWindow.on('close', (event) => {
+    // 명시적 종료(app.isQuitting)가 아니면 트레이로 최소화.
+    if (!(app as unknown as { isQuitting?: boolean }).isQuitting) {
+      event.preventDefault();
+      mainWindow?.hide();
     }
   });
 
