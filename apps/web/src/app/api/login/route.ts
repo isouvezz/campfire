@@ -3,34 +3,17 @@ import { compare } from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { issueSessionCookie } from '@/lib/session-cookie';
 import { getMaxLoginAttempts } from '@/lib/system-settings';
+import { redisRateLimit } from '@/lib/redis-rate-limit';
 
-// 로그인 시도 제한 (IP 기반, 메모리)
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-const WINDOW_MS = 60 * 1000; // 1분
-
-async function checkRateLimit(ip: string): Promise<boolean> {
-  const now = Date.now();
-  const entry = loginAttempts.get(ip);
-  const maxAttempts = await getMaxLoginAttempts();
-
-  if (!entry || now > entry.resetAt) {
-    loginAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return true;
-  }
-
-  if (entry.count >= maxAttempts) {
-    return false;
-  }
-
-  entry.count++;
-  return true;
-}
+const RATE_LIMIT_WINDOW_SEC = 60; // 1분
 
 export async function POST(req: Request) {
   try {
-    // IP 기반 rate limit
+    // IP 기반 rate limit — web×2 레플리카 공유(Redis). 성공 시 카운터를 리셋하지 않아
+    // 한 계정 로그인 성공으로 다른 계정 brute-force 예산을 회복하는 우회를 막는다(H3).
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-    if (!(await checkRateLimit(ip))) {
+    const maxAttempts = await getMaxLoginAttempts();
+    if (!(await redisRateLimit(`login:${ip}`, maxAttempts, RATE_LIMIT_WINDOW_SEC))) {
       return NextResponse.json(
         { error: { code: 'RATE_LIMITED', message: '로그인 시도가 너무 많습니다. 1분 후 다시 시도하세요.' } },
         { status: 429 },
@@ -45,6 +28,11 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
+      return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
+    }
+
+    if (!user.isActive) {
+      // 비활성/정지 계정 — 로그인 차단.
       return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } }, { status: 401 });
     }
 
@@ -68,9 +56,6 @@ export async function POST(req: Request) {
     // 감사 로그
     const { logAudit } = await import('@/lib/audit');
     await logAudit({ userId: user.id, action: 'LOGIN', target: user.email });
-
-    // 성공 시 rate limit 카운트 리셋
-    loginAttempts.delete(ip);
 
     return NextResponse.json({ ok: true });
   } catch (err) {

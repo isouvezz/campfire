@@ -10,6 +10,11 @@ declare module 'next-auth' {
 
 // JWT type extension handled by callbacks
 
+// admin 세션은 role을 토큰에 동결한다. 비활성화·강등(ADMIN→USER)·삭제된 관리자가 최대
+// 30일 admin 권한을 유지하던 문제(H2/L2)를 막기 위해, TTL 주기로 DB를 재확인해
+// 자격이 사라지면 세션을 무효화한다.
+const ADMIN_CLAIM_TTL_MS = 5 * 60 * 1000;
+
 // IMPORTANT: explicit basePath prevents NEXTAUTH_URL pathname from leaking into NextAuth's
 // internal basePath. Without this, AUTH_URL=https://host/admin makes NextAuth derive
 // basePath=/admin/api/auth, which fails to match the request path /api/auth/session that
@@ -31,6 +36,9 @@ const nextAuth = NextAuth({
 
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user) return null;
+
+        // 비활성/정지 계정 차단
+        if (!user.isActive) return null;
 
         // 관리자만 로그인 허용
         if (user.globalRole !== 'ADMIN') return null;
@@ -58,8 +66,24 @@ const nextAuth = NextAuth({
       }
       return isAdmin; // ADMIN 아니면 차단 → NextAuth가 signIn(/login)으로 리다이렉트
     },
-    jwt({ token, user }) {
-      if (user) { token['id'] = user.id; token['role'] = user.role; }
+    async jwt({ token, user }) {
+      if (user) {
+        token['id'] = user.id;
+        token['role'] = user.role;
+        token['refreshedAt'] = Date.now();
+        return token;
+      }
+      const id = token['id'] as string | undefined;
+      if (id) {
+        const refreshedAt = (token['refreshedAt'] as number | undefined) ?? 0;
+        if (Date.now() - refreshedAt > ADMIN_CLAIM_TTL_MS) {
+          const db = await prisma.user.findUnique({ where: { id }, select: { isActive: true, globalRole: true } });
+          // 삭제·비활성·강등(비-ADMIN) → null 반환 → NextAuth가 세션 쿠키 폐기.
+          if (!db || !db.isActive || db.globalRole !== 'ADMIN') return null;
+          token['role'] = db.globalRole;
+          token['refreshedAt'] = Date.now();
+        }
+      }
       return token;
     },
     session({ session, token }) {

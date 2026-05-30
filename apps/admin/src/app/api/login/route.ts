@@ -25,6 +25,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
+    // 비활성/정지 계정 차단
+    if (!user.isActive) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+
     // ADMIN만 허용
     if (user.globalRole !== 'ADMIN') {
       return NextResponse.json({ error: 'Admin access only' }, { status: 403 });

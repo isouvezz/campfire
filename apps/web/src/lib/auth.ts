@@ -31,6 +31,11 @@ const nextAuth = NextAuth({
           return null;
         }
 
+        if (!user.isActive) {
+          // 비활성/정지 계정 — 로그인 차단.
+          return null;
+        }
+
         if (!user.passwordHash) {
           // 외부(SSO) 전용 계정 — 자체 비밀번호 없음. password 로그인 불가.
           return null;
@@ -78,8 +83,10 @@ const nextAuth = NextAuth({
         },
         user?.id ? { id: user.id, role: user.role, name: user.name } : undefined,
         Date.now(),
-        (id) => prisma.user.findUnique({ where: { id }, select: { name: true, globalRole: true } }),
+        (id) => prisma.user.findUnique({ where: { id }, select: { name: true, globalRole: true, isActive: true } }),
       );
+      // 삭제·비활성 사용자: null 반환 → NextAuth가 세션 쿠키를 폐기(좀비 세션 차단, H2).
+      if (claims === null) return null;
       token['id'] = claims.id;
       token['role'] = claims.role;
       token['name'] = claims.name;
