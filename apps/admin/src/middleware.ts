@@ -4,6 +4,7 @@
 export { auth as default } from '@/lib/auth';
 
 export const config = {
-  // api(admin API·NextAuth)·정적 자원은 제외. /login 포함 페이지들은 authorized()가 판정.
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  // basePath '/admin'가 prepend되면 '/((?!...).*)'는 루트 '/admin'(내부 '/')를 못 잡으므로
+  // '/'를 명시 추가(→ '/admin' 매칭). api(admin API·NextAuth)·정적 자원은 제외.
+  matcher: ['/', '/((?!api|_next/static|_next/image|favicon.ico).*)'],
 };
