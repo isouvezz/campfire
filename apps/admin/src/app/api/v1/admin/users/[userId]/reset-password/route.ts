@@ -37,9 +37,10 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx: RouteContext)
   const plaintext = randomBytes(9).toString('base64url').slice(0, 12);
   const passwordHash = await hash(plaintext, 12);
 
+  // sessionVersion +1 → 리셋 대상 사용자의 기존 모든 세션을 무효화(M1).
   await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash },
+    data: { passwordHash, sessionVersion: { increment: 1 } },
   });
 
   await logAudit({

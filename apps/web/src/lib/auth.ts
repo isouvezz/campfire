@@ -40,6 +40,7 @@ const nextAuth = NextAuth({
           email: user.email,
           name: user.name,
           role: user.globalRole,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
@@ -68,17 +69,19 @@ const nextAuth = NextAuth({
           role: token['role'] as string | undefined,
           name: token['name'] as string | null | undefined,
           refreshedAt: token['refreshedAt'] as number | undefined,
+          sessionVersion: token['sessionVersion'] as number | undefined,
         },
-        user?.id ? { id: user.id, role: user.role, name: user.name } : undefined,
+        user?.id ? { id: user.id, role: user.role, name: user.name, sessionVersion: user.sessionVersion } : undefined,
         Date.now(),
-        (id) => prisma.user.findUnique({ where: { id }, select: { name: true, globalRole: true, isActive: true } }),
+        (id) => prisma.user.findUnique({ where: { id }, select: { name: true, globalRole: true, isActive: true, sessionVersion: true } }),
       );
-      // 삭제·비활성 사용자: null 반환 → NextAuth가 세션 쿠키를 폐기(좀비 세션 차단, H2).
+      // 삭제·비활성·세션버전 불일치(비번 변경): null 반환 → NextAuth가 세션 쿠키를 폐기(H2/M1).
       if (claims === null) return null;
       token['id'] = claims.id;
       token['role'] = claims.role;
       token['name'] = claims.name;
       token['refreshedAt'] = claims.refreshedAt;
+      token['sessionVersion'] = claims.sessionVersion;
       return token;
     },
     session({ session, token }) {

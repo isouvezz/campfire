@@ -4,7 +4,7 @@ import { prisma } from './prisma';
 import { verifyPassword } from './auth-password';
 
 declare module 'next-auth' {
-  interface User { role?: string; }
+  interface User { role?: string; sessionVersion?: number; }
   interface Session { user: { id: string; role: string; name?: string | null; email?: string | null } }
 }
 
@@ -44,7 +44,7 @@ const nextAuth = NextAuth({
           return null;
         }
 
-        return { id: user.id, email: user.email, name: user.name, role: user.globalRole };
+        return { id: user.id, email: user.email, name: user.name, role: user.globalRole, sessionVersion: user.sessionVersion };
       },
     }),
   ],
@@ -70,6 +70,7 @@ const nextAuth = NextAuth({
       if (user) {
         token['id'] = user.id;
         token['role'] = user.role;
+        token['sessionVersion'] = user.sessionVersion;
         token['refreshedAt'] = Date.now();
         return token;
       }
@@ -77,9 +78,12 @@ const nextAuth = NextAuth({
       if (id) {
         const refreshedAt = (token['refreshedAt'] as number | undefined) ?? 0;
         if (Date.now() - refreshedAt > ADMIN_CLAIM_TTL_MS) {
-          const db = await prisma.user.findUnique({ where: { id }, select: { isActive: true, globalRole: true } });
+          const db = await prisma.user.findUnique({ where: { id }, select: { isActive: true, globalRole: true, sessionVersion: true } });
           // 삭제·비활성·강등(비-ADMIN) → null 반환 → NextAuth가 세션 쿠키 폐기.
           if (!db || !db.isActive || db.globalRole !== 'ADMIN') return null;
+          // 비밀번호 변경/리셋으로 세션 버전이 올라 토큰과 불일치 → 무효화(M1).
+          const tokenVersion = token['sessionVersion'] as number | undefined;
+          if (typeof tokenVersion === 'number' && tokenVersion !== db.sessionVersion) return null;
           token['role'] = db.globalRole;
           token['refreshedAt'] = Date.now();
         }
