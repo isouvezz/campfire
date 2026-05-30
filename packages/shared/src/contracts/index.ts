@@ -374,3 +374,16 @@ export interface MonitoringSummaryDto {
 }
 
 export const DASHBOARD_RANGE_MAX_DAYS = 30;
+
+/** 초대 링크 최대 유효기간(일). 공개 join 링크라 무기한 금지. */
+export const MAX_INVITE_DAYS = 365;
+
+export interface ClassInvitationDto {
+  id: string;
+  classId: string;
+  role: 'INSTRUCTOR' | 'ASSISTANT' | 'MANAGER' | 'MENTOR' | 'STUDENT';
+  url: string;
+  expiresAt: string;
+  createdAt: string;
+  usedCount: number;
+}
