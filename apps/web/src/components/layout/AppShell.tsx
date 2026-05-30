@@ -46,6 +46,7 @@ import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
+import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -265,8 +266,14 @@ export function AppShell() {
           : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
         const isDm = payload.isDirectMessage ?? (ch?.type === 'DM' || (!ch && !classId));
 
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          // 탭 보임 → 인앱 토스트 (OS 알림은 포커스 시 설계상 억제되므로 이 갭을 메움)
+        // 창이 보이고 + 실제 포커스(활성 창)일 때만 인앱 토스트.
+        // visibilityState만 보면 다른 앱 뒤에 가려진(=포커스 아님) 창도 'visible'이라
+        // 토스트가 안 보이는 배경 창에 떠 버린다. hasFocus()로 "지금 캠프파이어를 보고 있나"를
+        // 정확히 판정 → 그 외(최소화·숨김·포커스 아님)엔 OS 알림(슬랙형 우상단 배너).
+        const isActivelyViewing =
+          typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus();
+        if (isActivelyViewing) {
+          // 보고 있는 중 → 인앱 토스트 (OS 알림은 포커스 시 설계상 억제되므로 이 갭을 메움)
           const id = `${payload.channelId}:${payload.userId}:${Date.now()}`;
           setMentionToasts((prev) => [
             {
@@ -283,7 +290,7 @@ export function AppShell() {
           ].slice(0, 4));
           setTimeout(() => { beginDismissMentionToast(id); }, 6000);
         } else {
-          // 탭 숨김 → 기존 OS 알림
+          // 최소화·숨김·포커스 아님 → OS 알림(슬랙형 우상단 배너)
           void import('@/lib/browser-notification').then((m) => {
             const title = isDm
               ? `${payload.userName}님의 메시지`
@@ -291,7 +298,16 @@ export function AppShell() {
             m.showBrowserNotification(
               title,
               payload.content.substring(0, 100),
-              () => { window.focus(); routerRef.current.push(url); },
+              () => {
+                // 데스크톱: 트레이 최소화 상태에서 renderer window.focus()로는 네이티브 창을 못 띄움.
+                // requestFocusNavigate가 창을 restore/show/focus하고, 라우팅은 onDesktopNavigate로 되돌아옴.
+                if (isDesktop()) {
+                  requestFocusNavigate(url);
+                } else {
+                  window.focus();
+                  routerRef.current.push(url);
+                }
+              },
             );
           });
         }
@@ -372,15 +388,33 @@ export function AppShell() {
     }
   }, [searchParams, selectedClassId]);
 
+  // 총 안읽은 수 — 문서 타이틀과 데스크톱 뱃지가 공유하는 단일 집계값.
+  const totalUnreadCount = useMemo(() => {
+    let total = 0;
+    for (const count of mentionCounts.values()) total += count;
+    return total;
+  }, [mentionCounts]);
+
   // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반). branding loaded 전엔 default Campfire.
   // unreadLoaded 전엔 base만 — 0→N flash로 title이 깜빡이는 것 방지.
   useEffect(() => {
     const base = branding.text || 'Campfire';
     if (!unreadLoaded) { document.title = base; return; }
-    let total = 0;
-    for (const count of mentionCounts.values()) total += count;
-    document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${base}` : base;
-  }, [mentionCounts, branding.text, unreadLoaded]);
+    document.title = totalUnreadCount > 0 ? `(${totalUnreadCount > 99 ? '99+' : totalUnreadCount}) ${base}` : base;
+  }, [totalUnreadCount, branding.text, unreadLoaded]);
+
+  // 데스크톱 셸 연동(가산) — 웹에선 isDesktop()=false라 전부 no-op.
+  // 딥링크/알림 클릭 → 라우팅.
+  useEffect(() => {
+    if (!isDesktop()) return;
+    onDesktopNavigate((path) => router.push(path));
+  }, [router]);
+  // 총 안읽은 수 → 네이티브 뱃지(unreadLoaded 후에만 — 0→N flash 방지).
+  useEffect(() => {
+    if (!isDesktop()) return;
+    if (!unreadLoaded) return;
+    pushBadge(totalUnreadCount);
+  }, [totalUnreadCount, unreadLoaded]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
