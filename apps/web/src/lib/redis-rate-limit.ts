@@ -39,9 +39,11 @@ export async function redisRateLimit(key: string, limit: number, windowSec: numb
     const c = getClient();
     if (!c.isOpen) await c.connect();
     const redisKey = `ratelimit:${key}`;
+    // 키가 없을 때만 TTL과 함께 0으로 생성(SET NX EX) → 그 다음 INCR.
+    // INCR 후 별도 EXPIRE 방식은 EXPIRE가 실패하면 TTL 없는 영구 카운터가 남아
+    // 해당 IP가 영구히 잠기는 경합이 있었다. 생성 시점에 TTL을 원자적으로 박아 방지한다.
+    await c.set(redisKey, '0', { NX: true, EX: windowSec });
     const count = await c.incr(redisKey);
-    // 첫 카운트일 때만 만료 설정 → 윈도가 첫 시도 시점부터 흐른다.
-    if (count === 1) await c.expire(redisKey, windowSec);
     return count <= limit;
   } catch (err) {
     console.error('[rate-limit] redis 불가 — fail-open:', (err as Error).message);

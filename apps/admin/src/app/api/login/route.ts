@@ -4,13 +4,13 @@ import { verifyPassword } from '@/lib/auth-password';
 import { cookies } from 'next/headers';
 import { encode } from 'next-auth/jwt';
 import { logAudit } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
+import { redisRateLimit } from '@/lib/redis-rate-limit';
 
 export async function POST(req: Request) {
   try {
-    // Rate limit: 5 attempts per minute per IP
+    // Rate limit: 5 attempts per minute per IP (Redis 공유 — 재시작/확장에도 일관, H3).
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-    if (!rateLimit(ip, 5, 60000)) {
+    if (!(await redisRateLimit(`admin-login:${ip}`, 5, 60))) {
       return NextResponse.json({ error: 'Too many login attempts. Try again later.' }, { status: 429 });
     }
 
