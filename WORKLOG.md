@@ -29,6 +29,33 @@
 
 ---
 
+## 2026-05-31 (인증 영역 코드리뷰 후속 일괄 — C1·H1~H3·M1~M4·L3 + 오버나잇 12건)
+
+### Completed (전부 prod 배포·런타임 검증·머지 완료, main `5937202e`)
+- [#49] **C1** admin ADMIN 권한 게이트 — web 세션 쿠키로 `/admin` UI 접근되던 CRITICAL 차단(authorized ADMIN 체크 + `middleware.ts` 신설 + layout force-dynamic).
+- [#50] **H1/H2/H3** — 비활성/정지 계정 로그인 차단(4경로) · 삭제/비활성/강등 사용자 세션 무효화(jwt null 반환) · 로그인 rate-limit Redis 공유(web×2 우회 차단). + **admin 미들웨어 edge 회귀**(jwt의 prisma가 Edge서 터짐) → `runtime='nodejs'` 수정.
+- [#51] **오버나잇 코드리뷰 보완 12건 + 테스트 5건** — SSO 하드닝, 채널 그룹 ACL 게이트, admin classId 스코핑, markdown 주입 방어, @all 구두점, DM 메시지 작성자 수정 버그, safe storage 래퍼, 스케줄러 신뢰성 등.
+- [#52] **M2/M3/M4/L3** — 로그인 timing enumeration(부재 시에도 더미 bcrypt) · open redirect(NextAuth redirect 콜백) · admin redirect origin(요청 Host 대신 NEXTAUTH_URL) · admin AUTH_SECRET 빈 폴백 제거. admin 비-ADMIN 응답 403→401 통일.
+- [#53] **rate-limit TTL-loss 경합 수정**(EXPIRE 실패 시 IP 영구잠금 → `SET NX EX` 원자화) + admin 로그인도 Redis 공유 — 적대적 리뷰 후속.
+- [#54] **M1** — 비밀번호 변경/리셋 시 기존 세션 무효화(`User.sessionVersion` + 마이그레이션). 변경 수행 세션은 유지, 다른 기기 세션만 폐기. Review Gate(마이그레이션) 오너 승인 후 진행.
+
+### 검증
+- 전체 빌드 3/3 · typecheck · lint 0 errors · 단위테스트(admin 541 · shared 83 · web 460, 신규 다수). 서브에이전트 적대적 코드리뷰로 실버그 1건(rate-limit 영구잠금) 발견·즉시 수정.
+- prod 런타임: 비활성→401, 삭제/비번변경→세션 폐기, rate-limit 429+TTL 보장, admin 게이트 200/차단, **M1 다른세션 무효화 + 현재세션 유지** 모두 확인. 마이그레이션 prod 적용(drift 0, 47→48).
+
+### Blocked / 대기
+- ESCALATION #10: SSO **likelion 측** 토큰 발급+서명 합의, `LIKELION_SSO_SECRET` 운영 주입 (외부 의존).
+
+### Next
+- likelion 측 준비되면 `/sso/likelion?t=` E2E. 인증 후속 백로그는 M1까지 전부 소진(잔여 없음).
+
+### Notes
+- 교훈 ①: admin 미들웨어가 Edge 런타임이면 auth jwt 콜백의 prisma가 `PrismaClientValidationError`로 터져 전 페이지가 로그인으로 튕긴다 → `runtime='nodejs'` 필수(web과 동일). 코드검증으론 안 잡히고 prod 런타임에서 발견.
+- 교훈 ②: 워크트리에서 최신 main 배포 전 **exact origin/main 정렬**(`git diff origin/main` 비어야) 필수 — stale 로컬 브랜치 배포는 다른 세션이 병합·삭제한 것을 되돌린다.
+- 기존 깨진 테스트 `messages/[messageId]/thread/route.test.ts` 1건은 오늘 작업과 무관(pre-existing, 이전 커밋에서도 동일 실패).
+
+---
+
 ## 2026-05-29 (likelion SSO 핸드오프 + 멀티 프로바이더 인증)
 
 ### Completed (브랜치 `feature/likelion-sso-handoff`, subagent-driven, 미머지)
