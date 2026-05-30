@@ -7,6 +7,7 @@ import { getRoleLabel, getAssignableRoles, RoleSchema, type ClassRole } from '@c
 import { getRoleIcon } from '@/lib/role-presentation';
 import { useToast } from '@/components/ui/Toast';
 import { PortalPopover } from '@/components/ui/PortalPopover';
+import { InviteLinksSection } from './InviteLinksSection';
 
 interface Member {
   userId: string;
@@ -108,8 +109,18 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
     }
   }
 
+  const inviteAssignable = getAssignableRoles({
+    isAdmin,
+    actorRole: viewerRoleResolved,
+    targetRole: undefined,
+    isSelf: false,
+  });
+
   return (
     <div className="space-y-4">
+      {inviteAssignable.length > 0 && (
+        <InviteLinksSection classId={classId} assignableRoles={inviteAssignable} />
+      )}
       <div className="relative">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
         <input
