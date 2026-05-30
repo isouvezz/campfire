@@ -51,6 +51,14 @@ export function createMainWindow(): BrowserWindow {
     }
   });
 
+  mainWindow.webContents.on('did-fail-load', (_e, code, _desc, validatedURL) => {
+    if (code === -3) return; // aborted (정상 네비)
+    if (validatedURL.startsWith(APP_URL)) {
+      const errorPage = path.join(__dirname, 'renderer', 'error.html');
+      void mainWindow?.loadFile(errorPage, { query: { retry: APP_URL } });
+    }
+  });
+
   mainWindow.on('close', (event) => {
     // 명시적 종료(app.isQuitting)가 아니면 트레이로 최소화.
     if (!(app as unknown as { isQuitting?: boolean }).isQuitting) {

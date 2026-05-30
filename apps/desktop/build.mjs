@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { cpSync } from 'node:fs';
 
 const common = {
   bundle: true,
@@ -18,3 +19,5 @@ await build({
   outfile: 'dist/preload.js',
   external: ['electron'],
 });
+// 정적 렌더러 자산(error.html 등)을 dist로 복사.
+cpSync('src/renderer', 'dist/renderer', { recursive: true });

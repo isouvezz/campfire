@@ -1,0 +1,13 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<style>body{background:#1e1f22;color:#ddd;font-family:system-ui;display:flex;
+height:100vh;margin:0;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+button{background:#f97316;border:0;color:#fff;padding:10px 20px;border-radius:8px;cursor:pointer}</style>
+</head><body>
+<h2>🔥 Campfire에 연결할 수 없습니다</h2>
+<p>네트워크를 확인한 뒤 다시 시도해 주세요.</p>
+<button id="retry">다시 시도</button>
+<script>
+  const url = new URLSearchParams(location.search).get('retry');
+  document.getElementById('retry').onclick = () => { if (url) location.href = url; else location.reload(); };
+</script>
+</body></html>
