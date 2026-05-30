@@ -9,6 +9,7 @@ interface DesktopApi {
   onDeepLink?: (cb: (path: string) => void) => void;
   onNotificationActivated?: (cb: (path: string) => void) => void;
   focusAndNavigate?: (path: string) => void;
+  setCallActive?: (active: boolean) => void;
 }
 
 function api(): DesktopApi | null {
@@ -29,6 +30,11 @@ export function pushBadge(count: number): void {
 /** 알림 클릭 시 데스크톱에 포커스+네비 요청(웹에선 no-op). */
 export function requestFocusNavigate(path: string): void {
   api()?.focusAndNavigate?.(path);
+}
+
+/** 통화 시작/종료를 데스크톱에 알려 디스플레이 잠금 방지(웹에선 no-op). */
+export function setCallActive(active: boolean): void {
+  api()?.setCallActive?.(active);
 }
 
 /** 딥링크/알림 활성화 → 라우팅 콜백 등록(웹에선 no-op). */

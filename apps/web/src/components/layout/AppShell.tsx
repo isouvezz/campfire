@@ -46,7 +46,7 @@ import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
-import { isDesktop, onDesktopNavigate, pushBadge } from '@/lib/desktop-bridge';
+import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -292,7 +292,16 @@ export function AppShell() {
             m.showBrowserNotification(
               title,
               payload.content.substring(0, 100),
-              () => { window.focus(); routerRef.current.push(url); },
+              () => {
+                // 데스크톱: 트레이 최소화 상태에서 renderer window.focus()로는 네이티브 창을 못 띄움.
+                // requestFocusNavigate가 창을 restore/show/focus하고, 라우팅은 onDesktopNavigate로 되돌아옴.
+                if (isDesktop()) {
+                  requestFocusNavigate(url);
+                } else {
+                  window.focus();
+                  routerRef.current.push(url);
+                }
+              },
             );
           });
         }

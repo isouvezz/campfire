@@ -1,5 +1,7 @@
 import { app } from 'electron';
 import { createMainWindow, focusMainWindow } from './window';
+import { registerContextMenu } from './context-menu';
+import { registerPowerBlocker } from './power';
 import { configureSessionPermissions } from './session';
 import { configureScreenShare } from './screenshare';
 import { buildAppMenu } from './menu';
@@ -39,7 +41,9 @@ if (!gotLock) {
     // Windows 콜드스타트(프로토콜 기동) 딥링크는 창 생성 전에 계산해 startPath로 전달(이중 로드 방지).
     const initialDeepLink = extractDeepLinkFromArgv(process.argv);
     const initialRoute = initialDeepLink ? parseDeepLink(initialDeepLink) : null;
-    createMainWindow(initialRoute?.webPath);
+    const win = createMainWindow(initialRoute?.webPath);
+    registerContextMenu(win);
+    registerPowerBlocker();
     buildAppMenu();
     createTray();
     registerBadge();

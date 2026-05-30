@@ -27,6 +27,7 @@ import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
+import { isDesktop, setCallActive } from '@/lib/desktop-bridge';
 import { useToast } from '@/components/ui/Toast';
 import { useSocket } from '@/features/chat/hooks/useSocket';
 import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
@@ -1705,12 +1706,24 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
 
   const ms = getMediaSettings();
 
+  // 데스크톱 셸: 통화 중엔 디스플레이 슬립 차단. 웹에선 isDesktop()=false라 no-op.
+  // 뷰를 어떻게 닫든(언마운트 포함) 항상 blocker가 해제되도록 cleanup에서도 해제.
+  useEffect(() => {
+    return () => {
+      if (isDesktop()) setCallActive(false);
+    };
+  }, []);
+
   return (
     <LiveKitRoom
       token={token}
       serverUrl={serverUrl}
       connect={true}
-      onDisconnected={onDisconnect}
+      onConnected={() => { if (isDesktop()) setCallActive(true); }}
+      onDisconnected={() => {
+        if (isDesktop()) setCallActive(false);
+        onDisconnect();
+      }}
       onError={handleError}
       onMediaDeviceFailure={(failure) => {
         const message = getMediaPermissionMessageFromFailure(failure);

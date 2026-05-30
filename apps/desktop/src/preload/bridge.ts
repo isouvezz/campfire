@@ -20,6 +20,10 @@ const api = {
   focusAndNavigate(path: string): void {
     ipcRenderer.send(IPC.focusAndNavigate, path);
   },
+  /** 웹 → 메인: 통화 활성/비활성 알림(디스플레이 잠금 방지). */
+  setCallActive(active: boolean): void {
+    ipcRenderer.send(IPC.setCallActive, active);
+  },
 };
 
 export type CampfireDesktopApi = typeof api;

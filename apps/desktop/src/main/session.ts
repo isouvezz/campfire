@@ -8,6 +8,13 @@ import { ALLOWED_ORIGINS } from './config';
 export function configureSessionPermissions(): void {
   const ses = session.fromPartition('persist:campfire');
 
+  // 맞춤법 검사 언어(일부 플랫폼에선 미지원으로 throw 가능).
+  try {
+    ses.setSpellCheckerLanguages(['en-US']);
+  } catch {
+    // noop
+  }
+
   ses.setPermissionRequestHandler((webContents, permission, callback) => {
     const url = webContents?.getURL() ?? '';
     let origin = '';

@@ -28,6 +28,8 @@ export function createMainWindow(startPath?: string): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       partition: 'persist:campfire',
+      backgroundThrottling: false,
+      spellcheck: true,
     },
   });
 
@@ -64,6 +66,16 @@ export function createMainWindow(startPath?: string): BrowserWindow {
       void mainWindow?.loadFile(errorPage, { query: { retry: APP_URL } });
     }
   });
+
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    console.error('[desktop] renderer gone:', details.reason);
+    // 크래시 시 에러 페이지로(사용자가 재시도 가능). reason 'clean-exit'면 무시.
+    if (details.reason !== 'clean-exit' && mainWindow) {
+      const errorPage = path.join(__dirname, 'renderer', 'error.html');
+      void mainWindow.loadFile(errorPage, { query: { retry: APP_URL } });
+    }
+  });
+  mainWindow.webContents.on('unresponsive', () => console.warn('[desktop] renderer unresponsive'));
 
   mainWindow.on('close', (event) => {
     // 명시적 종료(app.isQuitting)가 아니면 트레이로 최소화.
