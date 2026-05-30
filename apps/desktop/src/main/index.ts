@@ -18,6 +18,11 @@ import { registerNotifications } from './notifications';
 import { enableAutoLaunchOnce } from './autolaunch';
 import { initAutoUpdater } from './updater';
 
+// 앱 정체성 — macOS 알림 표시 주체("Campfire") + Windows 알림/작업표시줄 그룹핑은
+// AppUserModelId가 NSIS appId와 일치해야 동작한다(미설정 시 Windows 네이티브 알림 누락).
+app.setName('Campfire');
+app.setAppUserModelId('net.likelion.campfire');
+
 // 단일 인스턴스 — 2차 기동은 기존 창 포커스 + 딥링크 디스패치.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
