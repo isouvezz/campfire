@@ -32,4 +32,4 @@ nsis:
   allowToChangeInstallationDirectory: true
 publish:
   provider: generic
-  url: https://objectstorage.ap-seoul-1.oraclecloud.com/n/<namespace>/b/campfire-desktop/o   # OCI 버킷 공개 URL prefix
+  url: https://objectstorage.ap-seoul-1.oraclecloud.com/n/cnjym6jpawby/b/campfire-desktop/o   # OCI 버킷 공개 URL prefix
