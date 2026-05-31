@@ -23,6 +23,7 @@ import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-clea
 import { stopAllCronTasks } from './lib/cron-registry.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
 import { initAttendancePipelineProbe } from './scheduler/attendance-pipeline-probe.js';
+import { initRecordingScheduleStop } from './scheduler/recording-schedule-stop.js';
 import { cleanupOrphans as cleanupActivityOrphans } from './lib/activity-session.js';
 import { cleanupOrphans as cleanupDwellOrphans } from './lib/dwell-session.js';
 import { sweepStalePresence } from './lib/presence-heartbeat.js';
@@ -234,6 +235,13 @@ async function start(): Promise<void> {
     await initAttendancePipelineProbe();
   } catch (err) {
     console.error('[attendance-probe] init failed:', err);
+  }
+
+  // 강의 녹화 시간창 종료 시 자동 stopEgress — 1분마다
+  try {
+    await initRecordingScheduleStop();
+  } catch (err) {
+    console.error('[recording-stop] init failed:', err);
   }
 
   // 활동 세션 orphan cleanup — Phase 1 (class 단위)
