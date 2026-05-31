@@ -21,7 +21,7 @@ export {
   messageCountWhere,
   activeClassesWhere,
 } from './admin-metrics-defs';
-export { KOREAN_HOLIDAYS } from './korean-holidays';
+export { KOREAN_HOLIDAYS, KOREAN_HOLIDAYS_LIST, holidaysForYear, type KoreanHoliday } from './korean-holidays';
 export {
   isCaptureActiveNow,
   CaptureScheduleSchema,
