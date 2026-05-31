@@ -24,8 +24,9 @@ function parseFeedFiles(yaml: string): string[] {
   return [...yaml.matchAll(/^\s*-\s*url:\s*(.+)$/gm)].map((m) => m[1]?.trim() ?? '').filter(Boolean);
 }
 
-export async function GET(_req: Request, { params }: { params: { target: string } }) {
-  const cfg = TARGETS[params.target];
+export async function GET(_req: Request, { params }: { params: Promise<{ target: string }> }) {
+  const { target } = await params;
+  const cfg = TARGETS[target];
   if (!cfg) return new NextResponse('Unknown download target', { status: 404 });
 
   let yaml: string;
