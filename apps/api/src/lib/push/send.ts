@@ -1,6 +1,6 @@
 import admin from 'firebase-admin';
 import * as apn from '@parse/node-apn';
-import type { PushPayload } from './payload';
+import type { PushPayload } from './payload.js';
 
 let fcmApp: admin.app.App | null = null;
 function fcm(): admin.messaging.Messaging | null {

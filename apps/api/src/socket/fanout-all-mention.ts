@@ -21,7 +21,8 @@ interface FanoutAllInput {
   senderId: string;
 }
 
-export async function fanoutAllMentionNotifications(input: FanoutAllInput): Promise<number> {
+/** @all 알림을 생성하고, 알림을 받은(채널 가시) 사용자 id 목록을 반환(푸시·브로드캐스트용). */
+export async function fanoutAllMentionNotifications(input: FanoutAllInput): Promise<string[]> {
   const { messageId, channelId, classId, isPrivateChannel, senderId } = input;
 
   let visibleIds: Set<string>;
@@ -70,10 +71,11 @@ export async function fanoutAllMentionNotifications(input: FanoutAllInput): Prom
 
   // 본인 제외
   visibleIds.delete(senderId);
-  if (visibleIds.size === 0) return 0;
+  if (visibleIds.size === 0) return [];
 
-  const result = await prisma.notification.createMany({
-    data: [...visibleIds].map((userId) => ({
+  const finalIds = [...visibleIds];
+  await prisma.notification.createMany({
+    data: finalIds.map((userId) => ({
       userId,
       type: 'GROUP_MENTION' as const,
       messageId,
@@ -83,5 +85,5 @@ export async function fanoutAllMentionNotifications(input: FanoutAllInput): Prom
     skipDuplicates: true,
   });
 
-  return result.count;
+  return finalIds;
 }

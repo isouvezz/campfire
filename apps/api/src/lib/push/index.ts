@@ -1,6 +1,6 @@
-import { prisma } from '@/lib/prisma';
-import type { PushPayload } from './payload';
-import { sendFcm, sendApns } from './send';
+import { prisma } from '../prisma.js';
+import type { PushPayload } from './payload.js';
+import { sendFcm, sendApns } from './send.js';
 
 /** 대상 유저의 모든 기기에 푸시. 무효 토큰은 DB에서 정리. badge=미읽음 수. */
 export async function sendPushToUser(userId: string, payload: PushPayload, badge: number): Promise<void> {

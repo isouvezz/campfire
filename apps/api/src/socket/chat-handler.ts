@@ -11,6 +11,8 @@ import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
 import { isDmParticipant } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
+import { buildPushPayload } from '../lib/push/payload.js';
+import { sendPushToUser } from '../lib/push/index.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -280,6 +282,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 브로드캐스트 mentionedUserIds용 — fanout이 채널 가시성으로 필터한 수신자 id.
       let groupMentionedIds: string[] = [];
       let userMentionedIds: string[] = [];
+      let allMentionedIds: string[] = [];
       if (validGroupIds.length > 0) {
         try {
           groupMentionedIds = await fanoutGroupMentionNotifications({
@@ -301,7 +304,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       const hasAllMention = parseContentMentions(parsed.data.content).mentionsEveryone;
       if (hasAllMention) {
         try {
-          await fanoutAllMentionNotifications({
+          allMentionedIds = await fanoutAllMentionNotifications({
             messageId: message.id,
             channelId: parsed.data.channelId,
             classId: channel.classId,
@@ -334,6 +337,25 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 사이드바 멘션 카운트용 권위 신호 — 그룹/@user 수신자 합집합(발신자는 fanout에서 이미 제외).
       // @all은 큰 배열 대신 플래그, DM은 수신자 항상 카운트라 플래그.
       const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
+
+      // 네이티브 푸시 — 인앱 알림을 받는 수신자(멘션/@all, 발신자 제외)에게 fire-and-forget 발송.
+      // 푸시 실패가 메시지 fanout을 막거나 깨뜨리지 않도록 void + catch.
+      const pushRecipientIds = Array.from(
+        new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds]),
+      );
+      for (const recipientUserId of pushRecipientIds) {
+        void sendPushToUser(
+          recipientUserId,
+          buildPushPayload({
+            userName: socket.user.name,
+            content: message.content,
+            channelId: parsed.data.channelId,
+            classId: channel.classId,
+            isDirectMessage: channel.type === 'DM',
+          }),
+          1, // 수신자별 미읽음 수가 이 지점에 없음 — 기본 1
+        ).catch((e) => console.error('[push] send 실패', e));
+      }
 
       const broadcastPayload = {
         id: message.id,
