@@ -28,9 +28,18 @@ export function configureSessionPermissions(): void {
     callback(trusted && mediaPerms.includes(permission));
   });
 
-  // 동기 체크 경로(getUserMedia 사전 점검 등)도 동일 정책.
+  // 동기 체크 경로(getUserMedia 사전 점검 + Notification.permission getter)도 동일 정책.
+  // ⚠️ requestingOrigin은 끝에 슬래시가 붙어 옴("https://campfire.likelion.net/")인데
+  // ALLOWED_ORIGINS는 new URL().origin(슬래시 없음)이라, raw 비교 시 불일치로 거부되어
+  // Notification.permission이 'denied'가 됐다(알림 미표시 근본 원인). origin으로 정규화해 비교.
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
-    const trusted = ALLOWED_ORIGINS.includes(requestingOrigin);
+    let origin = '';
+    try {
+      origin = requestingOrigin ? new URL(requestingOrigin).origin : '';
+    } catch {
+      origin = '';
+    }
+    const trusted = ALLOWED_ORIGINS.includes(origin);
     return trusted && ['media', 'display-capture', 'notifications'].includes(permission);
   });
 }
