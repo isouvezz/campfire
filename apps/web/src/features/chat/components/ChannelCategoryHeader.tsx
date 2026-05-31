@@ -2,10 +2,8 @@
 import { useState, type ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
-import { useUpdateChannelCategory } from '../hooks/useUpdateChannelCategory';
-import { useDeleteChannelCategory } from '../hooks/useDeleteChannelCategory';
-import { useToast } from '@/components/ui/Toast';
+import { ChevronDown, ChevronRight, GripVertical, Settings } from 'lucide-react';
+import { CategorySettingsModal } from '@/components/ui/CategorySettingsModal';
 
 interface Props {
   classId: string;
@@ -22,14 +20,7 @@ interface Props {
 }
 
 export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, canEdit, onToggle, rightActions, collapsedUnread }: Props) {
-  const [editing, setEditing] = useState(false);
-  const [editName, setEditName] = useState(name);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const update = useUpdateChannelCategory(classId);
-  const del = useDeleteChannelCategory(classId);
-  const { toast } = useToast();
+  const [showSettings, setShowSettings] = useState(false);
 
   const isDefault = categoryId === null;
   const showActions = canEdit && !isDefault;
@@ -44,76 +35,6 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
     transition: sortable.transition,
     opacity: sortable.isDragging ? 0.5 : 1,
   };
-
-  const handleSave = () => {
-    if (!categoryId) { setEditing(false); return; }
-    const trimmed = editName.trim();
-    if (!trimmed || trimmed === name) { setEditing(false); return; }
-    setSaving(true);
-    update.mutate({ id: categoryId, name: trimmed })
-      .then(() => { setEditing(false); })
-      .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : '이름 변경 실패';
-        toast(msg, 'error');
-        setEditName(name);
-        setEditing(false);
-      })
-      .finally(() => { setSaving(false); });
-  };
-
-  if (editing && categoryId) {
-    return (
-      <div className="px-2 py-0.5">
-        <input
-          name="channel-category-name"
-          value={editName}
-          onChange={(e) => setEditName(e.target.value)}
-          onBlur={handleSave}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') handleSave();
-            if (e.key === 'Escape') { setEditName(name); setEditing(false); }
-          }}
-          autoFocus
-          disabled={saving}
-          maxLength={50}
-          className="w-full rounded bg-zinc-800 px-1.5 py-0.5 text-[12px] text-zinc-200 outline-none ring-1 ring-orange-500/50 disabled:opacity-60"
-        />
-      </div>
-    );
-  }
-
-  if (confirmingDelete && categoryId) {
-    return (
-      <div className="flex items-center gap-1.5 px-2 py-0.5">
-        <span className="flex-1 text-[11px] text-red-400 truncate">"{name}" 삭제?</span>
-        <button
-          type="button"
-          disabled={deleting}
-          onClick={() => {
-            setDeleting(true);
-            del.mutate(categoryId)
-              .then(() => { setConfirmingDelete(false); })
-              .catch((err: unknown) => {
-                const msg = err instanceof Error ? err.message : '카테고리 삭제 실패';
-                toast(msg, 'error');
-              })
-              .finally(() => { setDeleting(false); });
-          }}
-          className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {deleting ? '삭제 중…' : '삭제'}
-        </button>
-        <button
-          type="button"
-          disabled={deleting}
-          onClick={() => setConfirmingDelete(false)}
-          className="rounded px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          취소
-        </button>
-      </div>
-    );
-  }
 
   return (
     <div ref={sortable.setNodeRef} style={style} className="group flex items-center gap-0.5 px-1 py-0.5" data-unread-jump={collapsed && (collapsedUnread ?? 0) > 0 ? '' : undefined}>
@@ -144,26 +65,15 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         )}
       </button>
       {showActions && (
-        <div className="flex gap-0.5 invisible group-hover:visible focus-within:visible">
-          <button
-            type="button"
-            onClick={() => { setEditName(name); setEditing(true); }}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 focus-visible:bg-zinc-800 focus-visible:text-zinc-300"
-            title="이름 변경"
-            aria-label="이름 변경"
-          >
-            <Pencil size={11} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400 focus-visible:bg-zinc-800 focus-visible:text-red-400"
-            title="카테고리 삭제"
-            aria-label="카테고리 삭제"
-          >
-            <Trash2 size={11} />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowSettings(true)}
+          className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 focus-visible:bg-zinc-800 focus-visible:text-zinc-300 invisible group-hover:visible focus-within:visible"
+          title="카테고리 설정"
+          aria-label="카테고리 설정"
+        >
+          <Settings size={11} />
+        </button>
       )}
       {rightActions && (
         // stopPropagation으로 dnd-kit drag start 충돌 방지 (모바일에서 버튼 클릭이
@@ -175,6 +85,15 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         >
           {rightActions}
         </div>
+      )}
+      {showSettings && categoryId && (
+        <CategorySettingsModal
+          isOpen={showSettings}
+          classId={classId}
+          categoryId={categoryId}
+          categoryName={name}
+          onClose={() => setShowSettings(false)}
+        />
       )}
     </div>
   );

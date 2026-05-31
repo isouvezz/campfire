@@ -524,6 +524,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined, mentionedUserIds.length > 0 ? mentionedUserIds : undefined);
       // 전송 성공 후에만 초기화 — 실패 시 사용자가 내용을 재확인·재전송할 수 있도록 보존.
       clearDraft();
+      onTypingStopRef.current?.(); // 전송 완료 = 타이핑 종료 → 상대 인디케이터 즉시 해제
       setFiles([]);
       filesRef.current = [];
     } finally {

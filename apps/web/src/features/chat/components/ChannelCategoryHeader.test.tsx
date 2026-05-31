@@ -81,7 +81,7 @@ describe('ChannelCategoryHeader', () => {
     expect(onToggle).toHaveBeenCalled();
   });
 
-  it('hides edit/delete buttons when canEdit=false', () => {
+  it('hides settings button when canEdit=false', () => {
     render(
       <ChannelCategoryHeader
         classId="cls-1"
@@ -93,11 +93,10 @@ describe('ChannelCategoryHeader', () => {
       />,
       { wrapper },
     );
-    expect(screen.queryByLabelText('이름 변경')).toBeNull();
-    expect(screen.queryByLabelText('카테고리 삭제')).toBeNull();
+    expect(screen.queryByLabelText('카테고리 설정')).toBeNull();
   });
 
-  it('renders edit/delete buttons when canEdit=true', () => {
+  it('renders settings button when canEdit=true', () => {
     render(
       <ChannelCategoryHeader
         classId="cls-1"
@@ -109,7 +108,23 @@ describe('ChannelCategoryHeader', () => {
       />,
       { wrapper },
     );
-    expect(screen.getByLabelText('이름 변경')).toBeTruthy();
-    expect(screen.getByLabelText('카테고리 삭제')).toBeTruthy();
+    expect(screen.getByLabelText('카테고리 설정')).toBeTruthy();
+  });
+
+  it('opens category settings modal when settings button clicked', () => {
+    render(
+      <ChannelCategoryHeader
+        classId="cls-1"
+        categoryId="cat-1"
+        name="Week 1"
+        collapsed={false}
+        canEdit={true}
+        onToggle={() => {}}
+      />,
+      { wrapper },
+    );
+    fireEvent.click(screen.getByLabelText('카테고리 설정'));
+    expect(screen.getByRole('dialog', { name: '카테고리 설정' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '카테고리 삭제' })).toBeTruthy();
   });
 });
