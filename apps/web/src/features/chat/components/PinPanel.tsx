@@ -4,11 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pin } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
 import { RightSidebarShell } from './RightSidebarShell';
+import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
 
 interface PinnedMessage {
   id: string;
+  userId: string;
   userName: string;
+  userAvatarUrl?: string | null;
   content: string;
   createdAt: string;
   pinnedAt: string;
@@ -89,8 +92,9 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
             {[1, 2, 3].map((i) => (
               <div key={i} className="animate-pulse border-b border-[#202225]/50 px-4 py-3">
                 <div className="flex items-center gap-2">
+                  <div className="h-6 w-6 rounded-full bg-zinc-700/50" />
                   <div className="h-3 w-20 rounded bg-zinc-700/50" />
-                  <div className="h-2.5 w-12 rounded bg-zinc-800/50" />
+                  <div className="ml-auto h-2.5 w-12 rounded bg-zinc-800/50" />
                 </div>
                 <div className="mt-2 h-3 w-full rounded bg-zinc-700/30" />
                 <div className="mt-1.5 h-3 w-2/3 rounded bg-zinc-700/20" />
@@ -114,13 +118,14 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onJump?.(pin.id); onClose(); } }}
               className="block w-full cursor-pointer text-left"
             >
-              <div className="flex items-baseline gap-2">
-                <span className="text-sm font-medium text-orange-400">{pin.userName}</span>
-                <span className="text-[10px] text-zinc-600">
+              <div className="flex items-center gap-2">
+                <Avatar userId={pin.userId} name={pin.userName} avatarUrl={pin.userAvatarUrl} size="sm" />
+                <span className="truncate text-sm font-medium text-orange-400">{pin.userName}</span>
+                <span className="ml-auto shrink-0 text-[10px] text-zinc-600">
                   {new Date(pin.createdAt).toLocaleDateString('ko-KR')}
                 </span>
               </div>
-              <div className="mt-1">
+              <div className="mt-1.5">
                 <MarkdownContent
                   content={pin.content}
                   onUserMentionClick={onUserMentionClick}
