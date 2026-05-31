@@ -2,8 +2,8 @@
 
 import { VideoRoom } from './VideoRoom';
 import { BreakoutRoomView } from './BreakoutRoomView';
+import { LecturePrejoin } from './LecturePrejoin';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
-import { Video } from 'lucide-react';
 import { isLectureModerator, isManagementRole } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
 
@@ -116,22 +116,10 @@ export function VideoPanel({
     );
   }
 
-  // 미연결 — 참여 버튼
+  // 미연결 — prejoin(미리보기·기기선택) 후 참여
   if (!isActiveTab) return null;
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4">
-      <Video size={48} className="text-zinc-600" />
-      <p className="text-zinc-400">전체 강의실 강의 세션에 참여하시겠습니까?</p>
-      <p className="text-xs text-zinc-600">조별 활동은 사이드바의 화상 채널을 이용하세요</p>
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      <button
-        onClick={() => onConnect(classId)}
-        disabled={isConnecting}
-        className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {isConnecting ? '연결 중...' : '강의 참여'}
-      </button>
-    </div>
+    <LecturePrejoin isConnecting={isConnecting} error={error} onJoin={() => onConnect(classId)} />
   );
 }

@@ -17,6 +17,7 @@ import {
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useToast } from './Toast';
+import { MicLevelMeter } from '@/features/camera/components/MicLevelMeter';
 
 type TabKey = 'camera' | 'background' | 'microphone' | 'speaker';
 
@@ -489,56 +490,27 @@ function MicrophoneTab({
   const { localParticipant } = useLocalParticipant();
   const { toast } = useToast();
   const microphones = useDevices('audioinput');
-  const [level, setLevel] = useState(0);
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
 
-  // 선택된 장비의 입력 레벨 측정
   useEffect(() => {
     let stream: MediaStream | null = null;
-    let audioCtx: AudioContext | null = null;
-    let raf = 0;
     let cancelled = false;
-
     async function start() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: settings.audioInputId ? { deviceId: { exact: settings.audioInputId } } : true,
           video: false,
         });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!Ctx) return;
-        audioCtx = new Ctx();
-        const source = audioCtx.createMediaStreamSource(stream);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 512;
-        source.connect(analyser);
-        const buf = new Uint8Array(analyser.frequencyBinCount);
-
-        const tick = () => {
-          analyser.getByteTimeDomainData(buf);
-          let sum = 0;
-          for (let i = 0; i < buf.length; i++) {
-            const v = ((buf[i] ?? 128) - 128) / 128;
-            sum += v * v;
-          }
-          const rms = Math.sqrt(sum / buf.length);
-          setLevel(Math.min(1, rms * 3));
-          raf = requestAnimationFrame(tick);
-        };
-        tick();
+        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
+        setMicStream(stream);
       } catch {
         // 권한 없음 등 — 레벨 0 유지
       }
     }
-
     start();
     return () => {
       cancelled = true;
-      cancelAnimationFrame(raf);
-      if (audioCtx) audioCtx.close().catch(() => {});
+      setMicStream(null);
       if (stream) stream.getTracks().forEach((t) => t.stop());
     };
   }, [settings.audioInputId]);
@@ -564,9 +536,6 @@ function MicrophoneTab({
       toast('이 환경에서는 고급 노이즈 캔슬레이션이 지원되지 않습니다 (브라우저 기본 억제는 항상 적용)', 'info');
     }
   }
-
-  const segments = 16;
-  const filled = Math.round(level * segments);
 
   return (
     <div className="space-y-5">
@@ -597,22 +566,7 @@ function MicrophoneTab({
 
       <div>
         <div className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-400">입력 레벨</div>
-        <div className="flex h-3 gap-0.5 rounded-md bg-zinc-900 p-1">
-          {Array.from({ length: segments }).map((_, i) => (
-            <div
-              key={i}
-              className={`flex-1 rounded-sm transition-colors ${
-                i < filled
-                  ? i < segments * 0.7
-                    ? 'bg-emerald-500'
-                    : i < segments * 0.9
-                      ? 'bg-amber-400'
-                      : 'bg-red-500'
-                  : 'bg-zinc-800'
-              }`}
-            />
-          ))}
-        </div>
+        <MicLevelMeter stream={micStream} />
         <p className="mt-2 text-[11px] text-zinc-500">평소 말할 때 녹색 영역까지 들어오면 적정합니다.</p>
       </div>
     </div>
