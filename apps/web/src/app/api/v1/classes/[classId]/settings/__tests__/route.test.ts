@@ -29,6 +29,7 @@ describe('PATCH settings — 캡쳐 스케줄 검증', () => {
       cameraCaptureSchedule: [{ days: [1], start: '09:00', end: '18:00' }],
       cameraCaptureExcludeHolidays: true,
       cameraCaptureManualHolidays: ['2026-06-15'],
+      recordingSchedule: [],
       createdAt: new Date(), updatedAt: new Date(),
     });
   });
@@ -56,6 +57,27 @@ describe('PATCH settings — 캡쳐 스케줄 검증', () => {
 
   it('잘못된 제외일 형식은 400', async () => {
     const res = await PATCH(req({ cameraCaptureManualHolidays: ['2026/06/15'] }), { params });
+    expect(res.status).toBe(400);
+  });
+
+  it('recordingSchedule 정상 저장 + 응답 포함', async () => {
+    mockPrisma.class.update.mockResolvedValue({
+      id: 'c1', name: 'n', description: null, isArchived: false,
+      brandingMode: 'inherit', brandingText: null, brandingImage: null, homepageUrl: null,
+      cameraCaptureEnabled: false, cameraCaptureSchedule: [], cameraCaptureExcludeHolidays: false, cameraCaptureManualHolidays: [],
+      recordingSchedule: [{ days: [4], start: '10:00', end: '13:00' }],
+      createdAt: new Date(), updatedAt: new Date(),
+    });
+    const res = await PATCH(req({ recordingSchedule: [{ days: [4], start: '10:00', end: '13:00' }] }), { params });
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.class.recordingSchedule).toEqual([{ days: [4], start: '10:00', end: '13:00' }]);
+    expect(mockPrisma.class.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ recordingSchedule: [{ days: [4], start: '10:00', end: '13:00' }] }) }),
+    );
+  });
+
+  it('잘못된 recordingSchedule은 400', async () => {
+    const res = await PATCH(req({ recordingSchedule: [{ days: [9], start: '99:99', end: '00:00' }] }), { params });
     expect(res.status).toBe(400);
   });
 });

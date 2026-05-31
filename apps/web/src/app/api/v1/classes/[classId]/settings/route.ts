@@ -16,6 +16,7 @@ interface Body {
   cameraCaptureSchedule?: unknown;
   cameraCaptureExcludeHolidays?: unknown;
   cameraCaptureManualHolidays?: unknown;
+  recordingSchedule?: unknown;
 }
 
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -108,6 +109,13 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     }
     update['cameraCaptureManualHolidays'] = parsed.data;
   }
+  if (body.recordingSchedule !== undefined) {
+    const parsed = CaptureScheduleSchema.safeParse(body.recordingSchedule);
+    if (!parsed.success) {
+      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: '녹화 스케줄 형식 오류' } }, { status: 400 });
+    }
+    update['recordingSchedule'] = parsed.data;
+  }
 
   // exclusive 강제
   if (update['brandingMode'] === 'text') update['brandingImage'] = null;
@@ -160,6 +168,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         cameraCaptureSchedule: updated.cameraCaptureSchedule,
         cameraCaptureExcludeHolidays: updated.cameraCaptureExcludeHolidays,
         cameraCaptureManualHolidays: updated.cameraCaptureManualHolidays,
+        recordingSchedule: updated.recordingSchedule,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       },
