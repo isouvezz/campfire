@@ -47,6 +47,7 @@ import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
+import { isNativeMobile, initMobilePush } from '@/lib/mobile-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -288,8 +289,9 @@ export function AppShell() {
             ...prev,
           ].slice(0, 4));
           setTimeout(() => { beginDismissMentionToast(id); }, 6000);
-        } else {
-          // 최소화·숨김·포커스 아님 → OS 알림(슬랙형 우상단 배너)
+        } else if (!isNativeMobile()) {
+          // 최소화·숨김·포커스 아님 → OS 알림(슬랙형 우상단 배너).
+          // 네이티브 모바일에선 네이티브 푸시가 백그라운드 알림을 담당하므로 건너뜀(중복 방지).
           void import('@/lib/browser-notification').then((m) => {
             const title = isDm
               ? `${payload.userName}님의 메시지`
@@ -414,6 +416,22 @@ export function AppShell() {
     if (!unreadLoaded) return;
     pushBadge(totalUnreadCount);
   }, [totalUnreadCount, unreadLoaded]);
+
+  // 네이티브 모바일 푸시 연동(가산) — 웹/데스크톱에선 isNativeMobile()=false라 no-op.
+  // 토큰 등록 + 알림 탭 라우팅.
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    void initMobilePush(
+      (token, platform) => {
+        void fetch('/api/v1/devices/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, platform }),
+        });
+      },
+      (path) => router.push(path),
+    );
+  }, [router]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
