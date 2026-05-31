@@ -91,6 +91,7 @@ export interface ClassDto {
   cameraCaptureSchedule: CaptureScheduleRule[];
   cameraCaptureExcludeHolidays: boolean;
   cameraCaptureManualHolidays: string[];
+  recordingSchedule: CaptureScheduleRule[];
   createdAt: string;
   updatedAt: string;
 }

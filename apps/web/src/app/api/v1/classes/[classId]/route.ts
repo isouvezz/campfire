@@ -39,6 +39,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
       cameraCaptureSchedule: (cls.cameraCaptureSchedule ?? []) as unknown as CaptureScheduleRule[],
       cameraCaptureExcludeHolidays: cls.cameraCaptureExcludeHolidays,
       cameraCaptureManualHolidays: (cls.cameraCaptureManualHolidays ?? []) as unknown as string[],
+      recordingSchedule: (cls.recordingSchedule ?? []) as unknown as CaptureScheduleRule[],
       createdAt: cls.createdAt.toISOString(),
       updatedAt: cls.updatedAt.toISOString(),
     },
