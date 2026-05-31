@@ -251,12 +251,16 @@ export function AppShell() {
       userAvatarUrl?: string | null;
       mentionedUserIds?: string[]; mentionsEveryone?: boolean; isDirectMessage?: boolean;
     }) {
-      // 멘션/DM 판정은 서버 권위 신호(isMentionForUser). 현재 채널·DnD는 제외.
+      // 지금 실제로 캠프파이어를 보고 있는가(창 visible + 포커스). 활성 채널 억제·토스트/OS 분기 공통 기준.
+      const isActivelyViewing =
+        typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus();
+      // 멘션/DM 판정은 서버 권위 신호(isMentionForUser). DnD 제외. 활성 채널은 "보고 있을 때만" 제외(슬랙식).
       const notify = shouldNotifyMention({
         payload,
         currentUserId: sessionRef.current?.user?.id ?? null,
         activeChannelId: selectedChannelRef.current?.id ?? null,
         isDnd: isSelfDnd(),
+        isActivelyViewing,
       });
       if (notify) {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
@@ -266,12 +270,7 @@ export function AppShell() {
           : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
         const isDm = payload.isDirectMessage ?? (ch?.type === 'DM' || (!ch && !classId));
 
-        // 창이 보이고 + 실제 포커스(활성 창)일 때만 인앱 토스트.
-        // visibilityState만 보면 다른 앱 뒤에 가려진(=포커스 아님) 창도 'visible'이라
-        // 토스트가 안 보이는 배경 창에 떠 버린다. hasFocus()로 "지금 캠프파이어를 보고 있나"를
-        // 정확히 판정 → 그 외(최소화·숨김·포커스 아님)엔 OS 알림(슬랙형 우상단 배너).
-        const isActivelyViewing =
-          typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus();
+        // 보고 있는 중(visible+포커스)이면 인앱 토스트, 아니면(최소화·숨김·포커스 아님) OS 알림.
         if (isActivelyViewing) {
           // 보고 있는 중 → 인앱 토스트 (OS 알림은 포커스 시 설계상 억제되므로 이 갭을 메움)
           const id = `${payload.channelId}:${payload.userId}:${Date.now()}`;
