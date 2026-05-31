@@ -15,7 +15,7 @@ function makeEditor() {
     off: vi.fn(),
     isEmpty: true,
     getJSON: vi.fn(() => ({ type: 'doc', content: [] })),
-  } as unknown as Parameters<typeof useChannelDraft>[1];
+  } as unknown as NonNullable<Parameters<typeof useChannelDraft>[1]>;
 }
 
 describe('useChannelDraft — 프로그램적 변경은 emitUpdate:false', () => {
