@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { ImagePlus } from 'lucide-react';
+import type { CaptureScheduleRule } from '@campfire/shared';
 import { normalizeHomepageUrl } from '@campfire/shared';
 import { useClassSettings } from '@/hooks/useClassSettings';
 import { useToast } from '@/components/ui/Toast';
+import { CameraCaptureScheduleSection } from './CameraCaptureScheduleSection';
 
 export function GeneralTab({ classId }: { classId: string }) {
   const { data, loading, update, uploadBranding } = useClassSettings(classId);
@@ -14,6 +16,9 @@ export function GeneralTab({ classId }: { classId: string }) {
   const [brandingImage, setBrandingImage] = useState<string | null>(null);
   const [homepageUrl, setHomepageUrl] = useState('');
   const [cameraCaptureEnabled, setCameraCaptureEnabled] = useState(true);
+  const [cameraCaptureSchedule, setCameraCaptureSchedule] = useState<CaptureScheduleRule[]>([]);
+  const [cameraCaptureExcludeHolidays, setCameraCaptureExcludeHolidays] = useState(false);
+  const [cameraCaptureManualHolidays, setCameraCaptureManualHolidays] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -24,6 +29,9 @@ export function GeneralTab({ classId }: { classId: string }) {
     setBrandingImage(data.brandingImage);
     setHomepageUrl(data.homepageUrl ?? '');
     setCameraCaptureEnabled(data.cameraCaptureEnabled);
+    setCameraCaptureSchedule(data.cameraCaptureSchedule ?? []);
+    setCameraCaptureExcludeHolidays(data.cameraCaptureExcludeHolidays ?? false);
+    setCameraCaptureManualHolidays(data.cameraCaptureManualHolidays ?? []);
   }, [data]);
 
   async function onSave() {
@@ -47,6 +55,9 @@ export function GeneralTab({ classId }: { classId: string }) {
         brandingImage: brandingImage,
         homepageUrl: normalizedUrl.value,
         cameraCaptureEnabled,
+        cameraCaptureSchedule,
+        cameraCaptureExcludeHolidays,
+        cameraCaptureManualHolidays: cameraCaptureManualHolidays.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)),
       });
       toast('저장되었습니다', 'success');
     } catch (e) {
@@ -164,21 +175,16 @@ export function GeneralTab({ classId }: { classId: string }) {
         </div>
       </div>
 
-      <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-          카메라 자동 캡쳐
-        </label>
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg bg-[#2c2e35] p-3">
-          <input
-            type="checkbox"
-            checked={cameraCaptureEnabled}
-            onChange={(e) => setCameraCaptureEnabled(e.target.checked)}
-            className="h-4 w-4 accent-orange-500"
-          />
-          <span className="text-sm text-zinc-200">이 클래스에서 카메라 자동 시작·출석 캡쳐 사용</span>
-        </label>
-        <p className="mt-1 text-[10px] text-zinc-600">끄면 이 클래스에서 카메라가 자동으로 켜지지 않고 자동 캡쳐·알림이 중단됩니다.</p>
-      </div>
+      <CameraCaptureScheduleSection
+        enabled={cameraCaptureEnabled}
+        onEnabledChange={setCameraCaptureEnabled}
+        schedule={cameraCaptureSchedule}
+        onScheduleChange={setCameraCaptureSchedule}
+        excludeHolidays={cameraCaptureExcludeHolidays}
+        onExcludeHolidaysChange={setCameraCaptureExcludeHolidays}
+        manualHolidays={cameraCaptureManualHolidays}
+        onManualHolidaysChange={setCameraCaptureManualHolidays}
+      />
 
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">
         <button
