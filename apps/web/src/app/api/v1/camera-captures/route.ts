@@ -10,6 +10,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
 import { parseFaceBox } from '@/features/camera/lib/face-detect-lib';
+import { isCaptureActiveNow, type CaptureScheduleRule } from '@campfire/shared';
 
 const MAX_IMAGE_BYTES = 2_000_000; // 2 MB 안전 cap (원본 1080p jpeg는 보통 ~300KB)
 
@@ -83,13 +84,24 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
   }
 
-  // 클래스가 카메라 캡쳐를 비활성화했으면 거부(클라 게이팅 우회 방지)
+  // 클래스 캡쳐 비활성 또는 현재 스케줄 창 밖이면 거부(클라 게이팅 우회 방지)
   const cls = await prisma.class.findUnique({
     where: { id: classId },
-    select: { cameraCaptureEnabled: true },
+    select: {
+      cameraCaptureEnabled: true,
+      cameraCaptureSchedule: true,
+      cameraCaptureExcludeHolidays: true,
+      cameraCaptureManualHolidays: true,
+    },
   });
-  if (!cls?.cameraCaptureEnabled) {
-    return NextResponse.json({ error: { code: 'CAPTURE_DISABLED', message: 'Camera capture disabled for this class' } }, { status: 403 });
+  const active = !!cls?.cameraCaptureEnabled && isCaptureActiveNow(
+    (cls?.cameraCaptureSchedule ?? []) as unknown as CaptureScheduleRule[],
+    !!cls?.cameraCaptureExcludeHolidays,
+    (cls?.cameraCaptureManualHolidays ?? []) as unknown as string[],
+    new Date(),
+  );
+  if (!active) {
+    return NextResponse.json({ error: { code: 'CAPTURE_DISABLED', message: 'Camera capture not active for this class' } }, { status: 403 });
   }
 
   // dedupe — 같은 (userId, jobId) 중복 응답 (multi-tab) 방지

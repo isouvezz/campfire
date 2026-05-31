@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Prisma } from '@prisma/client';
 const { mockAuth, mockPrisma } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
@@ -26,12 +26,23 @@ function req(fd: FormData): Request { return new Request('http://x', { method: '
 
 describe('POST camera-captures faceConfidence/faceBox 저장', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-28T05:00:00Z')); // Thu 14:00 KST
     vi.resetAllMocks();
     mockAuth.mockResolvedValue({ user: { id: 'u1' } });
     mockPrisma.enrollment.findUnique.mockResolvedValue({ userId: 'u1' });
-    mockPrisma.class.findUnique.mockResolvedValue({ cameraCaptureEnabled: true });
+    mockPrisma.class.findUnique.mockResolvedValue({
+      cameraCaptureEnabled: true,
+      cameraCaptureSchedule: [{ days: [4], start: '09:00', end: '18:00' }],
+      cameraCaptureExcludeHolidays: false,
+      cameraCaptureManualHolidays: [],
+    });
     mockPrisma.capture.findUnique.mockResolvedValue(null);
     mockPrisma.capture.create.mockResolvedValue({ id: 'cap1' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('faceConfidence·faceBox를 create에 저장', async () => {
@@ -57,7 +68,15 @@ describe('POST camera-captures faceConfidence/faceBox 저장', () => {
   });
 
   it('클래스가 카메라 캡쳐 비활성이면 403 CAPTURE_DISABLED', async () => {
-    mockPrisma.class.findUnique.mockResolvedValue({ cameraCaptureEnabled: false });
+    mockPrisma.class.findUnique.mockResolvedValue({ cameraCaptureEnabled: false, cameraCaptureSchedule: [], cameraCaptureExcludeHolidays: false, cameraCaptureManualHolidays: [] });
+    const res = await POST(req(form()));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('CAPTURE_DISABLED');
+    expect(mockPrisma.capture.create).not.toHaveBeenCalled();
+  });
+
+  it('스케줄 창 밖이면 403 CAPTURE_DISABLED', async () => {
+    vi.setSystemTime(new Date('2026-05-28T23:00:00Z')); // 금 08:00 KST — 규칙은 목만
     const res = await POST(req(form()));
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe('CAPTURE_DISABLED');
