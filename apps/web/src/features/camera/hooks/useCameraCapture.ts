@@ -11,8 +11,8 @@ import type { FaceResult } from '../lib/face-detect-lib';
 /**
  * 카메라 자동 캡쳐 trigger 수신 hook. 최상위 layout에 1회 마운트.
  *
- * 서버가 매 10분(KST 08:00-19:50) 'camera:capture-request' broadcast →
- * 본 hook이 captureStream을 canvas로 잡아 jpeg blob 생성 후 POST.
+ * 서버가 매 10분(KST 06:00-23:50) 활성 클래스(activeClassIds)에 'camera:capture-request'
+ * broadcast → 본 hook이 자기 클래스가 포함될 때 captureStream을 canvas로 잡아 jpeg blob 생성 후 POST.
  *
  * - captureStream: 채팅 모드는 localStream, 강의·라운지 모드는 RoomCameraSync가
  *   LiveKit local track으로 채워둠.
