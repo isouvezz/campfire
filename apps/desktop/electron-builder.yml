@@ -30,6 +30,7 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-Setup-${version}.${ext}   # 공백 없는 파일명(URL 깔끔)
 publish:
   provider: generic
   url: https://objectstorage.ap-seoul-1.oraclecloud.com/n/cnjym6jpawby/b/campfire-desktop/o   # OCI 버킷 공개 URL prefix
