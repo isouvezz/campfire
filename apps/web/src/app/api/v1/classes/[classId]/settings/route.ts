@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
-import { isManagementRole, normalizeHomepageUrl } from '@campfire/shared';
+import { isManagementRole, normalizeHomepageUrl, CaptureScheduleSchema, ManualHolidaysSchema } from '@campfire/shared';
 
 interface Body {
   name?: unknown;
@@ -13,6 +13,9 @@ interface Body {
   brandingImage?: unknown;
   homepageUrl?: unknown;
   cameraCaptureEnabled?: unknown;
+  cameraCaptureSchedule?: unknown;
+  cameraCaptureExcludeHolidays?: unknown;
+  cameraCaptureManualHolidays?: unknown;
 }
 
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -85,6 +88,26 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     }
     update['cameraCaptureEnabled'] = body.cameraCaptureEnabled;
   }
+  if (body.cameraCaptureSchedule !== undefined) {
+    const parsed = CaptureScheduleSchema.safeParse(body.cameraCaptureSchedule);
+    if (!parsed.success) {
+      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: '캡쳐 스케줄 형식 오류' } }, { status: 400 });
+    }
+    update['cameraCaptureSchedule'] = parsed.data;
+  }
+  if (body.cameraCaptureExcludeHolidays !== undefined) {
+    if (typeof body.cameraCaptureExcludeHolidays !== 'boolean') {
+      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'cameraCaptureExcludeHolidays은 boolean' } }, { status: 400 });
+    }
+    update['cameraCaptureExcludeHolidays'] = body.cameraCaptureExcludeHolidays;
+  }
+  if (body.cameraCaptureManualHolidays !== undefined) {
+    const parsed = ManualHolidaysSchema.safeParse(body.cameraCaptureManualHolidays);
+    if (!parsed.success) {
+      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: '제외일 형식 오류(YYYY-MM-DD)' } }, { status: 400 });
+    }
+    update['cameraCaptureManualHolidays'] = parsed.data;
+  }
 
   // exclusive 강제
   if (update['brandingMode'] === 'text') update['brandingImage'] = null;
@@ -134,6 +157,9 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
         brandingImage: updated.brandingImage,
         homepageUrl: updated.homepageUrl,
         cameraCaptureEnabled: updated.cameraCaptureEnabled,
+        cameraCaptureSchedule: updated.cameraCaptureSchedule,
+        cameraCaptureExcludeHolidays: updated.cameraCaptureExcludeHolidays,
+        cameraCaptureManualHolidays: updated.cameraCaptureManualHolidays,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       },
