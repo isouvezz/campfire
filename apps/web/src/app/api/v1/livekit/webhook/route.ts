@@ -27,6 +27,7 @@ import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
 import { isRecordingEnabled } from '@/lib/system-settings';
 import { scheduleRecordingRetry, startRoomRecordingIfNeeded } from '@/lib/recording-egress';
+import { isOutsideRecordingWindow } from '@campfire/shared';
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
 import { parseRoomName } from './parse-room-name';
 import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
@@ -209,6 +210,13 @@ async function maybeStartRecording(event: WebhookEvent): Promise<void> {
   if (src !== TrackSource.CAMERA && src !== TrackSource.SCREEN_SHARE) return;
 
   if (!(await isRecordingEnabled())) return;
+
+  // 클래스가 녹화 시간창을 설정했고 지금이 창 밖이면 시작하지 않음(빈/깨진 스케줄은 기존대로 허용).
+  const cls = await prisma.class.findUnique({ where: { id: classId }, select: { recordingSchedule: true } });
+  if (isOutsideRecordingWindow(cls?.recordingSchedule, new Date())) {
+    console.warn(`[recording] start skipped — outside schedule window: ${classId}`);
+    return;
+  }
 
   await startRoomRecordingIfNeeded(roomName, classId);
 }
