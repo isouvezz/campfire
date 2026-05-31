@@ -77,31 +77,66 @@ git push origin desktop-v0.1.0
 스테이징 검증은 임시 태그(예: `desktop-v0.1.0-rc.1`)로 같은 파이프라인을 돌려
 구버전이 신버전을 받는지 확인합니다.
 
+## 미서명 빌드 + 수동 배포 (현재 상태)
+
+인증서가 아직 없어 정식 `desktop-release` 파이프라인 대신 **미서명 빌드**를 수동
+배포 중입니다. macOS는 Gatekeeper, Windows는 SmartScreen 경고가 뜹니다(우클릭→열기
+또는 `xattr -dr com.apple.quarantine`, Windows는 "추가 정보→실행").
+
+### macOS (arm64 + x64) — 로컬 빌드
+
+```bash
+pnpm --filter @campfire/desktop build
+pnpm --filter @campfire/desktop exec electron-builder --mac dmg zip --arm64 --x64 --publish never
+# 산출물: apps/desktop/release/Campfire-0.1.0-arm64.dmg (Apple Silicon)
+#         apps/desktop/release/Campfire-0.1.0.dmg       (Intel x64)
+#         + *-mac.zip(자동업데이트용) + latest-mac.yml
+```
+
+### Windows (x64) — CI 빌드
+
+macOS에선 wine 없이 nsis 빌드가 안 되므로 GitHub Actions windows 러너를 씁니다.
+`.github/workflows/desktop-win-build.yml`이 `desktop-build-*` 태그 push로 트리거됩니다.
+
+```bash
+git tag desktop-build-1 && git push origin desktop-build-1   # CI 트리거
+gh run download <run-id> --name campfire-win-unsigned --dir /tmp/win
+# 산출물: "Campfire Setup 0.1.0.exe" + .blockmap + latest.yml
+```
+
+### OCI 업로드
+
+```bash
+NS=cnjym6jpawby; B=campfire-desktop; R=ap-seoul-1
+oci os object put --bucket-name $B --namespace $NS --region $R --file "<파일>" --name "<파일>" --force
+# 공개 URL: https://objectstorage.ap-seoul-1.oraclecloud.com/n/$NS/b/$B/o/<파일>
+```
+
+dmg/exe(설치본) + `*-mac.zip`(mac 자동업데이트 필수) + blockmap + `latest-mac.yml`/`latest.yml`(피드)
+전부를 같은 prefix에 올립니다.
+
 ## 업데이트 피드 (auto-update)
 
-`electron-builder.yml`의 `publish`는 OCI Object Storage 공개 버킷을 가리킵니다.
+`electron-builder.yml`의 `publish`가 위 OCI 공개 버킷을 가리킵니다(namespace
+`cnjym6jpawby` 확정).
 
 ```yaml
 publish:
   provider: generic
-  url: https://objectstorage.ap-seoul-1.oraclecloud.com/n/<namespace>/b/campfire-desktop/o
+  url: https://objectstorage.ap-seoul-1.oraclecloud.com/n/cnjym6jpawby/b/campfire-desktop/o
 ```
 
-> **TODO:** `<namespace>`는 OCI 테넌시 Object Storage 네임스페이스로 치환해야
-> 합니다(`oci os ns get`). 버킷·자격증명 확정 전까지 placeholder입니다.
+> electron-builder `generic` provider는 OCI에 직접 push하지 못하므로 빌드는
+> `--publish never`로 산출물만 만들고, 위 `oci os object put`으로 수동 업로드합니다.
+> 정식 서명 릴리스 시 `desktop-release.yml`에 OCI 업로드 스텝을 넣어 자동화 예정.
 
-피드 산출물: `latest-mac.yml` / `latest.yml`(win)과 `*.zip`(mac 자동업데이트는
-zip 필수) / `*.nsis`. 위 URL prefix 아래에 업로드됩니다.
+## 아이콘 자산
 
-> **퍼블리시 방식 미확정:** electron-builder `generic` provider는 S3 호환 업로드가
-> 아니므로 OCI 버킷에 직접 push하지 못할 수 있습니다. 이 경우 워크플로를
-> `--publish never` + 별도 `oci os object put` 업로드 스텝으로 교체합니다
-> (워크플로 하단 주석 참조). 토큰/엔드포인트 확정 시 둘 중 동작하는 쪽으로 결정.
+`build/icon.png`(1024×1024)에서 electron-builder가 mac `.icns` · win `.ico`를
+빌드 시 자동 생성합니다(트레이는 18×18로 리사이즈). 별도 `.icns`/`.ico` 커밋 불필요.
 
-## 아이콘 자산 (pending)
-
-`build/icon.*`(mac `.icns`, win `.ico`, 그리고 트레이/뱃지용 PNG)이 아직
-플레이스홀더입니다. 디자인 확정 시 `apps/desktop/build/`에 교체 필요.
+> **TODO:** 현재 `icon.png`에 Gemini 생성 워터마크(✦, 우하단)가 남아 있어 정식
+> 배포 전 워터마크 없는 에셋으로 교체해야 합니다.
 
 ## macOS 화면 녹화 권한
 
