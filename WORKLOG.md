@@ -29,6 +29,22 @@
 
 ---
 
+## 2026-05-31 (데스크톱 커스텀 타이틀바 + 안정 다운로드 링크 + 웹 배포)
+
+### Completed (main 머지 + prod 배포 완료)
+- [#64] **디스코드형 커스텀 타이틀바** — 네이티브 메뉴바(Edit/View/…)·타이틀바 숨김(`titleBarStyle:'hidden'`+`titleBarOverlay`+`autoHideMenuBar`), 웹앱 상단 드래그 스트립(`-webkit-app-region:drag`). 원격 셸 역호환 위해 preload `customTitleBar` 플래그로만 게이팅(구버전 셸·브라우저 no-op). `--titlebar-h` CSS 변수로 AppShell 높이 보정.
+- [#65] **설치파일 안정 다운로드 링크** — `/api/download/{mac-arm64,mac-intel,windows}`가 OCI 피드(latest*.yml)에서 현재 파일명 읽어 302. 홈페이지 링크 영구 고정·릴리스 수동작업 0. nsis 파일명 무공백화(`Campfire-Setup-${version}.exe`).
+- [#66] **Next 15 async params 수정** — 다운로드 라우트 GET이 동기 params라 `next build` 거부(tsc는 통과) → prod 빌드 안전 실패 후 수정. 실제 `next build`로 검증.
+- **웹 prod 배포 완료** — health 전부 통과, migration drift 없음(녹화 스케줄 마이그레이션 정상 반영). 다운로드 링크 3개 라이브 302 확인.
+- **데스크톱 재빌드+OCI 반영** — mac arm64/x64 + Windows x64 새 타이틀바 빌드 업로드. win 무공백 파일명 전환, 구 공백 파일 삭제. `/windows` 링크가 파일명 변경에도 주소 고정 동작 확인.
+
+### Notes
+- 버전 0.1.0 유지(오너 결정) — 새 다운로드는 타이틀바 적용, 기존 설치분은 재다운로드 필요(자동업데이트 X).
+- 교훈: route handler 추가 시 `tsc --noEmit`만으론 부족 → `next build`로 검증해야 Next 15 params 제약 잡힘.
+- 미서명 그대로(Gatekeeper/SmartScreen 경고) — 정식 배포 전 인증서 필요.
+
+---
+
 ## 2026-05-31 (데스크톱 앱 배포 — 미서명 빌드 + OCI 배포 + 문서화)
 
 ### Completed (main 머지 완료 — `#61`, `#62`)
