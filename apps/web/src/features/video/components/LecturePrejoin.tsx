@@ -21,14 +21,17 @@ export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
   const [permErr, setPermErr] = useState<string | null>(null);
   const [videoInputId, setVideoInputId] = useState<string | undefined>(() => getMediaSettings().videoInputId);
   const [audioInputId, setAudioInputId] = useState<string | undefined>(() => getMediaSettings().audioInputId);
+  const acquireGenRef = useRef(0);
 
   const stopStream = useCallback(() => {
+    acquireGenRef.current++;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setStream(null);
   }, []);
 
   const acquire = useCallback(async (vId?: string, aId?: string) => {
+    const gen = ++acquireGenRef.current;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setPermErr(null);
@@ -37,6 +40,11 @@ export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
         video: vId ? { deviceId: { exact: vId } } : { facingMode: 'user' },
         audio: aId ? { deviceId: { exact: aId } } : true,
       });
+      // 이 acquire가 취소됨(언마운트/조인/다른 기기선택) → 늦게 온 스트림 즉시 정리하고 종료
+      if (gen !== acquireGenRef.current) {
+        s.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = s;
       setStream(s);
       const vId2 = s.getVideoTracks()[0]?.getSettings().deviceId;
@@ -44,9 +52,11 @@ export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
       if (vId2) setVideoInputId(vId2);
       if (aId2) setAudioInputId(aId2);
       const devs = await navigator.mediaDevices.enumerateDevices();
+      if (gen !== acquireGenRef.current) return;
       setCameras(devs.filter((d) => d.kind === 'videoinput'));
       setMics(devs.filter((d) => d.kind === 'audioinput'));
     } catch (err) {
+      if (gen !== acquireGenRef.current) return;
       setPermErr(getMediaPermissionMessageFromError(err as Error) ?? '카메라·마이크를 사용할 수 없습니다.');
     }
   }, []);
