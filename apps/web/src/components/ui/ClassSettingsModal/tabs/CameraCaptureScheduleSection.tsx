@@ -1,8 +1,11 @@
 'use client';
 
-import type { CaptureScheduleRule } from '@campfire/shared';
+import { Info } from 'lucide-react';
+import { holidaysForYear, type CaptureScheduleRule } from '@campfire/shared';
 
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
+// "2026-09-25" → "9/25"
+const ymdToMd = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 export const STARTER_RULE: CaptureScheduleRule = { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' };
 
 interface Props {
@@ -20,6 +23,7 @@ export function CameraCaptureScheduleSection({
   enabled, onEnabledChange, schedule, onScheduleChange,
   excludeHolidays, onExcludeHolidaysChange, manualHolidays, onManualHolidaysChange,
 }: Props) {
+  const holidayYear = new Date().getFullYear();
   function toggleEnabled(checked: boolean) {
     onEnabledChange(checked);
     // 켤 때 스케줄이 비어 있으면 시작 예시 1개 자동 추가
@@ -71,10 +75,26 @@ export function CameraCaptureScheduleSection({
           <button type="button" onClick={() => onScheduleChange([...schedule, { ...STARTER_RULE }])}
             className="rounded-md bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-600">+ 시간대 추가</button>
 
-          <label className="flex cursor-pointer items-center gap-2 border-t border-zinc-700/50 pt-3">
-            <input type="checkbox" checked={excludeHolidays} onChange={(e) => onExcludeHolidaysChange(e.target.checked)} className="h-4 w-4 accent-orange-500" />
-            <span className="text-sm text-zinc-200">공휴일 제외(한국 공휴일 자동)</span>
-          </label>
+          <div className="flex items-center gap-1.5 border-t border-zinc-700/50 pt-3">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="checkbox" checked={excludeHolidays} onChange={(e) => onExcludeHolidaysChange(e.target.checked)} className="h-4 w-4 accent-orange-500" />
+              <span className="text-sm text-zinc-200">공휴일 제외(한국 공휴일 자동)</span>
+            </label>
+            <span tabIndex={0} className="group relative inline-flex cursor-help text-zinc-500 hover:text-zinc-300 focus:text-zinc-300 focus:outline-none" aria-label={`자동 제외되는 ${holidayYear}년 한국 공휴일 보기`}>
+              <Info size={14} aria-hidden="true" />
+              <div role="tooltip" className="invisible absolute bottom-full left-1/2 z-50 mb-1.5 max-h-64 w-52 -translate-x-1/2 overflow-auto rounded-md border border-zinc-700 bg-zinc-900 p-2.5 text-[11px] text-zinc-300 opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                <p className="mb-1.5 font-medium text-zinc-200">{holidayYear}년 자동 제외 공휴일</p>
+                <ul className="space-y-1">
+                  {holidaysForYear(holidayYear).map((h) => (
+                    <li key={h.date} className="flex gap-2">
+                      <span className="w-9 shrink-0 tabular-nums text-zinc-500">{ymdToMd(h.date)}</span>
+                      <span>{h.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </span>
+          </div>
 
           {excludeHolidays && (
             <div className="space-y-1.5">
