@@ -1,0 +1,65 @@
+import admin from 'firebase-admin';
+import * as apn from '@parse/node-apn';
+import type { PushPayload } from './payload';
+
+let fcmApp: admin.app.App | null = null;
+function fcm(): admin.messaging.Messaging | null {
+  const json = process.env['FCM_SERVICE_ACCOUNT_JSON'];
+  if (!json) return null;
+  if (!fcmApp) {
+    fcmApp = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(json)) }, 'campfire-fcm');
+  }
+  return fcmApp.messaging();
+}
+
+let apnProvider: apn.Provider | null = null;
+function apns(): apn.Provider | null {
+  const key = process.env['APNS_KEY_P8'];
+  const keyId = process.env['APNS_KEY_ID'];
+  const teamId = process.env['APNS_TEAM_ID'];
+  if (!key || !keyId || !teamId) return null;
+  if (!apnProvider) {
+    apnProvider = new apn.Provider({
+      token: { key, keyId, teamId },
+      production: process.env['NODE_ENV'] === 'production',
+    });
+  }
+  return apnProvider;
+}
+
+const BUNDLE_ID = 'net.likelion.campfire';
+
+/** Android(FCM) 발송. 무효 토큰 배열 반환(정리용). */
+export async function sendFcm(tokens: string[], p: PushPayload, badge: number): Promise<string[]> {
+  const m = fcm();
+  if (!m || tokens.length === 0) return [];
+  const res = await m.sendEachForMulticast({
+    tokens,
+    notification: { title: p.title, body: p.body },
+    data: { url: p.data.url },
+    android: { notification: { notificationCount: badge } },
+  });
+  const invalid: string[] = [];
+  res.responses.forEach((r, i) => {
+    if (!r.success && r.error?.code === 'messaging/registration-token-not-registered') {
+      invalid.push(tokens[i] as string);
+    }
+  });
+  return invalid;
+}
+
+/** iOS(APNs) 발송. 무효 토큰 배열 반환. */
+export async function sendApns(tokens: string[], p: PushPayload, badge: number): Promise<string[]> {
+  const provider = apns();
+  if (!provider || tokens.length === 0) return [];
+  const note = new apn.Notification();
+  note.topic = BUNDLE_ID;
+  note.alert = { title: p.title, body: p.body };
+  note.badge = badge;
+  note.sound = 'default';
+  note.payload = { url: p.data.url };
+  const res = await provider.send(note, tokens);
+  return res.failed
+    .filter((f) => f.status === 410 || f.response?.reason === 'Unregistered')
+    .map((f) => f.device);
+}
