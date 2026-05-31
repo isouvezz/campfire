@@ -9,7 +9,7 @@ import { fanoutUserMentionNotifications } from './fanout-user-mention.js';
 import { recordChannelEnter as recordActivityEnter } from '../lib/activity-session.js';
 import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
-import { isDmParticipant } from '../lib/dm-name.js';
+import { isDmParticipant, getDmParticipants } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
 import { buildPushPayload } from '../lib/push/payload.js';
 import { sendPushToUser } from '../lib/push/index.js';
@@ -202,7 +202,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     try {
       const channel = await prisma.channel.findUnique({
         where: { id: parsed.data.channelId },
-        select: { classId: true, isPrivate: true, type: true },
+        select: { classId: true, isPrivate: true, type: true, name: true },
       });
 
       if (!channel) {
@@ -338,10 +338,16 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // @all은 큰 배열 대신 플래그, DM은 수신자 항상 카운트라 플래그.
       const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
 
-      // 네이티브 푸시 — 인앱 알림을 받는 수신자(멘션/@all, 발신자 제외)에게 fire-and-forget 발송.
+      // 네이티브 푸시 — 인앱 알림을 받는 수신자(멘션/@all/DM 상대, 발신자 제외)에게 fire-and-forget 발송.
       // 푸시 실패가 메시지 fanout을 막거나 깨뜨리지 않도록 void + catch.
+      // DM은 멘션이 없어도 상대 참가자에게 항상 푸시 — 모바일 푸시의 핵심 use case.
+      // 채널 이름(dm:{a}:{b})에서 참가자 추출, 발신자 제외. Set으로 멘션과 중복 제거.
+      const dmRecipientIds =
+        channel.type === 'DM'
+          ? getDmParticipants(channel.name).filter((id) => id !== socket.user.id)
+          : [];
       const pushRecipientIds = Array.from(
-        new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds]),
+        new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
       );
       for (const recipientUserId of pushRecipientIds) {
         void sendPushToUser(
