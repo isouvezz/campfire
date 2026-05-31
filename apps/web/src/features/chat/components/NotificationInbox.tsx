@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AtSign, Inbox, MessageSquare, CheckCheck, Users } from 'lucide-react';
+import { AtSign, Inbox, MessageSquare, CheckCheck, Users, Loader2 } from 'lucide-react';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
+import { useReadMentions, mentionKey } from '../hooks/useReadMentions';
 import { Avatar } from '@/components/ui/Avatar';
 import { RightSidebarShell } from './RightSidebarShell';
 
@@ -53,6 +54,14 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
   const [mentions, setMentions] = useState<MentionItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
+  const { isRead: isMentionDismissed, markRead: markMentionsRead } = useReadMentions();
+
+  // 멘션 미열람 여부: 로컬 dismiss 안 됐고, (그룹=서버 isRead false / 사용자=기본 미열람).
+  const isMentionUnread = useCallback(
+    (m: MentionItem) => !isMentionDismissed(mentionKey(m)) && (m.kind === 'group' ? m.isRead === false : true),
+    [isMentionDismissed],
+  );
 
   const fetchMentions = useCallback(async () => {
     setIsLoading(true);
@@ -93,7 +102,18 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
     (a, b) => new Date(b.sortKey).getTime() - new Date(a.sortKey).getTime(),
   );
 
-  const hasUnread = threadNotifications.some((n) => !n.isRead) || mentions.some((m) => m.isRead === false);
+  const hasUnread = threadNotifications.some((n) => !n.isRead) || mentions.some(isMentionUnread);
+
+  const handleMarkAll = async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
+    try {
+      await onMarkAllRead(); // 스레드 + 서버 알림(그룹멘션 포함) 읽음 처리
+      markMentionsRead(mentions.map(mentionKey)); // 사용자/그룹 멘션 UI 즉시 해제
+    } finally {
+      setMarkingAll(false);
+    }
+  };
 
   return (
     <RightSidebarShell
@@ -104,12 +124,13 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
       headerActions={
         hasUnread ? (
           <button
-            onClick={() => void onMarkAllRead()}
-            className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            onClick={() => void handleMarkAll()}
+            disabled={markingAll}
+            className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-50"
             title="모두 읽음 처리"
             aria-label="모두 읽음 처리"
           >
-            <CheckCheck size={14} />
+            {markingAll ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
           </button>
         ) : undefined
       }
@@ -154,11 +175,13 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
           if (item.kind === 'mention') {
             const m = item.data;
             const isGroup = m.kind === 'group';
-            const isUnread = m.isRead === false;
+            const isUnread = isMentionUnread(m);
             return (
               <button
                 key={`mention-${isGroup ? m.notificationId ?? m.id : m.id}`}
                 onClick={() => {
+                  markMentionsRead([mentionKey(m)]);
+                  if (isGroup && m.notificationId) void onMarkRead(m.notificationId);
                   onNavigate?.(m.channelId, m.id);
                   onClose();
                 }}
