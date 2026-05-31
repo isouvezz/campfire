@@ -1,0 +1,33 @@
+name: desktop-win-build
+
+# 미서명 Windows 빌드 — macOS(ARM)에선 wine 없이 win nsis 빌드 불가하므로 CI 윈도우 러너에서.
+# tag(desktop-build-*) 푸시로 트리거(기본 브랜치 미의존 — feature 브랜치에서도 태그로 실행).
+# 산출물(.exe/blockmap/latest.yml)은 Actions 아티팩트로 업로드 → 다운받아 OCI에 올린다.
+# (서명·OCI 직접 업로드는 시크릿 필요 — 정식 릴리스는 desktop-release.yml.)
+on:
+  push:
+    tags:
+      - 'desktop-build-*'
+
+jobs:
+  win:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @campfire/desktop build
+      - name: Build unsigned Windows installer
+        run: pnpm --filter @campfire/desktop exec electron-builder --win nsis --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campfire-win-unsigned
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/latest.yml
