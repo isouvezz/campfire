@@ -29,3 +29,4 @@ export {
   ManualHolidaysSchema,
   type CaptureScheduleRule,
 } from './camera-capture-schedule';
+export { isOutsideRecordingWindow } from './recording-schedule';
