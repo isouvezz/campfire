@@ -159,7 +159,10 @@ model Class {
   colorPreset     String?  @map("color_preset") @db.VarChar(16)
   loungeMapPreset String   @default("garden") @map("lounge_map_preset") @db.VarChar(16)
   loungeMapCustom      String?  @map("lounge_map_custom") @db.VarChar(64)
-  cameraCaptureEnabled Boolean  @default(true) @map("camera_capture_enabled")
+  cameraCaptureEnabled         Boolean  @default(false) @map("camera_capture_enabled")
+  cameraCaptureSchedule        Json     @default("[]") @map("camera_capture_schedule")
+  cameraCaptureExcludeHolidays Boolean  @default(false) @map("camera_capture_exclude_holidays")
+  cameraCaptureManualHolidays  Json     @default("[]") @map("camera_capture_manual_holidays")
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
