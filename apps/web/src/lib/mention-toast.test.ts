@@ -32,11 +32,25 @@ describe('shouldNotifyMention', () => {
     })).toBe(false);
   });
 
-  it('지금 보고 있는 채널 → false (멘션이어도)', () => {
+  it('보고 있는 채널 + 실제 시청 중(visible+focus) → false (이미 눈으로 봄)', () => {
+    expect(shouldNotifyMention({
+      payload: { ...base, mentionedUserIds: ['me'] },
+      currentUserId: 'me', activeChannelId: 'c1', isDnd: false, isActivelyViewing: true,
+    })).toBe(false);
+  });
+
+  it('보고 있는 채널이지만 창 안 봄(최소화·포커스X) → true (슬랙식)', () => {
+    expect(shouldNotifyMention({
+      payload: { ...base, mentionedUserIds: ['me'] },
+      currentUserId: 'me', activeChannelId: 'c1', isDnd: false, isActivelyViewing: false,
+    })).toBe(true);
+  });
+
+  it('isActivelyViewing 미지정(기본 false)이면 활성 채널이라도 알림(슬랙식)', () => {
     expect(shouldNotifyMention({
       payload: { ...base, mentionedUserIds: ['me'] },
       currentUserId: 'me', activeChannelId: 'c1', isDnd: false,
-    })).toBe(false);
+    })).toBe(true);
   });
 
   it('DnD면 → false (멘션이어도)', () => {
