@@ -33,7 +33,7 @@ function mockFeeds() {
   );
 }
 
-const call = (target: string) => GET(new Request('http://x'), { params: { target } });
+const call = (target: string) => GET(new Request('http://x'), { params: Promise.resolve({ target }) });
 
 afterEach(() => vi.unstubAllGlobals());
 
