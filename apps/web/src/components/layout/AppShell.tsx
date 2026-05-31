@@ -35,7 +35,7 @@ import { TAB_IDS, type TabId as ClassSettingsTabId } from '@/components/ui/Class
 import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
-import { isLectureModerator, isManagementRole } from '@campfire/shared';
+import { isLectureModerator, isManagementRole, isCameraNudgeTarget } from '@campfire/shared';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useClassBranding } from '@/hooks/useClassBranding';
 import { useAutoIdle } from '@/hooks/useAutoIdle';
@@ -785,12 +785,10 @@ export function AppShell() {
   // 현재 클래스에서의 역할
   const currentClassRole = useMemo(() => classes.find((c) => c.classId === selectedClassId)?.role, [classes, selectedClassId]);
 
-  // 매니저 이상은 카메라 OFF 알림 모달 미표시 — camera store에 반영
+  // 카메라 OFF 알림 모달은 수강생(STUDENT)에게만 — 강사·보조강사·매니저·멘토·ADMIN 제외. camera store에 반영
   useEffect(() => {
-    useCameraStore.getState().setViewerIsManager(
-      session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole),
-    );
-  }, [currentClassRole, session?.user?.role]);
+    useCameraStore.getState().setViewerIsStudent(isCameraNudgeTarget(currentClassRole));
+  }, [currentClassRole]);
 
   useEffect(() => {
     const flag = classes.find((c) => c.classId === selectedClassId)?.cameraCaptureEnabled;

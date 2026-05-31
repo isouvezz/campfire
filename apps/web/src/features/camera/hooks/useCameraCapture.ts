@@ -154,8 +154,8 @@ export function useCameraCapture(): void {
       // 룸은 LiveKit 트랙(RoomCameraSync). userEnabled(채팅 토글)는 룸 카메라와 무관하므로 보지 않는다.
       const stream = captureStreamRef.current;
       if (!stream) {
-        // 매니저 이상(강사·보조강사·매니저·ADMIN)은 카메라 OFF 알림 모달·스킵 모두 생략.
-        if (useCameraStore.getState().viewerIsManager) return;
+        // 카메라 OFF 알림 모달·스킵은 수강생(STUDENT)에게만. 강사·보조강사·매니저·멘토·ADMIN은 생략.
+        if (!useCameraStore.getState().viewerIsStudent) return;
         // 카메라 OFF: 다른 기기(폰/태블릿)가 캡쳐 중일 수 있으니 유예 후 확인.
         await new Promise((r) => setTimeout(r, STATUS_GRACE_MS));
         if (await capturedOnAnyDevice(payload.jobId)) return; // 다른 기기가 처리 → 모달·스킵 없음
