@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import { SessionProvider } from '@/components/providers/SessionProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ClientDiagnostics } from '@/components/ClientDiagnostics';
+import { DesktopTitleBar } from '@/components/layout/DesktopTitleBar';
 import { auth } from '@/lib/auth';
 import { getSiteName } from '@/lib/system-settings';
 import './globals.css';
@@ -53,6 +54,8 @@ export default async function RootLayout({
   return (
     <html lang="ko" className={pretendard.variable}>
       <body className="font-sans">
+        {/* 데스크톱(Electron) 셸 전용 커스텀 타이틀바 — 브라우저에선 null */}
+        <DesktopTitleBar />
         {/* 스킵 네비게이션 */}
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[200] focus:rounded focus:bg-orange-600 focus:px-4 focus:py-2 focus:text-white">
           본문으로 건너뛰기

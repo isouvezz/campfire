@@ -4,6 +4,7 @@
  */
 interface DesktopApi {
   isDesktop: boolean;
+  customTitleBar?: boolean;
   appVersion?: string;
   setBadge?: (count: number) => void;
   onDeepLink?: (cb: (path: string) => void) => void;
@@ -20,6 +21,15 @@ function api(): DesktopApi | null {
 
 export function isDesktop(): boolean {
   return api()?.isDesktop === true;
+}
+
+/**
+ * 커스텀 타이틀바(드래그 스트립)를 렌더해야 하는 셸인지.
+ * 네이티브 타이틀바/메뉴바를 숨기는 빌드만 이 플래그를 노출하므로,
+ * 구버전 데스크톱(플래그 없음)에선 false → 기존 네이티브 헤더 유지(역호환).
+ */
+export function hasCustomTitleBar(): boolean {
+  return api()?.customTitleBar === true;
 }
 
 /** 미읽음 수를 네이티브 뱃지로 전달(웹에선 no-op). */

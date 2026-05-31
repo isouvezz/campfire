@@ -3,6 +3,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 데스크톱 셸(Electron) 커스텀 타이틀바 — 브라우저에선 높이 0(완전 no-op).
+   DesktopTitleBar 마운트 시 <html>에 .is-desktop-shell 추가. */
+:root {
+  --titlebar-h: 0px;
+}
+html.is-desktop-shell {
+  --titlebar-h: 40px;
+}
+html.is-desktop-shell,
+html.is-desktop-shell body {
+  background-color: #1e1f22; /* 타이틀바와 동일 — 상단 여백 흰색 깜빡임 방지 */
+}
+
 /* 접근성: 키보드 포커스 링 */
 @layer base {
   *:focus-visible {
