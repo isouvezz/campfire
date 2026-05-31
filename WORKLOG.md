@@ -29,6 +29,30 @@
 
 ---
 
+## 2026-05-31 (데스크톱 앱 배포 — 미서명 빌드 + OCI 배포 + 문서화)
+
+### Completed (main 머지 완료 — `#61`, `#62`)
+- [#61] **앱 아이콘 + 자동업데이트 namespace 확정 + Windows CI 워크플로** — `build/icon.png`(1024², electron-builder가 .icns/.ico 자동생성), electron-builder.yml namespace `cnjym6jpawby` 확정, `desktop-win-build.yml`(`desktop-build-*` 태그 트리거 미서명 win 빌드).
+- **미서명 설치파일 빌드+배포** (인증서 미보유 → 정식 서명 릴리스 대신 임시 경로):
+  - mac **arm64 + x64**: 로컬 `electron-builder --mac dmg zip --arm64 --x64 --publish never`.
+  - win **x64**: macOS에서 nsis 불가 → GitHub Actions windows-2022 러너(태그 `desktop-build-1` → CI 성공) → `gh run download`.
+  - OCI 공개 버킷 `campfire-desktop`(namespace `cnjym6jpawby`, ap-seoul-1) 생성 후 `oci os object put` 전량 업로드. 공개 다운로드 검증(dmg/exe 206, latest*.yml 200).
+- [#62] **README 갱신** — 정식 서명 릴리스 기준이던 문서를 실제 미서명 배포 절차로 정정(빌드 명령·namespace 확정·`oci os object put` 수동 업로드·아이콘 워터마크 교체 TODO).
+
+### Blocked / 대기
+- **prod 배포 대기**(오너 지시) — 데스크톱 배포물은 prod 웹/api와 무관(영향 없음). 배포 승인 시 진행.
+
+### Next
+- **서명/공증**: Apple Developer($99)·Windows 코드서명 인증서 조달 후 `desktop-release.yml`(`desktop-v*` 태그) 정식 파이프라인. 미서명이라 현재 Gatekeeper/SmartScreen 경고 있음.
+- **아이콘 워터마크 교체**: `icon.png` 우하단 Gemini 워터마크(✦) 제거본으로 교체.
+
+### Notes
+- 다운로드: `https://objectstorage.ap-seoul-1.oraclecloud.com/n/cnjym6jpawby/b/campfire-desktop/o/{Campfire-0.1.0-arm64.dmg(Apple Silicon), Campfire-0.1.0.dmg(Intel), Campfire%20Setup%200.1.0.exe(Win)}`.
+- electron-builder `generic` provider는 OCI 직접 push 불가 → `--publish never` + 수동 업로드가 확정 방식. 자동업데이트 피드는 `latest-mac.yml`/`latest.yml`.
+- 작업 격리: 다른 세션 동시 진행 → 신규 버킷 + 별도 브랜치로만 작업, prod 미배포.
+
+---
+
 ## 2026-05-31 (데스크톱·모바일 앱 + 알림 근본수정)
 
 > **재개 가이드: `docs/superpowers/NEXT-STEPS-apps.md` 부터 보세요.** (며칠 뒤 이어서 진행 시)
