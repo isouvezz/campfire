@@ -29,6 +29,28 @@
 
 ---
 
+## 2026-05-31 (데스크톱·모바일 앱 + 알림 근본수정)
+
+> **재개 가이드: `docs/superpowers/NEXT-STEPS-apps.md` 부터 보세요.** (며칠 뒤 이어서 진행 시)
+
+### Completed
+- [#56] **데스크톱 앱(Electron)** — 원격 셸 + 화상·트레이·딥링크·자동업데이트, 22태스크 + 점검 보완. main 머지+prod 배포. brainstorming→spec→plan→subagent-driven.
+- [#57] **알림 권한 근본 버그** — 권한 체크 핸들러 origin 트레일링 슬래시 불일치로 `Notification.permission=denied`였던 것 수정(CDP 실측). 배너 미표시는 macOS 화면공유/집중모드 설정이었음(코드 무관).
+- [#58] 멘션 알림 hasFocus 기준 + 활성 채널도 창 안 볼 땐 알림(슬랙형). prod 배포.
+- [#59, open] **모바일 앱(Capacitor)** — 원격 셸 + **self-host 푸시(FCM+APNs)** 코드: device_tokens·register API·payload(TDD)·발송 서비스·멘션/DM fanout 연동·웹 mobile-bridge. 적대적 리뷰 통과(H1 DM푸시 수정).
+
+### In Progress / Next (NEXT-STEPS-apps.md 상세)
+- **계정/인증서 조달**(공통 critical path): Apple Developer($99)·Windows 코드서명·Google Play($25)·Firebase. 리드타임 있어 먼저 시작.
+- 데스크톱: 아이콘 + 서명/공증 빌드 + OCI 업로드 스텝 + CI 릴리스.
+- 모바일: PR #59 머지(device_tokens 마이그레이션=Review Gate) → `cap add ios/android`(Xcode/Android Studio) → 푸시 자격/서명 → 실기기 QA → 스토어.
+
+### Notes
+- 모바일은 AI가 "실행되는 앱"을 못 띄움(Xcode/실기기/계정 필요) — 코드까지가 범위.
+- apps/api는 런타임 `@/` 별칭 미해석 → 푸시 lib 상대 `.js` import 필수.
+- 백로그(모바일): H2(@all 토큰조회 배치화)·M1(실제 미읽음 뱃지)·M2(FCM malformed 토큰 정리).
+
+---
+
 ## 2026-05-31 (인증 영역 코드리뷰 후속 일괄 — C1·H1~H3·M1~M4·L3 + 오버나잇 12건)
 
 ### Completed (전부 prod 배포·런타임 검증·머지 완료, main `5937202e`)
