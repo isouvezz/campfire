@@ -21,3 +21,4 @@ export {
   messageCountWhere,
   activeClassesWhere,
 } from './admin-metrics-defs';
+export { KOREAN_HOLIDAYS } from './korean-holidays';
