@@ -17,8 +17,8 @@ interface CameraStore {
   captureStream: MediaStream | null;
   /** 카메라 OFF로 캡쳐 못 했고 다른 기기도 안 찍었을 때 띄울 모달 대상. */
   pendingCaptureModal: { jobId: string; classId: string } | null;
-  /** 현재 클래스에서 매니저 이상(ADMIN/강사/보조강사/매니저)인지. true면 카메라 OFF 알림 모달 미표시. */
-  viewerIsManager: boolean;
+  /** 현재 클래스에서 수강생(STUDENT)인지. true일 때만 카메라 OFF 알림 모달 표시(나머지 역할·ADMIN은 미표시). */
+  viewerIsStudent: boolean;
   /** 현재 클래스의 카메라 자동 캡쳐 모니터링 사용 여부(기본 true). false면 자동 시작·캡쳐·난입 모달 중단. */
   monitoringEnabled: boolean;
   setMonitoringEnabled: (v: boolean) => void;
@@ -32,7 +32,7 @@ interface CameraStore {
   setUserEnabled: (enabled: boolean) => void;
   setCaptureStream: (stream: MediaStream | null) => void;
   setPendingCaptureModal: (v: { jobId: string; classId: string } | null) => void;
-  setViewerIsManager: (v: boolean) => void;
+  setViewerIsStudent: (v: boolean) => void;
 }
 
 export const useCameraStore = create<CameraStore>((set) => ({
@@ -43,7 +43,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   userEnabled: true,
   captureStream: null,
   pendingCaptureModal: null,
-  viewerIsManager: false,
+  viewerIsStudent: false,
   monitoringEnabled: true,
   facePresent: null,
 
@@ -65,7 +65,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   setUserEnabled: (userEnabled) => set({ userEnabled }),
   setCaptureStream: (captureStream) => set({ captureStream }),
   setPendingCaptureModal: (pendingCaptureModal) => set({ pendingCaptureModal }),
-  setViewerIsManager: (viewerIsManager) => set({ viewerIsManager }),
+  setViewerIsStudent: (viewerIsStudent) => set({ viewerIsStudent }),
   setMonitoringEnabled: (monitoringEnabled) => set({ monitoringEnabled }),
   setFacePresent: (facePresent) => set({ facePresent }),
 }));
