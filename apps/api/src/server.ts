@@ -201,7 +201,7 @@ async function start(): Promise<void> {
     console.error('[lounge-metrics] init failed:', err);
   }
 
-  // 카메라 자동 캡쳐 trigger — 매 10분 KST 08:00-19:50
+  // 카메라 자동 캡쳐 trigger — 매 10분 KST 06:00-23:50, 클래스별 스케줄 평가
   try {
     await initCameraCaptureTrigger(io);
   } catch (err) {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import type { CaptureScheduleRule } from '@campfire/shared';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -35,6 +36,9 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
       loungeMapPreset: cls.loungeMapPreset,
       loungeMapCustom: cls.loungeMapCustom ?? null,
       cameraCaptureEnabled: cls.cameraCaptureEnabled,
+      cameraCaptureSchedule: (cls.cameraCaptureSchedule ?? []) as unknown as CaptureScheduleRule[],
+      cameraCaptureExcludeHolidays: cls.cameraCaptureExcludeHolidays,
+      cameraCaptureManualHolidays: (cls.cameraCaptureManualHolidays ?? []) as unknown as string[],
       createdAt: cls.createdAt.toISOString(),
       updatedAt: cls.updatedAt.toISOString(),
     },
