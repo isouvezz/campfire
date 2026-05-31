@@ -22,6 +22,15 @@ export function createMainWindow(startPath?: string): BrowserWindow {
     minHeight: 600,
     backgroundColor: '#1e1f22',
     show: false,
+    // 디스코드형 커스텀 헤더: 네이티브 타이틀바·메뉴바를 숨기고, 웹앱이 상단에
+    // 드래그 스트립(-webkit-app-region: drag)을 그린다. 창버튼은 OS 오버레이로 유지.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#1e1f22',
+      symbolColor: '#b5bac1',
+      height: 40,
+    },
+    autoHideMenuBar: true, // 메뉴(편집/보기 등) 단축키는 유지하되 바는 숨김(Alt로 노출)
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
