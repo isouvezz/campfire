@@ -1,4 +1,5 @@
 import type { ClassRole } from '../role-presentation';
+import type { CaptureScheduleRule } from '../camera-capture-schedule';
 
 export type { ClassRole, ManagementRole, LectureModeratorRole } from '../role-presentation';
 export { ROLE_LABELS, ROLE_ORDER, MANAGEMENT_ROLES, LECTURE_MODERATOR_ROLES, RoleSchema, isManagementRole, isLectureModerator, getRoleLabel } from '../role-presentation';
@@ -87,6 +88,9 @@ export interface ClassDto {
   loungeMapPreset: string;
   loungeMapCustom?: string | null;
   cameraCaptureEnabled: boolean;
+  cameraCaptureSchedule: CaptureScheduleRule[];
+  cameraCaptureExcludeHolidays: boolean;
+  cameraCaptureManualHolidays: string[];
   createdAt: string;
   updatedAt: string;
 }
