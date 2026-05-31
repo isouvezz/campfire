@@ -139,9 +139,13 @@ export function useCameraCapture(): void {
       } catch { return false; }
     }
 
-    s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string }) => {
+    s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string; activeClassIds?: string[] }) => {
       const classId = readClassIdCookie();
-      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님, 보고/모달 없음
+      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님
+
+      // 서버가 스케줄·공휴일을 평가해 활성 클래스만 보낸다. 내 클래스가 빠졌으면 생략.
+      // (구버전 payload엔 activeClassIds 없음 → 기존 동작 유지)
+      if (Array.isArray(payload.activeClassIds) && !payload.activeClassIds.includes(classId)) return;
 
       // 클래스가 카메라 캡쳐를 비활성화했으면 캡쳐·난입 모달 모두 생략.
       if (!useCameraStore.getState().monitoringEnabled) return;
