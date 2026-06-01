@@ -10,7 +10,7 @@ import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
   classId: string | null;
-  connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean; mode: 'publisher' | 'viewer' } | null;
+  connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean; mode: 'publisher' | 'viewer'; aiSummaryEnabled: boolean } | null;
   isConnecting: boolean;
   error: string | null;
   isActiveTab: boolean;
@@ -109,6 +109,7 @@ export function VideoPanel({
             classId={classId}
             roomName={connection.roomName}
             lectureMode={connection.mode}
+            aiSummaryEnabled={connection.aiSummaryEnabled}
             onSwitchToPublisher={() => onConnect(classId, 'publisher')}
             onNavigateDm={onNavigateDm}
           />

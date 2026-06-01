@@ -97,6 +97,8 @@ interface VideoRoomProps {
   onSwitchToPublisher?: () => void;
   /** 참가자 프로필 팝업의 DM 보내기 — 채팅과 동일한 DM 이동 로직(AppShell 주입). */
   onNavigateDm?: (targetUserId: string) => void;
+  /** 강의 열기 시 선택된 AI 요약 활성화 여부 — false이면 SttBridge 비활성. 기본 true(활성). */
+  aiSummaryEnabled?: boolean;
 }
 
 
@@ -454,6 +456,21 @@ function FullRoomBody({
   onNavigateDm?: (targetUserId: string) => void;
 }) {
   const localFace = useLocalFaceDetection();
+  const room = useRoomContext();
+
+  // 서버 deleteRoom(강의 닫힘) 감지 — ROOM_DELETED 이유로 끊기면 안내 오버레이 후 이동.
+  const [closedByHost, setClosedByHost] = useState(false);
+  useEffect(() => {
+    const onDisconnected = (reason?: unknown) => {
+      const r = String(reason ?? '');
+      if (r.includes('ROOM_DELETED') || r.includes('DELETED')) {
+        setClosedByHost(true);
+        setTimeout(() => onDisconnect(), 2500);
+      }
+    };
+    room.on(RoomEvent.Disconnected, onDisconnected);
+    return () => { room.off(RoomEvent.Disconnected, onDisconnected); };
+  }, [room, onDisconnect]);
 
   // 데스크톱(md+)은 사이드바 기본 열림, 모바일은 닫힘.
   // SSR 안전: 첫 렌더는 false, 마운트 후 matchMedia로 결정 (hydration 불일치 방지).
@@ -554,6 +571,13 @@ function FullRoomBody({
       )}
       {showRecording && <RaisedHandsPanel />}
       <ReactionLayer />
+      {/* 강의 종료 오버레이 — 서버 deleteRoom 시 노출, 2.5초 후 onDisconnect로 이동 */}
+      {closedByHost && (
+        <div className="absolute inset-0 z-[300] flex flex-col items-center justify-center gap-2 bg-black/80 text-white">
+          <p className="text-base font-semibold">강의가 종료되었습니다</p>
+          <p className="text-sm text-zinc-400">잠시 후 이동합니다…</p>
+        </div>
+      )}
       {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
       <div className="flex flex-1 overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
@@ -1170,6 +1194,32 @@ function VideoControlBar({
         />
       </div>
 
+      {/* 강의 닫기 — 모더레이터 전용. deleteRoom으로 모든 참가자 연결 종료. */}
+      {showRecording && (
+        <>
+          <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
+          <button
+            onClick={() => setConfirmState({
+              message: '강의를 종료하시겠습니까? 모든 참가자의 연결이 종료됩니다.',
+              confirmLabel: '강의 종료',
+              onConfirm: () => {
+                setConfirmState(null);
+                void (async () => {
+                  try {
+                    await fetch(`/api/v1/classes/${classId}/lecture/close`, { method: 'POST' });
+                  } catch { /* 무시 — deleteRoom이 곧 모두를 끊음 */ }
+                  onDisconnect();
+                })();
+              },
+            })}
+            className="hidden sm:flex items-center gap-1.5 rounded-full bg-orange-700 px-4 py-2 text-[13px] font-medium text-white hover:bg-orange-600 transition-colors shrink-0"
+            aria-label="강의 종료"
+          >
+            강의 닫기
+          </button>
+        </>
+      )}
+
       {/* 퇴장 */}
       <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
       <button
@@ -1696,7 +1746,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, aiSummaryEnabled }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1753,7 +1803,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       {/* STT — 강사 + publisher 모드일 때만 본인 마이크 트랙을 Daglo로 직결 송신.
           docs/stt-pipeline.md § 5.4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
       <SttBridge
-        enabled={!!showRecording && lectureMode === 'publisher'}
+        enabled={!!showRecording && lectureMode === 'publisher' && aiSummaryEnabled !== false}
         classId={classId}
         roomName={roomName}
       />
