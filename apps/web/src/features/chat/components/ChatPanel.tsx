@@ -25,6 +25,7 @@ import { NotificationInbox } from './NotificationInbox';
 import { ThreadListPanel } from './ThreadListPanel';
 import { ChannelLockedPlate } from './ChannelLockedPlate';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
+import { CustomEmojiProvider } from './CustomEmojiContext';
 
 interface ChatPanelProps {
   channelId: string | null;
@@ -378,6 +379,7 @@ export function ChatPanel({
   }
 
   return (
+    <CustomEmojiProvider classId={classId}>
     <div className="flex h-full">
       <div className="flex flex-1 flex-col min-w-0">
         {/* 채널 헤더 — 모바일에서는 좌측(채널명·설명)은 AppShell 모바일 헤더가 대체, 우측 액션만 노출 */}
@@ -844,5 +846,6 @@ export function ChatPanel({
         />
       )}
     </div>
+    </CustomEmojiProvider>
   );
 }
