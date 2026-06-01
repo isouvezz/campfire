@@ -19,8 +19,11 @@ class PcmEncoderProcessor extends AudioWorkletProcessor {
     super();
     this.sourceRate = sampleRate; // global from AudioWorkletGlobalScope (native rate)
     this.buffer = new Float32Array(0);
-    // ~100ms 청크 (native rate 기준)
-    this.chunkSize = Math.floor(this.sourceRate * 0.1);
+    // ~500ms 청크 (native rate 기준).
+    // ★ 운영 30+ 서버(Jigasi)가 0.5초(48kHz=48000 bytes) 청크로 보내 Daglo 전사가 동작한다.
+    //   0.1초처럼 잘게 보내면 RST_STREAM은 없어도 Daglo가 전사 결과를 내지 않는다(Total responses 0).
+    //   docs/stt-multi-speaker.md 참조.
+    this.chunkSize = Math.floor(this.sourceRate * 0.5);
   }
 
   /** Float32 [-1, 1] → Int16 little-endian. */
