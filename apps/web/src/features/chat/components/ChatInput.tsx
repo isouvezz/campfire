@@ -549,7 +549,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="relative border-t border-[#202225] px-4 py-2.5"
+      className="relative border-t border-[#202225] px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
     >
       {/* 드래그 오버레이 — 입력바 높이가 짧아 세로 스택은 넘침. 가로 1줄 + 컴팩트 크기로 고정. */}
       {isDragging && (
