@@ -91,12 +91,9 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
           {/* 바깥 클릭 시 닫기 */}
           <div className="fixed inset-0 z-[200]" onClick={close} />
           <div className="fixed z-[201]" style={{ top: pos.top, left: pos.left }}>
-            {/* Picker와 '이모지 추가' 바를 하나의 라운드 패널로 묶는다. emoji-mart 자체 라운드(--border-radius)는
-                0으로 죽이고 컨테이너가 라운드/클리핑을 담당 — 피커 하단 라운드와 하단바가 겹쳐 보이던 문제 수정. */}
-            <div
-              className="overflow-hidden rounded-lg shadow-xl"
-              style={{ ['--border-radius']: '0px' } as React.CSSProperties}
-            >
+            {/* Picker와 '이모지 추가' 바를 하나의 라운드 패널로 묶는다. 바가 있을 때(emoji-picker-flush)는
+                globals.css가 emoji-mart 호스트의 하단 라운드를 0으로 눌러 바와 플러시로 만든다. */}
+            <div className={`overflow-hidden rounded-lg shadow-xl ${classId !== null ? 'emoji-picker-flush' : ''}`}>
               <Suspense fallback={<div className="bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
                 <Picker
                   onEmojiSelect={(emoji: { native?: string; id?: string; src?: string }) => {

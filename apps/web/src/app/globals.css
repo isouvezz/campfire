@@ -269,3 +269,10 @@ html.is-desktop-shell body {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* 커스텀 이모지 '이모지 추가' 하단바가 붙는 피커: emoji-mart 호스트의 하단 라운드를 죽여
+   바와 플러시로 만든다(상단 라운드는 유지, 패널 하단 라운드는 wrapper가 담당). */
+.emoji-picker-flush em-emoji-picker {
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
