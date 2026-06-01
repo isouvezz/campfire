@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Smile } from 'lucide-react';
 
@@ -8,6 +8,14 @@ const Picker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: 
 
 interface EmojiPickerProps {
   onSelect: (emoji: string) => void;
+  /** 트리거 버튼 내용 — 미지정 시 Smile 아이콘(기본 채팅 반응 버튼). */
+  children?: ReactNode;
+  /** 트리거 버튼 className 오버라이드. */
+  className?: string;
+  /** 트리거 버튼 title/aria-label. */
+  title?: string;
+  /** 피커 열림/닫힘 변화 알림 — 부모 팝업의 바깥클릭 닫힘과 충돌 회피용. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 // emoji-mart 기본 picker 대략 크기 — 뷰포트 clamp 계산용(정확치 않아도 화면 밖으로 안 나가게만).
@@ -15,13 +23,18 @@ const PICKER_W = 352;
 const PICKER_H = 435;
 const GAP = 6;
 
-export function EmojiPickerButton({ onSelect }: EmojiPickerProps) {
+export function EmojiPickerButton({ onSelect, children, className, title, onOpenChange }: EmojiPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  const setOpen = (next: boolean) => {
+    setIsOpen(next);
+    onOpenChange?.(next);
+  };
+
   const close = () => {
-    setIsOpen(false);
+    setOpen(false);
     buttonRef.current?.focus();
   };
 
@@ -61,12 +74,12 @@ export function EmojiPickerButton({ onSelect }: EmojiPickerProps) {
     <div className="relative">
       <button
         ref={buttonRef}
-        onClick={() => setIsOpen((v) => !v)}
-        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors"
-        title="반응 추가"
-        aria-label="반응 추가"
+        onClick={() => setOpen(!isOpen)}
+        className={className ?? 'rounded-md p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors'}
+        title={title ?? '반응 추가'}
+        aria-label={title ?? '반응 추가'}
       >
-        <Smile size={14} />
+        {children ?? <Smile size={14} />}
       </button>
 
       {isOpen && pos && createPortal(
@@ -78,7 +91,7 @@ export function EmojiPickerButton({ onSelect }: EmojiPickerProps) {
               <Picker
                 onEmojiSelect={(emoji: { native: string }) => {
                   onSelect(emoji.native);
-                  setIsOpen(false);
+                  setOpen(false);
                 }}
                 theme="dark"
                 previewPosition="none"

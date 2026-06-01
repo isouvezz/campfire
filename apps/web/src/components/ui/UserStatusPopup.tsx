@@ -6,6 +6,7 @@ import { Settings, LogOut, Smile, X } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { Avatar } from './Avatar';
 import { StatusIndicator, getStatusLabel } from './StatusIndicator';
+import { EmojiPickerButton } from '@/features/chat/components/EmojiPicker';
 
 interface UserStatusPopupProps {
   userId: string;
@@ -44,16 +45,21 @@ export function UserStatusPopup({
   const [customMsg, setCustomMsg] = useState(statusMessage ?? '');
   const [customEmoji, setCustomEmoji] = useState(statusEmoji ?? '');
   const [expiryMinutes, setExpiryMinutes] = useState<number | null>(null);
+  // 중첩된 이모지 피커가 열려있는 동안엔 바깥클릭/ESC로 상태 팝업이 닫히지 않게 가드.
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const emojiOpenRef = useRef(false);
+  emojiOpenRef.current = emojiPickerOpen;
   const popupRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
+      if (emojiOpenRef.current) return;
       if (popupRef.current && !popupRef.current.contains(e.target as Node)) {
         onClose();
       }
     }
     function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !emojiOpenRef.current) onClose();
     }
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
@@ -126,16 +132,16 @@ export function UserStatusPopup({
 
       {/* 커스텀 상태 입력 */}
       {showCustomForm ? (
-        <div className="border-b border-zinc-700 p-3 space-y-2">
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={customEmoji}
-              onChange={(e) => setCustomEmoji(e.target.value)}
-              placeholder="😀"
-              maxLength={4}
-              className="w-10 rounded bg-[#2c2e35] px-1.5 py-1.5 text-center text-sm focus:outline-none focus:ring-1 focus:ring-orange-500"
-            />
+        <div className="border-b border-zinc-700 p-3 space-y-2.5">
+          <div className="flex items-center gap-2 rounded-md bg-[#2c2e35] pr-2 focus-within:ring-1 focus-within:ring-orange-500">
+            <EmojiPickerButton
+              onSelect={(e) => setCustomEmoji(e)}
+              onOpenChange={setEmojiPickerOpen}
+              title="이모지 선택"
+              className="flex h-9 w-10 shrink-0 items-center justify-center rounded-l-md text-lg hover:bg-[#34373e]"
+            >
+              {customEmoji ? <span>{customEmoji}</span> : <Smile size={16} className="text-zinc-500" />}
+            </EmojiPickerButton>
             <input
               type="text"
               value={customMsg}
@@ -143,19 +149,43 @@ export function UserStatusPopup({
               placeholder="상태 메시지..."
               maxLength={50}
               autoFocus
-              className="flex-1 rounded bg-[#2c2e35] px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="flex-1 bg-transparent py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none"
             />
+            {(customEmoji || customMsg) && (
+              <button
+                type="button"
+                onClick={() => { setCustomEmoji(''); setCustomMsg(''); }}
+                className="shrink-0 text-zinc-500 hover:text-zinc-300"
+                title="지우기"
+                aria-label="이모지·메시지 지우기"
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
-          <select
-            value={expiryMinutes ?? ''}
-            onChange={(e) => setExpiryMinutes(e.target.value ? Number(e.target.value) : null)}
-            className="w-full rounded bg-[#2c2e35] px-2 py-1.5 text-xs text-zinc-300 focus:outline-none"
-          >
-            {EXPIRY_OPTIONS.map((opt) => (
-              <option key={opt.label} value={opt.value ?? ''}>{opt.label}</option>
-            ))}
-          </select>
-          <div className="flex gap-1.5">
+
+          <div>
+            <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500">자동 해제</div>
+            <div className="flex flex-wrap gap-1">
+              {EXPIRY_OPTIONS.map((opt) => {
+                const active = expiryMinutes === opt.value;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setExpiryMinutes(opt.value)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] transition-colors ${
+                      active ? 'bg-orange-600 text-white' : 'bg-[#2c2e35] text-zinc-400 hover:bg-[#34373e]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex gap-1.5 pt-0.5">
             <button
               onClick={handleSetCustomStatus}
               className="flex-1 rounded bg-orange-600 py-1.5 text-xs font-medium text-white hover:bg-orange-500"
