@@ -3,20 +3,20 @@
 import { useEffect, useState } from 'react';
 
 interface LectureStatus {
-  isLive: boolean;
-  participantCount: number;
+  open: boolean;
+  aiSummaryEnabled: boolean;
 }
 
 /**
- * 클래스 강의 LiveKit room 활성 상태 폴링. 사이드바 LIVE 뱃지·인원수 표시용.
- * 15초 주기 + jitter — LiveKit RoomService listParticipants가 ground truth.
+ * 클래스 강의 개폐 상태 폴링. 사이드바 강의 entry LIVE/닫힘 표시용.
+ * 30초 주기 + jitter. Class.lectureOpen이 ground truth(LiveKit 폴링 제거).
  */
 export function useLectureStatus(classId: string | null): LectureStatus {
-  const [status, setStatus] = useState<LectureStatus>({ isLive: false, participantCount: 0 });
+  const [status, setStatus] = useState<LectureStatus>({ open: false, aiSummaryEnabled: true });
 
   useEffect(() => {
     if (!classId) {
-      setStatus({ isLive: false, participantCount: 0 });
+      setStatus({ open: false, aiSummaryEnabled: true });
       return;
     }
     let cancelled = false;
@@ -33,7 +33,6 @@ export function useLectureStatus(classId: string | null): LectureStatus {
     }
 
     void fetch_();
-    // 30s polling + 0~10s jitter — 다수 클래스 동시 사이드바 노출 시 API spike 완화.
     const jitter = Math.floor(Math.random() * 10_000);
     const interval = setInterval(fetch_, 30_000 + jitter);
     return () => {
