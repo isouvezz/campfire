@@ -19,8 +19,9 @@ function apns(): apn.Provider | null {
   const teamId = process.env['APNS_TEAM_ID'];
   if (!key || !keyId || !teamId) return null;
   if (!apnProvider) {
+    // APNS_KEY_P8 = .p8(여러 줄 PEM)을 base64로 인코딩한 값(.env 한 줄 저장). 디코드해 전달.
     apnProvider = new apn.Provider({
-      token: { key, keyId, teamId },
+      token: { key: Buffer.from(key, 'base64').toString('utf8'), keyId, teamId },
       production: process.env['NODE_ENV'] === 'production',
     });
   }
