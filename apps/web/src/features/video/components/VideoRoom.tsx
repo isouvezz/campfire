@@ -1195,8 +1195,8 @@ function VideoControlBar({
         />
       </div>
 
-      {/* 강의 닫기 — 모더레이터 전용. deleteRoom으로 모든 참가자 연결 종료. */}
-      {showRecording && (
+      {/* 강의 닫기 — 모더레이터 전용. deleteRoom으로 모든 참가자 연결 종료. 녹화 활성화 여부와 무관. */}
+      {canCallAbsent && (
         <>
           <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
           <button
