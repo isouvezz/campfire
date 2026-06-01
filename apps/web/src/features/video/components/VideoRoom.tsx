@@ -21,7 +21,7 @@ import {
   useDataChannel,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
-import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
+import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, DisconnectReason, type Participant } from 'livekit-client';
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
@@ -461,9 +461,10 @@ function FullRoomBody({
   // 서버 deleteRoom(강의 닫힘) 감지 — ROOM_DELETED 이유로 끊기면 안내 오버레이 후 이동.
   const [closedByHost, setClosedByHost] = useState(false);
   useEffect(() => {
-    const onDisconnected = (reason?: unknown) => {
-      const r = String(reason ?? '');
-      if (r.includes('ROOM_DELETED') || r.includes('DELETED')) {
+    const onDisconnected = (reason?: DisconnectReason) => {
+      clientLog.error('video', 'room disconnected', { reason: String(reason ?? 'unknown'), roomName: room.name });
+      // 서버 deleteRoom(강의 닫힘) → 안내 오버레이 후 이동.
+      if (reason === DisconnectReason.ROOM_DELETED) {
         setClosedByHost(true);
         setTimeout(() => onDisconnect(), 2500);
       }
