@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { BarChart3, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
+import { BarChartHorizontalBig, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
 import { useEditor, useEditorState, EditorContent, type Editor, ReactNodeViewRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { CodeBlockView } from './CodeBlockView';
@@ -760,7 +760,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             title="투표 만들기"
             aria-label="투표 만들기"
           >
-            <BarChart3 size={18} />
+            <BarChartHorizontalBig size={18} />
           </button>
 
           <button
