@@ -47,6 +47,14 @@ export function isLectureModerator(role: string | undefined | null): boolean {
   return (LECTURE_MODERATOR_ROLES as readonly string[]).includes(role);
 }
 
+/**
+ * 강의 자동 닫힘 판정 — 남은 참가자 역할 목록에 모더레이터가 하나도 없으면 true.
+ * LiveKit participant_left webhook에서 listParticipants → enrollment role 매핑 후 호출.
+ */
+export function shouldCloseLecture(remainingRoles: (string | undefined | null)[]): boolean {
+  return !remainingRoles.some((r) => isLectureModerator(r));
+}
+
 export function getRoleLabel(role: string | undefined | null): string {
   if (!role) return '';
   return ROLE_LABELS[role as ClassRole] ?? role;
