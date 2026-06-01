@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
@@ -16,12 +16,13 @@ import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { AtSign, Bell, BellOff, Search, Star } from 'lucide-react';
+import { AtSign, Bell, BellOff, MessagesSquare, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 import { NotificationInbox } from './NotificationInbox';
+import { ThreadListPanel } from './ThreadListPanel';
 import { ChannelLockedPlate } from './ChannelLockedPlate';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 
@@ -94,7 +95,13 @@ export function ChatPanel({
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
   const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
+  const [isThreadListOpen, setIsThreadListOpen] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+
+  const unreadThreadParentIds = useMemo(
+    () => new Set(threadNotifications.filter((n) => !n.isRead).map((n) => n.parentMessageId)),
+    [threadNotifications],
+  );
 
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [accessCount, setAccessCount] = useState<{ members: number; groups: number } | null>(null);
@@ -175,6 +182,7 @@ export function ChatPanel({
     setIsPinPanelOpen(false);
     setIsMemberPanelOpen(false);
     setIsMentionInboxOpen(false);
+    setIsThreadListOpen(false);
   }, []);
 
   const handleSendDm = useCallback(
@@ -433,6 +441,7 @@ export function ChatPanel({
                         setThreadMessage(null);
                         setIsPinPanelOpen(false);
                         setIsMemberPanelOpen(false);
+                        setIsThreadListOpen(false);
                       }
                       return !v;
                     });
@@ -498,6 +507,7 @@ export function ChatPanel({
                         setThreadMessage(null);
                         setIsMemberPanelOpen(false);
                         setIsMentionInboxOpen(false);
+                        setIsThreadListOpen(false);
                       }
                       return !v;
                     });
@@ -520,6 +530,21 @@ export function ChatPanel({
                   </svg>
                 </button>
               </Tooltip>
+              <Tooltip text="쓰레드">
+                <button
+                  onClick={() => {
+                    setIsThreadListOpen((v) => !v);
+                    setIsPinPanelOpen(false);
+                    setIsMemberPanelOpen(false);
+                    setIsMentionInboxOpen(false);
+                    setThreadMessage(null);
+                  }}
+                  className={`rounded-lg p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  aria-label="쓰레드"
+                >
+                  <MessagesSquare size={16} />
+                </button>
+              </Tooltip>
               {channelType !== 'DM' && (
                 <Tooltip text="멤버 목록">
                   <button
@@ -529,6 +554,7 @@ export function ChatPanel({
                           setThreadMessage(null);
                           setIsPinPanelOpen(false);
                           setIsMentionInboxOpen(false);
+                          setIsThreadListOpen(false);
                         }
                         return !v;
                       });
@@ -691,6 +717,22 @@ export function ChatPanel({
           onGroupMentionClick={handleGroupMentionClick}
           canManage={canManagePins}
           onJump={(msgId) => { if (channelId) onMentionNavigate?.(channelId, msgId); }}
+        />
+      )}
+
+      {channelId && (
+        <ThreadListPanel
+          channelId={channelId}
+          isOpen={isThreadListOpen}
+          onClose={() => setIsThreadListOpen(false)}
+          unreadParentIds={unreadThreadParentIds}
+          onOpenThread={(parentId) => {
+            setIsThreadListOpen(false);
+            const parent = messages.find((m) => m.id === parentId);
+            if (parent) handleOpenThread(parent);
+          }}
+          onUserMentionClick={handleUserMentionClick}
+          onGroupMentionClick={handleGroupMentionClick}
         />
       )}
 
