@@ -12,7 +12,7 @@ import { emitDwellUpdate } from './dwell-emitter.js';
 import { isDmParticipant, getDmParticipants } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
 import { buildPushPayload } from '../lib/push/payload.js';
-import { sendPushToUser } from '../lib/push/index.js';
+import { sendPushToUsers } from '../lib/push/index.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -349,18 +349,29 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       const pushRecipientIds = Array.from(
         new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
       );
-      for (const recipientUserId of pushRecipientIds) {
-        void sendPushToUser(
-          recipientUserId,
-          buildPushPayload({
-            userName: socket.user.name,
-            content: message.content,
-            channelId: parsed.data.channelId,
-            classId: channel.classId,
-            isDirectMessage: channel.type === 'DM',
-          }),
-          1, // 수신자별 미읽음 수가 이 지점에 없음 — 기본 1
-        ).catch((e) => console.error('[push] send 실패', e));
+      if (pushRecipientIds.length > 0) {
+        // 전체 fire-and-forget(푸시가 메시지 fanout을 막지 않도록). 토큰 조회는 sendPushToUsers가 1회 배치.
+        void (async () => {
+          // 뱃지 = 수신자별 미읽음 멘션 수(groupBy 1회). 멘션 fanout이 위에서 이미 notification을
+          // 생성했으므로 현 메시지 포함. DM/멘션無 수신자는 map에 없어 기본 1.
+          const unread = await prisma.notification.groupBy({
+            by: ['userId'],
+            where: { userId: { in: pushRecipientIds }, isRead: false },
+            _count: { _all: true },
+          });
+          const badgeByUser = new Map(unread.map((u) => [u.userId, u._count._all]));
+          await sendPushToUsers(
+            pushRecipientIds,
+            buildPushPayload({
+              userName: socket.user.name,
+              content: message.content,
+              channelId: parsed.data.channelId,
+              classId: channel.classId,
+              isDirectMessage: channel.type === 'DM',
+            }),
+            badgeByUser,
+          );
+        })().catch((e) => console.error('[push] send 실패', e));
       }
 
       const broadcastPayload = {

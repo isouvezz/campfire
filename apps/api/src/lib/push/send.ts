@@ -41,8 +41,13 @@ export async function sendFcm(tokens: string[], p: PushPayload, badge: number): 
     android: { notification: { notificationCount: badge } },
   });
   const invalid: string[] = [];
+  // 미등록(not-registered) + malformed(invalid-registration-token) 둘 다 영구 무효 → 정리.
+  const INVALID_CODES = new Set([
+    'messaging/registration-token-not-registered',
+    'messaging/invalid-registration-token',
+  ]);
   res.responses.forEach((r, i) => {
-    if (!r.success && r.error?.code === 'messaging/registration-token-not-registered') {
+    if (!r.success && r.error?.code && INVALID_CODES.has(r.error.code)) {
       invalid.push(tokens[i] as string);
     }
   });
