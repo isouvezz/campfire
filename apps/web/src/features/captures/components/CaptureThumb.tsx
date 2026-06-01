@@ -1,4 +1,5 @@
 'use client';
+import { Check, X } from 'lucide-react';
 import type { JobEntry } from '../lib/group-captures';
 import { confidenceToPercent, isFaceDetected } from '../../camera/lib/face-detect-lib';
 
@@ -44,15 +45,23 @@ export function CaptureThumb({ index, entry, onOpen, compact }: { index: number;
         />
       )}
       {captured && (
-        <div className="pointer-events-none absolute bottom-0 right-0 z-10 m-1 rounded bg-black/60 px-1 py-0.5 text-[10px] text-white">
-          {isFaceDetected(entry.faceConfidence)
-            ? `${confidenceToPercent(entry.faceConfidence as number)}%`
-            : '얼굴 미인식'}
+        <div className="pointer-events-none absolute right-1 top-1 z-20 flex items-center gap-1 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold">
+          {isFaceDetected(entry.faceConfidence) ? (
+            <>
+              <span className="tabular-nums text-emerald-400">{confidenceToPercent(entry.faceConfidence as number)}%</span>
+              <Check size={13} strokeWidth={3} className="text-emerald-400" />
+            </>
+          ) : (
+            <>
+              <span className="text-red-300">미인식</span>
+              <X size={13} strokeWidth={3} className="text-red-400" />
+            </>
+          )}
         </div>
       )}
       <div className={`absolute inset-x-0 top-0 flex justify-between bg-black/55 px-1.5 py-0.5 text-[11px] text-white ${overlayHover}`}>
         <span className="truncate">{index > 0 ? `${index} ` : ''}{entry.name}</span>
-        <span>{captured ? '✓' : entry.status === 'skipped' ? '✗' : '–'}</span>
+        {!captured && <span>{entry.status === 'skipped' ? '✗' : '–'}</span>}
       </div>
       <div className={`absolute inset-x-0 bottom-0 bg-black/55 px-1.5 py-0.5 text-[10px] text-zinc-200 ${overlayHover}`}>
         {captured ? fmtTime(entry.capturedAt) : entry.status === 'skipped' ? '스킵' : ''}
