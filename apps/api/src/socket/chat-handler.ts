@@ -9,8 +9,10 @@ import { fanoutUserMentionNotifications } from './fanout-user-mention.js';
 import { recordChannelEnter as recordActivityEnter } from '../lib/activity-session.js';
 import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
-import { isDmParticipant } from '../lib/dm-name.js';
+import { isDmParticipant, getDmParticipants } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
+import { buildPushPayload } from '../lib/push/payload.js';
+import { sendPushToUser } from '../lib/push/index.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -200,7 +202,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     try {
       const channel = await prisma.channel.findUnique({
         where: { id: parsed.data.channelId },
-        select: { classId: true, isPrivate: true, type: true },
+        select: { classId: true, isPrivate: true, type: true, name: true },
       });
 
       if (!channel) {
@@ -280,6 +282,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 브로드캐스트 mentionedUserIds용 — fanout이 채널 가시성으로 필터한 수신자 id.
       let groupMentionedIds: string[] = [];
       let userMentionedIds: string[] = [];
+      let allMentionedIds: string[] = [];
       if (validGroupIds.length > 0) {
         try {
           groupMentionedIds = await fanoutGroupMentionNotifications({
@@ -301,7 +304,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       const hasAllMention = parseContentMentions(parsed.data.content).mentionsEveryone;
       if (hasAllMention) {
         try {
-          await fanoutAllMentionNotifications({
+          allMentionedIds = await fanoutAllMentionNotifications({
             messageId: message.id,
             channelId: parsed.data.channelId,
             classId: channel.classId,
@@ -334,6 +337,31 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 사이드바 멘션 카운트용 권위 신호 — 그룹/@user 수신자 합집합(발신자는 fanout에서 이미 제외).
       // @all은 큰 배열 대신 플래그, DM은 수신자 항상 카운트라 플래그.
       const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
+
+      // 네이티브 푸시 — 인앱 알림을 받는 수신자(멘션/@all/DM 상대, 발신자 제외)에게 fire-and-forget 발송.
+      // 푸시 실패가 메시지 fanout을 막거나 깨뜨리지 않도록 void + catch.
+      // DM은 멘션이 없어도 상대 참가자에게 항상 푸시 — 모바일 푸시의 핵심 use case.
+      // 채널 이름(dm:{a}:{b})에서 참가자 추출, 발신자 제외. Set으로 멘션과 중복 제거.
+      const dmRecipientIds =
+        channel.type === 'DM'
+          ? getDmParticipants(channel.name).filter((id) => id !== socket.user.id)
+          : [];
+      const pushRecipientIds = Array.from(
+        new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
+      );
+      for (const recipientUserId of pushRecipientIds) {
+        void sendPushToUser(
+          recipientUserId,
+          buildPushPayload({
+            userName: socket.user.name,
+            content: message.content,
+            channelId: parsed.data.channelId,
+            classId: channel.classId,
+            isDirectMessage: channel.type === 'DM',
+          }),
+          1, // 수신자별 미읽음 수가 이 지점에 없음 — 기본 1
+        ).catch((e) => console.error('[push] send 실패', e));
+      }
 
       const broadcastPayload = {
         id: message.id,

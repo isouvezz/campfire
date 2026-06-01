@@ -9,3 +9,13 @@ export function isDmParticipant(name: string, userId: string): boolean {
   if (parts.length !== 3) return false;
   return parts[1] === userId || parts[2] === userId;
 }
+
+/** DM 채널 이름에서 두 참가자 userId를 추출. 형식 불일치 시 빈 배열. */
+export function getDmParticipants(name: string): string[] {
+  if (!name.startsWith('dm:')) return [];
+  const parts = name.split(':');
+  if (parts.length !== 3) return [];
+  const [, a, b] = parts;
+  if (!a || !b) return [];
+  return [a, b];
+}

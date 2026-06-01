@@ -130,10 +130,29 @@ model User {
   captureSkips        CaptureSkip[]
   sttConsents         StudentConsent[]
   externalIdentities  ExternalIdentity[]
+  deviceTokens        DeviceToken[]
   pollsCreated        Poll[]     @relation("PollCreator")
   pollVotes           PollVote[] @relation("UserPollVotes")
 
   @@map("users")
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+}
+
+model DeviceToken {
+  id         String         @id @default(uuid())
+  userId     String         @map("user_id")
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String         @unique
+  platform   DevicePlatform
+  createdAt  DateTime       @default(now()) @map("created_at")
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at")
+
+  @@index([userId])
+  @@map("device_tokens")
 }
 
 model ExternalIdentity {
