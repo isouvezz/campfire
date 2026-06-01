@@ -37,31 +37,60 @@ pnpm --filter @campfire/desktop dist
 
 ## 서명·공증 (signing / notarization)
 
-CI(`.github/workflows/desktop-release.yml`)에서 GitHub Secrets로 주입합니다.
-로컬 서명 시에도 동일 env를 export하면 됩니다.
+`.github/workflows/desktop-release.yml`(`desktop-v*` 태그)에서 GitHub Secrets로
+주입합니다. **인증서/계정 조달이 선행 조건**(아래)이고, 시크릿이 전부 등록돼야
+서명됩니다(미등록 시 mac은 실패, win은 미서명 no-op).
 
-### macOS
+### macOS — Apple Developer Program ($99/년)
 
-| env | 설명 |
+1. **Developer ID Application** 인증서 발급(Mac App Store 외 직접 배포용) → `.p12` export
+2. **App Store Connect API 키**(공증용): `.p8` + Key ID + Issuer ID
+
+| Secret | 설명 |
 | --- | --- |
-| `CSC_LINK` | Developer ID Application 인증서(.p12)를 base64로 인코딩한 값 또는 경로 |
-| `CSC_KEY_PASSWORD` | 위 .p12 비밀번호 |
-| `APPLE_API_KEY` | App Store Connect API 키(.p8) 경로 (공증용) |
+| `MAC_CSC_LINK` | Developer ID Application 인증서(.p12)를 base64 인코딩 |
+| `MAC_CSC_KEY_PASSWORD` | 위 .p12 비밀번호 |
+| `APPLE_API_KEY_P8` | App Store Connect API 키 `.p8` **파일 내용**(워크플로가 파일로 복원) |
 | `APPLE_API_KEY_ID` | API 키 ID |
 | `APPLE_API_ISSUER` | API issuer UUID |
 
-공증은 `afterSign: notarize.cjs` 훅에서 수행합니다(`hardenedRuntime: true`,
-`build/entitlements.mac.plist`).
+공증은 `afterSign: notarize.cjs` 훅이 수행(`hardenedRuntime: true`,
+`build/entitlements.mac.plist`). 훅은 `APPLE_API_KEY`(=`.p8` **경로**)를 읽으며,
+워크플로가 `APPLE_API_KEY_P8`을 파일로 써서 경로를 주입한다.
 
-### Windows
+### Windows — Azure Trusted Signing (클라우드, 하드웨어 토큰 불필요)
 
-| env | 설명 |
+> 2023년 6월부터 OV 인증서는 파일(.pfx)이 아닌 하드웨어 토큰/클라우드 HSM에만
+> 발급되므로, CI 자동서명을 위해 Azure Trusted Signing(MS 관리형 클라우드 서명)을 사용한다.
+
+**선행 셋업**(Azure 포털):
+1. **Trusted Signing 계정**(Code Signing Account) 생성(지원 리전)
+2. **인증서 프로필**(Public Trust) 생성 — 조직 신원 검증 필요
+3. **Entra 앱 등록(서비스 주체)** + 클라이언트 시크릿, 계정에 역할
+   **`Trusted Signing Certificate Profile Signer`** 부여
+
+| Secret | 설명 |
 | --- | --- |
-| `WIN_CSC_LINK` | 코드서명 인증서(.pfx)를 base64로 인코딩한 값 또는 경로 |
-| `WIN_CSC_KEY_PASSWORD` | 위 .pfx 비밀번호 |
+| `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` | 서비스 주체(서명 권한) |
+| `AZURE_TS_ENDPOINT` | 예: `https://eus.codesigning.azure.net` |
+| `AZURE_TS_ACCOUNT` | Trusted Signing 계정명 |
+| `AZURE_TS_PROFILE` | 인증서 프로필명 |
 
-> CI 워크플로의 매트릭스에서는 mac 스텝이 `CSC_LINK`/`CSC_KEY_PASSWORD`로
-> `MAC_CSC_*` 시크릿을, win 스텝이 `WIN_CSC_*` 시크릿을 받습니다.
+서명은 electron-builder `win.sign: sign-win.cjs` 커스텀 훅이 패키징 중 호출해
+`signtool` + Trusted Signing dlib로 각 산출물을 서명한다(해시 계산 전에 서명되어
+`latest.yml`/blockmap이 서명본 기준으로 생성 → 자동업데이트 정합). 워크플로가
+dlib·signtool·메타데이터를 셋업한다. **SmartScreen 평판**은 다운로드가 쌓이며
+해소(즉시 해제는 EV 필요).
+
+### 공통 — OCI 업로드
+
+`generic` provider는 OCI에 직접 push 못 하므로 빌드는 `--publish never`,
+업로드는 워크플로의 `oci os object put` 스텝이 담당.
+
+| Secret | 설명 |
+| --- | --- |
+| `OCI_CLI_USER` / `OCI_CLI_TENANCY` / `OCI_CLI_FINGERPRINT` | OCI API 자격 |
+| `OCI_CLI_KEY_CONTENT` | OCI API 개인키(PEM 내용) |
 
 ## 릴리스 (release)
 

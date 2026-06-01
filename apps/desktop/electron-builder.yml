@@ -26,6 +26,7 @@ mac:
 win:
   target:
     - { target: nsis, arch: [x64] }
+  sign: sign-win.cjs   # Azure Trusted Signing 커스텀 훅(env 없으면 no-op=미서명)
 nsis:
   oneClick: false
   perMachine: false
