@@ -75,6 +75,10 @@ infra/docker/.env.production
 *.cer
 *.certSigningRequest
 
+# Firebase 클라이언트 설정(FCM) — API키 포함, 빌드 환경에 배치(커밋 금지)
+google-services.json
+GoogleService-Info.plist
+
 # SSL certs
 infra/nginx/ssl/selfsigned.*
 # managed PG CA (OCI 콘솔에서 다운로드, 서버 배치 — 커밋 금지)
