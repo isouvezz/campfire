@@ -3,6 +3,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Smile } from 'lucide-react';
+import { useCustomEmojiCtx } from './CustomEmojiContext';
+import { CustomEmojiUploadModal } from './CustomEmojiUploadModal';
 
 const Picker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
 
@@ -26,7 +28,9 @@ const GAP = 6;
 export function EmojiPickerButton({ onSelect, children, className, title, onOpenChange }: EmojiPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const { classId, items } = useCustomEmojiCtx();
 
   const setOpen = (next: boolean) => {
     setIsOpen(next);
@@ -89,20 +93,37 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
           <div className="fixed z-[201]" style={{ top: pos.top, left: pos.left }}>
             <Suspense fallback={<div className="rounded bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
               <Picker
-                onEmojiSelect={(emoji: { native: string }) => {
-                  onSelect(emoji.native);
+                onEmojiSelect={(emoji: { native?: string; id?: string; src?: string }) => {
+                  const value = emoji.native ? emoji.native : (emoji.id ? `:${emoji.id}:` : '');
+                  if (value) onSelect(value);
                   setOpen(false);
                 }}
                 theme="dark"
                 previewPosition="none"
                 skinTonePosition="none"
                 set="native"
+                custom={items.length > 0 ? [{
+                  id: 'campfire',
+                  name: '커스텀',
+                  emojis: items.map((e) => ({ id: e.name, name: e.name, keywords: [e.name], skins: [{ src: e.imageUrl }] })),
+                }] : undefined}
               />
             </Suspense>
+            {classId !== null && (
+              <div className="flex justify-end bg-zinc-800 border-t border-zinc-700 px-2 py-1.5 rounded-b-lg">
+                <button
+                  onClick={(e) => { e.stopPropagation(); setUploadModalOpen(true); }}
+                  className="text-xs text-zinc-400 hover:text-white px-2 py-1 rounded hover:bg-zinc-700 transition-colors"
+                >
+                  ➕ 이모지 추가
+                </button>
+              </div>
+            )}
           </div>
         </>,
         document.body,
       )}
+      <CustomEmojiUploadModal isOpen={uploadModalOpen} onClose={() => setUploadModalOpen(false)} />
     </div>
   );
 }
