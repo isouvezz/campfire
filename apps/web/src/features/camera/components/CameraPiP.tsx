@@ -186,6 +186,16 @@ export function CameraPiP() {
           <>
             <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
             <FaceOverlay state={faceState} />
+            {/* 녹화(캡쳐 모니터링) 중 표시 — 좌상단 상태 필과 같은 스타일/높이로 우상단 배치. */}
+            {monitoringEnabled && (
+              <div className="pointer-events-none absolute right-1.5 top-1.5 flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-white">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75 [animation-duration:1.5s]" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+                </span>
+                녹화 중
+              </div>
+            )}
           </>
         ) : (
           <div className="flex h-full items-center justify-center text-zinc-500">
