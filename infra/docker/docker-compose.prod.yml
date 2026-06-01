@@ -166,6 +166,11 @@ services:
       LIVEKIT_URL: ${LIVEKIT_HOST:-http://livekit:7880}
       # web에서 /internal/scheduler/sync 호출 시 x-internal-token 검증.
       INTERNAL_SCHEDULER_TOKEN: ${INTERNAL_SCHEDULER_TOKEN:?INTERNAL_SCHEDULER_TOKEN 필수}
+      # 모바일 푸시(미설정 시 빈 값=발송 no-op). 값은 서버 .env에 주입.
+      FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
+      APNS_KEY_P8: ${APNS_KEY_P8:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
     depends_on:
       pgbouncer:
         condition: service_healthy
