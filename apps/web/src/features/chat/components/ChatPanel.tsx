@@ -92,6 +92,8 @@ export function ChatPanel({
   } = useMessages(channelId, socket, currentUser, targetMessageId);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
+  const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string; highlightReplyId: string | null } | null>(null);
+  const [threadHighlightReplyId, setThreadHighlightReplyId] = useState<string | null>(null);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
   const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
@@ -174,6 +176,8 @@ export function ChatPanel({
     // 채널 전환 시 thread + reply 모두 리셋. 이전엔 replyTo가 남아 다른 채널의 메시지로
     // 답장하는 사용자 실수 가능했음.
     setThreadMessage(null);
+    setThreadByIdTarget(null);
+    setThreadHighlightReplyId(null);
     setReplyTo(null);
   }, [channelId]);
 
@@ -184,6 +188,20 @@ export function ChatPanel({
     setIsMentionInboxOpen(false);
     setIsThreadListOpen(false);
   }, []);
+
+  const openThreadById = useCallback((targetParentId: string, highlight?: string) => {
+    const loaded = messages.find((m) => m.id === targetParentId);
+    setIsThreadListOpen(false);
+    if (loaded) {
+      setThreadByIdTarget(null);
+      setThreadHighlightReplyId(highlight ?? null);
+      handleOpenThread(loaded);
+    } else {
+      setThreadMessage(null);
+      setThreadHighlightReplyId(highlight ?? null);
+      setThreadByIdTarget({ parentId: targetParentId, highlightReplyId: highlight ?? null });
+    }
+  }, [messages, handleOpenThread]);
 
   const handleSendDm = useCallback(
     async (targetUserId: string) => {
@@ -692,14 +710,16 @@ export function ChatPanel({
         )}
       </div>
 
-      {threadMessage && (
+      {(threadMessage || threadByIdTarget) && (
         <ThreadPanel
-          parentMessage={threadMessage}
+          parentMessage={threadMessage ?? undefined}
+          parentMessageId={threadByIdTarget?.parentId}
+          highlightReplyId={threadHighlightReplyId ?? undefined}
           currentUserId={userId}
           classId={classId}
           channelName={channelName}
           channelType={channelType}
-          onClose={() => setThreadMessage(null)}
+          onClose={() => { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); }}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
           getUserStatus={getUserStatus}
@@ -726,11 +746,7 @@ export function ChatPanel({
           isOpen={isThreadListOpen}
           onClose={() => setIsThreadListOpen(false)}
           unreadParentIds={unreadThreadParentIds}
-          onOpenThread={(parentId) => {
-            setIsThreadListOpen(false);
-            const parent = messages.find((m) => m.id === parentId);
-            if (parent) handleOpenThread(parent);
-          }}
+          onOpenThread={(parentId) => openThreadById(parentId)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
         />

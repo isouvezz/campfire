@@ -28,13 +28,20 @@ describe('GET /api/v1/messages/:messageId/thread', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockAuth.mockResolvedValue({ user: { id: 'u-1', role: 'USER' } });
-    mockPrisma.message.findUnique.mockResolvedValue({ channelId: 'ch-1', channel: { classId: 'c-1', isPrivate: false } });
+    mockPrisma.message.findUnique.mockResolvedValue({
+      id: 'parent-1', channelId: 'ch-1', threadId: null,
+      content: '부모 메시지', createdAt: new Date('2026-05-23T00:00:00Z'), updatedAt: new Date('2026-05-23T00:00:00Z'),
+      channel: { classId: 'c-1', isPrivate: false },
+      user: { id: 'u-1', name: '작성자', avatarUrl: null },
+      attachments: [],
+      reactions: [],
+    });
     mockPrisma.enrollment.findUnique.mockResolvedValue({ userId: 'u-1', classId: 'c-1', role: 'STUDENT' });
     mockPrisma.message.count.mockResolvedValue(1);
     mockPrisma.enrollment.findMany.mockResolvedValue([{ userId: 'r-1', role: 'INSTRUCTOR' }]);
   });
 
-  it('답글 DTO에 reactions·attachments·userRole 포함', async () => {
+  it('답글 DTO에 reactions·attachments·userRole 포함, 응답에 parent 포함', async () => {
     mockPrisma.message.findMany.mockResolvedValue([{
       id: 'reply-1', channelId: 'ch-1', threadId: 'parent-1',
       content: '답글', createdAt: new Date('2026-05-23T00:00:00Z'), updatedAt: new Date('2026-05-23T00:00:00Z'),
@@ -45,6 +52,11 @@ describe('GET /api/v1/messages/:messageId/thread', () => {
     const res = await GET(new NextRequest('http://localhost/api/v1/messages/parent-1/thread'), ctx());
     expect(res.status).toBe(200);
     const json = await res.json();
+    // parent DTO 포함 확인
+    expect(json.parent).toBeDefined();
+    expect(json.parent.id).toBe('parent-1');
+    expect(json.parent.content).toBe('부모 메시지');
+    // 답글 DTO 확인
     const reply = json.data[0];
     expect(reply.userRole).toBe('INSTRUCTOR');
     expect(reply.attachments).toHaveLength(1);

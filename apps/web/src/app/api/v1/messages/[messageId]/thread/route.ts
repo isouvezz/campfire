@@ -22,10 +22,21 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   const cursor = searchParams.get('cursor') ?? undefined;
   const limit = Math.min(Math.max(parseInt(searchParams.get('limit') ?? '50', 10) || 50, 1), 100);
 
-  // 부모 메시지 확인
+  // 부모 메시지 확인 (guard용 + 응답 DTO용 필드 함께 조회)
   const parent = await prisma.message.findUnique({
     where: { id: messageId, deletedAt: null },
-    select: { channelId: true, channel: { select: { classId: true, isPrivate: true } } },
+    select: {
+      id: true,
+      channelId: true,
+      threadId: true,
+      content: true,
+      createdAt: true,
+      updatedAt: true,
+      channel: { select: { classId: true, isPrivate: true } },
+      user: { select: { id: true, name: true, avatarUrl: true } },
+      attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+      reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
+    },
   });
 
   if (!parent) {
@@ -70,8 +81,8 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     where: { threadId: messageId, deletedAt: null },
   });
 
-  // 작성자 클래스 역할 배치 조회 (이름 색상용)
-  const replyUserIds = [...new Set(items.map((m) => m.user.id))];
+  // 작성자 클래스 역할 배치 조회 (이름 색상용) — 부모 작성자 포함
+  const replyUserIds = [...new Set([parent.user.id, ...items.map((m) => m.user.id)])];
   const roleMap = new Map<string, string>();
   if (parent.channel.classId && replyUserIds.length > 0) {
     const ens = await prisma.enrollment.findMany({
@@ -81,13 +92,27 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     for (const e of ens) roleMap.set(e.userId, e.role);
   }
 
-  const data = items.map((m) => {
+  type RawMsg = {
+    id: string;
+    channelId: string;
+    threadId: string | null;
+    content: string;
+    createdAt: Date;
+    updatedAt: Date;
+    user: { id: string; name: string; avatarUrl: string | null };
+    attachments: { id: string; fileName: string; fileSize: number; mimeType: string; url: string }[];
+    reactions: { emoji: string; userId: string; user: { name: string } }[];
+  };
+
+  const viewerId = session.user.id;
+
+  function serializeMsg(m: RawMsg) {
     const reactionMap = new Map<string, { count: number; users: string[]; reacted: boolean }>();
     for (const r of m.reactions) {
       const entry = reactionMap.get(r.emoji) ?? { count: 0, users: [], reacted: false };
       entry.count++;
       entry.users.push(r.user.name);
-      if (r.userId === session.user.id) entry.reacted = true;
+      if (r.userId === viewerId) entry.reacted = true;
       reactionMap.set(r.emoji, entry);
     }
     const reactions = Array.from(reactionMap.entries()).map(([emoji, info]) => ({
@@ -107,9 +132,13 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       attachments: m.attachments,
       reactions,
     };
-  });
+  }
+
+  const data = items.map(serializeMsg);
+  const parentDto = serializeMsg(parent);
 
   return NextResponse.json({
+    parent: parentDto,
     data,
     meta: {
       replyCount,

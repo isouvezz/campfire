@@ -15,7 +15,11 @@ import { RightSidebarShell } from './RightSidebarShell';
 import { useToast } from '@/components/ui/Toast';
 
 interface ThreadPanelProps {
-  parentMessage: MessageDto;
+  parentMessage?: MessageDto;
+  /** parentMessage가 없을 때 사용. thread GET 응답의 parent를 헤더 소스로 사용함. */
+  parentMessageId?: string;
+  /** 지정된 답글을 열자마자 스크롤+하이라이트 */
+  highlightReplyId?: string;
   currentUserId?: string;
   classId?: string | null;
   channelName?: string | null;
@@ -115,11 +119,13 @@ function ThreadMessageRow({
 }
 
 export function ThreadPanel({
-  parentMessage, currentUserId, classId, channelName, channelType,
+  parentMessage, parentMessageId, highlightReplyId, currentUserId, classId, channelName, channelType,
   onClose, onUserMentionClick, onGroupMentionClick, getUserStatus, onSendDM, onMention,
 }: ThreadPanelProps) {
   const { toast } = useToast();
   const [replies, setReplies] = useState<MessageDto[]>([]);
+  const [fetchedParent, setFetchedParent] = useState<MessageDto | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -128,16 +134,23 @@ export function ThreadPanel({
   const cancelledRef = useRef(false);
   const fetchingRef = useRef(false);
 
+  // 유효한 부모 id — parentMessage 또는 parentMessageId 중 하나는 반드시 존재해야 함
+  const parentId = parentMessage?.id ?? parentMessageId ?? '';
+
+  // 헤더에 표시할 부모 메시지 — prop으로 받거나 fetch 응답에서 채움
+  const headerParent = parentMessage ?? fetchedParent;
+
   const fetchReplies = useCallback(async () => {
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     try {
       setIsLoading(true);
-      const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=50`);
+      const res = await fetch(`/api/v1/messages/${parentId}/thread?limit=50`);
       if (cancelledRef.current) return;
       if (res.ok) {
-        const json = await res.json() as { data: MessageDto[]; meta?: { pagination?: { nextCursor: string | null; hasMore: boolean } } };
+        const json = await res.json() as { parent?: MessageDto; data: MessageDto[]; meta?: { pagination?: { nextCursor: string | null; hasMore: boolean } } };
         if (!cancelledRef.current) {
+          if (json.parent && !parentMessage) setFetchedParent(json.parent);
           setReplies(json.data);
           setNextCursor(json.meta?.pagination?.nextCursor ?? null);
           setHasMore(json.meta?.pagination?.hasMore ?? false);
@@ -147,13 +160,13 @@ export function ThreadPanel({
       fetchingRef.current = false;
       if (!cancelledRef.current) setIsLoading(false);
     }
-  }, [parentMessage.id]);
+  }, [parentId, parentMessage]);
 
   const loadMore = useCallback(async () => {
     if (!hasMore || !nextCursor || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread?limit=50&cursor=${nextCursor}`);
+      const res = await fetch(`/api/v1/messages/${parentId}/thread?limit=50&cursor=${nextCursor}`);
       if (res.ok) {
         const json = await res.json() as { data: MessageDto[]; meta?: { pagination?: { nextCursor: string | null; hasMore: boolean } } };
         setReplies((prev) => [...json.data, ...prev]);
@@ -163,7 +176,7 @@ export function ThreadPanel({
     } catch { /* network */ } finally {
       setIsLoadingMore(false);
     }
-  }, [hasMore, nextCursor, isLoadingMore, parentMessage.id]);
+  }, [hasMore, nextCursor, isLoadingMore, parentId]);
 
   useEffect(() => {
     cancelledRef.current = false;
@@ -174,18 +187,36 @@ export function ThreadPanel({
   useEffect(() => {
     function handleThreadReplied(e: Event) {
       const detail = (e as CustomEvent).detail as { parentMessageId: string };
-      if (detail.parentMessageId === parentMessage.id) fetchReplies();
+      if (detail.parentMessageId === parentId) fetchReplies();
     }
     window.addEventListener('thread-replied', handleThreadReplied);
     return () => window.removeEventListener('thread-replied', handleThreadReplied);
-  }, [parentMessage.id, fetchReplies]);
+  }, [parentId, fetchReplies]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [replies.length]);
 
+  // highlightReplyId: 답글 로드 완료 후 해당 답글로 스크롤 + 하이라이트
+  useEffect(() => {
+    if (!highlightReplyId || isLoading || replies.length === 0) return;
+    const exists = replies.some((r) => r.id === highlightReplyId);
+    if (!exists) return;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`thread-reply-${highlightReplyId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightId(highlightReplyId);
+        timerId = setTimeout(() => setHighlightId(null), 1500);
+      }
+    });
+    return () => { if (timerId !== null) clearTimeout(timerId); };
+  }, [highlightReplyId, isLoading, replies]);
+
   const postThreadReply = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => {
-    const res = await fetch(`/api/v1/messages/${parentMessage.id}/thread`, {
+    const effectiveChannelId = parentMessage?.channelId ?? fetchedParent?.channelId ?? '';
+    const res = await fetch(`/api/v1/messages/${parentId}/thread`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content, attachments }),
@@ -193,12 +224,12 @@ export function ThreadPanel({
     if (res.ok) {
       const json = await res.json() as { data: MessageDto };
       setReplies((prev) => prev.some((r) => r.id === json.data.id) ? prev : [...prev, json.data]);
-      window.dispatchEvent(new CustomEvent('thread-reply-added', { detail: { parentMessageId: parentMessage.id } }));
-      window.dispatchEvent(new CustomEvent('thread-reply-request', { detail: { channelId: parentMessage.channelId, parentMessageId: parentMessage.id } }));
+      window.dispatchEvent(new CustomEvent('thread-reply-added', { detail: { parentMessageId: parentId } }));
+      window.dispatchEvent(new CustomEvent('thread-reply-request', { detail: { channelId: effectiveChannelId, parentMessageId: parentId } }));
     } else {
       toast('답글을 전송할 수 없습니다', 'error');
     }
-  }, [parentMessage.id, parentMessage.channelId, toast]);
+  }, [parentId, parentMessage?.channelId, fetchedParent?.channelId, toast]);
 
   const handleEdit = useCallback(async (replyId: string, content: string) => {
     if (!content) return;
@@ -235,24 +266,28 @@ export function ThreadPanel({
           disabled={false}
           classId={classId}
           // draft/placeholder 키 격리 — 메인 채널 컴포저와 같은 channelId면 useChannelDraft
-          // localStorage 키가 겹쳐 입력 중 텍스트가 서로 덮어쓴다. 전송은 parentMessage.id 사용.
-          channelId={`thread:${parentMessage.id}`}
+          // localStorage 키가 겹쳐 입력 중 텍스트가 서로 덮어쓴다. 전송은 parentId 사용.
+          channelId={`thread:${parentId}`}
           channelName={channelName}
           channelType={channelType}
         />
       }
     >
       <div className="border-b border-[#202225] px-3 py-3">
-        <ThreadMessageRow
-          msg={parentMessage}
-          isGroupStart
-          currentUserId={currentUserId}
-          onUserMentionClick={onUserMentionClick}
-          onGroupMentionClick={onGroupMentionClick}
-          getUserStatus={getUserStatus}
-          onSendDM={onSendDM}
-          onMention={onMention}
-        />
+        {headerParent ? (
+          <ThreadMessageRow
+            msg={headerParent}
+            isGroupStart
+            currentUserId={currentUserId}
+            onUserMentionClick={onUserMentionClick}
+            onGroupMentionClick={onGroupMentionClick}
+            getUserStatus={getUserStatus}
+            onSendDM={onSendDM}
+            onMention={onMention}
+          />
+        ) : (
+          <div className="h-8 rounded bg-zinc-800/50 animate-pulse" />
+        )}
       </div>
 
       <div className="px-3 py-2">
@@ -277,20 +312,26 @@ export function ThreadPanel({
         {replies.map((reply, i) => {
           const prev = replies[i - 1];
           const isGroupStart = !prev || prev.userId !== reply.userId;
+          const isHighlighted = reply.id === highlightId;
           return (
-            <ThreadMessageRow
+            <div
               key={reply.id}
-              msg={reply}
-              isGroupStart={isGroupStart}
-              currentUserId={currentUserId}
-              onUserMentionClick={onUserMentionClick}
-              onGroupMentionClick={onGroupMentionClick}
-              getUserStatus={getUserStatus}
-              onSendDM={onSendDM}
-              onMention={onMention}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-            />
+              id={`thread-reply-${reply.id}`}
+              className={isHighlighted ? 'rounded transition-colors bg-orange-500/10' : undefined}
+            >
+              <ThreadMessageRow
+                msg={reply}
+                isGroupStart={isGroupStart}
+                currentUserId={currentUserId}
+                onUserMentionClick={onUserMentionClick}
+                onGroupMentionClick={onGroupMentionClick}
+                getUserStatus={getUserStatus}
+                onSendDM={onSendDM}
+                onMention={onMention}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+              />
+            </div>
           );
         })}
         <div ref={bottomRef} />
