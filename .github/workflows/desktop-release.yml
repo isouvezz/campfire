@@ -48,6 +48,25 @@ jobs:
         run: |
           printf '%s' "${{ secrets.APPLE_API_KEY_P8 }}" > "$RUNNER_TEMP/authkey.p8"
           echo "APPLE_API_KEY=$RUNNER_TEMP/authkey.p8" >> "$GITHUB_ENV"
+      # dmg는 electron-builder가 서명 안 하므로, codesign용 키체인을 따로 준비한다
+      # (electron-builder의 앱 서명은 CSC_LINK로 별도 처리 — 여기는 dmg 서명 전용).
+      - name: Import Developer ID cert (mac)
+        if: matrix.platform == 'mac'
+        env:
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/signing.keychain-db"
+          KP="$(openssl rand -base64 24)"
+          echo "$MAC_CSC_LINK" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$MAC_CSC_KEY_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | sed s/\"//g)
+          echo "SIGN_KEYCHAIN=$KC" >> "$GITHUB_ENV"
       - name: Build + sign + notarize (mac)
         if: matrix.platform == 'mac'
         run: pnpm --filter @campfire/desktop exec electron-builder --mac --publish never
@@ -59,20 +78,24 @@ jobs:
           # APPLE_API_KEY(.p8 파일 경로)는 위 스텝에서 GITHUB_ENV로 주입됨
 
       # electron-builder 네이티브 공증은 .app만 공증·스테이플하고 dmg 아티팩트는
-      # 안 한다 → 다운로드한 dmg 열 때 macOS 경고 소지. dmg를 직접 notarytool 제출+
-      # 스테이플하고, 바뀐 바이트에 맞춰 latest-mac.yml의 dmg 해시를 갱신한다.
-      - name: Notarize + staple DMG (mac)
+      # 서명·공증을 안 한다 → 다운로드한 dmg 열 때 macOS 경고. dmg를 Developer ID로
+      # 서명 → notarytool 제출 → 스테이플하고, 바뀐 바이트에 맞춰 latest-mac.yml의
+      # dmg 해시를 갱신한다. (서명+공증+스테이플 셋 다 있어야 Gatekeeper 오픈 통과)
+      - name: Sign + notarize + staple DMG (mac)
         if: matrix.platform == 'mac'
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
+          IDENTITY="Developer ID Application: LIKE LION CO.,LTD. (ND7D3QSWBP)"
           for dmg in apps/desktop/release/*.dmg; do
-            echo "↳ notarize $dmg"
+            echo "↳ sign + notarize $dmg"
+            codesign --force --timestamp --keychain "$SIGN_KEYCHAIN" --sign "$IDENTITY" "$dmg"
             xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait
             xcrun stapler staple "$dmg"
             xcrun stapler validate "$dmg"
+            spctl -a -t open --context context:primary-signature -vv "$dmg"
           done
           python3 apps/desktop/scripts/patch_mac_feed.py apps/desktop/release/latest-mac.yml apps/desktop/release
 
