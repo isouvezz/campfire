@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactionGroup } from '@campfire/shared';
+import { useCustomEmojiCtx } from './CustomEmojiContext';
 
 interface ReactionBarProps {
   messageId: string;
@@ -9,7 +10,10 @@ interface ReactionBarProps {
   currentUserName?: string;
 }
 
+const CUSTOM_EMOJI_RE = /^:([a-z0-9][a-z0-9_-]{1,30}):$/;
+
 export function ReactionBar({ messageId, initialReactions, currentUserName }: ReactionBarProps) {
+  const { map: customEmojiMap } = useCustomEmojiCtx();
   const [reactions, setReactions] = useState<ReactionGroup[]>(initialReactions ?? []);
   const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -97,7 +101,14 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
               : 'border-zinc-700 bg-zinc-800/50 text-zinc-400 hover:border-zinc-600 hover:bg-zinc-700/50'
           }`}
         >
-          <span>{r.emoji}</span>
+          {(() => {
+            const m = CUSTOM_EMOJI_RE.exec(r.emoji);
+            const name = m?.[1];
+            const entry = name ? customEmojiMap.get(name) : undefined;
+            return entry
+              ? <img src={entry.url} alt={r.emoji} title={r.emoji} className="inline-block h-4 w-4 align-text-bottom" draggable={false} />
+              : <span>{r.emoji}</span>;
+          })()}
           <span>{r.count}</span>
         </button>
       ))}
