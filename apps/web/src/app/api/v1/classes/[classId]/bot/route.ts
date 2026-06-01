@@ -20,7 +20,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: Ctx) => {
 
   const bot = await prisma.classBot.findUnique({
     where: { classId },
-    include: { user: { select: { id: true, name: true, avatarUrl: true, apiKey: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
   if (!bot) return NextResponse.json({ data: { bot: null } });
 
@@ -30,8 +30,6 @@ export const GET = withErrorHandler(async (_req: Request, { params }: Ctx) => {
         userId: bot.user.id,
         name: bot.user.name,
         avatarUrl: bot.user.avatarUrl,
-        // 키 값은 보안상 노출하지 않고 발급 여부만 알린다. 값은 재발급 시 1회만 반환.
-        hasApiKey: !!bot.user.apiKey,
       },
     },
   });

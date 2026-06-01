@@ -121,6 +121,7 @@ model User {
   dailyPopupsUpdated  DailyPopup[]          @relation("DailyPopupUpdatedBy")
   dailyPopupViews     DailyPopupView[]
   classBot            ClassBot?
+  webhookBot          WebhookBot?
   createdAutoMessages AutoMessage[]         @relation("CreatedAutoMessages")
   activitySessions    ActivitySession[]
   loungeMessages      LoungeMessage[]
@@ -203,6 +204,7 @@ model Class {
   dailyPopup        DailyPopup?
   dailyPopupViews   DailyPopupView[]
   bot               ClassBot?
+  webhookBots       WebhookBot[]
   autoMessages      AutoMessage[]
   activitySessions  ActivitySession[]
   loungeMessages    LoungeMessage[]
@@ -666,6 +668,22 @@ model ClassBot {
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("class_bots")
+}
+
+/// 클래스 단위 연동(웹훅) 봇 — 외부 연동이 /api/v1/bot/send 로 게시할 때 쓰는 봇.
+/// ClassBot(자동메시지용 단일 봇)과 별개로 클래스당 여러 개 둘 수 있고, 각자 이름·apiKey를 가진다.
+model WebhookBot {
+  id        String   @id @default(uuid())
+  classId   String   @map("class_id")
+  userId    String   @unique @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([classId])
+  @@map("webhook_bots")
 }
 
 /// 채널 단위 자동 메시지 — cron 스케줄 기반 발송.
