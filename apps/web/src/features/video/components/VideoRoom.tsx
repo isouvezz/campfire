@@ -97,6 +97,11 @@ interface VideoRoomProps {
   onSwitchToPublisher?: () => void;
   /** 참가자 프로필 팝업의 DM 보내기 — 채팅과 동일한 DM 이동 로직(AppShell 주입). */
   onNavigateDm?: (targetUserId: string) => void;
+  /** STT — 클래스 녹화(STT) 활성 여부. 강사·학생 무관 전원에게 전달(역할로 마스킹하지 않음).
+   *  SttBridge mount 조건이며, 실제 WS 연결은 마이크 ON일 때만. docs/stt-multi-speaker.md §4. */
+  recordingActive?: boolean;
+  /** STT — 로컬 사용자가 강의 모더레이터(강사류)인지. Daglo config의 is_moderator 태깅용. */
+  isModerator?: boolean;
 }
 
 
@@ -1696,7 +1701,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1750,12 +1755,13 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       <RoomAudioRenderer />
       {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
       <RoomCameraSync />
-      {/* STT — 강사 + publisher 모드일 때만 본인 마이크 트랙을 Daglo로 직결 송신.
-          docs/stt-pipeline.md § 5.4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
+      {/* STT — 녹화 활성 코스라면 전원 마운트, 마이크 ON일 때만 Daglo로 직결 송신(화자별 구분).
+          docs/stt-multi-speaker.md §4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
       <SttBridge
-        enabled={!!showRecording && lectureMode === 'publisher'}
         classId={classId}
         roomName={roomName}
+        recordingActive={!!recordingActive}
+        isModerator={!!isModerator}
       />
 
       {mode === 'full' && (

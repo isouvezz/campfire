@@ -22,6 +22,8 @@
 
 ## 1. 🔴 치명 버그 — config envelope 불일치 (최우선 수정)
 
+> ✅ **구현 완료** (브랜치 `feat/stt-multi-speaker`, 2026-06-01): `useStt.ts`가 `{config:{...}}` 중첩으로 전송하도록 수정됨. 아래는 원인 기록(회귀 방지용).
+
 ### 증상 (운영 로그 2026-05-27, 강사 `김강사` 세션)
 ```
 WARNING - Unknown JSON message type: {'room_id': 'cls-backend-5', 'participant_id': 'usr-bulk-ins-bk5', ...}

@@ -6,6 +6,29 @@
 
 ---
 
+## 2026-06-01
+
+### Completed
+- feat(stt): 멀티-스피커 분산 캡처 — 동일 코스(room_id)에서 강사·학생·공유화면 음성을 화자 구분 송신
+  - **step 0 (치명 버그 복구)**: Daglo WS config를 `{config:{...}}` 중첩으로 — top-level 전송 시 vosk가 파싱 스킵 → `sample_rate=None` → 첫 청크 크래시(전사 0건)였음. 현행 강사 STT가 동작한 적 없던 버그.
+  - step 1: mute 게이팅 — 마이크 ON(unmute)일 때만 WS 연결(입장만으론 연결 0, 메모리 부하 차단). `resolveSttMicTrack` 순수함수.
+  - step 2: 강사 전용 빗장 해제 — 녹화 활성 시 전원 마운트(`recordingActive`), `is_moderator` 실제 역할 태깅.
+  - step 3: 학생 게이트 — `/api/v1/stt/session`에서 비모더레이터 + `recordStudents=false` → 403. useStt는 403을 terminal로 처리(재시도 중단).
+  - step 4: 공유화면 오디오 — `{identity}__screen` 별도 화자로 송신.
+- docs(stt): `docs/stt-multi-speaker.md` 작업 참조 문서 (구조·플로우·config 계약·작업 순서).
+
+### Notes
+- 개인정보 동의는 강의 전 **오프라인 동의서**로 수령 → 앱 내 동의 모달 없음(오너 확인). `stt.recordStudents` 플래그가 학생 STT 단일 권위.
+- 스토리지는 기존 그대로 — vosk 로컬 JSON → systemd 데몬(5분) → S3. Campfire callback 불필요(단방향).
+- 변경 범위: `apps/web` 컴포넌트 + `apps/web/src/app/api/v1/stt/**` + useStt + _lib. Review Gate Tier1 미접촉, Prisma/마이그레이션 변경 없음(화자 분리는 vosk JSON 담당).
+- 검증: typecheck ✅ / lint ✅(0 err) / 신규 테스트 13건 ✅. (전체 스위트의 기존 실패 9파일은 STT 무관 — DB/소켓 통합테스트, 로컬 인프라 부재로 stash 상태에서도 동일 실패 확인)
+- 281커밋 뒤처진 로컬 main을 origin/main(8f256b2d)로 최신화 후 작업. `pnpm install` + `prisma generate`로 베이스라인 정상화.
+
+### Next
+- 실서버 통합 검증: 강사/학생 마이크 ON → vosk 로그 `Configuration updated` + `Room ID` 확인 → S3 코스별 JSON에 화자별 누적 확인.
+
+---
+
 ## Template (새 항목 추가 시 복사)
 
 ```

@@ -44,6 +44,9 @@ import {
   REACTION_TOPIC,
   sortParticipantsForPanel,
   VIDEO_SCREEN_SHARE_SOURCE,
+  resolveSttMicTrack,
+  sttScreenParticipantId,
+  STT_SCREEN_PARTICIPANT_SUFFIX,
   type PanelParticipant,
 } from './_lib';
 
@@ -812,5 +815,35 @@ describe('nextReactionId', () => {
     const a = nextReactionId(1);
     const b = nextReactionId(1, Date.now() + 1);
     expect(a).not.toBe(b);
+  });
+});
+
+describe('resolveSttMicTrack', () => {
+  // MediaStreamTrack 대신 구조적으로 호환되는 더미 객체 사용 (node 환경 DOM 미존재).
+  const fakeTrack = { id: 'mic-1' } as unknown as MediaStreamTrack;
+
+  it('마이크 ON + 트랙 존재 → 트랙 반환 (연결)', () => {
+    expect(resolveSttMicTrack({ micEnabled: true, track: fakeTrack })).toBe(fakeTrack);
+  });
+
+  it('마이크 OFF(mute) → null (트랙이 있어도 미연결 — 핵심 게이트)', () => {
+    expect(resolveSttMicTrack({ micEnabled: false, track: fakeTrack })).toBeNull();
+  });
+
+  it('마이크 ON이지만 트랙 미발행(입장 직후) → null', () => {
+    expect(resolveSttMicTrack({ micEnabled: true, track: null })).toBeNull();
+    expect(resolveSttMicTrack({ micEnabled: true, track: undefined })).toBeNull();
+  });
+});
+
+describe('sttScreenParticipantId', () => {
+  it('identity에 __screen suffix를 붙여 별도 화자로 구분', () => {
+    expect(sttScreenParticipantId('usr-1')).toBe(`usr-1${STT_SCREEN_PARTICIPANT_SUFFIX}`);
+    expect(sttScreenParticipantId('usr-1')).toBe('usr-1__screen');
+  });
+
+  it('마이크 participant_id(원본 identity)와 절대 겹치지 않는다', () => {
+    const identity = 'usr-1';
+    expect(sttScreenParticipantId(identity)).not.toBe(identity);
   });
 });

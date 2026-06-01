@@ -68,6 +68,25 @@ const RING_BUFFER_MAX_MS = 30_000;
 const TARGET_SAMPLE_RATE = 16_000;
 const BYTES_PER_SAMPLE = 2;
 
+/**
+ * 슬롯 요청 HTTP 상태가 재시도 무의미한 terminal 거부인지.
+ * 403 = 권한/플래그 거부(학생 녹화 비활성 등) → 재시도해도 동일 결과라 즉시 종료해야 한다.
+ * (그 외 503/네트워크 등은 일시 장애일 수 있어 backoff 재시도 대상)
+ */
+export function isTerminalSlotStatus(status: number): boolean {
+  return status === 403;
+}
+
+/** 슬롯 요청 실패 에러 — terminal이면 useStt 재시도 루프를 멈춘다. */
+class SttSlotError extends Error {
+  readonly terminal: boolean;
+  constructor(message: string, terminal: boolean) {
+    super(message);
+    this.name = 'SttSlotError';
+    this.terminal = terminal;
+  }
+}
+
 export function useStt(args: UseSttArgs): {
   status: SttStatus;
   lastError: string | null;
@@ -209,6 +228,14 @@ async function run(ctx: RunCtx): Promise<void> {
       ctx.setStatus('reconnecting');
       await sleep(delay, ctx.abort.signal);
     } catch (err) {
+      // 권한/플래그 거부(403) — 재시도해도 동일하게 거부되므로 즉시 종료(backoff 폭주 방지).
+      // 학생 녹화 비활성(recordStudents=false) 상태에서 학생 클라가 슬롯 요청 시 여기로 떨어진다.
+      if (err instanceof SttSlotError && err.terminal) {
+        ctx.stoppedRef.current = true;
+        ctx.setLastError(err.message);
+        ctx.setStatus('failed');
+        return;
+      }
       attempt += 1;
       ctx.setLastError(err instanceof Error ? err.message : String(err));
       const delay = retryDelayAt(attempt - 1);
@@ -304,7 +331,7 @@ async function requestSlot(opts: {
     const body = (await res.json().catch(() => ({}))) as SessionErrorResponse;
     const code = body.error?.code ?? 'UNKNOWN';
     const message = body.error?.message ?? `HTTP ${res.status}`;
-    throw new Error(`[${code}] ${message}`);
+    throw new SttSlotError(`[${code}] ${message}`, isTerminalSlotStatus(res.status));
   }
   return (await res.json()) as SessionResponse;
 }
@@ -319,17 +346,21 @@ async function openWebSocket(ctx: RunCtx, session: SessionResponse['data']): Pro
     ws.onopen = () => {
       connected = true;
       ctx.setStatus('recording');
-      // Vosk-호환 config 메시지 (text frame)
+      // Vosk-호환 config 메시지 (text frame).
+      // ★ 반드시 { config: {...} } 로 중첩 — 서버(daglo_vosk_server.py)는 `if "config" in data`로만
+      //   파싱한다. top-level로 보내면 config 파싱이 스킵돼 sample_rate=None → 첫 청크에서
+      //   int(None) 크래시(전사 0건). docs/stt-multi-speaker.md §1·§4.5.
+      //   segment_seq/session_token은 vosk가 사용하지 않으므로 제외(슬롯/토큰 검증은 Campfire 백엔드 담당).
       ws.send(
         JSON.stringify({
-          room_id: session.slotKey,
-          participant_id: ctx.argsRef.current.participantId,
-          user_name: ctx.argsRef.current.userName,
-          language: 'ko-KR',
-          sample_rate: TARGET_SAMPLE_RATE,
-          is_moderator: ctx.argsRef.current.isModerator === true,
-          segment_seq: session.segmentSeq,
-          session_token: session.sessionToken,
+          config: {
+            room_id: session.slotKey,
+            participant_id: ctx.argsRef.current.participantId,
+            user_name: ctx.argsRef.current.userName,
+            language: 'ko-KR',
+            sample_rate: TARGET_SAMPLE_RATE,
+            is_moderator: ctx.argsRef.current.isModerator === true,
+          },
         }),
       );
       // 재연결이면 ring buffer flush
