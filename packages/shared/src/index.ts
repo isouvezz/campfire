@@ -1,6 +1,7 @@
 export * from './schemas/index';
 export * from './contracts/index';
 export * from './events/index';
+export * from './poll-serialize';
 export * from './security/index';
 export * from './markdown/index';
 export * from './role-presentation';
@@ -21,11 +22,14 @@ export {
   messageCountWhere,
   activeClassesWhere,
 } from './admin-metrics-defs';
-export { KOREAN_HOLIDAYS } from './korean-holidays';
+export { KOREAN_HOLIDAYS, KOREAN_HOLIDAYS_LIST, holidaysForYear, type KoreanHoliday } from './korean-holidays';
 export {
   isCaptureActiveNow,
   CaptureScheduleSchema,
   CaptureScheduleRuleSchema,
-  ManualHolidaysSchema,
+  ManualExclusionsSchema,
+  normalizeExclusion,
   type CaptureScheduleRule,
+  type CaptureExclusion,
 } from './camera-capture-schedule';
+export { isOutsideRecordingWindow } from './recording-schedule';

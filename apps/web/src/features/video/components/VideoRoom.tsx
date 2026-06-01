@@ -21,7 +21,7 @@ import {
   useDataChannel,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
-import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, type Participant } from 'livekit-client';
+import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, DisconnectReason, type Participant } from 'livekit-client';
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
@@ -97,6 +97,13 @@ interface VideoRoomProps {
   onSwitchToPublisher?: () => void;
   /** 참가자 프로필 팝업의 DM 보내기 — 채팅과 동일한 DM 이동 로직(AppShell 주입). */
   onNavigateDm?: (targetUserId: string) => void;
+  /** STT — 클래스 녹화(STT) 활성 여부. 강사·학생 무관 전원에게 전달(역할로 마스킹하지 않음).
+   *  SttBridge mount 조건이며, 실제 WS 연결은 마이크 ON일 때만. docs/stt-multi-speaker.md §4. */
+  recordingActive?: boolean;
+  /** STT — 로컬 사용자가 강의 모더레이터(강사류)인지. Daglo config의 is_moderator 태깅용. */
+  isModerator?: boolean;
+  /** 강의 열기 시 선택된 AI 요약 활성화 여부 — false이면 STT 비활성(recordingActive 무력화). 기본 true. */
+  aiSummaryEnabled?: boolean;
 }
 
 
@@ -454,6 +461,22 @@ function FullRoomBody({
   onNavigateDm?: (targetUserId: string) => void;
 }) {
   const localFace = useLocalFaceDetection();
+  const room = useRoomContext();
+
+  // 서버 deleteRoom(강의 닫힘) 감지 — ROOM_DELETED 이유로 끊기면 안내 오버레이 후 이동.
+  const [closedByHost, setClosedByHost] = useState(false);
+  useEffect(() => {
+    const onDisconnected = (reason?: DisconnectReason) => {
+      clientLog.error('video', 'room disconnected', { reason: String(reason ?? 'unknown'), roomName: room.name });
+      // 서버 deleteRoom(강의 닫힘) → 안내 오버레이 후 이동.
+      if (reason === DisconnectReason.ROOM_DELETED) {
+        setClosedByHost(true);
+        setTimeout(() => onDisconnect(), 2500);
+      }
+    };
+    room.on(RoomEvent.Disconnected, onDisconnected);
+    return () => { room.off(RoomEvent.Disconnected, onDisconnected); };
+  }, [room, onDisconnect]);
 
   // 데스크톱(md+)은 사이드바 기본 열림, 모바일은 닫힘.
   // SSR 안전: 첫 렌더는 false, 마운트 후 matchMedia로 결정 (hydration 불일치 방지).
@@ -554,6 +577,13 @@ function FullRoomBody({
       )}
       {showRecording && <RaisedHandsPanel />}
       <ReactionLayer />
+      {/* 강의 종료 오버레이 — 서버 deleteRoom 시 노출, 2.5초 후 onDisconnect로 이동 */}
+      {closedByHost && (
+        <div className="absolute inset-0 z-[300] flex flex-col items-center justify-center gap-2 bg-black/80 text-white">
+          <p className="text-base font-semibold">강의가 종료되었습니다</p>
+          <p className="text-sm text-zinc-400">잠시 후 이동합니다…</p>
+        </div>
+      )}
       {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
       <div className="flex flex-1 overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
@@ -1170,6 +1200,32 @@ function VideoControlBar({
         />
       </div>
 
+      {/* 강의 닫기 — 모더레이터 전용. deleteRoom으로 모든 참가자 연결 종료. 녹화 활성화 여부와 무관. */}
+      {canCallAbsent && (
+        <>
+          <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
+          <button
+            onClick={() => setConfirmState({
+              message: '강의를 종료하시겠습니까? 모든 참가자의 연결이 종료됩니다.',
+              confirmLabel: '강의 종료',
+              onConfirm: () => {
+                setConfirmState(null);
+                void (async () => {
+                  try {
+                    await fetch(`/api/v1/classes/${classId}/lecture/close`, { method: 'POST' });
+                  } catch { /* 무시 — deleteRoom이 곧 모두를 끊음 */ }
+                  onDisconnect();
+                })();
+              },
+            })}
+            className="hidden sm:flex items-center gap-1.5 rounded-full bg-orange-700 px-4 py-2 text-[13px] font-medium text-white hover:bg-orange-600 transition-colors shrink-0"
+            aria-label="강의 종료"
+          >
+            강의 닫기
+          </button>
+        </>
+      )}
+
       {/* 퇴장 */}
       <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
       <button
@@ -1696,7 +1752,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator, aiSummaryEnabled }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1750,12 +1806,13 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       <RoomAudioRenderer />
       {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
       <RoomCameraSync />
-      {/* STT — 강사 + publisher 모드일 때만 본인 마이크 트랙을 Daglo로 직결 송신.
-          docs/stt-pipeline.md § 5.4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
+      {/* STT — 녹화 활성 코스라면 전원 마운트, 마이크 ON일 때만 Daglo로 직결 송신(화자별 구분).
+          docs/stt-multi-speaker.md §4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
       <SttBridge
-        enabled={!!showRecording && lectureMode === 'publisher'}
         classId={classId}
         roomName={roomName}
+        recordingActive={!!recordingActive && aiSummaryEnabled !== false}
+        isModerator={!!isModerator}
       />
 
       {mode === 'full' && (

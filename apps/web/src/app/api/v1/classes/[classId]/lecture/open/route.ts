@@ -1,0 +1,39 @@
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+import { isLectureModerator } from '@campfire/shared';
+
+/**
+ * 강의 열기 — 모더레이터(강사·보조강사·매니저)만.
+ * body { aiSummaryEnabled: boolean }. 이미 열려 있으면 멱등(상태 유지).
+ */
+export const POST = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+  const { classId } = await params;
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_classId: { userId: session.user.id, classId } },
+    select: { role: true },
+  });
+  if (!enrollment || !isLectureModerator(enrollment.role)) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '강의를 열 권한이 없습니다' } }, { status: 403 });
+  }
+
+  const body = (await req.json().catch(() => ({}))) as { aiSummaryEnabled?: boolean };
+  const aiSummaryEnabled = body.aiSummaryEnabled !== false; // 기본 ON
+
+  const cls = await prisma.class.findUnique({ where: { id: classId }, select: { lectureOpen: true, lectureAiEnabled: true } });
+  if (cls?.lectureOpen) {
+    return NextResponse.json({ data: { open: true, aiSummaryEnabled: cls.lectureAiEnabled } });
+  }
+
+  await prisma.class.update({
+    where: { id: classId },
+    data: { lectureOpen: true, lectureAiEnabled: aiSummaryEnabled, lectureOpenedAt: new Date(), lectureOpenedById: session.user.id },
+  });
+  return NextResponse.json({ data: { open: true, aiSummaryEnabled } });
+});

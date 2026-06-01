@@ -27,6 +27,9 @@ import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
 import { isRecordingEnabled } from '@/lib/system-settings';
 import { scheduleRecordingRetry, startRoomRecordingIfNeeded } from '@/lib/recording-egress';
+import { closeLecture } from '@/lib/lecture-lifecycle';
+import { shouldCloseLecture } from '@campfire/shared';
+import { getRoomServiceClient } from '@/lib/livekit';
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
 import { parseRoomName } from './parse-room-name';
 import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
@@ -177,6 +180,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // 마지막 모더레이터 퇴장 → 강의 자동 닫힘.
+  if (event.event === 'participant_left') {
+    try {
+      await maybeAutoCloseLecture(event);
+    } catch (err) {
+      console.error('[livekit-webhook] auto-close lecture failed', err);
+    }
+  }
+
   // 자동 녹화 lazy start — 첫 카메라 publish 시점에 egress 시작.
   // createRoom 시 자동 시작이 "Start signal not received" 빈번해서 변경.
   if (event.event === 'track_published') {
@@ -210,12 +222,63 @@ async function maybeStartRecording(event: WebhookEvent): Promise<void> {
 
   if (!(await isRecordingEnabled())) return;
 
-  await startRoomRecordingIfNeeded(roomName, classId);
+  // 강의가 열려 있을 때만 녹화. 닫힌 강의는 녹화하지 않음(개폐 = 녹화 수명주기).
+  const cls = await prisma.class.findUnique({
+    where: { id: classId },
+    select: { lectureOpen: true, lectureAiEnabled: true },
+  });
+  if (!cls?.lectureOpen) {
+    console.warn(`[recording] start skipped — lecture not open: ${classId}`);
+    return;
+  }
+
+  await startRoomRecordingIfNeeded(roomName, classId, { aiEnabled: cls.lectureAiEnabled });
 }
 
 // 라운지 룸은 자동 녹화 대상이 아님 (class-{classId}-lounge 형식).
 function isLoungeRoom(roomName: string): boolean {
   return roomName.endsWith('-lounge');
+}
+
+/**
+ * participant_left → 강의 룸(class-{classId})에 모더레이터가 한 명도 안 남았으면 closeLecture.
+ * - lectureOpen=true인 경우만 동작.
+ * - 남은 참가자 identity(user.id 또는 'userId:viewer-x')에서 user.id 추출·중복 제거 후
+ *   enrollment role 조회 → shouldCloseLecture.
+ */
+async function maybeAutoCloseLecture(event: WebhookEvent): Promise<void> {
+  const roomName = event.room?.name ?? '';
+  const classMatch = roomName.match(/^class-(.+)$/);
+  if (!classMatch?.[1]) return;
+  if (isLoungeRoom(roomName)) return;
+  const classId = classMatch[1];
+
+  const cls = await prisma.class.findUnique({ where: { id: classId }, select: { lectureOpen: true } });
+  if (!cls?.lectureOpen) return;
+
+  let remainingUserIds: string[];
+  try {
+    const participants = await getRoomServiceClient().listParticipants(roomName);
+    remainingUserIds = [...new Set(participants.map((p) => parseUserId(p.identity)))];
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!msg.includes('not found')) {
+      console.error('[livekit-webhook] listParticipants failed for auto-close', err);
+      return;
+    }
+    remainingUserIds = [];
+  }
+
+  const enrollments = remainingUserIds.length > 0
+    ? await prisma.enrollment.findMany({
+        where: { classId, userId: { in: remainingUserIds } },
+        select: { role: true },
+      })
+    : [];
+
+  if (shouldCloseLecture(enrollments.map((e) => e.role))) {
+    await closeLecture(classId);
+  }
 }
 
 // egress webhook → Recording 테이블 정합. egressId 단위로 upsert.

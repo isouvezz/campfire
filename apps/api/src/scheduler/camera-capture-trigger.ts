@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import { isCaptureActiveNow, type CaptureScheduleRule } from '@campfire/shared';
+import { isCaptureActiveNow, type CaptureScheduleRule, type CaptureExclusion } from '@campfire/shared';
 import { registerCron } from '../lib/cron-registry.js';
 import { prisma } from '../lib/prisma.js';
 
@@ -17,7 +17,7 @@ export function selectActiveClassIds(classes: ClassCaptureRow[], nowUtc: Date): 
       isCaptureActiveNow(
         (c.cameraCaptureSchedule ?? []) as CaptureScheduleRule[],
         !!c.cameraCaptureExcludeHolidays,
-        (c.cameraCaptureManualHolidays ?? []) as string[],
+        (c.cameraCaptureManualHolidays ?? []) as (string | CaptureExclusion)[],
         nowUtc,
       ),
     )

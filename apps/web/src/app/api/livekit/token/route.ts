@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
 import { isRecordingEnabled } from '@/lib/system-settings';
 import { buildViewerIdentity } from '@/lib/livekit-identity';
+import { isLectureModerator } from '@campfire/shared';
 
 type RequestedMode = 'auto' | 'publisher' | 'viewer';
 
@@ -40,6 +41,15 @@ export async function POST(req: NextRequest) {
 
   if (!enrollment) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
+  }
+
+  // 강의가 닫혀 있으면 모더레이터만 입장 가능(여는 주체). 그 외 403.
+  const cls = await prisma.class.findUnique({
+    where: { id: classId },
+    select: { lectureOpen: true, lectureAiEnabled: true },
+  });
+  if (!cls?.lectureOpen && !isLectureModerator(enrollment.role)) {
+    return NextResponse.json({ error: { code: 'LECTURE_CLOSED', message: '강의가 아직 시작되지 않았습니다' } }, { status: 403 });
   }
 
   let apiKey: string;
@@ -117,6 +127,7 @@ export async function POST(req: NextRequest) {
       livekitUrl: env.livekit.publicUrl ?? (env.isProduction ? '' : 'ws://localhost:7880'),
       recordingEnabled,
       mode: resolvedMode,
+      aiSummaryEnabled: cls?.lectureAiEnabled ?? true,
     },
   });
 }

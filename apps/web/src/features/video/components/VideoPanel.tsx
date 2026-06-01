@@ -2,14 +2,15 @@
 
 import { VideoRoom } from './VideoRoom';
 import { BreakoutRoomView } from './BreakoutRoomView';
+import { LecturePrejoin } from './LecturePrejoin';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
-import { Video } from 'lucide-react';
+import { useLectureStatus } from '../hooks/useLectureStatus';
 import { isLectureModerator, isManagementRole } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
   classId: string | null;
-  connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean; mode: 'publisher' | 'viewer' } | null;
+  connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean; mode: 'publisher' | 'viewer'; aiSummaryEnabled: boolean } | null;
   isConnecting: boolean;
   error: string | null;
   isActiveTab: boolean;
@@ -34,6 +35,7 @@ export function VideoPanel({
   const breakout = useBreakoutRooms(socket, classId, currentUserId);
   const isLectureMod = isLectureModerator(currentClassRole);
   const canViewAttendance = isManagementRole(currentClassRole);
+  const { open: lectureOpen } = useLectureStatus(classId);
   const showBreakout = false;
 
   if (!classId) {
@@ -107,8 +109,12 @@ export function VideoPanel({
             classId={classId}
             roomName={connection.roomName}
             lectureMode={connection.mode}
+            aiSummaryEnabled={connection.aiSummaryEnabled}
             onSwitchToPublisher={() => onConnect(classId, 'publisher')}
             onNavigateDm={onNavigateDm}
+            // STT: 녹화 활성 시 전원(강사·학생) STT 마운트. is_moderator는 강의 모더레이터 역할 기준.
+            recordingActive={connection.recordingEnabled}
+            isModerator={isLectureMod}
           />
         </div>
         {/* 브레이크아웃은 숨김 */}
@@ -116,22 +122,44 @@ export function VideoPanel({
     );
   }
 
-  // 미연결 — 참여 버튼
+  // 미연결 — 강의 상태/역할별 분기
   if (!isActiveTab) return null;
 
+  // 모더레이터 + 닫힘 → 강의 열기 화면(AI 체크박스). 열기 성공 후 입장.
+  if (isLectureMod && !lectureOpen) {
+    return (
+      <LecturePrejoin
+        isConnecting={isConnecting}
+        error={error}
+        mode="open"
+        onJoin={(opts) => {
+          void (async () => {
+            try {
+              await fetch(`/api/v1/classes/${classId}/lecture/open`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ aiSummaryEnabled: opts?.aiSummaryEnabled ?? true }),
+              });
+            } catch { /* 열기 실패해도 입장 시도 — 토큰 라우트가 모더레이터는 허용 */ }
+            onConnect(classId);
+          })();
+        }}
+      />
+    );
+  }
+
+  // 비모더레이터 + 닫힘 → 안내만
+  if (!isLectureMod && !lectureOpen) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-400">
+        <p className="text-sm">강의가 아직 시작되지 않았습니다</p>
+        <p className="text-xs text-zinc-600">모더레이터가 강의를 열면 입장할 수 있습니다.</p>
+      </div>
+    );
+  }
+
+  // 열림 → 일반 prejoin
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4">
-      <Video size={48} className="text-zinc-600" />
-      <p className="text-zinc-400">전체 강의실 강의 세션에 참여하시겠습니까?</p>
-      <p className="text-xs text-zinc-600">조별 활동은 사이드바의 화상 채널을 이용하세요</p>
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      <button
-        onClick={() => onConnect(classId)}
-        disabled={isConnecting}
-        className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {isConnecting ? '연결 중...' : '강의 참여'}
-      </button>
-    </div>
+    <LecturePrejoin isConnecting={isConnecting} error={error} onJoin={() => onConnect(classId)} />
   );
 }

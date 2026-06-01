@@ -59,6 +59,7 @@ rsync -azP --delete \
   --exclude='dist' \
   --exclude='.turbo' \
   --exclude='.git' \
+  --exclude='.claude/' \
   --exclude='.env' \
   --exclude='.env.local' \
   --exclude='infra/terraform/.terraform' \

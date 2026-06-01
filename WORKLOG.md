@@ -6,6 +6,29 @@
 
 ---
 
+## 2026-06-01
+
+### Completed
+- feat(stt): 멀티-스피커 분산 캡처 — 동일 코스(room_id)에서 강사·학생·공유화면 음성을 화자 구분 송신
+  - **step 0 (치명 버그 복구)**: Daglo WS config를 `{config:{...}}` 중첩으로 — top-level 전송 시 vosk가 파싱 스킵 → `sample_rate=None` → 첫 청크 크래시(전사 0건)였음. 현행 강사 STT가 동작한 적 없던 버그.
+  - step 1: mute 게이팅 — 마이크 ON(unmute)일 때만 WS 연결(입장만으론 연결 0, 메모리 부하 차단). `resolveSttMicTrack` 순수함수.
+  - step 2: 강사 전용 빗장 해제 — 녹화 활성 시 전원 마운트(`recordingActive`), `is_moderator` 실제 역할 태깅.
+  - step 3: 학생 게이트 — `/api/v1/stt/session`에서 비모더레이터 + `recordStudents=false` → 403. useStt는 403을 terminal로 처리(재시도 중단).
+  - step 4: 공유화면 오디오 — `{identity}__screen` 별도 화자로 송신.
+- docs(stt): `docs/stt-multi-speaker.md` 작업 참조 문서 (구조·플로우·config 계약·작업 순서).
+
+### Notes
+- 개인정보 동의는 강의 전 **오프라인 동의서**로 수령 → 앱 내 동의 모달 없음(오너 확인). `stt.recordStudents` 플래그가 학생 STT 단일 권위.
+- 스토리지는 기존 그대로 — vosk 로컬 JSON → systemd 데몬(5분) → S3. Campfire callback 불필요(단방향).
+- 변경 범위: `apps/web` 컴포넌트 + `apps/web/src/app/api/v1/stt/**` + useStt + _lib. Review Gate Tier1 미접촉, Prisma/마이그레이션 변경 없음(화자 분리는 vosk JSON 담당).
+- 검증: typecheck ✅ / lint ✅(0 err) / 신규 테스트 13건 ✅. (전체 스위트의 기존 실패 9파일은 STT 무관 — DB/소켓 통합테스트, 로컬 인프라 부재로 stash 상태에서도 동일 실패 확인)
+- 281커밋 뒤처진 로컬 main을 origin/main(8f256b2d)로 최신화 후 작업. `pnpm install` + `prisma generate`로 베이스라인 정상화.
+
+### Next
+- 실서버 통합 검증: 강사/학생 마이크 ON → vosk 로그 `Configuration updated` + `Room ID` 확인 → S3 코스별 JSON에 화자별 누적 확인.
+
+---
+
 ## Template (새 항목 추가 시 복사)
 
 ```
@@ -26,6 +49,68 @@
 ### Notes
 - 기타 중요 사항 (설정 변경, 의존성 추가, 실수한 점)
 ```
+
+---
+
+## 2026-05-31 (데스크톱 커스텀 타이틀바 + 안정 다운로드 링크 + 웹 배포)
+
+### Completed (main 머지 + prod 배포 완료)
+- [#64] **디스코드형 커스텀 타이틀바** — 네이티브 메뉴바(Edit/View/…)·타이틀바 숨김(`titleBarStyle:'hidden'`+`titleBarOverlay`+`autoHideMenuBar`), 웹앱 상단 드래그 스트립(`-webkit-app-region:drag`). 원격 셸 역호환 위해 preload `customTitleBar` 플래그로만 게이팅(구버전 셸·브라우저 no-op). `--titlebar-h` CSS 변수로 AppShell 높이 보정.
+- [#65] **설치파일 안정 다운로드 링크** — `/api/download/{mac-arm64,mac-intel,windows}`가 OCI 피드(latest*.yml)에서 현재 파일명 읽어 302. 홈페이지 링크 영구 고정·릴리스 수동작업 0. nsis 파일명 무공백화(`Campfire-Setup-${version}.exe`).
+- [#66] **Next 15 async params 수정** — 다운로드 라우트 GET이 동기 params라 `next build` 거부(tsc는 통과) → prod 빌드 안전 실패 후 수정. 실제 `next build`로 검증.
+- **웹 prod 배포 완료** — health 전부 통과, migration drift 없음(녹화 스케줄 마이그레이션 정상 반영). 다운로드 링크 3개 라이브 302 확인.
+- **데스크톱 재빌드+OCI 반영** — mac arm64/x64 + Windows x64 새 타이틀바 빌드 업로드. win 무공백 파일명 전환, 구 공백 파일 삭제. `/windows` 링크가 파일명 변경에도 주소 고정 동작 확인.
+
+### Notes
+- 버전 0.1.0 유지(오너 결정) — 새 다운로드는 타이틀바 적용, 기존 설치분은 재다운로드 필요(자동업데이트 X).
+- 교훈: route handler 추가 시 `tsc --noEmit`만으론 부족 → `next build`로 검증해야 Next 15 params 제약 잡힘.
+- 미서명 그대로(Gatekeeper/SmartScreen 경고) — 정식 배포 전 인증서 필요.
+
+---
+
+## 2026-05-31 (데스크톱 앱 배포 — 미서명 빌드 + OCI 배포 + 문서화)
+
+### Completed (main 머지 완료 — `#61`, `#62`)
+- [#61] **앱 아이콘 + 자동업데이트 namespace 확정 + Windows CI 워크플로** — `build/icon.png`(1024², electron-builder가 .icns/.ico 자동생성), electron-builder.yml namespace `cnjym6jpawby` 확정, `desktop-win-build.yml`(`desktop-build-*` 태그 트리거 미서명 win 빌드).
+- **미서명 설치파일 빌드+배포** (인증서 미보유 → 정식 서명 릴리스 대신 임시 경로):
+  - mac **arm64 + x64**: 로컬 `electron-builder --mac dmg zip --arm64 --x64 --publish never`.
+  - win **x64**: macOS에서 nsis 불가 → GitHub Actions windows-2022 러너(태그 `desktop-build-1` → CI 성공) → `gh run download`.
+  - OCI 공개 버킷 `campfire-desktop`(namespace `cnjym6jpawby`, ap-seoul-1) 생성 후 `oci os object put` 전량 업로드. 공개 다운로드 검증(dmg/exe 206, latest*.yml 200).
+- [#62] **README 갱신** — 정식 서명 릴리스 기준이던 문서를 실제 미서명 배포 절차로 정정(빌드 명령·namespace 확정·`oci os object put` 수동 업로드·아이콘 워터마크 교체 TODO).
+
+### Blocked / 대기
+- **prod 배포 대기**(오너 지시) — 데스크톱 배포물은 prod 웹/api와 무관(영향 없음). 배포 승인 시 진행.
+
+### Next
+- **서명/공증**: Apple Developer($99)·Windows 코드서명 인증서 조달 후 `desktop-release.yml`(`desktop-v*` 태그) 정식 파이프라인. 미서명이라 현재 Gatekeeper/SmartScreen 경고 있음.
+- **아이콘 워터마크 교체**: `icon.png` 우하단 Gemini 워터마크(✦) 제거본으로 교체.
+
+### Notes
+- 다운로드: `https://objectstorage.ap-seoul-1.oraclecloud.com/n/cnjym6jpawby/b/campfire-desktop/o/{Campfire-0.1.0-arm64.dmg(Apple Silicon), Campfire-0.1.0.dmg(Intel), Campfire%20Setup%200.1.0.exe(Win)}`.
+- electron-builder `generic` provider는 OCI 직접 push 불가 → `--publish never` + 수동 업로드가 확정 방식. 자동업데이트 피드는 `latest-mac.yml`/`latest.yml`.
+- 작업 격리: 다른 세션 동시 진행 → 신규 버킷 + 별도 브랜치로만 작업, prod 미배포.
+
+---
+
+## 2026-05-31 (데스크톱·모바일 앱 + 알림 근본수정)
+
+> **재개 가이드: `docs/superpowers/NEXT-STEPS-apps.md` 부터 보세요.** (며칠 뒤 이어서 진행 시)
+
+### Completed
+- [#56] **데스크톱 앱(Electron)** — 원격 셸 + 화상·트레이·딥링크·자동업데이트, 22태스크 + 점검 보완. main 머지+prod 배포. brainstorming→spec→plan→subagent-driven.
+- [#57] **알림 권한 근본 버그** — 권한 체크 핸들러 origin 트레일링 슬래시 불일치로 `Notification.permission=denied`였던 것 수정(CDP 실측). 배너 미표시는 macOS 화면공유/집중모드 설정이었음(코드 무관).
+- [#58] 멘션 알림 hasFocus 기준 + 활성 채널도 창 안 볼 땐 알림(슬랙형). prod 배포.
+- [#59, open] **모바일 앱(Capacitor)** — 원격 셸 + **self-host 푸시(FCM+APNs)** 코드: device_tokens·register API·payload(TDD)·발송 서비스·멘션/DM fanout 연동·웹 mobile-bridge. 적대적 리뷰 통과(H1 DM푸시 수정).
+
+### In Progress / Next (NEXT-STEPS-apps.md 상세)
+- **계정/인증서 조달**(공통 critical path): Apple Developer($99)·Windows 코드서명·Google Play($25)·Firebase. 리드타임 있어 먼저 시작.
+- 데스크톱: 아이콘 + 서명/공증 빌드 + OCI 업로드 스텝 + CI 릴리스.
+- 모바일: PR #59 머지(device_tokens 마이그레이션=Review Gate) → `cap add ios/android`(Xcode/Android Studio) → 푸시 자격/서명 → 실기기 QA → 스토어.
+
+### Notes
+- 모바일은 AI가 "실행되는 앱"을 못 띄움(Xcode/실기기/계정 필요) — 코드까지가 범위.
+- apps/api는 런타임 `@/` 별칭 미해석 → 푸시 lib 상대 `.js` import 필수.
+- 백로그(모바일): H2(@all 토큰조회 배치화)·M1(실제 미읽음 뱃지)·M2(FCM malformed 토큰 정리).
 
 ---
 

@@ -1,4 +1,5 @@
 import type { SendMessageInput } from '../schemas/message';
+import type { PollDto } from '../contracts';
 
 export interface MessageAttachmentPayload {
   id: string;
@@ -24,6 +25,8 @@ export interface MessagePayload {
   mentionsEveryone?: boolean;
   // DM 채널 메시지 — 수신자는 항상 카운트.
   isDirectMessage?: boolean;
+  // 투표 메시지 — 생성 즉시 실시간 표시용 poll 데이터.
+  poll?: PollDto;
 }
 
 export interface MessageEditPayload {

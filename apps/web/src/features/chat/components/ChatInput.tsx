@@ -1,10 +1,11 @@
 'use client';
 
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
+import { BarChartHorizontalBig, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
 import { useEditor, useEditorState, EditorContent, type Editor, ReactNodeViewRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { CodeBlockView } from './CodeBlockView';
+import { CreatePollModal } from './CreatePollModal';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Mention from '@tiptap/extension-mention';
@@ -60,6 +61,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // editorProps.handlePaste에서 호출. useEditor는 1회 호출이라 직접 closure로 사용 시 stale.
   const processFilesRef = useRef<(files: File[]) => void>(() => {});
   const [showEmoji, setShowEmoji] = useState(false);
+  const [showPoll, setShowPoll] = useState(false);
   const [showLinkPopover, setShowLinkPopover] = useState(false);
   const [linkInputValue, setLinkInputValue] = useState('');
   const linkInputRef = useRef<HTMLInputElement>(null);
@@ -751,6 +753,17 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           </div>
 
           <button
+            type="button"
+            onClick={() => setShowPoll(true)}
+            disabled={disabled}
+            className="rounded-md p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+            title="투표 만들기"
+            aria-label="투표 만들기"
+          >
+            <BarChartHorizontalBig size={18} />
+          </button>
+
+          <button
             type="submit"
             disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
             className={`rounded-md p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
@@ -770,6 +783,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           </span>
         </div>
       )}
+      {channelId && <CreatePollModal open={showPoll} channelId={channelId} onClose={() => setShowPoll(false)} />}
     </form>
   );
 });

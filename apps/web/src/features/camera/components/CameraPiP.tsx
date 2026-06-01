@@ -186,6 +186,13 @@ export function CameraPiP() {
           <>
             <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
             <FaceOverlay state={faceState} />
+            {/* 녹화(캡쳐 모니터링) 중 표시 — 우상단 빨간 핑만(좌상단 상태 점과 높이 정렬). */}
+            {monitoringEnabled && (
+              <span className="pointer-events-none absolute right-2.5 top-2.5 flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75 [animation-duration:1.5s]" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+              </span>
+            )}
           </>
         ) : (
           <div className="flex h-full items-center justify-center text-zinc-500">

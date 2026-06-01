@@ -68,6 +68,13 @@ infra/terraform-stt/*.pem
 infra/docker/.env.production
 !infra/docker/.env.production.example
 
+# 코드서명 키/인증서 — 절대 커밋 금지(데스크톱 앱 서명용, GitHub Secrets로만 사용)
+*.p12
+*.pfx
+*.p8
+*.cer
+*.certSigningRequest
+
 # SSL certs
 infra/nginx/ssl/selfsigned.*
 # managed PG CA (OCI 콘솔에서 다운로드, 서버 배치 — 커밋 금지)

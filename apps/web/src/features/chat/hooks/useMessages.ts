@@ -227,7 +227,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       // 본인이 보낸 메시지 broadcast는 무시 — REST/socket-ack로 직접 확정 처리하므로
       // broadcast로 또 받으면 optimistic(tempId)와 dedupe 안 되어 중복 표시됨.
       // (텍스트 socket 경로는 server가 socket.to()로 본인 제외 broadcast — 이 분기는 첨부 REST 경로용)
-      if (currentUserRef.current?.id && payload.userId === currentUserRef.current.id) return;
+      if (currentUserRef.current?.id && payload.userId === currentUserRef.current.id && !payload.poll) return;
 
       const msg: MessageDto = {
         id: payload.id,
@@ -240,6 +240,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         createdAt: payload.createdAt,
         updatedAt: payload.createdAt,
         attachments: payload.attachments,
+        poll: payload.poll,
       };
 
       setMessages((prev) => {
@@ -269,6 +270,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     function handleReactionUpdated(payload: { messageId: string }) {
       window.dispatchEvent(new CustomEvent('reaction-updated', { detail: payload }));
+    }
+
+    function handlePollUpdated(payload: { messageId: string; poll: import('@campfire/shared').PollDto }) {
+      setMessages((prev) => prev.map((m) => (m.id === payload.messageId ? { ...m, poll: payload.poll } : m)));
     }
 
     // 핀 변경 → PinPanel에 전파 + 현재 채널이면 타임라인 메시지의 pinnedAt 동기화.
@@ -327,6 +332,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     socket.on('chat:message:edited', handleEdited);
     socket.on('chat:message:deleted', handleDeleted);
     socket.on('chat:reaction:updated', handleReactionUpdated);
+    socket.on('chat:poll:updated', handlePollUpdated);
     socket.on('chat:pin:changed', handlePinChanged);
     socket.on('chat:thread:replied', handleThreadReplied);
     socket.on('channel:created', handleChannelCreated);
@@ -337,6 +343,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       socket.off('chat:message:edited', handleEdited);
       socket.off('chat:message:deleted', handleDeleted);
       socket.off('chat:reaction:updated', handleReactionUpdated);
+      socket.off('chat:poll:updated', handlePollUpdated);
       socket.off('chat:pin:changed', handlePinChanged);
       socket.off('chat:thread:replied', handleThreadReplied);
       socket.off('channel:created', handleChannelCreated);

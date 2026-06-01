@@ -23,6 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
     select: {
       id: true, startedAt: true, endedAt: true, durationMs: true,
       status: true, fileKey: true, fileSize: true, errorReason: true,
+      aiSummaryEnabled: true,
     },
   });
 
@@ -34,6 +35,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
     status: r.status,
     fileSize: r.fileSize?.toString() ?? null,
     errorReason: r.errorReason,
+    aiSummaryEnabled: r.aiSummaryEnabled,
     playable: isPlayable(r.status, !!r.fileKey),
   }));
 

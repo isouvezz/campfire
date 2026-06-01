@@ -65,8 +65,31 @@ function retryDelayAt(index: number): number {
   return RETRY_DELAYS_MS[i] ?? 300_000;
 }
 const RING_BUFFER_MAX_MS = 30_000;
-const TARGET_SAMPLE_RATE = 16_000;
+// ★ 클라이언트는 native(48kHz) raw PCM을 보내고, Daglo(vosk)가 16kHz로 변환한다.
+//   16kHz로 미리 다운샘플해 보내면 vosk가 resample을 스킵 → Daglo가 gRPC RST_STREAM으로
+//   스트림을 거부(전사 0건). 운영 30+ 서버가 48kHz raw를 보내는 검증된 경로와 일치시킨다.
+//   docs/stt-multi-speaker.md 참조.
+const STT_SAMPLE_RATE = 48_000;
 const BYTES_PER_SAMPLE = 2;
+
+/**
+ * 슬롯 요청 HTTP 상태가 재시도 무의미한 terminal 거부인지.
+ * 403 = 권한/플래그 거부(학생 녹화 비활성 등) → 재시도해도 동일 결과라 즉시 종료해야 한다.
+ * (그 외 503/네트워크 등은 일시 장애일 수 있어 backoff 재시도 대상)
+ */
+export function isTerminalSlotStatus(status: number): boolean {
+  return status === 403;
+}
+
+/** 슬롯 요청 실패 에러 — terminal이면 useStt 재시도 루프를 멈춘다. */
+class SttSlotError extends Error {
+  readonly terminal: boolean;
+  constructor(message: string, terminal: boolean) {
+    super(message);
+    this.name = 'SttSlotError';
+    this.terminal = terminal;
+  }
+}
 
 export function useStt(args: UseSttArgs): {
   status: SttStatus;
@@ -209,6 +232,14 @@ async function run(ctx: RunCtx): Promise<void> {
       ctx.setStatus('reconnecting');
       await sleep(delay, ctx.abort.signal);
     } catch (err) {
+      // 권한/플래그 거부(403) — 재시도해도 동일하게 거부되므로 즉시 종료(backoff 폭주 방지).
+      // 학생 녹화 비활성(recordStudents=false) 상태에서 학생 클라가 슬롯 요청 시 여기로 떨어진다.
+      if (err instanceof SttSlotError && err.terminal) {
+        ctx.stoppedRef.current = true;
+        ctx.setLastError(err.message);
+        ctx.setStatus('failed');
+        return;
+      }
       attempt += 1;
       ctx.setLastError(err instanceof Error ? err.message : String(err));
       const delay = retryDelayAt(attempt - 1);
@@ -223,7 +254,9 @@ async function run(ctx: RunCtx): Promise<void> {
 }
 
 async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
-  const audioCtx = new AudioContext();
+  // 48kHz를 우선 요청 (vosk 검증 경로 = 48k → 16k 변환). 미지원 환경이면 브라우저가
+  // native rate를 쓰며, 실제 rate는 audioCtx.sampleRate로 읽어 config에 그대로 전달한다.
+  const audioCtx = new AudioContext({ sampleRate: STT_SAMPLE_RATE });
   ctx.audioCtxRef.current = audioCtx;
   await audioCtx.audioWorklet.addModule('/worklets/pcm-encoder.js');
 
@@ -244,9 +277,8 @@ async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
   const source = audioCtx.createMediaStreamSource(stream);
   ctx.sourceNodeRef.current = source;
 
-  const worklet = new AudioWorkletNode(audioCtx, 'pcm-encoder', {
-    processorOptions: { targetSampleRate: TARGET_SAMPLE_RATE },
-  });
+  // 다운샘플하지 않으므로 processorOptions 불필요 — worklet은 native rate PCM을 그대로 출력.
+  const worklet = new AudioWorkletNode(audioCtx, 'pcm-encoder');
   ctx.workletRef.current = worklet;
 
   worklet.port.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
@@ -267,7 +299,7 @@ async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
 function pushRingBuffer(ctx: RunCtx, chunk: ArrayBuffer): void {
   ctx.ringBufferRef.current.push(chunk);
   ctx.ringBufferBytesRef.current += chunk.byteLength;
-  const maxBytes = (TARGET_SAMPLE_RATE * (RING_BUFFER_MAX_MS / 1000)) * BYTES_PER_SAMPLE;
+  const maxBytes = (STT_SAMPLE_RATE * (RING_BUFFER_MAX_MS / 1000)) * BYTES_PER_SAMPLE;
   while (ctx.ringBufferBytesRef.current > maxBytes && ctx.ringBufferRef.current.length > 0) {
     const dropped = ctx.ringBufferRef.current.shift();
     if (dropped) ctx.ringBufferBytesRef.current -= dropped.byteLength;
@@ -304,7 +336,7 @@ async function requestSlot(opts: {
     const body = (await res.json().catch(() => ({}))) as SessionErrorResponse;
     const code = body.error?.code ?? 'UNKNOWN';
     const message = body.error?.message ?? `HTTP ${res.status}`;
-    throw new Error(`[${code}] ${message}`);
+    throw new SttSlotError(`[${code}] ${message}`, isTerminalSlotStatus(res.status));
   }
   return (await res.json()) as SessionResponse;
 }
@@ -319,17 +351,23 @@ async function openWebSocket(ctx: RunCtx, session: SessionResponse['data']): Pro
     ws.onopen = () => {
       connected = true;
       ctx.setStatus('recording');
-      // Vosk-호환 config 메시지 (text frame)
+      // Vosk-호환 config 메시지 (text frame).
+      // ★ 반드시 { config: {...} } 로 중첩 — 서버(daglo_vosk_server.py)는 `if "config" in data`로만
+      //   파싱한다. top-level로 보내면 config 파싱이 스킵돼 sample_rate=None → 첫 청크에서
+      //   int(None) 크래시(전사 0건). docs/stt-multi-speaker.md §1·§4.5.
+      //   segment_seq/session_token은 vosk가 사용하지 않으므로 제외(슬롯/토큰 검증은 Campfire 백엔드 담당).
       ws.send(
         JSON.stringify({
-          room_id: session.slotKey,
-          participant_id: ctx.argsRef.current.participantId,
-          user_name: ctx.argsRef.current.userName,
-          language: 'ko-KR',
-          sample_rate: TARGET_SAMPLE_RATE,
-          is_moderator: ctx.argsRef.current.isModerator === true,
-          segment_seq: session.segmentSeq,
-          session_token: session.sessionToken,
+          config: {
+            room_id: session.slotKey,
+            participant_id: ctx.argsRef.current.participantId,
+            user_name: ctx.argsRef.current.userName,
+            language: 'ko-KR',
+            // 실제 AudioContext rate(보통 48000)를 그대로 전달 → vosk가 이 값으로 16kHz 변환.
+            // 클라가 다운샘플하지 않으므로 PCM 바이트의 실제 rate와 일치해야 한다.
+            sample_rate: ctx.audioCtxRef.current?.sampleRate ?? STT_SAMPLE_RATE,
+            is_moderator: ctx.argsRef.current.isModerator === true,
+          },
         }),
       );
       // 재연결이면 ring buffer flush

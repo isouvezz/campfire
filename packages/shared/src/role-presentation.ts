@@ -33,9 +33,26 @@ export function isManagementRole(role: string | undefined | null): boolean {
 export const LECTURE_MODERATOR_ROLES = ['INSTRUCTOR', 'ASSISTANT', 'MANAGER'] as const;
 export type LectureModeratorRole = typeof LECTURE_MODERATOR_ROLES[number];
 
+/**
+ * "카메라 켜주세요" 자동 캡쳐 알림 모달 대상 = 수강생(STUDENT)만.
+ * 강사·보조강사·매니저·멘토·ADMIN은 출석 대상이 아니므로 모달을 받지 않는다.
+ * 역할 미상(undefined/null)은 false — 역할 로드 전 오인 알림 방지(보수적).
+ */
+export function isCameraNudgeTarget(role: string | undefined | null): boolean {
+  return role === 'STUDENT';
+}
+
 export function isLectureModerator(role: string | undefined | null): boolean {
   if (!role) return false;
   return (LECTURE_MODERATOR_ROLES as readonly string[]).includes(role);
+}
+
+/**
+ * 강의 자동 닫힘 판정 — 남은 참가자 역할 목록에 모더레이터가 하나도 없으면 true.
+ * LiveKit participant_left webhook에서 listParticipants → enrollment role 매핑 후 호출.
+ */
+export function shouldCloseLecture(remainingRoles: (string | undefined | null)[]): boolean {
+  return !remainingRoles.some((r) => isLectureModerator(r));
 }
 
 export function getRoleLabel(role: string | undefined | null): string {

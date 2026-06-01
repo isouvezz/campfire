@@ -3,6 +3,9 @@ import { IPC } from '../main/ipc';
 
 const api = {
   isDesktop: true as const,
+  // 이 빌드가 네이티브 타이틀바/메뉴바를 숨기고 커스텀 헤더(드래그 스트립)를 기대함을 표시.
+  // 웹은 이 플래그가 true일 때만 드래그 스트립을 렌더 → 구버전 셸(플래그 없음)과 역호환.
+  customTitleBar: true as const,
   appVersion: process.env['CAMPFIRE_APP_VERSION'] ?? '',
   /** 웹 → 메인: 미읽음 수 네이티브 뱃지. */
   setBadge(count: number): void {

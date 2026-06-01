@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
+import { validateJoinForm, hasJoinFormErrors, JOIN_MESSAGES } from './join-validation';
 
 interface InviteInfo { classId: string; className: string; role: string }
 
@@ -12,6 +13,7 @@ export default function JoinPage() {
   const [status, setStatus] = useState<'loading' | 'ok' | 'invalid'>('loading');
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState(''); const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -34,6 +36,17 @@ export default function JoinPage() {
     } catch { setError('서버에 연결할 수 없습니다.'); setBusy(false); }
   }
 
+  const errors = validateJoinForm({ name, email, password, passwordConfirm });
+  const fieldCls = (invalid: boolean) =>
+    `w-full rounded-lg border ${invalid ? 'border-red-500/70' : 'border-zinc-700'} bg-zinc-800/80 px-3 py-2 text-sm text-white placeholder-zinc-600`;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitted(true);
+    if (hasJoinFormErrors(errors)) return;
+    accept({ name, email, password });
+  }
+
   if (status === 'loading') return <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] text-zinc-400">불러오는 중…</div>;
   if (status === 'invalid') return <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4 text-center text-zinc-300">만료되었거나 유효하지 않은 초대 링크입니다.</div>;
 
@@ -48,10 +61,27 @@ export default function JoinPage() {
             {busy ? '참여 중…' : '이 클래스에 참여'}
           </button>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); accept({ name, email, password }); }} className="mt-5 space-y-3">
-            <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={30} placeholder="이름" className="w-full rounded-lg border border-zinc-700 bg-zinc-800/80 px-3 py-2 text-sm text-white placeholder-zinc-600" />
-            <input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" autoComplete="email" placeholder="이메일" className="w-full rounded-lg border border-zinc-700 bg-zinc-800/80 px-3 py-2 text-sm text-white placeholder-zinc-600" />
-            <input value={password} onChange={(e) => setPassword(e.target.value)} required type="password" minLength={8} autoComplete="new-password" placeholder="비밀번호(8자 이상)" className="w-full rounded-lg border border-zinc-700 bg-zinc-800/80 px-3 py-2 text-sm text-white placeholder-zinc-600" />
+          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3">
+            <div>
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="이름" className={fieldCls(submitted && !!errors.name)} />
+              {submitted && errors.name && <p className="mt-1 text-xs text-red-400">{errors.name}</p>}
+            </div>
+            <div>
+              <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" placeholder="이메일" className={fieldCls(submitted && !!errors.email)} />
+              {submitted && errors.email && <p className="mt-1 text-xs text-red-400">{errors.email}</p>}
+            </div>
+            <div>
+              <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 (8자 이상)" className={fieldCls((submitted || password.length > 0) && !!errors.password)} />
+              {(submitted || password.length > 0) && errors.password && <p className="mt-1 text-xs text-red-400">{errors.password}</p>}
+            </div>
+            <div>
+              <input value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 확인" className={fieldCls(passwordConfirm.length > 0 && !!errors.passwordConfirm)} />
+              {passwordConfirm.length > 0 && (
+                errors.passwordConfirm
+                  ? <p className="mt-1 text-xs text-red-400">{JOIN_MESSAGES.passwordMismatch}</p>
+                  : <p className="mt-1 text-xs text-emerald-400">{JOIN_MESSAGES.passwordMatch}</p>
+              )}
+            </div>
             <button type="submit" disabled={busy} className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{busy ? '가입 중…' : '가입하고 참여'}</button>
             <a href={`/login?callbackUrl=${encodeURIComponent(`/join/${token}`)}`} className="block text-center text-xs text-zinc-500 hover:text-zinc-300">이미 계정이 있나요? 로그인 후 참여</a>
           </form>

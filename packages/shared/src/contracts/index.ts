@@ -1,5 +1,5 @@
 import type { ClassRole } from '../role-presentation';
-import type { CaptureScheduleRule } from '../camera-capture-schedule';
+import type { CaptureScheduleRule, CaptureExclusion } from '../camera-capture-schedule';
 
 export type { ClassRole, ManagementRole, LectureModeratorRole } from '../role-presentation';
 export { ROLE_LABELS, ROLE_ORDER, MANAGEMENT_ROLES, LECTURE_MODERATOR_ROLES, RoleSchema, isManagementRole, isLectureModerator, getRoleLabel } from '../role-presentation';
@@ -74,6 +74,7 @@ export interface MessageDto {
   threadLastReplyAt?: string | null;
   /** 스레드 참여자(중복 제거, 최대 3명) — 부모 요약 아바타용. */
   threadParticipants?: { id: string; name: string; avatarUrl?: string | null }[];
+  poll?: PollDto;
 }
 
 export interface ClassDto {
@@ -90,7 +91,8 @@ export interface ClassDto {
   cameraCaptureEnabled: boolean;
   cameraCaptureSchedule: CaptureScheduleRule[];
   cameraCaptureExcludeHolidays: boolean;
-  cameraCaptureManualHolidays: string[];
+  cameraCaptureManualHolidays: CaptureExclusion[];
+  recordingSchedule: CaptureScheduleRule[];
   createdAt: string;
   updatedAt: string;
 }
@@ -390,4 +392,20 @@ export interface ClassInvitationDto {
   expiresAt: string;
   createdAt: string;
   usedCount: number;
+}
+
+export interface PollOptionDto {
+  id: string;
+  text: string;
+  voteCount: number;
+  voters: { id: string; name: string }[];
+  voted: boolean;
+}
+export interface PollDto {
+  id: string;
+  question: string;
+  closedAt: string | null;
+  createdById: string;
+  totalVotes: number;
+  options: PollOptionDto[];
 }

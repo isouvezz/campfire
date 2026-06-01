@@ -3,6 +3,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 데스크톱 셸(Electron) 커스텀 타이틀바 — 브라우저에선 높이 0(완전 no-op).
+   DesktopTitleBar 마운트 시 <html>에 .is-desktop-shell 추가. */
+:root {
+  --titlebar-h: 0px;
+}
+html.is-desktop-shell {
+  --titlebar-h: 40px;
+}
+html.is-desktop-shell,
+html.is-desktop-shell body {
+  background-color: #1e1f22; /* 타이틀바와 동일 — 상단 여백 흰색 깜빡임 방지 */
+}
+
 /* 접근성: 키보드 포커스 링 */
 @layer base {
   *:focus-visible {
@@ -35,6 +48,25 @@
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: rgb(63 63 70); border-radius: 3px; }
   ::-webkit-scrollbar-thumb:hover { background: rgb(82 82 91); }
+
+  /* 네이티브 date/time 피커 우측 아이콘 — 기본 글리프가 어두워 다크 테마에서 안 보임.
+     invert로 흰색 통일(설정 모달·스케줄·제외일 등 모든 네이티브 date/time 인풋). */
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator,
+  input[type='datetime-local']::-webkit-calendar-picker-indicator,
+  input[type='month']::-webkit-calendar-picker-indicator,
+  input[type='week']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+    opacity: 0.75;
+  }
+  input[type='date']::-webkit-calendar-picker-indicator:hover,
+  input[type='time']::-webkit-calendar-picker-indicator:hover,
+  input[type='datetime-local']::-webkit-calendar-picker-indicator:hover,
+  input[type='month']::-webkit-calendar-picker-indicator:hover,
+  input[type='week']::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
 }
 
 /* 검색 결과 메시지 하이라이트 애니메이션 */
