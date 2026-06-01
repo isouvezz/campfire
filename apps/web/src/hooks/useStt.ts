@@ -65,7 +65,11 @@ function retryDelayAt(index: number): number {
   return RETRY_DELAYS_MS[i] ?? 300_000;
 }
 const RING_BUFFER_MAX_MS = 30_000;
-const TARGET_SAMPLE_RATE = 16_000;
+// ★ 클라이언트는 native(48kHz) raw PCM을 보내고, Daglo(vosk)가 16kHz로 변환한다.
+//   16kHz로 미리 다운샘플해 보내면 vosk가 resample을 스킵 → Daglo가 gRPC RST_STREAM으로
+//   스트림을 거부(전사 0건). 운영 30+ 서버가 48kHz raw를 보내는 검증된 경로와 일치시킨다.
+//   docs/stt-multi-speaker.md 참조.
+const STT_SAMPLE_RATE = 48_000;
 const BYTES_PER_SAMPLE = 2;
 
 /**
@@ -250,7 +254,9 @@ async function run(ctx: RunCtx): Promise<void> {
 }
 
 async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
-  const audioCtx = new AudioContext();
+  // 48kHz를 우선 요청 (vosk 검증 경로 = 48k → 16k 변환). 미지원 환경이면 브라우저가
+  // native rate를 쓰며, 실제 rate는 audioCtx.sampleRate로 읽어 config에 그대로 전달한다.
+  const audioCtx = new AudioContext({ sampleRate: STT_SAMPLE_RATE });
   ctx.audioCtxRef.current = audioCtx;
   await audioCtx.audioWorklet.addModule('/worklets/pcm-encoder.js');
 
@@ -271,9 +277,8 @@ async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
   const source = audioCtx.createMediaStreamSource(stream);
   ctx.sourceNodeRef.current = source;
 
-  const worklet = new AudioWorkletNode(audioCtx, 'pcm-encoder', {
-    processorOptions: { targetSampleRate: TARGET_SAMPLE_RATE },
-  });
+  // 다운샘플하지 않으므로 processorOptions 불필요 — worklet은 native rate PCM을 그대로 출력.
+  const worklet = new AudioWorkletNode(audioCtx, 'pcm-encoder');
   ctx.workletRef.current = worklet;
 
   worklet.port.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
@@ -294,7 +299,7 @@ async function setupAudioPipeline(ctx: RunCtx): Promise<void> {
 function pushRingBuffer(ctx: RunCtx, chunk: ArrayBuffer): void {
   ctx.ringBufferRef.current.push(chunk);
   ctx.ringBufferBytesRef.current += chunk.byteLength;
-  const maxBytes = (TARGET_SAMPLE_RATE * (RING_BUFFER_MAX_MS / 1000)) * BYTES_PER_SAMPLE;
+  const maxBytes = (STT_SAMPLE_RATE * (RING_BUFFER_MAX_MS / 1000)) * BYTES_PER_SAMPLE;
   while (ctx.ringBufferBytesRef.current > maxBytes && ctx.ringBufferRef.current.length > 0) {
     const dropped = ctx.ringBufferRef.current.shift();
     if (dropped) ctx.ringBufferBytesRef.current -= dropped.byteLength;
@@ -358,7 +363,9 @@ async function openWebSocket(ctx: RunCtx, session: SessionResponse['data']): Pro
             participant_id: ctx.argsRef.current.participantId,
             user_name: ctx.argsRef.current.userName,
             language: 'ko-KR',
-            sample_rate: TARGET_SAMPLE_RATE,
+            // 실제 AudioContext rate(보통 48000)를 그대로 전달 → vosk가 이 값으로 16kHz 변환.
+            // 클라가 다운샘플하지 않으므로 PCM 바이트의 실제 rate와 일치해야 한다.
+            sample_rate: ctx.audioCtxRef.current?.sampleRate ?? STT_SAMPLE_RATE,
             is_moderator: ctx.argsRef.current.isModerator === true,
           },
         }),

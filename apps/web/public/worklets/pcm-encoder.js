@@ -1,41 +1,26 @@
 /**
  * PCM Encoder AudioWorklet
  *
- * LiveKit/getUserMedia 마이크 트랙(48kHz 또는 시스템 기본 sample rate)을
- * 16kHz/16-bit PCM little-endian으로 다운샘플 + 인코딩해 ArrayBuffer로 송신.
+ * LiveKit/getUserMedia 마이크 트랙을 native sample rate(보통 48kHz) 그대로
+ * 16-bit PCM little-endian으로 인코딩해 ArrayBuffer로 송신.
  *
- * Daglo의 Vosk 호환 WS 프로토콜은 binary PCM16/16kHz를 기대.
- * docs/stt-pipeline.md § 5.4 참조.
- *
- * processorOptions:
- *   { targetSampleRate: 16000 } — Daglo 기본
+ * ★ 다운샘플하지 않는다 (중요).
+ *   Daglo(vosk) 서버는 48kHz raw를 받아 자체적으로 16kHz로 변환하는 검증된 경로를
+ *   기대한다(운영 30+ 서버 동일). 클라이언트가 미리 16kHz로 다운샘플해서 보내면
+ *   vosk가 resample을 스킵하고, 그 PCM을 Daglo가 거부(gRPC RST_STREAM / INTERNAL)해
+ *   전사 결과가 0건이 된다. docs/stt-multi-speaker.md 참조.
+ *   → 따라서 native rate PCM을 그대로 보내고, sample_rate를 config로 알려준다.
  *
  * 송신 메시지:
- *   port.postMessage(ArrayBuffer<Int16>) — 청크 단위 (~100ms = 1600 샘플)
+ *   port.postMessage(ArrayBuffer<Int16>) — 청크 단위 (~100ms)
  */
 class PcmEncoderProcessor extends AudioWorkletProcessor {
-  constructor(options) {
+  constructor() {
     super();
-    const opts = (options && options.processorOptions) || {};
-    this.targetRate = opts.targetSampleRate || 16000;
-    this.sourceRate = sampleRate; // global from AudioWorkletGlobalScope
-    this.ratio = this.sourceRate / this.targetRate;
+    this.sourceRate = sampleRate; // global from AudioWorkletGlobalScope (native rate)
     this.buffer = new Float32Array(0);
-    // ~100ms @ 16kHz = 1600 samples
-    this.chunkSize = Math.floor(this.targetRate * 0.1);
-  }
-
-  /**
-   * 단순 lowpass-free decimation. 16kHz 타겟이라 aliasing 영향 미미.
-   * 정확한 antialias 필요해지면 polyphase filter로 교체.
-   */
-  downsample(input) {
-    const outLen = Math.floor(input.length / this.ratio);
-    const out = new Float32Array(outLen);
-    for (let i = 0; i < outLen; i++) {
-      out[i] = input[Math.floor(i * this.ratio)];
-    }
-    return out;
+    // ~100ms 청크 (native rate 기준)
+    this.chunkSize = Math.floor(this.sourceRate * 0.1);
   }
 
   /** Float32 [-1, 1] → Int16 little-endian. */
@@ -64,8 +49,8 @@ class PcmEncoderProcessor extends AudioWorkletProcessor {
     const mono = input[0]; // 첫 채널만 사용 (LiveKit 마이크는 단일 채널)
     if (!mono || mono.length === 0) return true;
 
-    const downsampled = this.downsample(mono);
-    this.append(downsampled);
+    // 다운샘플 없이 native rate 그대로 누적 (vosk가 16kHz 변환 담당)
+    this.append(mono);
 
     // chunkSize 이상 모이면 송신
     while (this.buffer.length >= this.chunkSize) {
