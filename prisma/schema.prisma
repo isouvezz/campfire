@@ -166,6 +166,10 @@ model Class {
   cameraCaptureExcludeHolidays Boolean  @default(false) @map("camera_capture_exclude_holidays")
   cameraCaptureManualHolidays  Json     @default("[]") @map("camera_capture_manual_holidays")
   recordingSchedule            Json     @default("[]") @map("recording_schedule")
+  lectureOpen                  Boolean  @default(false) @map("lecture_open")
+  lectureAiEnabled             Boolean  @default(true)  @map("lecture_ai_enabled")
+  lectureOpenedAt              DateTime? @map("lecture_opened_at")
+  lectureOpenedById            String?  @map("lecture_opened_by_id")
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
@@ -293,6 +297,7 @@ model Recording {
   status            RecordingStatus  @default(STARTING)
   errorReason       String?          @map("error_reason")
   triggeredBy       RecordingTrigger @default(AUTO) @map("triggered_by")
+  aiSummaryEnabled  Boolean          @default(true) @map("ai_summary_enabled")
   endReason         String?          @map("end_reason")
   // Phase 2 auto retry — 실패 시 새 Recording row 생성, retryCount++ + parent 추적.
   retryCount        Int              @default(0) @map("retry_count")
