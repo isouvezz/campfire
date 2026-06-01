@@ -5,6 +5,7 @@ import { Video } from 'lucide-react';
 import { getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 import { MicLevelMeter } from '@/features/camera/components/MicLevelMeter';
 import { getPermissionUnblockGuide } from '@/features/camera/lib/permission-guide';
+import { clientLog } from '@/lib/client-logger';
 
 interface Props {
   isConnecting: boolean;
@@ -23,6 +24,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: P
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [permState, setPermState] = useState<PermState>(null);
+  const [mediaError, setMediaError] = useState<{ name: string; message: string } | null>(null);
   const [videoInputId, setVideoInputId] = useState<string | undefined>(() => getMediaSettings().videoInputId);
   const [audioInputId, setAudioInputId] = useState<string | undefined>(() => getMediaSettings().audioInputId);
   const [aiSummaryEnabled, setAiSummaryEnabled] = useState(true);
@@ -40,11 +42,27 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: P
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setPermState(null);
+    setMediaError(null);
+
+    // 1차: 저장된 기기(있으면 exact)·facingMode. 실패 시 제약을 완전히 풀어 1회 재시도.
+    // OverconstrainedError(저장된 deviceId가 이 기기에 없음 — 데스크톱 앱은 브라우저와 저장소 분리)나
+    // 일부 환경의 facingMode 미지원 등 "권한 외" 실패를 폴백으로 회복한다.
+    const getStream = (relaxed: boolean) => navigator.mediaDevices.getUserMedia({
+      video: relaxed ? true : (vId ? { deviceId: { exact: vId } } : { facingMode: 'user' }),
+      audio: relaxed ? true : (aId ? { deviceId: { exact: aId } } : true),
+    });
+
     try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        video: vId ? { deviceId: { exact: vId } } : { facingMode: 'user' },
-        audio: aId ? { deviceId: { exact: aId } } : true,
-      });
+      let s: MediaStream;
+      try {
+        s = await getStream(false);
+      } catch (firstErr) {
+        const fe = firstErr as Error;
+        // 권한 거부는 재시도해도 동일 — 그대로 throw. 그 외는 제약 완화 후 재시도.
+        if (fe.name === 'NotAllowedError') throw firstErr;
+        clientLog.warn('media', 'prejoin getUserMedia 1차 실패 — 제약 완화 재시도', { name: fe.name, message: fe.message });
+        s = await getStream(true);
+      }
       if (gen !== acquireGenRef.current) {
         s.getTracks().forEach((t) => t.stop());
         return;
@@ -61,8 +79,10 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: P
       setMics(devs.filter((d) => d.kind === 'audioinput'));
     } catch (err) {
       if (gen !== acquireGenRef.current) return;
-      const name = (err as Error).name;
-      setPermState(name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'nodevice' : 'other');
+      const e = err as Error;
+      clientLog.error('media', 'prejoin getUserMedia 실패', { name: e.name, message: e.message });
+      setMediaError({ name: e.name, message: e.message });
+      setPermState(e.name === 'NotAllowedError' ? 'denied' : e.name === 'NotFoundError' ? 'nodevice' : 'other');
     }
   }, []);
 
@@ -152,6 +172,10 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: P
         <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-lg bg-zinc-800 p-4 text-center">
           <Video size={32} className="text-zinc-600" />
           <p className="text-sm text-red-300">카메라·마이크를 사용할 수 없습니다.</p>
+          <p className="text-xs text-zinc-500">다른 앱이 카메라를 사용 중이거나 기기 접근에 실패했습니다. 카메라를 쓰는 다른 앱·탭을 닫고 다시 시도해 주세요.</p>
+          {mediaError && (
+            <p className="text-[10px] text-zinc-600">({mediaError.name}{mediaError.message ? `: ${mediaError.message}` : ''})</p>
+          )}
           {retryButton}
         </div>
       ) : (
