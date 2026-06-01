@@ -119,7 +119,7 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
             {/* Picker와 '이모지 추가' 바를 하나의 라운드 패널로 묶는다. 바가 있을 때(emoji-picker-flush)는
                 globals.css가 emoji-mart 호스트의 하단 라운드를 0으로 눌러 바와 플러시로 만든다. */}
             <div ref={panelRef} className={`overflow-hidden rounded-lg shadow-xl ${classId !== null ? 'emoji-picker-flush' : ''}`}>
-              <Suspense fallback={<div className="bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
+              <Suspense fallback={<div className="bg-[rgb(21,22,23)] p-4 text-xs text-zinc-500">로딩...</div>}>
                 <Picker
                   onEmojiSelect={(emoji: { native?: string; id?: string; src?: string }) => {
                     const value = emoji.native ? emoji.native : (emoji.id ? `:${emoji.id}:` : '');
@@ -138,7 +138,7 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
                 />
               </Suspense>
               {classId !== null && (
-                <div className="flex justify-end border-t border-zinc-700 bg-zinc-800 px-2 py-1.5">
+                <div className="flex justify-end border-t border-white/10 bg-[rgb(21,22,23)] px-2 py-1.5">
                   <button
                     onClick={(e) => { e.stopPropagation(); setUploadModalOpen(true); }}
                     className="rounded px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
