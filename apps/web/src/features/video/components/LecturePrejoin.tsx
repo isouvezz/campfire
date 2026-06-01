@@ -9,12 +9,14 @@ import { getPermissionUnblockGuide } from '@/features/camera/lib/permission-guid
 interface Props {
   isConnecting: boolean;
   error: string | null;
-  onJoin: () => void;
+  /** 'open'이면 모더레이터 강의 열기 모드(AI 체크박스 노출, 버튼 라벨 변경). */
+  mode?: 'join' | 'open';
+  onJoin: (opts?: { aiSummaryEnabled: boolean }) => void;
 }
 
 type PermState = 'denied' | 'nodevice' | 'other' | null;
 
-export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
+export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -23,6 +25,7 @@ export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
   const [permState, setPermState] = useState<PermState>(null);
   const [videoInputId, setVideoInputId] = useState<string | undefined>(() => getMediaSettings().videoInputId);
   const [audioInputId, setAudioInputId] = useState<string | undefined>(() => getMediaSettings().audioInputId);
+  const [aiSummaryEnabled, setAiSummaryEnabled] = useState(true);
   const acquireGenRef = useRef(0);
 
   const stopStream = useCallback(() => {
@@ -107,7 +110,7 @@ export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
   }
   function handleJoin() {
     stopStream();
-    onJoin();
+    onJoin(mode === 'open' ? { aiSummaryEnabled } : undefined);
   }
 
   const retryButton = (
@@ -122,7 +125,7 @@ export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
-      <p className="text-zinc-300">전체 강의실 강의 세션에 참여하시겠습니까?</p>
+      <p className="text-zinc-300">{mode === 'open' ? '강의를 열고 참여합니다.' : '전체 강의실 강의 세션에 참여하시겠습니까?'}</p>
 
       {permState === 'denied' ? (
         <div className="flex w-full max-w-sm flex-col gap-2 rounded-lg bg-zinc-800 p-4">
@@ -168,9 +171,22 @@ export function LecturePrejoin({ isConnecting, error, onJoin }: Props) {
         </div>
       )}
 
+      {mode === 'open' && (
+        <label className="flex w-full max-w-sm cursor-pointer items-center gap-2 rounded-lg bg-zinc-800 px-3 py-2.5 text-sm text-zinc-200">
+          <input
+            type="checkbox"
+            checked={aiSummaryEnabled}
+            onChange={(e) => setAiSummaryEnabled(e.target.checked)}
+            className="h-4 w-4 accent-orange-500"
+          />
+          <span>AI 요약 활성화</span>
+          <span className="ml-auto text-[11px] text-zinc-500">끄면 녹화만 저장</span>
+        </label>
+      )}
+
       {error && <p className="text-sm text-red-400">{error}</p>}
       <button type="button" onClick={handleJoin} disabled={isConnecting} className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
-        {isConnecting ? '연결 중...' : '강의 참여'}
+        {isConnecting ? '연결 중...' : mode === 'open' ? '강의 열기 및 참여' : '강의 참여'}
       </button>
     </div>
   );

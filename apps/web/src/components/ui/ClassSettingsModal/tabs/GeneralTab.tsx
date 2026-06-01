@@ -7,7 +7,6 @@ import { normalizeHomepageUrl } from '@campfire/shared';
 import { useClassSettings } from '@/hooks/useClassSettings';
 import { useToast } from '@/components/ui/Toast';
 import { CameraCaptureScheduleSection } from './CameraCaptureScheduleSection';
-import { RecordingScheduleSection } from './RecordingScheduleSection';
 
 export function GeneralTab({ classId }: { classId: string }) {
   const { data, loading, update, uploadBranding } = useClassSettings(classId);
@@ -20,7 +19,6 @@ export function GeneralTab({ classId }: { classId: string }) {
   const [cameraCaptureSchedule, setCameraCaptureSchedule] = useState<CaptureScheduleRule[]>([]);
   const [cameraCaptureExcludeHolidays, setCameraCaptureExcludeHolidays] = useState(false);
   const [cameraCaptureManualHolidays, setCameraCaptureManualHolidays] = useState<string[]>([]);
-  const [recordingSchedule, setRecordingSchedule] = useState<CaptureScheduleRule[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -34,7 +32,6 @@ export function GeneralTab({ classId }: { classId: string }) {
     setCameraCaptureSchedule(data.cameraCaptureSchedule ?? []);
     setCameraCaptureExcludeHolidays(data.cameraCaptureExcludeHolidays ?? false);
     setCameraCaptureManualHolidays(data.cameraCaptureManualHolidays ?? []);
-    setRecordingSchedule(data.recordingSchedule ?? []);
   }, [data]);
 
   async function onSave() {
@@ -61,7 +58,6 @@ export function GeneralTab({ classId }: { classId: string }) {
         cameraCaptureSchedule,
         cameraCaptureExcludeHolidays,
         cameraCaptureManualHolidays: cameraCaptureManualHolidays.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)),
-        recordingSchedule,
       });
       toast('저장되었습니다', 'success');
     } catch (e) {
@@ -189,8 +185,6 @@ export function GeneralTab({ classId }: { classId: string }) {
         manualHolidays={cameraCaptureManualHolidays}
         onManualHolidaysChange={setCameraCaptureManualHolidays}
       />
-
-      <RecordingScheduleSection schedule={recordingSchedule} onScheduleChange={setRecordingSchedule} />
 
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">
         <button

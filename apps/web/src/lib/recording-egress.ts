@@ -15,7 +15,13 @@ import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
 import { RecordingStatus, RecordingTrigger } from '@prisma/client';
 
-function buildFileOutputs(classId: string): EncodedFileOutput[] {
+/** 녹화 mp4 파일 경로 템플릿. aiEnabled=false면 -nonai 접미사로 AI 요약 제외 표시. */
+export function buildRecordingFilepath(classId: string, aiEnabled: boolean): string {
+  const suffix = aiEnabled ? '' : '-nonai';
+  return `recordings/${classId}/{room_name}-{time}${suffix}.mp4`;
+}
+
+function buildFileOutputs(classId: string, aiEnabled: boolean): EncodedFileOutput[] {
   if (!env.oci.namespace || !env.oci.accessKey || !env.oci.secretKey) {
     return [];
   }
@@ -30,7 +36,7 @@ function buildFileOutputs(classId: string): EncodedFileOutput[] {
   return [
     new EncodedFileOutput({
       fileType: EncodedFileType.MP4,
-      filepath: `recordings/${classId}/{room_name}-{time}.mp4`,
+      filepath: buildRecordingFilepath(classId, aiEnabled),
       output: { case: 's3', value: s3 },
     }),
   ];
@@ -44,6 +50,8 @@ export interface StartOptions {
   retryCount?: number;
   /** Phase 2 retry: 직전 실패한 Recording.id (새 row의 parentRecordingId에 저장) */
   parentRecordingId?: string;
+  /** 강의 AI 요약 활성화 여부 — false면 파일명 -nonai + Recording.aiSummaryEnabled=false */
+  aiEnabled?: boolean;
 }
 
 export async function startRoomRecordingIfNeeded(
@@ -66,7 +74,8 @@ export async function startRoomRecordingIfNeeded(
       });
       if (active) return null;
 
-      const fileOutputs = buildFileOutputs(classId);
+      const aiEnabled = options.aiEnabled ?? true;
+      const fileOutputs = buildFileOutputs(classId, aiEnabled);
       if (fileOutputs.length === 0) {
         console.warn('[recording-egress] OCI not configured — skip egress', { roomName });
         return null;
@@ -98,6 +107,7 @@ export async function startRoomRecordingIfNeeded(
           triggeredBy: RecordingTrigger.AUTO,
           retryCount: options.retryCount ?? 0,
           parentRecordingId: options.parentRecordingId ?? null,
+          aiSummaryEnabled: aiEnabled,
         },
         update: {},
       });

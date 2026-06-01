@@ -71,6 +71,7 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
                 <th className="px-4 py-2 font-medium">상태</th>
                 <th className="px-4 py-2 font-medium">재생시간</th>
                 <th className="px-4 py-2 font-medium">크기</th>
+                <th className="px-4 py-2 font-medium">AI 요약</th>
                 <th className="px-4 py-2 text-right font-medium">재생/다운로드</th>
               </tr>
             </thead>
@@ -85,6 +86,13 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
                     </td>
                     <td className="px-4 py-2.5 tabular-nums">{formatDurationMs(r.durationMs)}</td>
                     <td className="px-4 py-2.5 tabular-nums">{formatFileSize(r.fileSize)}</td>
+                    <td className="px-4 py-2.5">
+                      {r.aiSummaryEnabled ? (
+                        <span className="rounded bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">AI 요약</span>
+                      ) : (
+                        <span className="rounded bg-zinc-700/40 px-2 py-0.5 text-[11px] text-zinc-400">요약 안 함</span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1.5">
                         {r.playable ? (

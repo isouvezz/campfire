@@ -14,6 +14,8 @@ interface LiveKitConnection {
   recordingEnabled: boolean;
   /** server가 결정한 모드 — viewer면 canPublish:false. */
   mode: LectureMode;
+  /** 강의 열기 시 선택된 AI 요약 활성화 여부 — SttBridge 게이트용. */
+  aiSummaryEnabled: boolean;
 }
 
 interface UseLiveKitResult {
