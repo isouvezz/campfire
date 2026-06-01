@@ -5,6 +5,9 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
 import rehypeHighlight from 'rehype-highlight';
+import { useCustomEmojiCtx } from './CustomEmojiContext';
+import { renderWithCustomEmoji } from '../lib/render-custom-emoji';
+import type { CustomEmojiEntry } from '../lib/render-custom-emoji';
 
 interface MarkdownContentProps {
   content: string;
@@ -13,6 +16,7 @@ interface MarkdownContentProps {
 }
 
 export const MarkdownContent = memo(function MarkdownContent({ content, onUserMentionClick, onGroupMentionClick }: MarkdownContentProps) {
+  const { map } = useCustomEmojiCtx();
   const rendered = useMemo(
     () => (
       <ReactMarkdown
@@ -76,7 +80,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
           p({ children }) {
             // @멘션 하이라이트 + 클릭 핸들러 + 빈 paragraph(Shift+Enter 2회) 시각 공간 확보.
             // Tailwind empty: selector가 react-markdown 자식 구조에서 일관 X → inline style fallback.
-            const highlighted = highlightMentions(children, onUserMentionClick, onGroupMentionClick);
+            const highlighted = highlightMentions(children, onUserMentionClick, onGroupMentionClick, map);
             const arr = Array.isArray(children) ? children : [children];
             const isEmpty = arr.every((c) => c === null || c === undefined ||
               (typeof c === 'string' && c.trim() === ''));
@@ -118,7 +122,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
         {content}
       </ReactMarkdown>
     ),
-    [content, onUserMentionClick, onGroupMentionClick],
+    [content, onUserMentionClick, onGroupMentionClick, map],
   );
 
   return <div className="prose-sm max-w-none text-sm text-zinc-300">{rendered}</div>;
@@ -128,12 +132,16 @@ function highlightMentions(
   children: React.ReactNode,
   onUserClick?: (name: string, e: React.MouseEvent) => void,
   onGroupClick?: (slug: string, e: React.MouseEvent) => void,
+  map: Map<string, CustomEmojiEntry> = new Map(),
 ): React.ReactNode {
   if (typeof children === 'string') {
     // @@슬러그(그룹) 또는 @사용자(유저) 모두 캡처. 그룹은 더 긴 prefix(@@)부터 match되도록
     // regex 우선순위: @@슬러그 → @사용자.
     const parts = children.split(/(@@[a-z0-9][a-z0-9-]*[a-z0-9]|@@[a-z0-9]|@[\S]+)/g);
-    if (parts.length === 1) return children;
+    if (parts.length === 1) {
+      // 멘션 없는 순수 텍스트 — 커스텀 이모지 처리.
+      return <span>{renderWithCustomEmoji(children, map)}</span>;
+    }
     return parts.map((part, i) => {
       if (part.startsWith('@@')) {
         // 그룹 mention — 클릭 시 그룹 멤버 popup. slug는 @@ 제거 후.
@@ -169,12 +177,13 @@ function highlightMentions(
           <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">{part}</span>
         );
       }
-      return part;
+      // 멘션이 아닌 텍스트 조각 — 커스텀 이모지 처리.
+      return <span key={i}>{renderWithCustomEmoji(part, map)}</span>;
     });
   }
   if (Array.isArray(children)) {
     return children.map((child, i) =>
-      typeof child === 'string' ? <span key={i}>{highlightMentions(child, onUserClick, onGroupClick)}</span> : child,
+      typeof child === 'string' ? <span key={i}>{highlightMentions(child, onUserClick, onGroupClick, map)}</span> : child,
     );
   }
   return children;
