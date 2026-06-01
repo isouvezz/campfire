@@ -91,34 +91,41 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
           {/* 바깥 클릭 시 닫기 */}
           <div className="fixed inset-0 z-[200]" onClick={close} />
           <div className="fixed z-[201]" style={{ top: pos.top, left: pos.left }}>
-            <Suspense fallback={<div className="rounded bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
-              <Picker
-                onEmojiSelect={(emoji: { native?: string; id?: string; src?: string }) => {
-                  const value = emoji.native ? emoji.native : (emoji.id ? `:${emoji.id}:` : '');
-                  if (value) onSelect(value);
-                  setOpen(false);
-                }}
-                theme="dark"
-                previewPosition="none"
-                skinTonePosition="none"
-                set="native"
-                custom={items.length > 0 ? [{
-                  id: 'campfire',
-                  name: '커스텀',
-                  emojis: items.map((e) => ({ id: e.name, name: e.name, keywords: [e.name], skins: [{ src: e.imageUrl }] })),
-                }] : undefined}
-              />
-            </Suspense>
-            {classId !== null && (
-              <div className="flex justify-end bg-zinc-800 border-t border-zinc-700 px-2 py-1.5 rounded-b-lg">
-                <button
-                  onClick={(e) => { e.stopPropagation(); setUploadModalOpen(true); }}
-                  className="text-xs text-zinc-400 hover:text-white px-2 py-1 rounded hover:bg-zinc-700 transition-colors"
-                >
-                  ➕ 이모지 추가
-                </button>
-              </div>
-            )}
+            {/* Picker와 '이모지 추가' 바를 하나의 라운드 패널로 묶는다. emoji-mart 자체 라운드(--border-radius)는
+                0으로 죽이고 컨테이너가 라운드/클리핑을 담당 — 피커 하단 라운드와 하단바가 겹쳐 보이던 문제 수정. */}
+            <div
+              className="overflow-hidden rounded-lg shadow-xl"
+              style={{ ['--border-radius']: '0px' } as React.CSSProperties}
+            >
+              <Suspense fallback={<div className="bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
+                <Picker
+                  onEmojiSelect={(emoji: { native?: string; id?: string; src?: string }) => {
+                    const value = emoji.native ? emoji.native : (emoji.id ? `:${emoji.id}:` : '');
+                    if (value) onSelect(value);
+                    setOpen(false);
+                  }}
+                  theme="dark"
+                  previewPosition="none"
+                  skinTonePosition="none"
+                  set="native"
+                  custom={items.length > 0 ? [{
+                    id: 'campfire',
+                    name: '커스텀',
+                    emojis: items.map((e) => ({ id: e.name, name: e.name, keywords: [e.name], skins: [{ src: e.imageUrl }] })),
+                  }] : undefined}
+                />
+              </Suspense>
+              {classId !== null && (
+                <div className="flex justify-end border-t border-zinc-700 bg-zinc-800 px-2 py-1.5">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setUploadModalOpen(true); }}
+                    className="rounded px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+                  >
+                    ➕ 이모지 추가
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </>,
         document.body,
