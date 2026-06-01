@@ -18,7 +18,7 @@ import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { NewDmModal } from '@/components/ui/NewDmModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
-import { isManagementRole } from '@campfire/shared';
+import { isManagementRole, isLectureModerator } from '@campfire/shared';
 import { isChannelMuted } from '@/lib/notification-settings';
 import { useUnreadJump } from './useUnreadJump';
 
@@ -227,7 +227,7 @@ export const ChatSidebar = memo(function ChatSidebar({
         )}
         <div ref={scrollRef} className="h-full overflow-y-auto">
         {/* 강의 entry (사이드바 최상단 — 일반 채널과 구분되는 디자인) */}
-        {selectedClassId && <LectureEntry classId={selectedClassId} />}
+        {selectedClassId && <LectureEntry classId={selectedClassId} canOpen={isLectureModerator(userRole)} />}
 
         {/* 즐겨찾기 섹션 */}
         {selectedClassId && (
