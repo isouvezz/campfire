@@ -131,8 +131,9 @@ model User {
   sttConsents         StudentConsent[]
   externalIdentities  ExternalIdentity[]
   deviceTokens        DeviceToken[]
-  pollsCreated        Poll[]     @relation("PollCreator")
-  pollVotes           PollVote[] @relation("UserPollVotes")
+  pollsCreated        Poll[]        @relation("PollCreator")
+  pollVotes           PollVote[]    @relation("UserPollVotes")
+  customEmojis        CustomEmoji[] @relation("CustomEmojiCreator")
 
   @@map("users")
 }
@@ -211,6 +212,7 @@ model Class {
   captureSkips      CaptureSkip[]
   loungeMap         LoungeMap?
   sttTranscripts    SttTranscript[]
+  customEmojis      CustomEmoji[]
 
   @@map("classes")
 }
@@ -525,6 +527,23 @@ model Reaction {
   @@unique([messageId, userId, emoji])
   @@index([messageId])
   @@map("reactions")
+}
+
+model CustomEmoji {
+  id          String   @id @default(uuid())
+  classId     String   @map("class_id")
+  name        String   @db.VarChar(48)
+  imageUrl    String   @map("image_url") @db.VarChar(500)
+  mimeType    String   @map("mime_type") @db.VarChar(64)
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  class     Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdBy User  @relation("CustomEmojiCreator", fields: [createdById], references: [id])
+
+  @@unique([classId, name])
+  @@index([classId])
+  @@map("custom_emojis")
 }
 
 model VoiceParticipant {
