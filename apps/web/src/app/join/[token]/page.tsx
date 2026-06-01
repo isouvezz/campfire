@@ -71,10 +71,8 @@ export default function JoinPage() {
               {submitted && errors.email && <p className="mt-1 text-xs text-red-400">{errors.email}</p>}
             </div>
             <div>
-              <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호" className={fieldCls((submitted || password.length > 0) && !!errors.password)} />
-              {(submitted || password.length > 0) && errors.password
-                ? <p className="mt-1 text-xs text-red-400">{errors.password}</p>
-                : <p className="mt-1 text-xs text-zinc-500">8자 이상 입력해주세요.</p>}
+              <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 (8자 이상)" className={fieldCls((submitted || password.length > 0) && !!errors.password)} />
+              {(submitted || password.length > 0) && errors.password && <p className="mt-1 text-xs text-red-400">{errors.password}</p>}
             </div>
             <div>
               <input value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 확인" className={fieldCls(passwordConfirm.length > 0 && !!errors.passwordConfirm)} />
