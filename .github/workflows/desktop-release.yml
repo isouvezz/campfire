@@ -2,7 +2,7 @@ name: desktop-release
 
 # 서명·공증된 정식 릴리스. `desktop-v*` 태그 push로 트리거.
 #   mac(macos-14): Developer ID 서명 + 공증(App Store Connect API 키)
-#   win(windows-2022): Azure Trusted Signing(클라우드, 하드웨어 토큰 불필요)
+#   win(windows-2022): SSL.com eSigner EV(클라우드 HSM, 즉시 SmartScreen 신뢰)
 # 산출물은 OCI 공개 버킷(campfire-desktop)에 업로드 → /api/download/* 링크가 자동 추종.
 #
 # ⚠️ 인증서/계정 도착 후 첫 태그에서 검증 필요(아래 시크릿 전부 등록되어야 서명됨).
@@ -11,9 +11,7 @@ name: desktop-release
 # 필요한 GitHub Secrets:
 #   [mac]  MAC_CSC_LINK(.p12 base64) · MAC_CSC_KEY_PASSWORD
 #          APPLE_API_KEY_P8(.p8 내용) · APPLE_API_KEY_ID · APPLE_API_ISSUER
-#   [win]  AZURE_TENANT_ID · AZURE_CLIENT_ID · AZURE_CLIENT_SECRET
-#          AZURE_TS_ENDPOINT(예: https://eus.codesigning.azure.net)
-#          AZURE_TS_ACCOUNT(Trusted Signing 계정명) · AZURE_TS_PROFILE(인증서 프로필명)
+#   [win]  SSL_USERNAME · SSL_PASSWORD · SSL_CREDENTIAL_ID · SSL_TOTP_SECRET (eSigner)
 #   [공통] OCI_CLI_USER · OCI_CLI_TENANCY · OCI_CLI_FINGERPRINT · OCI_CLI_KEY_CONTENT(API 개인키 PEM)
 
 on:
@@ -99,37 +97,27 @@ jobs:
           done
           python3 apps/desktop/scripts/patch_mac_feed.py apps/desktop/release/latest-mac.yml apps/desktop/release
 
-      # ── Windows: Azure Trusted Signing 셋업(dlib·signtool·메타데이터) ──
-      - name: Setup Azure Trusted Signing (win)
+      # ── Windows: SSL.com CodeSignTool 셋업(클라우드 EV 서명 도구) ──
+      # 최신 windows 번들을 SSL.com 안정 redirect에서 받음(JRE 포함). sign-win.cjs 훅이 사용.
+      - name: Setup CodeSignTool (win)
         if: matrix.platform == 'win'
         shell: pwsh
         run: |
-          # Trusted Signing 클라이언트 dlib(nuget) 다운로드 + 추출 (버전 미고정 = 최신 stable)
-          $pkg = "$env:RUNNER_TEMP\ts-client"
-          nuget install Microsoft.Trusted.Signing.Client -OutputDirectory $pkg -ExcludeVersion
-          $dlib = Get-ChildItem -Path $pkg -Recurse -Filter Azure.CodeSigning.Dlib.dll | Select-Object -First 1
-          if (-not $dlib) { throw "Azure.CodeSigning.Dlib.dll 미발견" }
-          "AZURE_CODESIGNING_DLIB=$($dlib.FullName)" >> $env:GITHUB_ENV
-          # signtool 위치(Windows SDK)
-          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $signtool) { throw "signtool.exe 미발견" }
-          "SIGNTOOL_PATH=$($signtool.FullName)" >> $env:GITHUB_ENV
-          # 서명 메타데이터 json
-          $meta = "$env:RUNNER_TEMP\ts-metadata.json"
-          @{
-            Endpoint = "${{ secrets.AZURE_TS_ENDPOINT }}"
-            CodeSigningAccountName = "${{ secrets.AZURE_TS_ACCOUNT }}"
-            CertificateProfileName = "${{ secrets.AZURE_TS_PROFILE }}"
-          } | ConvertTo-Json | Set-Content -Path $meta -Encoding utf8
-          "AZURE_METADATA_JSON=$meta" >> $env:GITHUB_ENV
+          $zip = "$env:RUNNER_TEMP\codesigntool.zip"
+          Invoke-WebRequest -Uri "https://www.ssl.com/download/codesigntool-for-windows/" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\cst" -Force
+          $bat = Get-ChildItem -Path "$env:RUNNER_TEMP\cst" -Recurse -Filter CodeSignTool.bat | Select-Object -First 1
+          if (-not $bat) { throw "CodeSignTool.bat 미발견" }
+          "CODESIGNTOOL_PATH=$($bat.FullName)" >> $env:GITHUB_ENV
       - name: Build + sign (win)
         if: matrix.platform == 'win'
         run: pnpm --filter @campfire/desktop exec electron-builder --win --publish never
         env:
-          # dlib가 DefaultAzureCredential로 인증(서비스 주체)
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          # sign-win.cjs 훅이 CodeSignTool에 전달(eSigner 클라우드 HSM 서명)
+          SSL_USERNAME: ${{ secrets.SSL_USERNAME }}
+          SSL_PASSWORD: ${{ secrets.SSL_PASSWORD }}
+          SSL_CREDENTIAL_ID: ${{ secrets.SSL_CREDENTIAL_ID }}
+          SSL_TOTP_SECRET: ${{ secrets.SSL_TOTP_SECRET }}
 
       # ── 공통: OCI 공개 버킷 업로드(서명·공증된 산출물 + 피드) ──
       - name: Upload to OCI
