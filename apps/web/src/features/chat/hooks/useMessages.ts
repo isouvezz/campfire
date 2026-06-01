@@ -227,7 +227,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       // 본인이 보낸 메시지 broadcast는 무시 — REST/socket-ack로 직접 확정 처리하므로
       // broadcast로 또 받으면 optimistic(tempId)와 dedupe 안 되어 중복 표시됨.
       // (텍스트 socket 경로는 server가 socket.to()로 본인 제외 broadcast — 이 분기는 첨부 REST 경로용)
-      if (currentUserRef.current?.id && payload.userId === currentUserRef.current.id) return;
+      if (currentUserRef.current?.id && payload.userId === currentUserRef.current.id && !payload.poll) return;
 
       const msg: MessageDto = {
         id: payload.id,
@@ -240,6 +240,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         createdAt: payload.createdAt,
         updatedAt: payload.createdAt,
         attachments: payload.attachments,
+        poll: payload.poll,
       };
 
       setMessages((prev) => {

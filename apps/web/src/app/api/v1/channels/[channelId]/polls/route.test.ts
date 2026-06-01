@@ -8,6 +8,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     channel: { findUnique: vi.fn() },
     enrollment: { findUnique: vi.fn() },
+    poll: { findUnique: vi.fn().mockResolvedValue(null) },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn({
       message: { create: vi.fn(async () => ({ id: 'm1', channelId: 'ch1', createdAt: new Date() })) },
       poll: { create: vi.fn(async () => ({ id: 'p1' })) },

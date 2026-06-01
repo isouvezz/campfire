@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { canAccessChannelContent } from '@campfire/shared';
+import { canAccessChannelContent, serializePoll } from '@campfire/shared';
 import { getEmitter } from '@/lib/socket-emitter';
 
 export const POST = withErrorHandler(
@@ -35,11 +35,17 @@ export const POST = withErrorHandler(
       return { messageId: message.id, pollId: poll.id, createdAt: message.createdAt };
     });
 
+    const created = await prisma.poll.findUnique({
+      where: { id: result.pollId },
+      include: { options: { include: { votes: { select: { userId: true, user: { select: { id: true, name: true } } } } } } },
+    });
+    const pollDto = created ? serializePoll({ ...created, createdById: session.user.id }, session.user.id) : undefined;
+
     const emitter = await getEmitter();
     emitter.to(`channel:${channelId}`).emit('chat:message:received', {
       id: result.messageId, channelId, userId: session.user.id,
-      userName: session.user.name, content: question, hasPoll: true,
-      createdAt: result.createdAt.toISOString(),
+      userName: session.user.name, content: question,
+      poll: pollDto, createdAt: result.createdAt.toISOString(),
     });
 
     return NextResponse.json({ data: { messageId: result.messageId, pollId: result.pollId } }, { status: 201 });
