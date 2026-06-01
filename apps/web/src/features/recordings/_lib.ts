@@ -23,6 +23,7 @@ export interface RecordingListItem {
   status: RecordingStatus;
   fileSize: string | null;
   errorReason: string | null;
+  aiSummaryEnabled: boolean;
   playable: boolean;
 }
 
