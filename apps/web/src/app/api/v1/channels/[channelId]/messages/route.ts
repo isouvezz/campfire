@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { SendMessageSchema, isManagementRole, parseContentMentions } from '@campfire/shared';
+import { SendMessageSchema, isManagementRole, parseContentMentions, serializePoll } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
@@ -57,6 +57,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       user: { select: { id: true, name: true, globalRole: true, avatarUrl: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
       reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
+      poll: { include: { options: { include: { votes: { select: { userId: true, user: { select: { id: true, name: true } } } } } } } },
       _count: { select: { replies: { where: { deletedAt: null } } } },
     },
   });
@@ -126,6 +127,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       threadLastReplyAt: threadSummary.get(m.id)?.lastReplyAt ?? null,
       threadParticipants: threadSummary.get(m.id)?.participants ?? [],
       pinnedAt: m.pinnedAt ? m.pinnedAt.toISOString() : null,
+      poll: m.poll ? serializePoll({ ...m.poll, createdById: m.poll.createdById }, session.user.id) : undefined,
     };
   });
 

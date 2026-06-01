@@ -130,6 +130,8 @@ model User {
   captureSkips        CaptureSkip[]
   sttConsents         StudentConsent[]
   externalIdentities  ExternalIdentity[]
+  pollsCreated        Poll[]     @relation("PollCreator")
+  pollVotes           PollVote[] @relation("UserPollVotes")
 
   @@map("users")
 }
@@ -448,6 +450,7 @@ model Message {
   attachments   Attachment[]
   reactions     Reaction[]
   notifications Notification[] @relation("MessageNotifications")
+  poll          Poll?
 
   @@index([channelId, deletedAt, threadId, createdAt(sort: Desc)])
   @@index([channelId, createdAt(sort: Desc)])
@@ -1018,4 +1021,49 @@ model ClassInvitation {
 
   @@index([classId])
   @@map("class_invitations")
+}
+
+model Poll {
+  id          String       @id @default(uuid())
+  messageId   String       @unique @map("message_id")
+  question    String       @db.VarChar(300)
+  createdById String       @map("created_by_id")
+  closedAt    DateTime?    @map("closed_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  message   Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdBy User         @relation("PollCreator", fields: [createdById], references: [id])
+  options   PollOption[]
+  votes     PollVote[]
+
+  @@map("polls")
+}
+
+model PollOption {
+  id       String     @id @default(uuid())
+  pollId   String     @map("poll_id")
+  text     String     @db.VarChar(150)
+  position Int
+
+  poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+
+  @@index([pollId])
+  @@map("poll_options")
+}
+
+model PollVote {
+  id        String   @id @default(uuid())
+  pollId    String   @map("poll_id")
+  optionId  String   @map("option_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User       @relation("UserPollVotes", fields: [userId], references: [id])
+
+  @@unique([pollId, userId])
+  @@index([pollId])
+  @@map("poll_votes")
 }

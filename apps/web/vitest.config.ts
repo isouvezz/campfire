@@ -6,6 +6,7 @@ export default defineConfig({
     jsx: 'automatic',
   },
   test: {
+    setupFiles: ['./src/test-setup.ts'],
     passWithNoTests: true,
     fileParallelism: false,
     testTimeout: 30000,

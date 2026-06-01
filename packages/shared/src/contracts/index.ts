@@ -74,6 +74,7 @@ export interface MessageDto {
   threadLastReplyAt?: string | null;
   /** 스레드 참여자(중복 제거, 최대 3명) — 부모 요약 아바타용. */
   threadParticipants?: { id: string; name: string; avatarUrl?: string | null }[];
+  poll?: PollDto;
 }
 
 export interface ClassDto {
@@ -391,4 +392,20 @@ export interface ClassInvitationDto {
   expiresAt: string;
   createdAt: string;
   usedCount: number;
+}
+
+export interface PollOptionDto {
+  id: string;
+  text: string;
+  voteCount: number;
+  voters: { id: string; name: string }[];
+  voted: boolean;
+}
+export interface PollDto {
+  id: string;
+  question: string;
+  closedAt: string | null;
+  createdById: string;
+  totalVotes: number;
+  options: PollOptionDto[];
 }
