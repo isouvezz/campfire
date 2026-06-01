@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { BarChart3, Check } from 'lucide-react';
+import { BarChartHorizontalBig, Check } from 'lucide-react';
 import type { PollDto } from '@campfire/shared';
 import { useToast } from '@/components/ui/Toast';
 
@@ -27,9 +27,9 @@ export function PollCard({ poll: initial, currentUserId }: Props) {
   }
 
   return (
-    <div className="mt-1.5 max-w-md rounded-lg border border-[#202225] bg-[#2b2d31] p-3">
+    <div className="mt-1.5 mb-1.5 max-w-md rounded-lg border border-[#202225] bg-[#2b2d31] p-3">
       <div className="mb-2 flex items-center gap-1.5 text-zinc-200">
-        <BarChart3 size={14} className="text-orange-400" />
+        <BarChartHorizontalBig size={14} className="text-orange-400" />
         <span className="text-sm font-semibold">{poll.question}</span>
         {closed && <span className="ml-1 rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-400">종료됨</span>}
       </div>
