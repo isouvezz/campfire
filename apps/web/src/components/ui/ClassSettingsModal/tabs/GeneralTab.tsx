@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { ImagePlus } from 'lucide-react';
-import type { CaptureScheduleRule } from '@campfire/shared';
-import { normalizeHomepageUrl } from '@campfire/shared';
+import type { CaptureScheduleRule, CaptureExclusion } from '@campfire/shared';
+import { normalizeHomepageUrl, normalizeExclusion } from '@campfire/shared';
 import { useClassSettings } from '@/hooks/useClassSettings';
 import { useToast } from '@/components/ui/Toast';
 import { CameraCaptureScheduleSection } from './CameraCaptureScheduleSection';
@@ -18,7 +18,7 @@ export function GeneralTab({ classId }: { classId: string }) {
   const [cameraCaptureEnabled, setCameraCaptureEnabled] = useState(true);
   const [cameraCaptureSchedule, setCameraCaptureSchedule] = useState<CaptureScheduleRule[]>([]);
   const [cameraCaptureExcludeHolidays, setCameraCaptureExcludeHolidays] = useState(false);
-  const [cameraCaptureManualHolidays, setCameraCaptureManualHolidays] = useState<string[]>([]);
+  const [cameraCaptureManualHolidays, setCameraCaptureManualHolidays] = useState<CaptureExclusion[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -31,7 +31,13 @@ export function GeneralTab({ classId }: { classId: string }) {
     setCameraCaptureEnabled(data.cameraCaptureEnabled);
     setCameraCaptureSchedule(data.cameraCaptureSchedule ?? []);
     setCameraCaptureExcludeHolidays(data.cameraCaptureExcludeHolidays ?? false);
-    setCameraCaptureManualHolidays(data.cameraCaptureManualHolidays ?? []);
+    // 레거시 문자열·객체 혼재 가능 → 정규화해서 로드
+    setCameraCaptureManualHolidays(
+      ((data.cameraCaptureManualHolidays ?? []) as unknown[]).flatMap((e) => {
+        const n = normalizeExclusion(e);
+        return n ? [n] : [];
+      }),
+    );
   }, [data]);
 
   async function onSave() {
@@ -57,7 +63,11 @@ export function GeneralTab({ classId }: { classId: string }) {
         cameraCaptureEnabled,
         cameraCaptureSchedule,
         cameraCaptureExcludeHolidays,
-        cameraCaptureManualHolidays: cameraCaptureManualHolidays.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)),
+        // 저장 전 정규화(불완전 시간 → 종일, 불량 항목 제거)로 검증 통과 보장
+        cameraCaptureManualHolidays: cameraCaptureManualHolidays.flatMap((e) => {
+          const n = normalizeExclusion(e);
+          return n ? [n] : [];
+        }),
       });
       toast('저장되었습니다', 'success');
     } catch (e) {
@@ -182,8 +192,8 @@ export function GeneralTab({ classId }: { classId: string }) {
         onScheduleChange={setCameraCaptureSchedule}
         excludeHolidays={cameraCaptureExcludeHolidays}
         onExcludeHolidaysChange={setCameraCaptureExcludeHolidays}
-        manualHolidays={cameraCaptureManualHolidays}
-        onManualHolidaysChange={setCameraCaptureManualHolidays}
+        exclusions={cameraCaptureManualHolidays}
+        onExclusionsChange={setCameraCaptureManualHolidays}
       />
 
       <div className="flex justify-end border-t border-zinc-700/50 pt-4">

@@ -1,11 +1,13 @@
 'use client';
 
 import { Info } from 'lucide-react';
-import { holidaysForYear, type CaptureScheduleRule } from '@campfire/shared';
+import { holidaysForYear, type CaptureScheduleRule, type CaptureExclusion } from '@campfire/shared';
 import { ScheduleRulesEditor, STARTER_RULE } from './ScheduleRulesEditor';
 
 // "2026-09-25" → "9/25"
 const ymdToMd = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+// 오늘(KST) YYYY-MM-DD
+const todayKst = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 interface Props {
   enabled: boolean;
@@ -14,13 +16,13 @@ interface Props {
   onScheduleChange: (v: CaptureScheduleRule[]) => void;
   excludeHolidays: boolean;
   onExcludeHolidaysChange: (v: boolean) => void;
-  manualHolidays: string[];
-  onManualHolidaysChange: (v: string[]) => void;
+  exclusions: CaptureExclusion[];
+  onExclusionsChange: (v: CaptureExclusion[]) => void;
 }
 
 export function CameraCaptureScheduleSection({
   enabled, onEnabledChange, schedule, onScheduleChange,
-  excludeHolidays, onExcludeHolidaysChange, manualHolidays, onManualHolidaysChange,
+  excludeHolidays, onExcludeHolidaysChange, exclusions, onExclusionsChange,
 }: Props) {
   const holidayYear = new Date().getFullYear();
   function toggleEnabled(checked: boolean) {
@@ -28,6 +30,10 @@ export function CameraCaptureScheduleSection({
     // 켤 때 스케줄이 비어 있으면 시작 예시 1개 자동 추가
     if (checked && schedule.length === 0) onScheduleChange([{ ...STARTER_RULE }]);
   }
+  const updateExclusion = (i: number, next: CaptureExclusion) =>
+    onExclusionsChange(exclusions.map((x, idx) => (idx === i ? next : x)));
+  const removeExclusion = (i: number) => onExclusionsChange(exclusions.filter((_, idx) => idx !== i));
+
   return (
     <div>
       <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">카메라 자동 캡쳐</label>
@@ -63,22 +69,51 @@ export function CameraCaptureScheduleSection({
             </span>
           </div>
 
-          {excludeHolidays && (
-            <div className="space-y-1.5">
-              <p className="text-[11px] text-zinc-500">추가로 제외할 날짜(개강일·휴강일 등)</p>
-              {manualHolidays.map((d, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input type="date" value={d}
-                    onChange={(e) => onManualHolidaysChange(manualHolidays.map((x, idx) => (idx === i ? e.target.value : x)))}
-                    className="rounded bg-zinc-800 px-2 py-1 text-sm text-white" />
-                  <button type="button" onClick={() => onManualHolidaysChange(manualHolidays.filter((_, idx) => idx !== i))}
-                    className="rounded px-2 py-1 text-xs text-zinc-400 hover:text-red-300">삭제</button>
+          {/* 제외일 — 공휴일 체크와 무관하게 항상 적용. 종일 또는 그 날 특정 시간대만 제외. */}
+          <div className="space-y-2 border-t border-zinc-700/50 pt-3">
+            <p className="text-[11px] text-zinc-500">캡쳐 제외일 (개강일·휴강일 등). 종일 또는 특정 시간대만 제외할 수 있어요.</p>
+            {exclusions.map((ex, i) => {
+              const isTimed = ex.start != null;
+              const invalidRange = isTimed && !!ex.start && !!ex.end && ex.start >= ex.end;
+              return (
+                <div key={i} className="space-y-2 rounded-md bg-zinc-800/50 p-2">
+                  <div className="flex items-center gap-2">
+                    <input type="date" value={ex.date}
+                      onChange={(e) => updateExclusion(i, { ...ex, date: e.target.value })}
+                      className="rounded bg-zinc-800 px-2 py-1 text-sm text-white" />
+                    <button type="button" onClick={() => removeExclusion(i)}
+                      className="ml-auto rounded px-2 py-1 text-xs text-zinc-400 hover:text-red-300">삭제</button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-zinc-300">
+                    <label className="flex cursor-pointer items-center gap-1.5">
+                      <input type="radio" name={`excl-mode-${i}`} checked={!isTimed}
+                        onChange={() => updateExclusion(i, { date: ex.date })} className="accent-orange-500" />
+                      종일
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-1.5">
+                      <input type="radio" name={`excl-mode-${i}`} checked={isTimed}
+                        onChange={() => updateExclusion(i, { date: ex.date, start: ex.start ?? '09:00', end: ex.end ?? '18:00' })} className="accent-orange-500" />
+                      시간 설정
+                    </label>
+                    {isTimed && (
+                      <span className="flex items-center gap-1">
+                        <input type="time" value={ex.start ?? ''}
+                          onChange={(e) => updateExclusion(i, { ...ex, start: e.target.value })}
+                          className="rounded bg-zinc-800 px-1.5 py-1 text-white" />
+                        <span className="text-zinc-500">~</span>
+                        <input type="time" value={ex.end ?? ''}
+                          onChange={(e) => updateExclusion(i, { ...ex, end: e.target.value })}
+                          className="rounded bg-zinc-800 px-1.5 py-1 text-white" />
+                      </span>
+                    )}
+                  </div>
+                  {invalidRange && <p className="text-[11px] text-red-400">시작 시간이 종료 시간보다 빨라야 해요.</p>}
                 </div>
-              ))}
-              <button type="button" onClick={() => onManualHolidaysChange([...manualHolidays, ''])}
-                className="rounded-md bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-600">+ 제외일 추가</button>
-            </div>
-          )}
+              );
+            })}
+            <button type="button" onClick={() => onExclusionsChange([...exclusions, { date: todayKst() }])}
+              className="rounded-md bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-600">+ 제외일 추가</button>
+          </div>
         </div>
       )}
     </div>

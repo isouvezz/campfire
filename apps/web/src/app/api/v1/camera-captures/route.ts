@@ -10,7 +10,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
 import { parseFaceBox } from '@/features/camera/lib/face-detect-lib';
-import { isCaptureActiveNow, type CaptureScheduleRule } from '@campfire/shared';
+import { isCaptureActiveNow, type CaptureScheduleRule, type CaptureExclusion } from '@campfire/shared';
 
 const MAX_IMAGE_BYTES = 2_000_000; // 2 MB 안전 cap (원본 1080p jpeg는 보통 ~300KB)
 
@@ -97,7 +97,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   const active = !!cls?.cameraCaptureEnabled && isCaptureActiveNow(
     (cls?.cameraCaptureSchedule ?? []) as unknown as CaptureScheduleRule[],
     !!cls?.cameraCaptureExcludeHolidays,
-    (cls?.cameraCaptureManualHolidays ?? []) as unknown as string[],
+    (cls?.cameraCaptureManualHolidays ?? []) as unknown as (string | CaptureExclusion)[],
     new Date(),
   );
   if (!active) {

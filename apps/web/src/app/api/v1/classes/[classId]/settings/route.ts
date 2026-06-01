@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
-import { isManagementRole, normalizeHomepageUrl, CaptureScheduleSchema, ManualHolidaysSchema } from '@campfire/shared';
+import { isManagementRole, normalizeHomepageUrl, CaptureScheduleSchema, ManualExclusionsSchema } from '@campfire/shared';
 
 interface Body {
   name?: unknown;
@@ -103,9 +103,9 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     update['cameraCaptureExcludeHolidays'] = body.cameraCaptureExcludeHolidays;
   }
   if (body.cameraCaptureManualHolidays !== undefined) {
-    const parsed = ManualHolidaysSchema.safeParse(body.cameraCaptureManualHolidays);
+    const parsed = ManualExclusionsSchema.safeParse(body.cameraCaptureManualHolidays);
     if (!parsed.success) {
-      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: '제외일 형식 오류(YYYY-MM-DD)' } }, { status: 400 });
+      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: '제외일 형식 오류(날짜 YYYY-MM-DD, 시간 HH:MM)' } }, { status: 400 });
     }
     update['cameraCaptureManualHolidays'] = parsed.data;
   }

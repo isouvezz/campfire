@@ -27,7 +27,9 @@ export {
   isCaptureActiveNow,
   CaptureScheduleSchema,
   CaptureScheduleRuleSchema,
-  ManualHolidaysSchema,
+  ManualExclusionsSchema,
+  normalizeExclusion,
   type CaptureScheduleRule,
+  type CaptureExclusion,
 } from './camera-capture-schedule';
 export { isOutsideRecordingWindow } from './recording-schedule';
