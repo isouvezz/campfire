@@ -822,7 +822,7 @@ export function AppShell() {
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
 
   return (
-    <div className="flex h-[calc(100vh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] bg-[#313338] text-white">
+    <div className="flex h-[calc(100vh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] bg-[#313338] text-white">
       <SidebarShell
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
