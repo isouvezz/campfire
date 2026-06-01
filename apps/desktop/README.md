@@ -59,29 +59,30 @@ pnpm --filter @campfire/desktop dist
 자격은 `APPLE_API_KEY`(=`.p8` **경로**)·`APPLE_API_KEY_ID`·`APPLE_API_ISSUER`이며,
 워크플로가 `APPLE_API_KEY_P8`을 파일로 써서 `APPLE_API_KEY` 경로를 주입한다.
 
-### Windows — Azure Trusted Signing (클라우드, 하드웨어 토큰 불필요)
+### Windows — SSL.com eSigner EV (클라우드 HSM, 즉시 SmartScreen 신뢰)
 
-> 2023년 6월부터 OV 인증서는 파일(.pfx)이 아닌 하드웨어 토큰/클라우드 HSM에만
-> 발급되므로, CI 자동서명을 위해 Azure Trusted Signing(MS 관리형 클라우드 서명)을 사용한다.
+> 2023년 6월부터 OV/EV 인증서는 파일(.pfx)이 아닌 하드웨어 토큰/클라우드 HSM에만
+> 발급된다. CI 자동서명 + 첫 다운로드부터 SmartScreen 경고 0을 위해 **EV** 클라우드
+> 서명(SSL.com eSigner)을 사용한다.
 
-**선행 셋업**(Azure 포털):
-1. **Trusted Signing 계정**(Code Signing Account) 생성(지원 리전)
-2. **인증서 프로필**(Public Trust) 생성 — 조직 신원 검증 필요
-3. **Entra 앱 등록(서비스 주체)** + 클라이언트 시크릿, 계정에 역할
-   **`Trusted Signing Certificate Profile Signer`** 부여
+**선행 조달**(SSL.com):
+1. **EV Code Signing 인증서**(eSigner/클라우드) 주문 → **법인 신원 검증**(1~5영업일)
+2. eSigner 계정에서 확보: 사용자명/비번, **credential ID**(서명 인증서), **TOTP 시크릿**(자동 2FA)
 
 | Secret | 설명 |
 | --- | --- |
-| `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` | 서비스 주체(서명 권한) |
-| `AZURE_TS_ENDPOINT` | 예: `https://eus.codesigning.azure.net` |
-| `AZURE_TS_ACCOUNT` | Trusted Signing 계정명 |
-| `AZURE_TS_PROFILE` | 인증서 프로필명 |
+| `SSL_USERNAME` / `SSL_PASSWORD` | eSigner 계정 |
+| `SSL_CREDENTIAL_ID` | 서명 인증서 credential ID |
+| `SSL_TOTP_SECRET` | 자동 서명용 TOTP 시크릿(base64) |
 
 서명은 electron-builder `win.sign: sign-win.cjs` 커스텀 훅이 패키징 중 호출해
-`signtool` + Trusted Signing dlib로 각 산출물을 서명한다(해시 계산 전에 서명되어
+**CodeSignTool**(클라우드 HSM)로 각 산출물을 서명한다(해시 계산 전에 서명되어
 `latest.yml`/blockmap이 서명본 기준으로 생성 → 자동업데이트 정합). 워크플로가
-dlib·signtool·메타데이터를 셋업한다. **SmartScreen 평판**은 다운로드가 쌓이며
-해소(즉시 해제는 EV 필요).
+CodeSignTool을 다운로드·셋업한다(`Setup CodeSignTool (win)`). **EV라 SmartScreen
+경고는 첫 배포부터 없다.**
+
+> ⚠️ 미테스트 CI — 인증서 발급 후 첫 `desktop-v*` 태그에서 CodeSignTool 버전/호출을
+> 검증해야 한다(필요 시 다운로드 URL·인자 조정).
 
 ### 공통 — OCI 업로드
 
