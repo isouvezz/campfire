@@ -54,9 +54,10 @@ pnpm --filter @campfire/desktop dist
 | `APPLE_API_KEY_ID` | API 키 ID |
 | `APPLE_API_ISSUER` | API issuer UUID |
 
-공증은 `afterSign: notarize.cjs` 훅이 수행(`hardenedRuntime: true`,
-`build/entitlements.mac.plist`). 훅은 `APPLE_API_KEY`(=`.p8` **경로**)를 읽으며,
-워크플로가 `APPLE_API_KEY_P8`을 파일로 써서 경로를 주입한다.
+공증은 electron-builder 네이티브(`mac.notarize: true`, notarytool)가 수행하며
+**앱 + dmg 모두 공증·스테이플**한다(`hardenedRuntime: true`, `build/entitlements.mac.plist`).
+자격은 `APPLE_API_KEY`(=`.p8` **경로**)·`APPLE_API_KEY_ID`·`APPLE_API_ISSUER`이며,
+워크플로가 `APPLE_API_KEY_P8`을 파일로 써서 `APPLE_API_KEY` 경로를 주입한다.
 
 ### Windows — Azure Trusted Signing (클라우드, 하드웨어 토큰 불필요)
 
