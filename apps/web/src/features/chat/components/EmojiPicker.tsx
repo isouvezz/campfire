@@ -30,6 +30,7 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const { classId, items } = useCustomEmojiCtx();
 
   const setOpen = (next: boolean) => {
@@ -74,6 +75,30 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
     return () => document.removeEventListener('keydown', handler);
   }, [isOpen]);
 
+  // '이모지 추가' 바가 붙는 경우, emoji-mart 카드(shadow DOM #root)의 하단 라운드를 0으로 만들어
+  // 바와 플러시 처리. CSS는 shadow DOM을 못 뚫으므로 shadowRoot에 style을 직접 주입한다.
+  // Picker는 lazy 로드라 shadowRoot 생성까지 짧게 폴링한다.
+  useEffect(() => {
+    if (!isOpen || classId === null) return;
+    let done = false;
+    const inject = () => {
+      if (done) return true;
+      const pickerEl = panelRef.current?.querySelector('em-emoji-picker');
+      const sr = pickerEl?.shadowRoot;
+      if (sr?.querySelector('#root')) {
+        const style = document.createElement('style');
+        style.textContent = '#root{border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}';
+        sr.appendChild(style);
+        done = true;
+      }
+      return done;
+    };
+    if (inject()) return;
+    const iv = setInterval(() => { if (inject()) clearInterval(iv); }, 50);
+    const to = setTimeout(() => clearInterval(iv), 3000);
+    return () => { clearInterval(iv); clearTimeout(to); };
+  }, [isOpen, classId, pos]);
+
   return (
     <div className="relative">
       <button
@@ -93,7 +118,7 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
           <div className="fixed z-[201]" style={{ top: pos.top, left: pos.left }}>
             {/* Picker와 '이모지 추가' 바를 하나의 라운드 패널로 묶는다. 바가 있을 때(emoji-picker-flush)는
                 globals.css가 emoji-mart 호스트의 하단 라운드를 0으로 눌러 바와 플러시로 만든다. */}
-            <div className={`overflow-hidden rounded-lg shadow-xl ${classId !== null ? 'emoji-picker-flush' : ''}`}>
+            <div ref={panelRef} className={`overflow-hidden rounded-lg shadow-xl ${classId !== null ? 'emoji-picker-flush' : ''}`}>
               <Suspense fallback={<div className="bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
                 <Picker
                   onEmojiSelect={(emoji: { native?: string; id?: string; src?: string }) => {
