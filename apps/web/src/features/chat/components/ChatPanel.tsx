@@ -42,6 +42,8 @@ interface ChatPanelProps {
   onSearchOpen?: () => void;
   onMentionNavigate?: (channelId: string, messageId: string, parentMessageId?: string) => void;
   targetMessageId?: string | null;
+  openThreadRequest?: { parentId: string; replyId: string } | null;
+  onThreadRequestConsumed?: () => void;
   threadNotifications?: ThreadReplyNotification[];
   onMarkThreadRead?: (notificationId: string) => Promise<void>;
   onMarkAllThreadRead?: () => Promise<void>;
@@ -65,6 +67,8 @@ export function ChatPanel({
   onSearchOpen,
   onMentionNavigate,
   targetMessageId,
+  openThreadRequest,
+  onThreadRequestConsumed,
   threadNotifications = [],
   onMarkThreadRead,
   onMarkAllThreadRead,
@@ -150,6 +154,8 @@ export function ChatPanel({
   const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(
     null,
   );
+  // 외부 쓰레드 열기 요청 중복 방지용 — 마지막으로 소비한 요청 키 기록
+  const lastConsumedThreadKey = useRef<string | null>(null);
 
   const userId = session?.user?.id ?? '';
   const userName = session?.user?.name ?? '';
@@ -172,13 +178,14 @@ export function ChatPanel({
     };
   }, [channelId, messages[0]?.id, onMarkAsRead]);
 
+  // 채널 전환 시 thread + reply 모두 리셋. 이전엔 replyTo가 남아 다른 채널의 메시지로
+  // 답장하는 사용자 실수 가능했음.
   useEffect(() => {
-    // 채널 전환 시 thread + reply 모두 리셋. 이전엔 replyTo가 남아 다른 채널의 메시지로
-    // 답장하는 사용자 실수 가능했음.
     setThreadMessage(null);
     setThreadByIdTarget(null);
     setThreadHighlightReplyId(null);
     setReplyTo(null);
+    lastConsumedThreadKey.current = null;
   }, [channelId]);
 
   const handleOpenThread = useCallback((msg: MessageDto) => {
@@ -202,6 +209,16 @@ export function ChatPanel({
       setThreadByIdTarget({ parentId: targetParentId, highlightReplyId: highlight ?? null });
     }
   }, [messages, handleOpenThread]);
+
+  // 외부에서 쓰레드 열기 요청 처리 (멘션·알림 클릭 시 AppShell이 주입)
+  useEffect(() => {
+    if (!openThreadRequest) return;
+    const key = `${openThreadRequest.parentId}:${openThreadRequest.replyId}`;
+    if (lastConsumedThreadKey.current === key) return;
+    lastConsumedThreadKey.current = key;
+    openThreadById(openThreadRequest.parentId, openThreadRequest.replyId);
+    onThreadRequestConsumed?.();
+  }, [openThreadRequest, openThreadById, onThreadRequestConsumed]);
 
   const handleSendDm = useCallback(
     async (targetUserId: string) => {

@@ -22,6 +22,7 @@ interface MentionItem {
   groupNames?: string[];
   groupSlugs?: string[];
   createdAt: string;
+  threadId?: string | null;
 }
 
 type InboxItem =
@@ -182,7 +183,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                 onClick={() => {
                   markMentionsRead([mentionKey(m)]);
                   if (isGroup && m.notificationId) void onMarkRead(m.notificationId);
-                  onNavigate?.(m.channelId, m.id);
+                  onNavigate?.(m.channelId, m.id, m.threadId ?? undefined);
                   onClose();
                 }}
                 className={`relative w-full border-b border-[#202225]/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}

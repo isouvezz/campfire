@@ -118,6 +118,7 @@ export function AppShell() {
   const [classSettingsInitialTab, setClassSettingsInitialTab] = useState<ClassSettingsTabId | undefined>(undefined);
   const openClassSettings = useCallback(() => setIsClassSettingsOpen(true), []);
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
+  const [pendingThread, setPendingThread] = useState<{ channelId: string; parentMessageId: string; replyId: string } | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
   // 음성채널 화면공유 활성 여부 — VoiceRoom의 ScreenShareStage가 voice-screenshare-changed로 통지.
@@ -982,10 +983,17 @@ export function AppShell() {
                   } else {
                     router.push(`/dm/${chId}`);
                   }
-                  // 스레드 답글이면 부모 메시지로 이동, 아니면 해당 메시지로 이동
-                  setTargetMessageId(parentMsgId ?? msgId);
+                  if (parentMsgId) {
+                    // 스레드 답글: 쓰레드 패널을 열고 해당 답글로 스크롤
+                    setPendingThread({ channelId: chId, parentMessageId: parentMsgId, replyId: msgId });
+                  } else {
+                    // 일반 메시지: 채널 내 해당 메시지로 스크롤
+                    setTargetMessageId(msgId);
+                  }
                 }}
                 targetMessageId={targetMessageId}
+                openThreadRequest={pendingThread && pendingThread.channelId === (selectedChannel?.id ?? null) ? { parentId: pendingThread.parentMessageId, replyId: pendingThread.replyId } : null}
+                onThreadRequestConsumed={() => setPendingThread(null)}
                 threadNotifications={threadNotifications}
                 onMarkThreadRead={markThreadRead}
                 onMarkAllThreadRead={markAllThreadRead}
