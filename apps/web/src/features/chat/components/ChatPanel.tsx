@@ -214,7 +214,7 @@ export function ChatPanel({
   useEffect(() => {
     if (!openThreadRequest) return;
     const key = `${openThreadRequest.parentId}:${openThreadRequest.replyId}`;
-    if (lastConsumedThreadKey.current === key) return;
+    if (lastConsumedThreadKey.current === key) { onThreadRequestConsumed?.(); return; }
     lastConsumedThreadKey.current = key;
     openThreadById(openThreadRequest.parentId, openThreadRequest.replyId);
     onThreadRequestConsumed?.();
@@ -474,6 +474,8 @@ export function ChatPanel({
                     setIsMentionInboxOpen((v) => {
                       if (!v) {
                         setThreadMessage(null);
+                        setThreadByIdTarget(null);
+                        setThreadHighlightReplyId(null);
                         setIsPinPanelOpen(false);
                         setIsMemberPanelOpen(false);
                         setIsThreadListOpen(false);
@@ -540,6 +542,8 @@ export function ChatPanel({
                     setIsPinPanelOpen((v) => {
                       if (!v) {
                         setThreadMessage(null);
+                        setThreadByIdTarget(null);
+                        setThreadHighlightReplyId(null);
                         setIsMemberPanelOpen(false);
                         setIsMentionInboxOpen(false);
                         setIsThreadListOpen(false);
@@ -573,6 +577,8 @@ export function ChatPanel({
                     setIsMemberPanelOpen(false);
                     setIsMentionInboxOpen(false);
                     setThreadMessage(null);
+                    setThreadByIdTarget(null);
+                    setThreadHighlightReplyId(null);
                   }}
                   className={`rounded-lg p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="쓰레드"
@@ -587,6 +593,8 @@ export function ChatPanel({
                       setIsMemberPanelOpen((v) => {
                         if (!v) {
                           setThreadMessage(null);
+                          setThreadByIdTarget(null);
+                          setThreadHighlightReplyId(null);
                           setIsPinPanelOpen(false);
                           setIsMentionInboxOpen(false);
                           setIsThreadListOpen(false);
