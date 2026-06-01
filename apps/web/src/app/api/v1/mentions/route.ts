@@ -57,6 +57,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
           content: true,
           mentions: true,
           deletedAt: true,
+          threadId: true,
           user: { select: { id: true, name: true, avatarUrl: true } },
           channel: { select: { id: true, name: true, classId: true } },
         },
@@ -95,6 +96,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     userName: string;
     userAvatarUrl?: string | null;
     content: string;
+    threadId: string | null;
     groupNames?: string[];
     groupSlugs?: string[];
     createdAt: string;
@@ -109,6 +111,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     userId: m.user.id,
     userName: m.user.name,
     userAvatarUrl: m.user.avatarUrl,
+    threadId: m.threadId,
     content: m.content,
     createdAt: m.createdAt.toISOString(),
   }));
@@ -133,6 +136,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       userId: n.message.user.id,
       userName: n.message.user.name,
       userAvatarUrl: n.message.user.avatarUrl,
+      threadId: n.message.threadId,
       content: n.message.content,
       groupNames: gNames,
       groupSlugs: gSlugs,
