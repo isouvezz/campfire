@@ -211,6 +211,33 @@ export function getGridPageMetrics(
   return { totalPages, safePage, start, end };
 }
 
+/**
+ * STT 송신용 마이크 트랙 결정 — 마이크가 enabled(=unmute)이고 실제 트랙이 있을 때만 반환.
+ *
+ * mute / 미발행이면 null → useStt가 idle 유지 → WS·AudioContext를 만들지 않는다.
+ * "학생이 입장만 해도 소켓이 붙어 메모리 부하"를 막는 핵심 게이트의 단일 source:
+ * 입장 직후엔 마이크가 off라 micEnabled=false → null → 연결 0. unmute하는 순간에만 트랙이
+ * 흘러 연결되고, 다시 mute하면 트랙이 null이 되어 useStt cleanup으로 WS가 닫힌다.
+ */
+export function resolveSttMicTrack(input: {
+  micEnabled: boolean;
+  track: MediaStreamTrack | null | undefined;
+}): MediaStreamTrack | null {
+  return input.micEnabled ? (input.track ?? null) : null;
+}
+
+/** 공유화면 오디오를 마이크와 다른 화자로 구분하기 위한 participant_id suffix. */
+export const STT_SCREEN_PARTICIPANT_SUFFIX = '__screen';
+
+/**
+ * 공유화면 오디오용 participant_id — `{identity}__screen`.
+ * vosk 서버는 participant_id로 화자를 분리 저장하므로, 강사 마이크와 공유화면 오디오가
+ * 같은 사람(identity)이라도 별도 화자로 JSON에 기록되게 한다.
+ */
+export function sttScreenParticipantId(identity: string): string {
+  return `${identity}${STT_SCREEN_PARTICIPANT_SUFFIX}`;
+}
+
 /** ConnectionBanner가 표시할 안내 정보 — 메시지 + 사용자에게 회복 불가 신호인지 여부. */
 export interface ConnectionBannerInfo {
   message: string;

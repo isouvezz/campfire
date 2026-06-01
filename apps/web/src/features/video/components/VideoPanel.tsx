@@ -109,6 +109,9 @@ export function VideoPanel({
             lectureMode={connection.mode}
             onSwitchToPublisher={() => onConnect(classId, 'publisher')}
             onNavigateDm={onNavigateDm}
+            // STT: 녹화 활성 시 전원(강사·학생) STT 마운트. is_moderator는 강의 모더레이터 역할 기준.
+            recordingActive={connection.recordingEnabled}
+            isModerator={isLectureMod}
           />
         </div>
         {/* 브레이크아웃은 숨김 */}
