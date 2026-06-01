@@ -8,6 +8,7 @@ import { MarkdownContent } from './MarkdownContent';
 import { LinkPreview, extractFirstUrl } from './LinkPreview';
 import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
+import { PollCard } from './PollCard';
 import { EmojiPickerButton } from './EmojiPicker';
 import {
   buildMessageLink,
@@ -364,6 +365,7 @@ const MessageItem = memo(function MessageItem({
               <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
             )}
 
+            {msg.poll && <PollCard poll={msg.poll} currentUserId={currentUserId ?? null} />}
             {!isOptimistic && !isFailed && <ReactionBar messageId={msg.id} initialReactions={msg.reactions} currentUserName={currentUserName} />}
 
             {isFailed && (

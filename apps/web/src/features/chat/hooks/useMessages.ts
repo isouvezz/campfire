@@ -271,6 +271,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       window.dispatchEvent(new CustomEvent('reaction-updated', { detail: payload }));
     }
 
+    function handlePollUpdated(payload: { messageId: string; poll: import('@campfire/shared').PollDto }) {
+      setMessages((prev) => prev.map((m) => (m.id === payload.messageId ? { ...m, poll: payload.poll } : m)));
+    }
+
     // 핀 변경 → PinPanel에 전파 + 현재 채널이면 타임라인 메시지의 pinnedAt 동기화.
     // 소켓 이벤트는 messageId/새 상태를 싣지 않으므로 pins를 재조회해 전체 메시지에 반영.
     // (없으면 토글 직후 배지·핀 활성색이 리로드 전까지 stale)
@@ -327,6 +331,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     socket.on('chat:message:edited', handleEdited);
     socket.on('chat:message:deleted', handleDeleted);
     socket.on('chat:reaction:updated', handleReactionUpdated);
+    socket.on('chat:poll:updated', handlePollUpdated);
     socket.on('chat:pin:changed', handlePinChanged);
     socket.on('chat:thread:replied', handleThreadReplied);
     socket.on('channel:created', handleChannelCreated);
@@ -337,6 +342,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       socket.off('chat:message:edited', handleEdited);
       socket.off('chat:message:deleted', handleDeleted);
       socket.off('chat:reaction:updated', handleReactionUpdated);
+      socket.off('chat:poll:updated', handlePollUpdated);
       socket.off('chat:pin:changed', handlePinChanged);
       socket.off('chat:thread:replied', handleThreadReplied);
       socket.off('channel:created', handleChannelCreated);
