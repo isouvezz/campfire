@@ -6,6 +6,23 @@
 
 ---
 
+## 2026-06-02
+
+### Completed
+- fix(stt): **OCI 업로더 재작성** — 강의 중 5분마다 업로드 + 스테이징 복사(무결성) + 덮어쓰기 + KST 오늘외 정리. [[stt-vm-oci-uploader]]
+  - 기존 `-mmin +1` 안정화 대기 제거 → 실시간 전사 중에도 업로드(이전엔 강의 중 계속 skip → OCI 0건).
+  - 자라는 원본을 직접 `aws s3 cp` 하던 것 → `/tmp/stt-stage` 스냅샷 복사 후 업로드 → 복사본 삭제(쓰는 중 깨짐 방지).
+  - `part{N}`/marker 제거 → vosk 하루 1파일 누적을 같은 키로 **덮어쓰기**(경로 미러 `stt/{course}/{json,txt}/...`).
+  - 업로드 후 **KST(Asia/Seoul) 기준 오늘 아닌 날짜** 파일 정리(vosk 파일명 기준과 일치). json+txt 둘 다.
+  - callback POST 제거(단방향). cloud-init `python3-pip` 누락 버그 → `apt-get install -y awscli`로 교체.
+
+### Notes
+- **현재 VM(campfire-stt-1)에 순수 bash로 직접 적용·실측 검증 완료**: `json 176KB + txt 55KB` OCI 적재 + 어제(06-01) 파일 업로드 후 PRUNE 확인(마침 날짜 전환 시점이라 정리 로직까지 실측). cloud-init은 미래 VM 정합용(PR).
+- terraform plan = `No changes` — OCI provider가 기존 인스턴스 user_data 미추적 → 현재 VM replace 없음, 새 VM만 수정본 적용. 템플릿 렌더 에러 없음(`$${}` 이스케이프 정상).
+- **STT 멀티스피커 end-to-end 완료**: 전사(48kHz/0.5초 청크) → conversations JSON/txt → 5분 OCI 업로드 → KST 일별 정리. [[stt-daglo-audio-contract]]
+
+---
+
 ## 2026-06-01
 
 ### Completed
@@ -16,6 +33,10 @@
   - step 3: 학생 게이트 — `/api/v1/stt/session`에서 비모더레이터 + `recordStudents=false` → 403. useStt는 403을 terminal로 처리(재시도 중단).
   - step 4: 공유화면 오디오 — `{identity}__screen` 별도 화자로 송신.
 - docs(stt): `docs/stt-multi-speaker.md` 작업 참조 문서 (구조·플로우·config 계약·작업 순서).
+- fix(stt): **실서버 통합 검증 완료 — STT 전사 실제 동작 + OCI 적재 확인** (PR #72/#75 + VM 보정). 검증 중 발견·해결 3건:
+  - ① **Daglo 오디오 계약 = 48kHz raw + 0.5초 청크.** 클라가 16kHz 다운샘플(0.1초)로 보내면 gRPC `RST_STREAM/INTERNAL(13)`로 거부되거나(이전), 그게 풀려도 0.1초 청크면 `Total responses: 0`(전사 0). `pcm-encoder.js` 다운샘플 제거 + 청크 0.5초(PR #72/#75), `useStt`는 실제 AudioContext rate(48000)를 config로 전송. → 운영 30+ Jigasi 서버와 동일 조건. [[stt-daglo-audio-contract]]
+  - ② **terraform-stt VM awscli 미설치** — cloud-init이 `pip3 install awscli` 앞에 `python3-pip` 설치를 빠뜨려 조용히 실패. VM에 `apt-get install -y awscli` 수동 설치. cloud-init 보정 TODO.
+  - ③ OCI 업로더는 **S3 호환 API + awscli**로 OCI `campfire-uploads`에 업로드(AWS S3 아님). callback POST 제거(단방향)는 TODO.
 
 ### Notes
 - 개인정보 동의는 강의 전 **오프라인 동의서**로 수령 → 앱 내 동의 모달 없음(오너 확인). `stt.recordStudents` 플래그가 학생 STT 단일 권위.
@@ -25,7 +46,9 @@
 - 281커밋 뒤처진 로컬 main을 origin/main(8f256b2d)로 최신화 후 작업. `pnpm install` + `prisma generate`로 베이스라인 정상화.
 
 ### Next
-- 실서버 통합 검증: 강사/학생 마이크 ON → vosk 로그 `Configuration updated` + `Room ID` 확인 → S3 코스별 JSON에 화자별 누적 확인.
+- (✅ 해결됨) STT 전사 실서버 동작 — 48kHz/0.5초 청크 수정 후 `transcript` 정상 생성 + OCI 적재 확인.
+- **cloud-init-stt.yml 보정 PR**(미완): `python3-pip` 설치 추가(또는 `apt-get install awscli`로 교체) + `upload-stt-oci.sh`의 callback POST 블록 제거(단방향). 현재 떠 있는 VM은 awscli 수동 설치 상태 → 다음 VM 재생성 대비 코드 정합 필요.
+- 운영 전환: certbot LE TLS, `recordStudents` 운영 절차(동의서 보관·범위 고지) 문서화.
 
 ---
 
