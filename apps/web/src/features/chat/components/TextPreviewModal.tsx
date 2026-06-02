@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Download } from 'lucide-react';
 
@@ -13,6 +13,8 @@ interface TextPreviewModalProps {
 export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalProps) {
   const [content, setContent] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { closeRef.current?.focus(); }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,13 +41,13 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
   return createPortal(
     <div
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={fileName}
       onClick={onClose}
     >
       <div
         className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-lg bg-[#2c2e35] shadow-xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label={fileName}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
@@ -61,6 +63,7 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
               <Download size={16} />
             </a>
             <button
+              ref={closeRef}
               type="button"
               onClick={onClose}
               className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
