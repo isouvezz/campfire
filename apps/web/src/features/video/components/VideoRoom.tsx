@@ -226,7 +226,8 @@ function ParticipantTileWithBadge(props: {
             <HandRaisedBadge compact={compact} />
             <ParticipantStatusOverlay participant={trackRef.participant} compact={compact} />
             {trackRef.participant.isLocal && localFace && (
-              <FaceOverlay state={localFace} variant={faceVariant ?? 'dot'} />
+              // 본인 카메라 타일 비디오는 미러라 박스도 미러 정렬 필요.
+              <FaceOverlay state={localFace} variant={faceVariant ?? 'dot'} mirrored />
             )}
           </>
         )}

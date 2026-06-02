@@ -12,7 +12,7 @@ import type { FaceOverlayState } from '../lib/face-detect-lib';
  * - loading: 아무것도 안 그림
  * 우상단은 참가자 상태칩(마이크/카메라) 영역이라 좌상단에 배치.
  */
-export function FaceOverlay({ state, variant = 'full' }: { state: FaceOverlayState; variant?: 'full' | 'dot' }) {
+export function FaceOverlay({ state, variant = 'full', mirrored = false }: { state: FaceOverlayState; variant?: 'full' | 'dot'; mirrored?: boolean }) {
   if (state.status === 'loading') return null;
   const face = state.status === 'detected' ? state.face : null;
 
@@ -55,7 +55,9 @@ export function FaceOverlay({ state, variant = 'full' }: { state: FaceOverlaySta
           <div
             className="pointer-events-none absolute rounded-sm border-2 border-emerald-400/80"
             style={{
-              left: pct(bx),
+              // 비디오가 미러(-scale-x-100)일 땐 박스 x도 좌우 반전해야 얼굴 위에 정렬됨
+              // (얼굴 좌표는 미러 안 된 원본 스트림 기준). 라벨 텍스트는 그대로라 가독성 유지.
+              left: mirrored ? pct(1 - bx - bw) : pct(bx),
               top: pct(by),
               width: pct(bw),
               height: pct(bh),

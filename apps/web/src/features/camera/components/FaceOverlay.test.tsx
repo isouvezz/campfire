@@ -48,4 +48,18 @@ describe('FaceOverlay variant', () => {
     expect(box.style.top).toBe('90%');
     expect(box.style.height).toBe('10%'); // min(0.4, 1-0.9)
   });
+
+  it('mirrored: 박스 x를 좌우반전(1-x-w) — 미러된 비디오 위 얼굴 정렬', () => {
+    // box x:0.1 w:0.3 → 미러 left = 1-0.1-0.3 = 0.6 = 60% (비미러는 10%)
+    const { container } = render(<FaceOverlay state={detected} mirrored />);
+    const box = container.querySelector('.border-emerald-400\\/80') as HTMLElement;
+    expect(box.style.left).toBe('60%');
+    expect(box.style.width).toBe('30%'); // 너비는 그대로
+  });
+
+  it('mirrored=false(기본): 박스 x 그대로', () => {
+    const { container } = render(<FaceOverlay state={detected} />);
+    const box = container.querySelector('.border-emerald-400\\/80') as HTMLElement;
+    expect(box.style.left).toBe('10%');
+  });
 });
