@@ -32,6 +32,7 @@ import { shouldCloseLecture } from '@campfire/shared';
 import { getRoomServiceClient } from '@/lib/livekit';
 import { DwellType, Prisma, RecordingStatus } from '@prisma/client';
 import { parseRoomName } from './parse-room-name';
+import { releaseSlot } from '@/lib/stt-pool';
 import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
 import { emitVoiceParticipantChanged } from '@/lib/socket-emitter';
 
@@ -161,6 +162,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       await syncVoiceParticipantCleanup(event);
     } catch (err) {
       console.error('[livekit-webhook] voice participant cleanup failed', err);
+    }
+  }
+
+  // STT 슬롯 회수 — 룸 종료(강의 종료 또는 전원 퇴장) 시 해당 코스 슬롯 반환(누수 방지).
+  // participant_left마다 하지 않는 이유: 코스 슬롯은 화자들이 공유(같은 daglo 멱등)하므로
+  // 한 명 나가도 남은 사람이 계속 쓴다. room_finished(LiveKit이 빈 룸을 정리할 때 emit)가
+  // "전원 퇴장/종료"의 단일 신호다. release하지 않으면 다 쓴 코스가 풀(maxSlots)을 영구 점유.
+  if (event.event === 'room_finished' && env.stt.enabled === 'true') {
+    try {
+      const { classId, channelId } = parseRoomName(event.room?.name ?? '');
+      const slotKey = classId ?? channelId;
+      if (slotKey) await releaseSlot(slotKey);
+    } catch (err) {
+      console.error('[livekit-webhook] stt slot release failed', err);
     }
   }
 
