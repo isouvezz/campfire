@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Settings, Check } from 'lucide-react';
+import { ChevronDown, Check } from 'lucide-react';
 import type { ClassRole } from '@campfire/shared';
 
 export interface ClassDropdownClass {
@@ -13,12 +13,10 @@ interface ClassDropdownProps {
   classes: ClassDropdownClass[];
   currentClassId: string | null;
   onSelectClass: (classId: string) => void;
-  onOpenSettings: () => void;
-  canOpenSettings: boolean;
 }
 
 export function ClassDropdown({
-  classes, currentClassId, onSelectClass, onOpenSettings, canOpenSettings,
+  classes, currentClassId, onSelectClass,
 }: ClassDropdownProps) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -96,20 +94,6 @@ export function ClassDropdown({
               </>
             )}
           </div>
-
-          {canOpenSettings && (
-            <div className="border-t border-[#3a3c43] py-1">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => { setOpen(false); onOpenSettings(); }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.04]"
-              >
-                <Settings size={14} className="shrink-0 text-zinc-400" />
-                <span>설정</span>
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

@@ -13,7 +13,6 @@ import { ActiveSidebar } from './ActiveSidebar';
 import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
 import { tabFromPathname } from './tab-from-pathname';
-import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
@@ -878,8 +877,6 @@ export function AppShell() {
                 }))}
                 currentClassId={selectedClassId}
                 onSelectClass={handleClassSelect}
-                onOpenSettings={openClassSettings}
-                canOpenSettings={canEditClassSettings(currentClassRole, session?.user?.role === 'ADMIN')}
               />
             </div>
             <ClassHomeButton url={branding.homepageUrl} loaded={branding.loaded} />

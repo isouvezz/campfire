@@ -12,37 +12,21 @@ const classes = [
 
 describe('ClassDropdown', () => {
   it('현재 클래스명이 트리거에 표시됨', () => {
-    render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={() => {}} canOpenSettings={false} />);
+    render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} />);
     expect(screen.getByRole('button', { name: /Frontend 부트캠프 7기/ })).toBeTruthy();
   });
 
   it('클릭 시 다른 클래스 목록 노출', () => {
-    render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={() => {}} canOpenSettings={false} />);
+    render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Frontend/ }));
     expect(screen.getByText('Backend 부트캠프 3기')).toBeTruthy();
   });
 
   it('다른 클래스 선택 시 onSelectClass 호출', () => {
     const onSelect = vi.fn();
-    render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={onSelect} onOpenSettings={() => {}} canOpenSettings={false} />);
+    render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={onSelect} />);
     fireEvent.click(screen.getByRole('button', { name: /Frontend/ }));
     fireEvent.click(screen.getByText('Backend 부트캠프 3기'));
     expect(onSelect).toHaveBeenCalledWith('c2');
-  });
-
-  it('canOpenSettings=true일 때만 설정 항목 노출', () => {
-    const { rerender } = render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={() => {}} canOpenSettings={false} />);
-    fireEvent.click(screen.getByRole('button', { name: /Frontend/ }));
-    expect(screen.queryByText('설정')).toBeNull();
-    rerender(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={() => {}} canOpenSettings />);
-    expect(screen.getByText('설정')).toBeTruthy();
-  });
-
-  it('설정 클릭 시 onOpenSettings 호출', () => {
-    const onOpen = vi.fn();
-    render(<ClassDropdown classes={classes} currentClassId="c1" onSelectClass={() => {}} onOpenSettings={onOpen} canOpenSettings />);
-    fireEvent.click(screen.getByRole('button', { name: /Frontend/ }));
-    fireEvent.click(screen.getByText('설정'));
-    expect(onOpen).toHaveBeenCalled();
   });
 });
