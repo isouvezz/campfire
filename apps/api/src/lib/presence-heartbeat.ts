@@ -40,7 +40,9 @@ export async function recordHeartbeat(userId: string): Promise<void> {
 }
 
 /**
- * 90s 넘게 heartbeat 없는 non-OFFLINE 사용자를 OFFLINE으로 전이.
+ * 90s 넘게 heartbeat 없는 ONLINE/IDLE 사용자를 OFFLINE으로 전이.
+ * 수동 상태(DND/INVISIBLE)는 보존한다 — 사용자가 명시적으로 고른 상태이고, 특히 DND는
+ * 오프라인(앱 종료) 상태에서도 푸시 억제 판정에 쓰이므로 sweep이 덮으면 안 된다.
  * 전이된 각 userId에 대해 dwell sessions를 모두 close.
  *
  * 반환:
@@ -56,11 +58,12 @@ export async function sweepStalePresence(): Promise<{
 }> {
   // ms 단위 cutoff을 그대로 SQL parameter로 넘긴다.
   // status_updated_at은 schema 추가 후 채워질 컬럼이므로 동일 SQL에서 함께 set.
+  // ONLINE/IDLE만 전환 — DND/INVISIBLE은 수동 상태라 보존(DND는 오프라인 푸시 억제에 쓰임).
   const rows = await prisma.$queryRaw<Array<{ id: string }>>`
     UPDATE "users"
        SET "status" = 'OFFLINE'::"UserStatus",
            "status_updated_at" = NOW()
-     WHERE "status" <> 'OFFLINE'::"UserStatus"
+     WHERE "status" IN ('ONLINE'::"UserStatus", 'IDLE'::"UserStatus")
        AND ("last_heartbeat_at" IS NULL
             OR "last_heartbeat_at" < NOW() - (${HEARTBEAT_TIMEOUT_MS}::int || ' milliseconds')::interval)
      RETURNING "id"

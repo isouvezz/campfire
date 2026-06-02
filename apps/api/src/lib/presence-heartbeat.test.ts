@@ -97,8 +97,8 @@ describe('sweepStalePresence', () => {
     expect(callArgs.slice(1)).toContain(HEARTBEAT_TIMEOUT_MS);
   });
 
-  it('skips already OFFLINE users (rely on SQL WHERE status <> OFFLINE)', async () => {
-    // sweep 쿼리는 RETURNING으로 갱신된 row만 반환. 이미 OFFLINE인 사용자는 빈 배열.
+  it('ONLINE/IDLE만 전환하고 DND/INVISIBLE은 보존 (WHERE status IN (ONLINE, IDLE))', async () => {
+    // sweep 쿼리는 RETURNING으로 갱신된 row만 반환. 대상 외(이미 OFFLINE/DND/INVISIBLE)는 빈 배열.
     prismaMock.$queryRaw.mockResolvedValueOnce([]);
 
     const result = await sweepStalePresence();
@@ -106,11 +106,15 @@ describe('sweepStalePresence', () => {
     expect(result.transitioned).toBe(0);
     expect(result.closedDwells).toBe(0);
     expect(closeAllForUserMock).not.toHaveBeenCalled();
-    // SQL WHERE 절에 'status <> OFFLINE' 보장 확인.
+    // WHERE 절이 ONLINE/IDLE로만 한정되어 DND/INVISIBLE을 건드리지 않음을 보장.
     const sqlChunks = (
       prismaMock.$queryRaw.mock.calls[0]![0] as TemplateStringsArray | string[]
     ).join(' ');
-    expect(sqlChunks).toMatch(/<>\s*'OFFLINE'/);
+    expect(sqlChunks).toMatch(/status"?\s+IN\s*\(\s*'ONLINE'/i);
+    expect(sqlChunks).toMatch(/'IDLE'/);
+    // DND는 전환 대상에서 제외(오프라인 푸시 억제용 보존) + 구 <> OFFLINE 패턴 미사용.
+    expect(sqlChunks).not.toMatch(/'DND'/);
+    expect(sqlChunks).not.toMatch(/<>\s*'OFFLINE'/);
   });
 
   it('skips users with recent heartbeat (rely on SQL WHERE last_heartbeat_at)', async () => {

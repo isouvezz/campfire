@@ -175,13 +175,15 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     }
 
     // 3) DB User.status = OFFLINE 즉시 (heartbeat sweep을 기다리지 않음).
+    // ONLINE/IDLE일 때만 전환 — 수동 상태(DND/INVISIBLE)는 보존한다. 특히 DND는 앱 종료(오프라인)
+    // 상태에서도 푸시 억제 판정에 쓰이므로 disconnect가 덮으면 푸시가 그대로 나가버린다.
+    // (updateMany는 매칭 0건이어도 throw 안 함 — DND/INVISIBLE이면 그냥 보존됨.)
     try {
-      await prisma.user.update({
-        where: { id: disconnectingUserId },
+      await prisma.user.updateMany({
+        where: { id: disconnectingUserId, status: { in: ['ONLINE', 'IDLE'] } },
         data: { status: 'OFFLINE', statusUpdatedAt: new Date() },
       });
     } catch (err) {
-      // 사용자가 삭제된 직후 등 P2025는 무시. 기타 에러는 로그.
       console.warn('[presence-handler] DB OFFLINE update failed', { userId: disconnectingUserId, err });
     }
 
