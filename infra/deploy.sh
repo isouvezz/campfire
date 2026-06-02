@@ -59,6 +59,8 @@ rsync -azP --delete \
   --exclude='dist' \
   --exclude='.turbo' \
   --exclude='.git' \
+  --exclude='apps/mobile/' \
+  --exclude='apps/desktop/' \
   --exclude='.claude/' \
   --exclude='.env' \
   --exclude='.env.local' \
