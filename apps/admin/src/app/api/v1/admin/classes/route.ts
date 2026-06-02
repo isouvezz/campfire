@@ -44,13 +44,27 @@ export const POST = withErrorHandler(async (req: Request) => {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Admin only' } }, { status: 403 });
   }
 
-  const body = (await req.json()) as { name?: string; description?: string };
+  const body = (await req.json()) as { name?: string; description?: string; id?: string };
   if (!body.name?.trim()) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Name required' } }, { status: 400 });
   }
 
+  // 선택: 사람이 읽는 클래스 id 직접 지정(예: 2026-sswu). 미지정 시 uuid 자동.
+  // URL(/c/{id})·course_id로 쓰이므로 슬러그 형식만 허용.
+  const customId = body.id?.trim();
+  if (customId !== undefined && customId !== '') {
+    if (!/^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/.test(customId)) {
+      return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'id는 소문자 영숫자·하이픈, 2~64자, 영숫자로 시작·끝나야 합니다' } }, { status: 400 });
+    }
+    const dup = await prisma.class.findUnique({ where: { id: customId }, select: { id: true } });
+    if (dup) {
+      return NextResponse.json({ error: { code: 'CONFLICT', message: '이미 사용 중인 id입니다' } }, { status: 409 });
+    }
+  }
+
   const cls = await prisma.class.create({
     data: {
+      ...(customId ? { id: customId } : {}),
       name: body.name.trim(),
       description: body.description?.trim() || null,
       channels: {

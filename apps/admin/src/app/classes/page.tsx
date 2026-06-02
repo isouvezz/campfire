@@ -34,6 +34,7 @@ export default function ClassesPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
+  const [createId, setCreateId] = useState('');
   const [creating, setCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ClassItem | null>(null);
   const [cloneTarget, setCloneTarget] = useState<ClassItem | null>(null);
@@ -68,15 +69,19 @@ export default function ClassesPage() {
       const res = await fetch('/admin/api/v1/admin/classes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildCreateClassBody(createName, createDesc)),
+        body: JSON.stringify(buildCreateClassBody(createName, createDesc, createId)),
       });
       if (res.ok) {
         toast('클래스가 생성되었습니다', 'success');
         setCreateName('');
         setCreateDesc('');
+        setCreateId('');
         setShowCreateForm(false);
         await loadClasses();
-      } else { toast('생성 실패', 'error'); }
+      } else {
+        const j = await res.json().catch(() => null);
+        toast(j?.error?.message ?? '생성 실패', 'error');
+      }
     } catch { toast('생성 실패', 'error'); }
     setCreating(false);
   };
@@ -199,6 +204,13 @@ export default function ClassesPage() {
                 value={createDesc}
                 onChange={(e) => setCreateDesc(e.target.value)}
                 placeholder="설명 (선택사항)"
+                className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={createId}
+                onChange={(e) => setCreateId(e.target.value)}
+                placeholder="id (선택, 예: 2026-sswu)"
                 className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
               />
               <button

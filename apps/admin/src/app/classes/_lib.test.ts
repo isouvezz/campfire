@@ -175,6 +175,15 @@ describe('buildCreateClassBody', () => {
     expect(buildCreateClassBody('A', '').description).toBeNull();
     expect(buildCreateClassBody('A', '\t\n').description).toBeNull();
   });
+
+  it('id 미지정/공백이면 id 키를 포함하지 않음(uuid 자동)', () => {
+    expect('id' in buildCreateClassBody('A', '')).toBe(false);
+    expect('id' in buildCreateClassBody('A', '', '   ')).toBe(false);
+  });
+
+  it('id 지정 시 trim하여 포함', () => {
+    expect(buildCreateClassBody('A', '', '  2026-sswu  ')).toEqual({ name: 'A', description: null, id: '2026-sswu' });
+  });
 });
 
 describe('buildClonePayload', () => {

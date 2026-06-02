@@ -71,14 +71,17 @@ export function filterClasses(
 }
 
 // 클래스 생성 payload — description trim 후 빈 문자열은 null로 정규화 (DB nullable 컬럼 의도와 일치).
-export function buildCreateClassBody(name: string, description: string): {
+export function buildCreateClassBody(name: string, description: string, id?: string): {
   name: string;
   description: string | null;
+  id?: string;
 } {
-  return {
+  const body = {
     name: name.trim(),
     description: description.trim() || null,
   };
+  const trimmedId = id?.trim();
+  return trimmedId ? { ...body, id: trimmedId } : body;
 }
 
 // 복제 payload — 원본명 + ' (복사본)' 접미사. 운영자가 복제본을 한눈에 식별.
