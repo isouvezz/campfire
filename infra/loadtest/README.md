@@ -80,3 +80,48 @@ nohup ./soak-24h.sh > soak.log 2>&1 &
 ## 결과 보고서
 
 각 시나리오 결과 → `docs/loadtest-results-2026-05-08.md`에 기록.
+
+---
+
+## 음성채널 램프업 드라이버 (`ramp.mjs`)
+
+5명짜리 비디오 음성방을 봇 agent에 점진 분배하며 서버 임계 동접 수를 찾는다.
+서버 죽음 판정은 어드민 `/server-health`의 Grafana + LiveKit 노드 카드로 관찰한다.
+설계: `docs/superpowers/specs/2026-06-02-loadtest-voice-ramp-driver-design.md`.
+
+### 사전 조건
+- `pnpm tsx prisma/seed-loadtest-bots.ts` 로 봇 4대가 DB에 등록돼 있을 것
+- 각 봇 VM에 loadtest agent 가동 중일 것
+- 환경변수: `LOADTEST_AGENT_SECRET`(필수), `DATABASE_URL`
+
+> 음성 채널 자체는 seed 불필요 — 드라이버가 `ramp-voice-N` 룸을 LiveKit에 자동 생성한다.
+
+### 무부하 스케줄 미리보기
+```bash
+node infra/loadtest/ramp.mjs --dry-run --max-people 400
+```
+
+### 실제 램프업
+```bash
+LOADTEST_AGENT_SECRET=... node infra/loadtest/ramp.mjs --max-people 400 --step-interval 30
+# 같은 VCN(web-1)에서 실행 시 private IP 경유:
+LOADTEST_AGENT_SECRET=... node infra/loadtest/ramp.mjs --use-private-ip
+```
+
+### 주요 플래그
+| 플래그 | 기본 | 의미 |
+|---|---|---|
+| `--people-per-channel` | 5 | 방당 인원(pub=N, sub=N-1) |
+| `--no-video` | (video on) | 카메라 OFF |
+| `--coarse-step` / `--fine-step` | 25 / 5 | 거친/정밀 스텝(명) |
+| `--coarse-until` | 200 | 정밀 전환 경계(명) |
+| `--max-people` | 400 | 안전 상한(명) |
+| `--step-interval` | 30 | 스텝 간 대기(초) |
+| `--duration-sec` | 2400 | 각 job 수명(초) |
+| `--use-private-ip` | off | VCN 내부 private IP 경유 |
+| `--dry-run` | off | 호출 없이 스케줄만 출력 |
+
+### 읽는 법
+- 출력의 `⚠ N개 유실(봇 CPU 의심)` → **봇이 먼저 죽은 것**, 서버 한계 미측정
+- 봇 다 ✓인데 그라파나에서 LiveKit이 꺾임 → **서버 임계점**
+- 램프가 상한·봇포화에 도달하면 부하를 **유지한 채** 대기 — 그라파나 확인 후 Ctrl-C로 정리(미정리 시 `--duration-sec` 만료로 자동 종료)
