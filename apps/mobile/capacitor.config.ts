@@ -1,4 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli';
+import { KeyboardResize } from '@capacitor/keyboard';
 
 const config: CapacitorConfig = {
   appId: 'net.likelion.campfire',
@@ -12,6 +13,10 @@ const config: CapacitorConfig = {
   },
   plugins: {
     PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
+    // 키보드가 뜰 때 WebView 프레임을 키보드 위 영역으로 축소 → 100dvh 레이아웃이 그에 맞게
+    // 재계산되어 헤더/리스트/입력창이 키보드 위에 정렬됨. 미설정 시 WebView가 키보드 뒤까지
+    // 깔린 채 WebKit이 포커스 가시화로 문서를 강제 스크롤 → 전송 시 화면이 튕기는 회귀 원인.
+    Keyboard: { resize: KeyboardResize.Native },
   },
 };
 
