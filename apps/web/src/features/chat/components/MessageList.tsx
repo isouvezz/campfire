@@ -77,6 +77,8 @@ interface MessageListProps {
 
 const noop = () => {};
 
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢'] as const;
+
 const MessageItem = memo(function MessageItem({
   msg,
   isGroupStart,
@@ -276,6 +278,22 @@ const MessageItem = memo(function MessageItem({
               {/* 상단 그래버 바 */}
               <div className="flex justify-center pt-3 pb-1">
                 <div className="h-1 w-10 rounded-full bg-zinc-600" />
+              </div>
+              {/* 퀵 리액션 행 */}
+              <div className="flex items-center justify-between gap-1 px-3 py-2 border-b border-zinc-700/50">
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
+                      setShowMobileMenu(false);
+                    }}
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-2xl active:bg-zinc-700/50"
+                    aria-label={`${emoji} 리액션`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
               </div>
               {/* 액션 목록 */}
               <div className="flex flex-col py-2">
