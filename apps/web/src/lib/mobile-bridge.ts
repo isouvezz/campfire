@@ -55,7 +55,8 @@ interface StatusBarPlugin {
 
 /**
  * 네이티브 상태 표시줄 스타일을 다크 앱에 맞게 설정한다. 웹/데스크톱에선 no-op.
- * Style.Light = 아이콘·텍스트가 밝음(흰색) → 어두운 배경(#1e1f22)에 적합.
+ * Capacitor Style.Dark = "다크 배경용 → 밝은(흰) 아이콘/텍스트" → 어두운 배경(#1e1f22)에 적합.
+ * (Style.Light는 반대로 어두운 텍스트라 다크 앱에선 가독성 깨짐.)
  * setBackgroundColor는 Android 전용, iOS는 harmless no-op.
  */
 export async function initStatusBar(): Promise<void> {
@@ -63,7 +64,7 @@ export async function initStatusBar(): Promise<void> {
   try {
     const { registerPlugin } = await import('@capacitor/core');
     const StatusBar = registerPlugin<StatusBarPlugin>('StatusBar');
-    await StatusBar.setStyle({ style: 'LIGHT' });
+    await StatusBar.setStyle({ style: 'DARK' });
     await StatusBar.setBackgroundColor({ color: '#1e1f22' });
   } catch {
     /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
