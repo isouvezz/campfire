@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, act } from '@testing-library/react';
 import { CameraPiP } from '../components/CameraPiP';
 import { useCameraStore } from '../store';
 
@@ -87,5 +87,23 @@ describe('CameraPiP', () => {
     useCameraStore.setState({ monitoringEnabled: false, localStream: fakeStream, localEnabled: true, userEnabled: true, isInRoom: false });
     const { getByText } = render(<CameraPiP />);
     expect(getByText('내 카메라')).toBeTruthy();
+  });
+
+  it('마운트 시 OFF → 뒤늦게 monitoringEnabled true가 돼도 pos 계산됨(opacity 0 클릭차단 회귀 가드)', () => {
+    // 클래스 로드 전: 모니터링 OFF → 컨테이너 미렌더
+    useCameraStore.setState({ monitoringEnabled: false, userEnabled: true, localEnabled: false, isInRoom: false });
+    const { container } = render(<CameraPiP />);
+    expect(container.firstChild).toBeNull();
+
+    // 클래스 로드 완료로 뒤늦게 모니터링 ON — pos useLayoutEffect가 재실행돼야 한다.
+    const fakeStream = {} as MediaStream;
+    act(() => {
+      useCameraStore.setState({ monitoringEnabled: true, localStream: fakeStream, localEnabled: true });
+    });
+    const pip = container.firstChild as HTMLElement;
+    expect(pip).not.toBeNull();
+    // 수정 전: useLayoutEffect([])가 재실행 안 돼 pos=null → opacity 0 + pointer-events auto로 좌상단 클릭 차단.
+    expect(pip.style.opacity).not.toBe('0');
+    expect(pip.style.pointerEvents).not.toBe('none');
   });
 });

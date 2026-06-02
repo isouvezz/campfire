@@ -40,6 +40,11 @@ export function CameraPiP() {
   const setUserEnabled = useCameraStore((s) => s.setUserEnabled);
   const monitoringEnabled = useCameraStore((s) => s.monitoringEnabled);
 
+  // 표시 조건 — hook보다 먼저 계산해 useLayoutEffect(pos 계산) deps에 사용한다.
+  // monitoringEnabled가 클래스 로드 후 뒤늦게 true가 되면 컨테이너가 나중에 렌더되는데,
+  // pos useLayoutEffect가 []이면 그땐 재실행되지 않아 pos가 null로 고착(좌상단 opacity 0 클릭 차단)된다.
+  const shouldRender = !isInRoom && (monitoringEnabled || (userEnabled && localEnabled));
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const thumbVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -110,7 +115,7 @@ export function CameraPiP() {
     } else {
       setPos(getPipDefaultPosition(w, h, viewport, MARGIN));
     }
-  }, []);
+  }, [shouldRender]);
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -147,11 +152,8 @@ export function CameraPiP() {
     }
   }
 
-  // isInRoom일 때는 강의 PiP가 별도 노출됨. 채팅 PiP 숨김.
-  if (isInRoom) return null;
-
-  // 클래스 모니터링 OFF면 자동 노출 금지. 단 사용자가 수동으로 켠 경우(userEnabled+localEnabled)는 노출.
-  if (!monitoringEnabled && !(userEnabled && localEnabled)) return null;
+  // isInRoom(강의 PiP 별도 노출) / 모니터링 OFF & 수동 미사용이면 숨김 — shouldRender로 통합(위 정의).
+  if (!shouldRender) return null;
 
   const isCamOff = !userEnabled || !localEnabled;
   const userName = session?.user?.name ?? '';
@@ -166,6 +168,8 @@ export function CameraPiP() {
         top: pos?.y ?? 0,
         width,
         opacity: pos === null ? 0 : 1,
+        // pos 미계산(=invisible) 동안에는 클릭을 가로채지 않게 한다(좌상단 클릭 차단 방지).
+        pointerEvents: pos === null ? 'none' : undefined,
       }}
       className={`z-[90] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
