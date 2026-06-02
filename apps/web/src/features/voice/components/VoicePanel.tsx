@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
-import { VoiceRoom } from './VoiceRoom';
+import dynamic from 'next/dynamic';
+
+// VoiceRoom(LiveKit 본체)은 연결 수립 시에만 렌더 → 동적 로드로 일관화.
+const VoiceRoom = dynamic(() => import('./VoiceRoom').then((m) => ({ default: m.VoiceRoom })), {
+  ssr: false,
+});
 import { connectionStateLabel } from './_lib';
 
 interface VoicePanelProps {
