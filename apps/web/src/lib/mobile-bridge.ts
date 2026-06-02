@@ -33,10 +33,18 @@ export async function initMobilePush(
   const platform = Capacitor.getPlatform() === 'ios' ? 'IOS' : 'ANDROID';
   const perm = await PushNotifications.requestPermissions();
   if (perm.receive !== 'granted') return;
-  await PushNotifications.register();
-  await PushNotifications.addListener('registration', (t) => onToken(t.value, platform));
+  // 리스너를 register() "이전"에 등록 — iOS는 APNs 토큰 이벤트가 빨리 와서 register 후 등록 시
+  // 유실될 수 있음(iOS 0 토큰 원인 추정). registrationError도 로깅해 Xcode 콘솔로 진단.
+  await PushNotifications.addListener('registration', (t) => {
+    console.log('[push] 토큰 등록 성공', platform);
+    onToken(t.value, platform);
+  });
+  await PushNotifications.addListener('registrationError', (err) => {
+    console.error('[push] registration error', JSON.stringify(err));
+  });
   await PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
     const path = parsePushUrl(action.notification.data ?? {});
     if (path) onNavigate(path);
   });
+  await PushNotifications.register();
 }
