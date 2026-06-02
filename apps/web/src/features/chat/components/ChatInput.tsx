@@ -20,7 +20,7 @@ import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortc
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
-import { isOverLengthLimit, buildTextAttachmentFile, LONG_MESSAGE_PLACEHOLDER } from '../lib/long-message';
+import { isOverLengthLimit, buildTextAttachmentFile, LONG_MESSAGE_PLACEHOLDER, MAX_MESSAGE_LENGTH } from '../lib/long-message';
 
 const lowlight = createLowlight(common);
 
@@ -824,8 +824,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       {/* 서버 하드캡 2000자 (messages route). 초과 시 .txt 첨부로 전환 — lib/long-message.ts */}
       {charCount > 1700 && (
         <div className="mt-1 px-1 text-right text-[10px]">
-          <span className={charCount > 2000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>
-            {charCount}/2000
+          <span className={charCount > MAX_MESSAGE_LENGTH ? 'text-red-400 font-medium' : 'text-zinc-500'}>
+            {charCount}/{MAX_MESSAGE_LENGTH}
           </span>
         </div>
       )}
