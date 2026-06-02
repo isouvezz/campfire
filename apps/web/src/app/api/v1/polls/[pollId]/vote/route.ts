@@ -4,9 +4,10 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { serializePoll } from '@campfire/shared';
 import { getEmitter } from '@/lib/socket-emitter';
+import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 
 const POLL_INCLUDE = {
-  message: { select: { channelId: true, channel: { select: { classId: true } } } },
+  message: { select: { channelId: true, channel: { select: { classId: true, type: true, name: true } } } },
   options: { include: { votes: { select: { userId: true, user: { select: { id: true, name: true } } } } } },
 } as const;
 
@@ -24,9 +25,17 @@ export const POST = withErrorHandler(
     if (!poll.options.some((o) => o.id === optionId)) {
       return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '잘못된 옵션' } }, { status: 400 });
     }
-    const enrollment = await prisma.enrollment.findUnique({ where: { userId_classId: { userId: session.user.id, classId: poll.message.channel.classId } } });
-    if (!enrollment && session.user.role !== 'ADMIN') {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: '권한 없음' } }, { status: 403 });
+    // DM은 enrollment가 아니라 참가자 여부로 접근 결정(messages 라우트와 동일).
+    const ch = poll.message.channel;
+    if (ch.type === 'DM') {
+      if (!isDmParticipant(ch.name, session.user.id)) {
+        return NextResponse.json({ error: { code: 'FORBIDDEN', message: '권한 없음' } }, { status: 403 });
+      }
+    } else {
+      const enrollment = await prisma.enrollment.findUnique({ where: { userId_classId: { userId: session.user.id, classId: ch.classId } } });
+      if (!enrollment && session.user.role !== 'ADMIN') {
+        return NextResponse.json({ error: { code: 'FORBIDDEN', message: '권한 없음' } }, { status: 403 });
+      }
     }
 
     await prisma.pollVote.upsert({

@@ -6,6 +6,7 @@ import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
 
@@ -22,30 +23,36 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { classId: true, isPrivate: true },
+    select: { classId: true, isPrivate: true, type: true, name: true },
   });
 
   if (!channel) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
   }
 
-  const enrollment = await prisma.enrollment.findUnique({
-    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
-  });
-
-  if (!enrollment) {
-    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
-  }
-
-  const allowed = await canAccessChannelContent({
-    channelId, userId: session.user.id, classId: channel.classId,
-    enrollment, userRole: session.user.role,
-  });
-  if (!allowed) {
-    return NextResponse.json(
-      { error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } },
-      { status: 403 },
-    );
+  // DM은 클래스 enrollment가 아니라 참가자 여부로 접근 결정. DM 채널의 classId는 발신자의 임의
+  // 첫 클래스라, 수신자가 그 클래스에 없어도 정당한 참가자다. (형제 라우트 read/thread/context와 동일 분기)
+  if (channel.type === 'DM') {
+    if (!isDmParticipant(channel.name, session.user.id)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a participant' } }, { status: 403 });
+    }
+  } else {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+    });
+    if (!enrollment) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+    }
+    const allowed = await canAccessChannelContent({
+      channelId, userId: session.user.id, classId: channel.classId,
+      enrollment, userRole: session.user.role,
+    });
+    if (!allowed) {
+      return NextResponse.json(
+        { error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } },
+        { status: 403 },
+      );
+    }
   }
 
   const messages = await prisma.message.findMany({
@@ -166,38 +173,47 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { classId: true, isPrivate: true, type: true },
+    select: { classId: true, isPrivate: true, type: true, name: true },
   });
 
   if (!channel) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
   }
 
-  const enrollment = await prisma.enrollment.findUnique({
-    where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
-  });
+  // DM은 enrollment가 아니라 참가자 여부로 접근 결정(GET과 동일 이유). enrollment는 비-DM에서만 조회되며
+  // 이후 브로드캐스트 페이로드의 userRole(enrollment?.role)에 재사용된다 — DM이면 null.
+  const enrollment = channel.type === 'DM'
+    ? null
+    : await prisma.enrollment.findUnique({
+        where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+      });
 
-  if (!enrollment) {
-    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
-  }
+  if (channel.type === 'DM') {
+    if (!isDmParticipant(channel.name, session.user.id)) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a participant' } }, { status: 403 });
+    }
+  } else {
+    if (!enrollment) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+    }
+    const allowedPost = await canAccessChannelContent({
+      channelId, userId: session.user.id, classId: channel.classId,
+      enrollment, userRole: session.user.role,
+    });
+    if (!allowedPost) {
+      return NextResponse.json(
+        { error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } },
+        { status: 403 },
+      );
+    }
 
-  const allowedPost = await canAccessChannelContent({
-    channelId, userId: session.user.id, classId: channel.classId,
-    enrollment, userRole: session.user.role,
-  });
-  if (!allowedPost) {
-    return NextResponse.json(
-      { error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } },
-      { status: 403 },
-    );
-  }
-
-  // 공지 채널: 관리 역할(강사·보조강사·매니저)·어드민만 게시 가능
-  if (channel.type === 'ANNOUNCEMENT'
-    && !isManagementRole(enrollment.role)
-    && session.user.role !== 'ADMIN'
-  ) {
-    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 강사·보조강사·매니저만 게시할 수 있습니다' } }, { status: 403 });
+    // 공지 채널: 관리 역할(강사·보조강사·매니저)·어드민만 게시 가능
+    if (channel.type === 'ANNOUNCEMENT'
+      && !isManagementRole(enrollment.role)
+      && session.user.role !== 'ADMIN'
+    ) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 강사·보조강사·매니저만 게시할 수 있습니다' } }, { status: 403 });
+    }
   }
 
   const bodyObj = body as Record<string, unknown>;

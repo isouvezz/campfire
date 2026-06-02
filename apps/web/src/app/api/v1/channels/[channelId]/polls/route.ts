@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent, serializePoll } from '@campfire/shared';
+import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { getEmitter } from '@/lib/socket-emitter';
 
 export const POST = withErrorHandler(
@@ -21,12 +22,19 @@ export const POST = withErrorHandler(
       return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: '질문과 옵션(2~10개)을 확인하세요' } }, { status: 400 });
     }
 
-    const channel = await prisma.channel.findUnique({ where: { id: channelId }, select: { classId: true, type: true, isPrivate: true } });
+    const channel = await prisma.channel.findUnique({ where: { id: channelId }, select: { classId: true, type: true, isPrivate: true, name: true } });
     if (!channel) return NextResponse.json({ error: { code: 'NOT_FOUND', message: '채널 없음' } }, { status: 404 });
 
-    const enrollment = await prisma.enrollment.findUnique({ where: { userId_classId: { userId: session.user.id, classId: channel.classId } } });
-    const allowed = enrollment && await canAccessChannelContent({ prisma, channelId, userId: session.user.id, enrollment, userRole: session.user.role });
-    if (!allowed) return NextResponse.json({ error: { code: 'FORBIDDEN', message: '권한 없음' } }, { status: 403 });
+    // DM은 enrollment가 아니라 참가자 여부로 접근 결정(messages 라우트와 동일).
+    if (channel.type === 'DM') {
+      if (!isDmParticipant(channel.name, session.user.id)) {
+        return NextResponse.json({ error: { code: 'FORBIDDEN', message: '권한 없음' } }, { status: 403 });
+      }
+    } else {
+      const enrollment = await prisma.enrollment.findUnique({ where: { userId_classId: { userId: session.user.id, classId: channel.classId } } });
+      const allowed = enrollment && await canAccessChannelContent({ prisma, channelId, userId: session.user.id, enrollment, userRole: session.user.role });
+      if (!allowed) return NextResponse.json({ error: { code: 'FORBIDDEN', message: '권한 없음' } }, { status: 403 });
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const message = await tx.message.create({ data: { channelId, userId: session.user.id, content: question } });
