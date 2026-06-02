@@ -231,16 +231,9 @@ write_files:
 
       # 로컬 경로
       SRC_BASE=/opt/stt/conversations
-      STATE_DIR=/var/lib/stt-uploader
+      STAGE_BASE=/tmp/stt-stage
 
-      # Campfire callback (HMAC-SHA256)
-      CAMPFIRE_API_URL=${campfire_api_url}
-      STT_CALLBACK_SECRET=${stt_callback_secret}
-      DAGLO_ID=daglo-${node_index}
-
-      # 정책
-      STABLE_WAIT_SEC=10
-      PRUNE_AGE_SEC=86400
+      # 로그
       LOG_FILE=/var/log/stt-uploader/stt-uploader.log
 
   # ============================================
@@ -251,20 +244,22 @@ write_files:
     owner: root:root
     content: |
       #!/usr/bin/env bash
-      # docs/stt-pipeline.md Phase 1 sidecar.
-      # 5분 주기로 /opt/stt/conversations/ 의 안정화된 JSON 파일을
-      # OCI Object Storage(S3-compat)로 업로드 + Campfire callback POST + 24h 후 로컬 정리.
-      set -euo pipefail
+      # STT 산출물(json/txt)을 스테이징 복사 후 OCI Object Storage(S3 호환)에 덮어쓰기 업로드.
+      # - 안정화 대기 없음: 강의 중에도 5분마다 업로드(타이머 호출).
+      # - 무결성: 실시간으로 자라는 원본 대신 STAGE_BASE 스냅샷을 업로드 후 복사본 삭제.
+      # - 덮어쓰기: vosk가 하루 1파일 누적 → 같은 키(경로 미러)로 매번 덮어씀.
+      # - 정리: 업로드 후 KST(Asia/Seoul) 기준 "오늘"이 아닌 날짜 파일 삭제.
+      # - 단방향: Campfire callback 없음(서버 데몬→OCI로 영속화 완결).
+      set -uo pipefail
 
-      # 환경변수 로드.
       set -a
       # shellcheck disable=SC1091
       source /opt/stt/uploader.env
       set +a
 
-      mkdir -p "$STATE_DIR" "$(dirname "$LOG_FILE")"
-
-      log() { echo "[$(date +'%F %T')] $*" >> "$LOG_FILE"; }
+      : "$${STAGE_BASE:=/tmp/stt-stage}"
+      mkdir -p "$STAGE_BASE" "$(dirname "$LOG_FILE")"
+      log() { echo "[$(TZ=Asia/Seoul date +'%F %T')] $*" >> "$LOG_FILE"; }
 
       log "=== stt-uploader start ==="
 
@@ -273,57 +268,41 @@ write_files:
         exit 0
       fi
 
-      # 안정화된(>= STABLE_WAIT_SEC 동안 변경 없음) JSON 파일만 후보.
-      find "$SRC_BASE" -type f -name '*.json' -mmin +$((STABLE_WAIT_SEC/60 + 1)) -print0 |
-      while IFS= read -r -d '' file; do
-        # 이미 업로드한 파일은 skip — STATE_DIR에 해시 파일로 마킹.
-        rel="$${file#$SRC_BASE/}"
-        marker="$STATE_DIR/$(echo "$rel" | sed 's|/|_|g').done"
-        [ -f "$marker" ] && continue
+      today="$(TZ=Asia/Seoul date +%F)"   # KST 기준 오늘 (vosk 파일명과 동일 기준)
 
-        # 경로 컨벤션: {course}/{filename}.json → /stt/{course}/{yyyy-MM}/json/{yyyy-MM-dd}_{course}_stt_part{N}.json
-        course="$(echo "$rel" | awk -F/ '{print $1}')"
-        today="$(date +%F)"           # 2026-05-27
-        month="$(date +%Y-%m)"        # 2026-05
-        seq="$(ls "$STATE_DIR" | grep "^$${course}_seq_" | wc -l)"
-        seq=$((seq + 1))
-        key="$OCI_PREFIX/$${course}/$${month}/json/$${today}_$${course}_stt_part$${seq}.json"
-
-        log "PUT $file -> s3://$OCI_BUCKET/$key"
-        if aws s3 cp "$file" "s3://$OCI_BUCKET/$key" \
-             --endpoint-url "$OCI_ENDPOINT" \
-             --region "$OCI_REGION" >> "$LOG_FILE" 2>&1; then
-
-          touch "$marker"
-          touch "$STATE_DIR/$${course}_seq_$${seq}"
-
-          # Campfire callback (HMAC-SHA256 over body) — Daglo 직접 POST 대체.
-          body=$(jq -n \
-            --arg dagloId "$DAGLO_ID" \
-            --arg course "$course" \
-            --arg ociKey "$key" \
-            --argjson seq "$seq" \
-            --arg uploadedAt "$(date -u +%FT%TZ)" \
-            '{dagloId:$dagloId, course:$course, ociKey:$ociKey, segmentSeq:$seq, uploadedAt:$uploadedAt}')
-
-          sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$STT_CALLBACK_SECRET" | awk '{print $2}')
-
-          if curl -sS -X POST "$CAMPFIRE_API_URL/api/v1/stt/upload-complete" \
-                 -H "Content-Type: application/json" \
-                 -H "X-Stt-Signature: sha256=$sig" \
-                 --data "$body" --max-time 10 >> "$LOG_FILE" 2>&1; then
-            log "callback OK: $key"
-          else
-            log "callback FAIL: $key (재시도는 다음 tick에 marker만 있고 callback retry 별도 로직 필요 — Phase 2)"
-          fi
-        else
-          log "upload FAIL: $file"
+      # --- 업로드: json/txt를 스테이징 복사 후 OCI에 덮어쓰기 ---
+      uploaded=0
+      failed=0
+      while IFS= read -r -d '' src; do
+        rel="$${src#"$SRC_BASE"/}"                # 예: cls-x/json/2026-06/2026-06-01_cls-x.json
+        stage="$STAGE_BASE/$rel"
+        mkdir -p "$(dirname "$stage")"
+        if ! cp -p "$src" "$stage" 2>> "$LOG_FILE"; then
+          log "COPY FAIL: $src"
+          failed=$((failed + 1))
+          continue
         fi
-      done
+        key="$OCI_PREFIX/$rel"                    # 예: stt/cls-x/json/2026-06/...
+        if aws s3 cp "$stage" "s3://$OCI_BUCKET/$key" \
+             --endpoint-url "$OCI_ENDPOINT" --region "$OCI_REGION" >> "$LOG_FILE" 2>&1; then
+          uploaded=$((uploaded + 1))
+        else
+          log "PUT FAIL: $key"
+          failed=$((failed + 1))
+        fi
+        rm -f "$stage"
+      done < <(find "$SRC_BASE" -type f \( -name '*.json' -o -name '*.txt' \) -print0)
 
-      # PRUNE — 24h 이상 된 로컬 파일/마커 정리.
-      find "$SRC_BASE" -type f -name '*.json' -mtime +$((PRUNE_AGE_SEC/86400)) -delete 2>/dev/null || true
-      find "$STATE_DIR" -type f -mtime +$((PRUNE_AGE_SEC/86400)) -delete 2>/dev/null || true
+      log "uploaded=$uploaded failed=$failed (today KST=$today)"
+
+      # --- 정리: KST 오늘이 아닌 날짜 파일 삭제 (파일명 prefix = YYYY-MM-DD_) ---
+      while IFS= read -r -d '' old; do
+        rm -f "$old" && log "PRUNED(old date): $old"
+      done < <(find "$SRC_BASE" -type f \( -name '*.json' -o -name '*.txt' \) ! -name "$${today}_*" -print0 2>/dev/null)
+
+      # 빈 디렉토리 + 스테이징 잔여 정리
+      find "$SRC_BASE" -type d -empty -delete 2>/dev/null || true
+      rm -rf "$${STAGE_BASE:?}/"* 2>/dev/null || true
 
       log "=== stt-uploader done ==="
 
@@ -380,7 +359,8 @@ runcmd:
   # ============================================
   # awscli (sidecar용, OCI S3-compat 엔드포인트 호출)
   # ============================================
-  - pip3 install --break-system-packages awscli
+  # pip3 방식은 python3-pip 선행 설치가 필요해 누락 시 조용히 실패한다 → apt 패키지로 설치.
+  - apt-get install -y awscli
 
   # ============================================
   # 디렉토리/볼륨/네트워크 준비
