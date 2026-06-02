@@ -84,14 +84,106 @@ function printDryRun(cfg) {
   }
 }
 
+function fmtElapsed(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}m${String(s).padStart(2, '0')}s`;
+}
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+/** 봇별 기대 job 수(expected)와 실제 /status를 비교해 집계 테이블 출력. */
+function printAggregate(stepNo, totalPeople, ppc, statuses, expected, elapsedSec) {
+  const rooms = Math.round(totalPeople / ppc);
+  console.log(`\n[step ${stepNo}] 누적 ${totalPeople}명 (${rooms}방)  경과 ${fmtElapsed(elapsedSec)}`);
+  let totalRunning = 0;
+  for (const s of statuses) {
+    const exp = expected[s.id] ?? 0;
+    const act = s.runningJobs.length;
+    totalRunning += act;
+    const lost = lostJobs(exp, act);
+    const cap = `${s.remainingCapacity}`;
+    const mark = !s.online ? '✗ offline' : lost > 0 ? `⚠ 기대 ${exp}방/실제 ${act}방 — ${lost}개 유실(봇 CPU 의심)` : '✓';
+    console.log(`  ${s.id.padEnd(11)} ${String(act).padStart(3)}방  잔여 ${cap.padStart(4)}  ${mark}`);
+  }
+  const pub = rooms * ppc;
+  const sub = rooms * Math.max(0, ppc - 1);
+  console.log(`  합계: ${rooms}방 / ${pub} pub / ${sub} sub (${pub + sub} 시뮬 클라이언트, 봇 실행중 job ${totalRunning})`);
+}
+
 async function main() {
   const cfg = parseArgs(process.argv.slice(2), DEFAULTS);
-  if (cfg.dryRun) {
-    printDryRun(cfg);
-    return;
+  if (cfg.dryRun) { printDryRun(cfg); return; }
+  if (!SECRET) { console.error('LOADTEST_AGENT_SECRET 미설정'); process.exit(1); }
+
+  const prisma = new PrismaClient();
+  const bots = await loadBots(prisma);
+  if (bots.length === 0) { console.error('enabled 봇 없음 — seed-loadtest-bots 먼저 실행'); process.exit(1); }
+  console.log(`봇 ${bots.length}대 로드: ${bots.map((b) => b.id).join(', ')}`);
+
+  const load = channelLoad(cfg.peoplePerChannel);
+  const sub = Math.max(0, cfg.peoplePerChannel - 1);
+  const spawned = []; // { botRef, jobId } — 정리용
+  const expected = {}; // botId → 기대 job 수
+  let totalPeople = 0;
+  let channelIdx = 0;
+  const startMs = Date.now();
+  let stopping = false;
+
+  // Ctrl-C: 띄운 모든 job 정리 후 종료.
+  process.on('SIGINT', async () => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`\n정리 중 — job ${spawned.length}개 DELETE...`);
+    await Promise.allSettled(spawned.map((x) => deleteJob(x.botRef, cfg.usePrivateIp, x.jobId)));
+    await prisma.$disconnect();
+    console.log('정리 완료. 종료.');
+    process.exit(0);
+  });
+
+  while (!stopping && totalPeople < cfg.maxPeople) {
+    const { channelsToAdd, stepPeople } = planStep(totalPeople, cfg);
+    if (channelsToAdd === 0) break;
+
+    let added = 0;
+    for (let k = 0; k < channelsToAdd; k++) {
+      const statuses = await Promise.all(bots.map((b) => getStatus(b, cfg.usePrivateIp)));
+      const target = pickBot(statuses, load);
+      if (!target) {
+        console.log(`\n⚠ 전 봇 포화 — ${totalPeople + added * cfg.peoplePerChannel}명에서 봇 한계 도달(서버 아님). 램프 중단.`);
+        stopping = true;
+        break;
+      }
+      channelIdx++;
+      const jobId = `ramp-voice-${channelIdx}`;
+      const botRef = bots.find((b) => b.id === target.id);
+      const r = await postJob(botRef, cfg.usePrivateIp, {
+        id: jobId, roomName: jobId, publisherCount: cfg.peoplePerChannel,
+        subscriberCount: sub, videoEnabled: cfg.video, durationSec: cfg.durationSec,
+      });
+      if (!r.ok) {
+        console.log(`  ✗ ${jobId} 발사 실패 (bot ${target.id}, status ${r.status}) — 다음 스텝 재시도`);
+        channelIdx--;
+        continue;
+      }
+      spawned.push({ botRef, jobId });
+      expected[target.id] = (expected[target.id] ?? 0) + 1;
+      added++;
+    }
+
+    totalPeople += added * cfg.peoplePerChannel;
+    const statuses = await Promise.all(bots.map((b) => getStatus(b, cfg.usePrivateIp)));
+    printAggregate(spawned.length === 0 ? 0 : Math.ceil(totalPeople / Math.max(1, stepPeople)), totalPeople, cfg.peoplePerChannel, statuses, expected, Math.floor((Date.now() - startMs) / 1000));
+
+    if (!stopping) await sleep(cfg.stepInterval * 1000);
   }
-  console.error('실제 실행은 Task 5에서 구현됩니다.');
-  process.exit(1);
+
+  if (!stopping) {
+    console.log(`\n상한 ${cfg.maxPeople}명 도달. 그라파나 확인 후 Ctrl-C로 정리하세요.`);
+    // 상한 도달 시 job들은 durationSec까지 유지 — 관찰 시간 확보. 무한 대기.
+    await new Promise(() => {});
+  }
+  await prisma.$disconnect();
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
