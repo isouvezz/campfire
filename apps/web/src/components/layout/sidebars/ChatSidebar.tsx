@@ -226,7 +226,9 @@ export const ChatSidebar = memo(function ChatSidebar({
         )}
         <div ref={scrollRef} className="h-full overflow-y-auto">
         {/* 강의 entry (사이드바 최상단 — 일반 채널과 구분되는 디자인) */}
-        {selectedClassId && <LectureEntry classId={selectedClassId} canOpen={isLectureModerator(userRole)} />}
+        {/* userRole은 글로벌 ADMIN이면 'ADMIN'으로 마스킹됨(AppShell). isLectureModerator('ADMIN')=false라
+            ADMIN이 닫힌 강의를 못 열던 버그 → 채널 생성 권한(위)과 동일하게 ADMIN을 명시 허용. */}
+        {selectedClassId && <LectureEntry classId={selectedClassId} canOpen={userRole === 'ADMIN' || isLectureModerator(userRole)} />}
 
         {/* 즐겨찾기 섹션 */}
         {selectedClassId && (
