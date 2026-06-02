@@ -529,7 +529,9 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     // rate limit (10초당 20개) — typing 은 fanout 만이지만 빈도 높아 spam 시 모든 채널
     // member 에게 push 되는 amplification.
     if (!rateLimit(`typing:${socket.user.id}`, 20, 10_000)) return;
-    socket.to(`channel:${channelId}`).emit('chat:typing', {
+    // volatile: 일시적 신호라 버퍼링/복구 대상에서 제외 — connectionStateRecovery가
+    // 재접속 시 오래된 typing을 재생해 "입장만 해도 입력중"으로 보이던 버그 방지.
+    socket.volatile.to(`channel:${channelId}`).emit('chat:typing', {
       channelId,
       userId: socket.user.id,
       userName: socket.user.name,
@@ -540,7 +542,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     const prev = typingTimers.get(key);
     if (prev) clearTimeout(prev);
     typingTimers.set(key, setTimeout(() => {
-      socket.to(`channel:${channelId}`).emit('chat:typing:stop', {
+      socket.volatile.to(`channel:${channelId}`).emit('chat:typing:stop', {
         channelId,
         userId: socket.user.id,
       });

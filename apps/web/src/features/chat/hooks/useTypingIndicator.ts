@@ -13,6 +13,9 @@ export function useTypingIndicator(channelId: string | null, socket: Socket | nu
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const lastEmitRef = useRef(0);
   const cleanupRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // (재)접속 직후 이 시각까지 도착하는 typing은 무시 — connectionStateRecovery가
+  // 재생하는 오래된 typing이 "입장만 해도 입력중"으로 보이는 것 방지(서버 volatile 보강).
+  const ignoreUntilRef = useRef(0);
 
   // 수신: 다른 사용자가 타이핑 중
   useEffect(() => {
@@ -20,6 +23,7 @@ export function useTypingIndicator(channelId: string | null, socket: Socket | nu
 
     function handleTyping(payload: { channelId: string; userId: string; userName: string }) {
       if (payload.channelId !== channelId) return;
+      if (Date.now() < ignoreUntilRef.current) return; // 재접속 직후 replay 잔여 무시
 
       setTypingUsers((prev) => {
         const filtered = prev.filter((u) => u.userId !== payload.userId);
@@ -32,11 +36,19 @@ export function useTypingIndicator(channelId: string | null, socket: Socket | nu
       setTypingUsers((prev) => prev.filter((u) => u.userId !== payload.userId));
     }
 
+    // (재)접속 시 쌓여 있던 typing 표시를 비우고, 직후 replay분을 잠시 무시.
+    function handleConnect() {
+      ignoreUntilRef.current = Date.now() + 1500;
+      setTypingUsers([]);
+    }
+
     socket.on('chat:typing', handleTyping);
     socket.on('chat:typing:stop', handleTypingStop);
+    socket.on('connect', handleConnect);
     return () => {
       socket.off('chat:typing', handleTyping);
       socket.off('chat:typing:stop', handleTypingStop);
+      socket.off('connect', handleConnect);
     };
   }, [socket, channelId]);
 
