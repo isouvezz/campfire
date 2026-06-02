@@ -23,6 +23,8 @@ vi.mock('livekit-server-sdk', () => ({
 vi.mock('@/lib/env', () => ({
   env: {
     livekit: { apiKey: () => 'test-key', apiSecret: () => 'test-secret' },
+    // route가 room_finished 처리 중 env.stt.enabled를 참조 — 미정의 시 undefined.enabled로 throw.
+    stt: { enabled: 'false' },
   },
 }));
 

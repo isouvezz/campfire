@@ -46,7 +46,7 @@ describe('GET /api/v1/messages/:messageId/thread', () => {
       id: 'reply-1', channelId: 'ch-1', threadId: 'parent-1',
       content: '답글', createdAt: new Date('2026-05-23T00:00:00Z'), updatedAt: new Date('2026-05-23T00:00:00Z'),
       user: { id: 'r-1', name: '강사', avatarUrl: null },
-      attachments: [{ id: 'a-1', fileName: 'f.png', fileSize: 10, mimeType: 'image/png', url: 'http://x/f.png' }],
+      attachments: [{ id: 'a-1', fileName: 'f.png', fileSize: 10, mimeType: 'image/png', url: '/uploads/f.png' }],
       reactions: [{ emoji: '👍', userId: 'u-2', user: { name: '학생' } }],
     }]);
     const res = await GET(new NextRequest('http://localhost/api/v1/messages/parent-1/thread'), ctx());
@@ -78,11 +78,11 @@ describe('POST /api/v1/messages/:messageId/thread', () => {
       id: 'reply-1', channelId: 'ch-1', threadId: 'parent-1', content: '첨부답글',
       createdAt: new Date(), updatedAt: new Date(),
       user: { id: 'u-1', name: '나', avatarUrl: null },
-      attachments: [{ id: 'a-1', fileName: 'f.png', fileSize: 10, mimeType: 'image/png', url: 'http://x/f.png' }],
+      attachments: [{ id: 'a-1', fileName: 'f.png', fileSize: 10, mimeType: 'image/png', url: '/uploads/f.png' }],
     });
     const req = new Request('http://localhost/api/v1/messages/parent-1/thread', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: '첨부답글', attachments: [{ fileName: 'f.png', fileSize: 10, mimeType: 'image/png', url: 'http://x/f.png' }] }),
+      body: JSON.stringify({ content: '첨부답글', attachments: [{ fileName: 'f.png', fileSize: 10, mimeType: 'image/png', url: '/uploads/f.png' }] }),
     });
     const res = await POST(req, { params: Promise.resolve({ messageId: 'parent-1' }) });
     expect(res.status).toBe(201);
