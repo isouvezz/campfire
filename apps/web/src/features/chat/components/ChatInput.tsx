@@ -821,7 +821,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       </div>
 
       {/* 글자 수 경고만 표시 (단축키 힌트 제거 — 컴팩트화) */}
-      {/* 서버 하드캡: ABSOLUTE_MAX_MESSAGE_LENGTH = 2000 (lib/system-settings.ts) */}
+      {/* 서버 하드캡 2000자 (messages route). 초과 시 .txt 첨부로 전환 — lib/long-message.ts */}
       {charCount > 1700 && (
         <div className="mt-1 px-1 text-right text-[10px]">
           <span className={charCount > 2000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>

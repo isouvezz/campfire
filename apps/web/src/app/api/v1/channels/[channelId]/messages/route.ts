@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { SendMessageSchema, isManagementRole, parseContentMentions, serializePoll } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
-import { getMaxUploadSizeBytes, getMaxMessageLength } from '@/lib/system-settings';
+import { getMaxUploadSizeBytes } from '@/lib/system-settings';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
@@ -163,10 +163,9 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid input', details: parsed.error.flatten() } }, { status: 400 });
   }
 
-  const maxMessageLength = await getMaxMessageLength();
-  if (parsed.data.content.length > maxMessageLength) {
+  if (parsed.data.content.length > 2000) {
     return NextResponse.json(
-      { error: { code: 'VALIDATION_ERROR', message: `메시지는 ${maxMessageLength}자 이내여야 합니다` } },
+      { error: { code: 'VALIDATION_ERROR', message: '메시지는 2000자 이내여야 합니다' } },
       { status: 400 },
     );
   }
