@@ -47,6 +47,7 @@ import {
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
+import { hapticLight } from '@/lib/mobile-bridge';
 
 interface MessageListProps {
   messages: MessageDto[];
@@ -167,7 +168,7 @@ const MessageItem = memo(function MessageItem({
 
   function handleTouchStart() {
     if (isOptimistic) return;
-    longPressRef.current = setTimeout(() => setShowMobileMenu(true), MOBILE_LONG_PRESS_DURATION_MS);
+    longPressRef.current = setTimeout(() => { hapticLight(); setShowMobileMenu(true); }, MOBILE_LONG_PRESS_DURATION_MS);
   }
 
   function handleTouchEnd() {

@@ -25,6 +25,28 @@ interface SplashScreenPlugin {
   hide(opts: { fadeOutDuration: number }): Promise<void>;
 }
 
+/** @capacitor/haptics의 최소 인터페이스 — 패키지 미설치 시 타입 안전 접근용 */
+interface HapticsPlugin {
+  impact(options: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }): Promise<void>;
+}
+
+/**
+ * 경량 햅틱 피드백(LIGHT impact)을 트리거한다. 웹/데스크톱에선 no-op.
+ * 동기 호출 가능(fire-and-forget) — 이벤트 핸들러에서 직접 호출.
+ */
+export function hapticLight(): void {
+  if (!isNativeMobile()) return;
+  void (async () => {
+    try {
+      const { registerPlugin } = await import('@capacitor/core');
+      const Haptics = registerPlugin<HapticsPlugin>('Haptics');
+      await Haptics.impact({ style: 'LIGHT' });
+    } catch {
+      /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+    }
+  })();
+}
+
 /**
  * 네이티브 스플래시 스크린을 숨긴다. 웹/데스크톱에선 no-op.
  * launchAutoHide: false 설정 시 앱이 준비 신호를 직접 보내야 한다.

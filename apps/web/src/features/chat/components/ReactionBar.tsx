@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactionGroup } from '@campfire/shared';
 import { useCustomEmojiCtx } from './CustomEmojiContext';
+import { hapticLight } from '@/lib/mobile-bridge';
 
 interface ReactionBarProps {
   messageId: string;
@@ -76,6 +77,7 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
   }, [messageId, applyOptimisticToggle]);
 
   function toggleReaction(emoji: string) {
+    hapticLight();
     applyOptimisticToggle(emoji);
 
     // fromBar: true — ReactionBar가 이미 낙관적 업데이트를 직접 적용했으므로 리스너가 중복 적용 안 하도록
