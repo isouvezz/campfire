@@ -105,6 +105,7 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
         <button
           type="button"
           onClick={() => setTextPreviewOpen(true)}
+          // 버튼은 일부 UA에서 text-center가 기본이라 카드 정렬 위해 text-left 추가 (앵커는 불필요)
           className={`${cardClass} text-left`}
           aria-label={`${attachment.fileName} 미리보기`}
         >
