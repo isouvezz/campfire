@@ -12,9 +12,26 @@
 
 ---
 
-## WS-A. 코드 스플리팅 (저위험, 여기서 검증 가능)
+## WS-A. 코드 스플리팅 (측정 기반 재초점)
 
-무거운 기능을 `next/dynamic`으로 지연 로딩해 초기 JS·하이드레이션 비용을 줄인다. 각 전환은 독립·가역.
+### 측정 결과 (2026-06-02 빌드)
+- 채팅 라우트 **First Load JS ≈ 103kB로 이미 작음**(라우트별 437B + 공유 102kB). LiveKit(464KB·1.2MB 청크)·lowlight(5.7MB 청크) 등 거대 의존성은 **이미 비동기 청크**(초기 로드 밖). → 프레임워크 레벨 코드스플릿이 이미 양호.
+- 따라서 **모달 수동 분리(ClassSettings·Search·Recordings)는 콜드스타트 실익 미미 → 드롭**(YAGNI).
+- **진짜 레버**: `VideoPanel`이 항상 마운트인데 `VideoRoom`(LiveKit 본체)을 **정적 import** → 화상 미사용 채팅 세션에도 LiveKit이 하이드레이션 시 eager 로드됨.
+
+### 적용 (완료)
+- `VideoPanel.tsx`: `VideoRoom`을 `next/dynamic`(ssr:false)로 전환 → 연결 수립 시에만 LiveKit 청크 로드. (커밋 `bd5f9bf2`)
+- `VoicePanel.tsx`: `VoiceRoom` 동일 전환(일관화). (커밋 `32340fb7`)
+- 검증: typecheck clean, build 성공, diff는 import 한정. First Load JS 표는 불변(LiveKit는 원래 비동기였음 — 이득은 eager 하이드레이션 parse/eval 제거).
+- ⚠️ **머지 전 런타임 QA 필수**(이 환경엔 LiveKit 서버 없음): 화상/음성 입장 시 연결·렌더·탭전환·PiP 정상, 미입장 시 LiveKit 청크 미로드(네트워크 탭) 확인.
+
+### 보류/참고
+- 5.7MB 거대 청크(추정 lowlight 전체 언어 등)는 이미 비동기지만 별도 조사 가치 있음(후속).
+
+---
+
+### (드롭됨) 원안: 모달 수동 분리
+> 측정 결과 실익 미미로 보류. 아래는 참고용.
 
 ### A0. 베이스라인 측정
 - [ ] `pnpm --filter @campfire/web build` 후 첫 진입 라우트의 First Load JS / 주요 청크 크기 기록(빌드 출력). 비교 기준 확보.
