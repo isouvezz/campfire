@@ -1,0 +1,103 @@
+# 모바일 Phase 1 — 콜드스타트 구현 플랜
+
+> 로드맵: `docs/superpowers/specs/2026-06-02-mobile-near-native-roadmap.md`
+> 목표: 런치 시 흰 화면 제거 + 초기 번들·하이드레이션 단축으로 "앱처럼 즉시 뜬다" 체감. 데스크톱 무수정, 전부 가산·롤백 가능.
+
+## 검증 경계 (중요)
+- **WS-A 코드 스플리팅**: 이 환경에서 `build`/`typecheck`로 검증 가능 → 서브에이전트로 구현·검증.
+- **WS-B 스플래시**: 네이티브 리소스 + iOS/Android 빌드 필요 → 코드/설정은 작성하되 **실기기 QA는 오너 머신**.
+- **WS-C 서비스워커**: 캐시 stale 위험(풋건) + 실기기 검증 필요 → **보수적으로, 가장 마지막**. Phase 1 내에서도 분리 출시.
+
+순서: **WS-A → WS-B → WS-C**.
+
+---
+
+## WS-A. 코드 스플리팅 (저위험, 여기서 검증 가능)
+
+무거운 기능을 `next/dynamic`으로 지연 로딩해 초기 JS·하이드레이션 비용을 줄인다. 각 전환은 독립·가역.
+
+### A0. 베이스라인 측정
+- [ ] `pnpm --filter @campfire/web build` 후 첫 진입 라우트의 First Load JS / 주요 청크 크기 기록(빌드 출력). 비교 기준 확보.
+
+### A1. 후보 식별 (먼저 조사)
+- [ ] AppShell 및 패널에서 항상 top-level import 되지만 초기에 불필요한 무거운 컴포넌트 목록화:
+  - 후보: `ClassSettingsModal`, `SearchModal`/`SearchResultsView`, `ClassMonitoringView`(recordings), `KeyboardShortcutsModal`, `DailyPopupViewer`.
+  - ⚠️ **VideoPanel/VoicePanel 주의**: 현재 `h-0 overflow-hidden`으로 **항상 마운트**되어 LiveKit 연결을 유지할 수 있음. 지연 로딩 시 연결 lifecycle이 깨질 수 있으니 **함부로 dynamic 처리 금지** — 마운트 의존성 확인 전까지 제외. (별도 조사 결과로 판단)
+- [ ] 각 후보가 (a) 모달/조건부 렌더라 초기에 안 보이는지, (b) 마운트 상태에 의존하는 부수효과가 없는지 확인.
+
+### A2. 안전한 후보부터 dynamic 전환 (모달류)
+대상 예: `ClassSettingsModal`. 패턴:
+```tsx
+// 변경 전: import { ClassSettingsModal } from '@/components/ui/ClassSettingsModal';
+import dynamic from 'next/dynamic';
+const ClassSettingsModal = dynamic(
+  () => import('@/components/ui/ClassSettingsModal').then((m) => m.ClassSettingsModal),
+  { ssr: false },
+);
+```
+- [ ] 모달은 `{isOpen && <Modal/>}`로 조건부 렌더되므로 `ssr:false` + 첫 오픈 시 로드가 안전.
+- [ ] named export면 `.then((m) => m.X)`로 매핑. default export면 그대로.
+- [ ] 전환 후 `pnpm --filter @campfire/web typecheck` clean, `build` 성공, 해당 기능 수동 오픈 동작(개발 서버) 확인.
+- [ ] 후보별로 **1 커밋씩**(독립 롤백). 예: `perf(web): ClassSettingsModal 지연 로딩`.
+
+### A3. 측정·정리
+- [ ] A0 대비 First Load JS 감소 기록. 효과 없는 전환은 되돌림(YAGNI).
+- [ ] 데스크톱 회귀 없음 확인(모달 오픈/검색/설정 정상).
+
+---
+
+## WS-B. 네이티브 스플래시 (코드/설정 작성 · 실기기 QA는 오너)
+
+런치~첫 페인트 사이 흰 화면을 브랜디드 스플래시로 가린다.
+
+### B1. 플러그인·설정
+- [ ] `apps/mobile`에 `@capacitor/splash-screen` 추가(버전 6.x, 다른 Capacitor 플러그인과 정렬).
+- [ ] `capacitor.config.ts` plugins에 추가:
+```ts
+SplashScreen: {
+  launchAutoHide: false,        // 웹이 준비 신호 줄 때까지 유지
+  backgroundColor: '#1e1f22',   // 앱 배경과 일치
+  showSpinner: false,
+  // iOS fade
+  launchFadeOutDuration: 200,
+},
+```
+- [ ] 스플래시 리소스 생성: `pnpm exec capacitor-assets generate`(기존 아이콘 파이프라인과 동일, `assets/` README 참조) → iOS/Android 스플래시 이미지. `cap sync`.
+
+### B2. 웹에서 hide 호출 (네이티브 전용)
+- [ ] `mobile-bridge.ts`에 `hideSplash()` 추가: 네이티브에서만 `@capacitor/splash-screen`의 `SplashScreen.hide({ fadeOutDuration: 200 })` 호출.
+- [ ] `AppShell`에서 **첫 의미있는 페인트 후** 1회 호출. 기준: 초기 클래스/채널 데이터가 로드되어 첫 화면이 그려진 시점(예: classes 로드 완료 + 첫 렌더 후 `requestAnimationFrame`). 실패/타임아웃 안전망으로 마운트 후 최대 N초 뒤 강제 hide.
+- [ ] `isNativeMobile()` 가드로 데스크톱·모바일웹 무영향.
+
+### B3. 검증 (오너 머신)
+- [ ] iOS/Android 빌드 후 실기기: 런치 → 브랜디드 스플래시 유지 → 앱 첫 화면에서 자연스러운 페이드 아웃. 흰 화면 없음.
+- [ ] 느린 네트워크에서 스플래시가 과도하게 오래 걸리지 않는지(안전망 타임아웃 동작) 확인.
+
+---
+
+## WS-C. 서비스워커 셸 캐싱 (가장 마지막 · 보수적)
+
+재실행 페인트 가속 + 일시 오프라인 내성. **stale 콘텐츠 위험**이 커서 보수적으로.
+
+### C1. 설계 가드
+- [ ] 캐싱 대상은 **정적 셸 자산만**(`/_next/static/*`, 폰트, 아이콘) — cache-first.
+- [ ] HTML/문서·API 응답은 **항상 network-first**(또는 캐시 안 함) → 콘텐츠 staleness 방지.
+- [ ] SW 버전·즉시 활성화(skipWaiting/clientsClaim) + 배포 시 캐시 무효화 전략 명시.
+- [ ] ⚠️ SW는 출처(origin) 전체에 적용되어 **데스크톱 웹 사용자에게도 영향** → 안전한 자산-only 정책으로 한정하고, 단계적(소수 자산부터) 롤아웃.
+
+### C2. 구현
+- [ ] next-pwa 또는 경량 커스텀 SW 중 택1(조사 후 결정). 등록은 native/모바일웹 동일하게 적용하되 정책은 자산-only.
+- [ ] 빌드 성공·SW 등록 확인.
+
+### C3. 검증 (오너 머신/스테이징)
+- [ ] 재실행 페인트 개선 측정.
+- [ ] **배포 후 새 버전이 즉시 반영되는지(stale 안 됨)** 반드시 확인 — staleness 회귀 0이 합격 기준.
+- [ ] 일시 오프라인에서 셸 로드 확인.
+
+---
+
+## Phase 1 완료 기준
+- WS-A 빌드 출력상 First Load JS 측정 감소 + 데스크톱 회귀 0.
+- WS-B 실기기에서 런치 흰 화면 제거(오너 QA 통과).
+- WS-C 자산 캐싱 동작 + **콘텐츠 staleness 회귀 0**(오너/스테이징 QA 통과).
+- 전 항목 `isNativeMobile()`/자산-only로 게이팅되어 즉시 롤백 가능.
