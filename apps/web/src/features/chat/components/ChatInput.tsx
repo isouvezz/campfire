@@ -19,6 +19,7 @@ import { useChannelDraft } from '../hooks/useChannelDraft';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 import { isOverLengthLimit, buildTextAttachmentFile, LONG_MESSAGE_PLACEHOLDER } from '../lib/long-message';
 
 const lowlight = createLowlight(common);
@@ -370,6 +371,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // 전송 성공 시 clearDraft()로 정리.
   const { clearDraft } = useChannelDraft(channelId ?? null, editor);
 
+  const { toast } = useToast();
+
   // disabled 변경 시 editable 업데이트
   useEffect(() => {
     if (editor) editor.setEditable(!disabled);
@@ -570,12 +573,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       filesRef.current = [];
     } catch {
       // 업로드/전송 실패 — 입력과 첨부를 보존해 사용자가 재시도할 수 있게 둔다.
+      toast('메시지 전송에 실패했습니다. 다시 시도해주세요.', 'error');
     } finally {
       sendingRef.current = false;
       setIsSending(false);
       requestAnimationFrame(() => editor?.commands.focus());
     }
-  }, [pendingLong, clearDraft, editor]);
+  }, [pendingLong, clearDraft, editor, uploadFile, toast]);
 
   // 아직 결과도 오류도 없는 파일 = 실제로 업로드 중인 파일 (handleSubmit의 가드와 동일 기준)
   const hasUploading = files.some((f) => !f.result && !f.error);
