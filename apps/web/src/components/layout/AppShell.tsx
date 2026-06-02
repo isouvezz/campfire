@@ -454,6 +454,11 @@ export function AppShell() {
     // 네이티브 WebView 전용 레이아웃 스코프(globals.css의 html.is-native-mobile 규칙).
     // 문서 스크롤 잠금·동적 뷰포트·가로 오버플로 차단 — 브라우저/데스크톱엔 미적용.
     document.documentElement.classList.add('is-native-mobile');
+    // 줌 잠금 — iOS는 16px 미만 입력창 포커스 시 자동 확대하고 안 풀려, 레이아웃 뷰포트가
+    // 좁아지며 콘텐츠가 화면 너비를 뚫음(가로 스크롤 원인). 앱이라 줌 불필요 → scale 고정.
+    // (브라우저/모바일웹은 이 분기 안 타서 핀치줌 a11y 유지.)
+    const vp = document.querySelector('meta[name="viewport"]');
+    if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
     void initMobilePush(
       (token, platform) => {
         void fetch('/api/v1/devices/register', {
