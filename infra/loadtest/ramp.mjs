@@ -8,7 +8,7 @@ import { planStep, channelLoad, parseArgs, pickBot, lostJobs, parseBots } from '
 const DEFAULTS = {
   peoplePerChannel: 5, video: true, coarseStep: 25, fineStep: 5,
   coarseUntil: 200, maxPeople: 400, stepInterval: 30, durationSec: 2400,
-  usePrivateIp: false, dryRun: false, bots: '',
+  usePrivateIp: false, dryRun: false, bots: '', realRoom: '',
 };
 
 const SECRET = process.env.LOADTEST_AGENT_SECRET;
@@ -133,6 +133,7 @@ async function main() {
     if (prisma) await prisma.$disconnect();
     process.exit(1);
   }
+  if (cfg.realRoom) console.log(`⭐ 1번 방 = 실제 룸 "${cfg.realRoom}" — 이 룸의 URL로 입장해 실부하 체감 (나머지는 합성 방)`);
 
   const load = channelLoad(cfg.peoplePerChannel);
   const sub = Math.max(0, cfg.peoplePerChannel - 1);
@@ -172,7 +173,8 @@ async function main() {
         break;
       }
       channelIdx++;
-      const jobId = `ramp-voice-${channelIdx}`;
+      // --real-room 지정 시 1번 방을 실제 룸으로 — 운영자가 그 URL로 들어가 실부하 체감(나머지는 합성 룸)
+      const jobId = (cfg.realRoom && channelIdx === 1) ? cfg.realRoom : `ramp-voice-${channelIdx}`;
       const botRef = bots.find((b) => b.id === target.id);
       const r = await postJob(botRef, cfg.usePrivateIp, {
         id: jobId, roomName: jobId, publisherCount: cfg.peoplePerChannel,
