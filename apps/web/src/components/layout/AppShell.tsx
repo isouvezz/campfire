@@ -451,6 +451,9 @@ export function AppShell() {
   // 토큰 등록 + 알림 탭 라우팅.
   useEffect(() => {
     if (!isNativeMobile()) return;
+    // 네이티브 WebView 전용 레이아웃 스코프(globals.css의 html.is-native-mobile 규칙).
+    // 문서 스크롤 잠금·동적 뷰포트·가로 오버플로 차단 — 브라우저/데스크톱엔 미적용.
+    document.documentElement.classList.add('is-native-mobile');
     void initMobilePush(
       (token, platform) => {
         void fetch('/api/v1/devices/register', {
@@ -852,7 +855,7 @@ export function AppShell() {
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
 
   return (
-    <div className="flex h-[calc(100vh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] bg-[#313338] text-white">
+    <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-[#313338] text-white">
       <SidebarShell
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
