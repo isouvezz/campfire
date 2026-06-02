@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { channelLoad, planStep, pickBot, lostJobs, parseArgs } from '../../lib/ramp-plan.mjs';
+import { channelLoad, planStep, pickBot, lostJobs, parseArgs, parseBots } from '../../lib/ramp-plan.mjs';
 
 test('channelLoad: 5명 방 = pub5 + sub4 = 9', () => {
   assert.equal(channelLoad(5), 9);
@@ -99,4 +99,23 @@ test('parseArgs: 알 수 없는 플래그가 뒤따르는 실제 플래그를 �
 test('parseArgs: 알 수 없는 value 플래그는 자기 값만 소비', () => {
   const r = parseArgs(['--bogus', 'x', '--dry-run'], DEFAULTS);
   assert.equal(r.dryRun, true);
+});
+
+test('parseBots: id=host 목록 파싱 (기본 포트 8080)', () => {
+  const bots = parseBots('loadtest-1=10.0.1.171,loadtest-2=10.0.1.214');
+  assert.deepEqual(bots, [
+    { id: 'loadtest-1', publicIp: '10.0.1.171', privateIp: null, agentPort: 8080 },
+    { id: 'loadtest-2', publicIp: '10.0.1.214', privateIp: null, agentPort: 8080 },
+  ]);
+});
+test('parseBots: host:port 명시 + 공백 허용', () => {
+  const bots = parseBots(' loadtest-1=10.0.1.171:9090 , loadtest-2=10.0.1.214 ');
+  assert.equal(bots[0].agentPort, 9090);
+  assert.equal(bots[1].agentPort, 8080);
+});
+test('parseBots: 빈 문자열 → 빈 배열', () => {
+  assert.deepEqual(parseBots(''), []);
+});
+test('parseBots: 잘못된 항목(= 없음)은 throw', () => {
+  assert.throws(() => parseBots('loadtest-1'), /--bots/);
 });

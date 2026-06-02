@@ -2,13 +2,13 @@
 // 음성채널 램프업 부하 드라이버.
 // 5명 비디오 음성방을 봇 agent에 점진 분배. 서버 죽음은 어드민 /server-health 그라파나로 관찰.
 // 사용법: node infra/loadtest/ramp.mjs [--dry-run] [--max-people 400] ...
-import { planStep, channelLoad, parseArgs, pickBot, lostJobs } from './lib/ramp-plan.mjs';
-import { PrismaClient } from '@prisma/client';
+import { planStep, channelLoad, parseArgs, pickBot, lostJobs, parseBots } from './lib/ramp-plan.mjs';
+// 주의: @prisma/client 는 DB 모드에서만 lazy import (--bots 사용 시 prisma 미설치 환경에서도 동작).
 
 const DEFAULTS = {
   peoplePerChannel: 5, video: true, coarseStep: 25, fineStep: 5,
   coarseUntil: 200, maxPeople: 400, stepInterval: 30, durationSec: 2400,
-  usePrivateIp: false, dryRun: false,
+  usePrivateIp: false, dryRun: false, bots: '',
 };
 
 const SECRET = process.env.LOADTEST_AGENT_SECRET;
@@ -116,14 +116,23 @@ async function main() {
   if (cfg.dryRun) { printDryRun(cfg); return; }
   if (!SECRET) { console.error('LOADTEST_AGENT_SECRET 미설정'); process.exit(1); }
 
-  const prisma = new PrismaClient();
-  const bots = await loadBots(prisma);
+  // 봇 목록: --bots 지정 시 DB 없이 직접 사용(prisma 미로딩), 아니면 DB(LoadtestBot)에서 조회.
+  let prisma = null;
+  let bots;
+  if (cfg.bots) {
+    bots = parseBots(cfg.bots);
+    console.log(`봇 ${bots.length}대 (--bots 직접 지정): ${bots.map((b) => `${b.id}@${b.publicIp}:${b.agentPort}`).join(', ')}`);
+  } else {
+    const { PrismaClient } = await import('@prisma/client');
+    prisma = new PrismaClient();
+    bots = await loadBots(prisma);
+    console.log(`봇 ${bots.length}대 DB 로드: ${bots.map((b) => b.id).join(', ')}`);
+  }
   if (bots.length === 0) {
-    console.error('enabled 봇 없음 — seed-loadtest-bots 먼저 실행');
-    await prisma.$disconnect();
+    console.error('봇 없음 — --bots 인자를 주거나 seed-loadtest-bots 먼저 실행');
+    if (prisma) await prisma.$disconnect();
     process.exit(1);
   }
-  console.log(`봇 ${bots.length}대 로드: ${bots.map((b) => b.id).join(', ')}`);
 
   const load = channelLoad(cfg.peoplePerChannel);
   const sub = Math.max(0, cfg.peoplePerChannel - 1);
@@ -142,7 +151,7 @@ async function main() {
     aborted = true;
     console.log(`\n정리 중 — job ${spawned.length}개 DELETE...`);
     await Promise.allSettled(spawned.map((x) => deleteJob(x.botRef, cfg.usePrivateIp, x.jobId)));
-    await prisma.$disconnect();
+    if (prisma) await prisma.$disconnect();
     console.log('정리 완료. 종료.');
     process.exit(0);
   });
@@ -192,7 +201,7 @@ async function main() {
     console.log(`\n${why} — 현재 부하 유지 중. 그라파나 확인 후 Ctrl-C로 정리하세요.`);
     await new Promise(() => {});
   }
-  await prisma.$disconnect();
+  if (prisma) await prisma.$disconnect();
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
