@@ -22,7 +22,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, DisconnectReason, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell, Power } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
@@ -721,6 +721,7 @@ function MoreActionsMenu({
   isScreenOn,
   onToggleScreenShare,
   onCallAbsent,
+  onCloseLecture,
 }: {
   isModerator: boolean;
   layout?: VideoLayout;
@@ -738,6 +739,7 @@ function MoreActionsMenu({
   isScreenOn?: boolean;
   onToggleScreenShare?: () => void;
   onCallAbsent?: () => void;
+  onCloseLecture?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -865,6 +867,18 @@ function MoreActionsMenu({
                 )}
               </>
             )}
+            {/* 강의 종료하기 — 모더레이터 전용, 메뉴 최하단. deleteRoom으로 전원 연결 종료 */}
+            {onCloseLecture && (
+              <>
+                <div className="my-1 border-t border-zinc-700/60" />
+                <MenuItem
+                  icon={<Power size={14} className="text-red-400" />}
+                  label="강의 종료하기"
+                  onClick={handle(onCloseLecture)}
+                  danger
+                />
+              </>
+            )}
       </PortalPopover>
     </div>
   );
@@ -876,19 +890,23 @@ function MenuItem({
   onClick,
   active,
   disabled,
+  danger,
 }: {
   icon: React.ReactNode;
   label: string;
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
+  danger?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
       className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-        active ? 'bg-orange-600/15 text-orange-300' : 'text-zinc-200 hover:bg-zinc-700'
+        danger
+          ? 'text-red-400 hover:bg-red-500/10'
+          : active ? 'bg-orange-600/15 text-orange-300' : 'text-zinc-200 hover:bg-zinc-700'
       }`}
     >
       {icon}
@@ -1197,34 +1215,21 @@ function VideoControlBar({
           isScreenOn={isScreenOn}
           onToggleScreenShare={toggleScreenShare}
           onCallAbsent={canCallAbsent ? () => setCallDialogOpen(true) : undefined}
+          onCloseLecture={canCallAbsent ? () => setConfirmState({
+            message: '강의를 종료하시겠습니까? 모든 참가자의 연결이 종료됩니다.',
+            confirmLabel: '강의 종료',
+            onConfirm: () => {
+              setConfirmState(null);
+              void (async () => {
+                try {
+                  await fetch(`/api/v1/classes/${classId}/lecture/close`, { method: 'POST' });
+                } catch { /* 무시 — deleteRoom이 곧 모두를 끊음 */ }
+                onDisconnect();
+              })();
+            },
+          }) : undefined}
         />
       </div>
-
-      {/* 강의 닫기 — 모더레이터 전용. deleteRoom으로 모든 참가자 연결 종료. 녹화 활성화 여부와 무관. */}
-      {canCallAbsent && (
-        <>
-          <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
-          <button
-            onClick={() => setConfirmState({
-              message: '강의를 종료하시겠습니까? 모든 참가자의 연결이 종료됩니다.',
-              confirmLabel: '강의 종료',
-              onConfirm: () => {
-                setConfirmState(null);
-                void (async () => {
-                  try {
-                    await fetch(`/api/v1/classes/${classId}/lecture/close`, { method: 'POST' });
-                  } catch { /* 무시 — deleteRoom이 곧 모두를 끊음 */ }
-                  onDisconnect();
-                })();
-              },
-            })}
-            className="hidden sm:flex items-center gap-1.5 rounded-full bg-orange-700 px-4 py-2 text-[13px] font-medium text-white hover:bg-orange-600 transition-colors shrink-0"
-            aria-label="강의 종료"
-          >
-            강의 닫기
-          </button>
-        </>
-      )}
 
       {/* 퇴장 */}
       <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
