@@ -717,8 +717,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           </button>
           <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={handleFileSelect} className="hidden" />
 
-          {/* TipTap 에디터 */}
-          <div className="flex-1 min-w-0">
+          {/* TipTap 에디터 — self-center: 한 줄일 때 버튼 행 높이 안에서 세로 중앙 정렬.
+              멀티라인이면 에디터가 가장 커져 self-center 무효 → 버튼은 items-end로 하단 정렬 유지. */}
+          <div className="flex-1 min-w-0 self-center">
             <EditorContent editor={editor} />
           </div>
 
