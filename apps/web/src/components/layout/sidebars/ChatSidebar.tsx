@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Hash, Megaphone, ChevronDown, ChevronRight, X, PhoneOff, Lock, Settings, FolderPlus, Plus, BellOff } from 'lucide-react';
+import { Hash, Megaphone, X, PhoneOff, Lock, Settings, FolderPlus, Plus, BellOff } from 'lucide-react';
 import { safeSessionStorage } from '@/lib/storage';
 import { DndContext, DragOverlay, closestCorners, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useSortable, arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -122,7 +122,6 @@ export const ChatSidebar = memo(function ChatSidebar({
     }
   }, []);
 
-  const [dmCollapsed, setDmCollapsed] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
@@ -378,25 +377,21 @@ export const ChatSidebar = memo(function ChatSidebar({
         {selectedClassId && (
           <div className="px-2 py-2">
             <div className="flex items-center gap-1 px-1 py-0.5">
-              <button
-                onClick={() => setDmCollapsed((v) => !v)}
-                className="flex flex-1 items-center gap-1 text-[12px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-200"
-              >
-                <span>다이렉트 메시지</span>
-                {dmCollapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
-              </button>
+              <span className="flex-1 text-[12px] font-semibold uppercase tracking-wider text-zinc-400">
+                다이렉트 메시지
+              </span>
               <button
                 type="button"
                 onClick={() => setShowNewDmModal(true)}
-                className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+                className="rounded p-1 text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
                 title="새 메시지"
                 aria-label="새 메시지"
               >
-                <Plus size={11} />
+                <Plus size={13} />
               </button>
             </div>
 
-            {!dmCollapsed && dmList.length > 0 && (
+            {dmList.length > 0 && (
               <ul className="mt-1 space-y-1.5">
                 {sortedDmList.map((dm) => {
                   const dmUnread = effectiveUnread.get(dm.channelId) ?? 0;
