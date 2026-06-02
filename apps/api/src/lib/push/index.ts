@@ -13,8 +13,20 @@ export async function sendPushToUsers(
   badgeByUser?: Map<string, number>,
 ): Promise<void> {
   if (userIds.length === 0) return;
+
+  // 방해금지(DND)인 유저는 푸시 발송 제외 — User.status는 서버 영속 상태라 발송 단에서 존중한다.
+  // DND만 차단: IDLE(자동 자리비움)·INVISIBLE은 제외 대상 아님(본인 알림은 받아야 함).
+  // 안읽음/뱃지 카운트는 호출 측에서 그대로 누적되며, 여기선 '알림 발송'만 억제한다.
+  const dndUsers = await prisma.user.findMany({
+    where: { id: { in: userIds }, status: 'DND' },
+    select: { id: true },
+  });
+  const dndSet = new Set(dndUsers.map((u) => u.id));
+  const targetIds = dndSet.size > 0 ? userIds.filter((id) => !dndSet.has(id)) : userIds;
+  if (targetIds.length === 0) return;
+
   const rows = await prisma.deviceToken.findMany({
-    where: { userId: { in: userIds } },
+    where: { userId: { in: targetIds } },
     select: { userId: true, token: true, platform: true },
   });
   if (rows.length === 0) return;
