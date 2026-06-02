@@ -41,7 +41,6 @@ const SECTIONS: SettingSection[] = [
     title: '클래스 설정',
     settings: [
       { key: 'livekit.maxParticipants', label: '최대 화상 참가자', description: '화상 채널에 동시 참여 가능한 최대 인원입니다.', type: 'number', defaultDisplay: '300명' },
-      { key: 'site.maxMessageLength', label: '최대 메시지 길이', description: '채팅 메시지 한 건의 최대 문자 수입니다 (절대 상한 2000자).', type: 'number', defaultDisplay: '2000자' },
     ],
   },
   {

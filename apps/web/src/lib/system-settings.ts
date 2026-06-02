@@ -2,8 +2,6 @@ import { prisma } from '@/lib/prisma';
 
 const TTL_MS = 30_000;
 
-const ABSOLUTE_MAX_MESSAGE_LENGTH = 2000;
-
 const EXT_TO_MIME: Record<string, string> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -103,13 +101,6 @@ export async function getAllowedMimeTypes(): Promise<ReadonlySet<string>> {
   }
   if (set.size === 0) return DEFAULT_ALLOWED_MIME_TYPES;
   return set;
-}
-
-export async function getMaxMessageLength(): Promise<number> {
-  const map = await loadAll();
-  const n = readNumber(map.get('site.maxMessageLength'));
-  if (n === null || n <= 0) return ABSOLUTE_MAX_MESSAGE_LENGTH;
-  return Math.min(n, ABSOLUTE_MAX_MESSAGE_LENGTH);
 }
 
 export async function isRecordingEnabled(): Promise<boolean> {

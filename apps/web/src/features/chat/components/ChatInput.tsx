@@ -22,6 +22,9 @@ import { getAvatarColor } from '@/lib/avatar-color';
 import { getRoleLabel } from '@campfire/shared';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
+import { isOverLengthLimit, buildTextAttachmentFile, LONG_MESSAGE_PLACEHOLDER, MAX_MESSAGE_LENGTH } from '../lib/long-message';
 
 const lowlight = createLowlight(common);
 
@@ -58,6 +61,11 @@ export interface ChatInputHandle {
 
 export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, onTypingStop, disabled, classId, channelId, channelName, channelType }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
+  const [pendingLong, setPendingLong] = useState<{
+    content: string;
+    mentionedUserIds: string[];
+    existing: NonNullable<PendingFile['result']>[];
+  } | null>(null);
   const [isSending, setIsSending] = useState(false);
   // isSending state는 React batch 때문에 같은 microtask 내 중복 호출 시 stale.
   // 동기 ref 가드로 Enter 빠른 중복 발화에서 한 번만 통과 보장.
@@ -367,6 +375,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // 전송 성공 시 clearDraft()로 정리.
   const { clearDraft } = useChannelDraft(channelId ?? null, editor);
 
+  const { toast } = useToast();
   // 멘션 후보 프리로드(클래스 진입 시 1회) — 팝업은 이 목록을 클라에서 즉시 필터(서버 왕복 제거).
   const { members: mentionMembers, groups: mentionGroups } = useMentionData(classId ?? null);
 
@@ -528,6 +537,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     const hasUploading = filesRef.current.some((f) => !f.result && !f.error);
     if ((!content && uploadedFiles.length === 0) || hasUploading) return;
 
+    if (isOverLengthLimit(content)) {
+      setPendingLong({ content, mentionedUserIds, existing: uploadedFiles });
+      return;
+    }
+
     sendingRef.current = true;
     setIsSending(true);
 
@@ -544,6 +558,34 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       requestAnimationFrame(() => editor.commands.focus());
     }
   }, [editor, clearDraft]);
+
+  const confirmLongMessage = useCallback(async () => {
+    if (!pendingLong) return;
+    const { content, mentionedUserIds, existing } = pendingLong;
+    setPendingLong(null);
+    sendingRef.current = true;
+    setIsSending(true);
+    try {
+      const uploaded = await uploadFile(buildTextAttachmentFile(content), () => {});
+      if (!uploaded) throw new Error('upload failed');
+      await onSendRef.current(
+        LONG_MESSAGE_PLACEHOLDER,
+        [...existing, uploaded],
+        mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
+      );
+      clearDraft();
+      onTypingStopRef.current?.();
+      setFiles([]);
+      filesRef.current = [];
+    } catch {
+      // 업로드/전송 실패 — 입력과 첨부를 보존해 사용자가 재시도할 수 있게 둔다.
+      toast('메시지 전송에 실패했습니다. 다시 시도해주세요.', 'error');
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+      requestAnimationFrame(() => editor?.commands.focus());
+    }
+  }, [pendingLong, clearDraft, editor, uploadFile, toast]);
 
   // 아직 결과도 오류도 없는 파일 = 실제로 업로드 중인 파일 (handleSubmit의 가드와 동일 기준)
   const hasUploading = files.some((f) => !f.result && !f.error);
@@ -771,15 +813,24 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       </div>
 
       {/* 글자 수 경고만 표시 (단축키 힌트 제거 — 컴팩트화) */}
-      {/* 서버 하드캡: ABSOLUTE_MAX_MESSAGE_LENGTH = 2000 (lib/system-settings.ts) */}
+      {/* 서버 하드캡 2000자 (messages route). 초과 시 .txt 첨부로 전환 — lib/long-message.ts */}
       {charCount > 1700 && (
         <div className="mt-1 px-1 text-right text-[10px]">
-          <span className={charCount > 2000 ? 'text-red-400 font-medium' : 'text-zinc-500'}>
-            {charCount}/2000
+          <span className={charCount > MAX_MESSAGE_LENGTH ? 'text-red-400 font-medium' : 'text-zinc-500'}>
+            {charCount}/{MAX_MESSAGE_LENGTH}
           </span>
         </div>
       )}
       {channelId && <CreatePollModal open={showPoll} channelId={channelId} onClose={() => setShowPoll(false)} />}
+      {pendingLong && (
+        <ConfirmDialog
+          message="메시지가 너무 깁니다. 첨부파일로 보낼까요?"
+          confirmLabel="첨부로 보내기"
+          cancelLabel="취소"
+          onConfirm={confirmLongMessage}
+          onCancel={() => setPendingLong(null)}
+        />
+      )}
     </form>
   );
 });

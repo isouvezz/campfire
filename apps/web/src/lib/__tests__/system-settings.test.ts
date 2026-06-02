@@ -13,7 +13,6 @@ import {
   invalidateSystemSettings,
   getMaxUploadSizeBytes,
   getAllowedMimeTypes,
-  getMaxMessageLength,
   isRecordingEnabled,
   getMaxLoginAttempts,
   getSiteName,
@@ -62,16 +61,6 @@ describe('system-settings helper', () => {
     const set = await getAllowedMimeTypes();
     expect(set.has('image/jpeg')).toBe(true);
     expect(set.size).toBe(1);
-  });
-
-  it('returns default 2000 when maxMessageLength unset', async () => {
-    findManyMock.mockResolvedValue([]);
-    expect(await getMaxMessageLength()).toBe(2000);
-  });
-
-  it('caps maxMessageLength to absolute hard cap 2000', async () => {
-    findManyMock.mockResolvedValue([{ key: 'site.maxMessageLength', value: '5000' }]);
-    expect(await getMaxMessageLength()).toBe(2000);
   });
 
   it('returns default true when recording.enabled unset', async () => {
