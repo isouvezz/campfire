@@ -132,7 +132,7 @@ export function ProfileFooter({
               {statusMessage ? (
                 <>{statusEmoji && <span className="mr-0.5">{statusEmoji}</span>}{statusMessage}</>
               ) : (
-                userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : userStatus === 'invisible' ? '오프라인으로 표시' : '온라인'
+                userStatus === 'idle' ? '자리비움' : userStatus === 'dnd' ? '방해금지' : userStatus === 'invisible' ? '오프라인으로 표시' : userStatus === 'offline' ? '오프라인' : '온라인'
               )}
             </div>
           </div>

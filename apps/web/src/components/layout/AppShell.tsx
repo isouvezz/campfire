@@ -156,6 +156,8 @@ export function AppShell() {
   useEffect(() => {
     function handleStatusChange(e: Event) {
       const detail = (e as CustomEvent).detail;
+      // 소켓에서 수신해 반영한 변경(fromSocket)은 되쏘지 않는다 — emit→broadcast→수신 루프 방지.
+      if (detail?.fromSocket) return;
       socketRef.current?.emit('user:status:update', detail);
     }
     window.addEventListener('user-status-change', handleStatusChange);
@@ -183,6 +185,7 @@ export function AppShell() {
   }, []);
 
   // 초기 status 로드 — /api/v1/users/me 응답에서 status 가져옴 (응답 구조: { data: { status, ... } })
+  // 이후엔 아래 소켓 self-presence 구독이 라이브 단일 소스로 정정한다(새로고침 직후 stale OFFLINE 자동 복구).
   useEffect(() => {
     fetch('/api/v1/users/me').then((r) => r.json()).then((data) => {
       if (data?.data?.status) {
@@ -192,6 +195,32 @@ export function AppShell() {
       }
     }).catch(() => {});
   }, []);
+
+  // 본인 presence 단일 소스 = 라이브 소켓. 서버가 io.emit으로 모든 클라(본인 포함)에 보내는
+  // presence:update/presence:initial 중 "자기 자신"을 받아 상태를 정정한다.
+  // → 재접속 시 서버의 OFFLINE→ONLINE 복귀가 푸터·팝업·멤버목록에 일관되게 반영됨.
+  // user-status-change에 fromSocket을 실어 emit 루프를 막는다.
+  useEffect(() => {
+    if (!socket) return;
+    const selfId = session?.user?.id;
+    if (!selfId) return;
+    function applyFromSocket(status: string): void {
+      const s = status.toLowerCase();
+      setCurrentUserStatus(s);
+      setSelfStatus(s);
+      window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: status.toUpperCase(), fromSocket: true } }));
+    }
+    function onUpdate(p: { userId?: string; status?: string }): void {
+      if (p?.userId === selfId && typeof p.status === 'string') applyFromSocket(p.status);
+    }
+    function onInitial(users: { userId?: string; status?: string }[]): void {
+      const me = Array.isArray(users) ? users.find((u) => u.userId === selfId) : undefined;
+      if (me?.status) applyFromSocket(me.status);
+    }
+    socket.on('presence:update', onUpdate);
+    socket.on('presence:initial', onInitial);
+    return () => { socket.off('presence:update', onUpdate); socket.off('presence:initial', onInitial); };
+  }, [socket, session?.user?.id]);
 
   // 자동 상태 변경 공통 경로: CustomEvent 전파 + 서버 영속. 활동(useAutoIdle)·얼굴(useFacePresence) 공용.
   const applyAutoStatus = useCallback((next: 'ONLINE' | 'IDLE') => {
