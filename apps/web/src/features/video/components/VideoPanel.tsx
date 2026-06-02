@@ -1,6 +1,11 @@
 'use client';
 
-import { VideoRoom } from './VideoRoom';
+import dynamic from 'next/dynamic';
+
+// VideoRoom(LiveKit 본체)은 연결 수립 시에만 렌더 → 동적 로드로 채팅 화면 초기 하이드레이션에서 제외.
+const VideoRoom = dynamic(() => import('./VideoRoom').then((m) => ({ default: m.VideoRoom })), {
+  ssr: false,
+});
 import { BreakoutRoomView } from './BreakoutRoomView';
 import { LecturePrejoin } from './LecturePrejoin';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
