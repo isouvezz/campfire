@@ -46,4 +46,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+    // APNs 토큰 콜백을 Capacitor PushNotifications 플러그인으로 전달(필수 — 없으면 register()
+    // 후 registration 이벤트가 영영 안 와 토큰 미등록). ApplicationDelegateProxy는 URL/Universal
+    // Link만 처리하므로 remote-notification 등록은 여기서 직접 포워딩해야 한다.
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+    }
+
 }
