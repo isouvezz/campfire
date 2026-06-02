@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { env } from '@/lib/env';
 import { randomUUID } from 'crypto';
+import { deleteEmojiObject } from './_storage';
 import {
   isValidCustomEmojiName,
   CUSTOM_EMOJI_ALLOWED_MIME,
@@ -149,16 +150,26 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     url = await uploadToLocal(buffer, storedName);
   }
 
-  const emoji = await prisma.customEmoji.create({
-    data: {
-      classId,
-      name,
-      imageUrl: url,
-      mimeType: file.type,
-      createdById: session.user.id,
-    },
-    select: { id: true, name: true, imageUrl: true, mimeType: true },
-  });
+  let emoji;
+  try {
+    emoji = await prisma.customEmoji.create({
+      data: {
+        classId,
+        name,
+        imageUrl: url,
+        mimeType: file.type,
+        createdById: session.user.id,
+      },
+      select: { id: true, name: true, imageUrl: true, mimeType: true },
+    });
+  } catch (err) {
+    // 동시 요청으로 unique(class_id, name) 충돌 시 — 업로드한 객체 정리 후 409.
+    await deleteEmojiObject(url);
+    if ((err as { code?: string }).code === 'P2002') {
+      return NextResponse.json({ error: { code: 'CONFLICT', message: '이미 같은 이름의 이모지가 있습니다' } }, { status: 409 });
+    }
+    throw err;
+  }
 
   return NextResponse.json({ data: { emoji } }, { status: 201 });
 });

@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
+import { deleteEmojiObject } from '../_storage';
 
 export const DELETE = withErrorHandler(async (
   _req: Request,
@@ -17,7 +18,7 @@ export const DELETE = withErrorHandler(async (
 
   const emoji = await prisma.customEmoji.findUnique({
     where: { id: emojiId },
-    select: { id: true, classId: true, createdById: true },
+    select: { id: true, classId: true, createdById: true, imageUrl: true },
   });
   if (!emoji || emoji.classId !== classId) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: '이모지를 찾을 수 없습니다' } }, { status: 404 });
@@ -37,6 +38,8 @@ export const DELETE = withErrorHandler(async (
   }
 
   await prisma.customEmoji.delete({ where: { id: emojiId } });
+  // DB 행 삭제 후 스토리지 객체도 정리(best-effort) — 누수 방지.
+  await deleteEmojiObject(emoji.imageUrl);
 
   return NextResponse.json({ data: { ok: true } });
 });
