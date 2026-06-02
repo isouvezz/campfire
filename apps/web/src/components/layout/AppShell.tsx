@@ -966,8 +966,9 @@ export function AppShell() {
         /></SidebarShell>
 
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 모바일 헤더 — 햄버거/검색 버튼은 tap 타겟 44pt 가깝게 (아이콘 20 + p-2.5 = 40px). */}
-        <div className="flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden">
+        {/* 모바일 헤더 — 채팅/DM 탭에서는 ChatPanel이 1단 헤더를 직접 렌더하므로 숨김.
+            video·captures 탭에서는 기존 AppShell 헤더 유지. */}
+        <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive ? ' hidden' : ''}`}>
           <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
@@ -1047,6 +1048,7 @@ export function AppShell() {
                 dmOtherUserAvatarUrl={routeIsDm ? dmOtherUser?.avatarUrl : undefined}
                 classId={selectedClassId}
                 classRole={currentClassRole}
+                onOpenSidebar={() => setIsSidebarOpen(true)}
                 isPrivateChannel={selectedChannel?.isPrivate ?? false}
                 canAccessContent={selectedChannel?.canAccessContent ?? true}
                 socket={socket}

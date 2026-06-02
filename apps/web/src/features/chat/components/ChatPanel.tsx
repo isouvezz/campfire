@@ -16,7 +16,7 @@ import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { AtSign, Bell, BellOff, MessagesSquare, Search, Star } from 'lucide-react';
+import { AtSign, Bell, BellOff, Menu, MessagesSquare, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
 import type { MessageDto } from '@campfire/shared';
@@ -53,6 +53,8 @@ interface ChatPanelProps {
   /** DM 상대 userId·아바타 — DM 헤더 @이름 클릭 시 프로필 팝업 표시용. */
   dmOtherUserId?: string;
   dmOtherUserAvatarUrl?: string | null;
+  /** 모바일 햄버거 버튼 클릭 시 사이드바 열기 콜백 (AppShell에서 주입). */
+  onOpenSidebar?: () => void;
 }
 
 export function ChatPanel({
@@ -80,6 +82,7 @@ export function ChatPanel({
   onToggleFavorite,
   dmOtherUserId,
   dmOtherUserAvatarUrl,
+  onOpenSidebar,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -401,9 +404,28 @@ export function ChatPanel({
     <CustomEmojiProvider classId={classId}>
     <div className="flex h-full">
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 채널 헤더 — 모바일에서는 좌측(채널명·설명)은 AppShell 모바일 헤더가 대체, 우측 액션만 노출 */}
-        <div className="flex items-center justify-between border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] h-12">
-          <div className="hidden md:flex items-center gap-3 min-w-0">
+        {/* 채널 헤더 — 모바일: 햄버거+채널명+액션 1단 통합 / 데스크톱: 채널명·설명+액션 기존 유지 */}
+        <div className="flex items-center gap-2 border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] h-12">
+          {/* 모바일 전용: 햄버거 버튼 */}
+          {onOpenSidebar && (
+            <button
+              onClick={onOpenSidebar}
+              className="md:hidden shrink-0 rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              aria-label="메뉴 열기"
+            >
+              <Menu size={20} />
+            </button>
+          )}
+          {/* 모바일 전용: 채널/DM 이름 */}
+          <span className="md:hidden flex-1 min-w-0 truncate text-sm font-medium text-white">
+            {channelType === 'DM'
+              ? `@ ${channelName ?? ''}`
+              : channelType === 'ANNOUNCEMENT'
+                ? channelName ?? ''
+                : channelName ? `# ${channelName}` : '#'}
+          </span>
+          {/* 데스크톱 전용: 채널명·즐겨찾기·설명 */}
+          <div className="hidden md:flex flex-1 items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
               {channelType === 'DM' ? (
                 dmOtherUserId ? (
@@ -490,7 +512,7 @@ export function ChatPanel({
             )}
           </div>
           {channelId && (
-            <div className="flex items-center gap-0.5 md:gap-1">
+            <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
               {onSearchOpen && (
                 <Tooltip text="검색 (Ctrl+K)">
                   <button
@@ -662,6 +684,16 @@ export function ChatPanel({
                 </Tooltip>
               )}
               {/* 그룹 관리는 클래스 설정 모달의 '그룹' 탭으로 이동됨 */}
+              {/* 모바일 전용: 검색 아이콘 버튼 */}
+              {onSearchOpen && (
+                <button
+                  onClick={onSearchOpen}
+                  className="md:hidden rounded-lg p-2.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 transition-colors"
+                  aria-label="검색"
+                >
+                  <Search size={16} />
+                </button>
+              )}
             </div>
           )}
         </div>
