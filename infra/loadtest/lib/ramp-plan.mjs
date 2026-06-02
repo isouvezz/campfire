@@ -37,3 +37,38 @@ export function pickBot(bots, loadPerChannel) {
 export function lostJobs(expectedCount, actualCount) {
   return Math.max(0, expectedCount - actualCount);
 }
+
+function camel(s) {
+  return s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+}
+
+/**
+ * `--kebab-key value`(숫자/문자) 및 `--flag` / `--no-flag`(boolean) 파서.
+ * defaults에 없는 키는 무시한다. 기본값 타입(number/boolean)에 맞춰 캐스팅.
+ * @param {string[]} argv process.argv.slice(2)
+ * @param {Record<string, number|boolean|string>} defaults
+ */
+export function parseArgs(argv, defaults) {
+  const out = { ...defaults };
+  for (let i = 0; i < argv.length; i++) {
+    const tok = argv[i];
+    if (!tok.startsWith('--')) continue;
+    const raw = tok.slice(2);
+    if (raw.startsWith('no-')) {
+      const ck = camel(raw.slice(3));
+      if (typeof defaults[ck] === 'boolean') { out[ck] = false; continue; }
+    }
+    const ck = camel(raw);
+    if (!(ck in defaults)) {
+      if (typeof defaults[ck] !== 'boolean') i++; // value-bearing unknown: skip its value
+      continue;
+    }
+    if (typeof defaults[ck] === 'boolean') {
+      out[ck] = true;
+    } else {
+      const val = argv[++i];
+      out[ck] = typeof defaults[ck] === 'number' ? Number(val) : val;
+    }
+  }
+  return out;
+}

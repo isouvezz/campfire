@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { channelLoad, planStep, pickBot, lostJobs } from '../../lib/ramp-plan.mjs';
+import { channelLoad, planStep, pickBot, lostJobs, parseArgs } from '../../lib/ramp-plan.mjs';
 
 test('channelLoad: 5명 방 = pub5 + sub4 = 9', () => {
   assert.equal(channelLoad(5), 9);
@@ -63,4 +63,31 @@ test('lostJobs: 실제가 기대보다 적으면 유실분', () => {
 test('lostJobs: 실제 >= 기대면 0', () => {
   assert.equal(lostJobs(10, 10), 0);
   assert.equal(lostJobs(10, 12), 0);
+});
+
+const DEFAULTS = {
+  peoplePerChannel: 5, video: true, coarseStep: 25, fineStep: 5,
+  coarseUntil: 200, maxPeople: 400, stepInterval: 30, durationSec: 2400,
+  usePrivateIp: false, dryRun: false,
+};
+
+test('parseArgs: 기본값 유지', () => {
+  assert.deepEqual(parseArgs([], DEFAULTS), DEFAULTS);
+});
+test('parseArgs: --key value 로 숫자 덮어쓰기 (kebab→camel)', () => {
+  const r = parseArgs(['--max-people', '600', '--people-per-channel', '5'], DEFAULTS);
+  assert.equal(r.maxPeople, 600);
+  assert.equal(typeof r.maxPeople, 'number');
+});
+test('parseArgs: boolean 플래그는 존재만으로 true', () => {
+  const r = parseArgs(['--dry-run'], DEFAULTS);
+  assert.equal(r.dryRun, true);
+});
+test('parseArgs: --no-key 로 boolean false', () => {
+  const r = parseArgs(['--no-video'], DEFAULTS);
+  assert.equal(r.video, false);
+});
+test('parseArgs: 알 수 없는 플래그는 무시', () => {
+  const r = parseArgs(['--bogus', 'x'], DEFAULTS);
+  assert.deepEqual(r, DEFAULTS);
 });
