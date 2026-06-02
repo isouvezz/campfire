@@ -314,7 +314,7 @@ function MemberItem({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onAction(e, e.currentTarget); }}
-          className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover:block"
+          className="hidden rounded p-0.5 text-zinc-600 hover:bg-zinc-700 hover:text-zinc-300 group-hover:block [@media(hover:none)]:!block"
         >
           <MoreVertical size={12} />
         </button>

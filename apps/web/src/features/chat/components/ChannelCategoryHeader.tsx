@@ -68,7 +68,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         <button
           type="button"
           onClick={() => setShowSettings(true)}
-          className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 focus-visible:bg-zinc-800 focus-visible:text-zinc-300 invisible group-hover:visible focus-within:visible"
+          className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 focus-visible:bg-zinc-800 focus-visible:text-zinc-300 invisible group-hover:visible focus-within:visible [@media(hover:none)]:!visible"
           title="카테고리 설정"
           aria-label="카테고리 설정"
         >

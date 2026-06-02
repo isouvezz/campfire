@@ -92,7 +92,7 @@ export function LoungeChatLog({ messages, currentUserId, loungeRole, onDelete }:
                   className={`shrink-0 items-center justify-center transition-colors ml-0.5 rounded px-0.5 ${
                     isConfirming
                       ? 'flex bg-red-500/80 text-white'
-                      : 'hidden group-hover:flex text-zinc-500 hover:text-red-400'
+                      : 'hidden group-hover:flex [@media(hover:none)]:!flex text-zinc-500 hover:text-red-400'
                   }`}
                   aria-label={isConfirming ? '한 번 더 클릭하면 삭제' : '메시지 삭제'}
                 >
