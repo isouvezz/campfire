@@ -266,37 +266,91 @@ const MessageItem = memo(function MessageItem({
           </div>
         )}
 
-        {/* 모바일: 롱프레스 메뉴 */}
+        {/* 모바일: 롱프레스 바텀 시트 */}
         {showMobileMenu && !isOptimistic && (
           <>
-            <div className="fixed inset-0 z-40" onClick={() => setShowMobileMenu(false)} />
-            <div className="absolute right-2 top-0 z-50 flex flex-col gap-0.5 rounded-lg border border-zinc-700 bg-zinc-800 p-1 shadow-xl">
-              <button onClick={() => { onReply?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
-                답장
-              </button>
-              {isOwner && (
-                <button onClick={() => { setEditContent(msg.content); setIsEditing(true); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                  <Pencil size={14} /> 수정
+            {/* 반투명 전체화면 배경 — 탭하면 닫힘 */}
+            <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setShowMobileMenu(false)} />
+            {/* 바텀 시트 */}
+            <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-[#2c2e35] shadow-2xl pb-[env(safe-area-inset-bottom)] animate-slide-up-sheet">
+              {/* 상단 그래버 바 */}
+              <div className="flex justify-center pt-3 pb-1">
+                <div className="h-1 w-10 rounded-full bg-zinc-600" />
+              </div>
+              {/* 액션 목록 */}
+              <div className="flex flex-col py-2">
+                <button
+                  onClick={() => { onReply?.(msg); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                  답장
                 </button>
-              )}
-              {canDelete && (
-                <button onClick={() => { onDelete(msg.id); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-red-400 hover:bg-zinc-700">
-                  <Trash2 size={14} /> 삭제
+                {isOwner && (
+                  <button
+                    onClick={() => { setEditContent(msg.content); setIsEditing(true); setShowMobileMenu(false); }}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                  >
+                    <Pencil size={18} /> 수정
+                  </button>
+                )}
+                <button
+                  onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <Copy size={18} /> 텍스트 복사
                 </button>
-              )}
-              <button onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <Copy size={14} /> 텍스트 복사
-              </button>
-              <button onClick={() => {
-                const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
-                navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
-              }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <Link2 size={14} /> 링크 복사
-              </button>
-              <button onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <MessageSquare size={14} /> 스레드
-              </button>
+                <button
+                  onClick={() => {
+                    const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
+                    navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <Link2 size={18} /> 링크 복사
+                </button>
+                {canPin && (
+                  <button
+                    disabled={isPinning}
+                    onClick={async () => {
+                      setIsPinning(true);
+                      try {
+                        const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                        if (res.ok) {
+                          const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
+                          toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
+                        } else {
+                          toast('핀을 변경할 수 없습니다', 'error');
+                        }
+                        window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+                      } finally {
+                        setIsPinning(false);
+                      }
+                      setShowMobileMenu(false);
+                    }}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-zinc-700/50 disabled:opacity-50 ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-200'}`}
+                  >
+                    <Pin size={18} /> {msg.pinnedAt ? '고정 해제' : '고정'}
+                  </button>
+                )}
+                <button
+                  onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <MessageSquare size={18} /> 스레드
+                </button>
+                {canDelete && (
+                  <>
+                    <div className="mx-4 my-1 border-t border-zinc-700/50" />
+                    <button
+                      onClick={() => { onDelete(msg.id); setShowMobileMenu(false); }}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-400 active:bg-zinc-700/50"
+                    >
+                      <Trash2 size={18} /> 삭제
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </>
         )}
