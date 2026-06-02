@@ -16,6 +16,21 @@ html.is-desktop-shell body {
   background-color: #1e1f22; /* 타이틀바와 동일 — 상단 여백 흰색 깜빡임 방지 */
 }
 
+/* 네이티브 모바일(Capacitor WebView) 전용 — AppShell이 <html>.is-native-mobile 부여.
+   ① 문서 스크롤 잠금: 화면 전체가 스크롤/고무줄 되는 것 방지(헤더/푸터 고정·내부 영역만 스크롤).
+   ② 가로 오버플로 차단: iOS에서 생기던 좌우 스크롤 제거.
+   브라우저/데스크톱엔 클래스가 없어 완전 무영향. */
+html.is-native-mobile,
+html.is-native-mobile body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.is-native-mobile body {
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%; /* 가로모드 등에서 폰트 자동확대로 레이아웃 깨짐 방지 */
+}
+
 /* 접근성: 키보드 포커스 링 */
 @layer base {
   *:focus-visible {
