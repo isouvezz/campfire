@@ -100,22 +100,22 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             );
           },
           h1({ children }) {
-            return <h1 className="my-1 text-base font-bold leading-snug">{children}</h1>;
+            return <h1 className="mb-1 mt-2 text-2xl font-bold leading-snug">{children}</h1>;
           },
           h2({ children }) {
-            return <h2 className="my-1 text-sm font-bold leading-snug">{children}</h2>;
+            return <h2 className="mb-1 mt-2 text-xl font-bold leading-snug">{children}</h2>;
           },
           h3({ children }) {
-            return <h3 className="my-0.5 text-sm font-semibold leading-snug">{children}</h3>;
+            return <h3 className="mb-0.5 mt-1.5 text-lg font-semibold leading-snug">{children}</h3>;
           },
           h4({ children }) {
-            return <h4 className="my-0.5 text-sm font-semibold leading-snug text-zinc-400">{children}</h4>;
+            return <h4 className="mb-0.5 mt-1.5 text-base font-semibold leading-snug">{children}</h4>;
           },
           h5({ children }) {
-            return <h5 className="my-0.5 text-xs font-semibold leading-snug text-zinc-400">{children}</h5>;
+            return <h5 className="mb-0.5 mt-1 text-sm font-semibold leading-snug text-zinc-300">{children}</h5>;
           },
           h6({ children }) {
-            return <h6 className="my-0.5 text-xs font-medium leading-snug text-zinc-500">{children}</h6>;
+            return <h6 className="mb-0.5 mt-1 text-xs font-semibold uppercase leading-snug tracking-wide text-zinc-400">{children}</h6>;
           },
         }}
       >

@@ -301,3 +301,12 @@ html.is-native-mobile .tiptap {
   border-bottom-left-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
 }
+
+/* 채팅 입력 에디터(TipTap/ProseMirror) 제목 — 타이핑 중에도 h1~h6 크기가 보이게(WYSIWYG).
+   MarkdownContent 렌더 스케일과 일치(text-2xl ~ text-xs). Tailwind preflight가 제목을 리셋하므로 직접 지정. */
+.ProseMirror h1 { font-size: 1.5rem;   line-height: 2rem;    font-weight: 700; }
+.ProseMirror h2 { font-size: 1.25rem;  line-height: 1.75rem; font-weight: 700; }
+.ProseMirror h3 { font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; }
+.ProseMirror h4 { font-size: 1rem;     line-height: 1.5rem;  font-weight: 600; }
+.ProseMirror h5 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+.ProseMirror h6 { font-size: 0.75rem;  line-height: 1rem;    font-weight: 600; text-transform: uppercase; letter-spacing: 0.025em; }

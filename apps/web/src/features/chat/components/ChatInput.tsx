@@ -251,7 +251,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     ],
     editorProps: {
       attributes: {
-        class: 'prose-sm max-w-none text-sm text-white focus:outline-none min-h-[20px] max-h-[144px] overflow-y-auto px-1',
+        class: 'prose-sm max-w-none text-sm text-white focus:outline-none min-h-[20px] max-h-[40vh] overflow-y-auto px-1',
         'aria-label': '메시지 입력',
         role: 'textbox',
       },
@@ -704,7 +704,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             )}
           </BubbleMenu>
         )}
-        <div className="flex items-center gap-1.5 px-3 py-1.5">
+        <div className="flex items-end gap-1.5 px-3 py-1.5">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -722,8 +722,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             <EditorContent editor={editor} />
           </div>
 
-          {/* 이모지 피커 */}
-          <div className="relative shrink-0">
+          {/* 이모지 피커 — flex로 래퍼 높이를 버튼과 일치(인라인 여백 제거, items-end 정렬 어긋남 방지) */}
+          <div className="relative flex shrink-0">
             <button
               type="button"
               onClick={() => setShowEmoji((v) => !v)}
