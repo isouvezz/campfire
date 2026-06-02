@@ -17,6 +17,8 @@ interface VideoPanelProps {
   socket: Socket | null;
   currentUserId: string;
   currentClassRole?: string;
+  /** 글로벌 ADMIN — 클래스 enrollment 역할과 무관하게 모더레이터 권한 부여(다른 게이트와 일관). */
+  isAdmin?: boolean;
   onConnect: (classId: string, mode?: 'auto' | 'publisher' | 'viewer') => void;
   onDisconnect: () => void;
   onSwitchToVideoTab: () => void;
@@ -26,15 +28,15 @@ interface VideoPanelProps {
 
 export function VideoPanel({
   classId, connection, isConnecting, error, isActiveTab, socket,
-  currentUserId, currentClassRole, onConnect, onDisconnect, onSwitchToVideoTab, onNavigateDm,
+  currentUserId, currentClassRole, isAdmin = false, onConnect, onDisconnect, onSwitchToVideoTab, onNavigateDm,
 }: VideoPanelProps) {
   // 브레이크아웃룸 — 의도적으로 비활성화 (Phase 1).
   // 조별 활동은 사이드바 음성 채널로 대체되어 이 UI는 숨김 처리.
   // 활성화 시: showBreakout = true 로 변경하면 하단 조건부 렌더링이 복구됨.
   // 훅은 소켓 이벤트 구독(breakout:*) 목적으로 유지; Phase 2 재개 시 제거 검토.
   const breakout = useBreakoutRooms(socket, classId, currentUserId);
-  const isLectureMod = isLectureModerator(currentClassRole);
-  const canViewAttendance = isManagementRole(currentClassRole);
+  const isLectureMod = isAdmin || isLectureModerator(currentClassRole);
+  const canViewAttendance = isAdmin || isManagementRole(currentClassRole);
   const { open: lectureOpen } = useLectureStatus(classId);
   const showBreakout = false;
 

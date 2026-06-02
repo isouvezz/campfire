@@ -291,7 +291,12 @@ async function maybeAutoCloseLecture(event: WebhookEvent): Promise<void> {
       })
     : [];
 
-  if (shouldCloseLecture(enrollments.map((e) => e.role))) {
+  // 글로벌 ADMIN은 enrollment 역할과 무관하게 모더레이터로 간주 — 남아 있으면 자동 닫힘 금지.
+  // (ADMIN이 진행하는 강의가 다른 참가자 퇴장 때마다 자동 종료돼 전원 강퇴되던 위험 방지.)
+  const adminRemaining = remainingUserIds.length > 0
+    && (await prisma.user.count({ where: { id: { in: remainingUserIds }, globalRole: 'ADMIN' } })) > 0;
+
+  if (!adminRemaining && shouldCloseLecture(enrollments.map((e) => e.role))) {
     await closeLecture(classId);
   }
 }

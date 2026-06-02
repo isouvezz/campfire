@@ -216,13 +216,21 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         },
       });
 
-      if (!enrollment) {
+      // DM은 enrollment 대신 참가자 검증 — 발신자가 DM 채널 classId 클래스에 미소속이어도(크로스클래스 DM)
+      // 답장 가능해야 한다. join 핸들러(chat:channel:join)와 동일 분기. 텍스트 DM은 이 소켓 경로로 전송됨
+      // (첨부는 REST). 이 분기 누락으로 다른 클래스 사용자가 보낸 DM에 텍스트 답장이 'Not enrolled'로 실패했었음.
+      if (channel.type === 'DM') {
+        if (!isDmParticipant(channel.name, socket.user.id)) {
+          ack?.({ ok: false, error: 'Not a DM participant' });
+          return;
+        }
+      } else if (!enrollment) {
         ack?.({ ok: false, error: 'Not enrolled' });
         return;
       }
 
-      // 비공개 채널 콘텐츠 권한 — bypass·그룹·멤버 모두 통합 분기.
-      if (channel.isPrivate) {
+      // 비공개 채널 콘텐츠 권한 — bypass·그룹·멤버 모두 통합 분기. (DM은 비공개 아님 → enrollment 보장)
+      if (channel.isPrivate && enrollment) {
         const allowed = await canAccessChannelContent({
           prisma,
           channelId: parsed.data.channelId,

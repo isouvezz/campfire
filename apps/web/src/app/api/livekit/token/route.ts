@@ -39,16 +39,18 @@ export async function POST(req: NextRequest) {
     where: { userId_classId: { userId: session.user.id, classId } },
   });
 
-  if (!enrollment) {
+  // 글로벌 ADMIN은 미등록이어도 입장 허용(형제 라우트와 일관).
+  const isAdmin = session.user.role === 'ADMIN';
+  if (!enrollment && !isAdmin) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
   }
 
-  // 강의가 닫혀 있으면 모더레이터만 입장 가능(여는 주체). 그 외 403.
+  // 강의가 닫혀 있으면 모더레이터(또는 글로벌 ADMIN)만 입장 가능(여는 주체). 그 외 403.
   const cls = await prisma.class.findUnique({
     where: { id: classId },
     select: { lectureOpen: true, lectureAiEnabled: true },
   });
-  if (!cls?.lectureOpen && !isLectureModerator(enrollment.role)) {
+  if (!cls?.lectureOpen && !isAdmin && !(enrollment && isLectureModerator(enrollment.role))) {
     return NextResponse.json({ error: { code: 'LECTURE_CLOSED', message: '강의가 아직 시작되지 않았습니다' } }, { status: 403 });
   }
 

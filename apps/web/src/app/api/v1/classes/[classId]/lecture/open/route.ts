@@ -19,7 +19,8 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     where: { userId_classId: { userId: session.user.id, classId } },
     select: { role: true },
   });
-  if (!enrollment || !isLectureModerator(enrollment.role)) {
+  // 글로벌 ADMIN은 enrollment 역할과 무관하게 허용(channels·attendance 등 형제 라우트와 일관).
+  if (session.user.role !== 'ADMIN' && (!enrollment || !isLectureModerator(enrollment.role))) {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: '강의를 열 권한이 없습니다' } }, { status: 403 });
   }
 

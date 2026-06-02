@@ -1051,6 +1051,7 @@ export function AppShell() {
               socket={socket}
               currentUserId={session?.user?.id ?? ''}
               currentClassRole={currentClassRole}
+              isAdmin={session?.user?.role === 'ADMIN'}
               onConnect={livekit.connect}
               onDisconnect={livekit.disconnect}
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
