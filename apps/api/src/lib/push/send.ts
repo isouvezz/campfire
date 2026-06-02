@@ -4,9 +4,12 @@ import type { PushPayload } from './payload.js';
 
 let fcmApp: admin.app.App | null = null;
 function fcm(): admin.messaging.Messaging | null {
-  const json = process.env['FCM_SERVICE_ACCOUNT_JSON'];
-  if (!json) return null;
+  const b64 = process.env['FCM_SERVICE_ACCOUNT_JSON'];
+  if (!b64) return null;
   if (!fcmApp) {
+    // FCM_SERVICE_ACCOUNT_JSON = 서비스계정 JSON을 base64로 인코딩한 값(.env 한 줄 저장 +
+    // deploy.sh의 `. ./.env`(bash source) 안전 위해 — raw JSON은 {/" 때문에 소스 깨짐). 디코드해 파싱.
+    const json = Buffer.from(b64, 'base64').toString('utf8');
     fcmApp = admin.initializeApp({ credential: admin.credential.cert(JSON.parse(json)) }, 'campfire-fcm');
   }
   return fcmApp.messaging();
