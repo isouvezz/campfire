@@ -154,6 +154,7 @@ async function main() {
 
     let added = 0;
     for (let k = 0; k < channelsToAdd; k++) {
+      if (aborted) break; // SIGINT 중 추가 발사 방지 (정리 스냅샷 누락 차단)
       const statuses = await Promise.all(bots.map((b) => getStatus(b, cfg.usePrivateIp)));
       const target = pickBot(statuses, load);
       if (!target) {
