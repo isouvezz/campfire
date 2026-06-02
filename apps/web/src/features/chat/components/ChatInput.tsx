@@ -313,8 +313,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         return false;
       },
     },
-    onUpdate: ({ editor: e }) => {
-      onTyping?.();
+    onUpdate: ({ editor: e, transaction }) => {
+      // 채널 전환/포커스 등으로 발생하는 빈 트랜잭션(docChanged=false)에는 타이핑 신호를 보내지 않는다.
+      // 이걸 안 거르면 "채널 입장만 해도 상대에게 입력 중으로 보이는" 버그가 생긴다.
+      if (transaction.docChanged) onTyping?.();
       // 서버는 마크다운 직렬화 문자열 길이로 검증하므로 같은 기준으로 측정.
       setCharCount(editorToMarkdown(e).length);
     },
