@@ -20,6 +20,26 @@ export function parsePushUrl(data: { url?: unknown }): string | null {
   return null;
 }
 
+/** @capacitor/splash-screen의 최소 인터페이스 — 패키지 미설치 시 타입 안전 접근용 */
+interface SplashScreenPlugin {
+  hide(opts: { fadeOutDuration: number }): Promise<void>;
+}
+
+/**
+ * 네이티브 스플래시 스크린을 숨긴다. 웹/데스크톱에선 no-op.
+ * launchAutoHide: false 설정 시 앱이 준비 신호를 직접 보내야 한다.
+ */
+export async function hideSplash(): Promise<void> {
+  if (!isNativeMobile()) return;
+  try {
+    const { registerPlugin } = await import('@capacitor/core');
+    const SplashScreen = registerPlugin<SplashScreenPlugin>('SplashScreen');
+    await SplashScreen.hide({ fadeOutDuration: 200 });
+  } catch {
+    /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+  }
+}
+
 /**
  * 네이티브 모바일에서 푸시 등록 + 알림 탭 라우팅 연결. 웹/데스크톱에선 no-op.
  * @param onToken  토큰을 백엔드에 등록하는 콜백

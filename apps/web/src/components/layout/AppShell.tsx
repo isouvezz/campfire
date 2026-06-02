@@ -46,7 +46,7 @@ import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
-import { isNativeMobile, initMobilePush } from '@/lib/mobile-bridge';
+import { isNativeMobile, initMobilePush, hideSplash } from '@/lib/mobile-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -471,6 +471,27 @@ export function AppShell() {
       (path) => router.push(path),
     );
   }, [router]);
+
+  // 네이티브 스플래시 숨기기 — 첫 데이터 도착(classes.length > 0) 또는 안전망 4s 후
+  // 어느 쪽이든 한 번만 실행. launchAutoHide: false이므로 앱이 직접 신호를 보내야 한다.
+  const splashHiddenRef = useRef(false);
+  useEffect(() => {
+    if (!isNativeMobile() || splashHiddenRef.current) return;
+    const doHide = () => {
+      if (!splashHiddenRef.current) {
+        splashHiddenRef.current = true;
+        void hideSplash();
+      }
+    };
+    if (classes.length > 0) {
+      // 첫 데이터 도착 → 다음 프레임에 hide (콘텐츠 페인트 후)
+      requestAnimationFrame(() => requestAnimationFrame(doHide));
+      return;
+    }
+    // 안전망: 데이터가 늦거나 비어도 4s 후 강제 hide
+    const t = setTimeout(doHide, 4000);
+    return () => clearTimeout(t);
+  }, [classes.length]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
