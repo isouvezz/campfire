@@ -848,8 +848,10 @@ export function AppShell() {
 
   useEffect(() => {
     const flag = classes.find((c) => c.classId === selectedClassId)?.cameraCaptureEnabled;
-    // 클래스 정보 로드 전(undefined)에는 기본 ON 유지.
-    useCameraStore.getState().setMonitoringEnabled(flag !== false);
+    // 명시적으로 true(클래스 로드 완료 + 캡쳐 활성)일 때만 ON. 로드 전(undefined)·비활성(false)은 OFF.
+    // cameraCaptureEnabled는 Prisma Boolean(non-null)이라 로드 후 항상 확정값 → undefined는 '로딩 중'뿐.
+    // 기본 ON으로 두면 캡쳐 비활성 클래스에서 로드 전 카메라가 잠깐 켜졌다 꺼지는 플래시가 생긴다.
+    useCameraStore.getState().setMonitoringEnabled(flag === true);
   }, [classes, selectedClassId]);
 
   // SearchModal용 채널 목록 메모이제이션

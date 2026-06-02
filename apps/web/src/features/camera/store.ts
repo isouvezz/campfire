@@ -19,7 +19,11 @@ interface CameraStore {
   pendingCaptureModal: { jobId: string; classId: string } | null;
   /** 현재 클래스에서 수강생(STUDENT)인지. true일 때만 카메라 OFF 알림 모달 표시(나머지 역할·ADMIN은 미표시). */
   viewerIsStudent: boolean;
-  /** 현재 클래스의 카메라 자동 캡쳐 모니터링 사용 여부(기본 true). false면 자동 시작·캡쳐·난입 모달 중단. */
+  /**
+   * 현재 클래스의 카메라 자동 캡쳐 모니터링 사용 여부. false면 자동 시작·캡쳐·난입 모달 중단.
+   * 기본 false — 클래스의 cameraCaptureEnabled가 로드되어 명시 true일 때만 ON(AppShell effect).
+   * 기본 true이면 캡쳐 비활성 클래스에서도 로드 전 잠깐 카메라가 켜졌다 꺼지는 플래시가 생긴다.
+   */
   monitoringEnabled: boolean;
   setMonitoringEnabled: (v: boolean) => void;
   /** 본인 카메라 얼굴 검출 상태. true=감지, false=미감지, null=검출 비활성(카메라/토글 OFF). presence 자동 구동 신호. */
@@ -44,7 +48,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   captureStream: null,
   pendingCaptureModal: null,
   viewerIsStudent: false,
-  monitoringEnabled: true,
+  monitoringEnabled: false,
   facePresent: null,
 
   // localStream이 변경되면 채팅 모드에서도 captureStream을 mirror.
