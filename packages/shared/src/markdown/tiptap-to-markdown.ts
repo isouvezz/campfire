@@ -30,6 +30,13 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       // 빈 단락(Enter 연속) — markdown은 다중 blank line을 collapse하므로 nbsp로 시각 공간 확보.
       return inner === '' ? ' ' : inner;
     }
+    case 'heading': {
+      // 에디터(StarterKit)는 `# ` 입력 시 heading 노드를 만든다. level(1~6)만큼 # 접두.
+      const rawLevel = Number(node.attrs?.['level']) || 1;
+      const level = Math.min(Math.max(rawLevel, 1), 6);
+      const inner = children.map(jsonToMarkdown).join('');
+      return `${'#'.repeat(level)} ${inner}`;
+    }
     case 'text': {
       let text = node.text ?? '';
       for (const mark of node.marks ?? []) {

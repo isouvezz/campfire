@@ -39,3 +39,21 @@ describe('jsonToMarkdown codeBlock fence 탈출 방지', () => {
     expect(jsonToMarkdown(node)).toBe('```ts\nx\n```');
   });
 });
+
+describe('jsonToMarkdown heading', () => {
+  function heading(level: number, text: string): TiptapJsonNode {
+    return { type: 'heading', attrs: { level }, content: [{ type: 'text', text }] };
+  }
+  it('level별 # 접두로 직렬화한다', () => {
+    expect(jsonToMarkdown(doc(heading(1, '제목1')))).toBe('# 제목1');
+    expect(jsonToMarkdown(doc(heading(2, '제목2')))).toBe('## 제목2');
+    expect(jsonToMarkdown(doc(heading(6, '여섯')))).toBe('###### 여섯');
+  });
+  it('level 누락/범위초과는 1~6로 보정', () => {
+    expect(jsonToMarkdown(doc({ type: 'heading', content: [{ type: 'text', text: 'x' }] }))).toBe('# x');
+    expect(jsonToMarkdown(doc({ type: 'heading', attrs: { level: 9 }, content: [{ type: 'text', text: 'y' }] }))).toBe('###### y');
+  });
+  it('제목 내 굵게 마크는 보존', () => {
+    expect(jsonToMarkdown(doc({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: '강조', marks: [{ type: 'bold' }] }] }))).toBe('## **강조**');
+  });
+});
