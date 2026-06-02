@@ -21,3 +21,19 @@ export function planStep(totalPeople, config) {
   const channelsToAdd = Math.floor(stepPeople / peoplePerChannel);
   return { stepPeople: channelsToAdd * peoplePerChannel, channelsToAdd };
 }
+
+/**
+ * 방 1개를 받을 수 있는 online 봇 중 잔여 capacity 최대를 선택. 없으면 null.
+ * @param {Array<{id:string, online:boolean, remainingCapacity:number}>} bots
+ * @param {number} loadPerChannel 방 1개의 부하(= channelLoad)
+ */
+export function pickBot(bots, loadPerChannel) {
+  const eligible = bots.filter((b) => b.online && b.remainingCapacity >= loadPerChannel);
+  if (eligible.length === 0) return null;
+  return eligible.reduce((best, b) => (b.remainingCapacity > best.remainingCapacity ? b : best));
+}
+
+/** 기대 job 수보다 실제 적으면 유실분(봇 CPU 의심 신호). */
+export function lostJobs(expectedCount, actualCount) {
+  return Math.max(0, expectedCount - actualCount);
+}
