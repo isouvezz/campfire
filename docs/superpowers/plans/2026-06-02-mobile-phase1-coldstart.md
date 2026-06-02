@@ -19,14 +19,16 @@
 - 따라서 **모달 수동 분리(ClassSettings·Search·Recordings)는 콜드스타트 실익 미미 → 드롭**(YAGNI).
 - **진짜 레버**: `VideoPanel`이 항상 마운트인데 `VideoRoom`(LiveKit 본체)을 **정적 import** → 화상 미사용 채팅 세션에도 LiveKit이 하이드레이션 시 eager 로드됨.
 
-### 적용 (완료)
-- `VideoPanel.tsx`: `VideoRoom`을 `next/dynamic`(ssr:false)로 전환 → 연결 수립 시에만 LiveKit 청크 로드. (커밋 `bd5f9bf2`)
-- `VoicePanel.tsx`: `VoiceRoom` 동일 전환(일관화). (커밋 `32340fb7`)
-- 검증: typecheck clean, build 성공, diff는 import 한정. First Load JS 표는 불변(LiveKit는 원래 비동기였음 — 이득은 eager 하이드레이션 parse/eval 제거).
-- ⚠️ **머지 전 런타임 QA 필수**(이 환경엔 LiveKit 서버 없음): 화상/음성 입장 시 연결·렌더·탭전환·PiP 정상, 미입장 시 LiveKit 청크 미로드(네트워크 탭) 확인.
+### 시도 → 무효 확인 → 되돌림 (커밋 `d0962123`)
+- `VideoRoom`/`VoiceRoom`을 `next/dynamic`으로 전환 시도(`bd5f9bf2`,`32340fb7`).
+- **모바일뷰 런타임 테스트(:3100) + 정적 import 분석으로 무효 확인**:
+  - 채팅 화면만 떠도 `livekit-client`·`@livekit/components-react` 청크가 로드됨.
+  - 원인: 항상 마운트되는 `VideoPanel`이 `VideoRoom` 외에 **`BreakoutRoomView`(→`@livekit/components-react`)·`LecturePrejoin`을 정적 import**, 또 `useParticipantEvents` 등이 `livekit-client`를 정적 import. → VideoRoom 하나만 지연해도 LiveKit이 채팅에서 안 빠짐. (프로덕션도 동일 — 정적 그래프)
+- 효과 없이 LiveKit 연결 경로에 인다이렉션만 추가 → **net-negative라 원복**.
+- **결론: WS-A(코드 스플리팅) 드롭.** 초기 First Load는 이미 ~103kB로 작고, LiveKit을 진짜 빼려면 VideoRoom+BreakoutRoomView+LecturePrejoin 전부 dynamic化 + 화상/브레이크아웃/프리조인/강의 QA 필요한데 보상(하이드레이션 parse 비용)이 작아 비권장.
 
-### 보류/참고
-- 5.7MB 거대 청크(추정 lowlight 전체 언어 등)는 이미 비동기지만 별도 조사 가치 있음(후속).
+### Phase 1 재정의
+콜드스타트 체감 통증은 번들이 아니라 **흰 화면** → **WS-B(스플래시)가 Phase 1의 핵심**. (WS-C 서비스워커는 보조.)
 
 ---
 
