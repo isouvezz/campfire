@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react';
 import { FileText, Download, FileSpreadsheet, FileImage, FileArchive, Presentation } from 'lucide-react';
 import type { AttachmentDto } from '@campfire/shared';
 import { Lightbox } from '@/components/ui/Lightbox';
+import { TextPreviewModal } from './TextPreviewModal';
 
 interface FileAttachmentProps {
   attachment: AttachmentDto;
@@ -29,6 +30,7 @@ function getFileIcon(mimeType: string, size = 18) {
 
 export function FileAttachment({ attachment }: FileAttachmentProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [textPreviewOpen, setTextPreviewOpen] = useState(false);
   // CLS 방지: 로드 전엔 4:3 placeholder, 로드 후 실측 비율로 갱신
   const [aspectRatio, setAspectRatio] = useState<string>('4 / 3');
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -78,14 +80,12 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
   }
 
   // 파일 카드 — 캠프파이어 톤(zinc + orange) 통일.
-  // 카드 전체 클릭 가능 (download). 우측 다운로드 아이콘은 호버 시 강조.
-  return (
-    <a
-      href={attachment.url}
-      download={attachment.fileName}
-      className="group/att mt-1.5 flex max-w-md items-center gap-2.5 rounded-lg border border-zinc-700/60 bg-[#2c2e35] px-3 py-2 transition-colors hover:border-zinc-600 hover:bg-[#34363c]"
-      aria-label={`${attachment.fileName} 다운로드`}
-    >
+  // 카드 전체 클릭 가능 (download 또는 preview). 우측 다운로드 아이콘은 호버 시 강조.
+  const isText = attachment.mimeType === 'text/plain';
+  const cardClass =
+    'group/att mt-1.5 flex max-w-md items-center gap-2.5 rounded-lg border border-zinc-700/60 bg-[#2c2e35] px-3 py-2 transition-colors hover:border-zinc-600 hover:bg-[#34363c]';
+  const cardInner = (
+    <>
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-zinc-700/40">
         {getFileIcon(attachment.mimeType)}
       </div>
@@ -95,10 +95,40 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
         </div>
         <div className="text-[11px] text-zinc-500">{formatFileSize(attachment.fileSize)}</div>
       </div>
-      <Download
-        size={14}
-        className="shrink-0 text-zinc-500 transition-colors group-hover/att:text-zinc-200"
-      />
+      <Download size={14} className="shrink-0 text-zinc-500 transition-colors group-hover/att:text-zinc-200" />
+    </>
+  );
+
+  if (isText) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setTextPreviewOpen(true)}
+          className={`${cardClass} text-left`}
+          aria-label={`${attachment.fileName} 미리보기`}
+        >
+          {cardInner}
+        </button>
+        {textPreviewOpen && (
+          <TextPreviewModal
+            fileName={attachment.fileName}
+            url={attachment.url}
+            onClose={() => setTextPreviewOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <a
+      href={attachment.url}
+      download={attachment.fileName}
+      className={cardClass}
+      aria-label={`${attachment.fileName} 다운로드`}
+    >
+      {cardInner}
     </a>
   );
 }
