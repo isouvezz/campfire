@@ -35,4 +35,28 @@ describe('GET /api/v1/attachments/preview', () => {
     expect(res.headers.get('content-type')).toContain('text/plain');
     expect(await res.text()).toBe('긴 메시지 본문');
   });
+
+  it('상위 경로 우회(..)는 400', async () => {
+    const res = await GET(req('/uploads/../api/v1/users/me'));
+    expect(res.status).toBe(400);
+  });
+
+  it('upstream 실패는 502', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
+    const res = await GET(req('/uploads/abc.txt'));
+    expect(res.status).toBe(502);
+  });
+
+  it('비텍스트 content-type은 400', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('binary', { status: 200, headers: { 'content-type': 'image/png' } })));
+    const res = await GET(req('/uploads/img.png'));
+    expect(res.status).toBe(400);
+  });
+
+  it('1MB 초과는 413', async () => {
+    const big = 'a'.repeat(1024 * 1024 + 1);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(big, { status: 200 })));
+    const res = await GET(req('/uploads/big.txt'));
+    expect(res.status).toBe(413);
+  });
 });
