@@ -102,8 +102,10 @@ export function ChatPanel({
   } = useMessages(channelId, socket, currentUser, targetMessageId);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
-  const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string; highlightReplyId: string | null } | null>(null);
+  const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string } | null>(null);
   const [threadHighlightReplyId, setThreadHighlightReplyId] = useState<string | null>(null);
+  // 모아보기(목록)에서 연 스레드인지 — 닫을 때 목록으로 복귀할지 결정
+  const [threadReturnToList, setThreadReturnToList] = useState(false);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
   const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
@@ -160,7 +162,7 @@ export function ChatPanel({
   const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(
     null,
   );
-  // 외부 쓰레드 열기 요청 중복 방지용 — 마지막으로 소비한 요청 키 기록
+  // 외부 스레드 열기 요청 중복 방지용 — 마지막으로 소비한 요청 키 기록
   const lastConsumedThreadKey = useRef<string | null>(null);
 
   const userId = session?.user?.id ?? '';
@@ -190,33 +192,45 @@ export function ChatPanel({
     setThreadMessage(null);
     setThreadByIdTarget(null);
     setThreadHighlightReplyId(null);
+    setThreadReturnToList(false);
     setReplyTo(null);
     lastConsumedThreadKey.current = null;
   }, [channelId]);
 
+  // 스레드를 열면 해당 부모의 안 읽은 답글 알림을 읽음 처리 — 목록 오렌지 점·받은편지함 뱃지 제거.
+  // 한 스레드에 답글 N개면 알림도 N개일 수 있어 매칭되는 항목을 모두 처리.
+  const markThreadReadByParent = useCallback((parentId: string) => {
+    for (const n of threadNotifications) {
+      if (n.parentMessageId === parentId && !n.isRead) void onMarkThreadRead?.(n.notificationId);
+    }
+  }, [threadNotifications, onMarkThreadRead]);
+
   const handleOpenThread = useCallback((msg: MessageDto) => {
+    markThreadReadByParent(msg.id);
     setThreadMessage(msg);
     setIsPinPanelOpen(false);
     setIsMemberPanelOpen(false);
     setIsMentionInboxOpen(false);
     setIsThreadListOpen(false);
-  }, []);
+  }, [markThreadReadByParent]);
 
-  const openThreadById = useCallback((targetParentId: string, highlight?: string) => {
+  const openThreadById = useCallback((targetParentId: string, highlight?: string, fromList = false) => {
     const loaded = messages.find((m) => m.id === targetParentId);
     setIsThreadListOpen(false);
+    setThreadReturnToList(fromList);
     if (loaded) {
       setThreadByIdTarget(null);
       setThreadHighlightReplyId(highlight ?? null);
       handleOpenThread(loaded);
     } else {
+      markThreadReadByParent(targetParentId);
       setThreadMessage(null);
       setThreadHighlightReplyId(highlight ?? null);
-      setThreadByIdTarget({ parentId: targetParentId, highlightReplyId: highlight ?? null });
+      setThreadByIdTarget({ parentId: targetParentId });
     }
-  }, [messages, handleOpenThread]);
+  }, [messages, handleOpenThread, markThreadReadByParent]);
 
-  // 외부에서 쓰레드 열기 요청 처리 (멘션·알림 클릭 시 AppShell이 주입)
+  // 외부에서 스레드 열기 요청 처리 (멘션·알림 클릭 시 AppShell이 주입)
   useEffect(() => {
     if (!openThreadRequest) return;
     const key = `${openThreadRequest.parentId}:${openThreadRequest.replyId}`;
@@ -593,7 +607,7 @@ export function ChatPanel({
                   </svg>
                 </button>
               </Tooltip>
-              <Tooltip text="쓰레드">
+              <Tooltip text="스레드">
                 <button
                   onClick={() => {
                     setIsThreadListOpen((v) => !v);
@@ -605,7 +619,7 @@ export function ChatPanel({
                     setThreadHighlightReplyId(null);
                   }}
                   className={`rounded-lg p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  aria-label="쓰레드"
+                  aria-label="스레드"
                 >
                   <MessagesSquare size={16} />
                 </button>
@@ -661,7 +675,7 @@ export function ChatPanel({
           currentUserRole={userRole}
           onEdit={editMessage}
           onDelete={deleteMessage}
-          onOpenThread={handleOpenThread}
+          onOpenThread={(msg) => { setThreadReturnToList(false); handleOpenThread(msg); }}
           onSendDM={handleSendDm}
           onMention={handleMention}
           onUserMentionClick={handleUserMentionClick}
@@ -768,7 +782,11 @@ export function ChatPanel({
           classId={classId}
           channelName={channelName}
           channelType={channelType}
-          onClose={() => { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); }}
+          onClose={() => {
+            setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null);
+            if (threadReturnToList) setIsThreadListOpen(true);
+            setThreadReturnToList(false);
+          }}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
           getUserStatus={getUserStatus}
@@ -795,7 +813,7 @@ export function ChatPanel({
           isOpen={isThreadListOpen}
           onClose={() => setIsThreadListOpen(false)}
           unreadParentIds={unreadThreadParentIds}
-          onOpenThread={(parentId) => openThreadById(parentId)}
+          onOpenThread={(parentId) => openThreadById(parentId, undefined, true)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
         />

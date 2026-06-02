@@ -40,7 +40,7 @@ describe('ThreadListPanel', () => {
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-  it('두 쓰레드 항목이 렌더된다', async () => {
+  it('두 스레드 항목이 렌더된다', async () => {
     render(
       <ThreadListPanel
         channelId="ch-1"
@@ -90,7 +90,7 @@ describe('ThreadListPanel', () => {
     expect(onOpenThread).toHaveBeenCalledWith('parent-1');
   });
 
-  it('빈 쓰레드 목록이면 empty state를 렌더한다', async () => {
+  it('빈 스레드 목록이면 empty state를 렌더한다', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ data: { threads: [] } }),
@@ -104,7 +104,7 @@ describe('ThreadListPanel', () => {
         onOpenThread={() => {}}
       />
     );
-    await waitFor(() => screen.getByText('아직 쓰레드가 없습니다'));
-    expect(screen.getByText('아직 쓰레드가 없습니다')).toBeTruthy();
+    await waitFor(() => screen.getByText('아직 스레드가 없습니다'));
+    expect(screen.getByText('아직 스레드가 없습니다')).toBeTruthy();
   });
 });

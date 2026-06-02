@@ -19,7 +19,7 @@ export const GET = withErrorHandler(async (_req: NextRequest, { params }: { para
   if (!channel) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
   }
-  // DM은 enrollment가 아니라 dm:{a}:{b} 참여자 기준으로 접근 판정(다른 쓰레드 라우트와 동일).
+  // DM은 enrollment가 아니라 dm:{a}:{b} 참여자 기준으로 접근 판정(다른 스레드 라우트와 동일).
   if (channel.type === 'DM') {
     if (!isDmParticipant(channel.name, session.user.id)) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a DM participant' } }, { status: 403 });
