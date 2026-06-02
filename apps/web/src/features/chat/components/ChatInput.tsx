@@ -18,6 +18,8 @@ import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { isOverLengthLimit, buildTextAttachmentFile, LONG_MESSAGE_PLACEHOLDER } from '../lib/long-message';
 
 const lowlight = createLowlight(common);
 
@@ -54,6 +56,11 @@ export interface ChatInputHandle {
 
 export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, onTypingStop, disabled, classId, channelId, channelName, channelType }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
+  const [pendingLong, setPendingLong] = useState<{
+    content: string;
+    mentionedUserIds: string[];
+    existing: NonNullable<PendingFile['result']>[];
+  } | null>(null);
   const [isSending, setIsSending] = useState(false);
   // isSending state는 React batch 때문에 같은 microtask 내 중복 호출 시 stale.
   // 동기 ref 가드로 Enter 빠른 중복 발화에서 한 번만 통과 보장.
@@ -521,6 +528,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     const hasUploading = filesRef.current.some((f) => !f.result && !f.error);
     if ((!content && uploadedFiles.length === 0) || hasUploading) return;
 
+    if (isOverLengthLimit(content)) {
+      setPendingLong({ content, mentionedUserIds, existing: uploadedFiles });
+      return;
+    }
+
     sendingRef.current = true;
     setIsSending(true);
 
@@ -537,6 +549,33 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       requestAnimationFrame(() => editor.commands.focus());
     }
   }, [editor, clearDraft]);
+
+  const confirmLongMessage = useCallback(async () => {
+    if (!pendingLong) return;
+    const { content, mentionedUserIds, existing } = pendingLong;
+    setPendingLong(null);
+    sendingRef.current = true;
+    setIsSending(true);
+    try {
+      const uploaded = await uploadFile(buildTextAttachmentFile(content), () => {});
+      if (!uploaded) throw new Error('upload failed');
+      await onSendRef.current(
+        LONG_MESSAGE_PLACEHOLDER,
+        [...existing, uploaded],
+        mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
+      );
+      clearDraft();
+      onTypingStopRef.current?.();
+      setFiles([]);
+      filesRef.current = [];
+    } catch {
+      // 업로드/전송 실패 — 입력과 첨부를 보존해 사용자가 재시도할 수 있게 둔다.
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+      requestAnimationFrame(() => editor?.commands.focus());
+    }
+  }, [pendingLong, clearDraft, editor]);
 
   // 아직 결과도 오류도 없는 파일 = 실제로 업로드 중인 파일 (handleSubmit의 가드와 동일 기준)
   const hasUploading = files.some((f) => !f.result && !f.error);
@@ -787,6 +826,15 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       )}
       {channelId && <CreatePollModal open={showPoll} channelId={channelId} onClose={() => setShowPoll(false)} />}
+      {pendingLong && (
+        <ConfirmDialog
+          message="메시지가 너무 깁니다. 첨부파일로 보낼까요?"
+          confirmLabel="첨부로 보내기"
+          cancelLabel="취소"
+          onConfirm={confirmLongMessage}
+          onCancel={() => setPendingLong(null)}
+        />
+      )}
     </form>
   );
 });
