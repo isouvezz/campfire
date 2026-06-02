@@ -648,7 +648,6 @@ export function AppShell() {
     if (!routeIsDm || !routeChannelId || dmChannelInfo?.id === routeChannelId) return;
     let cancelled = false;
     const targetChannelId = routeChannelId;
-    setDmOtherUser(null); // 새 DM 로딩 — 이전 상대 정보 클리어(stale 프로필 팝업 방지)
 
     fetch('/api/v1/dm')
       .then((r) => r.ok ? r.json() : null)
@@ -660,7 +659,6 @@ export function AppShell() {
         if (dm) {
           setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
           setSelectedChannelName(dm.otherUser.name);
-          setDmOtherUser({ id: dm.otherUser.id, avatarUrl: dm.otherUser.avatarUrl ?? null });
           return null;
         }
         // 숨겨진 DM이거나 목록에 없는 경우 → 채널 직접 조회
@@ -684,6 +682,27 @@ export function AppShell() {
 
     return () => { cancelled = true; };
   }, [routeIsDm, routeChannelId, dmChannelInfo?.id]);
+
+  // DM 상대(헤더 @이름 클릭 프로필 팝업용)는 routeChannelId 기준으로 항상 해소한다.
+  // 위 effect는 dmChannelInfo?.id===routeChannelId면 스킵하는데, 사이드바 클릭·DM 생성 경로는
+  // route 변경 전에 dmChannelInfo를 낙관적으로 세팅하므로 위 effect가 스킵돼 dmOtherUser가
+  // stale(이전 상대 id)로 남는 버그가 있었다. 이 effect는 dmChannelInfo와 무관하게 동작.
+  useEffect(() => {
+    if (!routeIsDm || !routeChannelId) { setDmOtherUser(null); return; }
+    let cancelled = false;
+    const targetChannelId = routeChannelId;
+    setDmOtherUser(null); // 전환 중 stale 방지
+    fetch('/api/v1/dm')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.data) return;
+        const dm = (json.data as { channelId: string; otherUser: { id: string; avatarUrl?: string | null } }[])
+          .find((d) => d.channelId === targetChannelId);
+        if (dm) setDmOtherUser({ id: dm.otherUser.id, avatarUrl: dm.otherUser.avatarUrl ?? null });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [routeIsDm, routeChannelId]);
 
   const handleClassSelect = useCallback((classId: string) => {
     setSearchView(null);
