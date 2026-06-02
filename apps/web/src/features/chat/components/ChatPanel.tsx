@@ -490,7 +490,7 @@ export function ChatPanel({
             )}
           </div>
           {channelId && (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 md:gap-1">
               {onSearchOpen && (
                 <Tooltip text="검색 (Ctrl+K)">
                   <button
@@ -521,7 +521,7 @@ export function ChatPanel({
                       return !v;
                     });
                   }}
-                  className={`rounded-lg p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="알림"
                 >
                   <AtSign size={16} />
@@ -532,7 +532,7 @@ export function ChatPanel({
                   onClick={() => {
                     if (channelId) setIsMuted(toggleMuteChannel(channelId));
                   }}
-                  className={`rounded-lg p-1.5 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label={isMuted ? '알림 켜기' : '알림 끄기'}
                 >
                   {isMuted ? <BellOff size={16} /> : <Bell size={16} />}
@@ -548,7 +548,7 @@ export function ChatPanel({
                 >
                   <button
                     onClick={() => setIsMemberModalOpen(true)}
-                    className="flex items-center gap-1 rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+                    className="flex items-center gap-1 rounded p-2.5 md:p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
                     aria-label="멤버 관리"
                   >
                     <svg
@@ -589,7 +589,7 @@ export function ChatPanel({
                       return !v;
                     });
                   }}
-                  className={`rounded-lg p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="고정된 메시지"
                 >
                   <svg
@@ -618,7 +618,7 @@ export function ChatPanel({
                     setThreadByIdTarget(null);
                     setThreadHighlightReplyId(null);
                   }}
-                  className={`rounded-lg p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="스레드"
                 >
                   <MessagesSquare size={16} />
@@ -640,7 +640,7 @@ export function ChatPanel({
                         return !v;
                       });
                     }}
-                    className={`rounded-lg p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                     aria-label="멤버 목록"
                   >
                     <svg
