@@ -227,7 +227,7 @@ export function CameraPiP() {
               )}
             </div>
           )}
-          <div className="text-xs text-zinc-400">내 카메라</div>
+          <div className="whitespace-nowrap text-xs text-zinc-400">내 카메라</div>
         </div>
         <div className="flex gap-1">
           <PipDeviceMenu />
