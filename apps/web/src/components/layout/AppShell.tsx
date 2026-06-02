@@ -76,6 +76,8 @@ export function AppShell() {
   // URL 기반 선택 — 라우트 파라미터에서 파생 (재마운트 없음)
   const selectedClassId = routeClassId ?? null;
   const [dmChannelInfo, setDmChannelInfo] = useState<ChannelDto | null>(null);
+  // DM 상대 정보 — 헤더 @이름 클릭 시 프로필 팝업용(ChatPanel에 전달).
+  const [dmOtherUser, setDmOtherUser] = useState<{ id: string; avatarUrl: string | null } | null>(null);
   const selectedChannel: ChannelDto | null = routeIsDm
     ? dmChannelInfo
     : channels.find((ch) => ch.id === routeChannelId) ?? null;
@@ -646,17 +648,19 @@ export function AppShell() {
     if (!routeIsDm || !routeChannelId || dmChannelInfo?.id === routeChannelId) return;
     let cancelled = false;
     const targetChannelId = routeChannelId;
+    setDmOtherUser(null); // 새 DM 로딩 — 이전 상대 정보 클리어(stale 프로필 팝업 방지)
 
     fetch('/api/v1/dm')
       .then((r) => r.ok ? r.json() : null)
       .then((json) => {
         if (cancelled) return null;
         if (!json?.data) return null;
-        const dm = (json.data as { channelId: string; otherUser: { id: string; name: string } }[])
+        const dm = (json.data as { channelId: string; otherUser: { id: string; name: string; avatarUrl?: string | null } }[])
           .find((d) => d.channelId === targetChannelId);
         if (dm) {
           setDmChannelInfo({ id: dm.channelId, classId: '', name: dm.otherUser.name, type: 'DM', createdAt: '', allowManagerBypass: false, canAccessContent: true });
           setSelectedChannelName(dm.otherUser.name);
+          setDmOtherUser({ id: dm.otherUser.id, avatarUrl: dm.otherUser.avatarUrl ?? null });
           return null;
         }
         // 숨겨진 DM이거나 목록에 없는 경우 → 채널 직접 조회
@@ -998,6 +1002,8 @@ export function AppShell() {
                 channelName={selectedChannelName}
                 channelDescription={selectedChannel?.description}
                 channelType={selectedChannel?.type}
+                dmOtherUserId={routeIsDm ? dmOtherUser?.id : undefined}
+                dmOtherUserAvatarUrl={routeIsDm ? dmOtherUser?.avatarUrl : undefined}
                 classId={selectedClassId}
                 classRole={currentClassRole}
                 isPrivateChannel={selectedChannel?.isPrivate ?? false}

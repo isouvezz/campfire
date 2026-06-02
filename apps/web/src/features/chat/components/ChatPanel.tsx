@@ -50,6 +50,9 @@ interface ChatPanelProps {
   onMarkAllThreadRead?: () => Promise<void>;
   isFavorited?: boolean;
   onToggleFavorite?: () => void;
+  /** DM 상대 userId·아바타 — DM 헤더 @이름 클릭 시 프로필 팝업 표시용. */
+  dmOtherUserId?: string;
+  dmOtherUserAvatarUrl?: string | null;
 }
 
 export function ChatPanel({
@@ -75,6 +78,8 @@ export function ChatPanel({
   onMarkAllThreadRead,
   isFavorited = false,
   onToggleFavorite,
+  dmOtherUserId,
+  dmOtherUserAvatarUrl,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -387,7 +392,24 @@ export function ChatPanel({
           <div className="hidden md:flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
               {channelType === 'DM' ? (
-                <span>@ {channelName}</span>
+                dmOtherUserId ? (
+                  <button
+                    type="button"
+                    onClick={(e) => setProfilePopup({
+                      userId: dmOtherUserId,
+                      userName: channelName ?? '',
+                      userAvatarUrl: dmOtherUserAvatarUrl ?? null,
+                      userRole: '',
+                      position: { x: e.clientX, y: e.clientY },
+                    })}
+                    className="rounded px-1 -mx-1 hover:bg-white/10 hover:underline"
+                    title="프로필 보기"
+                  >
+                    @ {channelName}
+                  </button>
+                ) : (
+                  <span>@ {channelName}</span>
+                )
               ) : channelType === 'ANNOUNCEMENT' ? (
                 <>
                   <svg
