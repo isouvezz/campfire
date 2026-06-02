@@ -301,6 +301,11 @@ export function ChatPanel({
     [classId],
   );
 
+  // 채팅 메시지의 #채널 클릭 — 해당 채널로 이동.
+  const handleChannelMentionClick = useCallback((channelId: string) => {
+    if (classId) router.push(`/c/${classId}/chat/${channelId}`);
+  }, [classId, router]);
+
   // 비밀 채널 + canAccessContent=false 시 잠금 plate 표시
   const isContentBlocked = isPrivateChannel === true && canAccessContent === false;
   const canManage = session?.user?.role === 'ADMIN' || isManagementRole(classRole);
@@ -680,6 +685,7 @@ export function ChatPanel({
           onMention={handleMention}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          onChannelMentionClick={handleChannelMentionClick}
           getUserStatus={getUserStatus}
           onLoadMore={loadMore}
           hasMore={hasMore}
@@ -789,6 +795,7 @@ export function ChatPanel({
           }}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          onChannelMentionClick={handleChannelMentionClick}
           getUserStatus={getUserStatus}
           onSendDM={handleSendDm}
           onMention={handleMention}
@@ -802,6 +809,7 @@ export function ChatPanel({
           onClose={() => setIsPinPanelOpen(false)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          onChannelMentionClick={handleChannelMentionClick}
           canManage={canManagePins}
           onJump={(msgId) => { if (channelId) onMentionNavigate?.(channelId, msgId); }}
         />
@@ -816,6 +824,7 @@ export function ChatPanel({
           onOpenThread={(parentId) => openThreadById(parentId, undefined, true)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
+          onChannelMentionClick={handleChannelMentionClick}
         />
       )}
 

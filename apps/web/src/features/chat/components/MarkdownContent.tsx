@@ -1,27 +1,37 @@
 'use client';
 
 import { memo, useMemo } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import rehypeSanitize from 'rehype-sanitize';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeHighlight from 'rehype-highlight';
 import { useCustomEmojiCtx } from './CustomEmojiContext';
 import { renderWithCustomEmoji } from '../lib/render-custom-emoji';
 import type { CustomEmojiEntry } from '../lib/render-custom-emoji';
 
+// 채널 멘션 링크(channel:id)가 sanitize에 살아남도록 href 프로토콜에 'channel' 허용.
+const SANITIZE_SCHEMA = {
+  ...defaultSchema,
+  protocols: { ...defaultSchema.protocols, href: [...(defaultSchema.protocols?.['href'] ?? []), 'channel'] },
+};
+
 interface MarkdownContentProps {
   content: string;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onChannelMentionClick?: (channelId: string) => void;
 }
 
-export const MarkdownContent = memo(function MarkdownContent({ content, onUserMentionClick, onGroupMentionClick }: MarkdownContentProps) {
+export const MarkdownContent = memo(function MarkdownContent({ content, onUserMentionClick, onGroupMentionClick, onChannelMentionClick }: MarkdownContentProps) {
   const { map } = useCustomEmojiCtx();
   const rendered = useMemo(
     () => (
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeSanitize, rehypeHighlight]}
+        rehypePlugins={[[rehypeSanitize, SANITIZE_SCHEMA], rehypeHighlight]}
+        // react-markdown 기본 urlTransform이 channel: 스킴을 빈 문자열로 제거하므로
+        // 채널 멘션 링크는 그대로 통과시키고 나머지는 기본 동작에 맡긴다.
+        urlTransform={(url) => (url.startsWith('channel:') ? url : defaultUrlTransform(url))}
         components={{
           // 코드 블록에 복사 버튼
           pre({ children }) {
@@ -66,6 +76,18 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             );
           },
           a({ href, children }) {
+            if (href && href.startsWith('channel:')) {
+              const channelId = href.slice('channel:'.length);
+              return (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onChannelMentionClick?.(channelId); }}
+                  className="cursor-pointer rounded bg-indigo-500/20 px-1 font-medium text-indigo-300 transition-colors hover:bg-indigo-500/30 hover:text-indigo-200"
+                >
+                  {children}
+                </button>
+              );
+            }
             return (
               <a
                 href={href}
@@ -122,7 +144,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
         {content}
       </ReactMarkdown>
     ),
-    [content, onUserMentionClick, onGroupMentionClick, map],
+    [content, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, map],
   );
 
   return <div className="prose-sm max-w-none text-sm text-zinc-300">{rendered}</div>;

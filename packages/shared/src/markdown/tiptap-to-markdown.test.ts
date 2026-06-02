@@ -57,3 +57,19 @@ describe('jsonToMarkdown heading', () => {
     expect(jsonToMarkdown(doc({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: '강조', marks: [{ type: 'bold' }] }] }))).toBe('## **강조**');
   });
 });
+
+describe('jsonToMarkdown channelMention', () => {
+  it('channelMention → [#name](channel:id) 직렬화 (id 임베드)', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'channelMention', attrs: { id: 'ch-123', label: '공지사항' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('[#공지사항](channel:ch-123)');
+  });
+
+  it('channelMention label의 대괄호는 제거(링크 깨짐 방지)', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'channelMention', attrs: { id: 'ch-1', label: 'a]b[c' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('[#abc](channel:ch-1)');
+  });
+});

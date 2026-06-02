@@ -16,9 +16,10 @@ interface ThreadListPanelProps {
   onOpenThread: (parentId: string) => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onChannelMentionClick?: (channelId: string) => void;
 }
 
-export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, onOpenThread, onUserMentionClick, onGroupMentionClick }: ThreadListPanelProps) {
+export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, onOpenThread, onUserMentionClick, onGroupMentionClick, onChannelMentionClick }: ThreadListPanelProps) {
   const [threads, setThreads] = useState<ThreadListItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -93,7 +94,7 @@ export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, o
               <span className="ml-auto shrink-0 text-[10px] text-zinc-600">{formatRelativeTime(t.lastReplyAt)}</span>
             </div>
             <div className="mt-1.5 line-clamp-2 text-sm text-zinc-300">
-              <MarkdownContent content={t.content} onUserMentionClick={onUserMentionClick} onGroupMentionClick={onGroupMentionClick} />
+              <MarkdownContent content={t.content} onUserMentionClick={onUserMentionClick} onGroupMentionClick={onGroupMentionClick} onChannelMentionClick={onChannelMentionClick} />
             </div>
             <div className="mt-1.5 flex items-center gap-2 text-[11px] text-zinc-500">
               {unread && <span className="h-1.5 w-1.5 rounded-full bg-orange-500" aria-label="새 답글" />}

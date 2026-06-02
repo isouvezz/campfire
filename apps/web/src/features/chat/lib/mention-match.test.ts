@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toChoseong, matchScore, filterUsers, filterGroups, highlightParts, type MentionUser } from './mention-match';
+import { toChoseong, matchScore, filterUsers, filterGroups, filterChannels, highlightParts, type MentionUser, type MentionChannel } from './mention-match';
 
 describe('toChoseong', () => {
   it('한글 음절을 초성으로', () => {
@@ -73,6 +73,23 @@ describe('filterGroups', () => {
   });
   it('이름 부분일치', () => {
     expect(filterGroups(groups, '운영').map((g) => g.id)).toEqual(['g1']);
+  });
+});
+
+describe('filterChannels', () => {
+  const channels: MentionChannel[] = [
+    { id: 'c1', name: '공지사항', type: 'ANNOUNCEMENT' },
+    { id: 'c2', name: '문의게시판', type: 'TEXT' },
+    { id: 'c3', name: '자유게시판', type: 'TEXT' },
+  ];
+  it('부분일치 "게시판" → 2건', () => {
+    expect(filterChannels(channels, '게시판').map((c) => c.id)).toEqual(['c2', 'c3']);
+  });
+  it('초성 "ㄱㅈ" → 공지사항', () => {
+    expect(filterChannels(channels, 'ㄱㅈ').map((c) => c.id)).toContain('c1');
+  });
+  it('빈 쿼리 → 전체(이름순)', () => {
+    expect(filterChannels(channels, '')).toHaveLength(3);
   });
 });
 

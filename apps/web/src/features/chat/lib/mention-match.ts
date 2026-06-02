@@ -66,6 +66,16 @@ export function filterGroups(groups: MentionGroup[], query: string): MentionGrou
     .map((x) => x.g);
 }
 
+export interface MentionChannel { id: string; name: string; type?: string; }
+
+export function filterChannels(channels: MentionChannel[], query: string): MentionChannel[] {
+  return channels
+    .map((c) => ({ c, s: matchScore([c.name], query) }))
+    .filter((x) => x.s >= 0)
+    .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name, 'ko'))
+    .map((x) => x.c);
+}
+
 /** 이름에서 쿼리와 일치하는 부분을 강조용으로 분할. 부분일치 없으면(초성 등) 통째 반환. */
 export function highlightParts(text: string, query: string): Array<{ text: string; match: boolean }> {
   const q = query.trim();

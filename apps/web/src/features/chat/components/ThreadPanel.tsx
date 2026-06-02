@@ -27,6 +27,7 @@ interface ThreadPanelProps {
   onClose: () => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
@@ -35,13 +36,14 @@ interface ThreadPanelProps {
 const noop = () => {};
 
 function ThreadMessageRow({
-  msg, isGroupStart, currentUserId, onUserMentionClick, onGroupMentionClick, getUserStatus, onSendDM, onMention, onEdit, onDelete,
+  msg, isGroupStart, currentUserId, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onSendDM, onMention, onEdit, onDelete,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
   currentUserId?: string;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
@@ -92,7 +94,7 @@ function ThreadMessageRow({
           </div>
         ) : (
           <>
-            <MarkdownContent content={msg.content} onUserMentionClick={onUserMentionClick} onGroupMentionClick={onGroupMentionClick} />
+            <MarkdownContent content={msg.content} onUserMentionClick={onUserMentionClick} onGroupMentionClick={onGroupMentionClick} onChannelMentionClick={onChannelMentionClick} />
             {msg.attachments && msg.attachments.length > 0 && (
               <div className="space-y-1">{msg.attachments.map((att) => <FileAttachment key={att.id} attachment={att} />)}</div>
             )}
@@ -120,7 +122,7 @@ function ThreadMessageRow({
 
 export function ThreadPanel({
   parentMessage, parentMessageId, highlightReplyId, currentUserId, classId, channelName, channelType,
-  onClose, onUserMentionClick, onGroupMentionClick, getUserStatus, onSendDM, onMention,
+  onClose, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onSendDM, onMention,
 }: ThreadPanelProps) {
   const { toast } = useToast();
   const [replies, setReplies] = useState<MessageDto[]>([]);
@@ -281,6 +283,7 @@ export function ThreadPanel({
             currentUserId={currentUserId}
             onUserMentionClick={onUserMentionClick}
             onGroupMentionClick={onGroupMentionClick}
+            onChannelMentionClick={onChannelMentionClick}
             getUserStatus={getUserStatus}
             onSendDM={onSendDM}
             onMention={onMention}
@@ -325,6 +328,7 @@ export function ThreadPanel({
                 currentUserId={currentUserId}
                 onUserMentionClick={onUserMentionClick}
                 onGroupMentionClick={onGroupMentionClick}
+                onChannelMentionClick={onChannelMentionClick}
                 getUserStatus={getUserStatus}
                 onSendDM={onSendDM}
                 onMention={onMention}

@@ -62,6 +62,13 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       const label = (node.attrs?.['label'] as string | undefined) ?? '';
       return `@@${label}`;
     }
+    case 'channelMention': {
+      // ChatInput에서 별도 노드(`channelMention`, `#` trigger)로 등록.
+      // id 임베드 링크로 직렬화 — 채널명 변경/중복에도 정확히 이동. label의 []는 링크 문법 깨지므로 제거.
+      const id = String(node.attrs?.['id'] ?? '');
+      const label = String(node.attrs?.['label'] ?? '').replace(/[[\]]/g, '');
+      return `[#${label}](channel:${id})`;
+    }
     case 'codeBlock': {
       const lang = (node.attrs?.['language'] as string | undefined) ?? '';
       // fence 탈출 방지: language attr에서 백틱·개행 제거(`\n```` 주입 차단).

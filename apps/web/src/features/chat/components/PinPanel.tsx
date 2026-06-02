@@ -23,11 +23,12 @@ interface PinPanelProps {
   onClose: () => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onChannelMentionClick?: (channelId: string) => void;
   canManage?: boolean;
   onJump?: (messageId: string) => void;
 }
 
-export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGroupMentionClick, canManage = false, onJump }: PinPanelProps) {
+export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, canManage = false, onJump }: PinPanelProps) {
   const [pins, setPins] = useState<PinnedMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
@@ -130,6 +131,7 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
                   content={pin.content}
                   onUserMentionClick={onUserMentionClick}
                   onGroupMentionClick={onGroupMentionClick}
+                  onChannelMentionClick={onChannelMentionClick}
                 />
               </div>
             </div>

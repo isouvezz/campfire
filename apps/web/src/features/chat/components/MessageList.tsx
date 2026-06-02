@@ -64,6 +64,8 @@ interface MessageListProps {
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   /** @@그룹 멘션 클릭 시 — 그룹 팝업 노출용 */
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  /** #채널 멘션 클릭 시 — 해당 채널로 이동 */
+  onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onLoadMore?: () => void;
   hasMore?: boolean;
@@ -90,6 +92,7 @@ const MessageItem = memo(function MessageItem({
   onMention,
   onUserMentionClick,
   onGroupMentionClick,
+  onChannelMentionClick,
   getUserStatus,
   onReply,
   isHighlighted,
@@ -112,6 +115,7 @@ const MessageItem = memo(function MessageItem({
   onMention?: (userName: string) => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onReply?: (message: MessageDto) => void;
   isHighlighted?: boolean;
@@ -352,6 +356,7 @@ const MessageItem = memo(function MessageItem({
                     content={msg.content}
                     onUserMentionClick={onUserMentionClick}
                     onGroupMentionClick={onGroupMentionClick}
+                    onChannelMentionClick={onChannelMentionClick}
                   />
                   {!isGroupStart && isEdited && !isOptimistic && (
                     <span className="ml-1 text-[10px] text-zinc-600">(수정됨)</span>
@@ -416,7 +421,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -673,6 +678,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
               onMention={onMention}
               onUserMentionClick={onUserMentionClick}
               onGroupMentionClick={onGroupMentionClick}
+              onChannelMentionClick={onChannelMentionClick}
               getUserStatus={getUserStatus}
               onReply={onReply}
               isHighlighted={msg.id === highlightId}
