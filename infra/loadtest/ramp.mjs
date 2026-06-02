@@ -8,7 +8,7 @@ import { planStep, channelLoad, parseArgs, pickBot, lostJobs, parseBots } from '
 const DEFAULTS = {
   peoplePerChannel: 5, video: true, coarseStep: 25, fineStep: 5,
   coarseUntil: 200, maxPeople: 400, stepInterval: 30, durationSec: 2400,
-  usePrivateIp: false, dryRun: false, bots: '', realRoom: '',
+  usePrivateIp: false, dryRun: false, bots: '', realRoom: '', maxSub: 999,
 };
 
 const SECRET = process.env.LOADTEST_AGENT_SECRET;
@@ -135,8 +135,10 @@ async function main() {
   }
   if (cfg.realRoom) console.log(`⭐ 1번 방 = 실제 룸 "${cfg.realRoom}" — 이 룸의 URL로 입장해 실부하 체감 (나머지는 합성 방)`);
 
-  const load = channelLoad(cfg.peoplePerChannel);
-  const sub = Math.max(0, cfg.peoplePerChannel - 1);
+  // 구독 수 = min(방인원-1, maxSub). maxSub로 실제 앱의 25구독캡 모델 재현.
+  const sub = Math.min(Math.max(0, cfg.peoplePerChannel - 1), cfg.maxSub);
+  const load = cfg.peoplePerChannel + sub; // 봇 capacity 사용량 = pub + sub
+  if (sub < cfg.peoplePerChannel - 1) console.log(`📎 구독 캡 적용: 방인원 ${cfg.peoplePerChannel} → 인당 구독 ${sub} (--max-sub ${cfg.maxSub})`);
   const spawned = []; // { botRef, jobId } — 정리용
   const expected = {}; // botId → 기대 job 수
   let totalPeople = 0;
