@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   MAX_MESSAGE_LENGTH,
-  LONG_MESSAGE_PLACEHOLDER,
   isOverLengthLimit,
   buildTextAttachmentFile,
 } from '../long-message';
@@ -9,7 +8,6 @@ import {
 describe('long-message', () => {
   it('상수 값이 고정되어 있다', () => {
     expect(MAX_MESSAGE_LENGTH).toBe(2000);
-    expect(LONG_MESSAGE_PLACEHOLDER).toBe('[긴 메시지 — 첨부 참조]');
   });
 
   it('2000자 이하는 초과가 아니다', () => {

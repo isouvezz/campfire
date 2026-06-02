@@ -24,7 +24,7 @@ import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortc
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
-import { isOverLengthLimit, buildTextAttachmentFile, LONG_MESSAGE_PLACEHOLDER, MAX_MESSAGE_LENGTH } from '../lib/long-message';
+import { isOverLengthLimit, buildTextAttachmentFile, MAX_MESSAGE_LENGTH } from '../lib/long-message';
 
 const lowlight = createLowlight(common);
 
@@ -612,8 +612,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     try {
       const uploaded = await uploadFile(buildTextAttachmentFile(content), () => {});
       if (!uploaded) throw new Error('upload failed');
+      // 캡션 없이 .txt 첨부만 — 일반 파일 첨부와 동일하게 본문은 무캡션 sentinel('📎').
+      // (이전엔 '[긴 메시지 — 첨부 참조]' 문구를 본문에 박아 지저분했음.)
       await onSendRef.current(
-        LONG_MESSAGE_PLACEHOLDER,
+        '📎',
         [...existing, uploaded],
         mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
       );
