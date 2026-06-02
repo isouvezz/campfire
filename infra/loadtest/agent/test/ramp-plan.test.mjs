@@ -75,9 +75,10 @@ test('parseArgs: 기본값 유지', () => {
   assert.deepEqual(parseArgs([], DEFAULTS), DEFAULTS);
 });
 test('parseArgs: --key value 로 숫자 덮어쓰기 (kebab→camel)', () => {
-  const r = parseArgs(['--max-people', '600', '--people-per-channel', '5'], DEFAULTS);
+  const r = parseArgs(['--max-people', '600', '--people-per-channel', '4'], DEFAULTS);
   assert.equal(r.maxPeople, 600);
   assert.equal(typeof r.maxPeople, 'number');
+  assert.equal(r.peoplePerChannel, 4);
 });
 test('parseArgs: boolean 플래그는 존재만으로 true', () => {
   const r = parseArgs(['--dry-run'], DEFAULTS);
@@ -90,4 +91,12 @@ test('parseArgs: --no-key 로 boolean false', () => {
 test('parseArgs: 알 수 없는 플래그는 무시', () => {
   const r = parseArgs(['--bogus', 'x'], DEFAULTS);
   assert.deepEqual(r, DEFAULTS);
+});
+test('parseArgs: 알 수 없는 플래그가 뒤따르는 실제 플래그를 삼키지 않음', () => {
+  const r = parseArgs(['--bogus', '--dry-run'], DEFAULTS);
+  assert.equal(r.dryRun, true);
+});
+test('parseArgs: 알 수 없는 value 플래그는 자기 값만 소비', () => {
+  const r = parseArgs(['--bogus', 'x', '--dry-run'], DEFAULTS);
+  assert.equal(r.dryRun, true);
 });

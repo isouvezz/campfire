@@ -60,7 +60,8 @@ export function parseArgs(argv, defaults) {
     }
     const ck = camel(raw);
     if (!(ck in defaults)) {
-      if (typeof defaults[ck] !== 'boolean') i++; // value-bearing unknown: skip its value
+      // unknown 플래그: 다음 토큰이 값(--로 시작 안 함)이면 그 값만 소비, 아니면 그대로 둠
+      if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) i++;
       continue;
     }
     if (typeof defaults[ck] === 'boolean') {
