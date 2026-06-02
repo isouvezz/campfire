@@ -118,7 +118,11 @@ async function main() {
 
   const prisma = new PrismaClient();
   const bots = await loadBots(prisma);
-  if (bots.length === 0) { console.error('enabled 봇 없음 — seed-loadtest-bots 먼저 실행'); process.exit(1); }
+  if (bots.length === 0) {
+    console.error('enabled 봇 없음 — seed-loadtest-bots 먼저 실행');
+    await prisma.$disconnect();
+    process.exit(1);
+  }
   console.log(`봇 ${bots.length}대 로드: ${bots.map((b) => b.id).join(', ')}`);
 
   const load = channelLoad(cfg.peoplePerChannel);
@@ -127,13 +131,15 @@ async function main() {
   const expected = {}; // botId → 기대 job 수
   let totalPeople = 0;
   let channelIdx = 0;
+  let stepNo = 0;
   const startMs = Date.now();
-  let stopping = false;
+  let aborted = false; // 사용자 Ctrl-C → 즉시 정리·종료
+  let halted = false;  // 봇 포화/플랜 완료 → 램프 중단하되 부하는 유지
 
   // Ctrl-C: 띄운 모든 job 정리 후 종료.
   process.on('SIGINT', async () => {
-    if (stopping) return;
-    stopping = true;
+    if (aborted) return;
+    aborted = true;
     console.log(`\n정리 중 — job ${spawned.length}개 DELETE...`);
     await Promise.allSettled(spawned.map((x) => deleteJob(x.botRef, cfg.usePrivateIp, x.jobId)));
     await prisma.$disconnect();
@@ -141,17 +147,18 @@ async function main() {
     process.exit(0);
   });
 
-  while (!stopping && totalPeople < cfg.maxPeople) {
-    const { channelsToAdd, stepPeople } = planStep(totalPeople, cfg);
+  while (!aborted && !halted && totalPeople < cfg.maxPeople) {
+    const { channelsToAdd } = planStep(totalPeople, cfg);
     if (channelsToAdd === 0) break;
+    stepNo++;
 
     let added = 0;
     for (let k = 0; k < channelsToAdd; k++) {
       const statuses = await Promise.all(bots.map((b) => getStatus(b, cfg.usePrivateIp)));
       const target = pickBot(statuses, load);
       if (!target) {
-        console.log(`\n⚠ 전 봇 포화 — ${totalPeople + added * cfg.peoplePerChannel}명에서 봇 한계 도달(서버 아님). 램프 중단.`);
-        stopping = true;
+        console.log(`\n⚠ 전 봇 포화 — ${totalPeople + added * cfg.peoplePerChannel}명에서 봇 한계 도달(서버 아님). 램프 중단(현재 부하 유지).`);
+        halted = true;
         break;
       }
       channelIdx++;
@@ -162,7 +169,7 @@ async function main() {
         subscriberCount: sub, videoEnabled: cfg.video, durationSec: cfg.durationSec,
       });
       if (!r.ok) {
-        console.log(`  ✗ ${jobId} 발사 실패 (bot ${target.id}, status ${r.status}) — 다음 스텝 재시도`);
+        console.log(`  ✗ ${jobId} 발사 실패 (bot ${target.id}, status ${r.status}) — 다음 채널 재시도`);
         channelIdx--;
         continue;
       }
@@ -172,15 +179,16 @@ async function main() {
     }
 
     totalPeople += added * cfg.peoplePerChannel;
-    const statuses = await Promise.all(bots.map((b) => getStatus(b, cfg.usePrivateIp)));
-    printAggregate(spawned.length === 0 ? 0 : Math.ceil(totalPeople / Math.max(1, stepPeople)), totalPeople, cfg.peoplePerChannel, statuses, expected, Math.floor((Date.now() - startMs) / 1000));
+    const finalStatuses = await Promise.all(bots.map((b) => getStatus(b, cfg.usePrivateIp)));
+    printAggregate(stepNo, totalPeople, cfg.peoplePerChannel, finalStatuses, expected, Math.floor((Date.now() - startMs) / 1000));
 
-    if (!stopping) await sleep(cfg.stepInterval * 1000);
+    if (!aborted && !halted) await sleep(cfg.stepInterval * 1000);
   }
 
-  if (!stopping) {
-    console.log(`\n상한 ${cfg.maxPeople}명 도달. 그라파나 확인 후 Ctrl-C로 정리하세요.`);
-    // 상한 도달 시 job들은 durationSec까지 유지 — 관찰 시간 확보. 무한 대기.
+  // 사용자가 아직 중단하지 않았으면 현재 부하를 유지한 채 관찰 대기 — Ctrl-C로 정리.
+  if (!aborted) {
+    const why = halted ? '봇 한계 도달' : `상한 ${cfg.maxPeople}명 도달`;
+    console.log(`\n${why} — 현재 부하 유지 중. 그라파나 확인 후 Ctrl-C로 정리하세요.`);
     await new Promise(() => {});
   }
   await prisma.$disconnect();
