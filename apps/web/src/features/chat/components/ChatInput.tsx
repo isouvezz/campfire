@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { BarChartHorizontalBig, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
 import { useEditor, useEditorState, EditorContent, type Editor, ReactNodeViewRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -16,6 +16,10 @@ import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
+import { useMentionData } from '../hooks/useMentionData';
+import { filterUsers, filterGroups, highlightParts, type MentionUser, type MentionGroup } from '../lib/mention-match';
+import { getAvatarColor } from '@/lib/avatar-color';
+import { getRoleLabel } from '@campfire/shared';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
 
@@ -363,6 +367,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // 전송 성공 시 clearDraft()로 정리.
   const { clearDraft } = useChannelDraft(channelId ?? null, editor);
 
+  // 멘션 후보 프리로드(클래스 진입 시 1회) — 팝업은 이 목록을 클라에서 즉시 필터(서버 왕복 제거).
+  const { members: mentionMembers, groups: mentionGroups } = useMentionData(classId ?? null);
+
   // disabled 변경 시 editable 업데이트
   useEffect(() => {
     if (editor) editor.setEditable(!disabled);
@@ -565,44 +572,30 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       )}
 
-      {/* 멘션 팝업 — 사용자 */}
+      {/* 멘션 팝업 — 사용자. 프리로드된 멤버를 클라에서 즉시 필터(서버 왕복 X). */}
       {mentionPopup && (
-        classId ? (
-          <MentionPopupWrapper
-            ref={mentionPopupRef}
-            query={mentionPopup.query}
-            classId={classId}
-            onSelect={(user) => {
-              mentionCommandRef.current?.({ id: user.id, label: user.name });
-              setMentionPopup(null);
-            }}
-            onClose={() => setMentionPopup(null)}
-          />
-        ) : (
-          <div className="absolute bottom-full left-0 mb-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-400 shadow-xl z-50">
-            불러오는 중…
-          </div>
-        )
+        <MentionPopupWrapper
+          ref={mentionPopupRef}
+          query={mentionPopup.query}
+          members={mentionMembers}
+          onSelect={(user) => {
+            mentionCommandRef.current?.({ id: user.id, label: user.name });
+            setMentionPopup(null);
+          }}
+        />
       )}
 
       {/* 멘션 팝업 — 그룹 (@@) */}
       {groupMentionPopup && (
-        classId ? (
-          <GroupMentionPopupWrapper
-            ref={groupMentionPopupRef}
-            query={groupMentionPopup.query}
-            classId={classId}
-            onSelect={(group) => {
-              groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
-              setGroupMentionPopup(null);
-            }}
-            onClose={() => setGroupMentionPopup(null)}
-          />
-        ) : (
-          <div className="absolute bottom-full left-0 mb-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-zinc-400 shadow-xl z-50">
-            불러오는 중…
-          </div>
-        )
+        <GroupMentionPopupWrapper
+          ref={groupMentionPopupRef}
+          query={groupMentionPopup.query}
+          groups={mentionGroups}
+          onSelect={(group) => {
+            groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
+            setGroupMentionPopup(null);
+          }}
+        />
       )}
 
       {/* 파일 미리보기 */}
@@ -808,107 +801,80 @@ type GroupMentionPopupHandle = {
   getSelected(): { id: string; slug: string } | null;
 };
 
+// 멘션 이름 강조 — 매칭 부분만 주황 볼드. (mention-match.highlightParts)
+function HighlightedName({ name, query }: { name: string; query: string }) {
+  return (
+    <>
+      {highlightParts(name, query).map((p, idx) => (
+        <span key={idx} className={p.match ? 'font-semibold text-orange-300' : ''}>{p.text}</span>
+      ))}
+    </>
+  );
+}
+
 const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
   query: string;
-  classId: string;
+  groups: MentionGroup[];
   onSelect: (group: { id: string; slug: string }) => void;
-  onClose: () => void;
-}>(function GroupMentionPopupWrapper({ query, classId, onSelect }, ref) {
-  const [groups, setGroups] = useState<{ id: string; name: string; slug: string; memberCount: number }[]>([]);
+}>(function GroupMentionPopupWrapper({ query, groups, onSelect }, ref) {
   const [selectedIndex, setSelectedIndex] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function fetch_() {
-      try {
-        const res = await fetch(`/api/v1/classes/${classId}/groups/suggestions?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-        if (res.ok) {
-          const json = await res.json() as { data: { id: string; name: string; slug: string; memberCount: number }[] };
-          setGroups(json.data);
-          setSelectedIndex(0);
-        }
-      } catch { /* aborted */ }
-    }
-    fetch_();
-    return () => controller.abort();
-  }, [query, classId]);
+  // 프리로드된 그룹을 클라에서 즉시 필터(서버 왕복 없음).
+  const filtered = useMemo(() => filterGroups(groups, query), [groups, query]);
+  useEffect(() => { setSelectedIndex(0); }, [query, groups]);
 
   useImperativeHandle(ref, () => ({
-    selectNext: () => setSelectedIndex((i) => (groups.length === 0 ? 0 : Math.min(i + 1, groups.length - 1))),
+    selectNext: () => setSelectedIndex((i) => (filtered.length === 0 ? 0 : Math.min(i + 1, filtered.length - 1))),
     selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
-    getSelected: () => groups[selectedIndex] ?? null,
-  }), [groups, selectedIndex]);
+    getSelected: () => filtered[selectedIndex] ?? null,
+  }), [filtered, selectedIndex]);
 
-  if (groups.length === 0) return null;
-
-  // 멘션 popup은 8건 cap + max-h로 viewport 초과 방지 (groups/suggestions take=50 전체 노출 X).
-  const visibleGroups = groups.slice(0, 8);
+  if (filtered.length === 0) return null;
+  const visible = filtered.slice(0, 8);
 
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
       <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">그룹 멘션</div>
-      {visibleGroups.map((group, i) => (
+      {visible.map((group, i) => (
         <button
           key={group.id}
           type="button"
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(group)}
-          className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${
+          className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
             i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
           }`}
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700/40 text-[10px] font-bold text-orange-300">@@</div>
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@@</div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm">{group.name}</div>
+            <div className="truncate text-sm"><HighlightedName name={group.name} query={query} /></div>
             <div className="truncate font-mono text-[10px] text-orange-400">@@{group.slug} · 멤버 {group.memberCount}명</div>
           </div>
         </button>
       ))}
-      {groups.length > visibleGroups.length && (
-        <div className="px-3 py-1 text-[10px] text-zinc-500">
-          + {groups.length - visibleGroups.length}건 — 더 좁히려면 입력
-        </div>
+      {filtered.length > visible.length && (
+        <div className="px-3 py-1 text-[10px] text-zinc-500">+ {filtered.length - visible.length}건 — 더 좁히려면 입력</div>
       )}
     </div>
   );
 });
 
+type MentionItem = MentionUser & { isAll?: boolean };
+
 const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   query: string;
-  classId: string;
+  members: MentionUser[];
   onSelect: (user: { id: string; name: string }) => void;
-  onClose: () => void;
-}>(function MentionPopupWrapper({ query, classId, onSelect }, ref) {
-  // emailPrefix는 동명이인일 때만 server가 제공 — UI에서 보조 텍스트로 노출해 사용자 구분 도움.
-  const [users, setUsers] = useState<{ id: string; name: string; role: string; emailPrefix?: string }[]>([]);
+}>(function MentionPopupWrapper({ query, members, onSelect }, ref) {
   const [selectedIndex, setSelectedIndex] = useState(0);
-
-  useEffect(() => {
-    // 매 글자 fetch 시 API 폭주 — 200ms debounce로 burst 합침.
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(query)}&classId=${classId}`, { signal: controller.signal });
-          if (res.ok) {
-            const json = await res.json() as { data: { id: string; name: string; role: string; emailPrefix?: string }[] };
-            setUsers(json.data);
-            setSelectedIndex(0);
-          }
-        } catch { /* aborted */ }
-      })();
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, classId]);
-
-  // @all 가상 항목 — query가 'all'의 prefix일 때 상단에 노출. 선택 시 id='all', name='all'.
-  const showAll = 'all'.startsWith(query.toLowerCase());
-  const items: { id: string; name: string; role: string; emailPrefix?: string; isAll?: boolean }[] = showAll
-    ? [{ id: 'all', name: 'all', role: '채널 전원', isAll: true }, ...users]
-    : users;
+  // 프리로드된 멤버를 클라에서 즉시 필터/랭킹(부분일치·초성·prefix). 서버 왕복 없음.
+  const filtered = useMemo(() => filterUsers(members, query), [members, query]);
+  // @all 가상 항목 — 'all'의 prefix일 때 상단 노출.
+  const showAll = 'all'.startsWith(query.trim().toLowerCase());
+  const items = useMemo<MentionItem[]>(
+    () => (showAll ? [{ id: 'all', name: 'all', role: '채널 전원', isAll: true }, ...filtered] : filtered),
+    [showAll, filtered],
+  );
+  useEffect(() => { setSelectedIndex(0); }, [query, members]);
 
   useImperativeHandle(ref, () => ({
     selectNext: () => setSelectedIndex((i) => (items.length === 0 ? 0 : Math.min(i + 1, items.length - 1))),
@@ -917,43 +883,44 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   }), [items, selectedIndex]);
 
   if (items.length === 0) return null;
-
-  // 멘션 popup은 빠른 선택용 — users/search take=100을 모두 보여줄 필요 X.
-  // 8건으로 cap + 최대 높이 제한해서 viewport 초과 방지.
-  const visibleItems = items.slice(0, 8);
+  const visible = items.slice(0, 8);
 
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-64 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
-      {visibleItems.map((item, i) => (
+    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+      {visible.map((item, i) => (
         <button
           key={item.id}
           type="button"
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(item)}
-          className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${
+          className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
             i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
           }`}
         >
-          <div className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white ${item.isAll ? 'bg-rose-700' : 'bg-orange-700'}`}>
-            {item.isAll ? '@' : item.name.charAt(0)}
-          </div>
+          {item.isAll ? (
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white">@</div>
+          ) : item.avatarUrl ? (
+            <img src={item.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+          ) : (
+            <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarColor(item.id)}`}>
+              {item.name.charAt(0)}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1 truncate text-sm">
-              <span className="truncate">{item.isAll ? '@all' : item.name}</span>
+              <span className="truncate">
+                {item.isAll ? '@all' : <HighlightedName name={item.name} query={query} />}
+              </span>
               {item.emailPrefix && (
-                <span className="truncate font-mono text-[10px] text-zinc-500" title={`${item.emailPrefix}@…`}>
-                  {item.emailPrefix}
-                </span>
+                <span className="truncate font-mono text-[10px] text-zinc-500" title={`${item.emailPrefix}@…`}>{item.emailPrefix}</span>
               )}
             </div>
-            <div className="text-[10px] text-zinc-500">{item.role}</div>
+            <div className="truncate text-[10px] text-zinc-500">{item.isAll ? item.role : getRoleLabel(item.role)}</div>
           </div>
         </button>
       ))}
-      {items.length > visibleItems.length && (
-        <div className="px-3 py-1 text-[10px] text-zinc-500">
-          + {items.length - visibleItems.length}건 — 더 좁히려면 입력
-        </div>
+      {items.length > visible.length && (
+        <div className="px-3 py-1 text-[10px] text-zinc-500">+ {items.length - visible.length}건 — 더 좁히려면 입력</div>
       )}
     </div>
   );
