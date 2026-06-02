@@ -926,6 +926,16 @@ function HighlightedName({ name, query }: { name: string; query: string }) {
   );
 }
 
+// 키보드 위/아래 선택 시 선택된 행(data-idx)을 스크롤 컨테이너 안으로 따라오게 한다.
+// (이전엔 8개만 렌더 + 스크롤 미동작이라 아래키로 화면 밖 항목 선택이 안 보였음.)
+function useScrollSelectedIntoView(selectedIndex: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>(`[data-idx="${selectedIndex}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selectedIndex]);
+  return ref;
+}
+
 const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
   query: string;
   groups: MentionGroup[];
@@ -941,17 +951,18 @@ const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
     selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
     getSelected: () => filtered[selectedIndex] ?? null,
   }), [filtered, selectedIndex]);
+  const listRef = useScrollSelectedIntoView(selectedIndex);
 
   if (filtered.length === 0) return null;
-  const visible = filtered.slice(0, 8);
 
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
       <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">그룹 멘션</div>
-      {visible.map((group, i) => (
+      {filtered.map((group, i) => (
         <button
           key={group.id}
           type="button"
+          data-idx={i}
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(group)}
           className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
@@ -965,9 +976,6 @@ const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
           </div>
         </button>
       ))}
-      {filtered.length > visible.length && (
-        <div className="px-3 py-1 text-[10px] text-zinc-500">+ {filtered.length - visible.length}건 — 더 좁히려면 입력</div>
-      )}
     </div>
   );
 });
@@ -985,15 +993,16 @@ const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
     selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
     getSelected: () => filtered[selectedIndex] ?? null,
   }), [filtered, selectedIndex]);
+  const listRef = useScrollSelectedIntoView(selectedIndex);
   if (filtered.length === 0) return null;
-  const visible = filtered.slice(0, 8);
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
       <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">채널</div>
-      {visible.map((ch, i) => (
+      {filtered.map((ch, i) => (
         <button
           key={ch.id}
           type="button"
+          data-idx={i}
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(ch)}
           className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
@@ -1004,9 +1013,6 @@ const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
           <div className="min-w-0 flex-1 truncate text-sm"><HighlightedName name={ch.name} query={query} /></div>
         </button>
       ))}
-      {filtered.length > visible.length && (
-        <div className="px-3 py-1 text-[10px] text-zinc-500">+ {filtered.length - visible.length}건 — 더 좁히려면 입력</div>
-      )}
     </div>
   );
 });
@@ -1034,16 +1040,17 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
     selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
     getSelected: () => items[selectedIndex] ?? null,
   }), [items, selectedIndex]);
+  const listRef = useScrollSelectedIntoView(selectedIndex);
 
   if (items.length === 0) return null;
-  const visible = items.slice(0, 8);
 
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
-      {visible.map((item, i) => (
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+      {items.map((item, i) => (
         <button
           key={item.id}
           type="button"
+          data-idx={i}
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(item)}
           className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
@@ -1072,9 +1079,6 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
           </div>
         </button>
       ))}
-      {items.length > visible.length && (
-        <div className="px-3 py-1 text-[10px] text-zinc-500">+ {items.length - visible.length}건 — 더 좁히려면 입력</div>
-      )}
     </div>
   );
 });
