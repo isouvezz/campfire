@@ -1026,7 +1026,7 @@ export function AppShell() {
                     router.push(`/dm/${chId}`);
                   }
                   if (parentMsgId) {
-                    // 스레드 답글: 쓰레드 패널을 열고 해당 답글로 스크롤
+                    // 스레드 답글: 스레드 패널을 열고 해당 답글로 스크롤
                     setPendingThread({ channelId: chId, parentMessageId: parentMsgId, replyId: msgId });
                   } else {
                     // 일반 메시지: 채널 내 해당 메시지로 스크롤

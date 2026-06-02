@@ -51,7 +51,7 @@ export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, o
   if (!isOpen) return null;
 
   return (
-    <RightSidebarShell icon={<MessagesSquare size={14} />} title="쓰레드" count={threads.length} onClose={onClose} closeLabel="쓰레드 목록 닫기">
+    <RightSidebarShell icon={<MessagesSquare size={14} />} title="스레드" count={threads.length} onClose={onClose} closeLabel="스레드 목록 닫기">
       {isLoading && (
         <div className="space-y-0">
           {[1, 2, 3].map((i) => (
@@ -67,15 +67,15 @@ export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, o
       )}
       {!isLoading && error && (
         <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
-          <p className="text-sm">쓰레드를 불러오지 못했습니다</p>
+          <p className="text-sm">스레드를 불러오지 못했습니다</p>
           <button onClick={() => void fetchThreads()} className="mt-3 rounded-md bg-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-600">다시 시도</button>
         </div>
       )}
       {!isLoading && !error && threads.length === 0 && (
         <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
           <MessagesSquare size={32} className="mb-3 opacity-30" />
-          <p className="text-sm font-medium">아직 쓰레드가 없습니다</p>
-          <p className="mt-1 text-xs text-zinc-600">메시지에 답글을 달면 쓰레드가 생깁니다</p>
+          <p className="text-sm font-medium">아직 스레드가 없습니다</p>
+          <p className="mt-1 text-xs text-zinc-600">메시지에 답글을 달면 스레드가 생깁니다</p>
         </div>
       )}
       {threads.map((t) => {
