@@ -30,6 +30,16 @@ html.is-native-mobile body {
   overflow-x: hidden;
   -webkit-text-size-adjust: 100%; /* 가로모드 등에서 폰트 자동확대로 레이아웃 깨짐 방지 */
 }
+/* ③ iOS 입력창 자동확대 차단: 16px 미만 입력창 포커스 시 iOS가 자동 확대(user-scalable=no는
+   iOS가 무시) → 레이아웃 뷰포트가 좁아져 콘텐츠가 가로로 튀어나감. 입력 요소를 16px로 올려
+   자동확대 자체를 막는다(채널 이동 시 입력창 auto-focus로 확대되던 문제). */
+html.is-native-mobile input,
+html.is-native-mobile textarea,
+html.is-native-mobile select,
+html.is-native-mobile [contenteditable="true"],
+html.is-native-mobile .tiptap {
+  font-size: 16px;
+}
 
 /* 접근성: 키보드 포커스 링 */
 @layer base {
