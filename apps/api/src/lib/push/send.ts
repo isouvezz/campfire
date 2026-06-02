@@ -15,20 +15,24 @@ function fcm(): admin.messaging.Messaging | null {
   return fcmApp.messaging();
 }
 
-let apnProvider: apn.Provider | null = null;
-function apns(): apn.Provider | null {
+let apnProviders: apn.Provider[] | null = null;
+// dev 빌드(Xcode Run)는 sandbox APNs 토큰, TestFlight/App Store는 production 토큰을 받는다.
+// 서버는 토큰별 환경을 알 수 없으므로 두 환경 모두로 발송한다(틀린 환경은 BadDeviceToken으로
+// 거부되어 무시됨 — Unregistered가 아니라 정리 대상 아님).
+function apnsProviders(): apn.Provider[] {
   const key = process.env['APNS_KEY_P8'];
   const keyId = process.env['APNS_KEY_ID'];
   const teamId = process.env['APNS_TEAM_ID'];
-  if (!key || !keyId || !teamId) return null;
-  if (!apnProvider) {
-    // APNS_KEY_P8 = .p8(여러 줄 PEM)을 base64로 인코딩한 값(.env 한 줄 저장). 디코드해 전달.
-    apnProvider = new apn.Provider({
-      token: { key: Buffer.from(key, 'base64').toString('utf8'), keyId, teamId },
-      production: process.env['NODE_ENV'] === 'production',
-    });
+  if (!key || !keyId || !teamId) return [];
+  if (!apnProviders) {
+    // APNS_KEY_P8 = .p8(여러 줄 PEM) base64. 디코드해 전달. 키는 환경 무관(.p8는 sandbox/prod 공용).
+    const token = { key: Buffer.from(key, 'base64').toString('utf8'), keyId, teamId };
+    apnProviders = [
+      new apn.Provider({ token, production: true }),
+      new apn.Provider({ token, production: false }),
+    ];
   }
-  return apnProvider;
+  return apnProviders;
 }
 
 const BUNDLE_ID = 'net.likelion.campfire';
@@ -59,16 +63,23 @@ export async function sendFcm(tokens: string[], p: PushPayload, badge: number): 
 
 /** iOS(APNs) 발송. 무효 토큰 배열 반환. */
 export async function sendApns(tokens: string[], p: PushPayload, badge: number): Promise<string[]> {
-  const provider = apns();
-  if (!provider || tokens.length === 0) return [];
+  const providers = apnsProviders();
+  if (providers.length === 0 || tokens.length === 0) return [];
   const note = new apn.Notification();
   note.topic = BUNDLE_ID;
   note.alert = { title: p.title, body: p.body };
   note.badge = badge;
   note.sound = 'default';
   note.payload = { url: p.data.url };
-  const res = await provider.send(note, tokens);
-  return res.failed
-    .filter((f) => f.status === 410 || f.response?.reason === 'Unregistered')
-    .map((f) => f.device);
+  // production + sandbox 양쪽 발송. 무효 토큰은 '진짜 미등록'(Unregistered/410)만 — 환경 불일치
+  // (BadDeviceToken)는 제외. 두 환경 결과의 합집합(미등록은 속한 환경에서만 나옴).
+  const invalidLists = await Promise.all(
+    providers.map(async (provider) => {
+      const res = await provider.send(note, tokens);
+      return res.failed
+        .filter((f) => f.status === 410 || f.response?.reason === 'Unregistered')
+        .map((f) => f.device);
+    }),
+  );
+  return [...new Set(invalidLists.flat())];
 }
