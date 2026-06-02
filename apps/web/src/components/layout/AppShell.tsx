@@ -46,7 +46,7 @@ import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
-import { isNativeMobile, initMobilePush, hideSplash } from '@/lib/mobile-bridge';
+import { isNativeMobile, initMobilePush, hideSplash, initStatusBar } from '@/lib/mobile-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -460,6 +460,7 @@ export function AppShell() {
     // (브라우저/모바일웹은 이 분기 안 타서 핀치줌 a11y 유지.)
     const vp = document.querySelector('meta[name="viewport"]');
     if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+    void initStatusBar();
     void initMobilePush(
       (token, platform) => {
         void fetch('/api/v1/devices/register', {

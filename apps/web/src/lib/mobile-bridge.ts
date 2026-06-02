@@ -47,6 +47,29 @@ export function hapticLight(): void {
   })();
 }
 
+/** @capacitor/status-bar의 최소 인터페이스 — 패키지 미설치 시 타입 안전 접근용 */
+interface StatusBarPlugin {
+  setStyle(options: { style: 'DARK' | 'LIGHT' | 'DEFAULT' }): Promise<void>;
+  setBackgroundColor(options: { color: string }): Promise<void>;
+}
+
+/**
+ * 네이티브 상태 표시줄 스타일을 다크 앱에 맞게 설정한다. 웹/데스크톱에선 no-op.
+ * Style.Light = 아이콘·텍스트가 밝음(흰색) → 어두운 배경(#1e1f22)에 적합.
+ * setBackgroundColor는 Android 전용, iOS는 harmless no-op.
+ */
+export async function initStatusBar(): Promise<void> {
+  if (!isNativeMobile()) return;
+  try {
+    const { registerPlugin } = await import('@capacitor/core');
+    const StatusBar = registerPlugin<StatusBarPlugin>('StatusBar');
+    await StatusBar.setStyle({ style: 'LIGHT' });
+    await StatusBar.setBackgroundColor({ color: '#1e1f22' });
+  } catch {
+    /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+  }
+}
+
 /**
  * 네이티브 스플래시 스크린을 숨긴다. 웹/데스크톱에선 no-op.
  * launchAutoHide: false 설정 시 앱이 준비 신호를 직접 보내야 한다.
