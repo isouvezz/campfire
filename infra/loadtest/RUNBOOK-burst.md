@@ -9,7 +9,7 @@
 ```
 WT=/Users/likelion/Desktop/campfire/.claude/worktrees/loadtest-ramp/infra/loadtest
 ssh ubuntu@130.162.141.243 'mkdir -p /tmp/lt/lib'
-scp "$WT/ramp.mjs" "$WT/run-loadtest.sh" "$WT/measure-loadtest.py" ubuntu@130.162.141.243:/tmp/lt/
+scp "$WT"/ramp.mjs "$WT"/run-loadtest.sh "$WT"/measure-loadtest.py "$WT"/cleanup.py "$WT"/count.py "$WT"/campaign.sh ubuntu@130.162.141.243:/tmp/lt/
 scp "$WT/lib/ramp-plan.mjs" ubuntu@130.162.141.243:/tmp/lt/lib/
 ```
 
@@ -19,7 +19,35 @@ ssh ubuntu@130.162.141.243
 export LOADTEST_AGENT_SECRET=3355635177c7998e8320233d803b1478d0b01260cb7f3e59
 ```
 
-## 1. 실행 (봇 VM)
+## ★ 무인 캠페인 (자동 — 각 1시간 + 리포트 자동) ★
+
+여러 시나리오를 **각 1시간씩 자동으로** 돌리고 정리·측정·리포트까지 한 번에:
+
+```
+ssh ubuntu@130.162.141.243
+export LOADTEST_AGENT_SECRET=3355635177c7998e8320233d803b1478d0b01260cb7f3e59
+nohup bash /tmp/lt/campaign.sh > /tmp/lt/campaign.log 2>&1 &
+tail -f /tmp/lt/campaign.log      # 진행 보기 (Ctrl-C로 보기만 종료, 캠페인은 계속)
+```
+
+- 기본 시나리오: `burst300 → burst400 → burst500 → class25 300 → class25 450` (각 1시간 = 총 ~5시간)
+- 편집: `campaign.sh` 상단 `SCENARIOS=(...)` 배열. 재현성 보려면 `burst400` 여러 번 추가.
+- **빠른 점검**(파이프라인 동작 확인)은 1시간 대신 5분씩: `PER_TEST_SEC=300 nohup bash /tmp/lt/campaign.sh ...`
+- 각 테스트: **사전정리 → 1시간 부하 → 15분마다 점검 → 종료·정리 → 전구간 리포트** 자동.
+- 리포트: `/tmp/lt/reports/<시각>-<시나리오>.txt` (시계열 + 피크 요약).
+- 캠페인 통째 중단: `pkill -f campaign.sh` 후 `python3 /tmp/lt/cleanup.py`.
+
+### 리포트 회수 (네 맥에서)
+```
+scp -r ubuntu@130.162.141.243:/tmp/lt/reports ~/Desktop/loadtest-reports
+```
+각 파일 맨 아래 **"피크 요약"** 이 핵심 (OUT손실 피크 = 실유저 체감).
+
+> ⚠️ 캠페인은 프로덕션 LiveKit에 N시간 연속 부하. cls-loadtest 전용이라 안전하지만, **저트래픽 시간(휴일/심야)에** 돌리고 끝나면 reports 확인. 정리 실패 대비 각 job은 `--duration-sec` 만료로도 자동 종료.
+
+---
+
+## 1. 수동 실행 (봇 VM) — 개별 테스트용
 
 한 줄이면 끝 (라인 깨짐 없음):
 ```
