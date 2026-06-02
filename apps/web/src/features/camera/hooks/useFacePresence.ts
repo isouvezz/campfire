@@ -28,7 +28,9 @@ export function useFacePresence(currentStatus: string, onAction: (next: 'ONLINE'
     }
     if (facePresent === true) {
       awaySinceRef.current = null;
-      const action = decideFacePresenceAction(true, statusRef.current, 0);
+      // currentStatus를 deps에 포함(아래) → 얼굴이 잡히는 동안 외부요인(소켓 재접속이 서버의
+      // stale IDLE을 self-presence로 적용하는 등)으로 상태가 idle로 밀려도 즉시 ONLINE으로 정정.
+      const action = decideFacePresenceAction(true, currentStatus, 0);
       if (action) onActionRef.current(action);
       return;
     }
@@ -41,5 +43,5 @@ export function useFacePresence(currentStatus: string, onAction: (next: 'ONLINE'
       if (action) onActionRef.current(action);
     }, remaining);
     return () => clearTimeout(timer);
-  }, [facePresent]);
+  }, [facePresent, currentStatus]);
 }

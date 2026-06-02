@@ -49,4 +49,18 @@ describe('useFacePresence', () => {
     act(() => { vi.advanceTimersByTime(FACE_AWAY_MS * 2); });
     expect(onAction).not.toHaveBeenCalled();
   });
+
+  it('얼굴 감지 중 외부요인(소켓 재접속 등)으로 idle로 바뀌면 다시 ONLINE으로 정정', () => {
+    // 회귀 방지: 소켓 self-presence 구독이 서버의 stale IDLE을 적용해도, 얼굴이 잡히는 한
+    // facePresent는 그대로(true)다. currentStatus 변화에 반응해 ONLINE으로 되돌려야 한다.
+    const onAction = vi.fn();
+    const { rerender } = renderHook(({ status }) => useFacePresence(status, onAction), {
+      initialProps: { status: 'online' },
+    });
+    act(() => { useCameraStore.setState({ facePresent: true }); });
+    onAction.mockClear(); // online + 얼굴 → 액션 없음(정상)
+    // 외부에서 currentStatus만 idle로 클로버 (facePresent는 true 유지)
+    rerender({ status: 'idle' });
+    expect(onAction).toHaveBeenCalledWith('ONLINE');
+  });
 });
