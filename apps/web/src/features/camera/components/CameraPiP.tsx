@@ -188,7 +188,8 @@ export function CameraPiP() {
       >
         {!isCamOff && localStream ? (
           <>
-            <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+            {/* 본인 카메라는 셀카처럼 좌우반전(미러) — prejoin·강의 본인 타일과 동일. 표시용일 뿐 송출 영상엔 영향 없음. */}
+            <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover -scale-x-100" />
             <FaceOverlay state={faceState} />
             {/* 녹화(캡쳐 모니터링) 중 표시 — 우상단 빨간 핑만(좌상단 상태 점과 높이 정렬). */}
             {monitoringEnabled && (
@@ -223,7 +224,7 @@ export function CameraPiP() {
           {minimized && (
             <div className="h-6 w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
               {!isCamOff && localStream ? (
-                <video ref={thumbVideoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+                <video ref={thumbVideoRef} autoPlay muted playsInline className="h-full w-full object-cover -scale-x-100" />
               ) : (
                 <div className="flex h-full w-full items-center justify-center">
                   <CameraOff size={10} className="text-zinc-500" />

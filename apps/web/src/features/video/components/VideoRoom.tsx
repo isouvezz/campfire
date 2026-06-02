@@ -213,6 +213,9 @@ function ParticipantTileWithBadge(props: {
           isPinned ? 'ring-2 ring-orange-500/70' : ''
         } ${dblClickEnabled ? 'cursor-pointer' : ''} ${
           isScreenShareTile ? '[&_.lk-participant-metadata]:hidden' : ''
+        } ${
+          // 본인 카메라 타일만 셀카처럼 좌우반전(표시용). 상대·화면공유는 미러 안 함.
+          isCameraTile && trackRef?.participant?.isLocal ? '[&_video]:-scale-x-100' : ''
         }`}
         onDoubleClick={dblClickEnabled ? handleDoubleClick : undefined}
         title={tooltip}
