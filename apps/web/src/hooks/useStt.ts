@@ -218,7 +218,10 @@ async function run(ctx: RunCtx): Promise<void> {
       const session = await requestSlot({
         roomName: ctx.argsRef.current.roomName,
         isFailover: attempt > 0,
-        previousDagloId: ctx.previousDagloIdRef.current,
+        // ★ previousDagloId는 failover(재시도)일 때만 보낸다. 정상 (재)연결에 보내면
+        //   서버가 그 daglo를 candidates에서 제외하는데, 풀이 1대면 후보가 0이 되어
+        //   POOL_FULL(503)로 거부된다. mute→unmute 재연결이 안 되던 근본 원인.
+        previousDagloId: attempt > 0 ? ctx.previousDagloIdRef.current : null,
         signal: ctx.abort.signal,
       });
 

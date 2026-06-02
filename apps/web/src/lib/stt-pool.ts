@@ -205,18 +205,29 @@ export async function allocateSlot(args: {
     await client.del(ASSIGNMENT_KEY(args.classId));
   }
 
-  const candidates: DagloInstanceRuntime[] = [];
-  for (const inst of pool) {
-    if (args.excludeDagloId && inst.id === args.excludeDagloId) continue;
-    const status = await getStatus(client, inst.id);
-    if (status !== 'up') continue;
-    const slotsUsed = await client.sCard(SLOTS_KEY(inst.id));
-    candidates.push({
-      ...inst,
-      status,
-      slotsUsed,
-      slotsFree: Math.max(0, inst.maxSlots - slotsUsed),
-    });
+  // 후보 수집 — exclude된 daglo는 제외. 단 그 결과가 비면(제외 대상이 유일한 up 인스턴스였음)
+  // exclude를 무시하고 다시 수집한다. 풀이 1대인 환경에서 failover/재연결이 자기 자신을
+  // 제외하다 candidates 0 → POOL_FULL로 막히는 것을 방지하는 안전망.
+  const collect = async (excludeId: string | undefined): Promise<DagloInstanceRuntime[]> => {
+    const list: DagloInstanceRuntime[] = [];
+    for (const inst of pool) {
+      if (excludeId && inst.id === excludeId) continue;
+      const status = await getStatus(client, inst.id);
+      if (status !== 'up') continue;
+      const slotsUsed = await client.sCard(SLOTS_KEY(inst.id));
+      list.push({
+        ...inst,
+        status,
+        slotsUsed,
+        slotsFree: Math.max(0, inst.maxSlots - slotsUsed),
+      });
+    }
+    return list;
+  };
+
+  let candidates = await collect(args.excludeDagloId);
+  if (candidates.length === 0 && args.excludeDagloId) {
+    candidates = await collect(undefined);
   }
 
   // sticky 우선
