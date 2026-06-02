@@ -301,7 +301,9 @@ write_files:
       done < <(find "$SRC_BASE" -type f \( -name '*.json' -o -name '*.txt' \) ! -name "$${today}_*" -print0 2>/dev/null)
 
       # 빈 디렉토리 + 스테이징 잔여 정리
-      find "$SRC_BASE" -type d -empty -delete 2>/dev/null || true
+      # ★ -mindepth 1 필수 — 없으면 SRC_BASE(=conversations, docker volume 마운트원)가
+      #   비는 순간 루트째 삭제돼 vosk가 새 코스 디렉토리 생성에 실패(ENOENT)한다.
+      find "$SRC_BASE" -mindepth 1 -type d -empty -delete 2>/dev/null || true
       rm -rf "$${STAGE_BASE:?}/"* 2>/dev/null || true
 
       log "=== stt-uploader done ==="

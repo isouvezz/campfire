@@ -15,8 +15,14 @@
   - `part{N}`/marker 제거 → vosk 하루 1파일 누적을 같은 키로 **덮어쓰기**(경로 미러 `stt/{course}/{json,txt}/...`).
   - 업로드 후 **KST(Asia/Seoul) 기준 오늘 아닌 날짜** 파일 정리(vosk 파일명 기준과 일치). json+txt 둘 다.
   - callback POST 제거(단방향). cloud-init `python3-pip` 누락 버그 → `apt-get install -y awscli`로 교체.
+- fix(stt): **슬롯 풀 3종 버그** — 마이크/화면공유 토글·강의 종료 시 STT가 끊기던 문제. [[stt-slot-pool]]
+  - **재연결 POOL_FULL (#86)**: 재시도 루프가 `previousDagloId`를 항상 전송 → 서버가 그 daglo를 후보에서 제외 → 풀 1대라 후보 0개 → 503. "첫 연결은 되고 mute→unmute 2차만 안 됨"의 원인. fix: useStt는 failover에만 전송 + allocateSlot은 exclude로 후보 비면 무시 재수집.
+  - **슬롯 누수 (#87)**: `releaseSlot`이 Daglo callback에만 의존 → 단방향 전환으로 영영 미회수 → 다 쓴 코스가 풀 영구 점유. fix: webhook `room_finished`에서 `releaseSlot`(전원 퇴장/종료 신호). `participant_left`마다는 안 함(코스 슬롯 공유).
+  - **conversations 루트 삭제**: 업로더 빈디렉토리 정리(`find -type d -empty -delete`)가 `-mindepth` 없이라 conversations(volume 마운트원)가 비면 루트째 삭제 → vosk가 새 코스 디렉토리 생성 실패(ENOENT) + uploader skip. fix: `-mindepth 1`. 현재 VM은 SSH로 즉시 복구(재생성+패치+vosk 재시작), cloud-init은 이 PR로 정합.
 
 ### Notes
+- 슬롯 단위 = **코스(classId)** — 같은 코스는 멱등 재사용(무제한 화자, 같은 daglo), `maxSlots`=동시 코스 수. 사용자 스펙(1코스=1슬롯, 3코스 동시) 그대로였고 버그는 전부 release/exclude 쪽이었음.
+- 즉시 복구법: prod web `docker exec campfire-redis redis-cli DEL stt:slots:daglo-1`. [[stt-slot-pool]]
 - **현재 VM(campfire-stt-1)에 순수 bash로 직접 적용·실측 검증 완료**: `json 176KB + txt 55KB` OCI 적재 + 어제(06-01) 파일 업로드 후 PRUNE 확인(마침 날짜 전환 시점이라 정리 로직까지 실측). cloud-init은 미래 VM 정합용(PR).
 - terraform plan = `No changes` — OCI provider가 기존 인스턴스 user_data 미추적 → 현재 VM replace 없음, 새 VM만 수정본 적용. 템플릿 렌더 에러 없음(`$${}` 이스케이프 정상).
 - **STT 멀티스피커 end-to-end 완료**: 전사(48kHz/0.5초 청크) → conversations JSON/txt → 5분 OCI 업로드 → KST 일별 정리. [[stt-daglo-audio-contract]]
