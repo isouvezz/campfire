@@ -8,6 +8,12 @@
 # 옵션: export REALROOM="voice-...."  하면 1번 방을 그 실제 룸으로 (URL 체감용)
 set -uo pipefail
 
+# node가 비대화형 셸(nohup/ssh) PATH에 없을 수 있음 — 흔한 설치 위치를 탐색해 PATH 보강.
+for d in /usr/local/bin /usr/bin /snap/bin "$HOME"/.nvm/versions/node/*/bin "$HOME"/.fnm/aliases/default/bin; do
+  if [ -x "$d/node" ]; then case ":$PATH:" in *":$d:"*) ;; *) PATH="$d:$PATH";; esac; fi
+done
+export PATH
+
 SECRET="${LOADTEST_AGENT_SECRET:-}"
 if [ -z "$SECRET" ]; then echo "❌ LOADTEST_AGENT_SECRET 미설정 — export 먼저 하세요"; exit 1; fi
 RAMP="${RAMP:-/tmp/lt/ramp.mjs}"
