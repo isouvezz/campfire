@@ -17,6 +17,12 @@ const config: CapacitorConfig = {
     // 재계산되어 헤더/리스트/입력창이 키보드 위에 정렬됨. 미설정 시 WebView가 키보드 뒤까지
     // 깔린 채 WebKit이 포커스 가시화로 문서를 강제 스크롤 → 전송 시 화면이 튕기는 회귀 원인.
     Keyboard: { resize: KeyboardResize.Native },
+    SplashScreen: {
+      launchAutoHide: false,        // 웹이 준비 신호 줄 때까지 유지
+      backgroundColor: '#1e1f22',   // 앱 배경과 일치 (www/index.html, globals.css와 동일 톤)
+      showSpinner: false,
+      launchFadeOutDuration: 200,
+    },
   },
 };
 

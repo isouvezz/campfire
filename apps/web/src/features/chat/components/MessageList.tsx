@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2 } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { MessageDto } from '@campfire/shared';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
@@ -47,6 +48,7 @@ import {
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
+import { hapticLight } from '@/lib/mobile-bridge';
 
 interface MessageListProps {
   messages: MessageDto[];
@@ -77,6 +79,8 @@ interface MessageListProps {
 }
 
 const noop = () => {};
+
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢'] as const;
 
 const MessageItem = memo(function MessageItem({
   msg,
@@ -167,15 +171,98 @@ const MessageItem = memo(function MessageItem({
   }
 
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function handleTouchStart() {
+  // Swipe-to-reply gesture state
+  const [swipeTranslateX, setSwipeTranslateX] = useState(0);
+  const [isSnappingBack, setIsSnappingBack] = useState(false);
+  const gestureRef = useRef<{
+    startX: number;
+    startY: number;
+    /** null = undecided, 'horizontal' = locked as right-swipe, 'vertical' = locked as scroll */
+    direction: 'horizontal' | 'vertical' | null;
+    triggered: boolean;
+  } | null>(null);
+
+  const SWIPE_DIRECTION_LOCK_PX = 8;  // min dx before locking horizontal
+  const SWIPE_MAX_TRANSLATE_PX = 80;  // cap visual pull
+  const SWIPE_TRIGGER_PX = 56;        // threshold to fire reply
+
+  function handleTouchStart(e: React.TouchEvent) {
     if (isOptimistic) return;
-    longPressRef.current = setTimeout(() => setShowMobileMenu(true), MOBILE_LONG_PRESS_DURATION_MS);
+    const touch = e.touches[0];
+    if (!touch) return;
+    gestureRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      direction: null,
+      triggered: false,
+    };
+    longPressRef.current = setTimeout(() => { hapticLight(); setShowMobileMenu(true); }, MOBILE_LONG_PRESS_DURATION_MS);
+  }
+
+  function handleTouchMove(e: React.TouchEvent) {
+    // Always cancel long-press on any movement
+    if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; }
+
+    const g = gestureRef.current;
+    if (!g) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+
+    const dx = touch.clientX - g.startX;
+    const dy = touch.clientY - g.startY;
+
+    // Direction lock — decide once
+    if (g.direction === null) {
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+      if (absDy > absDx) {
+        // Vertical scroll — hand off to browser immediately, do nothing
+        g.direction = 'vertical';
+        return;
+      }
+      if (absDx > SWIPE_DIRECTION_LOCK_PX && dx > 0) {
+        // Clear rightward horizontal — lock as swipe
+        g.direction = 'horizontal';
+      } else {
+        // Not enough movement yet — undecided, do nothing
+        return;
+      }
+    }
+
+    if (g.direction !== 'horizontal') return;
+
+    // Only rightward swipe
+    const clampedDx = Math.max(0, Math.min(dx, SWIPE_MAX_TRANSLATE_PX));
+    setSwipeTranslateX(clampedDx);
+
+    // Haptic nudge at threshold
+    if (!g.triggered && clampedDx >= SWIPE_TRIGGER_PX) {
+      hapticLight();
+      g.triggered = true;
+    }
   }
 
   function handleTouchEnd() {
-    if (longPressRef.current) clearTimeout(longPressRef.current);
+    if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; }
+
+    const g = gestureRef.current;
+    gestureRef.current = null;
+
+    if (g?.direction === 'horizontal') {
+      if (swipeTranslateX >= SWIPE_TRIGGER_PX) {
+        onReply?.(msg);
+      }
+      if (swipeTranslateX > 0) {
+        // Animate snap-back
+        setIsSnappingBack(true);
+        setSwipeTranslateX(0);
+        // Remove snapping flag after transition completes (200ms)
+        setTimeout(() => setIsSnappingBack(false), 220);
+      }
+    }
   }
 
   return (
@@ -198,7 +285,7 @@ const MessageItem = memo(function MessageItem({
         })}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        onTouchMove={handleTouchEnd}
+        onTouchMove={handleTouchMove}
       >
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
@@ -269,42 +356,138 @@ const MessageItem = memo(function MessageItem({
           </div>
         )}
 
-        {/* 모바일: 롱프레스 메뉴 */}
+        {/* 모바일: 롱프레스 바텀 시트 */}
         {showMobileMenu && !isOptimistic && (
           <>
-            <div className="fixed inset-0 z-40" onClick={() => setShowMobileMenu(false)} />
-            <div className="absolute right-2 top-0 z-50 flex flex-col gap-0.5 rounded-lg border border-zinc-700 bg-zinc-800 p-1 shadow-xl">
-              <button onClick={() => { onReply?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
-                답장
-              </button>
-              {isOwner && (
-                <button onClick={() => { setEditContent(msg.content); setIsEditing(true); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                  <Pencil size={14} /> 수정
+            {/* 반투명 전체화면 배경 — 탭하면 닫힘 */}
+            <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setShowMobileMenu(false)} />
+            {/* 바텀 시트 */}
+            <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-[#2c2e35] shadow-2xl pb-[env(safe-area-inset-bottom)] animate-slide-up-sheet">
+              {/* 상단 그래버 바 */}
+              <div className="flex justify-center pt-3 pb-1">
+                <div className="h-1 w-10 rounded-full bg-zinc-600" />
+              </div>
+              {/* 퀵 리액션 행 */}
+              <div className="flex items-center justify-between gap-1 px-3 py-2 border-b border-zinc-700/50">
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
+                      setShowMobileMenu(false);
+                    }}
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-2xl active:bg-zinc-700/50"
+                    aria-label={`${emoji} 리액션`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              {/* 액션 목록 */}
+              <div className="flex flex-col py-2">
+                <button
+                  onClick={() => { onReply?.(msg); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                  답장
                 </button>
-              )}
-              {canDelete && (
-                <button onClick={() => { onDelete(msg.id); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-red-400 hover:bg-zinc-700">
-                  <Trash2 size={14} /> 삭제
+                {isOwner && (
+                  <button
+                    onClick={() => { setEditContent(msg.content); setIsEditing(true); setShowMobileMenu(false); }}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                  >
+                    <Pencil size={18} /> 수정
+                  </button>
+                )}
+                <button
+                  onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <Copy size={18} /> 텍스트 복사
                 </button>
-              )}
-              <button onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <Copy size={14} /> 텍스트 복사
-              </button>
-              <button onClick={() => {
-                const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
-                navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
-              }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <Link2 size={14} /> 링크 복사
-              </button>
-              <button onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }} className="flex items-center gap-2 rounded px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-700">
-                <MessageSquare size={14} /> 스레드
-              </button>
+                <button
+                  onClick={() => {
+                    const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
+                    navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <Link2 size={18} /> 링크 복사
+                </button>
+                {canPin && (
+                  <button
+                    disabled={isPinning}
+                    onClick={async () => {
+                      setIsPinning(true);
+                      try {
+                        const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                        if (res.ok) {
+                          const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
+                          toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
+                        } else {
+                          toast('핀을 변경할 수 없습니다', 'error');
+                        }
+                        window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+                      } finally {
+                        setIsPinning(false);
+                      }
+                      setShowMobileMenu(false);
+                    }}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-zinc-700/50 disabled:opacity-50 ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-200'}`}
+                  >
+                    <Pin size={18} /> {msg.pinnedAt ? '고정 해제' : '고정'}
+                  </button>
+                )}
+                <button
+                  onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                >
+                  <MessageSquare size={18} /> 스레드
+                </button>
+                {canDelete && (
+                  <>
+                    <div className="mx-4 my-1 border-t border-zinc-700/50" />
+                    <button
+                      onClick={() => { setShowMobileMenu(false); setConfirmingDelete(true); }}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-400 active:bg-zinc-700/50"
+                    >
+                      <Trash2 size={18} /> 삭제
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </>
         )}
 
-        <div className="flex gap-3">
+        {/* 모바일 삭제 확인 — 바텀시트는 오탭으로 영구삭제 위험이 커서 확인 추가. 데스크톱 호버메뉴 삭제는 기존대로(무중단). */}
+        {confirmingDelete && (
+          <ConfirmDialog
+            message="이 메시지를 삭제할까요?"
+            confirmLabel="삭제"
+            cancelLabel="취소"
+            onConfirm={() => { onDelete(msg.id); setConfirmingDelete(false); }}
+            onCancel={() => setConfirmingDelete(false)}
+          />
+        )}
+
+        {/* Swipe-to-reply: reply arrow revealed as user pulls right */}
+        {swipeTranslateX > 0 && (
+          <div
+            className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-orange-400 pointer-events-none"
+            style={{ opacity: Math.min(swipeTranslateX / SWIPE_TRIGGER_PX, 1), width: 32 }}
+            aria-hidden
+          >
+            <CornerUpLeft size={20} />
+          </div>
+        )}
+        <div
+          className="flex gap-3"
+          style={swipeTranslateX > 0 || isSnappingBack
+            ? { transform: `translateX(${swipeTranslateX}px)`, transition: isSnappingBack ? 'transform 0.2s ease-out' : 'none' }
+            : undefined}
+        >
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
               <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userRole={msg.userRole ?? undefined} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
@@ -345,8 +528,16 @@ const MessageItem = memo(function MessageItem({
                   className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
                   rows={getEditTextareaRows(editContent)}
                   aria-label="메시지 수정" />
-                <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+                {/* 데스크톱: 키보드 힌트 유지 */}
+                <div className="mt-1 hidden md:flex items-center gap-2 text-[11px] text-zinc-500">
                   <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
+                </div>
+                {/* 모바일: 탭 가능한 저장/취소 — 소프트 키보드엔 Escape 없음·Enter 모호 */}
+                <div className="mt-1.5 flex md:hidden items-center justify-end gap-2">
+                  <button type="button" onClick={() => { setEditContent(msg.content); setIsEditing(false); }}
+                    className="rounded-md px-3 py-1.5 text-xs text-zinc-300 active:bg-zinc-700">취소</button>
+                  <button type="button" onClick={handleEditSubmit}
+                    className="rounded-md bg-orange-600 px-3 py-1.5 text-xs font-medium text-white active:bg-orange-500">저장</button>
                 </div>
               </div>
             ) : (

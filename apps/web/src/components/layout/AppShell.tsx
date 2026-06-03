@@ -46,7 +46,7 @@ import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
-import { isNativeMobile, initMobilePush } from '@/lib/mobile-bridge';
+import { isNativeMobile, initMobilePush, hideSplash, initStatusBar } from '@/lib/mobile-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -460,6 +460,7 @@ export function AppShell() {
     // (브라우저/모바일웹은 이 분기 안 타서 핀치줌 a11y 유지.)
     const vp = document.querySelector('meta[name="viewport"]');
     if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+    void initStatusBar();
     void initMobilePush(
       (token, platform) => {
         void fetch('/api/v1/devices/register', {
@@ -471,6 +472,27 @@ export function AppShell() {
       (path) => router.push(path),
     );
   }, [router]);
+
+  // 네이티브 스플래시 숨기기 — 첫 데이터 도착(classes.length > 0) 또는 안전망 4s 후
+  // 어느 쪽이든 한 번만 실행. launchAutoHide: false이므로 앱이 직접 신호를 보내야 한다.
+  const splashHiddenRef = useRef(false);
+  useEffect(() => {
+    if (!isNativeMobile() || splashHiddenRef.current) return;
+    const doHide = () => {
+      if (!splashHiddenRef.current) {
+        splashHiddenRef.current = true;
+        void hideSplash();
+      }
+    };
+    if (classes.length > 0) {
+      // 첫 데이터 도착 → 다음 프레임에 hide (콘텐츠 페인트 후)
+      requestAnimationFrame(() => requestAnimationFrame(doHide));
+      return;
+    }
+    // 안전망: 데이터가 늦거나 비어도 4s 후 강제 hide
+    const t = setTimeout(doHide, 4000);
+    return () => clearTimeout(t);
+  }, [classes.length]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
@@ -944,8 +966,10 @@ export function AppShell() {
         /></SidebarShell>
 
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 모바일 헤더 — 햄버거/검색 버튼은 tap 타겟 44pt 가깝게 (아이콘 20 + p-2.5 = 40px). */}
-        <div className="flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden">
+        {/* 모바일 헤더 — ChatPanel이 실제로 보일 때(채널 선택됨)만 숨김. ChatPanel이 1단 헤더(햄버거 포함)를
+            직접 렌더하기 때문. 단 search 결과뷰·채널 미선택 placeholder·video·captures 탭에서는 ChatPanel이
+            없으므로 AppShell 헤더(=햄버거)를 유지해야 한다(미유지 시 사이드바 못 엶 — 회귀). */}
+        <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
           <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
@@ -1025,6 +1049,7 @@ export function AppShell() {
                 dmOtherUserAvatarUrl={routeIsDm ? dmOtherUser?.avatarUrl : undefined}
                 classId={selectedClassId}
                 classRole={currentClassRole}
+                onOpenSidebar={() => setIsSidebarOpen(true)}
                 isPrivateChannel={selectedChannel?.isPrivate ?? false}
                 canAccessContent={selectedChannel?.canAccessContent ?? true}
                 socket={socket}

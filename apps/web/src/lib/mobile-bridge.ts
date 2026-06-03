@@ -20,6 +20,72 @@ export function parsePushUrl(data: { url?: unknown }): string | null {
   return null;
 }
 
+/** @capacitor/splash-screen의 최소 인터페이스 — 패키지 미설치 시 타입 안전 접근용 */
+interface SplashScreenPlugin {
+  hide(opts: { fadeOutDuration: number }): Promise<void>;
+}
+
+/** @capacitor/haptics의 최소 인터페이스 — 패키지 미설치 시 타입 안전 접근용 */
+interface HapticsPlugin {
+  impact(options: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }): Promise<void>;
+}
+
+/**
+ * 경량 햅틱 피드백(LIGHT impact)을 트리거한다. 웹/데스크톱에선 no-op.
+ * 동기 호출 가능(fire-and-forget) — 이벤트 핸들러에서 직접 호출.
+ */
+export function hapticLight(): void {
+  if (!isNativeMobile()) return;
+  void (async () => {
+    try {
+      const { registerPlugin } = await import('@capacitor/core');
+      const Haptics = registerPlugin<HapticsPlugin>('Haptics');
+      await Haptics.impact({ style: 'LIGHT' });
+    } catch {
+      /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+    }
+  })();
+}
+
+/** @capacitor/status-bar의 최소 인터페이스 — 패키지 미설치 시 타입 안전 접근용 */
+interface StatusBarPlugin {
+  setStyle(options: { style: 'DARK' | 'LIGHT' | 'DEFAULT' }): Promise<void>;
+  setBackgroundColor(options: { color: string }): Promise<void>;
+}
+
+/**
+ * 네이티브 상태 표시줄 스타일을 다크 앱에 맞게 설정한다. 웹/데스크톱에선 no-op.
+ * Capacitor Style.Dark = "다크 배경용 → 밝은(흰) 아이콘/텍스트" → 어두운 배경(#1e1f22)에 적합.
+ * (Style.Light는 반대로 어두운 텍스트라 다크 앱에선 가독성 깨짐.)
+ * setBackgroundColor는 Android 전용, iOS는 harmless no-op.
+ */
+export async function initStatusBar(): Promise<void> {
+  if (!isNativeMobile()) return;
+  try {
+    const { registerPlugin } = await import('@capacitor/core');
+    const StatusBar = registerPlugin<StatusBarPlugin>('StatusBar');
+    await StatusBar.setStyle({ style: 'DARK' });
+    await StatusBar.setBackgroundColor({ color: '#1e1f22' });
+  } catch {
+    /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+  }
+}
+
+/**
+ * 네이티브 스플래시 스크린을 숨긴다. 웹/데스크톱에선 no-op.
+ * launchAutoHide: false 설정 시 앱이 준비 신호를 직접 보내야 한다.
+ */
+export async function hideSplash(): Promise<void> {
+  if (!isNativeMobile()) return;
+  try {
+    const { registerPlugin } = await import('@capacitor/core');
+    const SplashScreen = registerPlugin<SplashScreenPlugin>('SplashScreen');
+    await SplashScreen.hide({ fadeOutDuration: 200 });
+  } catch {
+    /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+  }
+}
+
 /**
  * 네이티브 모바일에서 푸시 등록 + 알림 탭 라우팅 연결. 웹/데스크톱에선 no-op.
  * @param onToken  토큰을 백엔드에 등록하는 콜백
