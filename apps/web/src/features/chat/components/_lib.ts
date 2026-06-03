@@ -141,11 +141,15 @@ export const EMOJI_SHORTCODES: Record<string, string> = {
 /**
  * `:word:` 패턴을 EMOJI_SHORTCODES 맵으로 치환. 매칭 안 되는 토큰은 원문 유지(예: `:foo:` →
  * `:foo:`) — 사용자가 일반 콜론을 텍스트로 쓸 때 손상되지 않게.
+ * customNames에 포함된 이름은 커스텀 이모지이므로 치환하지 않는다(커스텀이 빌트인 숏코드보다 우선).
  */
-export function replaceEmojiShortcodes(text: string): string {
+export function replaceEmojiShortcodes(text: string, customNames?: ReadonlySet<string>): string {
   // 코드 펜스(```...```)·인라인 코드(`...`)는 리터럴 보존 — 코드 안 `:bug:` 같은 토큰이
   // 이모지로 잘못 치환되지 않도록 코드 외 영역만 치환.
-  const sub = (s: string) => s.replace(/:[\w]+:/g, (m) => EMOJI_SHORTCODES[m] ?? m);
+  const sub = (s: string) => s.replace(/:(\w+):/g, (m, name: string) => {
+    if (customNames?.has(name)) return m; // 커스텀 이모지 이름은 보존(:name: → 렌더 시 이미지)
+    return EMOJI_SHORTCODES[m] ?? m;
+  });
   const codeSegment = /```[\s\S]*?```|`[^`\n]+`/g;
   let result = '';
   let lastIndex = 0;

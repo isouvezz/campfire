@@ -381,6 +381,13 @@ describe('replaceEmojiShortcodes', () => {
   it('코드 밖 shortcode는 치환하고 코드 안은 보존한다 (혼합)', () => {
     expect(replaceEmojiShortcodes(':fire: ```\n:bug:\n``` :rocket:')).toBe('🔥 ```\n:bug:\n``` 🚀');
   });
+
+  it('커스텀 이모지 이름은 빌트인 숏코드보다 우선해 보존된다', () => {
+    expect(replaceEmojiShortcodes(':fire:', new Set(['fire']))).toBe(':fire:');
+  });
+  it('커스텀 집합에 없으면 기존대로 빌트인 치환', () => {
+    expect(replaceEmojiShortcodes(':fire:', new Set(['party']))).toBe('🔥');
+  });
 });
 
 describe('formatFileSize', () => {

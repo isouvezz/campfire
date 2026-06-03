@@ -14,10 +14,13 @@ import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { createLowlight, common } from 'lowlight';
 import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
+import Suggestion from '@tiptap/suggestion';
 import { jsonToMarkdown } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
 import { useMentionData } from '../hooks/useMentionData';
 import { filterUsers, filterGroups, filterChannels, highlightParts, type MentionUser, type MentionGroup, type MentionChannel } from '../lib/mention-match';
+import { filterEmojis, flattenStandardEmojis, type EmojiCandidate, type StandardEmoji, type CustomEmojiLite } from '../lib/emoji-match';
+import { useCustomEmojiCtx } from './CustomEmojiContext';
 import { getAvatarColor } from '@/lib/avatar-color';
 import { getRoleLabel } from '@campfire/shared';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
@@ -27,6 +30,9 @@ import { useToast } from '@/components/ui/Toast';
 import { isOverLengthLimit, buildTextAttachmentFile, MAX_MESSAGE_LENGTH } from '../lib/long-message';
 
 const lowlight = createLowlight(common);
+
+// 표준 이모지(@emoji-mart/data ~100KB)는 첫 ':' 트리거 시 1회만 동적 import + 평탄화 후 모듈 캐시.
+let standardEmojiCache: StandardEmoji[] | null = null;
 
 const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
 
@@ -94,6 +100,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const [mentionPopup, setMentionPopup] = useState<{ query: string } | null>(null);
   const [groupMentionPopup, setGroupMentionPopup] = useState<{ query: string } | null>(null);
   const [channelMentionPopup, setChannelMentionPopup] = useState<{ query: string } | null>(null);
+  // 이모지 콜론(:) 자동완성 — 멘션과 달리 본문에 텍스트(글리프/:name:)를 삽입.
+  // 콜론은 일반 텍스트에 흔하므로 선택 상태를 컴포넌트가 직접 보유하고, "후보가 있을 때만"
+  // 키 인터셉트한다(후보 0개면 Enter는 전송으로 흘려보냄).
+  const [emojiPopup, setEmojiPopup] = useState<{ query: string } | null>(null);
+  const [emojiSelectedIndex, setEmojiSelectedIndex] = useState(0);
+  const [standardEmojis, setStandardEmojis] = useState<StandardEmoji[]>(() => standardEmojiCache ?? []);
+  const emojiCommandRef = useRef<((attrs: { insert: string }) => void) | null>(null);
   const mentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
   const groupMentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
   const channelMentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
@@ -304,6 +317,52 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           }),
         },
       }),
+      // 이모지 콜론(:) 자동완성 — Mention(노드/칩)이 아니라 raw Suggestion 플러그인으로
+      // 본문에 텍스트(글리프 or :name:)를 삽입한다. 잔여 노드 타입을 만들지 않는다.
+      Extension.create({
+        name: 'emojiColonSuggestion',
+        addProseMirrorPlugins() {
+          return [
+            Suggestion<string, { insert: string }>({
+              editor: this.editor,
+              char: ':',
+              pluginKey: new PluginKey('emojiColon'),
+              allowSpaces: false,
+              startOfLine: false,
+              // ':' 직전이 영숫자면 차단 → http:// (p:) · 3:30 등 오발동 방지.
+              allow: ({ state, range }) => {
+                const before = state.doc.textBetween(Math.max(0, range.from - 1), range.from, undefined, '￼');
+                return !/[A-Za-z0-9]/.test(before);
+              },
+              items: ({ query }) => [query], // 실제 필터는 컴포넌트가 수행(프리로드 캐시 접근).
+              command: ({ editor: e, range, props }) => {
+                // 글리프/:name: 뒤에 공백 1개 — 다음 입력 분리(디스코드 동일).
+                e.chain().focus().insertContentAt(range, `${props.insert} `).run();
+              },
+              render: () => ({
+                onStart: (props) => { emojiCommandRef.current = props.command; setEmojiPopup({ query: props.query }); },
+                onUpdate: (props) => { emojiCommandRef.current = props.command; setEmojiPopup({ query: props.query }); },
+                onKeyDown: ({ event }) => {
+                  const cands = emojiCandidatesRef.current;
+                  if (cands.length === 0) return false; // 후보 없으면 일반 키 동작(전송 등) 유지
+                  const key = event.key;
+                  if (key === 'Escape') { setEmojiPopup(null); return true; }
+                  if (key === 'ArrowDown') { setEmojiSelectedIndex((i) => Math.min(i + 1, cands.length - 1)); return true; }
+                  if (key === 'ArrowUp') { setEmojiSelectedIndex((i) => Math.max(i - 1, 0)); return true; }
+                  if (key === 'Enter' || key === 'Tab') {
+                    const sel = cands[emojiSelectedIndexRef.current];
+                    if (sel) emojiCommandRef.current?.({ insert: sel.insert });
+                    setEmojiPopup(null);
+                    return true;
+                  }
+                  return false;
+                },
+                onExit: () => { emojiCommandRef.current = null; setEmojiPopup(null); },
+              }),
+            }),
+          ];
+        },
+      }),
     ],
     editorProps: {
       attributes: {
@@ -349,7 +408,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         // mention/group mention popup이 열려있으면 Enter/Tab/Arrow를 popup에 양보.
         // editorProps.handleKeyDown이 suggestion plugin onKeyDown보다 먼저 실행돼
         // popup 선택 전에 form submit이 트리거되던 문제 fix.
-        if (mentionPopupRef.current || groupMentionPopupRef.current || channelMentionPopupRef.current) {
+        // mention/group/channel popup 또는 이모지 후보가 있으면 Enter/Tab/Arrow를 suggestion onKeyDown에 양보.
+        // 이모지는 "후보가 있을 때만"(emojiHasItemsRef) — 콜론이 일반 텍스트일 땐 전송을 막지 않는다.
+        if (mentionPopupRef.current || groupMentionPopupRef.current || channelMentionPopupRef.current || emojiHasItemsRef.current) {
           return false;
         }
 
@@ -422,6 +483,39 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const { toast } = useToast();
   // 멘션 후보 프리로드(클래스 진입 시 1회) — 팝업은 이 목록을 클라에서 즉시 필터(서버 왕복 제거).
   const { members: mentionMembers, groups: mentionGroups, channels: mentionChannels } = useMentionData(classId ?? null);
+
+  // 커스텀 이모지(클래스별) — EmojiPicker와 동일 컨텍스트. :name: 토큰으로 삽입/렌더된다.
+  const { items: customEmojiItems } = useCustomEmojiCtx();
+  const customEmojis = useMemo<CustomEmojiLite[]>(
+    () => customEmojiItems.map((e) => ({ name: e.name, imageUrl: e.imageUrl })),
+    [customEmojiItems],
+  );
+  // 현재 쿼리에 대한 후보 — 팝업 렌더 + 키보드 핸들링 공용.
+  const emojiCandidates = useMemo<EmojiCandidate[]>(
+    () => (emojiPopup ? filterEmojis(emojiPopup.query, standardEmojis, customEmojis) : []),
+    [emojiPopup, standardEmojis, customEmojis],
+  );
+  // editorProps.handleKeyDown / Suggestion.onKeyDown은 useEditor 초기화 클로저(=stale)라 ref로 최신값 접근.
+  const emojiCandidatesRef = useRef(emojiCandidates);
+  emojiCandidatesRef.current = emojiCandidates;
+  const emojiSelectedIndexRef = useRef(emojiSelectedIndex);
+  emojiSelectedIndexRef.current = emojiSelectedIndex;
+  const emojiHasItemsRef = useRef(false);
+  emojiHasItemsRef.current = emojiCandidates.length > 0;
+
+  // 쿼리 변경 시 선택 인덱스 초기화.
+  useEffect(() => { setEmojiSelectedIndex(0); }, [emojiPopup?.query]);
+
+  // 첫 ':' 트리거 시 표준 이모지 데이터 1회 로드(번들 초기 영향 0). 실패 시 커스텀만 동작.
+  useEffect(() => {
+    if (!emojiPopup || standardEmojiCache) return;
+    let cancelled = false;
+    void import('@emoji-mart/data').then((m) => {
+      standardEmojiCache = flattenStandardEmojis(m.default as unknown as import('@emoji-mart/data').EmojiMartData);
+      if (!cancelled) setStandardEmojis(standardEmojiCache);
+    }).catch(() => { /* 데이터 로드 실패: 커스텀 이모지만 노출 */ });
+    return () => { cancelled = true; };
+  }, [emojiPopup]);
 
   // disabled 변경 시 editable 업데이트
   useEffect(() => {
@@ -572,7 +666,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     if (sendingRef.current) return;  // 동기 가드 (Enter 중복 발화 차단)
 
     let content = editorToMarkdown(editor).trim();
-    content = replaceEmojiShortcodes(content);
+    content = replaceEmojiShortcodes(content, new Set(customEmojis.map((e) => e.name)));
 
     // 멘션 노드의 userId 수집 — 본문엔 @이름만 직렬화되므로 권위 있는 멘션 신호는 id로 전달.
     const mentionedUserIds = collectMentionUserIds(editor.getJSON());
@@ -601,7 +695,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       setIsSending(false);
       requestAnimationFrame(() => editor.commands.focus());
     }
-  }, [editor, clearDraft]);
+  }, [editor, clearDraft, customEmojis]);
 
   const confirmLongMessage = useCallback(async () => {
     if (!pendingLong) return;
@@ -696,6 +790,16 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             channelMentionCommandRef.current?.({ id: ch.id, label: ch.name });
             setChannelMentionPopup(null);
           }}
+        />
+      )}
+
+      {/* 이모지 콜론(:) 후보 */}
+      {emojiPopup && emojiCandidates.length > 0 && (
+        <EmojiPopupList
+          items={emojiCandidates}
+          selectedIndex={emojiSelectedIndex}
+          onHover={setEmojiSelectedIndex}
+          onSelect={(item) => { emojiCommandRef.current?.({ insert: item.insert }); setEmojiPopup(null); }}
         />
       )}
 
@@ -1018,6 +1122,47 @@ const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
     </div>
   );
 });
+
+// 이모지 콜론(:) 후보 리스트. 멘션 팝업과 달리 선택 상태는 부모(ChatInput)가 들고,
+// 여기선 표시 + hover/click만 담당한다(forwardRef handle 불필요).
+function EmojiPopupList({
+  items, selectedIndex, onHover, onSelect,
+}: {
+  items: EmojiCandidate[];
+  selectedIndex: number;
+  onHover: (index: number) => void;
+  onSelect: (item: EmojiCandidate) => void;
+}) {
+  const listRef = useScrollSelectedIntoView(selectedIndex);
+  if (items.length === 0) return null;
+  return (
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">이모지</div>
+      {items.map((item, i) => (
+        <button
+          key={item.key}
+          type="button"
+          data-idx={i}
+          onMouseEnter={() => onHover(i)}
+          onClick={() => onSelect(item)}
+          className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
+            i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
+          }`}
+        >
+          {item.type === 'custom' ? (
+            <img src={item.imageUrl} alt="" className="h-6 w-6 shrink-0 object-contain" draggable={false} />
+          ) : (
+            <span className="w-6 shrink-0 text-center text-lg leading-none">{item.native}</span>
+          )}
+          <span className="min-w-0 flex-1 truncate">:{item.label}:</span>
+          {item.type === 'custom' && (
+            <span className="shrink-0 rounded bg-indigo-500/20 px-1 text-[9px] text-indigo-300">커스텀</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 type MentionItem = MentionUser & { isAll?: boolean };
 
