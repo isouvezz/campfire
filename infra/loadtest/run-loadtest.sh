@@ -28,6 +28,9 @@ case "$scn" in
   burst400) MAX=400 ;;
   burst500) MAX=500 ;;
   burst600) MAX=600 ;;
+  burst800) MAX=800; COARSE=50 ;;
+  burst1000) MAX=1000; COARSE=50 ;;
+  burst1200) MAX=1200; COARSE=50 ;;
   class25)  PPC=26; MAXSUB=25; COARSE=52; MAX="${2:-300}" ;;
   custom)   MAX="${2:?목표인원 필요}"; PPC="${3:-5}"; MAXSUB="${4:-999}"; COARSE="${5:-$((PPC*5))}" ;;
   *) echo "사용법: bash run-loadtest.sh {smoke|burst300|burst400|burst500|burst600|class25 [max]|custom <max> [ppc] [maxsub] [coarse]}"; exit 1 ;;
