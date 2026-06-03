@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { MessageDto } from '@campfire/shared';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
@@ -166,6 +167,7 @@ const MessageItem = memo(function MessageItem({
   }
 
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Swipe-to-reply gesture state
@@ -443,7 +445,7 @@ const MessageItem = memo(function MessageItem({
                   <>
                     <div className="mx-4 my-1 border-t border-zinc-700/50" />
                     <button
-                      onClick={() => { onDelete(msg.id); setShowMobileMenu(false); }}
+                      onClick={() => { setShowMobileMenu(false); setConfirmingDelete(true); }}
                       className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-400 active:bg-zinc-700/50"
                     >
                       <Trash2 size={18} /> 삭제
@@ -453,6 +455,17 @@ const MessageItem = memo(function MessageItem({
               </div>
             </div>
           </>
+        )}
+
+        {/* 모바일 삭제 확인 — 바텀시트는 오탭으로 영구삭제 위험이 커서 확인 추가. 데스크톱 호버메뉴 삭제는 기존대로(무중단). */}
+        {confirmingDelete && (
+          <ConfirmDialog
+            message="이 메시지를 삭제할까요?"
+            confirmLabel="삭제"
+            cancelLabel="취소"
+            onConfirm={() => { onDelete(msg.id); setConfirmingDelete(false); }}
+            onCancel={() => setConfirmingDelete(false)}
+          />
         )}
 
         {/* Swipe-to-reply: reply arrow revealed as user pulls right */}
