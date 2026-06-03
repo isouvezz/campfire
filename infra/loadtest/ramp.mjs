@@ -203,6 +203,9 @@ async function main() {
   if (!aborted) {
     const why = halted ? '봇 한계 도달' : `상한 ${cfg.maxPeople}명 도달`;
     console.log(`\n${why} — 현재 부하 유지 중. 그라파나 확인 후 Ctrl-C로 정리하세요.`);
+    // keep-alive: nohup/비TTY 환경에선 TTY stdin 핸들이 없어 event loop가 비어 조기 종료됨.
+    // 빈 interval로 loop를 살려둬 SIGINT까지 실제로 hold (캠페인 1시간 유지에 필수).
+    setInterval(() => {}, 1 << 30);
     await new Promise(() => {});
   }
   if (prisma) await prisma.$disconnect();
