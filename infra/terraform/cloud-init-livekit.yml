@@ -2,7 +2,8 @@
 # LiveKit 호스트 부팅 시 자동 실행 — Docker 설치 + livekit-server + node-exporter + cadvisor.
 # 메인 서버(${web_private_ip})의 redis(6379) db=1을 분산 모드 backend로 사용.
 # webhook은 외부 도메인(${app_url})으로 https POST.
-# node_id: campfire-livekit-${node_index} — multi-node 시 각 SFU 고유 ID.
+# node_id는 명시하지 않는다 — LiveKit이 자동 생성(ND_xxx)하며 multi-node에서도 고유.
+#   v1.11.0은 config의 node_id / node_ip_autodetect 필드를 모름(파싱 에러로 부팅 실패) → 제거 (2026-06-03).
 # node_ip는 cloud-init runcmd에서 OCI metadata API로 public IP 조회해 livekit.yml에 sed 치환.
 
 package_update: true
@@ -26,14 +27,12 @@ write_files:
       port: 7880
       prometheus_port: 6789
       log_level: info
-      node_id: campfire-livekit-${node_index}
       rtc:
         tcp_port: 7881
         port_range_start: 50000
         port_range_end: 60000
         use_external_ip: false
         node_ip: __NODE_PUBLIC_IP__
-        node_ip_autodetect: true
       redis:
         address: ${web_private_ip}:6379
         db: 1
