@@ -26,14 +26,15 @@ def kst(ts):
     return (datetime.datetime.utcfromtimestamp(ts) + datetime.timedelta(hours=9)).strftime("%H:%M:%S")
 
 end = int(time.time()); start = end - MINS * 60
+# 2노드 대응: 참가자/방=클러스터 합산(sum), CPU=가장 바쁜 노드(max by instance), egress=총합.
 M = {
-    "part": qr("livekit_participant_total", start, end),
-    "rooms": qr("livekit_room_total", start, end),
+    "part": qr("sum(livekit_participant_total)", start, end),
+    "rooms": qr("sum(livekit_room_total)", start, end),
     "in":  qr('histogram_quantile(0.95, sum by(le)(rate(livekit_packet_loss_percent_bucket{direction="incoming"}[1m])))', start, end),
     "out": qr('histogram_quantile(0.95, sum by(le)(rate(livekit_packet_loss_percent_bucket{direction="outgoing"}[1m])))', start, end),
     "nack": qr("sum(rate(livekit_nack_total[1m]))", start, end),
     "q10": qr('histogram_quantile(0.10, sum by(le)(rate(livekit_quality_score_bucket[2m])))', start, end),
-    "cpu": qr('100-(avg(rate(node_cpu_seconds_total{mode="idle",role="livekit"}[1m]))*100)', start, end),
+    "cpu": qr('max(100-(avg by(instance)(rate(node_cpu_seconds_total{mode="idle",role="livekit"}[1m]))*100))', start, end),
     "eg": qr('sum(rate(node_network_transmit_bytes_total{role="livekit"}[1m]))*8/1e6', start, end),
 }
 

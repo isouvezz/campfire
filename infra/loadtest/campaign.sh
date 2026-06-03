@@ -11,6 +11,7 @@ DIR=/tmp/lt
 REPORTS=$DIR/reports; mkdir -p "$REPORTS"
 PER_TEST_SEC=${PER_TEST_SEC:-3600}     # 테스트당 시간(기본 1시간). 빠른 점검은 PER_TEST_SEC=300 으로.
 CHECK_EVERY=${CHECK_EVERY:-900}        # 중간 점검 간격(기본 15분)
+COOLDOWN=${COOLDOWN:-180}              # 시나리오 사이 쿨다운(기본 3분) — 노드 안정화
 
 # ===== 돌릴 시나리오 (여기 편집) =====
 SCENARIOS=("burst300" "burst400" "burst500" "class25 300" "class25 450")
@@ -61,6 +62,12 @@ for scn in "${SCENARIOS[@]}"; do
   # 최종 전구간 리포트
   { echo ""; echo "===== 최종 전구간 ($((PER_TEST_SEC/60))분) ====="; python3 "$DIR/measure-loadtest.py" $(( PER_TEST_SEC/60 + 4 )) 2>/dev/null; echo "종료(UTC): $(date -u '+%H:%M:%S')"; } >> "$report"
   echo ">> 리포트 저장: $report"
+
+  # 다음 시나리오 전 쿨다운 (마지막 시나리오면 생략)
+  if [ "$i" -lt "${#SCENARIOS[@]}" ]; then
+    echo ">> 쿨다운 ${COOLDOWN}초 (노드 안정화)..."
+    sleep "$COOLDOWN"
+  fi
 done
 
 echo ""; echo "===== 캠페인 완료 $(date -u '+%H:%M UTC') ====="
