@@ -966,9 +966,10 @@ export function AppShell() {
         /></SidebarShell>
 
       <div className="flex flex-1 flex-col min-w-0">
-        {/* 모바일 헤더 — 채팅/DM 탭에서는 ChatPanel이 1단 헤더를 직접 렌더하므로 숨김.
-            video·captures 탭에서는 기존 AppShell 헤더 유지. */}
-        <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive ? ' hidden' : ''}`}>
+        {/* 모바일 헤더 — ChatPanel이 실제로 보일 때(채널 선택됨)만 숨김. ChatPanel이 1단 헤더(햄버거 포함)를
+            직접 렌더하기 때문. 단 search 결과뷰·채널 미선택 placeholder·video·captures 탭에서는 ChatPanel이
+            없으므로 AppShell 헤더(=햄버거)를 유지해야 한다(미유지 시 사이드바 못 엶 — 회귀). */}
+        <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
           <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
