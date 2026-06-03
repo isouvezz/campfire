@@ -511,8 +511,16 @@ const MessageItem = memo(function MessageItem({
                   className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
                   rows={getEditTextareaRows(editContent)}
                   aria-label="메시지 수정" />
-                <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+                {/* 데스크톱: 키보드 힌트 유지 */}
+                <div className="mt-1 hidden md:flex items-center gap-2 text-[11px] text-zinc-500">
                   <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
+                </div>
+                {/* 모바일: 탭 가능한 저장/취소 — 소프트 키보드엔 Escape 없음·Enter 모호 */}
+                <div className="mt-1.5 flex md:hidden items-center justify-end gap-2">
+                  <button type="button" onClick={() => { setEditContent(msg.content); setIsEditing(false); }}
+                    className="rounded-md px-3 py-1.5 text-xs text-zinc-300 active:bg-zinc-700">취소</button>
+                  <button type="button" onClick={handleEditSubmit}
+                    className="rounded-md bg-orange-600 px-3 py-1.5 text-xs font-medium text-white active:bg-orange-500">저장</button>
                 </div>
               </div>
             ) : (
