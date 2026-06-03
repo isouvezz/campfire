@@ -18,7 +18,9 @@ SECRET="${LOADTEST_AGENT_SECRET:-}"
 if [ -z "$SECRET" ]; then echo "❌ LOADTEST_AGENT_SECRET 미설정 — export 먼저 하세요"; exit 1; fi
 RAMP="${RAMP:-/tmp/lt/ramp.mjs}"
 BOTS="loadtest-1=10.0.1.171,loadtest-2=10.0.1.214,loadtest-3=10.0.1.212,loadtest-4=10.0.1.254"
-REALROOM="${REALROOM:-}"
+# 실서비스 체감용 — 1번 방을 항상 실제 음성채널로 (운영자가 URL로 입장해 부하 중 UX 확인).
+# 끄려면: REALROOM= bash run-loadtest.sh ...  (빈값 export)
+REALROOM="${REALROOM-voice-2022abc1-1e7f-4f69-a23a-d97dd8756143}"
 
 scn="${1:-}"
 PPC=5; MAXSUB=999; STEP=7; DUR=3600; COARSE=25; MAX=0
