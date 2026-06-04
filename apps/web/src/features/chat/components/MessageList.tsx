@@ -823,21 +823,38 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
     prevMsgCountRef.current = sorted.length;
   }, [sorted.length, newLineAfterMsgId]);
 
-  // 스레드 답글로 "마지막 메시지"의 답글 인디케이터(N개의 답글)가 새로 생기거나 늘면, 하단
-  // 근처일 때 다시 하단으로 스크롤. sorted.length는 안 변해 위 새-메시지 effect가 못 잡으므로,
-  // 인디케이터가 화면 밖으로 밀려 "답글 달림"을 확인 못 하던 문제를 해결한다.
+  // "내가" 마지막 메시지에 스레드 답글을 달면, 하단 근처일 때 하단으로 스크롤해 "N개의 답글"
+  // 인디케이터를 보이게 한다(답글 달림 확인). sorted.length는 안 변해 위 새-메시지 effect가
+  // 못 잡으므로 별도 처리. ThreadPanel이 "본인 답글 시에만" dispatch하는 'thread-reply-added'로
+  // 게이트 — 타인 답글로는 스크롤 안 함(읽던 중 끌려가는 jank 방지). 실제 스크롤은 replyCount
+  // 증가 effect에서 실행(인디케이터 렌더 후라 타이밍 정확).
   const lastMsg = sorted[sorted.length - 1];
+  const sortedRef = useRef(sorted);
+  sortedRef.current = sorted;
+  const ownThreadReplyRef = useRef(false);
   const lastReplyTrackRef = useRef<{ id: string | undefined; count: number }>({ id: lastMsg?.id, count: lastMsg?.replyCount ?? 0 });
+
+  useEffect(() => {
+    function onOwnThreadReply(e: Event) {
+      const parentId = (e as CustomEvent<{ parentMessageId?: string }>).detail?.parentMessageId;
+      const lastId = sortedRef.current[sortedRef.current.length - 1]?.id;
+      if (parentId && parentId === lastId) ownThreadReplyRef.current = true;
+    }
+    window.addEventListener('thread-reply-added', onOwnThreadReply);
+    return () => window.removeEventListener('thread-reply-added', onOwnThreadReply);
+  }, []);
+
   useEffect(() => {
     const id = lastMsg?.id;
     const count = lastMsg?.replyCount ?? 0;
     const prev = lastReplyTrackRef.current;
-    // 같은 마지막 메시지인데 답글 수가 늘었고(인디케이터 높이 증가) 하단 근처면 재스크롤.
-    if (id && id === prev.id && count > prev.count && isNearBottomRef.current) {
+    // 내가 단 답글로 마지막 메시지 답글 수가 늘었고(인디케이터 높이 증가) 하단 근처면 재스크롤.
+    if (id && id === prev.id && count > prev.count && ownThreadReplyRef.current && isNearBottomRef.current) {
       requestAnimationFrame(() => {
         bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
       });
     }
+    if (count > prev.count) ownThreadReplyRef.current = false; // 플래그 소비
     lastReplyTrackRef.current = { id, count };
   }, [lastMsg?.id, lastMsg?.replyCount]);
 
