@@ -48,7 +48,7 @@ import {
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
-import { hapticLight } from '@/lib/mobile-bridge';
+import { hapticLight, isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface MessageListProps {
   messages: MessageDto[];
@@ -172,6 +172,11 @@ const MessageItem = memo(function MessageItem({
 
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // 네이티브 Android 백버튼 → 액션시트가 열려 있으면 앱 종료 대신 시트만 닫는다.
+  useEffect(() => {
+    if (!isNativeMobile() || !showMobileMenu) return;
+    return pushBackHandler(() => { setShowMobileMenu(false); return true; });
+  }, [showMobileMenu]);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Swipe-to-reply gesture state

@@ -47,6 +47,66 @@ export function hapticLight(): void {
   })();
 }
 
+// ── Android 하드웨어 백버튼 ────────────────────────────────────────────────
+// 백버튼은 기본적으로 앱을 즉시 종료한다(웹뷰). 리스너를 달면 기본 동작을 전부 가로채므로,
+// 열린 오버레이(모달/드로어/패널/시트)를 위에서부터 닫고, 닫을 게 없을 때만 앱을 최소화한다.
+
+// 핸들러 스택 — 오버레이가 열릴 때 등록. 가장 최근(=최상위)부터 호출, 첫 true 반환이 이벤트 소비.
+const backHandlers: Array<() => boolean> = [];
+
+/**
+ * 백버튼 핸들러를 스택에 등록한다. 오버레이가 열릴 때 호출하고, 반환된 함수로 닫힐 때 해제한다.
+ * 핸들러는 백 이벤트를 소비(오버레이를 닫음)하면 true를 반환해야 한다.
+ */
+export function pushBackHandler(handler: () => boolean): () => void {
+  backHandlers.push(handler);
+  return () => {
+    const i = backHandlers.lastIndexOf(handler);
+    if (i >= 0) backHandlers.splice(i, 1);
+  };
+}
+
+/**
+ * 백 이벤트를 스택 위에서부터 평가한다(네이티브 리스너가 호출). 소비되면 true.
+ * 테스트에서 직접 호출 가능 — 네이티브 없이 스택 로직 검증용.
+ */
+export function dispatchBack(): boolean {
+  for (let i = backHandlers.length - 1; i >= 0; i--) {
+    try {
+      if (backHandlers[i]!()) return true;
+    } catch {
+      /* 개별 핸들러 오류는 무시하고 다음으로 */
+    }
+  }
+  return false;
+}
+
+/** @capacitor/app의 최소 인터페이스 — registerPlugin 프록시 접근용 */
+interface AppPlugin {
+  addListener(event: 'backButton', cb: (data: { canGoBack: boolean }) => void): Promise<unknown>;
+  minimizeApp(): Promise<void>;
+  exitApp(): Promise<void>;
+}
+
+/**
+ * Android 하드웨어 백버튼을 핸들러 스택에 연결한다. 웹/데스크톱/iOS에선 no-op
+ * (iOS는 하드웨어 백버튼이 없어 backButton 이벤트가 발생하지 않음).
+ * 닫을 오버레이가 없으면 앱을 최소화(홈으로) — 즉시 종료보다 덜 파괴적이고 재진입이 빠름.
+ */
+export async function initBackButton(): Promise<void> {
+  if (!isNativeMobile()) return;
+  try {
+    const { registerPlugin } = await import('@capacitor/core');
+    const App = registerPlugin<AppPlugin>('App');
+    await App.addListener('backButton', () => {
+      if (dispatchBack()) return;
+      void App.minimizeApp().catch(() => App.exitApp());
+    });
+  } catch {
+    /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+  }
+}
+
 /** @capacitor/status-bar의 최소 인터페이스 — 패키지 미설치 시 타입 안전 접근용 */
 interface StatusBarPlugin {
   setStyle(options: { style: 'DARK' | 'LIGHT' | 'DEFAULT' }): Promise<void>;

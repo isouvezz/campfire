@@ -46,7 +46,7 @@ import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
-import { isNativeMobile, initMobilePush, hideSplash, initStatusBar } from '@/lib/mobile-bridge';
+import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler } from '@/lib/mobile-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -461,6 +461,7 @@ export function AppShell() {
     const vp = document.querySelector('meta[name="viewport"]');
     if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
     void initStatusBar();
+    void initBackButton();
     void initMobilePush(
       (token, platform) => {
         void fetch('/api/v1/devices/register', {
@@ -493,6 +494,31 @@ export function AppShell() {
     const t = setTimeout(doHide, 4000);
     return () => clearTimeout(t);
   }, [classes.length]);
+
+  // 네이티브 Android 백버튼 — 열린 오버레이를 위에서부터 닫는다. 각 오버레이는 열려 있는 동안만
+  // 핸들러를 스택에 등록해, 가장 최근에 연 것이 가장 먼저 닫힌다(자연스러운 우선순위).
+  // 닫을 게 없으면 mobile-bridge가 앱을 최소화. 웹/데스크톱/iOS에선 pushBackHandler가 no-op 아님이라도
+  // 네이티브 리스너 자체가 없어 호출되지 않음 → 동작 영향 없음.
+  useEffect(() => {
+    if (!isNativeMobile() || !isClassSettingsOpen) return;
+    return pushBackHandler(() => { setIsClassSettingsOpen(false); setClassSettingsInitialTab(undefined); return true; });
+  }, [isClassSettingsOpen]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isShortcutsOpen) return;
+    return pushBackHandler(() => { setIsShortcutsOpen(false); return true; });
+  }, [isShortcutsOpen]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isSearchOpen) return;
+    return pushBackHandler(() => { setIsSearchOpen(false); return true; });
+  }, [isSearchOpen]);
+  useEffect(() => {
+    if (!isNativeMobile() || !searchView) return;
+    return pushBackHandler(() => { setSearchView(null); return true; });
+  }, [searchView]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isSidebarOpen) return;
+    return pushBackHandler(() => { setIsSidebarOpen(false); return true; });
+  }, [isSidebarOpen]);
 
   // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
