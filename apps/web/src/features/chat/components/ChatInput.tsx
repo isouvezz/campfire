@@ -962,6 +962,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
           <button
             type="submit"
+            // 탭 시 contenteditable의 포커스를 빼앗지 않게 mousedown 기본동작 차단(클릭=제출은 정상).
+            // 안 막으면 Android에서 전송 버튼 탭→에디터 blur로 키보드가 닫혔다가 전송 후 재포커스로
+            // 다시 열려 키보드가 깜빡인다. 툴바 버튼들과 동일 패턴.
+            onMouseDown={(e) => e.preventDefault()}
             disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
             className={`rounded-md p-2.5 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
             aria-label="전송"
