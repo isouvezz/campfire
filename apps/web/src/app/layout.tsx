@@ -9,7 +9,9 @@ import { getSiteName } from '@/lib/system-settings';
 import './globals.css';
 
 const pretendard = localFont({
-  src: './fonts/PretendardStdVariable.woff2',
+  // 한글 전체(11,172자) 포함 Full Variable. 이전 Std 서브셋(woff2)은 한글 글리프가 0개라
+  // 한글이 OS 폴백(Windows=Malgun Gothic)으로 렌더돼 "폰트 미적용"처럼 보이던 문제 해결.
+  src: './fonts/PretendardVariable.woff2',
   display: 'swap',
   weight: '100 900',
   variable: '--font-pretendard',
