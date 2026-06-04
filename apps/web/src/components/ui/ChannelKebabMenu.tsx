@@ -3,21 +3,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreVertical, Star, EyeOff, Eye } from 'lucide-react';
+import { NotifLevelMenuItems } from '@/components/ui/NotifLevelMenuItems';
+import type { NotifLevel } from '@/lib/notification-settings';
 
 interface ChannelKebabMenuProps {
   isFavorited: boolean;
   isHidden: boolean;
+  notifLevel: NotifLevel;
   onToggleFavorite: () => void;
   onHide: () => void;
   onUnhide: () => void;
+  onSetNotifLevel: (level: NotifLevel) => void;
 }
 
 /**
- * 채널 행 케밥(⋯) — 전 사용자용 개인 액션 메뉴(즐겨찾기/숨김).
+ * 채널 행 케밥(⋯) — 전 사용자용 개인 액션 메뉴(즐겨찾기/숨김/알림 레벨).
  * 사이드바 행은 아래로 열리는 게 자연스러워 PortalPopover(위 방향) 대신 별도 구현.
  * body 포털 + fixed로 사이드바 overflow 클리핑 회피, 트리거 rect로 위치 계산.
  */
-export function ChannelKebabMenu({ isFavorited, isHidden, onToggleFavorite, onHide, onUnhide }: ChannelKebabMenuProps) {
+export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFavorite, onHide, onUnhide, onSetNotifLevel }: ChannelKebabMenuProps) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [style, setStyle] = useState<CSSProperties>();
@@ -92,6 +96,9 @@ export function ChannelKebabMenu({ isFavorited, isHidden, onToggleFavorite, onHi
                 <EyeOff size={14} /> 숨기기
               </button>
             )}
+            <div className="my-1 border-t border-[#202225]" />
+            <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">알림</div>
+            <NotifLevelMenuItems level={notifLevel} onSelect={(lvl) => run(() => onSetNotifLevel(lvl))} />
           </div>
         </>,
         document.body,

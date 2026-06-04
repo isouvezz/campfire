@@ -2,6 +2,8 @@
 
 import { safeLocalStorage } from '@/lib/storage';
 
+export type NotifLevel = 'MENTIONS' | 'NONE';
+
 const LEGACY_MUTED_KEY = 'campfire:muted-channels';
 const SOUND_KEY = 'campfire:sound-enabled';
 
@@ -13,7 +15,7 @@ function emitChanged(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('campfire:mute-changed'));
 }
 
-function putLevel(channelId: string, level: 'MENTIONS' | 'NONE'): void {
+function putLevel(channelId: string, level: NotifLevel): void {
   // fire-and-forget — 낙관적 갱신이 이미 끝났고, 실패해도 다음 hydrate가 서버 진실로 정정.
   void fetch(`/api/v1/channels/${channelId}/notification`, {
     method: 'PUT',
@@ -56,14 +58,26 @@ export function isChannelMuted(channelId: string): boolean {
   return mutedChannels.has(channelId);
 }
 
-/** 음소거 토글 — 낙관적 셋 갱신 + 서버 PUT + 이벤트. 새 음소거 상태 반환. */
-export function toggleMuteChannel(channelId: string): boolean {
-  const next = !mutedChannels.has(channelId);
-  if (next) mutedChannels.add(channelId);
+/** 채널의 현재 알림 레벨 — 동기 조회(행 없음/멘션만=MENTIONS, 음소거=NONE). */
+export function getChannelLevel(channelId: string): NotifLevel {
+  return mutedChannels.has(channelId) ? 'NONE' : 'MENTIONS';
+}
+
+/** 채널 알림 레벨 설정 — 낙관적 셋 갱신 + 서버 PUT + 이벤트. 변화 없으면 no-op. */
+export function setChannelLevel(channelId: string, level: NotifLevel): void {
+  const muted = level === 'NONE';
+  if (mutedChannels.has(channelId) === muted) return;
+  if (muted) mutedChannels.add(channelId);
   else mutedChannels.delete(channelId);
-  putLevel(channelId, next ? 'NONE' : 'MENTIONS');
+  putLevel(channelId, level);
   emitChanged();
-  return next;
+}
+
+/** 음소거 토글 — setChannelLevel 위임. 새 음소거 상태 반환. */
+export function toggleMuteChannel(channelId: string): boolean {
+  const next: NotifLevel = mutedChannels.has(channelId) ? 'MENTIONS' : 'NONE';
+  setChannelLevel(channelId, next);
+  return next === 'NONE';
 }
 
 /** 테스트 전용 — 인메모리 상태 초기화. */

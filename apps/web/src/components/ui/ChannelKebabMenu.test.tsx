@@ -9,17 +9,20 @@ function setup(props: Partial<React.ComponentProps<typeof ChannelKebabMenu>> = {
   const onToggleFavorite = vi.fn();
   const onHide = vi.fn();
   const onUnhide = vi.fn();
+  const onSetNotifLevel = vi.fn();
   render(
     <ChannelKebabMenu
       isFavorited={false}
       isHidden={false}
+      notifLevel="MENTIONS"
       onToggleFavorite={onToggleFavorite}
       onHide={onHide}
       onUnhide={onUnhide}
+      onSetNotifLevel={onSetNotifLevel}
       {...props}
     />,
   );
-  return { onToggleFavorite, onHide, onUnhide };
+  return { onToggleFavorite, onHide, onUnhide, onSetNotifLevel };
 }
 
 describe('ChannelKebabMenu', () => {
@@ -48,5 +51,13 @@ describe('ChannelKebabMenu', () => {
     fireEvent.click(screen.getByLabelText('채널 메뉴'));
     fireEvent.click(screen.getByText('숨기기'));
     expect(onHide).toHaveBeenCalled();
+  });
+
+  it('알림 레벨 선택지 노출 + "알림 끄기" 클릭 시 onSetNotifLevel(NONE)', () => {
+    const { onSetNotifLevel } = setup();
+    fireEvent.click(screen.getByLabelText('채널 메뉴'));
+    expect(screen.getByText('멘션만')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('알림 끄기'));
+    expect(onSetNotifLevel).toHaveBeenCalledWith('NONE');
   });
 });

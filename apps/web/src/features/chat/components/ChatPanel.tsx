@@ -17,9 +17,9 @@ import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { AtSign, Bell, BellOff, Menu, MessagesSquare, Search, Star } from 'lucide-react';
+import { AtSign, Menu, MessagesSquare, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
-import { isChannelMuted, toggleMuteChannel } from '@/lib/notification-settings';
+import { ChannelNotifBellMenu } from '@/components/ui/ChannelNotifBellMenu';
 import type { MessageDto } from '@campfire/shared';
 import { isManagementRole } from '@campfire/shared';
 import { NotificationInbox } from './NotificationInbox';
@@ -116,7 +116,6 @@ export function ChatPanel({
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
   const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
   const [isThreadListOpen, setIsThreadListOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
 
   const unreadThreadParentIds = useMemo(
     () => new Set(threadNotifications.filter((n) => !n.isRead).map((n) => n.parentMessageId)),
@@ -151,13 +150,6 @@ export function ChatPanel({
     return pushBackHandler(() => { setIsMemberModalOpen(false); return true; });
   }, [isMemberModalOpen]);
 
-  // 채널 변경 + 음소거 변경(hydrate/다른 곳 토글) 시 음소거 상태 동기화
-  useEffect(() => {
-    const sync = () => { if (channelId) setIsMuted(isChannelMuted(channelId)); };
-    sync();
-    window.addEventListener('campfire:mute-changed', sync);
-    return () => window.removeEventListener('campfire:mute-changed', sync);
-  }, [channelId]);
 
   const [profilePopup, setProfilePopup] = useState<{
     userId: string;
@@ -541,7 +533,7 @@ export function ChatPanel({
                   </button>
                 </Tooltip>
               )}
-              <Tooltip text="알림">
+              <Tooltip text="내 멘션">
                 <button
                   onClick={() => {
                     setIsMentionInboxOpen((v) => {
@@ -557,22 +549,12 @@ export function ChatPanel({
                     });
                   }}
                   className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  aria-label="알림"
+                  aria-label="내 멘션"
                 >
                   <AtSign size={16} />
                 </button>
               </Tooltip>
-              <Tooltip text={isMuted ? '알림 켜기' : '알림 끄기'}>
-                <button
-                  onClick={() => {
-                    if (channelId) setIsMuted(toggleMuteChannel(channelId));
-                  }}
-                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMuted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  aria-label={isMuted ? '알림 켜기' : '알림 끄기'}
-                >
-                  {isMuted ? <BellOff size={16} /> : <Bell size={16} />}
-                </button>
-              </Tooltip>
+              <ChannelNotifBellMenu channelId={channelId} />
               <Tooltip text="고정된 메시지">
                 <button
                   onClick={() => {

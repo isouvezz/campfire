@@ -20,7 +20,7 @@ import { NewDmModal } from '@/components/ui/NewDmModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
 import { isManagementRole, isLectureModerator } from '@campfire/shared';
-import { isChannelMuted } from '@/lib/notification-settings';
+import { isChannelMuted, setChannelLevel } from '@/lib/notification-settings';
 import { useUnreadJump } from './useUnreadJump';
 
 // notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
@@ -974,9 +974,11 @@ const SortableChannelItem = memo(function SortableChannelItem({
         <ChannelKebabMenu
           isFavorited={ch.isFavorited ?? false}
           isHidden={isHidden}
+          notifLevel={muted ? 'NONE' : 'MENTIONS'}
           onToggleFavorite={onToggleFavorite}
           onHide={onHide}
           onUnhide={onUnhide}
+          onSetNotifLevel={(lvl) => setChannelLevel(ch.id, lvl)}
         />
       </div>
     </li>
