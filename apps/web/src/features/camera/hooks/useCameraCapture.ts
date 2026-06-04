@@ -163,6 +163,15 @@ export function useCameraCapture(): void {
         return;
       }
 
+      // 카메라 켜짐 — 다른 기기(폰/태블릿)의 오알림 방지를 위해 캡쳐/업로드 전에 즉시 "켜짐" 클레임.
+      // OFF 기기는 캡쳐완료가 아니라 이 클레임을 보고 알림을 억제하므로, 업로드가 느리거나 실패해도
+      // "하나라도 카메라 켜져있으면 알림 안 보냄"이 보장된다. best-effort(실패해도 캡쳐 흐름 무방해).
+      void fetch('/api/v1/camera-captures/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: payload.jobId }),
+      }).catch(() => {});
+
       let result: { blob: Blob; face: FaceResult | null } | null = null;
       try {
         result = await captureStreamToBlob(stream);
