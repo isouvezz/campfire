@@ -1,7 +1,7 @@
 # STT Vosk 컨테이너 온디맨드 자동 증설 설계
 
 - 작성일: 2026-06-04
-- 상태: 설계 합의 완료 (구현 계획 대기)
+- 상태: 구현 완료 (측정·검증 후 STT_AUTOSCALE_ENABLED=true 전환 대기)
 - 관련 문서: `docs/stt-pipeline.md`, `docs/stt-multi-speaker.md`
 - 관련 코드: `apps/web/src/lib/stt-pool.ts`, `apps/web/src/app/api/v1/stt/*`, `infra/docker/docker-compose.stt.yml`, `infra/nginx/stt.conf`, `infra/terraform-stt/cloud-init-stt.yml`
 
