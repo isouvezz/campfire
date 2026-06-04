@@ -73,3 +73,41 @@ describe('jsonToMarkdown channelMention', () => {
     expect(jsonToMarkdown(node as never)).toBe('[#abc](channel:ch-1)');
   });
 });
+
+describe('jsonToMarkdown 리스트(중첩 포함)', () => {
+  function text(t: string): TiptapJsonNode {
+    return { type: 'text', text: t };
+  }
+  function li(...content: TiptapJsonNode[]): TiptapJsonNode {
+    return { type: 'listItem', content };
+  }
+  function ul(...items: TiptapJsonNode[]): TiptapJsonNode {
+    return { type: 'bulletList', content: items };
+  }
+  function ol(...items: TiptapJsonNode[]): TiptapJsonNode {
+    return { type: 'orderedList', content: items };
+  }
+
+  it('평면 불릿 리스트 — 항목마다 "- " 마커 + 줄바꿈', () => {
+    const node = doc(ul(li(para(text('A'))), li(para(text('B')))));
+    expect(jsonToMarkdown(node)).toBe('- A\n- B');
+  });
+
+  it('중첩 불릿 — 깊이마다 2칸 들여쓰기(엔터 시 인풋창과 동일 구조)', () => {
+    // A
+    //   B
+    //     C
+    const node = doc(ul(li(para(text('A')), ul(li(para(text('B')), ul(li(para(text('C')))))))));
+    expect(jsonToMarkdown(node)).toBe('- A\n  - B\n    - C');
+  });
+
+  it('순서 리스트 — "N. " 마커 + 중첩은 마커 폭(3칸) 들여쓰기', () => {
+    const node = doc(ol(li(para(text('A')), ol(li(para(text('B')))))));
+    expect(jsonToMarkdown(node)).toBe('1. A\n   1. B');
+  });
+
+  it('불릿 안에 순서 리스트 중첩 혼합', () => {
+    const node = doc(ul(li(para(text('A')), ol(li(para(text('B'))), li(para(text('C')))))));
+    expect(jsonToMarkdown(node)).toBe('- A\n  1. B\n  2. C');
+  });
+});

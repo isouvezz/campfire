@@ -76,11 +76,24 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       return '```' + fenceLang + '\n' + children.map(jsonToMarkdown).join('') + '\n```';
     }
     case 'bulletList':
-      return children.map((item) => `- ${jsonToMarkdown(item)}`).join('\n');
-    case 'orderedList':
-      return children.map((item, i) => `${i + 1}. ${jsonToMarkdown(item)}`).join('\n');
+    case 'orderedList': {
+      // 중첩 리스트 지원: listItem이 (문단 + 중첩 리스트)를 줄바꿈으로 내놓으면,
+      // 항목 첫 줄엔 마커("- " 또는 "1. "), 이후 줄(중첩 리스트 등)은 마커 폭만큼 들여써
+      // 부모 항목 하위로 가둔다. 들여쓰기가 없으면 마크다운이 중첩으로 파싱하지 못해 한 줄로 합쳐진다.
+      const ordered = node.type === 'orderedList';
+      return children
+        .map((item, i) => {
+          const marker = ordered ? `${i + 1}. ` : '- ';
+          const indent = ' '.repeat(marker.length);
+          const [first = '', ...rest] = jsonToMarkdown(item).split('\n');
+          return [marker + first, ...rest.map((line) => indent + line)].join('\n');
+        })
+        .join('\n');
+    }
     case 'listItem':
-      return children.map(jsonToMarkdown).join('');
+      // 문단(항목 텍스트)과 선택적 중첩 리스트를 줄바꿈으로 분리 — 중첩 리스트가 새 줄에서
+      // 시작해야 부모 리스트(bulletList/orderedList)가 들여쓰기를 붙일 수 있다.
+      return children.map(jsonToMarkdown).join('\n');
     case 'blockquote': {
       const inner = children.map(jsonToMarkdown).join('\n');
       return inner.split('\n').map((l) => `> ${l}`).join('\n');
