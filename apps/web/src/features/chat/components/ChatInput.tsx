@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { BarChartHorizontalBig, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
 import { useEditor, useEditorState, EditorContent, type Editor, ReactNodeViewRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -21,6 +21,7 @@ import { useMentionData } from '../hooks/useMentionData';
 import { filterUsers, filterGroups, filterChannels, highlightParts, type MentionUser, type MentionGroup, type MentionChannel } from '../lib/mention-match';
 import { filterEmojis, flattenStandardEmojis, type EmojiCandidate, type StandardEmoji, type CustomEmojiLite } from '../lib/emoji-match';
 import { useCustomEmojiCtx } from './CustomEmojiContext';
+import { EmojiMartPicker } from './EmojiPicker';
 import { getAvatarColor } from '@/lib/avatar-color';
 import { getRoleLabel } from '@campfire/shared';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
@@ -33,8 +34,6 @@ const lowlight = createLowlight(common);
 
 // 표준 이모지(@emoji-mart/data ~100KB)는 첫 ':' 트리거 시 1회만 동적 import + 평탄화 후 모듈 캐시.
 let standardEmojiCache: StandardEmoji[] | null = null;
-
-const EmojiPicker = lazy(() => import('@emoji-mart/react').then((mod) => ({ default: mod.default })));
 
 /** TipTap 에디터 내용을 마크다운 문자열로 직렬화 */
 function editorToMarkdown(editor: Editor): string {
@@ -938,16 +937,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                 <div className="fixed inset-0 z-40" onClick={() => setShowEmoji(false)} />
                 {/* 모바일: 화면 하단 중앙 시트, 데스크탑: 버튼 위 우측 absolute */}
                 <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-50 sm:absolute sm:left-auto sm:translate-x-0 sm:bottom-10 sm:right-0">
-                  <Suspense fallback={<div className="rounded bg-zinc-800 p-4 text-xs text-zinc-500">로딩...</div>}>
-                    <EmojiPicker
-                      theme="dark"
-                      locale="ko"
-                      onEmojiSelect={(emoji: { native: string }) => {
-                        editor?.chain().focus().insertContent(emoji.native).run();
-                        setShowEmoji(false);
-                      }}
-                    />
-                  </Suspense>
+                  {/* 메시지 반응 picker와 동일한 본체(EmojiMartPicker) 사용 — 외형 일치. */}
+                  <EmojiMartPicker
+                    onSelect={(value) => {
+                      editor?.chain().focus().insertContent(value).run();
+                      setShowEmoji(false);
+                    }}
+                  />
                 </div>
               </>
             )}
