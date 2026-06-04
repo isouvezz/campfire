@@ -4,93 +4,131 @@ import { prisma } from '../lib/prisma.js';
 import { closeAllForUser as closeAllActivitySessions } from '../lib/activity-session.js';
 import { closeAllForUser as closeAllDwellSessions } from '../lib/dwell-session.js';
 import { recordHeartbeat } from '../lib/presence-heartbeat.js';
+import {
+  computeEffectiveStatus,
+  toBroadcastStatus,
+  isAutoStatus,
+  type AutoStatus,
+  type ManualOverride,
+  type EffectiveStatus,
+} from '../lib/presence-aggregate.js';
 
-// In-memory presence (userId → status info)
-interface UserPresence {
-  status: string;
+// ── 멀티 디바이스 presence 상태 (userId 단위) ────────────────────────────────
+// 정책(오너 승인 2026-06-04): ONLINE/IDLE은 자동(기기별, online wins),
+// DND/INVISIBLE은 수동 override(유저 단위, 자동 집계보다 우선). presence-aggregate.ts 참조.
+// 단일 api 인스턴스 가정(메모상 api ×1). 다중 인스턴스는 Phase 5 Redis share.
+interface UserState {
+  devices: Map<string, AutoStatus>; // socketId → 자동 상태(이 기기가 보고한 ONLINE/IDLE)
+  manualOverride: ManualOverride; // 유저 단위 수동 상태(없으면 자동 집계)
   statusMessage: string | null;
   statusEmoji: string | null;
+  lastEffective: EffectiveStatus | null; // 마지막으로 broadcast/persist한 유효상태(변화 감지)
 }
 
-const onlineUsers = new Map<string, UserPresence>();
-
-// 사용자 ID → 활성 socket 개수. presence-handler가 connect/disconnect에서 단독 관리.
-// 다중 인스턴스 환경은 Phase 5에서 Redis로 share — 현재는 single instance 가정.
-// io.sockets enumeration race를 피하기 위해 ref-count가 "마지막 socket" 판정의 single source of truth.
-const userSocketRefCount = new Map<string, number>();
+const users = new Map<string, UserState>();
 
 /** 테스트용 — 모듈 state 초기화. */
-export function _resetRefCountForTests(): void {
-  userSocketRefCount.clear();
+export function _resetPresenceForTests(): void {
+  users.clear();
+}
+
+function effectiveOf(st: UserState): EffectiveStatus {
+  return computeEffectiveStatus(st.manualOverride, [...st.devices.values()]);
+}
+
+/**
+ * 유효상태를 재계산해 "바뀐 경우에만" broadcast + DB 영속 + (ONLINE 이탈 시) 세션 close.
+ * 멀티 디바이스 핑퐁 차단의 핵심: 집계값이 안 바뀌면 아무것도 안 한다.
+ */
+async function applyChange(io: Server, userId: string, st: UserState): Promise<void> {
+  const effective = effectiveOf(st);
+  if (effective === st.lastEffective) return; // 변화 없음 → broadcast/persist/loop 없음
+
+  const prev = st.lastEffective;
+  st.lastEffective = effective;
+
+  // ONLINE에서 이탈(IDLE/DND/INVISIBLE)하면 활동/dwell 세션 종료 — 유효상태 기준(다른 기기가
+  // 아직 ONLINE이면 effective는 ONLINE 유지되어 닫히지 않는다).
+  if (prev === 'ONLINE' && effective !== 'ONLINE') {
+    try {
+      await closeAllActivitySessions(userId);
+      await closeAllDwellSessions(userId, `status_transition_${effective.toLowerCase()}`);
+    } catch (err) {
+      console.error('[presence] status transition session close failed:', err);
+    }
+  }
+
+  // DB 영속 — 서버가 User.status의 단일 소유자(클라 PATCH 제거). statusUpdatedAt도 갱신.
+  prisma.user
+    .update({ where: { id: userId }, data: { status: effective, statusUpdatedAt: new Date() } })
+    .catch((e) => { console.error('[presence] persist effective failed', { userId, effective, e }); });
+
+  // broadcast — INVISIBLE은 offline으로 가린다.
+  const broadcastStatus = toBroadcastStatus(effective);
+  const hidden = effective === 'INVISIBLE';
+  io.emit('presence:update', {
+    userId,
+    status: broadcastStatus,
+    statusMessage: hidden ? null : st.statusMessage,
+    statusEmoji: hidden ? null : st.statusEmoji,
+  });
 }
 
 export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket): void {
   const userId = socket.user.id;
+  const socketId = socket.id;
 
-  // ref-count 증가 + 첫 socket이면 user room join (DM dwell:update broadcast용 — Task 16).
-  // io.sockets enumeration 대신 module-scope Map으로 "마지막 socket" 판정.
-  const prevRefCount = userSocketRefCount.get(userId) ?? 0;
-  userSocketRefCount.set(userId, prevRefCount + 1);
-  if (prevRefCount === 0) {
+  // 기존 state 조회 or 생성. 첫 기기면 user room join.
+  let st = users.get(userId);
+  const isFirstDevice = !st || st.devices.size === 0;
+  if (!st) {
+    st = { devices: new Map(), manualOverride: null, statusMessage: null, statusEmoji: null, lastEffective: null };
+    users.set(userId, st);
+  }
+  // 이 기기를 자동 ONLINE으로 등록(연결=활동 가정). DB 로드 후 override가 덮을 수 있음.
+  st.devices.set(socketId, 'ONLINE');
+  if (isFirstDevice) {
     socket.join(`user:${userId}`);
   }
 
-  // 현재 온라인 사용자 목록을 신규 연결자에게 전송
+  // 신규 연결자에게 현재 온라인 사용자 스냅샷 전송(INVISIBLE 제외).
   const currentPresence: { userId: string; status: string; statusMessage: string | null; statusEmoji: string | null }[] = [];
-  for (const [uid, p] of onlineUsers) {
-    if (p.status === 'INVISIBLE') continue;
-    currentPresence.push({ userId: uid, status: p.status.toLowerCase(), statusMessage: p.statusMessage, statusEmoji: p.statusEmoji });
+  for (const [uid, s] of users) {
+    const eff = effectiveOf(s);
+    if (eff === 'INVISIBLE') continue;
+    if (s.devices.size === 0 && s.manualOverride === null) continue; // 연결 없는 잔여 없음
+    currentPresence.push({ userId: uid, status: toBroadcastStatus(eff), statusMessage: s.statusMessage, statusEmoji: s.statusEmoji });
   }
   if (currentPresence.length > 0) {
     socket.emit('presence:initial', currentPresence);
   }
 
-  // 연결 시 DB에서 상태 로드 + 온라인 마킹.
-  // OFFLINE에서 재접속한 경우 ONLINE으로 자동 복귀 (heartbeat sweep / disconnect 이후 reconnect).
-  // 사용자가 명시적으로 IDLE/DND/INVISIBLE 설정한 경우는 그 상태 유지.
-  prisma.user.findUnique({
-    where: { id: userId },
-    select: { status: true, statusMessage: true, statusEmoji: true },
-  }).then(async (user) => {
-    const wasOffline = user?.status === 'OFFLINE';
-    const effectiveStatus = wasOffline ? 'ONLINE' : (user?.status ?? 'ONLINE');
-    if (wasOffline) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: { status: 'ONLINE', statusUpdatedAt: new Date() },
-      }).catch((e) => { console.error('[presence] reconnect ONLINE update failed', e); });
-    }
-    const presence: UserPresence = {
-      status: effectiveStatus === 'INVISIBLE' ? 'INVISIBLE' : effectiveStatus,
-      statusMessage: user?.statusMessage ?? null,
-      statusEmoji: user?.statusEmoji ?? null,
-    };
-    onlineUsers.set(userId, presence);
-
-    const broadcastStatus = presence.status === 'INVISIBLE' ? 'offline' : presence.status.toLowerCase();
-    io.emit('presence:update', {
-      userId,
-      status: broadcastStatus,
-      statusMessage: presence.status === 'INVISIBLE' ? null : presence.statusMessage,
-      statusEmoji: presence.status === 'INVISIBLE' ? null : presence.statusEmoji,
+  // 연결 시 DB에서 수동 상태/메시지 로드. DND/INVISIBLE이면 override로 복원(재접속해도 유지).
+  // ONLINE/IDLE/OFFLINE은 자동 영역이라 override 없음(이 기기 ONLINE 등록으로 자동 ONLINE 복귀).
+  prisma.user
+    .findUnique({ where: { id: userId }, select: { status: true, statusMessage: true, statusEmoji: true } })
+    .then(async (user) => {
+      const cur = users.get(userId);
+      if (!cur) return; // 그 사이 전부 disconnect
+      const dbStatus = user?.status;
+      if (dbStatus === 'DND' || dbStatus === 'INVISIBLE') {
+        cur.manualOverride = dbStatus;
+      }
+      cur.statusMessage = user?.statusMessage ?? null;
+      cur.statusEmoji = user?.statusEmoji ?? null;
+      await applyChange(io, userId, cur);
+    })
+    .catch(async () => {
+      const cur = users.get(userId);
+      if (cur) await applyChange(io, userId, cur);
     });
-  }).catch(() => {
-    onlineUsers.set(userId, { status: 'ONLINE', statusMessage: null, statusEmoji: null });
-    io.emit('presence:update', { userId, status: 'online' });
-  });
 
-  // heartbeat — 클라이언트가 60s 주기로 ping. presence-heartbeat sweep이 stale 판정에 사용.
-  // recordHeartbeat 내부에서 P2025/기타 에러 swallow. 추가 try/catch는 방어적으로 한 겹 더.
+  // heartbeat — 클라가 60s 주기 ping. sweep이 stale 판정에 사용.
   socket.on('presence:heartbeat', () => {
-    void recordHeartbeat(userId).catch(() => {
-      // best-effort: heartbeat 실패가 socket을 깨뜨리면 안 됨.
-    });
+    void recordHeartbeat(userId).catch(() => {});
   });
 
-  // Phase 4b: monitoring summary broadcast 수신을 위한 class room join/leave.
-  // 클라이언트(useClassRoom)가 활성 클래스 진입 시 join, 이탈 시 leave.
-  // enrollment 검증 — dwell broadcast 가 class room 에 fan-out 되므로 enrollment
-  // 없으면 다른 클래스의 활동 흐름이 leak.
+  // monitoring summary broadcast용 class room join/leave.
   socket.on('class:room:join', async (data: { classId?: string }) => {
     try {
       if (typeof data?.classId !== 'string' || data.classId.length === 0) return;
@@ -112,57 +150,62 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     }
   });
 
-  // 상태 변경
-  socket.on('user:status:update', async (data: { status?: string; statusMessage?: string | null; statusEmoji?: string | null }) => {
+  // 상태 변경 — 자동(auto:true)은 이 기기 슬롯만, 수동은 유저 단위 override.
+  socket.on('user:status:update', async (data: { status?: string; statusMessage?: string | null; statusEmoji?: string | null; auto?: boolean }) => {
     if (!data) return;
+    const cur = users.get(userId);
+    if (!cur) return;
 
-    const presence = onlineUsers.get(userId) ?? { status: 'ONLINE', statusMessage: null, statusEmoji: null };
+    if (data.statusMessage !== undefined) cur.statusMessage = data.statusMessage;
+    if (data.statusEmoji !== undefined) cur.statusEmoji = data.statusEmoji;
 
     if (data.status) {
       const upper = data.status.toUpperCase();
-      if (['ONLINE', 'IDLE', 'DND', 'INVISIBLE'].includes(upper)) {
-        presence.status = upper;
+      if (data.auto === true) {
+        // 자동: 이 기기의 자동 상태만 갱신(ONLINE/IDLE). override는 절대 안 건드림.
+        if (isAutoStatus(upper)) cur.devices.set(socketId, upper);
+      } else {
+        // 수동: 유저 단위 의도.
+        if (upper === 'ONLINE') {
+          cur.manualOverride = null; // 자동으로 복귀
+          cur.devices.set(socketId, 'ONLINE'); // 명시적 활성
+        } else if (upper === 'IDLE' || upper === 'DND' || upper === 'INVISIBLE') {
+          cur.manualOverride = upper;
+        }
       }
     }
-    if (data.statusMessage !== undefined) presence.statusMessage = data.statusMessage;
-    if (data.statusEmoji !== undefined) presence.statusEmoji = data.statusEmoji;
 
-    onlineUsers.set(userId, presence);
-
-    // IDLE/DND/INVISIBLE로 전환되면 모든 열린 활동/채널/dwell 세션 종료
-    try {
-      if (presence.status === 'IDLE' || presence.status === 'DND' || presence.status === 'INVISIBLE') {
-        await closeAllActivitySessions(userId);
-        await closeAllDwellSessions(userId, `status_transition_${presence.status.toLowerCase()}`);
-      }
-    } catch (err) {
-      console.error('[activity-session/channel-dwell/dwell] status transition close failed:', err);
+    await applyChange(io, userId, cur);
+    // 메시지/이모지만 바뀐 경우(status 없음)에도 변경 반영이 필요하면 broadcast.
+    if (!data.status && (data.statusMessage !== undefined || data.statusEmoji !== undefined)) {
+      const eff = effectiveOf(cur);
+      const hidden = eff === 'INVISIBLE';
+      io.emit('presence:update', {
+        userId,
+        status: toBroadcastStatus(eff),
+        statusMessage: hidden ? null : cur.statusMessage,
+        statusEmoji: hidden ? null : cur.statusEmoji,
+      });
     }
-
-    // INVISIBLE이면 오프라인으로 브로드캐스트
-    const broadcastStatus = presence.status === 'INVISIBLE' ? 'offline' : presence.status.toLowerCase();
-    io.emit('presence:update', {
-      userId,
-      status: broadcastStatus,
-      statusMessage: presence.status === 'INVISIBLE' ? null : presence.statusMessage,
-      statusEmoji: presence.status === 'INVISIBLE' ? null : presence.statusEmoji,
-    });
   });
 
-  // 연결 해제 시 — ref-count 기반 "마지막 socket" 판정 (io.sockets enumeration race 제거).
+  // 연결 해제 — 이 기기 슬롯 제거 후 재집계.
   socket.on('disconnect', async () => {
     const disconnectingUserId = socket.user?.id;
     if (!disconnectingUserId) return;
+    const cur = users.get(disconnectingUserId);
+    if (!cur) return;
 
-    // 1) 메모리 ref-count 감소.
-    const remaining = (userSocketRefCount.get(disconnectingUserId) ?? 1) - 1;
-    if (remaining > 0) {
-      userSocketRefCount.set(disconnectingUserId, remaining);
-      return; // 다른 탭 활성 — 아무것도 안 함
+    cur.devices.delete(socketId);
+
+    if (cur.devices.size > 0) {
+      // 다른 기기 활성 — 재집계해서 바뀌면 broadcast(예: ONLINE 기기 하나 빠져 IDLE만 남음).
+      await applyChange(io, disconnectingUserId, cur);
+      return;
     }
-    userSocketRefCount.delete(disconnectingUserId);
 
-    // 2) 마지막 socket → dwell/activity/channel-dwell 모두 close + DB OFFLINE 즉시.
+    // 마지막 기기 → 세션 close + DB OFFLINE(수동 DND/INVISIBLE은 보존) + offline broadcast.
+    users.delete(disconnectingUserId);
     try {
       await closeAllActivitySessions(disconnectingUserId);
     } catch (err) {
@@ -173,11 +216,7 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     } catch (err) {
       console.error('[dwell-session] disconnect close failed:', err);
     }
-
-    // 3) DB User.status = OFFLINE 즉시 (heartbeat sweep을 기다리지 않음).
-    // ONLINE/IDLE일 때만 전환 — 수동 상태(DND/INVISIBLE)는 보존한다. 특히 DND는 앱 종료(오프라인)
-    // 상태에서도 푸시 억제 판정에 쓰이므로 disconnect가 덮으면 푸시가 그대로 나가버린다.
-    // (updateMany는 매칭 0건이어도 throw 안 함 — DND/INVISIBLE이면 그냥 보존됨.)
+    // ONLINE/IDLE일 때만 OFFLINE 전환 — 수동 DND/INVISIBLE은 보존(앱 종료 상태에서도 푸시 억제 판정 등).
     try {
       await prisma.user.updateMany({
         where: { id: disconnectingUserId, status: { in: ['ONLINE', 'IDLE'] } },
@@ -186,9 +225,6 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
     } catch (err) {
       console.warn('[presence-handler] DB OFFLINE update failed', { userId: disconnectingUserId, err });
     }
-
-    // 4) in-memory presence 정리 + broadcast (기존 lowercase 형식 유지: 'offline').
-    onlineUsers.delete(disconnectingUserId);
     io.emit('presence:update', {
       userId: disconnectingUserId,
       status: 'offline',
@@ -199,11 +235,13 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
 }
 
 export function getOnlineUsers(): string[] {
-  return [...onlineUsers.entries()]
-    .filter(([, p]) => p.status !== 'INVISIBLE')
+  return [...users.entries()]
+    .filter(([, s]) => effectiveOf(s) !== 'INVISIBLE')
     .map(([id]) => id);
 }
 
-export function getUserPresence(userId: string): UserPresence | null {
-  return onlineUsers.get(userId) ?? null;
+export function getUserPresence(userId: string): { status: string; statusMessage: string | null; statusEmoji: string | null } | null {
+  const st = users.get(userId);
+  if (!st) return null;
+  return { status: effectiveOf(st), statusMessage: st.statusMessage, statusEmoji: st.statusEmoji };
 }
