@@ -28,10 +28,11 @@ export function PollCard({ poll: initial, currentUserId }: Props) {
 
   return (
     <div className="mt-1.5 mb-1.5 max-w-md rounded-lg border border-[#202225] bg-[#2b2d31] p-3">
-      <div className="mb-2 flex items-center gap-1.5 text-zinc-200">
-        <BarChartHorizontalBig size={14} className="text-orange-400" />
-        <span className="text-sm font-semibold">{poll.question}</span>
-        {closed && <span className="ml-1 rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-400">종료됨</span>}
+      <div className="mb-2 flex items-start gap-1.5 text-zinc-200">
+        <BarChartHorizontalBig size={14} className="mt-0.5 shrink-0 text-orange-400" />
+        {/* 긴 질문(공백 없는 토큰)이 모바일 폭을 넘겨 가로 스크롤 생기던 문제 → min-w-0 + break-words로 줄바꿈. */}
+        <span className="min-w-0 break-words text-sm font-semibold">{poll.question}</span>
+        {closed && <span className="ml-1 shrink-0 rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-400">종료됨</span>}
       </div>
       <div className="space-y-1.5">
         {poll.options.map((o) => {
@@ -42,11 +43,11 @@ export function PollCard({ poll: initial, currentUserId }: Props) {
               title={o.voters.map((v) => v.name).join(', ')}>
               <span className="absolute inset-y-0 left-0 bg-orange-500/15" style={{ width: `${pct}%` }} aria-hidden />
               <span className="relative flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-zinc-100">
-                  {o.voted && <Check size={12} className="text-orange-400" />}
-                  {o.text}
+                <span className="flex min-w-0 items-center gap-1.5 text-zinc-100">
+                  {o.voted && <Check size={12} className="shrink-0 text-orange-400" />}
+                  <span className="min-w-0 break-words">{o.text}</span>
                 </span>
-                <span className="text-xs text-zinc-400">{o.voteCount}표 · {pct}%</span>
+                <span className="shrink-0 text-xs text-zinc-400">{o.voteCount}표 · {pct}%</span>
               </span>
             </button>
           );
