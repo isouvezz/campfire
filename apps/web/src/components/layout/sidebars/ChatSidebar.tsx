@@ -152,7 +152,9 @@ export const ChatSidebar = memo(function ChatSidebar({
       .sort((a, b) => a.name.localeCompare(b.name)),
     [channels],
   );
-  const [hiddenCollapsed, setHiddenCollapsed] = useState(false);
+  // 숨김 채널 섹션은 새로고침(마운트) 시 항상 접힌 상태로 시작 — 숨김의 목적(시야에서 제거) 유지.
+  // 세션 중 펼치더라도 새로고침하면 다시 접힘. (다른 카테고리와 달리 펼침 상태를 영속하지 않음)
+  const [hiddenCollapsed, setHiddenCollapsed] = useState(true);
 
   const handleFavoritesReorder = useCallback(async (channelIds: string[]) => {
     if (!selectedClassId) return;
