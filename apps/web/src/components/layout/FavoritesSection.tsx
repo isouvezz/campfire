@@ -56,9 +56,9 @@ export function FavoritesSection({ favorites, renderChannel, onReorder }: Favori
         <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd} sensors={sensors}>
           <SortableContext items={favorites.map((ch) => ch.id)} strategy={verticalListSortingStrategy}>
             <ul className="mt-1 space-y-px">
-              {favorites.map((ch) => (
-                <li key={ch.id}>{renderChannel(ch)}</li>
-              ))}
+              {/* renderChannel(SortableChannelItem)이 자체적으로 <li>를 렌더하므로 감싸지 않는다
+                  (감싸면 <li><li> 중첩 → 잘못된 DOM/하이드레이션 경고 + drag 노드가 엉뚱한 요소에 걸림). */}
+              {favorites.map((ch) => renderChannel(ch))}
             </ul>
           </SortableContext>
         </DndContext>

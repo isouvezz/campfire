@@ -62,6 +62,13 @@ describe('POST /api/v1/channels/:channelId/hide', () => {
     const res = await POST(mockRequest('POST'), mockCtx());
     expect(res.status).toBe(403);
   });
+
+  it('VOICE 채널은 400 (숨김 미지원)', async () => {
+    mockPrisma.channel.findUnique.mockResolvedValueOnce({ id: 'ch-1', classId: 'c-1', type: 'VOICE' });
+    const res = await POST(mockRequest('POST'), mockCtx());
+    expect(res.status).toBe(400);
+    expect(mockPrisma.channelHide.upsert).not.toHaveBeenCalled();
+  });
 });
 
 describe('DELETE /api/v1/channels/:channelId/hide', () => {

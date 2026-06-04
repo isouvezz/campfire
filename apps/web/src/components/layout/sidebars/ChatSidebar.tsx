@@ -249,6 +249,7 @@ export const ChatSidebar = memo(function ChatSidebar({
             favorites={favoriteChannels}
             renderChannel={(ch) => (
               <SortableChannelItem
+                key={ch.id}
                 ch={ch}
                 isActive={selectedChannelId === ch.id}
                 unread={effectiveUnread.get(ch.id) ?? 0}

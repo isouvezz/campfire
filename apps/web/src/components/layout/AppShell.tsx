@@ -136,6 +136,13 @@ export function AppShell() {
   const favoriteMutation = useChannelFavorite(selectedClassId);
   const channelHide = useChannelHide();
   const [detailChannel, setDetailChannel] = useState<ChannelDto | null>(null);
+  // 숨김/즐겨찾기 실패를 사용자에게 노출 — 기존엔 hook이 error만 setState하고 무시돼 무반응처럼 보였음.
+  useEffect(() => {
+    if (channelHide.error) toast(channelHide.error.message || '채널 숨김 처리에 실패했습니다', 'error');
+  }, [channelHide.error, toast]);
+  useEffect(() => {
+    if (favoriteMutation.error) toast(favoriteMutation.error.message || '즐겨찾기 처리에 실패했습니다', 'error');
+  }, [favoriteMutation.error, toast]);
   const branding = useClassBranding(selectedClassId);
 
   // 음성채널 화면공유 분할 on/off — 스테이지가 실제로 보일 때(active)만 분할.
@@ -592,12 +599,19 @@ export function AppShell() {
   }, [selectedClassId]);
 
   // campfire:channels:refetch — favorites reorder 이후 채널 목록 갱신
+  const refetchSeqRef = useRef(0);
   useEffect(() => {
     const handler = () => {
-      if (!selectedClassIdRef.current) return;
-      fetch(`/api/v1/classes/${selectedClassIdRef.current}/channels`)
+      const classId = selectedClassIdRef.current;
+      if (!classId) return;
+      // latest-wins: 연속 액션(숨김/즐겨찾기/reorder)으로 refetch가 겹칠 때 응답이 역순 도착해
+      // 오래된 응답이 최신 상태를 덮어쓰지 않도록 seq로 마지막 요청만 반영.
+      const seq = ++refetchSeqRef.current;
+      fetch(`/api/v1/classes/${classId}/channels`)
         .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
-        .then((json: { data: ChannelDto[] }) => { setChannels(json.data); })
+        .then((json: { data: ChannelDto[] }) => {
+          if (seq === refetchSeqRef.current && selectedClassIdRef.current === classId) setChannels(json.data);
+        })
         .catch(() => {});
     };
     window.addEventListener('campfire:channels:refetch', handler);
@@ -1232,25 +1246,30 @@ export function AppShell() {
         }}
       />
       <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
-      {detailChannel && (
+      {detailChannel && (() => {
+        // 모달이 열린 채로 즐겨찾기 토글 시 라벨이 즉시 갱신되도록, 스냅샷이 아니라
+        // channels(refetch로 갱신됨)에서 최신 상태를 도출한다.
+        const live = channels.find((c) => c.id === detailChannel.id) ?? detailChannel;
+        return (
         <ChannelSettingsModal
           isOpen
-          channelId={detailChannel.id}
-          channelName={detailChannel.name}
-          channelDescription={detailChannel.description}
-          channelType={detailChannel.type}
-          isPrivate={detailChannel.isPrivate ?? false}
+          channelId={live.id}
+          channelName={live.name}
+          channelDescription={live.description}
+          channelType={live.type}
+          isPrivate={live.isPrivate ?? false}
           canEdit={session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole)}
-          isFavorited={detailChannel.isFavorited ?? false}
-          isHidden={detailChannel.isHidden ?? false}
-          onToggleFavorite={() => favoriteMutation.mutate(detailChannel.id)}
-          onHide={() => { channelHide.hide(detailChannel.id); setDetailChannel(null); }}
-          onUnhide={() => { channelHide.unhide(detailChannel.id); setDetailChannel(null); }}
+          isFavorited={live.isFavorited ?? false}
+          isHidden={live.isHidden ?? false}
+          onToggleFavorite={() => favoriteMutation.mutate(live.id)}
+          onHide={() => { channelHide.hide(live.id); setDetailChannel(null); }}
+          onUnhide={() => { channelHide.unhide(live.id); setDetailChannel(null); }}
           onClose={() => setDetailChannel(null)}
           onUpdate={(id, name, desc) => { handleUpdateChannel(id, name, desc); setDetailChannel(null); }}
           onDelete={(id) => { handleDeleteChannel(id); setDetailChannel(null); }}
         />
-      )}
+        );
+      })()}
       {/* 클래스 설정 모달 — Sidebar에서 hoist (Task 10). */}
       {isClassSettingsOpen && selectedClassId && (
         <ClassSettingsModal

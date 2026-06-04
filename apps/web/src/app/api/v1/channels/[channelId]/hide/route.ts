@@ -39,7 +39,7 @@ async function requireAccess(channelId: string) {
     };
   }
 
-  return { userId };
+  return { userId, channelType: channel.type };
 }
 
 /**
@@ -51,6 +51,15 @@ export const POST = withErrorHandler(async (_req: Request, ctx: RouteContext) =>
   const access = await requireAccess(channelId);
   if (access.error) return access.error;
   const userId = access.userId;
+
+  // 숨김은 사이드바 텍스트/공지 채널에만 의미가 있다(favorite 라우트와 동일). VOICE/DM은 숨김 목록에서
+  // 제외되므로, 허용하면 UI에 안 보이는 dead row만 생긴다 → 400으로 차단.
+  if (access.channelType !== 'TEXT' && access.channelType !== 'ANNOUNCEMENT') {
+    return NextResponse.json(
+      { error: { code: 'BAD_REQUEST', message: '숨김은 TEXT/ANNOUNCEMENT 채널만 가능합니다' } },
+      { status: 400 },
+    );
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.channelHide.upsert({

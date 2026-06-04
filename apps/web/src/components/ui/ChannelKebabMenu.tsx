@@ -25,6 +25,7 @@ interface ChannelKebabMenuProps {
 export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFavorite, onHide, onUnhide, onSetNotifLevel }: ChannelKebabMenuProps) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>();
 
   useLayoutEffect(() => {
@@ -35,7 +36,13 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
       if (!r) return;
       // 좁은 사이드바/화면에서 왼쪽으로 넘치지 않도록 클램프.
       const right = Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - PANEL_W - 8));
-      setStyle({ top: r.bottom + 4, right });
+      // 아래 공간이 부족하고 위 공간이 더 넓으면 위로 펼친다 — 하단 행에서 메뉴(즐겨찾기+숨김+알림레벨)가 잘리는 문제 방지.
+      const panelH = panelRef.current?.offsetHeight ?? 0;
+      const spaceBelow = window.innerHeight - r.bottom;
+      const openUp = panelH > 0 && spaceBelow < panelH + 8 && r.top > spaceBelow;
+      setStyle(openUp
+        ? { bottom: window.innerHeight - r.top + 4, right }
+        : { top: r.bottom + 4, right });
     };
     compute();
     window.addEventListener('resize', compute);
@@ -82,7 +89,7 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
       {open && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed z-50 w-56 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
+          <div ref={panelRef} className="fixed z-50 w-56 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); run(onToggleFavorite); }}
