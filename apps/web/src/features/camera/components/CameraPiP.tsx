@@ -232,7 +232,8 @@ export function CameraPiP() {
               )}
             </div>
           )}
-          <div className="whitespace-nowrap text-xs text-zinc-400">내 카메라</div>
+          {/* 최소화 시엔 썸네일이 '내 카메라'를 나타내므로 좁은 모바일 폭에선 라벨 숨김(컨트롤바 넘침 방지). 데스크톱·확장 시엔 유지. */}
+          <div className={`min-w-0 truncate text-xs text-zinc-400 ${minimized ? 'hidden sm:block' : 'whitespace-nowrap'}`}>내 카메라</div>
         </div>
         <div className="flex gap-1">
           <PipDeviceMenu />

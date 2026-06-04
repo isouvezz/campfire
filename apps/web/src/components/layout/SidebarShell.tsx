@@ -32,9 +32,12 @@ export function SidebarShell({ top, children, bottom, isOpen = true, onClose }: 
         }
         aria-label="사이드바"
       >
-        <div className="shrink-0">{top}</div>
+        {/* 모바일 드로어는 fixed라 AppShell 컨테이너의 safe-area-top 패딩 밖 → 상단이 노치(Dynamic Island)에 겹침.
+            드로어 상단에 직접 safe-area-top 적용(데스크톱은 md:pt-0로 무영향). */}
+        <div className="shrink-0 pt-[env(safe-area-inset-top)] md:pt-0">{top}</div>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-        <div className="shrink-0 border-t border-[#2c2e35]">{bottom}</div>
+        {/* 하단 프로필도 fixed 드로어라 홈 인디케이터에 겹침 → safe-area-bottom 적용(데스크톱 md:pb-0). */}
+        <div className="shrink-0 border-t border-[#2c2e35] pb-[env(safe-area-inset-bottom)] md:pb-0">{bottom}</div>
       </aside>
     </>
   );
