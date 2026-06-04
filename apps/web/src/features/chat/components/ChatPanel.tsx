@@ -8,6 +8,7 @@ import { ChatInput } from './ChatInput';
 import { ThreadPanel } from './ThreadPanel';
 import { PinPanel } from './PinPanel';
 import { useMessages } from '../hooks/useMessages';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 import { isOptimisticMessageId } from '../hooks/_lib';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import { useToast } from '@/components/ui/Toast';
@@ -122,6 +123,32 @@ export function ChatPanel({
 
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [accessCount, setAccessCount] = useState<{ members: number; groups: number } | null>(null);
+
+  // 네이티브 안드로이드 백버튼 — 열린 우측 패널/모달을 앱 종료 대신 닫는다(가장 최근에 연 것부터).
+  useEffect(() => {
+    if (!isNativeMobile() || !threadMessage) return;
+    return pushBackHandler(() => { setThreadMessage(null); return true; });
+  }, [threadMessage]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isPinPanelOpen) return;
+    return pushBackHandler(() => { setIsPinPanelOpen(false); return true; });
+  }, [isPinPanelOpen]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isMemberPanelOpen) return;
+    return pushBackHandler(() => { setIsMemberPanelOpen(false); return true; });
+  }, [isMemberPanelOpen]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isMentionInboxOpen) return;
+    return pushBackHandler(() => { setIsMentionInboxOpen(false); return true; });
+  }, [isMentionInboxOpen]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isThreadListOpen) return;
+    return pushBackHandler(() => { setIsThreadListOpen(false); return true; });
+  }, [isThreadListOpen]);
+  useEffect(() => {
+    if (!isNativeMobile() || !isMemberModalOpen) return;
+    return pushBackHandler(() => { setIsMemberModalOpen(false); return true; });
+  }, [isMemberModalOpen]);
 
   // 채널 변경 시 음소거 상태 로드
   useEffect(() => {

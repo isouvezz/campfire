@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Download, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface LightboxProps {
   src: string;
@@ -30,6 +31,12 @@ export function Lightbox({ src, alt, onClose }: LightboxProps) {
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
   }, [onClose, handleZoomIn, handleZoomOut, handleRotate, handleReset]);
+
+  // 네이티브 안드로이드 백버튼 — 라이트박스가 열려 있으면 앱 종료 대신 닫는다(열려 있을 때만 마운트됨).
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    return pushBackHandler(() => { onClose(); return true; });
+  }, [onClose]);
 
   // 마우스 휠 줌
   useEffect(() => {
