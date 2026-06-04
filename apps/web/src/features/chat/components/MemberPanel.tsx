@@ -34,9 +34,15 @@ interface MemberPanelProps {
   getUserStatus: (userId: string) => string;
   onClose: () => void;
   onMemberClick: (userId: string, userName: string, userRole: string, avatarUrl: string | null, e: React.MouseEvent) => void;
+  // 비공개 채널 컨텍스트(있으면 채널 접근권 사람 목록으로 동작). 없으면 클래스 전체 명단(기존).
+  channelId?: string;
+  isPrivateChannel?: boolean;
+  canManageChannel?: boolean;
+  onManageClick?: () => void;
+  refreshSignal?: unknown; // 값이 바뀌면 백그라운드 재로딩(예: 관리 모달 닫힘)
 }
 
-export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, getUserStatus, onClose, onMemberClick }: MemberPanelProps) {
+export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, getUserStatus, onClose, onMemberClick, channelId, isPrivateChannel, canManageChannel, onManageClick, refreshSignal }: MemberPanelProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
@@ -44,20 +50,29 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
   const { toast } = useToast();
 
-  // 이미 한 번 fetch한 classId를 기억해 재오픈 시 스켈레톤을 건너뜀 (stale-while-revalidate)
+  // 이미 한 번 fetch한 sourceKey(채널/클래스)를 기억해 재오픈 시 스켈레톤을 건너뜀 (stale-while-revalidate)
   const fetchedClassIdRef = useRef<string | null>(null);
 
   const canManage = isManagementRole(currentUserRole) || currentUserRole === 'ADMIN';
 
+  // 비공개 채널 모드: 채널 접근권 사람 목록을 렌더. 행 관리액션(역할변경·추방)은 클래스 작업이라 숨김.
+  const channelMode = Boolean(isPrivateChannel && channelId);
+  const canManageRows = canManage && !channelMode;
+  const sourceKey = channelMode ? `ch:${channelId}` : `cls:${classId}`;
+
   const loadMembers = useCallback(async (background = false) => {
     if (!background) setIsLoading(true);
     try {
-      const res = await fetch(`/api/v1/classes/${classId}/members`);
+      const url = channelMode
+        ? `/api/v1/channels/${channelId}/access`
+        : `/api/v1/classes/${classId}/members`;
+      const res = await fetch(url);
       if (res.ok) {
-        const json = await res.json() as { data: Member[] };
-        setMembers(json.data);
+        const json = await res.json() as { data: Member[] | { people: Member[] } };
+        const list = Array.isArray(json.data) ? json.data : json.data.people;
+        setMembers(list);
         setFetchError(false);
-        fetchedClassIdRef.current = classId;
+        fetchedClassIdRef.current = sourceKey;
       } else {
         setFetchError(true);
       }
@@ -65,7 +80,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       setFetchError(true);
     }
     if (!background) setIsLoading(false);
-  }, [classId]);
+  }, [channelMode, channelId, classId, sourceKey]);
 
   function closeActionMenu() {
     setActionMenu(null);
@@ -76,15 +91,13 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
 
   useEffect(() => {
     if (!isOpen) return;
-    // classId가 바뀌면 캐시 무효화 → 스켈레톤 표시
-    if (fetchedClassIdRef.current !== classId) {
+    if (fetchedClassIdRef.current !== sourceKey) {
       fetchedClassIdRef.current = null;
       loadMembers(false);
     } else {
-      // 같은 classId → 캐시된 데이터를 즉시 보여주면서 백그라운드 갱신
       loadMembers(true);
     }
-  }, [isOpen, classId, loadMembers]);
+  }, [isOpen, sourceKey, refreshSignal, loadMembers]);
 
   async function handleChangeRole(userId: string, newRole: string) {
     try {
@@ -154,6 +167,16 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
             className="w-full rounded bg-zinc-800 px-2 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
           />
         </div>
+        {channelMode && canManageChannel && onManageClick && (
+          <button
+            type="button"
+            onClick={onManageClick}
+            className="mx-3 mb-2 flex items-center justify-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition-colors"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+            멤버 초대 · 관리
+          </button>
+        )}
         {!isLoading && q && sortedRoles.length === 0 && (
           <p className="px-2 py-4 text-center text-xs text-zinc-500">검색 결과 없음</p>
         )}
@@ -199,7 +222,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   member={m}
                   status={getUserStatus(m.userId)}
                   isSelf={m.userId === currentUserId}
-                  canManage={canManage}
+                  canManage={canManageRows}
                   onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
                   onAction={(e, btn) => { actionTriggerRef.current = btn; setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY }); }}
                 />
@@ -212,7 +235,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   member={m}
                   status="offline"
                   isSelf={m.userId === currentUserId}
-                  canManage={canManage}
+                  canManage={canManageRows}
                   onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
                   onAction={(e, btn) => { actionTriggerRef.current = btn; setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY }); }}
                   dimmed
@@ -224,7 +247,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       </div>
 
       {/* 액션 메뉴 (역할 변경 / 퇴장) */}
-      {actionMenu && canManage && (
+      {actionMenu && canManageRows && (
         <>
           <div
             className="fixed inset-0 z-50"

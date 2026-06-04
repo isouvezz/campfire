@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { resolveChannelPeople, type EnrollmentLite } from '@/features/chat/lib/channel-access-people';
 
 export const GET = withErrorHandler(async (
   _req: Request, { params }: { params: Promise<{ channelId: string }> },
@@ -60,8 +61,35 @@ export const GET = withErrorHandler(async (
     }),
   ]);
 
+  // 평면 사람 목록(people): 직접 멤버 ∪ 그룹 멤버 → dedup → enrollment 교집합.
+  const groupIds = groups.map((g) => g.group.id);
+  const groupMembers = groupIds.length
+    ? await prisma.groupMember.findMany({ where: { groupId: { in: groupIds } }, select: { userId: true } })
+    : [];
+  const directUserIds = members.map((m) => m.user.id);
+  const groupMemberUserIds = groupMembers.map((gm) => gm.userId);
+  const candidateIds = Array.from(new Set([...directUserIds, ...groupMemberUserIds]));
+
+  const enrollmentRows = candidateIds.length
+    ? await prisma.enrollment.findMany({
+        where: { classId: channel.classId, userId: { in: candidateIds } },
+        select: {
+          role: true,
+          user: { select: { id: true, name: true, email: true, avatarUrl: true, status: true, statusMessage: true, statusEmoji: true } },
+        },
+      })
+    : [];
+  const enrollmentMap = new Map<string, EnrollmentLite>(
+    enrollmentRows.map((e) => [e.user.id, {
+      role: e.role, name: e.user.name, email: e.user.email, avatarUrl: e.user.avatarUrl,
+      status: e.user.status, statusMessage: e.user.statusMessage, statusEmoji: e.user.statusEmoji,
+    }]),
+  );
+  const people = resolveChannelPeople(directUserIds, groupMemberUserIds, enrollmentMap);
+
   return NextResponse.json({
     data: {
+      people,
       members: members.map((m) => ({
         id: m.user.id, name: m.user.name, avatarUrl: m.user.avatarUrl,
       })),

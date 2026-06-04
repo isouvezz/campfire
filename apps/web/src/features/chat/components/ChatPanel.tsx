@@ -122,7 +122,6 @@ export function ChatPanel({
   );
 
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
-  const [accessCount, setAccessCount] = useState<{ members: number; groups: number } | null>(null);
 
   // 네이티브 안드로이드 백버튼 — 열린 우측 패널/모달을 앱 종료 대신 닫는다(가장 최근에 연 것부터).
   useEffect(() => {
@@ -155,27 +154,6 @@ export function ChatPanel({
     if (channelId) setIsMuted(isChannelMuted(channelId));
   }, [channelId]);
 
-  // 비밀 채널: 채널 헤더에 멤버 + 그룹 카운트 노출용 fetch.
-  // 모달 열 때마다 갱신하기 위해 isMemberModalOpen close 트리거에도 다시 fetch.
-  useEffect(() => {
-    if (!channelId || !isPrivateChannel) {
-      setAccessCount(null);
-      return;
-    }
-    let cancelled = false;
-    async function load() {
-      const res = await fetch(`/api/v1/channels/${channelId}/access`);
-      if (cancelled || !res.ok) return;
-      const json = (await res.json()) as {
-        data: { members: { id: string }[]; groups: { id: string }[] };
-      };
-      setAccessCount({ members: json.data.members.length, groups: json.data.groups.length });
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [channelId, isPrivateChannel, isMemberModalOpen]);
   const [profilePopup, setProfilePopup] = useState<{
     userId: string;
     userName: string;
@@ -371,44 +349,6 @@ export function ChatPanel({
                 <span>{channelName ? `# ${channelName}` : '#'}</span>
               </div>
             </div>
-            {channelId && isPrivateChannel && (
-              <div className="flex items-center gap-1">
-                <Tooltip
-                  text={
-                    accessCount
-                      ? `멤버 ${accessCount.members}명 · 그룹 ${accessCount.groups}개`
-                      : '멤버 관리'
-                  }
-                >
-                  <button
-                    onClick={() => setIsMemberModalOpen(true)}
-                    className="flex items-center gap-1 rounded p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
-                    aria-label="멤버 관리"
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
-                    {accessCount && (
-                      <span className="text-[11px] text-zinc-400 tabular-nums">
-                        {accessCount.members + accessCount.groups}
-                      </span>
-                    )}
-                  </button>
-                </Tooltip>
-              </div>
-            )}
           </div>
           <ChannelLockedPlate
             canManage={canManage}
@@ -598,42 +538,6 @@ export function ChatPanel({
                   {isMuted ? <BellOff size={16} /> : <Bell size={16} />}
                 </button>
               </Tooltip>
-              {isPrivateChannel && (
-                <Tooltip
-                  text={
-                    accessCount
-                      ? `멤버 ${accessCount.members}명 · 그룹 ${accessCount.groups}개`
-                      : '멤버 관리'
-                  }
-                >
-                  <button
-                    onClick={() => setIsMemberModalOpen(true)}
-                    className="flex items-center gap-1 rounded p-2.5 md:p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
-                    aria-label="멤버 관리"
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
-                    {accessCount && (
-                      <span className="text-[11px] text-zinc-400 tabular-nums">
-                        {accessCount.members + accessCount.groups}
-                      </span>
-                    )}
-                  </button>
-                </Tooltip>
-              )}
               <Tooltip text="고정된 메시지">
                 <button
                   onClick={() => {
@@ -921,6 +825,11 @@ export function ChatPanel({
               position: { x: e.clientX, y: e.clientY },
             });
           }}
+          channelId={channelId ?? undefined}
+          isPrivateChannel={isPrivateChannel}
+          canManageChannel={canManage}
+          onManageClick={() => setIsMemberModalOpen(true)}
+          refreshSignal={isMemberModalOpen}
         />
       )}
 
