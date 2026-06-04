@@ -30,6 +30,7 @@ import { VoicePanel } from '@/features/voice/components/VoicePanel';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
+import { AlertDialog } from '@/components/ui/AlertDialog';
 import { ClassSettingsModal } from '@/components/ui/ClassSettingsModal';
 import { TAB_IDS, type TabId as ClassSettingsTabId } from '@/components/ui/ClassSettingsModal/_lib';
 import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
@@ -115,6 +116,8 @@ export function AppShell() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchView, setSearchView] = useState<{ query: string } | null>(null);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  // 권한 없는 비공개 채널(URL·채널멘션) 진입 시도 시 안내 다이얼로그.
+  const [showForbiddenChannelDialog, setShowForbiddenChannelDialog] = useState(false);
   // 클래스 설정 모달 — 사이드바(ClassDropdown/ProfileFooter)에서 trigger.
   // Sidebar.tsx에서 hoist (Task 10).
   const [isClassSettingsOpen, setIsClassSettingsOpen] = useState(false);
@@ -536,7 +539,7 @@ export function AppShell() {
     return pushBackHandler(() => { setIsSidebarOpen(false); return true; });
   }, [isSidebarOpen]);
 
-  // URL 직접 접근 처리 — 비밀 채널 URL 입력 시 403이면 toast + 홈으로 이동
+  // URL·채널멘션으로 권한 없는 비공개 채널 진입 시도 처리 — 403이면 홈으로 이동 + 안내 다이얼로그.
   // canAccessContent=false인 경우 plate가 처리하므로 skip.
   useEffect(() => {
     if (!selectedChannel || !selectedChannel.isPrivate) return;
@@ -547,13 +550,14 @@ export function AppShell() {
       const res = await fetch(`/api/v1/channels/${selectedChannel.id}/messages?limit=1`);
       if (cancelled) return;
       if (res.status === 403) {
-        toast('접근 권한이 없는 채널입니다', 'error');
+        // 권한 없는 비공개 채널 진입 시도 — 유효한 곳으로 이동시키고 안내 다이얼로그 표시.
         router.replace('/');
+        setShowForbiddenChannelDialog(true);
       }
     }
     void probe();
     return () => { cancelled = true; };
-  }, [selectedChannel, router, toast]);
+  }, [selectedChannel, router]);
 
   // lastActiveClassId 쿠키 기록 — DM 글로벌 redirect 기반
   useEffect(() => {
@@ -1200,6 +1204,13 @@ export function AppShell() {
       )}
       <DailyPopupViewer classId={selectedClassId} />
       <CameraPromptModal />
+      {showForbiddenChannelDialog && (
+        <AlertDialog
+          title="이 채널은 열람 할 수 없어요."
+          message="이 채널을 열람하려면, 담당 매니저님께 요청해주세요."
+          onConfirm={() => setShowForbiddenChannelDialog(false)}
+        />
+      )}
       <MentionToastStack toasts={mentionToasts} onSelect={selectMentionToast} onDismiss={beginDismissMentionToast} />
     </div>
   );
