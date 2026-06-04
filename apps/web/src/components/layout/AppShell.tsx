@@ -385,6 +385,18 @@ export function AppShell() {
     return () => { socket.off('channel:access:changed', onAccessChanged); };
   }, [socket]);
 
+  // 강의 개폐 실시간 수신 → window 이벤트로 브리지(useLectureStatus가 구독해 사이드바 entry 즉시 갱신).
+  // 폴링(~40초)만으로는 강의 열려도 한동안 비활성이던 문제 해결.
+  useEffect(() => {
+    if (!socket) return;
+    function onLectureStatus(payload?: { classId?: string; open?: boolean; aiSummaryEnabled?: boolean }) {
+      if (!payload?.classId || typeof payload.open !== 'boolean') return;
+      window.dispatchEvent(new CustomEvent('campfire:lecture-status', { detail: payload }));
+    }
+    socket.on('lecture:status', onLectureStatus);
+    return () => { socket.off('lecture:status', onLectureStatus); };
+  }, [socket]);
+
   // 전역 키보드 단축키
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {

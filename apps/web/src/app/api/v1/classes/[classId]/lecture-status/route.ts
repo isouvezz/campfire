@@ -30,7 +30,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     select: { lectureOpen: true, lectureAiEnabled: true },
   });
 
-  return NextResponse.json({
-    data: { open: cls?.lectureOpen ?? false, aiSummaryEnabled: cls?.lectureAiEnabled ?? true },
-  });
+  return NextResponse.json(
+    { data: { open: cls?.lectureOpen ?? false, aiSummaryEnabled: cls?.lectureAiEnabled ?? true } },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 });
