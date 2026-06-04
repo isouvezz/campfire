@@ -3,6 +3,14 @@ apply plugin: 'com.android.application'
 android {
     namespace "net.likelion.campfire"
     compileSdk rootProject.ext.compileSdkVersion
+
+    // 업로드 서명 — apps/mobile/android/keystore.properties(gitignored)가 있을 때만 release 서명 적용.
+    // 없으면(타 개발자·CI) 서명 미적용으로 빌드돼 에러 없음. 비밀번호/keystore는 git에 안 올라감.
+    def keystorePropsFile = rootProject.file("keystore.properties")
+    def hasKeystore = keystorePropsFile.exists()
+    def keystoreProps = new Properties()
+    if (hasKeystore) { keystoreProps.load(new FileInputStream(keystorePropsFile)) }
+
     defaultConfig {
         applicationId "net.likelion.campfire"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -16,8 +24,19 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasKeystore) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasKeystore) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
