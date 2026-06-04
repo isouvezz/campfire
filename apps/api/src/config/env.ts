@@ -43,4 +43,19 @@ export const config = {
   slackModerationWebhookUrl: optional('SLACK_MODERATION_WEBHOOK_URL', ''),
   /** 앱 공개 베이스 URL. Slack 알림 링크 생성에 사용. */
   appBaseUrl: optional('APP_BASE_URL', 'https://campfire.likelion.net'),
+
+  /**
+   * ALEX(AI 학습 튜터) 챗봇 연동. ALEX와의 DM에 사람이 글을 쓰면 서버가 ALEX API를 호출해
+   * 답변을 ALEX 봇 메시지로 게시한다. apiUrl 미설정 시 호출 자체를 건너뜀(기능 off).
+   */
+  alex: {
+    /** ALEX POST 엔드포인트 전체 URL. 예: http://localhost:8000/chat 또는 https://api.likelion.net/api/common/alex/chat */
+    apiUrl: optional('ALEX_API_URL', ''),
+    /** verify_alex_api_key용 키. 설정 시 X-API-Key 헤더로 전송, 미설정 시 헤더 생략. */
+    apiKey: optional('ALEX_API_KEY', ''),
+    /** 시딩한 ALEX User.id. 미설정 시 자동응답 비활성. */
+    botUserId: optional('ALEX_BOT_USER_ID', ''),
+    /** RAG+LLM이라 응답이 느릴 수 있어 넉넉히. */
+    timeoutMs: parseInt(optional('ALEX_TIMEOUT_MS', '20000'), 10),
+  },
 } as const;

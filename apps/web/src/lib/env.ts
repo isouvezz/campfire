@@ -112,4 +112,13 @@ export const env = {
      * (livekit.publicUrl/api.publicUrl도 같은 문제 가능 — 향후 점검 필요) */
     publicEnabled: process.env['NEXT_PUBLIC_STT_ENABLED'] ?? 'false',
   },
+
+  /**
+   * ALEX(AI 학습 튜터) 챗봇 — DM 연동.
+   * botUserId 미설정 시 라우트가 name='ALEX' BOT 유저로 폴백 조회한다 (로컬 개발 편의).
+   * server-only — 클라이언트엔 봇 id를 노출하지 않고 전용 라우트(/api/v1/dm/alex)가 resolve.
+   */
+  alex: {
+    botUserId: optionalNullable('ALEX_BOT_USER_ID'),
+  },
 } as const;

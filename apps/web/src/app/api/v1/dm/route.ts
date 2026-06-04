@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
 import { isBlockedBy } from '@/lib/blocks';
+import { resolveAlexBotId } from '@/lib/alex-bot';
 import {
   buildChannelUserMap,
   buildDmChannelName,
@@ -82,10 +83,14 @@ export const GET = withErrorHandler(async () => {
     : [];
   const userMap = new Map(users.map((u) => [u.id, u]));
 
+  // ALEX(AI 튜터) DM은 전용 진입점(/api/v1/dm/alex 버튼)으로만 접근 — 일반 DM 목록엔 노출하지 않는다.
+  const alexBotId = await resolveAlexBotId();
+
   const data = channels
     .map((ch) => {
       const otherUserId = channelUserMap.get(ch.id);
       if (!otherUserId) return null;
+      if (alexBotId && otherUserId === alexBotId) return null;
       const otherUser = userMap.get(otherUserId) ?? unknownUserFallback(otherUserId);
       return buildDmListItem({
         channelId: ch.id,
