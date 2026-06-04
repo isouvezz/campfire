@@ -19,5 +19,12 @@ await build({
   outfile: 'dist/preload.js',
   external: ['electron'],
 });
+// 화면공유 피커 모달 preload
+await build({
+  ...common,
+  entryPoints: ['src/preload/picker.ts'],
+  outfile: 'dist/picker-preload.js',
+  external: ['electron'],
+});
 // 정적 렌더러 자산(error.html 등)을 dist로 복사.
 cpSync('src/renderer', 'dist/renderer', { recursive: true });

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>화면 공유</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: #1e1f22; color: #e6e7e9;
+      font: 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif;
+      display: flex; flex-direction: column;
+    }
+    header { padding: 14px 18px; font-size: 15px; font-weight: 600; flex: 0 0 auto; }
+    main { flex: 1 1 auto; overflow-y: auto; padding: 0 18px 8px; }
+    .section-title { margin: 10px 2px 8px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #9aa0a6; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .card {
+      background: #2b2d31; border: 2px solid transparent; border-radius: 8px;
+      overflow: hidden; cursor: pointer; text-align: left; padding: 0; color: inherit;
+      display: flex; flex-direction: column;
+    }
+    .card:hover, .card:focus-visible { border-color: #5865f2; outline: none; }
+    .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #000; display: block; }
+    .card .name { padding: 6px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .empty { color: #9aa0a6; padding: 12px 2px; }
+    footer { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-top: 1px solid #34363b; }
+    .audio { display: flex; align-items: center; gap: 8px; color: #cdd0d4; }
+    .audio.hidden { display: none; }
+    button.cancel { background: #4e5058; color: #fff; border: none; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 13px; }
+    button.cancel:hover { background: #5d5f66; }
+  </style>
+</head>
+<body>
+  <header>공유할 화면 선택</header>
+  <main>
+    <div class="section-title">전체 화면</div>
+    <div class="grid" id="screens"></div>
+    <div class="section-title">창</div>
+    <div class="grid" id="windows"></div>
+  </main>
+  <footer>
+    <label class="audio hidden" id="audioWrap">
+      <input type="checkbox" id="audioChk" /> 시스템 소리 공유
+    </label>
+    <button class="cancel" id="cancelBtn">취소</button>
+  </footer>
+  <script>
+    const screensEl = document.getElementById('screens');
+    const windowsEl = document.getElementById('windows');
+    const audioWrap = document.getElementById('audioWrap');
+    const audioChk = document.getElementById('audioChk');
+
+    function renderGrid(el, items) {
+      el.innerHTML = '';
+      if (items.length === 0) {
+        const d = document.createElement('div');
+        d.className = 'empty';
+        d.textContent = '없음';
+        el.appendChild(d);
+        return;
+      }
+      for (const s of items) {
+        const btn = document.createElement('button');
+        btn.className = 'card';
+        btn.type = 'button';
+        const img = document.createElement('img');
+        img.src = s.thumbnail;
+        img.alt = '';
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = s.name;
+        name.title = s.name;
+        btn.appendChild(img);
+        btn.appendChild(name);
+        btn.addEventListener('click', () => {
+          window.campfirePicker.choose(s.id, audioChk.checked);
+        });
+        el.appendChild(btn);
+      }
+    }
+
+    window.campfirePicker.onSources((payload) => {
+      renderGrid(screensEl, payload.sources.filter((s) => s.type === 'screen'));
+      renderGrid(windowsEl, payload.sources.filter((s) => s.type === 'window'));
+      audioWrap.classList.toggle('hidden', !payload.allowAudio);
+    });
+
+    document.getElementById('cancelBtn').addEventListener('click', () => window.campfirePicker.cancel());
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.campfirePicker.cancel(); });
+  </script>
+</body>
+</html>
