@@ -126,6 +126,12 @@ services:
       STT_CALLBACK_SECRET: ${STT_CALLBACK_SECRET:-}
       STT_HEALTH_INTERVAL_SEC: ${STT_HEALTH_INTERVAL_SEC:-30}
       STT_HEALTH_FAIL_THRESHOLD: ${STT_HEALTH_FAIL_THRESHOLD:-3}
+      # STT 자동 증설 (docs/superpowers/specs/2026-06-04-stt-vosk-autoscale-design.md).
+      STT_AUTOSCALE_ENABLED: ${STT_AUTOSCALE_ENABLED:-false}
+      STT_SLOTS_PER_CONTAINER: ${STT_SLOTS_PER_CONTAINER:-3}
+      STT_MAX_CONTAINERS: ${STT_MAX_CONTAINERS:-4}
+      STT_WARM_SPARE_SLOTS: ${STT_WARM_SPARE_SLOTS:-}
+      STT_SCALEDOWN_COOLDOWN_SEC: ${STT_SCALEDOWN_COOLDOWN_SEC:-600}
       NEXT_PUBLIC_STT_ENABLED: ${NEXT_PUBLIC_STT_ENABLED:-false}
     # 레플리카라 호스트 포트 바인딩 제거. LiveKit webhook(별 호스트)은 nginx 경유
     # (https://<도메인>/api/v1/livekit/webhook → web upstream)로 전환 — livekit 측 URL 갱신 필요.
