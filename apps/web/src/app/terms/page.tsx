@@ -1,11 +1,24 @@
 // 문의 이메일은 플레이스홀더입니다. 실제 운영 지원 주소 확정 필요.
 const SUPPORT_EMAIL = 'support@likelion.net';
+// (주)멋쟁이사자처럼 공식 법적 문서 (Notion 공개 페이지)
+const COMPANY_TERMS_URL = 'https://likelion.notion.site/LIKELION-89ba1354b98d4825af14109aebdd3af9';
+const PRIVACY_URL = 'https://likelion.notion.site/LIKELION-4d3c7ce22a724b3c99950e853dc7589b';
 
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-zinc-950 px-6 py-12 text-zinc-300">
       <div className="mx-auto max-w-2xl">
-        <h1 className="text-2xl font-bold text-white">이용약관 및 커뮤니티 가이드라인</h1>
+        <h1 className="text-2xl font-bold text-white">커뮤니티 가이드라인</h1>
+
+        <section className="mt-6">
+          <p className="text-sm text-zinc-400">
+            본 서비스는 (주)멋쟁이사자처럼의{' '}
+            <a href={COMPANY_TERMS_URL} target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>
+            {' '}및{' '}
+            <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">개인정보처리방침</a>
+            을 따르며, 안전한 학습 환경을 위해 아래 커뮤니티 가이드라인을 적용합니다.
+          </p>
+        </section>
 
         <section className="mt-8">
           <h2 className="text-lg font-semibold text-white">금지 행위</h2>

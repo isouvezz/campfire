@@ -85,7 +85,11 @@ export default function JoinPage() {
             </div>
             <label className="flex items-start gap-2 text-xs text-zinc-400">
               <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-700 bg-zinc-800 accent-orange-600" />
-              <span><a href="/terms" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>에 동의합니다</span>
+              <span>
+                <a href="https://likelion.notion.site/LIKELION-89ba1354b98d4825af14109aebdd3af9" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>,{' '}
+                <a href="https://likelion.notion.site/LIKELION-4d3c7ce22a724b3c99950e853dc7589b" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">개인정보처리방침</a>,{' '}
+                <a href="/terms" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">커뮤니티 가이드라인</a>에 동의합니다
+              </span>
             </label>
             <button type="submit" disabled={busy || !termsAgreed} className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{busy ? '가입 중…' : '가입하고 참여'}</button>
             <a href={`/login?callbackUrl=${encodeURIComponent(`/join/${token}`)}`} className="block text-center text-xs text-zinc-500 hover:text-zinc-300">이미 계정이 있나요? 로그인 후 참여</a>
