@@ -50,6 +50,7 @@ import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
+import { isChannelMuted, hydrateMutedChannels } from '@/lib/notification-settings';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
 import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler } from '@/lib/mobile-bridge';
 
@@ -304,6 +305,7 @@ export function AppShell() {
         activeChannelId: selectedChannelRef.current?.id ?? null,
         isDnd: isSelfDnd(),
         isActivelyViewing,
+        isMuted: isChannelMuted(payload.channelId),
       });
       if (notify) {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
@@ -705,6 +707,11 @@ export function AppShell() {
     if (!voiceChannelIdsKey) return;
     voiceRef.current.fetchParticipants(voiceChannelIdsKey.split(','));
   }, [voiceChannelIdsKey]);
+
+  // channels 변경 시 음소거 집합 hydrate — shouldNotifyMention의 isChannelMuted 참조를 최신으로 유지.
+  useEffect(() => {
+    hydrateMutedChannels(channels);
+  }, [channels]);
 
   // selectedChannel 변경 시 channelName 자동 파생
   useEffect(() => {

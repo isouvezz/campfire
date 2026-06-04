@@ -151,9 +151,12 @@ export function ChatPanel({
     return pushBackHandler(() => { setIsMemberModalOpen(false); return true; });
   }, [isMemberModalOpen]);
 
-  // 채널 변경 시 음소거 상태 로드
+  // 채널 변경 + 음소거 변경(hydrate/다른 곳 토글) 시 음소거 상태 동기화
   useEffect(() => {
-    if (channelId) setIsMuted(isChannelMuted(channelId));
+    const sync = () => { if (channelId) setIsMuted(isChannelMuted(channelId)); };
+    sync();
+    window.addEventListener('campfire:mute-changed', sync);
+    return () => window.removeEventListener('campfire:mute-changed', sync);
   }, [channelId]);
 
   const [profilePopup, setProfilePopup] = useState<{

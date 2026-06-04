@@ -75,6 +75,15 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     : [];
   const favoriteByChannel = new Map(favorites.map((f) => [f.channelId, f.position]));
 
+  // 사용자의 채널 알림 레벨 (행 없으면 기본 MENTIONS)
+  const notifSettings = channelIds.length > 0
+    ? await prisma.channelNotificationSetting.findMany({
+        where: { userId: session.user.id, channelId: { in: channelIds } },
+        select: { channelId: true, level: true },
+      })
+    : [];
+  const notifByChannel = new Map(notifSettings.map((n) => [n.channelId, n.level]));
+
   const hides = channelIds.length > 0
     ? await prisma.channelHide.findMany({
         where: { userId: session.user.id, channelId: { in: channelIds } },
@@ -94,6 +103,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     categoryId: ch.categoryId,
     createdAt: ch.createdAt.toISOString(),
     isFavorited: favoriteByChannel.has(ch.id),
+    notifLevel: notifByChannel.get(ch.id) ?? 'MENTIONS',
     isHidden: hiddenByChannel.has(ch.id),
     favoritePosition: favoriteByChannel.get(ch.id),
     allowManagerBypass: ch.allowManagerBypass,

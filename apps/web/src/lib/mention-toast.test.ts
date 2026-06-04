@@ -66,4 +66,18 @@ describe('shouldNotifyMention', () => {
       currentUserId: 'me', activeChannelId: 'other', isDnd: true,
     })).toBe(false);
   });
+
+  it('음소거 채널이면 멘션이어도 false', () => {
+    expect(shouldNotifyMention({
+      payload: { ...base, mentionedUserIds: ['me'] },
+      currentUserId: 'me', activeChannelId: 'other', isDnd: false, isMuted: true,
+    })).toBe(false);
+  });
+
+  it('isMuted 미지정이면 기존 동작(멘션 true)', () => {
+    expect(shouldNotifyMention({
+      payload: { ...base, mentionedUserIds: ['me'] },
+      currentUserId: 'me', activeChannelId: 'other', isDnd: false,
+    })).toBe(true);
+  });
 });

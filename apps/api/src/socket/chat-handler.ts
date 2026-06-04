@@ -13,6 +13,7 @@ import { isDmParticipant, getDmParticipants } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
 import { buildPushPayload } from '../lib/push/payload.js';
 import { sendPushToUsers } from '../lib/push/index.js';
+import { excludeMutedRecipients } from '../lib/push/mute-filter.js';
 import { isBlockedBy } from '../lib/blocks.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
@@ -375,19 +376,27 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         : [];
       const blockedBySet = new Set(blockedRows.map((r) => r.blockerId));
       const finalPushIds = pushRecipientIds.filter((uid) => !blockedBySet.has(uid));
-      if (finalPushIds.length > 0) {
+      // 이 채널을 '끄기(NONE)'로 설정한 수신자는 푸시 제외 (차단 필터와 동일하게 단일 쿼리)
+      const mutedRows = finalPushIds.length
+        ? await prisma.channelNotificationSetting.findMany({
+            where: { channelId: parsed.data.channelId, userId: { in: finalPushIds }, level: 'NONE' },
+            select: { userId: true },
+          })
+        : [];
+      const notifyPushIds = excludeMutedRecipients(finalPushIds, new Set(mutedRows.map((r) => r.userId)));
+      if (notifyPushIds.length > 0) {
         // 전체 fire-and-forget(푸시가 메시지 fanout을 막지 않도록). 토큰 조회는 sendPushToUsers가 1회 배치.
         void (async () => {
           // 뱃지 = 수신자별 미읽음 멘션 수(groupBy 1회). 멘션 fanout이 위에서 이미 notification을
           // 생성했으므로 현 메시지 포함. DM/멘션無 수신자는 map에 없어 기본 1.
           const unread = await prisma.notification.groupBy({
             by: ['userId'],
-            where: { userId: { in: finalPushIds }, isRead: false },
+            where: { userId: { in: notifyPushIds }, isRead: false },
             _count: { _all: true },
           });
           const badgeByUser = new Map(unread.map((u) => [u.userId, u._count._all]));
           await sendPushToUsers(
-            finalPushIds,
+            notifyPushIds,
             buildPushPayload({
               userName: socket.user.name,
               content: message.content,

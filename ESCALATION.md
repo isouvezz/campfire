@@ -61,6 +61,26 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #11 [2026-06-04] 채널 알림 레벨 마이그레이션 운영 적용 승인 요청
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (session: feat/channel-notif-level, Task 1)
+**Related**: `prisma/migrations/20260604120000_channel_notification_setting/migration.sql`, 브랜치 `feat/channel-notif-level`
+
+### Context
+채널별 알림 수준(MENTIONS/NONE) 퍼유저 설정 기능 구현 중. Review Gate 영역(Prisma migration)에 해당하는 스키마 변경을 생성했습니다(**DB 미적용 상태**):
+- 신규 `ChannelNotifLevel` enum (`MENTIONS`, `NONE`)
+- 신규 `channel_notification_settings` 테이블 (userId+channelId unique, 양방향 FK cascade)
+- 기본값 `MENTIONS` = 현재 동작과 동일 (row 없음 = MENTIONS로 처리), 데이터 손실 없음
+
+### The Question
+이 마이그레이션을 운영에 적용해도 될지 승인 요청.
+
+### Impact if Delayed
+구현 코드는 계속 빌드 가능하나, 기능 동작/배포는 마이그레이션 적용 전까지 불가.
+
+---
+
 ## #10 [2026-05-29] likelion SSO 핸드오프 — prod 배포됨(dormant), 활성화는 외부 합의 대기
 **Status**: 🟡 In Discussion (오너 세션 내 승인으로 prod 배포 완료, 활성화 대기)
 **Tags**: [REVIEW-GATE]

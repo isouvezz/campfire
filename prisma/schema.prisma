@@ -19,6 +19,11 @@ enum GlobalRole {
   BOT
 }
 
+enum ChannelNotifLevel {
+  MENTIONS
+  NONE
+}
+
 enum ClassRole {
   INSTRUCTOR
   ASSISTANT
@@ -119,9 +124,10 @@ model User {
   notifications       Notification[]        @relation("UserNotifications")
   groupMemberships    GroupMember[]
   dmHides             DmHide[]
-  channelHides        ChannelHide[]
-  favorites           UserChannelFavorite[]
-  dailyPopupsUpdated  DailyPopup[]          @relation("DailyPopupUpdatedBy")
+  channelHides                ChannelHide[]
+  favorites                   UserChannelFavorite[]
+  channelNotificationSettings ChannelNotificationSetting[]
+  dailyPopupsUpdated          DailyPopup[]          @relation("DailyPopupUpdatedBy")
   dailyPopupViews     DailyPopupView[]
   classBot            ClassBot?
   webhookBot          WebhookBot?
@@ -386,10 +392,11 @@ model Channel {
   voiceParticipants VoiceParticipant[]
   members           ChannelMember[]
   dmHides           DmHide[]
-  channelHides      ChannelHide[]
-  favorites         UserChannelFavorite[]
-  channelGroups     ChannelGroup[]
-  autoMessages      AutoMessage[]
+  channelHides                ChannelHide[]
+  favorites                   UserChannelFavorite[]
+  channelNotificationSettings ChannelNotificationSetting[]
+  channelGroups               ChannelGroup[]
+  autoMessages                AutoMessage[]
 
   @@index([classId])
   @@index([classId, categoryId, position])
@@ -438,6 +445,22 @@ model UserChannelFavorite {
   @@unique([userId, channelId])
   @@index([userId, position])
   @@map("user_channel_favorites")
+}
+
+model ChannelNotificationSetting {
+  id        String            @id @default(uuid())
+  userId    String            @map("user_id")
+  channelId String            @map("channel_id")
+  level     ChannelNotifLevel @default(MENTIONS)
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@index([userId])
+  @@map("channel_notification_settings")
 }
 
 model DailyPopup {

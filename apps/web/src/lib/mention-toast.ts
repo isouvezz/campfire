@@ -33,6 +33,8 @@ interface ShouldNotifyParams {
    * 슬랙식: 보고 있는 채널이라도 창을 안 보고 있으면(최소화·다른 앱 포커스) 알림한다.
    */
   isActivelyViewing?: boolean;
+  /** 채널 음소거 여부 — true면 멘션이어도 알림하지 않음. */
+  isMuted?: boolean;
 }
 
 /**
@@ -51,8 +53,10 @@ export function shouldNotifyMention({
   activeChannelId,
   isDnd,
   isActivelyViewing = false,
+  isMuted = false,
 }: ShouldNotifyParams): boolean {
   if (isDnd) return false;
+  if (isMuted) return false;
   if (isActivelyViewing && payload.channelId === activeChannelId) return false;
   return isMentionForUser(payload, currentUserId);
 }
