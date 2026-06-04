@@ -632,6 +632,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
   const prevScrollHeightRef = useRef(0);
   const isLoadingMoreRef = useRef(false);
   const [editRequestId, setEditRequestId] = useState<string | null>(null);
+  // 안정적 콜백 — 인라인 화살표면 매 렌더·매 행마다 새 참조라 memo(MessageItem)가 무력화됨.
+  const handleEditRequestHandled = useCallback(() => setEditRequestId(null), []);
   // 첫 진입 스크롤 안정화 — 끝나기 전엔 컨테이너를 visibility:hidden 유지하여
   // lazy load(이미지·링크프리뷰)로 인한 height 변화를 사용자가 보지 않게 함
   const [isInitialScrollDone, setIsInitialScrollDone] = useState(true);
@@ -881,7 +883,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
               onRetry={onRetry}
               onDismissFailed={onDismissFailed}
               editRequested={editRequestId === msg.id}
-              onEditRequestHandled={() => setEditRequestId(null)}
+              onEditRequestHandled={handleEditRequestHandled}
               canPin={canPin}
             />
             </div>
