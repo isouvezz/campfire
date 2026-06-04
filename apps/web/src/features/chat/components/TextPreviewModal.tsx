@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Download } from 'lucide-react';
+import { X, Download, Copy, Check } from 'lucide-react';
 import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
+import { useToast } from '@/components/ui/Toast';
 
 interface TextPreviewModalProps {
   fileName: string;
@@ -14,8 +15,38 @@ interface TextPreviewModalProps {
 export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalProps) {
   const [content, setContent] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [copied, setCopied] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { toast } = useToast();
   useEffect(() => { closeRef.current?.focus(); }, []);
+  useEffect(() => () => { if (copyTimerRef.current) clearTimeout(copyTimerRef.current); }, []);
+
+  // 본문 전체 복사 — 미리보기용으로 이미 받아둔 content 재사용(추가 fetch 없음).
+  function handleCopy(): void {
+    if (content === null) return;
+    navigator.clipboard.writeText(content).then(() => {
+      setCopied(true);
+      toast('복사됨', 'success');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1500);
+    }).catch(() => toast('복사 실패', 'error'));
+  }
+
+  // 즉시 다운로드 — content로 Blob 생성 후 동일 출처 objectURL로 다운로드.
+  // (원본 URL은 크로스오리진이라 a[download]가 무시돼 새 탭이 열리던 문제 회피.)
+  function handleDownload(): void {
+    if (content === null) return;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objectUrl);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -60,15 +91,24 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
         <div className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
           <span className="truncate text-sm font-medium text-zinc-200">{fileName}</span>
           <div className="flex items-center gap-1">
-            <a
-              href={url}
-              download={fileName}
-              onClick={(e) => e.stopPropagation()}
-              className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+            <button
+              type="button"
+              onClick={handleCopy}
+              disabled={content === null}
+              className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="본문 전체 복사"
+            >
+              {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={content === null}
+              className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="다운로드"
             >
               <Download size={16} />
-            </a>
+            </button>
             <button
               ref={closeRef}
               type="button"
