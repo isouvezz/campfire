@@ -565,6 +565,26 @@ export function AppShell() {
     return () => { cancelled = true; };
   }, [selectedChannel, router]);
 
+  // 목록에 없는(권한 없는) 비공개 채널을 URL·채널멘션으로 진입한 경우 — 위 effect는 selectedChannel이
+  // 잡혀야 동작하지만, 권한 없는 비공개 채널은 채널 목록 API(canManageChannelMeta=false)에서 제외돼
+  // selectedChannel이 null이라 못 잡는다. routeChannelId가 있는데 목록에 없으면 직접 probe해 403이면
+  // 동일하게 홈 이동 + 안내 다이얼로그. (접근 가능 채널은 200이라 무해 — 로딩 중 잠깐 null이어도 안전)
+  useEffect(() => {
+    if (routeIsDm || !selectedClassId || !routeChannelId) return;
+    if (selectedChannel) return; // 목록에 있으면 위 effect가 처리
+    let cancelled = false;
+    async function probe() {
+      const res = await fetch(`/api/v1/channels/${routeChannelId}/messages?limit=1`);
+      if (cancelled) return;
+      if (res.status === 403) {
+        router.replace('/');
+        setShowForbiddenChannelDialog(true);
+      }
+    }
+    void probe();
+    return () => { cancelled = true; };
+  }, [routeIsDm, selectedClassId, routeChannelId, selectedChannel, router]);
+
   // lastActiveClassId 쿠키 기록 — DM 글로벌 redirect 기반
   useEffect(() => {
     if (selectedClassId) writeLastActiveClassIdToCookie(selectedClassId);
