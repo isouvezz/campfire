@@ -80,8 +80,11 @@ export function FocusedAside() {
   return (
     // 모바일: 하단 가로 썸네일 스트립(가로 스크롤). 데스크탑: 우측 180px 세로 사이드바.
     // 모바일에서 세로 사이드바(180px)는 화면 폭 절반을 잡아먹어 포커스 영상이 쪼그라들었음.
-    <aside className="shrink-0 overflow-hidden sm:w-[180px] sm:overflow-y-auto sm:overflow-x-hidden">
-      <div className="flex flex-row gap-2 overflow-x-auto p-1 sm:flex-col sm:overflow-x-visible">
+    // 모바일 가로 스트립: 명시적 w-full + min-w-0로 폭을 컨테이너에 가둔다. 미설정 시 일부
+    // 엔진(특히 Android WebView)에서 flex item의 min-width:auto가 콘텐츠 min-content로
+    // 해석돼, 참가자가 많아지면 aside가 콘텐츠 폭만큼 늘어나며 overflow-x-auto 스크롤이 깨졌다.
+    <aside className="w-full min-w-0 shrink-0 overflow-hidden sm:w-[180px] sm:overflow-y-auto sm:overflow-x-hidden">
+      <div className="flex flex-row gap-2 overflow-x-auto p-1 min-w-0 sm:flex-col sm:overflow-x-visible">
         {ordered.map((p) => (
           <div key={p.identity} className="w-24 shrink-0 sm:w-auto">
             <Tile participant={p} />
