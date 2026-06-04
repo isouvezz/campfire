@@ -129,4 +129,36 @@ describe('useAutoIdle paused', () => {
     act(() => { window.dispatchEvent(new Event('mousemove')); vi.advanceTimersByTime(2000); });
     expect(onActive).not.toHaveBeenCalled();
   });
+
+  // 회귀: 강의 자리비움 깜빡임. 얼굴 감지(paused)로 입력 없이 오래 머문 뒤 facePresent가
+  // 찰나 null로 깜빡여 paused가 풀리는 순간, stale 활동시각 때문에 즉시 자리비움으로
+  // 떨어지던 버그. paused 동안을 "활동"으로 간주해 활동시각을 갱신하면 막을 수 있다.
+  it('paused로 오래(>5분) 머문 뒤 unpause되어도 즉시 onIdle 미호출', () => {
+    const onIdle = vi.fn();
+    const { rerender } = renderHook(
+      ({ paused }) => useAutoIdle({ currentStatus: 'online', onIdle, onActive: vi.fn(), paused }),
+      { initialProps: { paused: true } },
+    );
+    // 얼굴 감지로 paused 상태, 입력 없이 6분 경과 (활동시각이 stale해짐)
+    act(() => { vi.advanceTimersByTime(6 * 60 * 1000); });
+    expect(onIdle).not.toHaveBeenCalled();
+    // facePresent가 찰나 null로 깜빡 → paused=false
+    rerender({ paused: false });
+    // 한 인터벌 tick(30s) 경과 — 버그라면 즉시 idle 발화
+    act(() => { vi.advanceTimersByTime(30 * 1000); });
+    expect(onIdle).not.toHaveBeenCalled();
+  });
+
+  it('unpause 후 진짜 5분 무활동이면 onIdle 호출 (활동기반 폴백 유지)', () => {
+    const onIdle = vi.fn();
+    const { rerender } = renderHook(
+      ({ paused }) => useAutoIdle({ currentStatus: 'online', onIdle, onActive: vi.fn(), paused }),
+      { initialProps: { paused: true } },
+    );
+    act(() => { vi.advanceTimersByTime(6 * 60 * 1000); });
+    rerender({ paused: false });
+    // 카메라가 실제로 꺼진 뒤(unpause) 5분 무활동은 여전히 자리비움으로 떨어져야 함
+    act(() => { vi.advanceTimersByTime(5 * 60 * 1000 + 100); });
+    expect(onIdle).toHaveBeenCalled();
+  });
 });

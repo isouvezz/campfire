@@ -58,7 +58,13 @@ export function useAutoIdle({ currentStatus, onIdle, onActive, paused = false }:
 
     const interval = setInterval(() => {
       const status = statusRef.current;
-      if (pausedRef.current) return;
+      if (pausedRef.current) {
+        // 얼굴 presence가 presence를 구동(paused)하는 동안은 "활동 중"으로 간주해 활동시각을 갱신한다.
+        // 이렇게 안 하면, 얼굴 감지로 입력 없이 오래 머문 뒤 facePresent가 찰나 null로 깜빡여
+        // paused가 풀리는 순간, stale 활동시각 때문에 즉시 자리비움으로 떨어진다(강의 자리비움 깜빡임).
+        lastActivityAtRef.current = Date.now();
+        return;
+      }
       if (status === 'dnd' || status === 'invisible') return;
       if (status === 'idle') return;
       if (Date.now() - lastActivityAtRef.current >= IDLE_THRESHOLD_MS) {
