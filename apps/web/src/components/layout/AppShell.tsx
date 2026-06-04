@@ -556,8 +556,9 @@ export function AppShell() {
       const res = await fetch(`/api/v1/channels/${selectedChannel.id}/messages?limit=1`);
       if (cancelled) return;
       if (res.status === 403) {
-        // 권한 없는 비공개 채널 진입 시도 — 유효한 곳으로 이동시키고 안내 다이얼로그 표시.
-        router.replace('/');
+        // 권한 없는 비공개 채널 — 안내 다이얼로그 표시. 여기서 즉시 router.replace하면 AppShell이
+        // 리마운트되며 직후 setState가 유실돼 다이얼로그가 안 떴다(그냥 튕겨내기만 함). 홈 이동은
+        // 다이얼로그 '확인' 시 수행한다.
         setShowForbiddenChannelDialog(true);
       }
     }
@@ -568,7 +569,7 @@ export function AppShell() {
   // 목록에 없는(권한 없는) 비공개 채널을 URL·채널멘션으로 진입한 경우 — 위 effect는 selectedChannel이
   // 잡혀야 동작하지만, 권한 없는 비공개 채널은 채널 목록 API(canManageChannelMeta=false)에서 제외돼
   // selectedChannel이 null이라 못 잡는다. routeChannelId가 있는데 목록에 없으면 직접 probe해 403이면
-  // 동일하게 홈 이동 + 안내 다이얼로그. (접근 가능 채널은 200이라 무해 — 로딩 중 잠깐 null이어도 안전)
+  // 안내 다이얼로그 표시. (접근 가능 채널은 200이라 무해 — 로딩 중 잠깐 null이어도 안전)
   useEffect(() => {
     if (routeIsDm || !selectedClassId || !routeChannelId) return;
     if (selectedChannel) return; // 목록에 있으면 위 effect가 처리
@@ -577,7 +578,7 @@ export function AppShell() {
       const res = await fetch(`/api/v1/channels/${routeChannelId}/messages?limit=1`);
       if (cancelled) return;
       if (res.status === 403) {
-        router.replace('/');
+        // 즉시 router.replace 금지(AppShell 리마운트로 다이얼로그 유실) — 홈 이동은 '확인' 시.
         setShowForbiddenChannelDialog(true);
       }
     }
@@ -1266,7 +1267,7 @@ export function AppShell() {
         <AlertDialog
           title="이 채널은 열람 할 수 없어요."
           message="이 채널을 열람하려면, 담당 매니저님께 요청해주세요."
-          onConfirm={() => setShowForbiddenChannelDialog(false)}
+          onConfirm={() => { setShowForbiddenChannelDialog(false); router.replace('/'); }}
         />
       )}
       <MentionToastStack toasts={mentionToasts} onSelect={selectMentionToast} onDismiss={beginDismissMentionToast} />
