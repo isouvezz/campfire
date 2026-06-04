@@ -23,10 +23,13 @@ describe('FaceOverlay variant', () => {
     expect(container.querySelector('.animate-ping')).toBeTruthy();
   });
 
-  it('dot + absent: 빨강 점(텍스트 없음)', () => {
+  it('dot + absent: 빨간 핑 대신 경고 아이콘(텍스트 없음)', () => {
     const { container } = render(<FaceOverlay state={absent} variant="dot" />);
     expect(screen.queryByText(/자리 비움/)).toBeNull();
-    expect(container.querySelector('.bg-red-500')).toBeTruthy();
+    // 빨간 핑 제거 → CameraPiP/full과 동일한 amber 경고 아이콘(svg)으로 대체
+    expect(container.querySelector('.bg-red-500')).toBeNull();
+    expect(container.querySelector('.animate-ping')).toBeNull();
+    expect(container.querySelector('svg.text-amber-400')).toBeTruthy();
   });
 
   it('loading: 아무것도 안 그림 (variant 무관)', () => {

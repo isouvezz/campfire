@@ -8,7 +8,7 @@ import type { FaceOverlayState } from '../lib/face-detect-lib';
  * 비디오 위 얼굴 상태 오버레이. 부모는 relative여야 함.
  * - variant 'full'(기본): 좌상단 "● 온라인 / ⚠ 자리 비움" 다크 필 + 감지 시 초록 박스 + 박스 좌상단 % 태그
  *   온라인=초록 펄스 점, 자리비움=경고 아이콘(녹화 중 빨간 핑과 색 중복 회피).
- * - variant 'dot': 좌상단 펄스 점만(초록=온라인/빨강=자리비움), 박스·텍스트 없음 (그리드·조감·strip용)
+ * - variant 'dot': 좌상단 — 감지=초록 펄스 점 / 미감지=경고 아이콘(full 변형·CameraPiP과 동일), 박스·텍스트 없음 (그리드·조감·strip용)
  * - loading: 아무것도 안 그림
  * 우상단은 참가자 상태칩(마이크/카메라) 영역이라 좌상단에 배치.
  */
@@ -16,14 +16,21 @@ export function FaceOverlay({ state, variant = 'full', mirrored = false }: { sta
   if (state.status === 'loading') return null;
   const face = state.status === 'detected' ? state.face : null;
 
-  // variant 'dot'(그리드·조감·strip): 초록=온라인/빨강=자리비움 펄스 점.
+  // variant 'dot'(그리드·조감·strip, 본인 타일): 감지 시 초록 펄스 점(기존 유지),
+  // 미감지 시 빨간 핑 대신 경고 아이콘(full 변형·CameraPiP과 동일 — 녹화 중 빨간 핑과 색 중복 회피).
   if (variant === 'dot') {
-    const dotColor = face ? 'bg-emerald-400' : 'bg-red-500';
+    if (!face) {
+      return (
+        <span className="pointer-events-none absolute left-1 top-1">
+          <AlertTriangle size={13} className="text-amber-400" aria-hidden />
+        </span>
+      );
+    }
     return (
       <span className="pointer-events-none absolute left-1 top-1">
         <span className="relative flex h-2 w-2">
-          <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 [animation-duration:2s] ${dotColor}`} />
-          <span className={`relative inline-flex h-2 w-2 rounded-full ${dotColor}`} />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 [animation-duration:2s] bg-emerald-400" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
         </span>
       </span>
     );
