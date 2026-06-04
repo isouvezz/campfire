@@ -1,0 +1,159 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { Loader2 } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
+
+interface Props {
+  classId: string;
+}
+
+interface ReportItem {
+  id: string;
+  targetType: 'USER' | 'MESSAGE';
+  targetMessageId: string | null;
+  targetMessageContent?: string | null;
+  reason: string;
+  note: string | null;
+  createdAt: string;
+  reporter: { id: string; name: string };
+  targetUser: { id: string; name: string };
+}
+
+const REASON_LABELS: Record<string, string> = {
+  SPAM: '스팸',
+  HARASSMENT: '괴롭힘',
+  INAPPROPRIATE: '부적절한 콘텐츠',
+  OTHER: '기타',
+};
+
+type State = ReportItem[] | 'loading' | 'error';
+
+export function ReportsTab({ classId }: Props) {
+  const { toast } = useToast();
+  const [state, setState] = useState<State>('loading');
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setState('loading');
+    try {
+      const res = await fetch(`/api/v1/reports?classId=${classId}&status=PENDING`);
+      if (!res.ok) {
+        setState('error');
+        return;
+      }
+      const json = (await res.json()) as { data: { reports: ReportItem[] } };
+      setState(json.data.reports);
+    } catch {
+      setState('error');
+    }
+  }, [classId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function resolve(id: string, status: 'RESOLVED' | 'DISMISSED') {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/v1/reports/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        toast('처리에 실패했습니다', 'error');
+        return;
+      }
+      // 낙관적 제거
+      setState((prev) => (Array.isArray(prev) ? prev.filter((r) => r.id !== id) : prev));
+      toast(status === 'RESOLVED' ? '처리 완료했습니다' : '기각했습니다', 'success');
+    } catch {
+      toast('네트워크 오류', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (state === 'loading') {
+    return (
+      <div className="flex items-center justify-center py-12 text-zinc-400">
+        <Loader2 className="animate-spin" size={20} />
+      </div>
+    );
+  }
+
+  if (state === 'error') {
+    return (
+      <div className="flex flex-col items-center gap-2 py-12 text-center">
+        <p className="text-sm text-zinc-400">신고 목록을 불러오지 못했습니다.</p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="rounded bg-zinc-700 px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-600"
+        >
+          다시 시도
+        </button>
+      </div>
+    );
+  }
+
+  if (state.length === 0) {
+    return <p className="py-12 text-center text-sm text-zinc-500">대기 중인 신고가 없습니다.</p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      {state.map((r) => (
+        <div key={r.id} className="rounded-lg border border-[#202225] bg-[#2c2e35] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="text-sm text-white">
+                {r.targetType === 'USER' ? (
+                  <span>사용자 신고 — <span className="font-medium">{r.targetUser.name}</span></span>
+                ) : (
+                  <span>메시지 신고 — <span className="font-medium">{r.targetUser.name}</span></span>
+                )}
+              </div>
+              {r.targetType === 'MESSAGE' && (
+                <div className="truncate rounded bg-[#202225] px-2 py-1 text-xs text-zinc-300">
+                  {r.targetMessageContent == null
+                    ? '(삭제된 메시지)'
+                    : r.targetMessageContent.length > 140
+                      ? `${r.targetMessageContent.slice(0, 140)}…`
+                      : r.targetMessageContent}
+                </div>
+              )}
+              <div className="text-xs text-zinc-400">
+                사유: {REASON_LABELS[r.reason] ?? r.reason}
+              </div>
+              {r.note && <div className="text-xs text-zinc-300">{r.note}</div>}
+              <div className="text-[11px] text-zinc-500">
+                신고자: {r.reporter.name} · {new Date(r.createdAt).toLocaleString('ko-KR')}
+              </div>
+            </div>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                disabled={busyId === r.id}
+                onClick={() => void resolve(r.id, 'RESOLVED')}
+                className="rounded bg-orange-600 px-2.5 py-1 text-xs text-white hover:bg-orange-500 disabled:opacity-50"
+              >
+                처리완료
+              </button>
+              <button
+                type="button"
+                disabled={busyId === r.id}
+                onClick={() => void resolve(r.id, 'DISMISSED')}
+                className="rounded bg-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-600 disabled:opacity-50"
+              >
+                기각
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

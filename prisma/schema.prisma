@@ -103,6 +103,8 @@ model User {
   sessionVersion  Int        @default(0) @map("session_version")
   updatedAt       DateTime   @updatedAt @map("updated_at")
   lastHeartbeatAt DateTime?  @map("last_heartbeat_at")
+  termsAcceptedAt DateTime?  @map("terms_accepted_at")
+  termsVersion    String?    @map("terms_version")
 
   enrollments         Enrollment[]
   createdInvitations  ClassInvitation[] @relation("UserCreatedInvitations")
@@ -135,6 +137,10 @@ model User {
   pollsCreated        Poll[]        @relation("PollCreator")
   pollVotes           PollVote[]    @relation("UserPollVotes")
   customEmojis        CustomEmoji[] @relation("CustomEmojiCreator")
+  reportsMade         Report[]      @relation("ReportReporter")
+  reportsAgainst      Report[]      @relation("ReportTargetUser")
+  blocksMade          UserBlock[]   @relation("BlockBlocker")
+  blocksAgainst       UserBlock[]   @relation("BlockBlocked")
 
   @@map("users")
 }
@@ -1127,4 +1133,55 @@ model PollVote {
   @@unique([pollId, userId])
   @@index([pollId])
   @@map("poll_votes")
+}
+
+enum ReportTargetType {
+  MESSAGE
+  USER
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id              String           @id @default(uuid())
+  reporterId      String           @map("reporter_id")
+  reporter        User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType      ReportTargetType @map("target_type")
+  targetUserId    String           @map("target_user_id")
+  targetUser      User             @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  targetMessageId String?          @map("target_message_id")
+  classId         String           @map("class_id")
+  reason          ReportReason
+  note            String?          @db.VarChar(500)
+  status          ReportStatus     @default(PENDING)
+  resolvedById    String?          @map("resolved_by_id")
+  resolutionNote  String?          @map("resolution_note") @db.VarChar(500)
+  createdAt       DateTime         @default(now()) @map("created_at")
+  resolvedAt      DateTime?        @map("resolved_at")
+  @@index([classId, status])
+  @@index([targetUserId])
+  @@map("reports")
+}
+
+model UserBlock {
+  id        String   @id @default(uuid())
+  blockerId String   @map("blocker_id")
+  blocker   User     @relation("BlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String   @map("blocked_id")
+  blocked   User     @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  @@unique([blockerId, blockedId])
+  @@index([blockerId])
+  @@map("user_blocks")
 }

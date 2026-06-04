@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X, Check, Camera, Key } from 'lucide-react';
+import { X, Check, Camera, Key, UserX } from 'lucide-react';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { Avatar } from './Avatar';
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useToast } from './Toast';
+import { useBlockStore } from '@/features/chat/blockStore';
 
 interface ProfileSettingsModalProps {
   userId: string;
@@ -41,11 +42,66 @@ export function ProfileSettingsModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
+  // 차단한 사용자 — store가 단일 소스. 모달 열릴 때 서버와 동기화 + 이름 표시용 프로필 조회.
+  const blockedUserIds = useBlockStore((s) => s.blockedUserIds);
+  const [blockedNames, setBlockedNames] = useState<Record<string, string>>({});
+
   useEscClose(onClose);
   const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
   useEffect(() => { setName(userName); }, [userName]);
   useEffect(() => { setAvatarUrl(userAvatarUrl ?? null); }, [userAvatarUrl]);
+
+  // 모달 열릴 때 차단 목록 서버 동기화(낙관적 store와 정합) + 각 사용자 이름 조회.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetch('/api/v1/blocks')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.data) return;
+        useBlockStore.getState().setBlockedUserIds(json.data.blockedUserIds ?? []);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isOpen]);
+
+  // 차단 목록의 이름 채우기 — 아직 모르는 id만 조회.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    const missing = blockedUserIds.filter((id) => !(id in blockedNames));
+    if (missing.length === 0) return;
+    Promise.all(
+      missing.map((id) =>
+        fetch(`/api/v1/users/${id}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => [id, (json?.data?.name as string) ?? id] as const)
+          .catch(() => [id, id] as const),
+      ),
+    ).then((pairs) => {
+      if (cancelled) return;
+      setBlockedNames((prev) => ({ ...prev, ...Object.fromEntries(pairs) }));
+    });
+    return () => { cancelled = true; };
+  }, [isOpen, blockedUserIds, blockedNames]);
+
+  async function handleUnblock(userId: string) {
+    const store = useBlockStore.getState();
+    store.removeBlock(userId);
+    try {
+      const res = await fetch(`/api/v1/blocks/${userId}`, { method: 'DELETE' });
+      if (res.ok) {
+        toast('차단을 해제했습니다', 'success');
+      } else {
+        store.addBlock(userId);
+        toast('차단 해제에 실패했습니다', 'error');
+      }
+    } catch {
+      store.addBlock(userId);
+      toast('네트워크 오류', 'error');
+    }
+  }
 
   if (!isOpen) return null;
 
@@ -285,6 +341,37 @@ export function ProfileSettingsModal({
                   {isChangingPassword ? '변경 중…' : '비밀번호 변경'}
                 </button>
               </div>
+            )}
+          </div>
+
+          {/* 차단한 사용자 */}
+          <div>
+            <label className="mb-1.5 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-400">
+              <UserX size={14} />
+              차단한 사용자
+            </label>
+            {blockedUserIds.length === 0 ? (
+              <div className="rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-500">
+                차단한 사용자가 없습니다.
+              </div>
+            ) : (
+              <ul className="space-y-1.5">
+                {blockedUserIds.map((id) => (
+                  <li
+                    key={id}
+                    className="flex items-center justify-between rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2"
+                  >
+                    <span className="truncate text-sm text-zinc-300">{blockedNames[id] ?? id}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleUnblock(id)}
+                      className="ml-2 shrink-0 rounded-md bg-zinc-700 px-2.5 py-1 text-xs text-zinc-200 transition-colors hover:bg-zinc-600"
+                    >
+                      차단 해제
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </div>

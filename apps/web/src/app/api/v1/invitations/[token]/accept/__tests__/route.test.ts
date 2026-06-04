@@ -37,15 +37,23 @@ it('신규 가입 → User+Enrollment+세션, 201', async () => {
   mockPrisma.user.findUnique.mockResolvedValue(null);
   mockPrisma.user.create.mockResolvedValue({ id: 'newu', name: '홍길동', email: 'h@x.com', globalRole: 'USER', sessionVersion: 0 });
   mockPrisma.enrollment.create.mockResolvedValue({});
-  const res = await POST(body({ name: '홍길동', email: 'h@x.com', password: 'pw123456' }), ctx);
+  const res = await POST(body({ name: '홍길동', email: 'h@x.com', password: 'pw123456', termsAgreed: true }), ctx);
   expect(res.status).toBe(201);
   expect(mockHash).toHaveBeenCalledWith('pw123456');
   expect(mockIssue).toHaveBeenCalled();
+  expect(mockPrisma.user.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ termsAcceptedAt: expect.any(Date), termsVersion: '1.0' }) }));
+});
+it('신규 가입 약관 미동의 → 400', async () => {
+  mockAuth.mockResolvedValue(null);
+  mockPrisma.user.findUnique.mockResolvedValue(null);
+  const res = await POST(body({ name: '홍길동', email: 'h@x.com', password: 'pw123456' }), ctx);
+  expect(res.status).toBe(400);
+  expect(mockPrisma.user.create).not.toHaveBeenCalled();
 });
 it('신규 가입 이메일 기존계정 → 409', async () => {
   mockAuth.mockResolvedValue(null);
   mockPrisma.user.findUnique.mockResolvedValue({ id: 'existing' });
-  const res = await POST(body({ name: '홍', email: 'dup@x.com', password: 'pw123456' }), ctx);
+  const res = await POST(body({ name: '홍', email: 'dup@x.com', password: 'pw123456', termsAgreed: true }), ctx);
   expect(res.status).toBe(409);
   expect(mockPrisma.user.create).not.toHaveBeenCalled();
 });

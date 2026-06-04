@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
+import { isBlockedBy } from '@/lib/blocks';
 import {
   buildChannelUserMap,
   buildDmChannelName,
@@ -111,6 +112,14 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     return NextResponse.json(
       { error: { code: validated.code, message: validated.message } },
       { status: validated.status },
+    );
+  }
+
+  // 차단 가드: 상대가 나(발신자)를 차단했으면 DM 전송 거부
+  if (await isBlockedBy(validated.targetUserId, session.user.id)) {
+    return NextResponse.json(
+      { error: { code: 'BLOCKED', message: '차단되어 메시지를 보낼 수 없습니다' } },
+      { status: 403 },
     );
   }
 

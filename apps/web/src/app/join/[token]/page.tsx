@@ -14,6 +14,7 @@ export default function JoinPage() {
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState(''); const [submitted, setSubmitted] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -24,7 +25,7 @@ export default function JoinPage() {
     fetch('/api/v1/users/me').then((r) => setLoggedIn(r.ok)).catch(() => setLoggedIn(false));
   }, [token]);
 
-  async function accept(payload?: { name: string; email: string; password: string }) {
+  async function accept(payload?: { name: string; email: string; password: string; termsAgreed: boolean }) {
     setBusy(true); setError('');
     try {
       const res = await fetch(`/api/v1/invitations/${token}/accept`, {
@@ -44,7 +45,7 @@ export default function JoinPage() {
     e.preventDefault();
     setSubmitted(true);
     if (hasJoinFormErrors(errors)) return;
-    accept({ name, email, password });
+    accept({ name, email, password, termsAgreed: true });
   }
 
   if (status === 'loading') return <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] text-zinc-400">불러오는 중…</div>;
@@ -82,7 +83,11 @@ export default function JoinPage() {
                   : <p className="mt-1 text-xs text-emerald-400">{JOIN_MESSAGES.passwordMatch}</p>
               )}
             </div>
-            <button type="submit" disabled={busy} className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{busy ? '가입 중…' : '가입하고 참여'}</button>
+            <label className="flex items-start gap-2 text-xs text-zinc-400">
+              <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-700 bg-zinc-800 accent-orange-600" />
+              <span><a href="/terms" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>에 동의합니다</span>
+            </label>
+            <button type="submit" disabled={busy || !termsAgreed} className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{busy ? '가입 중…' : '가입하고 참여'}</button>
             <a href={`/login?callbackUrl=${encodeURIComponent(`/join/${token}`)}`} className="block text-center text-xs text-zinc-500 hover:text-zinc-300">이미 계정이 있나요? 로그인 후 참여</a>
           </form>
         )}

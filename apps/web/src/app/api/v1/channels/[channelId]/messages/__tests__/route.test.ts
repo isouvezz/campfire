@@ -7,6 +7,7 @@ const { mockAuth, mockPrisma, mockCanAccess, mockIsDmParticipant } = vi.hoisted(
     channel: { findUnique: vi.fn() },
     enrollment: { findUnique: vi.fn(), findMany: vi.fn() },
     message: { findMany: vi.fn() },
+    userBlock: { findMany: vi.fn() },
   },
   mockCanAccess: vi.fn(),
   mockIsDmParticipant: vi.fn(),
@@ -27,6 +28,7 @@ describe('GET /api/v1/channels/:channelId/messages — DM 접근', () => {
     mockCanAccess.mockResolvedValue(true);
     mockPrisma.message.findMany.mockResolvedValue([]); // 빈 목록 → 이후 추가 쿼리 없이 200
     mockPrisma.enrollment.findMany.mockResolvedValue([]);
+    mockPrisma.userBlock.findMany.mockResolvedValue([]);
   });
 
   it('DM 참가자는 채널 classId에 enrollment가 없어도 접근 가능(핵심 수정)', async () => {

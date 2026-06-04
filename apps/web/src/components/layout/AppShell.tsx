@@ -35,6 +35,7 @@ import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isLectureModerator, isManagementRole, isCameraNudgeTarget } from '@campfire/shared';
+import { useBlockStore } from '@/features/chat/blockStore';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useClassBranding } from '@/hooks/useClassBranding';
 import { useAutoIdle } from '@/hooks/useAutoIdle';
@@ -283,6 +284,11 @@ export function AppShell() {
       userAvatarUrl?: string | null;
       mentionedUserIds?: string[]; mentionsEveryone?: boolean; isDirectMessage?: boolean;
     }) {
+      // 차단한 사용자가 보낸 메시지는 멘션/DM 토스트·알림을 띄우지 않는다 (라이브 필터 일관성).
+      if (payload.userId && useBlockStore.getState().blockedUserIds.includes(payload.userId)) {
+        window.dispatchEvent(new Event('dm-list-refresh'));
+        return;
+      }
       // 지금 실제로 캠프파이어를 보고 있는가(창 visible + 포커스). 활성 채널 억제·토스트/OS 분기 공통 기준.
       const isActivelyViewing =
         typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus();
@@ -607,9 +613,10 @@ export function AppShell() {
       : '/api/v1/init';
     fetch(initUrl)
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
-      .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[] } }) => {
-        const { classes: cls, channels: chs } = json.data;
+      .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[]; blockedUserIds?: string[] } }) => {
+        const { classes: cls, channels: chs, blockedUserIds } = json.data;
         setClasses(cls);
+        useBlockStore.getState().setBlockedUserIds(blockedUserIds ?? []);
 
         if (chs.length > 0) {
           setChannels(chs);
@@ -1175,6 +1182,7 @@ export function AppShell() {
           classId={selectedClassId}
           initialTab={classSettingsInitialTab}
           viewerRole={currentClassRole}
+          isAdmin={session?.user?.role === 'ADMIN'}
           onClose={() => { setIsClassSettingsOpen(false); setClassSettingsInitialTab(undefined); }}
         />
       )}

@@ -13,6 +13,7 @@ import { isDmParticipant, getDmParticipants } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
 import { buildPushPayload } from '../lib/push/payload.js';
 import { sendPushToUsers } from '../lib/push/index.js';
+import { isBlockedBy } from '../lib/blocks.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -224,6 +225,14 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
           ack?.({ ok: false, error: 'Not a DM participant' });
           return;
         }
+        // 차단 가드: DM 상대 중 누구라도 나(발신자)를 차단했으면 전송 거부
+        const dmOthers = getDmParticipants(channel.name).filter((id) => id !== socket.user.id);
+        for (const other of dmOthers) {
+          if (await isBlockedBy(other, socket.user.id)) {
+            ack?.({ ok: false, error: 'BLOCKED' });
+            return;
+          }
+        }
       } else if (!enrollment) {
         ack?.({ ok: false, error: 'Not enrolled' });
         return;
@@ -357,19 +366,28 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       const pushRecipientIds = Array.from(
         new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
       );
-      if (pushRecipientIds.length > 0) {
+      // 발신자를 차단한 수신자는 멘션/푸시 대상에서 제외 (단일 쿼리 — @all 대량 멘션 N+1 회피)
+      const blockedRows = pushRecipientIds.length
+        ? await prisma.userBlock.findMany({
+            where: { blockedId: socket.user.id, blockerId: { in: pushRecipientIds } },
+            select: { blockerId: true },
+          })
+        : [];
+      const blockedBySet = new Set(blockedRows.map((r) => r.blockerId));
+      const finalPushIds = pushRecipientIds.filter((uid) => !blockedBySet.has(uid));
+      if (finalPushIds.length > 0) {
         // 전체 fire-and-forget(푸시가 메시지 fanout을 막지 않도록). 토큰 조회는 sendPushToUsers가 1회 배치.
         void (async () => {
           // 뱃지 = 수신자별 미읽음 멘션 수(groupBy 1회). 멘션 fanout이 위에서 이미 notification을
           // 생성했으므로 현 메시지 포함. DM/멘션無 수신자는 map에 없어 기본 1.
           const unread = await prisma.notification.groupBy({
             by: ['userId'],
-            where: { userId: { in: pushRecipientIds }, isRead: false },
+            where: { userId: { in: finalPushIds }, isRead: false },
             _count: { _all: true },
           });
           const badgeByUser = new Map(unread.map((u) => [u.userId, u._count._all]));
           await sendPushToUsers(
-            pushRecipientIds,
+            finalPushIds,
             buildPushPayload({
               userName: socket.user.name,
               content: message.content,

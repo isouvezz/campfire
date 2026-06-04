@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { TAB_IDS, TAB_LABELS, type TabId } from './ClassSettingsModal/_lib';
+import { TAB_IDS, TAB_LABELS, canEditClassSettings, type TabId } from './ClassSettingsModal/_lib';
 import { GeneralTab } from './ClassSettingsModal/tabs/GeneralTab';
 import { MembersTab } from './ClassSettingsModal/tabs/MembersTab';
 import { GroupsTab } from './ClassSettingsModal/tabs/GroupsTab';
@@ -12,17 +12,23 @@ import { DailyPopupTab } from './ClassSettingsModal/tabs/DailyPopupTab';
 import { AutoMessagesTab } from './ClassSettingsModal/tabs/AutoMessagesTab';
 import { ClassActivityTab } from './ClassSettingsModal/tabs/ClassActivityTab';
 import { ClassActivityReportTab } from './ClassSettingsModal/tabs/ClassActivityReportTab';
+import { ReportsTab } from './ClassSettingsModal/tabs/ReportsTab';
 // [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — import { LoungeTab } from './ClassSettingsModal/tabs/LoungeTab';
 
 interface ClassSettingsModalProps {
   classId: string;
   initialTab?: TabId;
   viewerRole?: string;
+  isAdmin?: boolean;
   onClose: () => void;
 }
 
-export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole, onClose }: ClassSettingsModalProps) {
+export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole, isAdmin = false, onClose }: ClassSettingsModalProps) {
   const [tab, setTab] = useState<TabId>(initialTab);
+
+  // 신고함은 매니저/ADMIN만 노출.
+  const canModerate = canEditClassSettings(viewerRole, isAdmin);
+  const visibleTabIds = TAB_IDS.filter((id) => id !== 'reports' || canModerate);
 
   useEscClose(onClose);
   const focusTrapRef = useFocusTrap<HTMLDivElement>();
@@ -53,7 +59,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
 
         <div className="flex flex-1 overflow-hidden">
           <nav className="flex w-44 flex-col gap-0.5 border-r border-[#202225] bg-[#2c2e35] p-2">
-            {TAB_IDS.map((id) => (
+            {visibleTabIds.map((id) => (
               <button
                 key={id}
                 onClick={() => setTab(id)}
@@ -76,6 +82,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
             {tab === 'auto-messages' && <AutoMessagesTab classId={classId} />}
             {tab === 'activity' && <ClassActivityTab classId={classId} />}
             {tab === 'report' && <ClassActivityReportTab classId={classId} />}
+            {tab === 'reports' && canModerate && <ReportsTab classId={classId} />}
             {/* [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — {tab === 'lounge' && <LoungeTab classId={classId} />} */}
           </main>
         </div>

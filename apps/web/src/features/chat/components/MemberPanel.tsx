@@ -6,6 +6,8 @@ import { ROLE_LABELS, ROLE_ORDER, isManagementRole, type ClassRole } from '@camp
 import { ROLE_ICONS } from '@/lib/role-presentation';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { useToast } from '@/components/ui/Toast';
+import { useBlockStore } from '../blockStore';
+import { ReportModal } from './ReportModal';
 import { RightSidebarShell } from './RightSidebarShell';
 import {
   clampMenuPosition,
@@ -47,6 +49,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
   const [actionMenu, setActionMenu] = useState<{ userId: string; x: number; y: number } | null>(null);
+  const [reportUserId, setReportUserId] = useState<string | null>(null);
   const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
   const { toast } = useToast();
 
@@ -54,6 +57,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const fetchedClassIdRef = useRef<string | null>(null);
 
   const canManage = isManagementRole(currentUserRole) || currentUserRole === 'ADMIN';
+  const blockedUserIds = useBlockStore((s) => s.blockedUserIds);
 
   // 비공개 채널 모드: 채널 접근권 사람 목록을 렌더. 행 관리액션(역할변경·추방)은 클래스 작업이라 숨김.
   const channelMode = Boolean(isPrivateChannel && channelId);
@@ -135,6 +139,35 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
         toast('퇴장 처리에 실패했습니다', 'error');
       }
     } catch {
+      toast('네트워크 오류가 발생했습니다', 'error');
+    }
+    closeActionMenu();
+  }
+
+  // 차단/해제 — 낙관적 갱신 + 실패 롤백. 본인 제외(메뉴 트리거에서 isSelf 가드).
+  async function handleToggleBlock(userId: string) {
+    const store = useBlockStore.getState();
+    const wasBlocked = store.blockedUserIds.includes(userId);
+    if (wasBlocked) store.removeBlock(userId);
+    else store.addBlock(userId);
+    try {
+      const res = wasBlocked
+        ? await fetch(`/api/v1/blocks/${userId}`, { method: 'DELETE' })
+        : await fetch('/api/v1/blocks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ blockedId: userId }),
+          });
+      if (res.ok) {
+        toast(wasBlocked ? '차단을 해제했습니다' : '사용자를 차단했습니다', 'success');
+      } else {
+        if (wasBlocked) store.addBlock(userId);
+        else store.removeBlock(userId);
+        toast(wasBlocked ? '차단 해제에 실패했습니다' : '차단에 실패했습니다', 'error');
+      }
+    } catch {
+      if (wasBlocked) store.addBlock(userId);
+      else store.removeBlock(userId);
       toast('네트워크 오류가 발생했습니다', 'error');
     }
     closeActionMenu();
@@ -222,7 +255,6 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   member={m}
                   status={getUserStatus(m.userId)}
                   isSelf={m.userId === currentUserId}
-                  canManage={canManageRows}
                   onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
                   onAction={(e, btn) => { actionTriggerRef.current = btn; setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY }); }}
                 />
@@ -235,7 +267,6 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   member={m}
                   status="offline"
                   isSelf={m.userId === currentUserId}
-                  canManage={canManageRows}
                   onClick={(e) => onMemberClick(m.userId, m.name, m.role, m.avatarUrl ?? null, e)}
                   onAction={(e, btn) => { actionTriggerRef.current = btn; setActionMenu({ userId: m.userId, x: e.clientX, y: e.clientY }); }}
                   dimmed
@@ -246,8 +277,8 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
         })}
       </div>
 
-      {/* 액션 메뉴 (역할 변경 / 퇴장) */}
-      {actionMenu && canManageRows && (
+      {/* 액션 메뉴 (역할 변경 / 퇴장 / 차단 / 신고) — 역할변경·퇴장은 관리자만, 차단·신고는 모든 사용자(본인 제외) */}
+      {actionMenu && (
         <>
           <div
             className="fixed inset-0 z-50"
@@ -266,50 +297,78 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
             })}
             onKeyDown={(e) => { if (e.key === 'Escape') closeActionMenu(); }}
           >
-            <div className="px-2 py-1 text-[10px] font-semibold text-zinc-500">역할 변경</div>
-            {(['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'] as const).map((role) => (
-              <button
-                key={role}
-                role="menuitem"
-                onClick={() => handleChangeRole(actionMenu.userId, role)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
-              >
-                {ROLE_ICONS[role]}
-                <span>{ROLE_LABELS[role]}</span>
-              </button>
-            ))}
-            <div className="my-1 border-t border-zinc-700" />
-            {kickConfirm === actionMenu.userId ? (
-              <div className="px-3 py-1.5">
-                <p className="text-[10px] text-red-400 mb-1">정말 퇴장시키겠습니까?</p>
-                <div className="flex gap-1">
-                  <button onClick={() => { handleKick(actionMenu.userId); setKickConfirm(null); }} className="rounded bg-red-600 px-2 py-0.5 text-[10px] text-white hover:bg-red-500">확인</button>
-                  <button onClick={() => setKickConfirm(null)} className="rounded bg-zinc-700 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-zinc-600">취소</button>
-                </div>
-              </div>
-            ) : (
-              <button
-                role="menuitem"
-                onClick={() => setKickConfirm(actionMenu.userId)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700"
-              >
-                퇴장시키기
-              </button>
+            {canManageRows && (
+              <>
+                <div className="px-2 py-1 text-[10px] font-semibold text-zinc-500">역할 변경</div>
+                {(['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'] as const).map((role) => (
+                  <button
+                    key={role}
+                    role="menuitem"
+                    onClick={() => handleChangeRole(actionMenu.userId, role)}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
+                  >
+                    {ROLE_ICONS[role]}
+                    <span>{ROLE_LABELS[role]}</span>
+                  </button>
+                ))}
+                <div className="my-1 border-t border-zinc-700" />
+                {kickConfirm === actionMenu.userId ? (
+                  <div className="px-3 py-1.5">
+                    <p className="text-[10px] text-red-400 mb-1">정말 퇴장시키겠습니까?</p>
+                    <div className="flex gap-1">
+                      <button onClick={() => { handleKick(actionMenu.userId); setKickConfirm(null); }} className="rounded bg-red-600 px-2 py-0.5 text-[10px] text-white hover:bg-red-500">확인</button>
+                      <button onClick={() => setKickConfirm(null)} className="rounded bg-zinc-700 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-zinc-600">취소</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    role="menuitem"
+                    onClick={() => setKickConfirm(actionMenu.userId)}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700"
+                  >
+                    퇴장시키기
+                  </button>
+                )}
+                <div className="my-1 border-t border-zinc-700" />
+              </>
             )}
+            <button
+              role="menuitem"
+              onClick={() => handleToggleBlock(actionMenu.userId)}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
+            >
+              {blockedUserIds.includes(actionMenu.userId) ? '차단 해제' : '차단'}
+            </button>
+            <button
+              role="menuitem"
+              onClick={() => { setReportUserId(actionMenu.userId); closeActionMenu(); }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
+            >
+              신고
+            </button>
           </div>
         </>
+      )}
+
+      {reportUserId && (
+        <ReportModal
+          open
+          onClose={() => setReportUserId(null)}
+          targetType="USER"
+          targetUserId={reportUserId}
+          classId={classId}
+        />
       )}
     </RightSidebarShell>
   );
 }
 
 function MemberItem({
-  member, status, isSelf, canManage, dimmed, onClick, onAction,
+  member, status, isSelf, dimmed, onClick, onAction,
 }: {
   member: Member;
   status: string;
   isSelf: boolean;
-  canManage: boolean;
   dimmed?: boolean;
   onClick: (e: React.MouseEvent) => void;
   onAction: (e: React.MouseEvent, btn: HTMLButtonElement) => void;
@@ -333,7 +392,7 @@ function MemberItem({
           </div>
         )}
       </div>
-      {canManage && !isSelf && (
+      {!isSelf && (
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onAction(e, e.currentTarget); }}

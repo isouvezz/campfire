@@ -4,11 +4,12 @@ import { canEditClassSettings, TAB_IDS } from './_lib';
 describe('TAB_IDS', () => {
   it('TAB_IDS includes auto-messages and matches current tab count', () => {
     expect(TAB_IDS).toContain('auto-messages');
-    // lounge 비활성 + 클래스 색상·공지 채널 탭 제거 → 7개 (공지 전환은 채널 설정으로 이전)
+    expect(TAB_IDS).toContain('reports'); // 신고함(UGC 안전) 탭 추가
+    // lounge 비활성 + 클래스 색상·공지 채널 탭 제거. 신고함 추가로 8개.
     expect(TAB_IDS).not.toContain('lounge');
     expect(TAB_IDS).not.toContain('color');
     expect(TAB_IDS).not.toContain('announcements');
-    expect(TAB_IDS).toHaveLength(7);
+    expect(TAB_IDS).toHaveLength(8);
   });
 });
 

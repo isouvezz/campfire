@@ -8,6 +8,7 @@ import { playNotificationSound } from '@/lib/notification-sound';
 import { isChannelMuted, isSoundEnabled } from '@/lib/notification-settings';
 import { isSelfDnd } from '@/lib/self-status';
 import { useToast } from '@/components/ui/Toast';
+import { useBlockStore } from '../blockStore';
 import {
   buildOptimisticMessage,
   checkSendRateLimit,
@@ -223,6 +224,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     function handleReceived(payload: MessagePayload) {
       if (lastLoadedChannelRef.current !== payload.channelId) return;
+
+      // 차단한 사용자가 보낸 메시지는 라이브로 추가하지 않는다. REST 조회는 서버가 이미 제외하므로
+      // 소켓 실시간 경로만 클라에서 막으면 일관됨.
+      if (useBlockStore.getState().blockedUserIds.includes(payload.userId)) return;
 
       // 본인이 보낸 메시지 broadcast는 무시 — REST/socket-ack로 직접 확정 처리하므로
       // broadcast로 또 받으면 optimistic(tempId)와 dedupe 안 되어 중복 표시됨.

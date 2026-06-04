@@ -642,6 +642,7 @@ export function ChatPanel({
 
         <MessageList
           channelId={channelId}
+          classId={classId}
           messages={messages}
           isLoading={isLoading}
           currentUserId={userId}

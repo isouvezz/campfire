@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { MessageDto } from '@campfire/shared';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
@@ -48,6 +48,8 @@ import {
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
+import { useBlockStore } from '../blockStore';
+import { ReportModal } from './ReportModal';
 import { hapticLight, isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface MessageListProps {
@@ -57,6 +59,7 @@ interface MessageListProps {
   currentUserName?: string;
   currentUserRole: string;
   channelId?: string | null;
+  classId?: string | null;
   onEdit: (messageId: string, content: string) => void;
   onDelete: (messageId: string) => void;
   onOpenThread?: (message: MessageDto) => void;
@@ -105,6 +108,7 @@ const MessageItem = memo(function MessageItem({
   editRequested,
   onEditRequestHandled,
   canPin,
+  classId,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -128,6 +132,7 @@ const MessageItem = memo(function MessageItem({
   editRequested?: boolean;
   onEditRequestHandled?: () => void;
   canPin: boolean;
+  classId?: string | null;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -140,6 +145,36 @@ const MessageItem = memo(function MessageItem({
   const isOwner = msg.userId === currentUserId;
   const canDelete = canDeleteMessage(isOwner, currentUserRole);
   const isEdited = isMessageEdited(msg);
+  const isUserBlocked = useBlockStore((s) => s.blockedUserIds.includes(msg.userId));
+  const [showReport, setShowReport] = useState(false);
+
+  // 발신자 차단/해제 — 낙관적 갱신 + 실패 롤백. 본인 메시지엔 노출 안 함.
+  const handleToggleBlock = useCallback(async () => {
+    const store = useBlockStore.getState();
+    const wasBlocked = store.blockedUserIds.includes(msg.userId);
+    if (wasBlocked) store.removeBlock(msg.userId);
+    else store.addBlock(msg.userId);
+    try {
+      const res = wasBlocked
+        ? await fetch(`/api/v1/blocks/${msg.userId}`, { method: 'DELETE' })
+        : await fetch('/api/v1/blocks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ blockedId: msg.userId }),
+          });
+      if (res.ok) {
+        toast(wasBlocked ? '차단을 해제했습니다' : '사용자를 차단했습니다', 'success');
+      } else {
+        if (wasBlocked) store.addBlock(msg.userId);
+        else store.removeBlock(msg.userId);
+        toast(wasBlocked ? '차단 해제에 실패했습니다' : '차단에 실패했습니다', 'error');
+      }
+    } catch {
+      if (wasBlocked) store.addBlock(msg.userId);
+      else store.removeBlock(msg.userId);
+      toast('네트워크 오류가 발생했습니다', 'error');
+    }
+  }, [msg.userId, toast]);
 
   // ↑키 수정 요청 처리
   useEffect(() => {
@@ -350,6 +385,26 @@ const MessageItem = memo(function MessageItem({
             <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드" aria-label="스레드">
               <MessageSquare size={16} />
             </button>
+            {!isOwner && (
+              <button
+                onClick={handleToggleBlock}
+                className={`rounded-md p-1.5 transition-colors hover:bg-zinc-700 hover:text-white ${isUserBlocked ? 'text-orange-400' : 'text-zinc-400'}`}
+                title={isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
+                aria-label={isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
+              >
+                <UserX size={16} />
+              </button>
+            )}
+            {!isOwner && classId && (
+              <button
+                onClick={() => setShowReport(true)}
+                className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+                title="신고"
+                aria-label="신고"
+              >
+                <Flag size={16} />
+              </button>
+            )}
             {canDelete && (
               <>
                 <div className="mx-0.5 h-4 w-px bg-zinc-700/50" />
@@ -450,6 +505,22 @@ const MessageItem = memo(function MessageItem({
                 >
                   <MessageSquare size={18} /> 스레드
                 </button>
+                {!isOwner && (
+                  <button
+                    onClick={() => { void handleToggleBlock(); setShowMobileMenu(false); }}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-zinc-700/50 ${isUserBlocked ? 'text-orange-400' : 'text-zinc-200'}`}
+                  >
+                    <UserX size={18} /> {isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
+                  </button>
+                )}
+                {!isOwner && classId && (
+                  <button
+                    onClick={() => { setShowReport(true); setShowMobileMenu(false); }}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                  >
+                    <Flag size={18} /> 신고
+                  </button>
+                )}
                 {canDelete && (
                   <>
                     <div className="mx-4 my-1 border-t border-zinc-700/50" />
@@ -474,6 +545,17 @@ const MessageItem = memo(function MessageItem({
             cancelLabel="취소"
             onConfirm={() => { onDelete(msg.id); setConfirmingDelete(false); }}
             onCancel={() => setConfirmingDelete(false)}
+          />
+        )}
+
+        {showReport && classId && (
+          <ReportModal
+            open
+            onClose={() => setShowReport(false)}
+            targetType="MESSAGE"
+            targetUserId={msg.userId}
+            targetMessageId={msg.id}
+            classId={classId}
           />
         )}
 
@@ -617,7 +699,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -885,6 +967,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
               editRequested={editRequestId === msg.id}
               onEditRequestHandled={handleEditRequestHandled}
               canPin={canPin}
+              classId={classId}
             />
             </div>
           );

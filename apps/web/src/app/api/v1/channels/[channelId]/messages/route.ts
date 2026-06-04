@@ -9,6 +9,7 @@ import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
+import { getBlockedUserIds } from '@/lib/blocks';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -55,8 +56,16 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     }
   }
 
+  // 차단한 사용자의 메시지는 조회에서 제외. 차단 0명이면 where에 영향 없음.
+  const blockedUserIds = await getBlockedUserIds(session.user.id);
+
   const messages = await prisma.message.findMany({
-    where: { channelId, deletedAt: null, threadId: null },
+    where: {
+      channelId,
+      deletedAt: null,
+      threadId: null,
+      ...(blockedUserIds.length ? { userId: { notIn: blockedUserIds } } : {}),
+    },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
