@@ -89,6 +89,16 @@ export const env = {
     healthIntervalSec: optional('STT_HEALTH_INTERVAL_SEC', '30'),
     /** down 판정 연속 실패 횟수. */
     healthFailThreshold: optional('STT_HEALTH_FAIL_THRESHOLD', '3'),
+    /** 자동 증설 마스터 스위치. 'true'가 아니면 리코실러 no-op(기존 정적 동작). */
+    autoscaleEnabled: optional('STT_AUTOSCALE_ENABLED', 'false'),
+    /** S — Vosk 컨테이너 1개가 동시에 처리하는 강의(슬롯) 수. 측정값. */
+    slotsPerContainer: optional('STT_SLOTS_PER_CONTAINER', '3'),
+    /** M — 호스트 1대에 띄울 수 있는 최대 컨테이너 수. 측정값. */
+    maxContainers: optional('STT_MAX_CONTAINERS', '4'),
+    /** 웜 스페어(여유) 슬롯. '' 이면 slotsPerContainer 값으로 폴백(한 컨테이너분). */
+    warmSpareSlots: optional('STT_WARM_SPARE_SLOTS', ''),
+    /** 스케일다운 쿨다운(초). 여유가 이 시간 지속돼야 한 대 감축. */
+    scaledownCooldownSec: optional('STT_SCALEDOWN_COOLDOWN_SEC', '600'),
     /** 클라이언트 사이드 게이트 — NEXT_PUBLIC_* 로 번들 inline.
      * 직접 dot access — Next.js webpack은 `process.env.NEXT_PUBLIC_*`만
      * string replacement로 클라 번들에 inline함. `process.env[key]` 같은
