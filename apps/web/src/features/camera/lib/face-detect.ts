@@ -23,7 +23,11 @@ async function loadDetector(): Promise<Detector | null> {
     const { FaceDetector, FilesetResolver } = await import('@mediapipe/tasks-vision');
     const vision = await FilesetResolver.forVisionTasks(`${MODEL_BASE}/wasm`);
     const detector = await FaceDetector.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: `${MODEL_BASE}/blaze_face_short_range.tflite`, delegate: 'GPU' },
+      // CPU(XNNPACK) delegate — GPU delegate는 일부 Android WebView에서 (특히 LiveKit 영상과
+      // GPU 컨텍스트 경합 시) 부정확한 박스를 내놓아 얼굴 영역을 엉뚱하게 잡았다. BlazeFace
+      // short-range는 ~1초 주기로만 도는 초경량 모델이라 CPU로도 체감 성능 차이가 없고,
+      // 결과가 모든 플랫폼에서 안정적이다.
+      baseOptions: { modelAssetPath: `${MODEL_BASE}/blaze_face_short_range.tflite`, delegate: 'CPU' },
       runningMode: 'IMAGE',
       minDetectionConfidence: 0.3,
     });
