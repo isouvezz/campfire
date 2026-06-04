@@ -1659,9 +1659,10 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           {/* 본인 카메라 — 고정 크기(w-28) 썸네일. 리사이즈 시 스케일되지 않음. */}
           <div className="pointer-events-none absolute bottom-2 right-2 w-28 overflow-hidden rounded-md border border-zinc-600/60 bg-zinc-900 shadow-lg" style={{ aspectRatio: '16 / 9' }}>
             {camTrack?.track && !isCamOff ? (
+              // 본인 카메라는 셀카처럼 좌우반전(미러) — 강의 본인 타일·CameraPiP과 동일.
               <VideoTrack
                 trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover -scale-x-100"
               />
             ) : (
               <div className="flex h-full items-center justify-center">
@@ -1685,9 +1686,10 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           onPointerCancel={onPointerUp}
         >
           {camTrack?.track && !isCamOff ? (
+            // 본인 카메라는 셀카처럼 좌우반전(미러) — 강의 본인 타일·CameraPiP과 동일.
             <VideoTrack
               trackRef={{ participant: localParticipant, publication: camTrack, source: Track.Source.Camera }}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover -scale-x-100"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-zinc-500">
@@ -1699,7 +1701,8 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
               </div>
             </div>
           )}
-          <FaceOverlay state={faceState} />
+          {/* 비디오가 미러라 얼굴 박스도 미러 정렬. */}
+          <FaceOverlay state={faceState} mirrored />
         </div>
       )}
 

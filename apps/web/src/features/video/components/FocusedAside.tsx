@@ -175,9 +175,10 @@ const Tile = memo(function Tile({ participant }: { participant: LocalParticipant
 
   if (cameraOn && camPub) {
     return (
-      <div className="relative aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover">
+      // 본인 카메라는 셀카처럼 좌우반전(미러) — 강의 본인 타일·CameraPiP과 동일. 상대는 미러 안 함.
+      <div className={`relative aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover ${participant.isLocal ? '[&_video]:-scale-x-100' : ''}`}>
         <ParticipantTile trackRef={{ participant, publication: camPub, source: Track.Source.Camera }} />
-        {participant.isLocal && localFace && <FaceOverlay state={localFace} variant="dot" />}
+        {participant.isLocal && localFace && <FaceOverlay state={localFace} variant="dot" mirrored />}
       </div>
     );
   }
