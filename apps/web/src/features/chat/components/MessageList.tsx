@@ -784,7 +784,10 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
       // 초기 외 (메시지 카운트 변경 등) — 즉시
       bottomRef.current?.scrollIntoView();
     }
-  }, [isLoading, sorted.length]);
+    // channelId 필수: 채널 변경 effect가 channelId 기준으로 isInitialScrollDone=false(숨김)로
+    // 만드는데, 이 복구 effect가 sorted.length에만 반응하면 두 채널의 메시지 수가 같고 둘 다
+    // 캐시돼 isLoading이 안 바뀔 때 복구가 영영 안 걸려 화면이 숨김으로 박힌다.
+  }, [isLoading, sorted.length, channelId]);
 
   // 초기 로드 완료 후 "seen boundary" 설정 — 이후 메시지가 NEW 라인 아래로
   useEffect(() => {
