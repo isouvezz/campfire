@@ -13,11 +13,14 @@ import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
  * 현재 레벨을 종 모양(Bell/BellOff)으로 반영하고, 다른 곳(사이드바 케밥)의 변경도
  * `campfire:mute-changed` 이벤트로 동기화한다. body 포털 + fixed로 헤더 overflow 클리핑 회피.
  */
-export function ChannelNotifBellMenu({ channelId }: { channelId: string | null }) {
+export function ChannelNotifBellMenu({ channelId, isDm = false }: { channelId: string | null; isDm?: boolean }) {
   const [open, setOpen] = useState(false);
   const [level, setLevel] = useState<NotifLevel>('MENTIONS');
   const btnRef = useRef<HTMLButtonElement>(null);
   const [style, setStyle] = useState<CSSProperties>();
+
+  // 채널이 바뀌면 메뉴를 닫는다 — 스테일 오픈 상태에서 새 채널에 잘못 적용되는 것 방지.
+  useEffect(() => { setOpen(false); }, [channelId]);
 
   // 현재 레벨 동기화(채널 변경 + 다른 곳 토글/hydrate)
   useEffect(() => {
@@ -29,10 +32,13 @@ export function ChannelNotifBellMenu({ channelId }: { channelId: string | null }
 
   useLayoutEffect(() => {
     if (!open) return;
+    const PANEL_W = 224;
     const compute = () => {
       const r = btnRef.current?.getBoundingClientRect();
       if (!r) return;
-      setStyle({ top: r.bottom + 4, right: window.innerWidth - r.right });
+      // 우측 정렬하되 좁은 화면에서 왼쪽으로 넘치지 않도록 클램프.
+      const right = Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - PANEL_W - 8));
+      setStyle({ top: r.bottom + 4, right });
     };
     compute();
     window.addEventListener('resize', compute);
@@ -77,10 +83,11 @@ export function ChannelNotifBellMenu({ channelId }: { channelId: string | null }
       {open && channelId && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed z-50 min-w-[200px] rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
+          <div className="fixed z-50 w-56 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
             <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">알림</div>
             <NotifLevelMenuItems
               level={level}
+              variant={isDm ? 'dm' : 'channel'}
               onSelect={(next) => { setChannelLevel(channelId, next); setOpen(false); }}
             />
           </div>

@@ -24,32 +24,48 @@ function putLevel(channelId: string, level: NotifLevel): void {
   }).catch(() => {});
 }
 
-/** 서버 채널 목록으로 음소거 셋 초기화. NONE 채널만 음소거. 최초 1회 localStorage 음소거를 서버로 이관. */
-export function hydrateMutedChannels(channels: Array<{ id: string; notifLevel?: 'MENTIONS' | 'NONE' }>): void {
+// 최초 1회 localStorage 음소거를 서버로 이관(legacy 마이그레이션).
+function runLegacyMigration(): void {
+  if (migrated) return;
+  migrated = true;
+  const raw = safeLocalStorage.getItem(LEGACY_MUTED_KEY);
+  if (!raw) return;
+  try {
+    const ids = JSON.parse(raw) as string[];
+    for (const id of ids) {
+      if (!mutedChannels.has(id)) {
+        mutedChannels.add(id);
+        putLevel(id, 'NONE');
+      }
+    }
+  } catch {
+    // 손상된 값 무시
+  }
+  safeLocalStorage.removeItem(LEGACY_MUTED_KEY);
+}
+
+/**
+ * 로드 시 사용자의 전체(모든 클래스) 음소거 채널 ID로 권위적 초기화.
+ * cross-class 알림(다른 클래스 채널의 데스크톱/소리/스레드 토스트)까지 정확히 게이팅하려면
+ * 활성 클래스 채널만으로는 부족하므로, init이 제공하는 전체 목록으로 한 번에 셋을 세운다.
+ */
+export function hydrateMutedIds(channelIds: string[]): void {
   mutedChannels.clear();
+  for (const id of channelIds) mutedChannels.add(id);
+  runLegacyMigration();
+  emitChanged();
+}
+
+/**
+ * 클래스별 채널 목록으로 음소거 상태를 **병합**(다른 클래스 항목은 보존).
+ * 명시적 레벨만 반영: NONE→추가, MENTIONS→제거. notifLevel 미포함(undefined) 응답은 건드리지 않아
+ * cross-class 셋(hydrateMutedIds로 세운)을 덮어쓰지 않는다.
+ */
+export function hydrateMutedChannels(channels: Array<{ id: string; notifLevel?: NotifLevel }>): void {
   for (const ch of channels) {
     if (ch.notifLevel === 'NONE') mutedChannels.add(ch.id);
+    else if (ch.notifLevel === 'MENTIONS') mutedChannels.delete(ch.id);
   }
-
-  if (!migrated) {
-    migrated = true;
-    const raw = safeLocalStorage.getItem(LEGACY_MUTED_KEY);
-    if (raw) {
-      try {
-        const ids = JSON.parse(raw) as string[];
-        for (const id of ids) {
-          if (!mutedChannels.has(id)) {
-            mutedChannels.add(id);
-            putLevel(id, 'NONE');
-          }
-        }
-      } catch {
-        // 손상된 값 무시
-      }
-      safeLocalStorage.removeItem(LEGACY_MUTED_KEY);
-    }
-  }
-
   emitChanged();
 }
 

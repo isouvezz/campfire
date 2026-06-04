@@ -97,7 +97,14 @@ export const GET = withErrorHandler(async (req: Request) => {
 
   const blockedUserIds = await getBlockedUserIds(session.user.id);
 
-  const res = NextResponse.json({ data: { classes, channels, blockedUserIds } });
+  // 전체(모든 클래스) 음소거 채널 ID — 클라가 cross-class 알림 게이팅까지 정확히 하도록 로드 시 1회 제공.
+  const mutedRows = await prisma.channelNotificationSetting.findMany({
+    where: { userId: session.user.id, level: 'NONE' },
+    select: { channelId: true },
+  });
+  const mutedChannelIds = mutedRows.map((r) => r.channelId);
+
+  const res = NextResponse.json({ data: { classes, channels, blockedUserIds, mutedChannelIds } });
   res.headers.set('Cache-Control', 'private, no-cache');
   return res;
 });

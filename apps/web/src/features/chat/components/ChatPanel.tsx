@@ -554,7 +554,7 @@ export function ChatPanel({
                   <AtSign size={16} />
                 </button>
               </Tooltip>
-              <ChannelNotifBellMenu channelId={channelId} />
+              <ChannelNotifBellMenu channelId={channelId} isDm={channelType === 'DM'} />
               <Tooltip text="고정된 메시지">
                 <button
                   onClick={() => {

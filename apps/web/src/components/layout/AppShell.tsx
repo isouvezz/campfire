@@ -50,7 +50,7 @@ import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
-import { isChannelMuted, hydrateMutedChannels } from '@/lib/notification-settings';
+import { isChannelMuted, hydrateMutedChannels, hydrateMutedIds } from '@/lib/notification-settings';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
 import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler } from '@/lib/mobile-bridge';
 
@@ -653,10 +653,12 @@ export function AppShell() {
       : '/api/v1/init';
     fetch(initUrl)
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
-      .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[]; blockedUserIds?: string[] } }) => {
-        const { classes: cls, channels: chs, blockedUserIds } = json.data;
+      .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[]; blockedUserIds?: string[]; mutedChannelIds?: string[] } }) => {
+        const { classes: cls, channels: chs, blockedUserIds, mutedChannelIds } = json.data;
         setClasses(cls);
         useBlockStore.getState().setBlockedUserIds(blockedUserIds ?? []);
+        // 전체 음소거 채널을 로드 시 권위적으로 세팅(cross-class 게이팅). 이후 클래스별 fetch는 병합만.
+        hydrateMutedIds(mutedChannelIds ?? []);
 
         if (chs.length > 0) {
           setChannels(chs);

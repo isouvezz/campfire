@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { MoreVertical, Star, EyeOff, Eye } from 'lucide-react';
 import { NotifLevelMenuItems } from '@/components/ui/NotifLevelMenuItems';
 import type { NotifLevel } from '@/lib/notification-settings';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface ChannelKebabMenuProps {
   isFavorited: boolean;
@@ -28,10 +29,13 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
 
   useLayoutEffect(() => {
     if (!open) return;
+    const PANEL_W = 224;
     const compute = () => {
       const r = btnRef.current?.getBoundingClientRect();
       if (!r) return;
-      setStyle({ top: r.bottom + 4, right: window.innerWidth - r.right });
+      // 좁은 사이드바/화면에서 왼쪽으로 넘치지 않도록 클램프.
+      const right = Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - PANEL_W - 8));
+      setStyle({ top: r.bottom + 4, right });
     };
     compute();
     window.addEventListener('resize', compute);
@@ -49,6 +53,12 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
+  // 네이티브 안드로이드 백버튼 — 메뉴 열려 있으면 앱 종료/뒤로 대신 닫기.
+  useEffect(() => {
+    if (!open || !isNativeMobile()) return;
+    return pushBackHandler(() => { setOpen(false); return true; });
+  }, [open]);
+
   function run(fn: () => void) {
     setOpen(false);
     fn();
@@ -64,13 +74,15 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
         className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/ch:opacity-100"
         title="채널 메뉴"
         aria-label="채널 메뉴"
+        aria-haspopup="menu"
+        aria-expanded={open}
       >
         <MoreVertical size={14} />
       </button>
       {open && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed z-50 min-w-[140px] rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style}>
+          <div className="fixed z-50 w-56 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); run(onToggleFavorite); }}
