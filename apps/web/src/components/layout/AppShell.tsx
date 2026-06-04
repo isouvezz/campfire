@@ -1175,8 +1175,10 @@ export function AppShell() {
         )}
         </div>
 
-        {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출 (룸 active 시 자동 숨김) */}
-        <CameraPiP />
+        {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출. 강의(video) 탭은 랜딩(룸 진입 전)에서도
+            숨긴다(랜딩은 isInRoom=false라 PiP가 떠버리던 문제). 미마운트라 강의 중 facePresence
+            경쟁 writer도 제거됨. */}
+        {activeTab !== 'video' && <CameraPiP />}
       </div>
 
       <SearchModal
