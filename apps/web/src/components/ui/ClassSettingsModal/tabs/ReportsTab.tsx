@@ -76,6 +76,42 @@ export function ReportsTab({ classId }: Props) {
     }
   }
 
+  // 모더레이터 조치: 메시지 삭제 또는 사용자 강퇴 후 신고를 처리완료(RESOLVED)로 표시.
+  async function actAndResolve(report: ReportItem, action: 'deleteMessage' | 'kick') {
+    if (busyId) return;
+    if (action === 'deleteMessage' && !report.targetMessageId) return;
+    const confirmMsg =
+      action === 'deleteMessage' ? '신고된 메시지를 삭제하시겠습니까?' : `${report.targetUser.name} 님을 클래스에서 강퇴하시겠습니까?`;
+    if (!window.confirm(confirmMsg)) return;
+    setBusyId(report.id);
+    try {
+      const actionRes =
+        action === 'deleteMessage'
+          ? await fetch(`/api/v1/messages/${report.targetMessageId}`, { method: 'DELETE' })
+          : await fetch(`/api/v1/classes/${classId}/members`, {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ userId: report.targetUser.id }),
+            });
+      if (!actionRes.ok) {
+        toast(action === 'deleteMessage' ? '메시지 삭제에 실패했습니다' : '강퇴에 실패했습니다', 'error');
+        return;
+      }
+      // 조치 후 신고 처리완료
+      await fetch(`/api/v1/reports/${report.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'RESOLVED', resolutionNote: action === 'deleteMessage' ? '메시지 삭제' : '사용자 강퇴' }),
+      });
+      setState((prev) => (Array.isArray(prev) ? prev.filter((r) => r.id !== report.id) : prev));
+      toast(action === 'deleteMessage' ? '메시지를 삭제하고 처리했습니다' : '강퇴하고 처리했습니다', 'success');
+    } catch {
+      toast('네트워크 오류', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   if (state === 'loading') {
     return (
       <div className="flex items-center justify-center py-12 text-zinc-400">
@@ -133,7 +169,25 @@ export function ReportsTab({ classId }: Props) {
                 신고자: {r.reporter.name} · {new Date(r.createdAt).toLocaleString('ko-KR')}
               </div>
             </div>
-            <div className="flex shrink-0 gap-1.5">
+            <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+              {r.targetType === 'MESSAGE' && r.targetMessageId && r.targetMessageContent != null && (
+                <button
+                  type="button"
+                  disabled={busyId === r.id}
+                  onClick={() => void actAndResolve(r, 'deleteMessage')}
+                  className="rounded bg-red-900/60 px-2.5 py-1 text-xs text-red-200 hover:bg-red-800 disabled:opacity-50"
+                >
+                  메시지 삭제
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busyId === r.id}
+                onClick={() => void actAndResolve(r, 'kick')}
+                className="rounded bg-red-700 px-2.5 py-1 text-xs text-white hover:bg-red-600 disabled:opacity-50"
+              >
+                강퇴
+              </button>
               <button
                 type="button"
                 disabled={busyId === r.id}
