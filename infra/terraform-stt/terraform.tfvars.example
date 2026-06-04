@@ -22,8 +22,11 @@ stt_host_count = 1
 # Daglo (외부 STT 서비스)
 # ============================================
 daglo_api_key       = "DAGLO_API_KEY_HERE" # Daglo 콘솔에서 발급
+# stt_callback_secret: sidecar 업로드 콜백 + 자동 증설 리코실러(scale-target/scale-status)가
+# 공유하는 HMAC 시크릿. 운영 웹 .env의 STT_CALLBACK_SECRET과 동일 값이어야 함.
 stt_callback_secret = "STT_CALLBACK_SECRET_HERE" # openssl rand -hex 32 결과
-# campfire_api_url은 default(https://152.70.246.166) 사용
+# campfire_api_url은 default(https://152.70.246.166) 사용.
+#   업로더 콜백 + 자동 증설 리코실러가 폴링할 Campfire API base로 함께 쓰인다.
 # daglo_server는 default(apis.daglo.ai:9081) 사용
 
 # ============================================

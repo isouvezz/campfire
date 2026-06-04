@@ -16,6 +16,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createClient, type RedisClientType } from 'redis';
 import { env } from './env';
+import { computeDesiredCount, applyScaleDownGuard } from './stt-autoscale';
 
 export interface DagloInstance {
   id: string;
@@ -352,4 +353,96 @@ export function verifyCallbackSignature(rawBody: string, signature: string | nul
   if (!signature) return false;
   const expected = createHash('sha256').update(`${secret}:${rawBody}`).digest('hex');
   return expected === signature;
+}
+
+const AUTOSCALE_DESIRED_KEY = 'stt:autoscale:desired'; // JSON string[] — 마지막 희망 running 집합
+const AUTOSCALE_CHANGED_KEY = 'stt:autoscale:changed-at'; // epoch ms (running 집합 마지막 변경)
+
+/** env 숫자 파싱 헬퍼 (NaN/음수 방어). */
+function envInt(raw: string, fallback: number): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
+/**
+ * autoscale ON일 때 베이스(첫 인스턴스) 외 나머지를 'down'으로 시드 (멱등, NX).
+ * 이미 status 키가 있으면 건드리지 않음.
+ */
+export async function seedAutoscaleStatuses(): Promise<void> {
+  if (env.stt.autoscaleEnabled !== 'true') return;
+  const client = await getClient();
+  const pool = await getPool();
+  for (const inst of pool.slice(1)) {
+    await client.set(STATUS_KEY(inst.id), 'down', { NX: true });
+  }
+}
+
+export interface ScaleTarget {
+  enabled: boolean;
+  /** 가동해야 할 daglo id 집합(순서 보존). enabled=false면 null(리코실러 no-op). */
+  running: string[] | null;
+  desiredCount: number;
+  activeClasses: number;
+}
+
+/**
+ * 리코실러가 폴링할 희망상태를 live 슬롯 사용량으로 계산.
+ * allocateSlot 핫패스를 건드리지 않기 위해 폴링 시점에 산출한다.
+ */
+export async function computeScaleTarget(): Promise<ScaleTarget> {
+  if (env.stt.autoscaleEnabled !== 'true') {
+    return { enabled: false, running: null, desiredCount: 0, activeClasses: 0 };
+  }
+  await seedAutoscaleStatuses();
+  const client = await getClient();
+  const pool = await getPool();
+  const orderedIds = pool.map((p) => p.id);
+
+  let activeClasses = 0;
+  let busyContainerCount = 0;
+  let currentRunningCount = 0;
+  for (const inst of pool) {
+    const used = await client.sCard(SLOTS_KEY(inst.id));
+    activeClasses += used;
+    if (used > 0) busyContainerCount += 1;
+    if ((await getStatus(client, inst.id)) === 'up') currentRunningCount += 1;
+  }
+
+  const slotsPerContainer = envInt(env.stt.slotsPerContainer, 3);
+  const maxContainers = Math.min(envInt(env.stt.maxContainers, 4), orderedIds.length);
+  const warmSpareSlots =
+    env.stt.warmSpareSlots.trim() === ''
+      ? slotsPerContainer
+      : envInt(env.stt.warmSpareSlots, slotsPerContainer);
+  const cooldownMs = envInt(env.stt.scaledownCooldownSec, 600) * 1000;
+
+  const proposed = computeDesiredCount({
+    activeClasses,
+    slotsPerContainer,
+    maxContainers,
+    warmSpareSlots,
+  });
+
+  const changedAtRaw = await client.get(AUTOSCALE_CHANGED_KEY);
+  const changedAt = changedAtRaw ? Number(changedAtRaw) : 0;
+  const now = Date.now();
+  const allowed = applyScaleDownGuard({
+    proposedCount: proposed,
+    currentRunningCount: Math.max(1, currentRunningCount),
+    busyContainerCount,
+    msSinceLastChange: changedAt === 0 ? Number.MAX_SAFE_INTEGER : now - changedAt,
+    cooldownMs,
+  });
+
+  const running = orderedIds.slice(0, allowed);
+
+  // running 집합이 바뀌었으면 변경 시각 갱신 (쿨다운 기준점).
+  const prev = await client.get(AUTOSCALE_DESIRED_KEY);
+  const next = JSON.stringify(running);
+  if (prev !== next) {
+    await client.set(AUTOSCALE_DESIRED_KEY, next);
+    await client.set(AUTOSCALE_CHANGED_KEY, String(now));
+  }
+
+  return { enabled: true, running, desiredCount: allowed, activeClasses };
 }

@@ -32,24 +32,69 @@ services:
     labels:
       service: daglo-vosk-server-1
 
-  # Phase 2 증설 시 주석 해제. DAGLO_API_KEY는 공유 OK (docs D4).
-  # daglo-vosk-server2:
-  #   image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
-  #   container_name: daglo-vosk-server2
-  #   restart: unless-stopped
-  #   env_file:
-  #     - /opt/stt/.env
-  #   environment:
-  #     - WEBSOCKET_HOST=0.0.0.0
-  #     - WEBSOCKET_PORT=2701
-  #   expose:
-  #     - "2701"
-  #   volumes:
-  #     - /opt/stt/conversations:/app/conversations
-  #   networks:
-  #     - stt-net
-  #   labels:
-  #     service: daglo-vosk-server-2
+  # daglo-2..4 — 자동 증설 대상. 부팅 시엔 미가동(리코실러가 docker compose up/stop).
+  daglo-vosk-server-2:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-2
+    restart: "no"
+    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
+    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+    profiles: ["scale"]
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2701
+    expose:
+      - "2701"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-2
+
+  daglo-vosk-server-3:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-3
+    restart: "no"
+    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
+    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+    profiles: ["scale"]
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2702
+    expose:
+      - "2702"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-3
+
+  daglo-vosk-server-4:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-4
+    restart: "no"
+    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
+    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+    profiles: ["scale"]
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2703
+    expose:
+      - "2703"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-4
 
   nginx:
     image: nginx:1.27-alpine

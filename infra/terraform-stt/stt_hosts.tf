@@ -49,12 +49,14 @@ resource "oci_core_instance" "stt" {
       daglo_server        = var.daglo_server
       stt_callback_secret = var.stt_callback_secret
       campfire_api_url    = var.campfire_api_url
-      oci_namespace       = var.oci_namespace
-      oci_region          = var.region
-      oci_bucket          = var.oci_bucket
-      oci_access_key      = var.oci_access_key
-      oci_secret_key      = var.oci_secret_key
-      node_index          = count.index + 1
+      # 리코실러 스크립트를 base64로 주입(이스케이프 불필요·repo 단일 출처).
+      autoscaler_sh_b64 = filebase64("${path.module}/stt-autoscaler.sh")
+      oci_namespace     = var.oci_namespace
+      oci_region        = var.region
+      oci_bucket        = var.oci_bucket
+      oci_access_key    = var.oci_access_key
+      oci_secret_key    = var.oci_secret_key
+      node_index        = count.index + 1
     }))
   }
 
