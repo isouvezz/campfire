@@ -102,7 +102,7 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
     <>
       {/* 모바일 backdrop — md+에서는 비활성 */}
       <div className="md:hidden fixed inset-0 z-[80] bg-black/50" onClick={onClose} aria-hidden="true" />
-      <aside className="flex flex-col bg-[#232428] border-l border-[#202225] h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-xs md:relative md:w-72 md:shrink-0 md:z-auto md:inset-auto">
+      <aside className="flex flex-col bg-[#232428] border-l border-[#202225] h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-xs pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-72 md:shrink-0 md:z-auto md:inset-auto">
       <header className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
         <h3 className="text-sm font-semibold text-white">
           참가자 ({publishers.length})
