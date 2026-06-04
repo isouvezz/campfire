@@ -78,18 +78,18 @@ export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket
   const userId = socket.user.id;
   const socketId = socket.id;
 
-  // 기존 state 조회 or 생성. 첫 기기면 user room join.
+  // 기존 state 조회 or 생성.
   let st = users.get(userId);
-  const isFirstDevice = !st || st.devices.size === 0;
   if (!st) {
     st = { devices: new Map(), manualOverride: null, statusMessage: null, statusEmoji: null, lastEffective: null };
     users.set(userId, st);
   }
   // 이 기기를 자동 ONLINE으로 등록(연결=활동 가정). DB 로드 후 override가 덮을 수 있음.
   st.devices.set(socketId, 'ONLINE');
-  if (isFirstDevice) {
-    socket.join(`user:${userId}`);
-  }
+  // 모든 소켓(기기)이 user 룸에 조인 — user-타깃 이벤트(lecture:status·settings·dm·breakout·dwell 등)가
+  // 전 기기에 전달되도록. (첫 기기만 조인하면, 첫 기기가 끊긴 뒤 남은 기기가 user 이벤트를 못 받는
+  // 잠재 버그가 있었다. socket.io는 disconnect 시 해당 소켓만 룸에서 제거하므로 중복/누수 없음.)
+  socket.join(`user:${userId}`);
 
   // 신규 연결자에게 현재 온라인 사용자 스냅샷 전송(INVISIBLE 제외).
   const currentPresence: { userId: string; status: string; statusMessage: string | null; statusEmoji: string | null }[] = [];

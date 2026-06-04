@@ -113,6 +113,16 @@ describe('presence-handler 멀티 디바이스 집계', () => {
     expect(updates[updates.length - 1]?.status).toBe('offline');
   });
 
+  it('모든 기기(소켓)가 user 룸에 조인 — user-타깃 이벤트가 전 기기 도달(첫기기만 조인하던 잠재버그 수정)', () => {
+    const io = makeIo();
+    const A = makeSocket('u6', 'sockA');
+    const B = makeSocket('u6', 'sockB');
+    registerPresenceHandlers(io, A.socket as never);
+    registerPresenceHandlers(io, B.socket as never);
+    expect(A.socket.join).toHaveBeenCalledWith('user:u6');
+    expect(B.socket.join).toHaveBeenCalledWith('user:u6'); // 둘째 기기도 조인
+  });
+
   it('두 기기 중 하나만 끊기면 offline 아님(남은 기기 기준 재집계)', async () => {
     const io = makeIo();
     const A = makeSocket('u5', 'sockA');
