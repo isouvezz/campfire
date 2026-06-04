@@ -823,6 +823,24 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
     prevMsgCountRef.current = sorted.length;
   }, [sorted.length, newLineAfterMsgId]);
 
+  // 스레드 답글로 "마지막 메시지"의 답글 인디케이터(N개의 답글)가 새로 생기거나 늘면, 하단
+  // 근처일 때 다시 하단으로 스크롤. sorted.length는 안 변해 위 새-메시지 effect가 못 잡으므로,
+  // 인디케이터가 화면 밖으로 밀려 "답글 달림"을 확인 못 하던 문제를 해결한다.
+  const lastMsg = sorted[sorted.length - 1];
+  const lastReplyTrackRef = useRef<{ id: string | undefined; count: number }>({ id: lastMsg?.id, count: lastMsg?.replyCount ?? 0 });
+  useEffect(() => {
+    const id = lastMsg?.id;
+    const count = lastMsg?.replyCount ?? 0;
+    const prev = lastReplyTrackRef.current;
+    // 같은 마지막 메시지인데 답글 수가 늘었고(인디케이터 높이 증가) 하단 근처면 재스크롤.
+    if (id && id === prev.id && count > prev.count && isNearBottomRef.current) {
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      });
+    }
+    lastReplyTrackRef.current = { id, count };
+  }, [lastMsg?.id, lastMsg?.replyCount]);
+
   // targetMessageId로 스크롤 이동 + 하이라이트
   useEffect(() => {
     if (!targetMessageId || isLoading) return;
