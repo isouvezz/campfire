@@ -1711,7 +1711,8 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
       <div className="absolute bottom-0 left-0 z-20 h-3.5 w-3.5 cursor-nesw-resize" style={{ touchAction: 'none' }} aria-hidden onPointerDown={(e) => onResizeDown(e, true)} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
 
       <div className="flex items-center justify-between px-3 py-2">
-        <div className="text-xs text-zinc-400">강의 참여중 {participants.length}명</div>
+        {/* 모바일(192px)에선 텍스트+버튼4개가 넘쳐 접두어 숨김, 데스크톱(320px)에선 전체 표기. */}
+        <div className="min-w-0 truncate text-xs text-zinc-400"><span className="hidden sm:inline">강의 참여중 </span>{participants.length}명</div>
         <div className="flex gap-1">
           <button
             onClick={() => { void handlePipToggleMic(); }}
