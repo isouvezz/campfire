@@ -2,13 +2,13 @@
 // 음성채널 램프업 부하 드라이버.
 // 5명 비디오 음성방을 봇 agent에 점진 분배. 서버 죽음은 어드민 /server-health 그라파나로 관찰.
 // 사용법: node infra/loadtest/ramp.mjs [--dry-run] [--max-people 400] ...
-import { planStep, channelLoad, parseArgs, pickBot, lostJobs } from './lib/ramp-plan.mjs';
-import { PrismaClient } from '@prisma/client';
+import { planStep, channelLoad, parseArgs, pickBot, lostJobs, parseBots } from './lib/ramp-plan.mjs';
+// 주의: @prisma/client 는 DB 모드에서만 lazy import (--bots 사용 시 prisma 미설치 환경에서도 동작).
 
 const DEFAULTS = {
   peoplePerChannel: 5, video: true, coarseStep: 25, fineStep: 5,
   coarseUntil: 200, maxPeople: 400, stepInterval: 30, durationSec: 2400,
-  usePrivateIp: false, dryRun: false,
+  usePrivateIp: false, dryRun: false, bots: '', realRoom: '', maxSub: 999,
 };
 
 const SECRET = process.env.LOADTEST_AGENT_SECRET;
@@ -116,17 +116,29 @@ async function main() {
   if (cfg.dryRun) { printDryRun(cfg); return; }
   if (!SECRET) { console.error('LOADTEST_AGENT_SECRET 미설정'); process.exit(1); }
 
-  const prisma = new PrismaClient();
-  const bots = await loadBots(prisma);
+  // 봇 목록: --bots 지정 시 DB 없이 직접 사용(prisma 미로딩), 아니면 DB(LoadtestBot)에서 조회.
+  let prisma = null;
+  let bots;
+  if (cfg.bots) {
+    bots = parseBots(cfg.bots);
+    console.log(`봇 ${bots.length}대 (--bots 직접 지정): ${bots.map((b) => `${b.id}@${b.publicIp}:${b.agentPort}`).join(', ')}`);
+  } else {
+    const { PrismaClient } = await import('@prisma/client');
+    prisma = new PrismaClient();
+    bots = await loadBots(prisma);
+    console.log(`봇 ${bots.length}대 DB 로드: ${bots.map((b) => b.id).join(', ')}`);
+  }
   if (bots.length === 0) {
-    console.error('enabled 봇 없음 — seed-loadtest-bots 먼저 실행');
-    await prisma.$disconnect();
+    console.error('봇 없음 — --bots 인자를 주거나 seed-loadtest-bots 먼저 실행');
+    if (prisma) await prisma.$disconnect();
     process.exit(1);
   }
-  console.log(`봇 ${bots.length}대 로드: ${bots.map((b) => b.id).join(', ')}`);
+  if (cfg.realRoom) console.log(`⭐ 1번 방 = 실제 룸 "${cfg.realRoom}" — 이 룸의 URL로 입장해 실부하 체감 (나머지는 합성 방)`);
 
-  const load = channelLoad(cfg.peoplePerChannel);
-  const sub = Math.max(0, cfg.peoplePerChannel - 1);
+  // 구독 수 = min(방인원-1, maxSub). maxSub로 실제 앱의 25구독캡 모델 재현.
+  const sub = Math.min(Math.max(0, cfg.peoplePerChannel - 1), cfg.maxSub);
+  const load = cfg.peoplePerChannel + sub; // 봇 capacity 사용량 = pub + sub
+  if (sub < cfg.peoplePerChannel - 1) console.log(`📎 구독 캡 적용: 방인원 ${cfg.peoplePerChannel} → 인당 구독 ${sub} (--max-sub ${cfg.maxSub})`);
   const spawned = []; // { botRef, jobId } — 정리용
   const expected = {}; // botId → 기대 job 수
   let totalPeople = 0;
@@ -142,7 +154,7 @@ async function main() {
     aborted = true;
     console.log(`\n정리 중 — job ${spawned.length}개 DELETE...`);
     await Promise.allSettled(spawned.map((x) => deleteJob(x.botRef, cfg.usePrivateIp, x.jobId)));
-    await prisma.$disconnect();
+    if (prisma) await prisma.$disconnect();
     console.log('정리 완료. 종료.');
     process.exit(0);
   });
@@ -154,6 +166,7 @@ async function main() {
 
     let added = 0;
     for (let k = 0; k < channelsToAdd; k++) {
+      if (aborted) break; // SIGINT 중 추가 발사 방지 (정리 스냅샷 누락 차단)
       const statuses = await Promise.all(bots.map((b) => getStatus(b, cfg.usePrivateIp)));
       const target = pickBot(statuses, load);
       if (!target) {
@@ -162,7 +175,8 @@ async function main() {
         break;
       }
       channelIdx++;
-      const jobId = `ramp-voice-${channelIdx}`;
+      // --real-room 지정 시 1번 방을 실제 룸으로 — 운영자가 그 URL로 들어가 실부하 체감(나머지는 합성 룸)
+      const jobId = (cfg.realRoom && channelIdx === 1) ? cfg.realRoom : `ramp-voice-${channelIdx}`;
       const botRef = bots.find((b) => b.id === target.id);
       const r = await postJob(botRef, cfg.usePrivateIp, {
         id: jobId, roomName: jobId, publisherCount: cfg.peoplePerChannel,
@@ -189,9 +203,12 @@ async function main() {
   if (!aborted) {
     const why = halted ? '봇 한계 도달' : `상한 ${cfg.maxPeople}명 도달`;
     console.log(`\n${why} — 현재 부하 유지 중. 그라파나 확인 후 Ctrl-C로 정리하세요.`);
+    // keep-alive: nohup/비TTY 환경에선 TTY stdin 핸들이 없어 event loop가 비어 조기 종료됨.
+    // 빈 interval로 loop를 살려둬 SIGINT까지 실제로 hold (캠페인 1시간 유지에 필수).
+    setInterval(() => {}, 1 << 30);
     await new Promise(() => {});
   }
-  await prisma.$disconnect();
+  if (prisma) await prisma.$disconnect();
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

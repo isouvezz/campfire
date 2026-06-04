@@ -73,3 +73,31 @@ export function parseArgs(argv, defaults) {
   }
   return out;
 }
+
+/**
+ * `--bots` 문자열을 봇 배열로 파싱 (DB 없이 직접 지정용).
+ * 형식: "id=host[:port],id=host[:port],..." (기본 포트 8080).
+ * host를 그대로 publicIp로 매핑 — 호출 시 --use-private-ip 없이 이 host로 직접 접속.
+ * @param {string} str
+ * @param {number} defaultPort
+ * @returns {Array<{id:string, publicIp:string, privateIp:null, agentPort:number}>}
+ */
+export function parseBots(str, defaultPort = 8080) {
+  return str
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const eq = entry.indexOf('=');
+      if (eq === -1) throw new Error(`잘못된 --bots 항목: "${entry}" (형식: id=host[:port])`);
+      const id = entry.slice(0, eq).trim();
+      const hostPort = entry.slice(eq + 1).trim();
+      const colon = hostPort.lastIndexOf(':');
+      const host = colon === -1 ? hostPort : hostPort.slice(0, colon);
+      const port = colon === -1 ? defaultPort : Number(hostPort.slice(colon + 1));
+      if (!id || !host || !Number.isInteger(port)) {
+        throw new Error(`잘못된 --bots 항목: "${entry}" (형식: id=host[:port])`);
+      }
+      return { id, publicIp: host, privateIp: null, agentPort: port };
+    });
+}
