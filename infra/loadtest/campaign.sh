@@ -13,9 +13,14 @@ PER_TEST_SEC=${PER_TEST_SEC:-3600}     # 테스트당 시간(기본 1시간). �
 CHECK_EVERY=${CHECK_EVERY:-900}        # 중간 점검 간격(기본 15분)
 COOLDOWN=${COOLDOWN:-180}              # 시나리오 사이 쿨다운(기본 3분) — 노드 안정화
 
-# ===== 돌릴 시나리오 (여기 편집) =====
-SCENARIOS=("burst300" "burst400" "burst500" "class25 300" "class25 450")
-# 재현성까지 보려면 위에 "burst400" "burst400" 추가 (각 1시간씩 늘어남)
+# ===== 돌릴 시나리오 =====
+# SCN_LIST 환경변수(공백구분)를 주면 그걸 사용 (단어1개 시나리오만 — class25는 공백 있어 SCN_LIST 불가).
+# 예: SCN_LIST="burst500 burst800 burst1000 burst1200 burst1500" bash campaign.sh
+if [ -n "${SCN_LIST:-}" ]; then
+  read -ra SCENARIOS <<< "$SCN_LIST"
+else
+  SCENARIOS=("burst300" "burst400" "burst500" "class25 300" "class25 450")
+fi
 
 cur_count() { python3 "$DIR/count.py" 2>/dev/null || echo -1; }
 
