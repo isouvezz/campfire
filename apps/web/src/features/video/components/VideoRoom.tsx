@@ -107,6 +107,11 @@ interface VideoRoomProps {
 }
 
 
+// 화면공유 picker 취소(getDisplayMedia)는 NotAllowedError로 reject돼 카메라/마이크 권한
+// 거부와 에러명이 동일하다. 화면공유 토글 직후 잠깐 이 플래그를 세워, 그 사이 들어온 미디어
+// 에러는 "카메라·마이크 권한 필요" 모달로 띄우지 않는다(화면공유 취소를 권한 오류로 오인 방지).
+let screenShareToggleInFlight = false;
+
 function isVisibleScreenShare(t: TrackReferenceOrPlaceholder): boolean {
   return isVisibleScreenShareTrack(t, Track.Source.ScreenShare);
 }
@@ -1049,7 +1054,13 @@ function VideoControlBar({
         }
       } catch { /* private mode 등 */ }
     }
-    void localParticipant.setScreenShareEnabled(!isScreenOn, { audio: true });
+    // 화면공유 시작 시: picker 취소(NotAllowedError)를 권한 오류로 오인하지 않도록 플래그 +
+    // 로컬 catch(취소는 무시). 종료는 reject 없음.
+    if (!isScreenOn) screenShareToggleInFlight = true;
+    localParticipant
+      .setScreenShareEnabled(!isScreenOn, { audio: true })
+      .catch(() => { /* 사용자가 picker 취소 등 — 무시 */ })
+      .finally(() => { setTimeout(() => { screenShareToggleInFlight = false; }, 1000); });
   }
 
   function sendLectureCall() {
@@ -1769,6 +1780,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
+    if (screenShareToggleInFlight) return; // 화면공유 picker 취소를 권한 오류로 오인 방지
     const message = getMediaPermissionMessageFromError(err);
     if (message) setPermissionError(message);
   }
@@ -1795,6 +1807,7 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       }}
       onError={handleError}
       onMediaDeviceFailure={(failure) => {
+        if (screenShareToggleInFlight) return; // 화면공유 picker 취소를 권한 오류로 오인 방지
         const message = getMediaPermissionMessageFromFailure(failure);
         if (message) setPermissionError(message);
       }}
