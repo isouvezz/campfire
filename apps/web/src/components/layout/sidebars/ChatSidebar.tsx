@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Hash, Megaphone, X, PhoneOff, Lock, Settings, FolderPlus, Plus, BellOff } from 'lucide-react';
+import { Hash, Megaphone, X, PhoneOff, Lock, FolderPlus, Plus, BellOff } from 'lucide-react';
 import { safeSessionStorage } from '@/lib/storage';
 import { DndContext, DragOverlay, closestCorners, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useSortable, arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -14,7 +14,6 @@ import { CSS } from '@dnd-kit/utilities';
 import { FavoritesSection } from '../FavoritesSection';
 import { LectureEntry } from './LectureEntry';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
-import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { ChannelKebabMenu } from '@/components/ui/ChannelKebabMenu';
 import { NewDmModal } from '@/components/ui/NewDmModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
@@ -84,8 +83,6 @@ export const ChatSidebar = memo(function ChatSidebar({
   onChannelSelect,
   onDmSelect,
   onCreateChannel,
-  onUpdateChannel,
-  onDeleteChannel,
   onToggleFavoriteChannel,
   onHideChannel,
   onUnhideChannel,
@@ -130,7 +127,6 @@ export const ChatSidebar = memo(function ChatSidebar({
   }, []);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [settingsChannel, setSettingsChannel] = useState<ChannelDto | null>(null);
 
   // 새 DM 시작 — 별도 모달(NewDmModal)
   const [showNewDmModal, setShowNewDmModal] = useState(false);
@@ -325,7 +321,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                             : vHasUnread
                               ? 'font-semibold text-white hover:bg-[#35373c]'
                               : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
-                        } ${(canCreateChannel && !isActive) || isActive ? 'pr-7' : ''}`}
+                        } ${isActive ? 'pr-7' : ''}`}
                       >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
                         <span className="flex-1 truncate text-left">{ch.name}</span>
@@ -338,17 +334,6 @@ export const ChatSidebar = memo(function ChatSidebar({
                           <span className="text-[10px] text-zinc-600">{pList.length}</span>
                         )}
                       </button>
-                      {canCreateChannel && !isActive && (
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); setSettingsChannel(ch); }}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/voice:opacity-100"
-                          title="채널 설정"
-                          aria-label="채널 설정"
-                        >
-                          <Settings size={12} />
-                        </button>
-                      )}
                       {isActive && (
                         <button
                           type="button"
@@ -515,21 +500,6 @@ export const ChatSidebar = memo(function ChatSidebar({
           setShowCreateModal(false);
         }}
       />
-
-      {/* 채널 설정 모달 */}
-      {settingsChannel && (
-        <ChannelSettingsModal
-          isOpen={true}
-          channelId={settingsChannel.id}
-          channelName={settingsChannel.name}
-          channelDescription={settingsChannel.description}
-          channelType={settingsChannel.type}
-          isPrivate={settingsChannel.isPrivate ?? false}
-          onClose={() => setSettingsChannel(null)}
-          onUpdate={(id, name, desc) => { onUpdateChannel?.(id, name, desc); setSettingsChannel(null); }}
-          onDelete={(id) => { onDeleteChannel?.(id); setSettingsChannel(null); }}
-        />
-      )}
 
       {/* 새 메시지(DM) 모달 */}
       {selectedClassId && (

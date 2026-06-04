@@ -102,7 +102,8 @@ export function ChannelSettingsModal({
               </div>
             </div>
 
-            {/* 개인 설정 — 전 사용자 */}
+            {/* 개인 설정 — 즐겨찾기/숨김은 TEXT·ANNOUNCEMENT만 (VOICE/DM은 미지원) */}
+            {(channelType === 'TEXT' || channelType === 'ANNOUNCEMENT') && (
             <div className="flex gap-2">
               {onToggleFavorite && (
                 <button
@@ -128,6 +129,7 @@ export function ChannelSettingsModal({
                 )
               )}
             </div>
+            )}
 
             {/* 채널명 변경 */}
             <div>

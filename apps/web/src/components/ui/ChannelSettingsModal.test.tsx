@@ -35,4 +35,10 @@ describe('ChannelSettingsModal 권한 분기', () => {
     rerender(<ChannelSettingsModal {...base} canEdit={false} isHidden onHide={vi.fn()} onUnhide={vi.fn()} />);
     expect(screen.getByText('숨김 해제')).toBeInTheDocument();
   });
+
+  it('VOICE 채널은 즐겨찾기/숨기기 버튼 미노출 (미지원)', () => {
+    render(<ChannelSettingsModal {...base} channelType="VOICE" onToggleFavorite={vi.fn()} onHide={vi.fn()} />);
+    expect(screen.queryByText('즐겨찾기')).not.toBeInTheDocument();
+    expect(screen.queryByText('숨기기')).not.toBeInTheDocument();
+  });
 });
