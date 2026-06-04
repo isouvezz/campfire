@@ -33,6 +33,8 @@ export interface ChannelDto {
   categoryId?: string | null;
   createdAt: string;
   isFavorited?: boolean;
+  /** 본인이 숨긴 채널 여부(개인 뷰). */
+  isHidden?: boolean;
   favoritePosition?: number;
   allowManagerBypass: boolean;
   canAccessContent: boolean;

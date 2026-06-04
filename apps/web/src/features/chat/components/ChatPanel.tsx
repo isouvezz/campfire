@@ -51,6 +51,7 @@ interface ChatPanelProps {
   onMarkAllThreadRead?: () => Promise<void>;
   isFavorited?: boolean;
   onToggleFavorite?: () => void;
+  onOpenChannelDetail?: () => void;
   /** DM 상대 userId·아바타 — DM 헤더 @이름 클릭 시 프로필 팝업 표시용. */
   dmOtherUserId?: string;
   dmOtherUserAvatarUrl?: string | null;
@@ -81,6 +82,7 @@ export function ChatPanel({
   onMarkAllThreadRead,
   isFavorited = false,
   onToggleFavorite,
+  onOpenChannelDetail,
   dmOtherUserId,
   dmOtherUserAvatarUrl,
   onOpenSidebar,
@@ -394,14 +396,27 @@ export function ChatPanel({
               <Menu size={20} />
             </button>
           )}
-          {/* 모바일 전용: 채널/DM 이름 */}
-          <span className="md:hidden flex-1 min-w-0 truncate text-sm font-medium text-white">
-            {channelType === 'DM'
-              ? `@ ${channelName ?? ''}`
-              : channelType === 'ANNOUNCEMENT'
+          {/* 모바일 전용: 채널/DM 이름 (DM 외에는 탭 시 상세 모달 — 모바일은 hover 케밥 도달 불가) */}
+          {channelType !== 'DM' && onOpenChannelDetail ? (
+            <button
+              type="button"
+              onClick={onOpenChannelDetail}
+              className="md:hidden flex-1 min-w-0 truncate text-left text-sm font-medium text-white"
+              title="채널 정보"
+            >
+              {channelType === 'ANNOUNCEMENT'
                 ? channelName ?? ''
                 : channelName ? `# ${channelName}` : '#'}
-          </span>
+            </button>
+          ) : (
+            <span className="md:hidden flex-1 min-w-0 truncate text-sm font-medium text-white">
+              {channelType === 'DM'
+                ? `@ ${channelName ?? ''}`
+                : channelType === 'ANNOUNCEMENT'
+                  ? channelName ?? ''
+                  : channelName ? `# ${channelName}` : '#'}
+            </span>
+          )}
           {/* 데스크톱 전용: 채널명·즐겨찾기·설명 */}
           <div className="hidden md:flex flex-1 items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 text-base font-bold text-white shrink-0">
@@ -438,7 +453,13 @@ export function ChatPanel({
                     <path d="M3 11l18-5v12L3 14v-3z" />
                     <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
                   </svg>
-                  <span className="text-amber-300">{channelName}</span>
+                  {onOpenChannelDetail ? (
+                    <button type="button" onClick={onOpenChannelDetail} className="rounded px-1 -mx-1 text-amber-300 hover:bg-white/10 truncate" title="채널 정보">
+                      {channelName}
+                    </button>
+                  ) : (
+                    <span className="text-amber-300">{channelName}</span>
+                  )}
                   <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
                     공지
                   </span>
@@ -459,7 +480,18 @@ export function ChatPanel({
                       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
                   )}
-                  <span>{channelName ? `# ${channelName}` : '#'}</span>
+                  {onOpenChannelDetail ? (
+                    <button
+                      type="button"
+                      onClick={onOpenChannelDetail}
+                      className="rounded px-1 -mx-1 hover:bg-white/10 truncate"
+                      title="채널 정보"
+                    >
+                      {channelName ? `# ${channelName}` : '#'}
+                    </button>
+                  ) : (
+                    <span>{channelName ? `# ${channelName}` : '#'}</span>
+                  )}
                 </>
               )}
             </div>

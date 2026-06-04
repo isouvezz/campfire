@@ -52,6 +52,8 @@ export const POST = withErrorHandler(async (_req: Request, ctx: RouteContext) =>
       _max: { position: true },
     });
     const nextPosition = (agg._max.position ?? -1) + 1;
+    // 즐겨찾기+숨김 동시 불가(spec) — 숨긴 채널을 즐겨찾기하면 숨김도 해제한다(자동 unhide).
+    await tx.channelHide.deleteMany({ where: { userId, channelId } });
     return tx.userChannelFavorite.create({
       data: { userId, channelId, position: nextPosition },
     });

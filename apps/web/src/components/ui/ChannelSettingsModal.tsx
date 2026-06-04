@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Trash2 } from 'lucide-react';
+import { X, Trash2, Star, Eye, EyeOff } from 'lucide-react';
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
@@ -16,6 +16,13 @@ interface ChannelSettingsModalProps {
   onClose: () => void;
   onUpdate: (channelId: string, name: string, description?: string | null) => void;
   onDelete: (channelId: string) => void;
+  /** 편집·삭제 권한(매니저). false면 이름·주제 읽기전용 + 위험영역 숨김. */
+  canEdit?: boolean;
+  isFavorited?: boolean;
+  isHidden?: boolean;
+  onToggleFavorite?: () => void;
+  onHide?: () => void;
+  onUnhide?: () => void;
 }
 
 export function ChannelSettingsModal({
@@ -28,6 +35,12 @@ export function ChannelSettingsModal({
   onClose,
   onUpdate,
   onDelete,
+  canEdit = true,
+  isFavorited = false,
+  isHidden = false,
+  onToggleFavorite,
+  onHide,
+  onUnhide,
 }: ChannelSettingsModalProps) {
   const [name, setName] = useState(channelName);
   const [description, setDescription] = useState(channelDescription ?? '');
@@ -71,10 +84,10 @@ export function ChannelSettingsModal({
     <>
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="채널 설정" className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label={canEdit ? '채널 설정' : '채널 정보'} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
           {/* 헤더 */}
           <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-            <h2 className="text-lg font-semibold text-white">채널 설정</h2>
+            <h2 className="text-lg font-semibold text-white">{canEdit ? '채널 설정' : '채널 정보'}</h2>
             <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
               <X size={18} />
             </button>
@@ -87,6 +100,33 @@ export function ChannelSettingsModal({
                 <div>유형: <span className="text-zinc-300">{typeLabel}</span></div>
                 {isPrivate && <div className="mt-0.5">공개: <span className="text-orange-400">비공개</span></div>}
               </div>
+            </div>
+
+            {/* 개인 설정 — 전 사용자 */}
+            <div className="flex gap-2">
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  onClick={onToggleFavorite}
+                  className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
+                >
+                  <Star size={14} className={isFavorited ? 'fill-yellow-400 text-yellow-400' : ''} />
+                  {isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}
+                </button>
+              )}
+              {isHidden ? (
+                onUnhide && (
+                  <button type="button" onClick={onUnhide} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700">
+                    <Eye size={14} /> 숨김 해제
+                  </button>
+                )
+              ) : (
+                onHide && (
+                  <button type="button" onClick={onHide} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700">
+                    <EyeOff size={14} /> 숨기기
+                  </button>
+                )
+              )}
             </div>
 
             {/* 채널명 변경 */}
@@ -102,7 +142,8 @@ export function ChannelSettingsModal({
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { if (!name.trim() || !hasChanges) return; handleSave(); } }}
                 maxLength={50}
-                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                disabled={!canEdit}
+                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -119,23 +160,26 @@ export function ChannelSettingsModal({
                 onKeyDown={(e) => { if (e.key === 'Enter') { if (!name.trim() || !hasChanges) return; handleSave(); } }}
                 maxLength={200}
                 placeholder="이 채널의 주제를 설명하세요"
-                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                disabled={!canEdit}
+                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed"
               />
               <p className="mt-1 text-[10px] text-zinc-600">{description.length}/200</p>
             </div>
 
             {/* 저장 */}
-            <div className="flex justify-end">
-              <button
-                onClick={handleSave}
-                disabled={!name.trim() || !hasChanges}
-                className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                변경사항 저장
-              </button>
-            </div>
+            {canEdit && (
+              <div className="flex justify-end">
+                <button
+                  onClick={handleSave}
+                  disabled={!name.trim() || !hasChanges}
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  변경사항 저장
+                </button>
+              </div>
+            )}
 
-            {channelType === 'ANNOUNCEMENT' ? (
+            {canEdit && (channelType === 'ANNOUNCEMENT' ? (
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300/80">
                 📢 공지 채널은 강사·매니저만 메시지를 작성할 수 있습니다.
               </div>
@@ -171,7 +215,7 @@ export function ChannelSettingsModal({
                   </div>
                 )}
               </div>
-            )}
+            ))}
           </div>
         </div>
       </div>

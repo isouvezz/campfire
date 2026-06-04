@@ -34,11 +34,13 @@ import { AlertDialog } from '@/components/ui/AlertDialog';
 import { ClassSettingsModal } from '@/components/ui/ClassSettingsModal';
 import { TAB_IDS, type TabId as ClassSettingsTabId } from '@/components/ui/ClassSettingsModal/_lib';
 import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
+import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isLectureModerator, isManagementRole, isCameraNudgeTarget } from '@campfire/shared';
 import { useBlockStore } from '@/features/chat/blockStore';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
+import { useChannelHide } from '@/hooks/use-channel-hide';
 import { useClassBranding } from '@/hooks/useClassBranding';
 import { useAutoIdle } from '@/hooks/useAutoIdle';
 import { useCamera } from '@/features/camera/hooks/useCamera';
@@ -131,6 +133,8 @@ export function AppShell() {
   // true면 메인을 상단(공유)/하단(채팅)으로 분할.
   const [screenShareActive, setScreenShareActive] = useState(false);
   const favoriteMutation = useChannelFavorite(selectedClassId);
+  const channelHide = useChannelHide();
+  const [detailChannel, setDetailChannel] = useState<ChannelDto | null>(null);
   const branding = useClassBranding(selectedClassId);
 
   // 음성채널 화면공유 분할 on/off — 스테이지가 실제로 보일 때(active)만 분할.
@@ -999,6 +1003,9 @@ export function AppShell() {
             onCreateChannel: handleCreateChannel,
             onUpdateChannel: handleUpdateChannel,
             onDeleteChannel: handleDeleteChannel,
+            onToggleFavoriteChannel: (id) => favoriteMutation.mutate(id),
+            onHideChannel: (id) => channelHide.hide(id),
+            onUnhideChannel: (id) => channelHide.unhide(id),
             onReorderChannels: handleReorderChannels,
             onVoiceJoin: (channelId: string) => {
               voice.join(channelId);
@@ -1107,6 +1114,7 @@ export function AppShell() {
                 onToggleFavorite={() => {
                   if (selectedChannel) favoriteMutation.mutate(selectedChannel.id);
                 }}
+                onOpenChannelDetail={() => { if (selectedChannel) setDetailChannel(selectedChannel); }}
                 onMarkAsRead={markAsRead}
                 onSearchOpen={() => setIsSearchOpen(true)}
                 onMentionNavigate={(chId, msgId, parentMsgId) => {
@@ -1194,6 +1202,25 @@ export function AppShell() {
         }}
       />
       <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
+      {detailChannel && (
+        <ChannelSettingsModal
+          isOpen
+          channelId={detailChannel.id}
+          channelName={detailChannel.name}
+          channelDescription={detailChannel.description}
+          channelType={detailChannel.type}
+          isPrivate={detailChannel.isPrivate ?? false}
+          canEdit={session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole)}
+          isFavorited={detailChannel.isFavorited ?? false}
+          isHidden={detailChannel.isHidden ?? false}
+          onToggleFavorite={() => favoriteMutation.mutate(detailChannel.id)}
+          onHide={() => { channelHide.hide(detailChannel.id); setDetailChannel(null); }}
+          onUnhide={() => { channelHide.unhide(detailChannel.id); setDetailChannel(null); }}
+          onClose={() => setDetailChannel(null)}
+          onUpdate={(id, name, desc) => { handleUpdateChannel(id, name, desc); setDetailChannel(null); }}
+          onDelete={(id) => { handleDeleteChannel(id); setDetailChannel(null); }}
+        />
+      )}
       {/* 클래스 설정 모달 — Sidebar에서 hoist (Task 10). */}
       {isClassSettingsOpen && selectedClassId && (
         <ClassSettingsModal

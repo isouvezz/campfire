@@ -15,6 +15,7 @@ import { FavoritesSection } from '../FavoritesSection';
 import { LectureEntry } from './LectureEntry';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
+import { ChannelKebabMenu } from '@/components/ui/ChannelKebabMenu';
 import { NewDmModal } from '@/components/ui/NewDmModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
@@ -58,6 +59,9 @@ interface ChatSidebarProps {
   }) => void;
   onUpdateChannel?: (channelId: string, name: string, description?: string | null) => void;
   onDeleteChannel?: (channelId: string) => void;
+  onToggleFavoriteChannel?: (channelId: string) => void;
+  onHideChannel?: (channelId: string) => void;
+  onUnhideChannel?: (channelId: string) => void;
   onReorderChannels?: (reorderedChannels: ChannelDto[]) => void;
   onVoiceJoin?: (channelId: string) => void;
   onVoiceLeave?: () => void;
@@ -82,6 +86,9 @@ export const ChatSidebar = memo(function ChatSidebar({
   onCreateChannel,
   onUpdateChannel,
   onDeleteChannel,
+  onToggleFavoriteChannel,
+  onHideChannel,
+  onUnhideChannel,
   onReorderChannels,
   onVoiceJoin,
   onVoiceLeave,
@@ -134,10 +141,18 @@ export const ChatSidebar = memo(function ChatSidebar({
   const favoriteChannels = useMemo(
     () =>
       channels
-        .filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE' && ch.isFavorited)
+        .filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE' && ch.isFavorited && !ch.isHidden)
         .sort((a, b) => (a.favoritePosition ?? 0) - (b.favoritePosition ?? 0)),
     [channels],
   );
+
+  const hiddenChannels = useMemo(
+    () => channels
+      .filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE' && ch.isHidden)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [channels],
+  );
+  const [hiddenCollapsed, setHiddenCollapsed] = useState(false);
 
   const handleFavoritesReorder = useCallback(async (channelIds: string[]) => {
     if (!selectedClassId) return;
@@ -241,10 +256,12 @@ export const ChatSidebar = memo(function ChatSidebar({
                 unread={effectiveUnread.get(ch.id) ?? 0}
                 hasUnread={effectiveHasUnread.get(ch.id) ?? false}
                 threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
-                canManage={canCreateChannel}
+                isHidden={ch.isHidden ?? false}
                 isDraggable={true}
                 onSelect={() => onChannelSelect(ch)}
-                onSettings={() => setSettingsChannel(ch)}
+                onToggleFavorite={() => onToggleFavoriteChannel?.(ch.id)}
+                onHide={() => onHideChannel?.(ch.id)}
+                onUnhide={() => onUnhideChannel?.(ch.id)}
               />
             )}
             onReorder={handleFavoritesReorder}
@@ -263,7 +280,9 @@ export const ChatSidebar = memo(function ChatSidebar({
             canCreateChannel={canCreateChannel}
             sensors={sensors}
             onChannelSelect={onChannelSelect}
-            setSettingsChannel={setSettingsChannel}
+            onToggleFavoriteChannel={onToggleFavoriteChannel}
+            onHideChannel={onHideChannel}
+            onUnhideChannel={onUnhideChannel}
             onReorderChannels={onReorderChannels}
             onOpenCreateChannelModal={() => setShowCreateModal(true)}
           />
@@ -372,6 +391,40 @@ export const ChatSidebar = memo(function ChatSidebar({
                 );
               })}
             </ul>
+          </div>
+        )}
+
+        {/* 숨김 채널 섹션 — 숨긴 채널이 있을 때만 표시, 접기 가능 */}
+        {selectedClassId && hiddenChannels.length > 0 && (
+          <div className="px-2 py-2">
+            <button
+              type="button"
+              onClick={() => setHiddenCollapsed((v) => !v)}
+              className="flex w-full items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-200"
+            >
+              <span className="flex-1 text-left">숨김 채널</span>
+              <span className="text-zinc-600">{hiddenChannels.length}</span>
+            </button>
+            {!hiddenCollapsed && (
+              <ul className="mt-1 space-y-1">
+                {hiddenChannels.map((ch) => (
+                  <SortableChannelItem
+                    key={ch.id}
+                    ch={ch}
+                    isActive={selectedChannelId === ch.id}
+                    unread={effectiveUnread.get(ch.id) ?? 0}
+                    hasUnread={effectiveHasUnread.get(ch.id) ?? false}
+                    threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
+                    isDraggable={false}
+                    isHidden
+                    onSelect={() => onChannelSelect(ch)}
+                    onToggleFavorite={() => onToggleFavoriteChannel?.(ch.id)}
+                    onHide={() => onHideChannel?.(ch.id)}
+                    onUnhide={() => onUnhideChannel?.(ch.id)}
+                  />
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -502,7 +555,9 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
   canCreateChannel,
   sensors,
   onChannelSelect,
-  setSettingsChannel,
+  onToggleFavoriteChannel,
+  onHideChannel,
+  onUnhideChannel,
   onReorderChannels,
   onOpenCreateChannelModal,
 }: {
@@ -515,7 +570,9 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
   canCreateChannel: boolean;
   sensors: ReturnType<typeof useSensors>;
   onChannelSelect: (ch: ChannelDto) => void;
-  setSettingsChannel: (ch: ChannelDto) => void;
+  onToggleFavoriteChannel: ((channelId: string) => void) | undefined;
+  onHideChannel: ((channelId: string) => void) | undefined;
+  onUnhideChannel: ((channelId: string) => void) | undefined;
   onReorderChannels: ((reorderedChannels: ChannelDto[]) => void) | undefined;
   onOpenCreateChannelModal: () => void;
 }) {
@@ -564,7 +621,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
 
   const allTextChannels = channels.filter((ch) => ch.type !== 'DM' && ch.type !== 'VOICE');
-  const textChannels = allTextChannels.filter((ch) => !ch.isFavorited);
+  const textChannels = allTextChannels.filter((ch) => !ch.isFavorited && !ch.isHidden);
 
   const channelsByCategory = useMemo(() => {
     const groups = new Map<string | null, ChannelDto[]>();
@@ -779,10 +836,12 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
             unread={effectiveUnread.get(ch.id) ?? 0}
             hasUnread={effectiveHasUnread.get(ch.id) ?? false}
             threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
-            canManage={canCreateChannel}
+            isHidden={(ch as ChannelDto).isHidden ?? false}
             isDraggable={canCreateChannel}
             onSelect={() => onChannelSelect(ch as ChannelDto)}
-            onSettings={() => setSettingsChannel(ch as ChannelDto)}
+            onToggleFavorite={() => onToggleFavoriteChannel?.(ch.id)}
+            onHide={() => onHideChannel?.(ch.id)}
+            onUnhide={() => onUnhideChannel?.(ch.id)}
           />
         )}
       />
@@ -810,10 +869,12 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
                 unread={effectiveUnread.get(ch.id) ?? 0}
                 hasUnread={effectiveHasUnread.get(ch.id) ?? false}
                 threadReplyUnread={effectiveThreadUnread?.get(ch.id) ?? 0}
-                canManage={canCreateChannel}
+                isHidden={(ch as ChannelDto).isHidden ?? false}
                 isDraggable={canCreateChannel}
                 onSelect={() => onChannelSelect(ch as ChannelDto)}
-                onSettings={() => setSettingsChannel(ch as ChannelDto)}
+                onToggleFavorite={() => onToggleFavoriteChannel?.(ch.id)}
+                onHide={() => onHideChannel?.(ch.id)}
+                onUnhide={() => onUnhideChannel?.(ch.id)}
               />
             )}
           />
@@ -839,7 +900,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
 
 
 const SortableChannelItem = memo(function SortableChannelItem({
-  ch, isActive, unread, hasUnread, threadReplyUnread, canManage, isDraggable, onSelect, onSettings,
+  ch, isActive, unread, hasUnread, threadReplyUnread, isHidden, isDraggable, onSelect, onToggleFavorite, onHide, onUnhide,
 }: {
   ch: ChannelDto;
   isActive: boolean;
@@ -848,10 +909,12 @@ const SortableChannelItem = memo(function SortableChannelItem({
   /** 안읽은 메시지 존재 — 흰/볼드. */
   hasUnread: boolean;
   threadReplyUnread: number;
-  canManage: boolean;
+  isHidden: boolean;
   isDraggable: boolean;
   onSelect: () => void;
-  onSettings: () => void;
+  onToggleFavorite: () => void;
+  onHide: () => void;
+  onUnhide: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: ch.id,
@@ -900,26 +963,21 @@ const SortableChannelItem = memo(function SortableChannelItem({
           <span className={`flex-1 truncate text-left ${muted ? 'text-zinc-600' : ''}`}>{ch.name}</span>
           {muted && <BellOff size={12} className="flex-shrink-0 text-zinc-600" />}
           {threadReplyUnread > 0 && !isActive && (
-            <span className={`h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0 ${canManage ? 'group-hover/ch:invisible' : ''}`} title={`스레드 답글 ${threadReplyUnread}개`} />
+            <span className="h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0 group-hover/ch:invisible" title={`스레드 답글 ${threadReplyUnread}개`} />
           )}
           {showBadge && (
-            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full ${muted ? 'bg-zinc-600' : 'bg-[#f04747]'} px-1.5 text-[10px] font-bold leading-none text-white ${canManage ? 'group-hover/ch:invisible' : ''}`}>
+            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full ${muted ? 'bg-zinc-600' : 'bg-[#f04747]'} px-1.5 text-[10px] font-bold leading-none text-white group-hover/ch:invisible`}>
               {unread > 99 ? '99+' : unread}
             </span>
           )}
         </button>
-        {canManage && (
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); onSettings(); }}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/ch:opacity-100"
-            title="채널 설정"
-            aria-label="채널 설정"
-          >
-            <Settings size={12} />
-          </button>
-        )}
+        <ChannelKebabMenu
+          isFavorited={ch.isFavorited ?? false}
+          isHidden={isHidden}
+          onToggleFavorite={onToggleFavorite}
+          onHide={onHide}
+          onUnhide={onUnhide}
+        />
       </div>
     </li>
   );

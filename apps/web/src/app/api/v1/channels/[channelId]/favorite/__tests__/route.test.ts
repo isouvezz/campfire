@@ -10,6 +10,7 @@ const { mockAuth, mockPrisma } = vi.hoisted(() => {
       create: vi.fn(),
       aggregate: vi.fn(),
     },
+    channelHide: { deleteMany: vi.fn() },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma)),
   };
   return { mockAuth: vi.fn(), mockPrisma };
@@ -70,6 +71,8 @@ describe('POST /api/v1/channels/:channelId/favorite', () => {
     expect(json.data.favorited).toBe(true);
     expect(json.data.position).toBe(5);
     expect(mockPrisma.userChannelFavorite.create).toHaveBeenCalled();
+    // 즐겨찾기+숨김 동시 불가 — 즐겨찾기 시 숨김 자동 해제
+    expect(mockPrisma.channelHide.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u-1', channelId: 'ch-1' } });
   });
 
   it('first favorite gets position 0', async () => {

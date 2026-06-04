@@ -119,6 +119,7 @@ model User {
   notifications       Notification[]        @relation("UserNotifications")
   groupMemberships    GroupMember[]
   dmHides             DmHide[]
+  channelHides        ChannelHide[]
   favorites           UserChannelFavorite[]
   dailyPopupsUpdated  DailyPopup[]          @relation("DailyPopupUpdatedBy")
   dailyPopupViews     DailyPopupView[]
@@ -385,6 +386,7 @@ model Channel {
   voiceParticipants VoiceParticipant[]
   members           ChannelMember[]
   dmHides           DmHide[]
+  channelHides      ChannelHide[]
   favorites         UserChannelFavorite[]
   channelGroups     ChannelGroup[]
   autoMessages      AutoMessage[]
@@ -659,6 +661,21 @@ model DmHide {
   @@id([userId, channelId])
   @@index([userId])
   @@map("dm_hides")
+}
+
+/// 본인만 채널을 사이드바에서 숨기는 테이블(개인 뷰). TASK-6143.
+/// spec: docs/superpowers/specs/2026-06-04-channel-kebab-detail-hide-design.md
+model ChannelHide {
+  userId    String   @map("user_id")
+  channelId String   @map("channel_id")
+  hiddenAt  DateTime @default(now()) @map("hidden_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channelId])
+  @@index([userId])
+  @@map("channel_hides")
 }
 
 /// 클래스별 봇 계정 — 자동 메시지 발신자 (1 class : 1 bot).

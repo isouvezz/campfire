@@ -75,6 +75,14 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     : [];
   const favoriteByChannel = new Map(favorites.map((f) => [f.channelId, f.position]));
 
+  const hides = channelIds.length > 0
+    ? await prisma.channelHide.findMany({
+        where: { userId: session.user.id, channelId: { in: channelIds } },
+        select: { channelId: true },
+      })
+    : [];
+  const hiddenByChannel = new Set(hides.map((h) => h.channelId));
+
   const data = filtered.map((ch) => ({
     id: ch.id,
     classId: ch.classId,
@@ -86,6 +94,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     categoryId: ch.categoryId,
     createdAt: ch.createdAt.toISOString(),
     isFavorited: favoriteByChannel.has(ch.id),
+    isHidden: hiddenByChannel.has(ch.id),
     favoritePosition: favoriteByChannel.get(ch.id),
     allowManagerBypass: ch.allowManagerBypass,
     canAccessContent: ch.canAccessContent,
