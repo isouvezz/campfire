@@ -39,6 +39,13 @@ describe('GET /api/v1/init', () => {
     expect(json.data.channels[0]).toHaveProperty('isPrivate');
   });
 
+  it('should include per-user isFavorited/isHidden in channel data (새로고침 상태 일관성)', async () => {
+    const res = await fetch(`${BASE}/api/v1/init`, { headers });
+    const json = await res.json();
+    expect(json.data.channels[0]).toHaveProperty('isFavorited');
+    expect(json.data.channels[0]).toHaveProperty('isHidden');
+  });
+
   it('should reject unauthenticated', async () => {
     const res = await fetch(`${BASE}/api/v1/init`);
     expect(res.status).toBe(401);

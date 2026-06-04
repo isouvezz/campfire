@@ -38,6 +38,7 @@ export const GET = withErrorHandler(async (req: Request) => {
     id: string; classId: string; name: string; description: string | null;
     type: string; isPrivate: boolean; allowManagerBypass: boolean; canAccessContent: boolean;
     position: number; categoryId: string | null; createdAt: string;
+    isFavorited: boolean; favoritePosition?: number; isHidden: boolean;
   }[] = [];
 
   if (enrollments.length > 0) {
@@ -50,6 +51,26 @@ export const GET = withErrorHandler(async (req: Request) => {
       where: { classId: targetClassId, type: { not: 'DM' } },
       orderBy: { position: 'asc' },
     });
+
+    // per-user 즐겨찾기/숨김 — /classes/:id/channels(이벤트 refetch 경로)와 동일하게 머지해야
+    // 새로고침(초기 init 로드)과 refetch 간 isFavorited/isHidden 상태가 어긋나지 않는다.
+    const chIds = rawChannels.map((c) => c.id);
+    const [favorites, hides] = await Promise.all([
+      chIds.length
+        ? prisma.userChannelFavorite.findMany({
+            where: { userId: session.user.id, channelId: { in: chIds } },
+            select: { channelId: true, position: true },
+          })
+        : Promise.resolve([] as { channelId: string; position: number }[]),
+      chIds.length
+        ? prisma.channelHide.findMany({
+            where: { userId: session.user.id, channelId: { in: chIds } },
+            select: { channelId: true },
+          })
+        : Promise.resolve([] as { channelId: string }[]),
+    ]);
+    const favoriteByChannel = new Map(favorites.map((f) => [f.channelId, f.position]));
+    const hiddenByChannel = new Set(hides.map((h) => h.channelId));
 
     for (const ch of rawChannels) {
       const channelMeta = { isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass };
@@ -67,6 +88,9 @@ export const GET = withErrorHandler(async (req: Request) => {
         type: ch.type, isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass,
         canAccessContent: canContent, position: ch.position, categoryId: ch.categoryId,
         createdAt: ch.createdAt.toISOString(),
+        isFavorited: favoriteByChannel.has(ch.id),
+        favoritePosition: favoriteByChannel.get(ch.id),
+        isHidden: hiddenByChannel.has(ch.id),
       });
     }
   }
