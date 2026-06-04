@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 
 /**
  * 공통 확인 다이얼로그 — window.confirm() 대체용. 단순 confirm/cancel만 필요한 곳에서 사용.
- * portal로 body에 렌더 + z-[200]이라 PiP(z-[90]) 등 스태킹 컨텍스트 위에 항상 표시된다.
+ * portal로 body에 렌더 + z-[200]이라 PiP(z-[45]) 등 스태킹 컨텍스트 위에 항상 표시된다.
  */
 export function ConfirmDialog({
   message,

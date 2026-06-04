@@ -16,7 +16,7 @@ import { useCameraStore } from '../store';
  *   (트랙 ended 대기/최대 300ms 안전장치).
  * - 마이크 선택: audioInputId 저장만(채팅엔 마이크 트랙이 없어 재시작 불필요).
  * - 드롭다운은 PortalPopover로 렌더 — PiP 컨테이너의 overflow-hidden 클리핑을 회피.
- *   PiP가 z-[90]이라 패널에 !z-[100]을 줘 그 위로 띄운다.
+ *   PiP가 z-[45](모달 레이어 아래)이라 패널에 !z-[100]을 줘 PiP 위로 띄운다.
  */
 export function PipDeviceMenu() {
   const [open, setOpen] = useState(false);

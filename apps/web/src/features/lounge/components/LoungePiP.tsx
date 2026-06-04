@@ -153,7 +153,7 @@ export function LoungePiP({
   return (
     <div
       ref={containerRef}
-      className={`fixed z-[90] w-48 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
+      className={`fixed z-[45] w-48 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
       style={positioned}

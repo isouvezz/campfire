@@ -171,7 +171,7 @@ export function CameraPiP() {
         // pos 미계산(=invisible) 동안에는 클릭을 가로채지 않게 한다(좌상단 클릭 차단 방지).
         pointerEvents: pos === null ? 'none' : undefined,
       }}
-      className={`z-[90] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
+      className={`z-[45] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >
