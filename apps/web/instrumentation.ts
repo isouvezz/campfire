@@ -6,6 +6,15 @@ export async function register() {
   if (!env.isProduction) return;
   if (process.env['NEXT_RUNTIME'] === 'nodejs') {
     await import('./sentry.server.config');
+    // STT 자동 증설: 부팅 시 daglo-2..4 상태를 'down'으로 시드해, 첫 리코실러 폴링 전
+    // allocateSlot이 미가동 컨테이너로 라우팅하는 창을 닫는다(autoscale off면 no-op).
+    // Redis 미준비 등으로 실패해도 부팅을 막지 않도록 catch.
+    try {
+      const { seedAutoscaleStatuses } = await import('./src/lib/stt-pool');
+      await seedAutoscaleStatuses();
+    } catch (err) {
+      console.error('[instrumentation] seedAutoscaleStatuses failed:', err);
+    }
   }
   if (process.env['NEXT_RUNTIME'] === 'edge') {
     await import('./sentry.edge.config');

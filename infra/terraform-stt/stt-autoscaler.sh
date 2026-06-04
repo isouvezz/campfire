@@ -37,7 +37,10 @@ sign() { printf '%s' "${SECRET}:$1" | sha256sum | awk '{print $1}'; }
 
 api_post() { # $1=path $2=body
   local sig; sig="$(sign "$2")"
-  curl -fsS -X POST "${API_BASE}$1" \
+  # -k: campfire_api_url이 IP(자체서명/도메인 불일치 인증서)일 수 있어 TLS 검증 우회.
+  # 이 인프라의 기존 선례(infra/scripts/health-check.sh: curl -ksS)와 동일.
+  # 페이로드 무결성/인증은 HMAC 서명(x-stt-signature)이 담당.
+  curl -fskS -X POST "${API_BASE}$1" \
     -H "content-type: application/json" -H "x-stt-signature: ${sig}" \
     --data "$2" --max-time 10
 }
