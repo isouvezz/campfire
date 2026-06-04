@@ -1,6 +1,27 @@
 import { RoomServiceClient } from 'livekit-server-sdk';
 import { env } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
+import { getEmitter } from '@/lib/socket-emitter';
+
+/**
+ * 강의 개폐 상태를 클래스 등록자 전원에게 실시간 푸시(소켓). 사이드바 강의 entry가 즉시 LIVE/클릭가능으로
+ * 반영되도록 — 기존엔 30초 폴링만이라 열어도 최대 ~40초 비활성이던 문제 해결.
+ * 등록자의 `user:${userId}` 룸으로 emit(첫 소켓 접속 시 자동 조인되는 룸이라 연결된 전원에 확실히 도달).
+ * best-effort: emit 실패가 개폐 본 흐름을 깨지 않게 swallow.
+ */
+export async function emitLectureStatus(classId: string, open: boolean, aiSummaryEnabled: boolean): Promise<void> {
+  try {
+    const enrollments = await prisma.enrollment.findMany({ where: { classId }, select: { userId: true } });
+    if (enrollments.length === 0) return;
+    const emitter = await getEmitter();
+    const payload = { classId, open, aiSummaryEnabled };
+    for (const e of enrollments) {
+      emitter.to(`user:${e.userId}`).emit('lecture:status', payload);
+    }
+  } catch (err) {
+    console.error('[lecture-lifecycle] emitLectureStatus failed', { classId, err });
+  }
+}
 
 /**
  * 강의 닫기 — 멱등.
@@ -13,7 +34,7 @@ import { prisma } from '@/lib/prisma';
 export async function closeLecture(classId: string): Promise<void> {
   const cls = await prisma.class.findUnique({
     where: { id: classId },
-    select: { lectureOpen: true },
+    select: { lectureOpen: true, lectureAiEnabled: true },
   });
   if (!cls?.lectureOpen) return; // 멱등
 
@@ -36,4 +57,7 @@ export async function closeLecture(classId: string): Promise<void> {
     where: { id: classId },
     data: { lectureOpen: false, lectureOpenedAt: null, lectureOpenedById: null },
   });
+
+  // 닫힘을 등록자 전원에 실시간 푸시(수동 close·webhook 자동 close 공통 경로).
+  await emitLectureStatus(classId, false, cls.lectureAiEnabled);
 }

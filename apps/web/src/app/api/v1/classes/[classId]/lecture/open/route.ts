@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isLectureModerator } from '@campfire/shared';
+import { emitLectureStatus } from '@/lib/lecture-lifecycle';
 
 /**
  * 강의 열기 — 모더레이터(강사·보조강사·매니저)만.
@@ -36,5 +37,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     where: { id: classId },
     data: { lectureOpen: true, lectureAiEnabled: aiSummaryEnabled, lectureOpenedAt: new Date(), lectureOpenedById: session.user.id },
   });
+  // 열림을 등록자 전원에 실시간 푸시 → 사이드바 강의 entry가 즉시 LIVE·클릭가능(폴링 ~40초 지연 제거).
+  await emitLectureStatus(classId, true, aiSummaryEnabled);
   return NextResponse.json({ data: { open: true, aiSummaryEnabled } });
 });
