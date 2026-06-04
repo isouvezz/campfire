@@ -217,6 +217,12 @@ export function ChatPanel({
     setIsThreadListOpen(false);
   }, [markThreadReadByParent]);
 
+  // 메시지 목록에서 스레드 열기 — 안정적 참조로 MessageList에 전달(인라인 화살표면 memo 무력화).
+  const handleOpenThreadFromMessage = useCallback((msg: MessageDto) => {
+    setThreadReturnToList(false);
+    handleOpenThread(msg);
+  }, [handleOpenThread]);
+
   const openThreadById = useCallback((targetParentId: string, highlight?: string, fromList = false) => {
     const loaded = messages.find((m) => m.id === targetParentId);
     setIsThreadListOpen(false);
@@ -712,7 +718,7 @@ export function ChatPanel({
           currentUserRole={userRole}
           onEdit={editMessage}
           onDelete={deleteMessage}
-          onOpenThread={(msg) => { setThreadReturnToList(false); handleOpenThread(msg); }}
+          onOpenThread={handleOpenThreadFromMessage}
           onSendDM={handleSendDm}
           onMention={handleMention}
           onUserMentionClick={handleUserMentionClick}

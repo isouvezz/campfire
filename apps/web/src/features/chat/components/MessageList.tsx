@@ -48,7 +48,7 @@ import {
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
-import { hapticLight } from '@/lib/mobile-bridge';
+import { hapticLight, isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface MessageListProps {
   messages: MessageDto[];
@@ -172,6 +172,11 @@ const MessageItem = memo(function MessageItem({
 
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // 네이티브 Android 백버튼 → 액션시트가 열려 있으면 앱 종료 대신 시트만 닫는다.
+  useEffect(() => {
+    if (!isNativeMobile() || !showMobileMenu) return;
+    return pushBackHandler(() => { setShowMobileMenu(false); return true; });
+  }, [showMobileMenu]);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Swipe-to-reply gesture state
@@ -627,6 +632,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
   const prevScrollHeightRef = useRef(0);
   const isLoadingMoreRef = useRef(false);
   const [editRequestId, setEditRequestId] = useState<string | null>(null);
+  // 안정적 콜백 — 인라인 화살표면 매 렌더·매 행마다 새 참조라 memo(MessageItem)가 무력화됨.
+  const handleEditRequestHandled = useCallback(() => setEditRequestId(null), []);
   // 첫 진입 스크롤 안정화 — 끝나기 전엔 컨테이너를 visibility:hidden 유지하여
   // lazy load(이미지·링크프리뷰)로 인한 height 변화를 사용자가 보지 않게 함
   const [isInitialScrollDone, setIsInitialScrollDone] = useState(true);
@@ -876,7 +883,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
               onRetry={onRetry}
               onDismissFailed={onDismissFailed}
               editRequested={editRequestId === msg.id}
-              onEditRequestHandled={() => setEditRequestId(null)}
+              onEditRequestHandled={handleEditRequestHandled}
               canPin={canPin}
             />
             </div>
