@@ -255,7 +255,7 @@ function AbsentMemberRow({
   onProfileClick: (e: React.MouseEvent) => void;
 }) {
   return (
-    <li className="flex items-center gap-2.5 px-3 py-2 opacity-60 hover:bg-zinc-800/40 hover:opacity-100 transition-opacity">
+    <li className="flex items-center gap-2.5 px-3 py-1.5 opacity-60 hover:bg-zinc-800/40 hover:opacity-100 transition-opacity">
       <button
         type="button"
         onClick={onProfileClick}
