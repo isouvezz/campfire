@@ -33,8 +33,13 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- WebView getUserMedia(화상 강의 카메라/마이크) -->
+    <!-- Capacitor의 onPermissionRequest는 오디오 캡처 시 RECORD_AUDIO와 함께
+         MODIFY_AUDIO_SETTINGS도 런타임 요청하며, 하나라도 거부되면 전체를 deny한다.
+         MODIFY_AUDIO_SETTINGS가 manifest에 없으면 즉시 거부돼 마이크는 물론
+         (오디오+비디오를 함께 요청하는) 카메라까지 막혀 얼굴인식도 동작하지 않는다. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- 푸시 알림(Android 13+ 런타임 권한) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
