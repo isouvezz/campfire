@@ -2,7 +2,7 @@ name: desktop-release
 
 # 서명·공증된 정식 릴리스. `desktop-v*` 태그 push로 트리거.
 #   mac(macos-14): Developer ID 서명 + 공증(App Store Connect API 키)
-#   win(windows-2022): SSL.com eSigner EV(클라우드 HSM, 즉시 SmartScreen 신뢰)
+#   win(windows-2022): 현재 미서명(코드서명 인증서 구매 전) — 인증서 도착 후 SSL.com eSigner EV 복원
 # 산출물은 OCI 공개 버킷(campfire-desktop)에 업로드 → /api/download/* 링크가 자동 추종.
 #
 # ⚠️ 인증서/계정 도착 후 첫 태그에서 검증 필요(아래 시크릿 전부 등록되어야 서명됨).
@@ -97,27 +97,15 @@ jobs:
           done
           python3 apps/desktop/scripts/patch_mac_feed.py apps/desktop/release/latest-mac.yml apps/desktop/release
 
-      # ── Windows: SSL.com CodeSignTool 셋업(클라우드 EV 서명 도구) ──
-      # 최신 windows 번들을 SSL.com 안정 redirect에서 받음(JRE 포함). sign-win.cjs 훅이 사용.
-      - name: Setup CodeSignTool (win)
-        if: matrix.platform == 'win'
-        shell: pwsh
-        run: |
-          $zip = "$env:RUNNER_TEMP\codesigntool.zip"
-          Invoke-WebRequest -Uri "https://www.ssl.com/download/codesigntool-for-windows/" -OutFile $zip
-          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\cst" -Force
-          $bat = Get-ChildItem -Path "$env:RUNNER_TEMP\cst" -Recurse -Filter CodeSignTool.bat | Select-Object -First 1
-          if (-not $bat) { throw "CodeSignTool.bat 미발견" }
-          "CODESIGNTOOL_PATH=$($bat.FullName)" >> $env:GITHUB_ENV
-      - name: Build + sign (win)
+      # ── Windows: 미서명 빌드(코드서명 인증서 구매 전) ──
+      # 인증서가 없어 서명을 건너뛴다. sign-win.cjs는 CODESIGNTOOL_PATH/SSL_USERNAME가 없으면
+      # 자동 no-op(미서명)이다. 기존 Windows 설치본도 미서명이라 electron-updater 자동업데이트는
+      # 정상 동작(publisher 불일치 없음). 신규 설치 시에만 SmartScreen 경고가 뜬다.
+      # ▶ 인증서 구매 후: SSL.com CodeSignTool 셋업 스텝 복원 + SSL_*(USERNAME/PASSWORD/
+      #   CREDENTIAL_ID/TOTP_SECRET) env 재주입하면 sign-win.cjs가 서명한다.
+      - name: Build Windows installer (unsigned)
         if: matrix.platform == 'win'
         run: pnpm --filter @campfire/desktop exec electron-builder --win --publish never
-        env:
-          # sign-win.cjs 훅이 CodeSignTool에 전달(eSigner 클라우드 HSM 서명)
-          SSL_USERNAME: ${{ secrets.SSL_USERNAME }}
-          SSL_PASSWORD: ${{ secrets.SSL_PASSWORD }}
-          SSL_CREDENTIAL_ID: ${{ secrets.SSL_CREDENTIAL_ID }}
-          SSL_TOTP_SECRET: ${{ secrets.SSL_TOTP_SECRET }}
 
       # ── 공통: OCI 공개 버킷 업로드(서명·공증된 산출물 + 피드) ──
       - name: Upload to OCI
