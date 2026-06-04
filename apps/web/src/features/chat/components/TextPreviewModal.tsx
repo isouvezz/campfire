@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Download } from 'lucide-react';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface TextPreviewModalProps {
   fileName: string;
@@ -34,6 +35,12 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose(); }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  // 네이티브 안드로이드 백버튼 — 미리보기가 열려 있으면 앱 종료 대신 닫는다(열려 있을 때만 마운트됨).
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    return pushBackHandler(() => { onClose(); return true; });
   }, [onClose]);
 
   if (typeof document === 'undefined') return null;
