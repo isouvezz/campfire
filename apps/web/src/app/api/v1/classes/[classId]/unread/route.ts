@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { resolveUnreadSince } from '@/lib/unread-baseline';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -46,6 +47,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     select: { id: true },
   });
 
+  const dmIdSet = new Set(dmChannels.map((c) => c.id));
   const channelIds = [...channels.map((c) => c.id), ...dmChannels.map((c) => c.id)];
 
   if (channelIds.length === 0) {
@@ -59,20 +61,26 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const readMap = new Map(readStates.map((rs) => [rs.channelId, rs.lastReadAt]));
 
+  // 비공개 채널 직접 멤버로 추가된 시각 — 읽음 기록이 없을 때 기준선 후보.
+  const memberRows = await prisma.channelMember.findMany({
+    where: { userId: session.user.id, channelId: { in: channelIds } },
+    select: { channelId: true, createdAt: true },
+  });
+  const memberMap = new Map(memberRows.map((m) => [m.channelId, m.createdAt]));
+
   // 채널별 안읽음 수를 병렬로 1회 쿼리씩 (N+1 제거 — lastReadAt 직접 사용)
   const unreadCounts = await Promise.all(
     channelIds.map(async (channelId) => {
-      const lastReadAt = readMap.get(channelId);
-      let count: number;
-
-      if (lastReadAt) {
-        count = await prisma.message.count({
-          where: { channelId, deletedAt: null, createdAt: { gt: lastReadAt } },
-        });
-      } else {
-        count = await prisma.message.count({ where: { channelId, deletedAt: null } });
-      }
-
+      const since = resolveUnreadSince({
+        lastReadAt: readMap.get(channelId) ?? null,
+        channelMemberCreatedAt: memberMap.get(channelId) ?? null,
+        enrolledAt: dmIdSet.has(channelId) ? null : (enrollment?.enrolledAt ?? null),
+      });
+      const count = await prisma.message.count({
+        where: since
+          ? { channelId, deletedAt: null, createdAt: { gt: since } }
+          : { channelId, deletedAt: null },
+      });
       return { channelId, unreadCount: count };
     }),
   );

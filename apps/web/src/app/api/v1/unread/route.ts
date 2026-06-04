@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { resolveUnreadSince } from '@/lib/unread-baseline';
 
 // 전역 unread — 사용자의 모든 enrollment 채널(권한 필터) + 참여 DM.
 // 클래스 스코프(`/classes/[classId]/unread`)와 달리 classId 무관 → 글로벌 DM 화면·
@@ -16,10 +17,12 @@ export const GET = withErrorHandler(async () => {
 
   const enrollments = await prisma.enrollment.findMany({
     where: { userId },
-    select: { classId: true, role: true },
+    select: { classId: true, role: true, enrolledAt: true },
   });
+  const enrolledAtByClass = new Map(enrollments.map((e) => [e.classId, e.enrolledAt]));
 
   const channelIds: string[] = [];
+  const classIdByChannel = new Map<string, string>();
 
   for (const e of enrollments) {
     const candidates = await prisma.channel.findMany({
@@ -34,7 +37,7 @@ export const GET = withErrorHandler(async () => {
         enrollment: { role: e.role },
         userRole: session.user.role,
       });
-      if (allowed) channelIds.push(ch.id);
+      if (allowed) { channelIds.push(ch.id); classIdByChannel.set(ch.id, ch.classId); }
     }
   }
 
@@ -57,15 +60,26 @@ export const GET = withErrorHandler(async () => {
   });
   const readMap = new Map(readStates.map((rs) => [rs.channelId, rs.lastReadAt]));
 
+  const memberRows = await prisma.channelMember.findMany({
+    where: { userId, channelId: { in: uniqueIds } },
+    select: { channelId: true, createdAt: true },
+  });
+  const memberMap = new Map(memberRows.map((m) => [m.channelId, m.createdAt]));
+
   // 채널별 신호 분리:
   // - hasUnread: lastReadAt 이후 메시지 존재 여부(흰/볼드용).
   // - mentionCount: 멘션(GROUP/USER) 알림 중 메시지 createdAt > lastReadAt 수(빨강 배지용).
   //   DM은 멘션 개념 없이 메시지 전수가 카운트(항상 카운트).
   const data = await Promise.all(
     uniqueIds.map(async (channelId) => {
-      const lastReadAt = readMap.get(channelId);
-      const msgWhere = lastReadAt
-        ? { channelId, deletedAt: null, createdAt: { gt: lastReadAt } }
+      const classId = classIdByChannel.get(channelId);
+      const since = resolveUnreadSince({
+        lastReadAt: readMap.get(channelId) ?? null,
+        channelMemberCreatedAt: memberMap.get(channelId) ?? null,
+        enrolledAt: classId ? (enrolledAtByClass.get(classId) ?? null) : null,
+      });
+      const msgWhere = since
+        ? { channelId, deletedAt: null, createdAt: { gt: since } }
         : { channelId, deletedAt: null };
       const msgCount = await prisma.message.count({ where: msgWhere });
       const hasUnread = msgCount > 0;
@@ -79,8 +93,8 @@ export const GET = withErrorHandler(async () => {
           userId,
           channelId,
           type: { in: ['GROUP_MENTION', 'USER_MENTION'] },
-          message: lastReadAt
-            ? { deletedAt: null, createdAt: { gt: lastReadAt } }
+          message: since
+            ? { deletedAt: null, createdAt: { gt: since } }
             : { deletedAt: null },
         },
       });
