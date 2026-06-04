@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useParams, usePathname, useSearchParams } from 'next/navigation';
 import { Menu, Search } from 'lucide-react';
 import { SidebarShell } from './SidebarShell';
+import { EdgeSwipeOpener } from './EdgeSwipeOpener';
 import { ClassDropdown } from './ClassDropdown';
 import { Logo } from './Logo';
 import { ClassHomeButton } from './ClassHomeButton';
@@ -940,6 +941,8 @@ export function AppShell() {
 
   return (
     <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-[#313338] text-white">
+      {/* 좌엣지 스와이프로 사이드바 열기(모바일) — 드로어 닫혀 있을 때만 활성 */}
+      {!isSidebarOpen && <EdgeSwipeOpener onOpen={() => setIsSidebarOpen(true)} />}
       <SidebarShell
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
