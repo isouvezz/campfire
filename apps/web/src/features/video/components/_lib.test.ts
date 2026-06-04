@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  shouldShowViewerBanner,
   BREAKOUT_DURATION_MIN_MAX,
   BREAKOUT_DURATION_MIN_MIN,
   BREAKOUT_ROOM_COUNT_MAX,
@@ -845,5 +846,21 @@ describe('sttScreenParticipantId', () => {
   it('마이크 participant_id(원본 identity)와 절대 겹치지 않는다', () => {
     const identity = 'usr-1';
     expect(sttScreenParticipantId(identity)).not.toBe(identity);
+  });
+});
+
+describe('shouldShowViewerBanner', () => {
+  it('viewer + canPublish=false → 배너 표시(정상 viewer)', () => {
+    expect(shouldShowViewerBanner('viewer', false)).toBe(true);
+  });
+  it('viewer + canPublish=undefined(연결 중) → 표시', () => {
+    expect(shouldShowViewerBanner('viewer', undefined)).toBe(true);
+  });
+  it('viewer prop이 stale이어도 실제 canPublish=true면 숨김(버그 수정 핵심)', () => {
+    expect(shouldShowViewerBanner('viewer', true)).toBe(false);
+  });
+  it('publisher면 항상 숨김', () => {
+    expect(shouldShowViewerBanner('publisher', false)).toBe(false);
+    expect(shouldShowViewerBanner('publisher', true)).toBe(false);
   });
 });
