@@ -9,10 +9,10 @@ import { useCustomEmojiCtx } from './CustomEmojiContext';
 import { renderWithCustomEmoji } from '../lib/render-custom-emoji';
 import type { CustomEmojiEntry } from '../lib/render-custom-emoji';
 
-// 채널 멘션 링크(channel:id)가 sanitize에 살아남도록 href 프로토콜에 'channel' 허용.
+// 채널 멘션(channel:id)·사용자 멘션(mention:id) 링크가 sanitize에 살아남도록 href 프로토콜 허용.
 const SANITIZE_SCHEMA = {
   ...defaultSchema,
-  protocols: { ...defaultSchema.protocols, href: [...(defaultSchema.protocols?.['href'] ?? []), 'channel'] },
+  protocols: { ...defaultSchema.protocols, href: [...(defaultSchema.protocols?.['href'] ?? []), 'channel', 'mention'] },
 };
 
 interface MarkdownContentProps {
@@ -31,7 +31,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
         rehypePlugins={[[rehypeSanitize, SANITIZE_SCHEMA], rehypeHighlight]}
         // react-markdown 기본 urlTransform이 channel: 스킴을 빈 문자열로 제거하므로
         // 채널 멘션 링크는 그대로 통과시키고 나머지는 기본 동작에 맡긴다.
-        urlTransform={(url) => (url.startsWith('channel:') ? url : defaultUrlTransform(url))}
+        urlTransform={(url) => (url.startsWith('channel:') || url.startsWith('mention:') ? url : defaultUrlTransform(url))}
         components={{
           // 코드 블록에 복사 버튼
           pre({ children }) {
@@ -83,6 +83,21 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onChannelMentionClick?.(channelId); }}
                   className="cursor-pointer rounded bg-indigo-500/20 px-1 font-medium text-indigo-300 transition-colors hover:bg-indigo-500/30 hover:text-indigo-200"
+                >
+                  {children}
+                </button>
+              );
+            }
+            if (href && href.startsWith('mention:')) {
+              // 사용자 멘션 — 링크 텍스트(@전체닉네임)를 하나로 하이라이트. 클릭 시 잘리지 않은
+              // 전체 이름으로 프로필 팝업(@ 제거). 공백·괄호 닉네임도 끊기지 않음.
+              const text = String(Array.isArray(children) ? children.join('') : children ?? '');
+              const name = text.replace(/^@/, '');
+              return (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onUserMentionClick?.(name, e); }}
+                  className="cursor-pointer rounded bg-blue-500/20 px-0.5 text-blue-400 transition-colors hover:bg-blue-500/30 hover:text-blue-300"
                 >
                   {children}
                 </button>

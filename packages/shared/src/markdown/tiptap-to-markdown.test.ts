@@ -111,3 +111,26 @@ describe('jsonToMarkdown 리스트(중첩 포함)', () => {
     expect(jsonToMarkdown(node)).toBe('- A\n  1. B\n  2. C');
   });
 });
+
+describe('jsonToMarkdown mention (id 임베드)', () => {
+  it('id 있으면 [@label](mention:id) — 공백·괄호 닉네임 전체 보존', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'mention', attrs: { id: 'u-1', label: '오서아3 (이준영테스트중)' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('[@오서아3 (이준영테스트중)](mention:u-1)');
+  });
+
+  it('mention label의 대괄호는 제거(링크 깨짐 방지)', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'mention', attrs: { id: 'u-2', label: 'a]b[c' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('[@abc](mention:u-2)');
+  });
+
+  it('id 없으면 평문 @label 폴백', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'mention', attrs: { label: '홍길동' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('@홍길동');
+  });
+});

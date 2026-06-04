@@ -53,8 +53,12 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       return text;
     }
     case 'mention': {
-      const label = (node.attrs?.['label'] as string | undefined) ?? '';
-      return `@${label}`;
+      // id가 있으면 채널 멘션과 동일하게 id 임베드 링크로 직렬화한다 — 공백·괄호 포함 닉네임도
+      // 링크 텍스트로 보존돼 전체가 하나로 하이라이트된다(평문 `@label`은 `@[\S]+` 정규식이
+      // 첫 공백에서 끊겨 닉네임 일부만 하이라이트되던 문제). label의 []는 링크 문법 깨지므로 제거.
+      const id = String(node.attrs?.['id'] ?? '');
+      const label = String(node.attrs?.['label'] ?? '').replace(/[[\]]/g, '');
+      return id ? `[@${label}](mention:${id})` : `@${label}`;
     }
     case 'groupMention': {
       // ChatInput에서 별도 노드 타입(`groupMention`)으로 등록한 그룹 멘션.
