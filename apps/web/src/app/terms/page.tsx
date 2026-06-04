@@ -1,5 +1,5 @@
-// 문의 이메일은 플레이스홀더입니다. 실제 운영 지원 주소 확정 필요.
-const SUPPORT_EMAIL = 'support@likelion.net';
+// 약관·신고 관련 운영 문의 주소.
+const SUPPORT_EMAIL = 'ax_dev@likelion.net';
 // (주)멋쟁이사자처럼 공식 법적 문서 (Notion 공개 페이지)
 const COMPANY_TERMS_URL = 'https://likelion.notion.site/LIKELION-89ba1354b98d4825af14109aebdd3af9';
 const PRIVACY_URL = 'https://likelion.notion.site/LIKELION-4d3c7ce22a724b3c99950e853dc7589b';
