@@ -77,6 +77,7 @@ import {
   REACTION_EVENT,
   REACTION_LOCAL_SENDER_FALLBACK,
   REACTION_TOPIC,
+  shouldShowViewerBanner,
 } from './_lib';
 
 interface VideoRoomProps {
@@ -420,7 +421,8 @@ function ViewerBanner({ onSwitchToPublisher }: { onSwitchToPublisher?: () => voi
     <>
       {confirmOpen && (
         <ConfirmDialog
-          message="다른 디바이스의 카메라가 끊깁니다. 이 디바이스로 전환할까요?"
+          message="다른 디바이스의 카메라 연결이 끊기고, 이 디바이스에서 카메라를 켤 수 있게 됩니다. 전환할까요?"
+          confirmLabel="이 디바이스로 전환"
           onConfirm={() => { setConfirmOpen(false); onSwitchToPublisher?.(); }}
           onCancel={() => setConfirmOpen(false)}
         />
@@ -471,6 +473,11 @@ function FullRoomBody({
 }) {
   const localFace = useLocalFaceDetection();
   const room = useRoomContext();
+  const { localParticipant } = useLocalParticipant();
+  // 배너는 prop(lectureMode)이 아니라 LiveKit 실제 publish 권한과 함께 게이팅(shouldShowViewerBanner).
+  // takeover로 publisher 재연결됐는데 lectureMode prop이 'viewer'로 stale 남아도 실제 canPublish가
+  // true면 배너 숨김 → "송출 중인데 viewer 배너" 불일치 제거.
+  const showViewerBanner = shouldShowViewerBanner(lectureMode, localParticipant?.permissions?.canPublish);
 
   // 서버 deleteRoom(강의 닫힘) 감지 — ROOM_DELETED 이유로 끊기면 안내 오버레이 후 이동.
   const [closedByHost, setClosedByHost] = useState(false);
@@ -581,7 +588,7 @@ function FullRoomBody({
   return (
     <LocalFaceContext.Provider value={localFace}>
       <ConnectionBanner />
-      {lectureMode === 'viewer' && (
+      {showViewerBanner && (
         <ViewerBanner onSwitchToPublisher={onSwitchToPublisher} />
       )}
       {showRecording && <RaisedHandsPanel />}

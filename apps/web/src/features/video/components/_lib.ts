@@ -594,3 +594,17 @@ export function encodeReactionPayload(emoji: ReactionEmoji): Uint8Array {
 export function nextReactionId(counter: number, now: number = Date.now()): string {
   return `${now}-${counter}`;
 }
+
+/**
+ * viewer 배너("다른 디바이스에서 카메라 사용 중" + 전환 버튼) 노출 여부.
+ *
+ * Why: lectureMode prop(서버 토큰 결정값)만 보면, takeover로 publisher 재연결됐는데 prop이
+ * 'viewer'로 stale 남을 때 "내 카메라가 송출 중인데 viewer 배너가 뜨는" 불일치가 생긴다.
+ * → LiveKit 실제 publish 권한(canPublish)이 true면 배너를 숨겨 현실과 일치시킨다.
+ */
+export function shouldShowViewerBanner(
+  lectureMode: 'publisher' | 'viewer',
+  canPublish: boolean | undefined,
+): boolean {
+  return lectureMode === 'viewer' && canPublish !== true;
+}
