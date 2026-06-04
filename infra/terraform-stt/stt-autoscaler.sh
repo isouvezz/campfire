@@ -63,8 +63,10 @@ for id in "${ALL_IDS[@]}"; do
     if [ "$running" != true ]; then
       echo "start $svc"; (cd "$COMPOSE_DIR" && docker compose up -d "$svc")
     fi
-    # WS 포트 헬스 — 컨테이너 내부에서 TCP 확인
-    if docker exec "$svc" sh -c "nc -z 127.0.0.1 ${port}" 2>/dev/null; then
+    # WS 포트 헬스 — daglo 이미지(무수정)에 nc가 없을 수 있으므로 컨테이너 내부가 아니라
+    # 호스트에서 stt-net 상의 컨테이너 IP로 직접 TCP 확인(호스트는 user-defined bridge 도달 가능).
+    ip="$(docker inspect -f '{{.NetworkSettings.Networks.stt-net.IPAddress}}' "$svc" 2>/dev/null || true)"
+    if [ -n "$ip" ] && nc -z -w2 "$ip" "$port" 2>/dev/null; then
       STATUS_ITEMS+=("{\"dagloId\":\"$id\",\"status\":\"up\"}")
     else
       STATUS_ITEMS+=("{\"dagloId\":\"$id\",\"status\":\"down\"}")

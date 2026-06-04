@@ -37,6 +37,9 @@ services:
     image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
     container_name: daglo-vosk-server-2
     restart: "no"
+    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
+    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+    profiles: ["scale"]
     env_file:
       - /opt/stt/.env
     environment:
@@ -55,6 +58,9 @@ services:
     image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
     container_name: daglo-vosk-server-3
     restart: "no"
+    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
+    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+    profiles: ["scale"]
     env_file:
       - /opt/stt/.env
     environment:
@@ -73,6 +79,9 @@ services:
     image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
     container_name: daglo-vosk-server-4
     restart: "no"
+    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
+    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+    profiles: ["scale"]
     env_file:
       - /opt/stt/.env
     environment:
