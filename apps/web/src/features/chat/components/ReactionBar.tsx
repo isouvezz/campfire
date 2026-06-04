@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactionGroup } from '@campfire/shared';
 import { useCustomEmojiCtx } from './CustomEmojiContext';
 import { hapticLight } from '@/lib/mobile-bridge';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { formatReactors } from '../lib/format-reactors';
 
 interface ReactionBarProps {
   messageId: string;
@@ -91,28 +93,30 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
   return (
     <div className="mt-0.5 flex flex-wrap gap-1">
       {reactions.map((r) => (
-        <button
-          key={r.emoji}
-          onClick={() => toggleReaction(r.emoji)}
-          title={r.users.join(', ')}
-          aria-pressed={r.reacted}
-          aria-label={`${r.emoji} ${r.count}명, ${r.reacted ? '반응 취소' : '반응 추가'}`}
-          className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-all duration-150 hover:scale-105 ${
-            r.reacted
-              ? 'border-orange-500/50 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20'
-              : 'border-zinc-700 bg-zinc-800/50 text-zinc-400 hover:border-zinc-600 hover:bg-zinc-700/50'
-          }`}
-        >
-          {(() => {
-            const m = CUSTOM_EMOJI_RE.exec(r.emoji);
-            const name = m?.[1];
-            const entry = name ? customEmojiMap.get(name) : undefined;
-            return entry
-              ? <img src={entry.url} alt={r.emoji} title={r.emoji} className="inline-block h-4 w-4 align-text-bottom" draggable={false} />
-              : <span>{r.emoji}</span>;
-          })()}
-          <span>{r.count}</span>
-        </button>
+        // 슬랙식 — 칩 hover 시 누가 반응했는지(본인은 "나", 다수면 "외 N명") 표시.
+        // 반응 칩은 스크롤 컨테이너 하단에 있어 placement="top"으로 잘림 방지(슬랙과 동일하게 위로).
+        <Tooltip key={r.emoji} text={formatReactors(r.users, currentUserName)} placement="top">
+          <button
+            onClick={() => toggleReaction(r.emoji)}
+            aria-pressed={r.reacted}
+            aria-label={`${r.emoji} ${r.count}명, ${r.reacted ? '반응 취소' : '반응 추가'}`}
+            className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-all duration-150 hover:scale-105 ${
+              r.reacted
+                ? 'border-orange-500/50 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20'
+                : 'border-zinc-700 bg-zinc-800/50 text-zinc-400 hover:border-zinc-600 hover:bg-zinc-700/50'
+            }`}
+          >
+            {(() => {
+              const m = CUSTOM_EMOJI_RE.exec(r.emoji);
+              const name = m?.[1];
+              const entry = name ? customEmojiMap.get(name) : undefined;
+              return entry
+                ? <img src={entry.url} alt={r.emoji} title={r.emoji} className="inline-block h-4 w-4 align-text-bottom" draggable={false} />
+                : <span>{r.emoji}</span>;
+            })()}
+            <span>{r.count}</span>
+          </button>
+        </Tooltip>
       ))}
     </div>
   );
