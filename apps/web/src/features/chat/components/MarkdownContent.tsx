@@ -93,7 +93,8 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-400 underline hover:text-blue-300"
+                // 긴 URL(공백 없는 토큰)이 모바일에서 줄바꿈 안 돼 가로로 뻗던 문제 → break-words로 폭 안에서 줄바꿈.
+                className="break-words text-blue-400 underline hover:text-blue-300"
               >
                 {children}
               </a>
@@ -147,7 +148,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
     [content, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, map],
   );
 
-  return <div className="prose-sm max-w-none text-sm text-zinc-300">{rendered}</div>;
+  return <div className="prose-sm max-w-none break-words text-sm text-zinc-300">{rendered}</div>;
 });
 
 function highlightMentions(
