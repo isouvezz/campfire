@@ -2,8 +2,9 @@
 
 /** 정규화 박스(0~1). 캡쳐/표시/저장 공용. */
 export interface FaceBox { x: number; y: number; w: number; h: number }
-/** 검출 1건 결과. */
-export interface FaceResult { score: number; box: FaceBox }
+/** 검출 1건 결과. box는 "전체 카메라 프레임" 기준 정규화. frameW/frameH는 추론에 쓴
+ *  프레임 픽셀 크기 — object-fit:cover 표시 보정(projectBoxToCover)에 필요. */
+export interface FaceResult { score: number; box: FaceBox; frameW?: number; frameH?: number }
 
 /** MediaPipe Detection의 최소 형태(테스트·래퍼 공용). */
 export interface RawDetection {
@@ -35,6 +36,42 @@ export function toNormalizedBox(
     w: clamp01(raw.width / srcW),
     h: clamp01(raw.height / srcH),
   };
+}
+
+/**
+ * 전체 프레임 기준 정규화 박스를, object-fit:cover로 표시되는 컨테이너 기준 정규화 박스로 변환.
+ * cover는 프레임을 컨테이너에 "채우고" 넘치는 쪽을 크롭하므로, 프레임 종횡비와 컨테이너 종횡비가
+ * 다르면 보이는 영역이 프레임의 일부(중앙)뿐이다. 그만큼 좌표를 스케일·오프셋 보정한다.
+ * mirrored면(전면 카메라 미러 표시) 컨테이너 좌표계에서 x를 좌우 반전.
+ * 종횡비 정보가 없으면(frameAspect/containerAspect ≤ 0) 크롭 보정은 생략하고 미러만 적용.
+ */
+export function projectBoxToCover(
+  box: FaceBox,
+  frameAspect: number,
+  containerAspect: number,
+  mirrored: boolean,
+): FaceBox {
+  let { x, y } = box;
+  const { w, h } = box;
+  if (frameAspect > 0 && containerAspect > 0) {
+    if (frameAspect > containerAspect) {
+      // 프레임이 더 넓음 → 높이에 맞춰 채우고 좌우 크롭. 보이는 가로 비율 = container/frame.
+      const visible = containerAspect / frameAspect;
+      const offset = (1 - visible) / 2;
+      x = (x - offset) / visible;
+      return mirroredX({ x, y, w: w / visible, h }, mirrored);
+    }
+    // 프레임이 더 좁음(또는 같음) → 너비에 맞춰 채우고 상하 크롭. 보이는 세로 비율 = frame/container.
+    const visible = frameAspect / containerAspect;
+    const offset = (1 - visible) / 2;
+    y = (y - offset) / visible;
+    return mirroredX({ x, y, w, h: h / visible }, mirrored);
+  }
+  return mirroredX({ x, y, w, h }, mirrored);
+}
+
+function mirroredX(box: FaceBox, mirrored: boolean): FaceBox {
+  return mirrored ? { ...box, x: 1 - box.x - box.w } : box;
 }
 
 export function pickPrimaryDetection<T extends RawDetection>(detections: T[]): T | null {

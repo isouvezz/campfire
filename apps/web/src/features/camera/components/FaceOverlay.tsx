@@ -1,7 +1,8 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { confidenceToPercent } from '../lib/face-detect-lib';
+import { confidenceToPercent, projectBoxToCover } from '../lib/face-detect-lib';
 import type { FaceOverlayState } from '../lib/face-detect-lib';
 
 /**
@@ -13,6 +14,20 @@ import type { FaceOverlayState } from '../lib/face-detect-lib';
  * 우상단은 참가자 상태칩(마이크/카메라) 영역이라 좌상단에 배치.
  */
 export function FaceOverlay({ state, variant = 'full', mirrored = false }: { state: FaceOverlayState; variant?: 'full' | 'dot'; mirrored?: boolean }) {
+  // 오버레이 컨테이너(비디오와 같은 박스)의 종횡비 측정 — object-fit:cover 크롭 보정에 필요.
+  const pillRef = useRef<HTMLDivElement>(null);
+  const [containerAspect, setContainerAspect] = useState(0);
+  useEffect(() => {
+    const el = pillRef.current?.parentElement;
+    if (!el) return;
+    const update = () => setContainerAspect(el.clientHeight > 0 ? el.clientWidth / el.clientHeight : 0);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [state.status]);
+
   if (state.status === 'loading') return null;
   const face = state.status === 'detected' ? state.face : null;
 
@@ -38,7 +53,7 @@ export function FaceOverlay({ state, variant = 'full', mirrored = false }: { sta
 
   return (
     <>
-      <div className="pointer-events-none absolute left-1.5 top-1.5 flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-white">
+      <div ref={pillRef} className="pointer-events-none absolute left-1.5 top-1.5 flex items-center gap-1.5 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-white">
         {face ? (
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 [animation-duration:2s] bg-emerald-400" />
@@ -50,21 +65,24 @@ export function FaceOverlay({ state, variant = 'full', mirrored = false }: { sta
         {face ? '온라인' : '자리 비움'}
       </div>
       {face && (() => {
-        // 박스를 컨테이너(0~1) 안으로 clamp. toNormalizedBox는 x·y·w·h를 각각 clamp하지만
-        // x+w·y+h 합이 1을 넘을 수 있어 하단 컨트롤바 위로 넘치므로 너비·높이를 잘라 가둔다.
-        const bx = Math.min(Math.max(face.box.x, 0), 1);
-        const by = Math.min(Math.max(face.box.y, 0), 1);
-        const bw = Math.min(Math.max(face.box.w, 0), 1 - bx);
-        const bh = Math.min(Math.max(face.box.h, 0), 1 - by);
+        // 얼굴 좌표는 "전체 프레임" 기준이지만 비디오는 object-fit:cover로 크롭돼 표시되므로
+        // 프레임/컨테이너 종횡비 차이만큼 좌표를 보정한다(미러도 여기서 처리). Android 전면
+        // 카메라 종횡비가 컨테이너와 크게 달라 박스가 어긋나던 문제의 핵심 보정.
+        const frameAspect = face.frameW && face.frameH ? face.frameW / face.frameH : 0;
+        const proj = projectBoxToCover(face.box, frameAspect, containerAspect, mirrored);
+        // 박스를 컨테이너(0~1) 안으로 clamp. x·y·w·h를 각각 clamp하되 x+w·y+h 합이 1을 넘으면
+        // 너비·높이를 잘라 가둔다(하단 컨트롤바 위로 넘침 방지).
+        const bx = Math.min(Math.max(proj.x, 0), 1);
+        const by = Math.min(Math.max(proj.y, 0), 1);
+        const bw = Math.min(Math.max(proj.w, 0), 1 - bx);
+        const bh = Math.min(Math.max(proj.h, 0), 1 - by);
         // 부동소수 잡음(예: 1-0.8=0.199999…) 제거 — 소수 2자리 %로 반올림.
         const pct = (n: number) => `${Math.round(n * 10000) / 100}%`;
         return (
           <div
             className="pointer-events-none absolute rounded-sm border-2 border-emerald-400/80"
             style={{
-              // 비디오가 미러(-scale-x-100)일 땐 박스 x도 좌우 반전해야 얼굴 위에 정렬됨
-              // (얼굴 좌표는 미러 안 된 원본 스트림 기준). 라벨 텍스트는 그대로라 가독성 유지.
-              left: mirrored ? pct(1 - bx - bw) : pct(bx),
+              left: pct(bx),
               top: pct(by),
               width: pct(bw),
               height: pct(bh),

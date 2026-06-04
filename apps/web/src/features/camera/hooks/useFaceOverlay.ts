@@ -51,7 +51,11 @@ export function useFaceOverlay(videoEl: HTMLVideoElement | null, enabled: boolea
       interval = decideIntervalMs(performance.now() - t0);
       if (cancelledRef.current) return;
       // 임계값 미만(저신뢰 오탐, 예: 컵 0.32)은 미검출로 취급 — 캡쳐와 동일 기준.
-      const gated = isFaceDetected(result?.score) ? result : null;
+      // 프레임 픽셀 크기를 함께 실어 보내 오버레이가 object-fit:cover 크롭을 보정하게 한다.
+      const gated =
+        isFaceDetected(result?.score) && result
+          ? { ...result, frameW: v.videoWidth, frameH: v.videoHeight }
+          : null;
       setState((prev) => reduceFaceOverlay(prev, gated));
       timer = setTimeout(() => void tick(), interval);
     }

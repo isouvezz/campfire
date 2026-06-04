@@ -7,11 +7,57 @@ import {
   parseFaceBox,
   decideIntervalMs,
   reduceFaceOverlay,
+  projectBoxToCover,
   INITIAL_FACE_OVERLAY,
   ABSENT_GRACE_TICKS,
   FACE_DETECTED_THRESHOLD,
   type FaceResult,
 } from './face-detect-lib';
+
+describe('projectBoxToCover', () => {
+  const box = { x: 0.4, y: 0.4, w: 0.2, h: 0.2 }; // 중앙 박스
+
+  it('프레임==컨테이너 종횡비면 좌표 불변(크롭 없음)', () => {
+    expect(projectBoxToCover(box, 16 / 9, 16 / 9, false)).toEqual(box);
+  });
+
+  it('종횡비 정보 없으면(0) 크롭 보정 생략, 좌표 불변', () => {
+    expect(projectBoxToCover(box, 0, 0, false)).toEqual(box);
+  });
+
+  it('프레임이 더 넓음(좌우 크롭): x·w를 확대, y·h 불변', () => {
+    // frame 2.0, container 1.0 → 보이는 가로 비율 0.5, offset 0.25
+    // 중앙(0.4)은 (0.4-0.25)/0.5=0.3, w 0.2/0.5=0.4
+    const r = projectBoxToCover(box, 2, 1, false);
+    expect(r.x).toBeCloseTo(0.3, 5);
+    expect(r.w).toBeCloseTo(0.4, 5);
+    expect(r.y).toBeCloseTo(0.4, 5);
+    expect(r.h).toBeCloseTo(0.2, 5);
+  });
+
+  it('프레임이 더 좁음(상하 크롭): y·h를 확대, x·w 불변', () => {
+    // frame 1.0, container 2.0 → 보이는 세로 비율 0.5, offset 0.25
+    const r = projectBoxToCover(box, 1, 2, false);
+    expect(r.y).toBeCloseTo(0.3, 5);
+    expect(r.h).toBeCloseTo(0.4, 5);
+    expect(r.x).toBeCloseTo(0.4, 5);
+    expect(r.w).toBeCloseTo(0.2, 5);
+  });
+
+  it('mirrored: 크롭 보정 후 컨테이너 좌표계에서 x를 좌우 반전', () => {
+    // 좌우 크롭 후 x=0.3 w=0.4 → 미러 x = 1-0.3-0.4 = 0.3
+    const r = projectBoxToCover(box, 2, 1, true);
+    expect(r.x).toBeCloseTo(0.3, 5);
+    expect(r.w).toBeCloseTo(0.4, 5);
+  });
+
+  it('mirrored + 비대칭 박스: 1-x-w로 반전', () => {
+    // 종횡비 동일(크롭 없음), box x0.1 w0.3 → 미러 x = 1-0.1-0.3 = 0.6
+    const r = projectBoxToCover({ x: 0.1, y: 0.2, w: 0.3, h: 0.3 }, 1, 1, true);
+    expect(r.x).toBeCloseTo(0.6, 5);
+    expect(r.w).toBeCloseTo(0.3, 5);
+  });
+});
 
 describe('toNormalizedBox', () => {
   it('픽셀 박스를 0~1로 정규화', () => {
