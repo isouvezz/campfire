@@ -47,6 +47,24 @@ describe('useLectureStatus 실시간 푸시', () => {
     expect(result.current.open).toBe(false);
   });
 
+  it('진행 중이던 stale 폴이 더 최신 push(open=true)를 덮지 않음', async () => {
+    // 폴을 수동 resolve로 제어 — mount 폴이 in-flight인 동안 push 도착 시나리오.
+    let resolvePoll: () => void = () => {};
+    const pollGate = new Promise<void>((r) => { resolvePoll = r; });
+    vi.stubGlobal('fetch', vi.fn(() =>
+      pollGate.then(() => ({ ok: true, json: async () => ({ data: { open: false, aiSummaryEnabled: true } }) })),
+    ));
+
+    const { result } = renderHook(() => useLectureStatus('c1'));
+    // mount 폴이 시작됨(아직 미resolve). 그 사이 강의 열림 push 도착.
+    pushLectureStatus({ classId: 'c1', open: true });
+    expect(result.current.open).toBe(true);
+
+    // 이제 stale 폴(open=false)을 resolve — push가 더 최신이므로 덮으면 안 됨.
+    await act(async () => { resolvePoll(); await pollGate; await Promise.resolve(); await Promise.resolve(); });
+    expect(result.current.open).toBe(true); // push 유지 ✓
+  });
+
   it('언마운트 후 푸시는 무시(리스너 해제)', async () => {
     const { result, unmount } = renderHook(() => useLectureStatus('c1'));
     await waitFor(() => expect(result.current.open).toBe(false));
