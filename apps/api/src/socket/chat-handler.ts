@@ -412,6 +412,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       const broadcastPayload = {
         id: message.id,
         channelId: message.channelId,
+        classId: channel.classId,
         userId: socket.user.id,
         userName: socket.user.name,
         userAvatarUrl: message.user.avatarUrl,

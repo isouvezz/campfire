@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shouldNotifyMention } from './mention-toast';
+import { shouldNotifyMention, notificationTarget } from './mention-toast';
 
 const base = { channelId: 'c1' };
 
@@ -79,5 +79,42 @@ describe('shouldNotifyMention', () => {
       payload: { ...base, mentionedUserIds: ['me'] },
       currentUserId: 'me', activeChannelId: 'other', isDnd: false,
     })).toBe(true);
+  });
+});
+
+describe('notificationTarget', () => {
+  it('다른 클래스 채널: payload.classId로 올바른 클래스 chat 경로(활성 클래스 무시)', () => {
+    // 활성 클래스는 classA인데 알림은 classB 채널 것 → classB로 가야 함(과거 버그: classA/dm으로 갔음)
+    const { url, isDm } = notificationTarget({
+      channelId: 'chB', classId: 'classB', isDirectMessage: false,
+      knownChannel: null, activeClassId: 'classA',
+    });
+    expect(url).toBe('/c/classB/chat/chB');
+    expect(isDm).toBe(false);
+  });
+
+  it('payload.classId 없으면(구버전) 로드된 채널의 classId fallback', () => {
+    const { url } = notificationTarget({
+      channelId: 'ch1', isDirectMessage: false,
+      knownChannel: { classId: 'classA', type: 'TEXT' }, activeClassId: 'classA',
+    });
+    expect(url).toBe('/c/classA/chat/ch1');
+  });
+
+  it('DM: classId 있으면 인-클래스 dm 경로', () => {
+    const { url, isDm } = notificationTarget({
+      channelId: 'dm1', classId: 'classB', isDirectMessage: true,
+      knownChannel: null, activeClassId: 'classA',
+    });
+    expect(url).toBe('/c/classB/dm/dm1');
+    expect(isDm).toBe(true);
+  });
+
+  it('DM이고 classId 전무하면 글로벌 dm 경로', () => {
+    const { url } = notificationTarget({
+      channelId: 'dm1', classId: null, isDirectMessage: true,
+      knownChannel: null, activeClassId: null,
+    });
+    expect(url).toBe('/dm/dm1');
   });
 });

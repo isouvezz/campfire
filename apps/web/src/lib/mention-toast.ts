@@ -60,3 +60,26 @@ export function shouldNotifyMention({
   if (isActivelyViewing && payload.channelId === activeChannelId) return false;
   return isMentionForUser(payload, currentUserId);
 }
+
+/**
+ * 알림 클릭 시 이동할 경로 계산 — 메시지의 실제 classId를 권위로 사용한다.
+ *
+ * 다른 클래스 채널 알림이 와도 payload.classId로 올바른 클래스 경로를 만든다.
+ * (과거: 활성 클래스의 채널 목록에 없으면 활성 classId로 추측 + DM으로 잘못 분기 → 엉뚱한 클래스 채널이 열림)
+ * classId 우선순위: payload.classId(서버 권위) → 활성 클래스에 로드된 채널의 classId → 현재 활성 클래스.
+ * 채널/DM 분기는 ch 존재 여부가 아니라 isDirectMessage로 한다.
+ */
+export function notificationTarget(opts: {
+  channelId: string;
+  classId?: string | null;
+  isDirectMessage?: boolean;
+  knownChannel?: { classId: string; type: string } | null;
+  activeClassId?: string | null;
+}): { url: string; isDm: boolean } {
+  const classId = opts.classId ?? opts.knownChannel?.classId ?? opts.activeClassId ?? null;
+  const isDm = opts.isDirectMessage ?? (opts.knownChannel?.type === 'DM');
+  const url = isDm
+    ? (classId ? `/c/${classId}/dm/${opts.channelId}` : `/dm/${opts.channelId}`)
+    : `/c/${classId}/chat/${opts.channelId}`;
+  return { url, isDm };
+}

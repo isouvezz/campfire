@@ -9,7 +9,7 @@ import { ClassDropdown } from './ClassDropdown';
 import { Logo } from './Logo';
 import { ClassHomeButton } from './ClassHomeButton';
 import { MentionToastStack } from './MentionToastStack';
-import { shouldNotifyMention, type MentionToastData } from '@/lib/mention-toast';
+import { shouldNotifyMention, notificationTarget, type MentionToastData } from '@/lib/mention-toast';
 import { ActiveSidebar } from './ActiveSidebar';
 import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
@@ -293,7 +293,7 @@ export function AppShell() {
   useEffect(() => {
     if (!socket) return;
     function handleNotification(payload: {
-      userName: string; userId: string; content: string; channelId: string;
+      userName: string; userId: string; content: string; channelId: string; classId?: string;
       userAvatarUrl?: string | null;
       mentionedUserIds?: string[]; mentionsEveryone?: boolean; isDirectMessage?: boolean;
     }) {
@@ -316,11 +316,14 @@ export function AppShell() {
       });
       if (notify) {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
-        const classId = ch?.classId || selectedClassIdRef.current;
-        const url = ch
-          ? `/c/${classId}/chat/${payload.channelId}`
-          : (classId ? `/c/${classId}/dm/${payload.channelId}` : `/dm/${payload.channelId}`);
-        const isDm = payload.isDirectMessage ?? (ch?.type === 'DM' || (!ch && !classId));
+        // 메시지의 실제 classId를 권위로 사용 — 다른 클래스 채널 알림이 활성 클래스로 잘못 열리던 버그 방지.
+        const { url, isDm } = notificationTarget({
+          channelId: payload.channelId,
+          classId: payload.classId,
+          isDirectMessage: payload.isDirectMessage,
+          knownChannel: ch ? { classId: ch.classId, type: ch.type } : null,
+          activeClassId: selectedClassIdRef.current,
+        });
 
         // 보고 있는 중(visible+포커스)이면 인앱 토스트, 아니면(최소화·숨김·포커스 아님) OS 알림.
         if (isActivelyViewing) {
