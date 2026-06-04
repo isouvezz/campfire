@@ -71,12 +71,8 @@ export function ProfileFooter({
   function handleStatusChange(status: string) {
     const s = status.toLowerCase();
     setUserStatus(s);
-    fetch('/api/v1/users/me', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    }).catch(() => {});
-    // 소켓으로 실시간 전파
+    // 수동 상태(DND/INVISIBLE/IDLE/ONLINE)는 소켓으로 서버에 전파 — 서버(presence-handler)가
+    // 유저 단위 override로 반영하고 DB.status를 단독 영속한다(클라 PATCH 제거: 멀티 디바이스 집계 일관성).
     window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: status.toUpperCase() } }));
   }
 

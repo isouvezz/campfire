@@ -225,14 +225,11 @@ export function AppShell() {
     return () => { socket.off('presence:update', onUpdate); socket.off('presence:initial', onInitial); };
   }, [socket, session?.user?.id]);
 
-  // 자동 상태 변경 공통 경로: CustomEvent 전파 + 서버 영속. 활동(useAutoIdle)·얼굴(useFacePresence) 공용.
+  // 자동 상태 변경 공통 경로: CustomEvent 전파(로컬 UI 즉시) + auto 플래그로 소켓 emit.
+  // 활동(useAutoIdle)·얼굴(useFacePresence) 공용. DB 영속은 서버(presence-handler)가 멀티 디바이스
+  // 집계 후 단독 수행 — 클라가 직접 PATCH하면 기기마다 DB.status를 덮어써 플립/쓰기폭주를 유발하므로 제거.
   const applyAutoStatus = useCallback((next: 'ONLINE' | 'IDLE') => {
-    window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: next } }));
-    fetch('/api/v1/users/me', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: next }),
-    }).catch(() => {});
+    window.dispatchEvent(new CustomEvent('user-status-change', { detail: { status: next, auto: true } }));
   }, []);
 
   // 카메라 ON + 얼굴 토글 ON(facePresent !== null)이면 얼굴이 presence를 구동 → 활동 기반 정지.
