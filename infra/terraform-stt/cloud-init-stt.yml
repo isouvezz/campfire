@@ -84,18 +84,49 @@ write_files:
           labels:
             service: daglo-vosk-server-1
 
-        # Phase 2 증설 시 주석 해제 — 동일 인스턴스에 두 번째 슬롯 풀.
-        # daglo-vosk-server2:
-        #   extends:
-        #     file: daglo-vosk-server.base.yml
-        #     service: daglo-vosk-base
-        #   container_name: daglo-vosk-server2
-        #   expose:
-        #     - "2701"
-        #   environment:
-        #     - WEBSOCKET_PORT=2701
-        #   labels:
-        #     service: daglo-vosk-server-2
+        # daglo-2..4 — 자동 증설 대상. profile "scale"로 격리해 부팅 `docker compose up -d`가
+        # 건너뛰고, 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+        daglo-vosk-server-2:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-2
+          restart: "no"
+          profiles: ["scale"]
+          expose:
+            - "2701"
+          environment:
+            - WEBSOCKET_PORT=2701
+          labels:
+            service: daglo-vosk-server-2
+
+        daglo-vosk-server-3:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-3
+          restart: "no"
+          profiles: ["scale"]
+          expose:
+            - "2702"
+          environment:
+            - WEBSOCKET_PORT=2702
+          labels:
+            service: daglo-vosk-server-3
+
+        daglo-vosk-server-4:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-4
+          restart: "no"
+          profiles: ["scale"]
+          expose:
+            - "2703"
+          environment:
+            - WEBSOCKET_PORT=2703
+          labels:
+            service: daglo-vosk-server-4
 
         nginx:
           image: nginx:1.27-alpine
@@ -174,8 +205,11 @@ write_files:
           ''      close;
         }
 
+        # daglo-1(베이스)은 항상 가동 → static upstream.
         upstream daglo-1 { server daglo-vosk-server:2700; }
-        # upstream daglo-2 { server daglo-vosk-server2:2701; }  # Phase 2
+        # daglo-2..4는 부팅 시 미가동이라 시작 시 upstream을 해석하면 nginx 기동 실패 →
+        # docker 임베디드 DNS(127.0.0.11)를 resolver로, proxy_pass에 변수를 써서 요청 시점 해석.
+        resolver 127.0.0.11 ipv6=off valid=10s;
 
         server {
           listen 443 ssl;
@@ -199,14 +233,39 @@ write_files:
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
           }
 
-          # Phase 2 — 주석 해제 시 daglo-vosk-server2도 활성화.
-          # location /daglo-2 {
-          #   rewrite ^/daglo-2/?(.*)$ /$1 break;
-          #   proxy_pass http://daglo-2;
-          #   proxy_http_version 1.1;
-          #   proxy_set_header Upgrade $http_upgrade;
-          #   proxy_set_header Connection $connection_upgrade;
-          # }
+          # daglo-2..4: 변수 proxy_pass — resolver로 요청 시점 해석(미가동 시 502, 무해).
+          location /daglo-2 {
+            set $daglo_up daglo-vosk-server-2:2701;
+            rewrite ^/daglo-2/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /daglo-3 {
+            set $daglo_up daglo-vosk-server-3:2702;
+            rewrite ^/daglo-3/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /daglo-4 {
+            set $daglo_up daglo-vosk-server-4:2703;
+            rewrite ^/daglo-4/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
         }
       }
 
@@ -344,6 +403,57 @@ write_files:
       [Install]
       WantedBy=timers.target
 
+  # ============================================
+  # 자동 증설 — autoscaler.env + 리코실러 스크립트(base64) + systemd 15초 타이머
+  # ============================================
+  - path: /opt/stt/autoscaler.env
+    permissions: '0600'
+    owner: root:root
+    content: |
+      # 리코실러가 폴링할 Campfire API base + scale 엔드포인트 HMAC 시크릿(업로더와 공유).
+      CAMPFIRE_API_BASE=${campfire_api_url}
+      STT_CALLBACK_SECRET=${stt_callback_secret}
+
+  # 리코실러 스크립트는 bash 변수 전개가 많아 templatefile 보간과 충돌하므로 filebase64로
+  # 원본을 그대로 주입(이스케이프 불필요·드리프트 없음). runcmd에서 디코드 후 chmod.
+  - path: /opt/stt/stt-autoscaler.sh.b64
+    permissions: '0644'
+    owner: root:root
+    content: |
+      ${autoscaler_sh_b64}
+
+  - path: /etc/systemd/system/stt-autoscaler.service
+    permissions: '0644'
+    owner: root:root
+    content: |
+      [Unit]
+      Description=STT autoscaler reconciler (oneshot)
+      After=network-online.target docker.service
+      Wants=network-online.target
+
+      [Service]
+      Type=oneshot
+      User=root
+      Group=root
+      ExecStart=/opt/stt/stt-autoscaler.sh
+      Nice=10
+
+  - path: /etc/systemd/system/stt-autoscaler.timer
+    permissions: '0644'
+    owner: root:root
+    content: |
+      [Unit]
+      Description=Run stt-autoscaler periodically (15s)
+
+      [Timer]
+      OnBootSec=90s
+      OnUnitActiveSec=15s
+      AccuracySec=1s
+      Unit=stt-autoscaler.service
+
+      [Install]
+      WantedBy=timers.target
+
 runcmd:
   # ============================================
   # Docker 설치 (egress/livekit과 동일)
@@ -354,7 +464,8 @@ runcmd:
   - |
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
   - apt-get update
-  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin iptables-persistent
+  # jq/netcat-openbsd: 자동 증설 리코실러가 JSON 파싱 + 컨테이너 포트 헬스체크에 사용.
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin iptables-persistent jq netcat-openbsd
 
   - usermod -aG docker ubuntu
 
@@ -388,15 +499,23 @@ runcmd:
   - netfilter-persistent save
 
   # ============================================
-  # docker compose up — Daglo + nginx + 관측 컨테이너
+  # 자동 증설 리코실러 스크립트 디코드 (filebase64 → 실행 파일)
+  # ============================================
+  - base64 -d /opt/stt/stt-autoscaler.sh.b64 > /opt/stt/stt-autoscaler.sh
+  - chmod 0755 /opt/stt/stt-autoscaler.sh
+
+  # ============================================
+  # docker compose up — Daglo(base) + nginx + 관측 컨테이너.
+  # profile "scale"의 daglo-2..4는 제외되고, 리코실러가 필요 시 명시 기동.
   # ============================================
   - cd /opt/stt && docker compose up -d
 
   # ============================================
-  # systemd 타이머 활성화 — 부팅 60s 후 첫 실행, 이후 5분 주기.
+  # systemd 타이머 활성화 — 업로더(5분) + 자동 증설 리코실러(15초).
   # ============================================
   - systemctl daemon-reload
   - systemctl enable --now stt-uploader-oci.timer
+  - systemctl enable --now stt-autoscaler.timer
 
   - touch /opt/stt/.cloud-init-done
 
