@@ -10,6 +10,8 @@ import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
   classId: string | null;
+  /** pip 모바일 콜바에 표시할 클래스/채널 이름. */
+  channelName?: string;
   connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean; mode: 'publisher' | 'viewer'; aiSummaryEnabled: boolean } | null;
   isConnecting: boolean;
   error: string | null;
@@ -27,7 +29,7 @@ interface VideoPanelProps {
 }
 
 export function VideoPanel({
-  classId, connection, isConnecting, error, isActiveTab, socket,
+  classId, channelName, connection, isConnecting, error, isActiveTab, socket,
   currentUserId, currentClassRole, isAdmin = false, onConnect, onDisconnect, onSwitchToVideoTab, onNavigateDm,
 }: VideoPanelProps) {
   // 브레이크아웃룸 — 의도적으로 비활성화 (Phase 1).
@@ -110,6 +112,7 @@ export function VideoPanel({
             canViewAttendance={canViewAttendance}
             classId={classId}
             roomName={connection.roomName}
+            channelName={channelName}
             lectureMode={connection.mode}
             aiSummaryEnabled={connection.aiSummaryEnabled}
             onSwitchToPublisher={() => onConnect(classId, 'publisher')}

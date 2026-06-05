@@ -712,6 +712,9 @@ export function ChatPanel({
           )}
         </div>
 
+        {/* 모바일 통화 바 슬롯 — MobileCallBar가 portal로 채움. 통화 중에만 채워지고 비면 숨김. 데스크톱은 미사용. */}
+        <div id="mobile-callbar-slot" className="md:hidden empty:hidden" />
+
         <MessageList
           channelId={channelId}
           classId={classId}
