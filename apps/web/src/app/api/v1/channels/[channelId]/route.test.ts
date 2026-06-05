@@ -168,4 +168,24 @@ describe('DELETE /api/v1/channels/[channelId]', () => {
     const res = await DELETE(req, ctx);
     expect(res.status).toBe(200);
   });
+
+  it('공지(ANNOUNCEMENT) 채널도 관리권한자가 삭제할 수 있다', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'USER' } } as never);
+    vi.mocked(prisma.channel.findUnique).mockResolvedValue({ ...baseChannel, type: 'ANNOUNCEMENT' } as never);
+    vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'INSTRUCTOR' } as never);
+    vi.mocked(prisma.channelMember.deleteMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.voiceParticipant.deleteMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.reaction.deleteMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.attachment.deleteMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.channelReadState.deleteMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.message.deleteMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.channel.delete).mockResolvedValue({ ...baseChannel, type: 'ANNOUNCEMENT' } as never);
+    vi.mocked(prisma.$transaction).mockImplementation(async (ops: unknown) => {
+      if (Array.isArray(ops)) return Promise.all(ops);
+      return (ops as () => Promise<unknown>)();
+    });
+    const req = new NextRequest('http://localhost/api/v1/channels/ch-1', { method: 'DELETE' });
+    const res = await DELETE(req, ctx);
+    expect(res.status).toBe(200);
+  });
 });

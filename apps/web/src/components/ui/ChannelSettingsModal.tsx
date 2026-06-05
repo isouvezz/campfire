@@ -181,11 +181,14 @@ export function ChannelSettingsModal({
               </div>
             )}
 
-            {canEdit && (channelType === 'ANNOUNCEMENT' ? (
+            {canEdit && channelType === 'ANNOUNCEMENT' && (
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300/80">
                 📢 공지 채널은 강사·매니저만 메시지를 작성할 수 있습니다.
               </div>
-            ) : (
+            )}
+
+            {/* 삭제는 DM 외 모든 채널(텍스트·화상·공지)에서 관리권한자가 가능 — API와 일관 */}
+            {canEdit && (
               <div className="border-t border-zinc-700 pt-4">
                 <h3 className="text-sm font-medium text-red-400">위험 영역</h3>
                 <p className="mt-1 text-xs text-zinc-500">
@@ -217,7 +220,7 @@ export function ChannelSettingsModal({
                   </div>
                 )}
               </div>
-            ))}
+            )}
           </div>
         </div>
       </div>
