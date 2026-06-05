@@ -63,7 +63,7 @@ export function VoiceMobileSheet() {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-20 right-4 z-40 flex items-center gap-1.5 rounded-full border border-[#202225] bg-[#232428] px-3 py-2 text-xs text-zinc-200 shadow-xl md:hidden"
+        className="fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-1.5 rounded-full border border-[#202225] bg-[#232428] px-3 py-2 text-xs text-zinc-200 shadow-xl md:hidden"
       >
         <ChevronUp size={14} /> 카메라 보기
       </button>

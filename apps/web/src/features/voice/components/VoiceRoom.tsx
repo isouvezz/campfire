@@ -15,6 +15,7 @@ import { ParticipantStateMonitor, ParticipantPresenceMonitor, ConnectionStateMon
 import { ScreenShareStage, ScreenShareSelector } from './ScreenShareStage';
 import { VoiceTile } from './VoiceTile';
 import { VoiceControlBar } from './VoiceControlBar';
+import { VoicePiPContent } from './VoicePiPContent';
 
 export type { VoiceParticipantState } from './_lib';
 
@@ -110,6 +111,7 @@ export function VoiceRoom({ token, serverUrl, onLeave }: VoiceRoomProps) {
       <VoiceParticipants />
       <VoiceControlBar onLeave={onLeave} />
       <ScreenShareStage viewingSid={viewingSid} onSelect={selectShare} onClose={closeShare} userClosedRef={userClosedRef} />
+      <VoicePiPContent />
       <RoomAudioRenderer />
       <ParticipantPresenceMonitor />
       <ParticipantStateMonitor />

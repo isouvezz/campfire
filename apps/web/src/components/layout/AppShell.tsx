@@ -30,7 +30,7 @@ import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadRepl
 import { VoiceChannelView } from '@/features/voice/components/VoiceChannelView';
 import { VoicePrejoinPanel } from '@/features/voice/components/VoicePrejoinPanel';
 import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
-import { FloatingVoiceBar } from '@/features/voice/components/FloatingVoiceBar';
+import { VoicePiP } from '@/features/voice/components/VoicePiP';
 import { VoiceMobileSheet } from '@/features/voice/components/VoiceMobileSheet';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
@@ -1079,6 +1079,7 @@ export function AppShell() {
       onMarkAllThreadRead={markAllThreadRead}
       onNavigateDm={handleNavigateDm}
       showVoiceControlSlot={voice.activeChannelId != null && voice.activeChannelId === channel?.id}
+      compactActions={channel?.type === 'VOICE'}
     />
   );
 
@@ -1286,10 +1287,11 @@ export function AppShell() {
         {/* 모바일 전용 카메라 바텀시트 — 내부적으로 md:hidden이라 데스크톱엔 영향 없음. */}
         {voice.connection && voice.activeChannelId && <VoiceMobileSheet />}
         {voice.connection && voice.activeChannelId && selectedChannel?.id !== voice.activeChannelId && (
-          <FloatingVoiceBar
+          <VoicePiP
             channelName={voice.connection.channelName}
             onLeave={voice.leave}
             onReturn={() => router.push(`/c/${voice.activeChannelClassId}/chat/${voice.activeChannelId}`)}
+            screenShareActive={screenShareActive}
           />
         )}
         </div>
