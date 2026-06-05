@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag, MoreHorizontal } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { PortalPopover } from '@/components/ui/PortalPopover';
 import type { MessageDto } from '@campfire/shared';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { MarkdownContent } from './MarkdownContent';
@@ -151,6 +152,9 @@ const MessageItem = memo(function MessageItem({
   const isEdited = isMessageEdited(msg);
   const isUserBlocked = useBlockStore((s) => s.blockedUserIds.includes(msg.userId));
   const [showReport, setShowReport] = useState(false);
+  // 데스크톱 호버 툴바의 ⋯ 더보기(저빈도 액션) 오버플로 메뉴.
+  const [showMore, setShowMore] = useState(false);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
 
   // 발신자 차단/해제 — 낙관적 갱신 + 실패 롤백. 본인 메시지엔 노출 안 함.
   const handleToggleBlock = useCallback(async () => {
@@ -333,90 +337,124 @@ const MessageItem = memo(function MessageItem({
       >
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
-          <div className="absolute -top-3.5 right-2 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover:flex group-focus-within:flex z-10 animate-fade-in">
-            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장" aria-label="답장">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
-            </button>
-            {isOwner && (
-              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="수정" aria-label="수정">
-                <Pencil size={16} />
-              </button>
-            )}
-            <button
-              onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); }}
-              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="텍스트 복사"
-            >
-              <Copy size={16} />
-            </button>
-            <button
-              onClick={() => {
-                const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
-                navigator.clipboard.writeText(link);
-                toast('메시지 링크 복사됨', 'success');
-              }}
-              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="링크 복사"
-            >
-              <Link2 size={16} />
-            </button>
-            {canPin && (
-              <button
-                disabled={isPinning}
-                onClick={async () => {
-                  setIsPinning(true);
-                  try {
-                    const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
-                    if (res.ok) {
-                      const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
-                      toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
-                    } else {
-                      toast('핀을 변경할 수 없습니다', 'error');
-                    }
-                    window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
-                  } finally {
-                    setIsPinning(false);
-                  }
-                }}
-                className={`rounded-md p-1.5 transition-colors hover:bg-zinc-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-400'}`}
-                title={msg.pinnedAt ? '고정 해제' : '고정'}
-                aria-label={msg.pinnedAt ? '고정 해제' : '고정'}
-              >
-                <Pin size={16} />
-              </button>
-            )}
+          <div className={`absolute -top-3.5 right-2 items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl z-10 animate-fade-in ${showMore ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
+            {/* 인라인: 자주 쓰는 액션(반응/답장/스레드). 저빈도 액션은 ⋯ 더보기로. */}
             <EmojiPickerButton onSelect={(emoji) => {
               window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
             }} />
+            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장" aria-label="답장">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+            </button>
             <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드" aria-label="스레드">
               <MessageSquare size={16} />
             </button>
-            {!isOwner && (
-              <button
-                onClick={handleToggleBlock}
-                className={`rounded-md p-1.5 transition-colors hover:bg-zinc-700 hover:text-white ${isUserBlocked ? 'text-orange-400' : 'text-zinc-400'}`}
-                title={isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
-                aria-label={isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
-              >
-                <UserX size={16} />
-              </button>
-            )}
-            {!isOwner && classId && (
-              <button
-                onClick={() => setShowReport(true)}
-                className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
-                title="신고"
-                aria-label="신고"
-              >
-                <Flag size={16} />
-              </button>
-            )}
-            {canDelete && (
-              <>
-                <div className="mx-0.5 h-4 w-px bg-zinc-700/50" />
-                <button onClick={() => { onDelete(msg.id); }} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-red-900/50 hover:text-red-400" title="삭제" aria-label="삭제">
-                  <Trash2 size={16} />
+            <button
+              ref={moreBtnRef}
+              onClick={() => setShowMore((v) => !v)}
+              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+              title="더보기"
+              aria-label="더보기"
+              aria-haspopup="menu"
+              aria-expanded={showMore}
+            >
+              <MoreHorizontal size={16} />
+            </button>
+            <PortalPopover
+              open={showMore}
+              onClose={() => setShowMore(false)}
+              anchorRef={moreBtnRef}
+              align="right"
+              placement="auto"
+              autoFocus
+              gap={4}
+              panelClassName="w-44 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl"
+            >
+              <div role="menu">
+                {isOwner && (
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowMore(false); setEditContent(msg.content); setIsEditing(true); }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                  >
+                    <Pencil size={15} /> 수정
+                  </button>
+                )}
+                <button
+                  role="menuitem"
+                  onClick={() => { setShowMore(false); navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                >
+                  <Copy size={15} /> 텍스트 복사
                 </button>
-              </>
-            )}
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setShowMore(false);
+                    const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
+                    navigator.clipboard.writeText(link);
+                    toast('메시지 링크 복사됨', 'success');
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                >
+                  <Link2 size={15} /> 링크 복사
+                </button>
+                {canPin && (
+                  <button
+                    role="menuitem"
+                    disabled={isPinning}
+                    onClick={async () => {
+                      setShowMore(false);
+                      setIsPinning(true);
+                      try {
+                        const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                        if (res.ok) {
+                          const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
+                          toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
+                        } else {
+                          toast('핀을 변경할 수 없습니다', 'error');
+                        }
+                        window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+                      } finally {
+                        setIsPinning(false);
+                      }
+                    }}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[#35373c] disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-300'}`}
+                  >
+                    <Pin size={15} /> {msg.pinnedAt ? '고정 해제' : '고정'}
+                  </button>
+                )}
+                {!isOwner && (
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowMore(false); void handleToggleBlock(); }}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[#35373c] ${isUserBlocked ? 'text-orange-400' : 'text-zinc-300'}`}
+                  >
+                    <UserX size={15} /> {isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
+                  </button>
+                )}
+                {!isOwner && classId && (
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowMore(false); setShowReport(true); }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                  >
+                    <Flag size={15} /> 신고
+                  </button>
+                )}
+                {canDelete && (
+                  <>
+                    <div className="my-1 border-t border-[#202225]" />
+                    <button
+                      role="menuitem"
+                      onClick={() => { setShowMore(false); onDelete(msg.id); }}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-red-400 hover:bg-red-900/30"
+                    >
+                      <Trash2 size={15} /> 삭제
+                    </button>
+                  </>
+                )}
+              </div>
+            </PortalPopover>
           </div>
         )}
 
