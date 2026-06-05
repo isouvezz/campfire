@@ -184,7 +184,7 @@ export function CameraPiP() {
         pointerEvents: pos === null && !dockTop ? 'none' : undefined,
       }}
       className={`z-[45] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
-        dockTop ? 'left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+0.5rem)]' : ''
+        dockTop ? 'left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+3.5rem)]' : ''
       } ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
