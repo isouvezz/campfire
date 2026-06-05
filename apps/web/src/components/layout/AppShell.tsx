@@ -1219,6 +1219,7 @@ export function AppShell() {
           <div className={activeTab === 'video' ? 'h-full' : 'h-0 overflow-hidden'}>
             <VideoPanel
               classId={selectedClassId}
+              channelName={branding.text || '강의'}
               connection={livekit.connection}
               isConnecting={livekit.isConnecting}
               error={livekit.error}

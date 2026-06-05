@@ -24,6 +24,7 @@ import {
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, DisconnectReason, type Participant } from 'livekit-client';
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell, Power } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
+import { MobileCallBar } from '@/features/call/MobileCallBar';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
@@ -92,6 +93,8 @@ interface VideoRoomProps {
   canCallAbsent?: boolean;
   classId?: string;
   roomName?: string;
+  /** pip 모바일 콜바에 표시할 채널/클래스 이름. */
+  channelName?: string;
   /** publisher: 카메라/마이크 송출 가능 (1 device 제약). viewer: 시청 전용 (무제한 device). */
   lectureMode?: 'publisher' | 'viewer';
   /** viewer가 publisher 모드로 전환 요청 — 기존 publisher device 강제 disconnect됨. */
@@ -1783,7 +1786,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator, aiSummaryEnabled }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, channelName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator, aiSummaryEnabled }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1864,10 +1867,22 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
         />
       )}
       {mode === 'pip' && (
-        <PiPView
-          onMaximize={() => onToggleMode?.()}
-          onClose={onDisconnect}
-        />
+        <>
+          <div className="hidden md:block">
+            <PiPView
+              onMaximize={() => onToggleMode?.()}
+              onClose={onDisconnect}
+            />
+          </div>
+          <div className="md:hidden">
+            <MobileCallBar
+              channelName={channelName ?? ''}
+              variant="video"
+              onLeave={onDisconnect}
+              onExpand={() => onToggleMode?.()}
+            />
+          </div>
+        </>
       )}
     </LiveKitRoom>
   );
