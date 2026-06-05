@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { FileDropHandlers } from '../hooks/useFileDropZone';
 
 interface RightSidebarShellProps {
   /** 헤더 좌측 아이콘 (lucide-react size 14 권장) */
@@ -21,6 +22,10 @@ interface RightSidebarShellProps {
   footer?: ReactNode;
   /** aria-label for close button */
   closeLabel?: string;
+  /** 패널 전체를 파일 드롭존으로 만들 때 — useFileDropZone().dropHandlers를 그대로 전달 */
+  dropHandlers?: FileDropHandlers;
+  /** 드롭 중 표시할 오버레이 (패널 루트에 absolute로 렌더) */
+  dropOverlay?: ReactNode;
 }
 
 /**
@@ -45,12 +50,18 @@ export function RightSidebarShell({
   widthClassName = 'md:w-80',
   footer,
   closeLabel,
+  dropHandlers,
+  dropOverlay,
 }: RightSidebarShellProps) {
   return (
     <>
       {/* 모바일 backdrop — md+에서는 비활성 */}
       <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
-      <div className={`flex flex-col border-l border-[#202225] bg-[#2c2e35] h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}>
+      <div
+        className={`flex flex-col border-l border-[#202225] bg-[#2c2e35] h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
+        {...dropHandlers}
+      >
+        {dropOverlay}
         <div className="flex h-12 items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2">
           <div className="flex min-w-0 items-center gap-2">
             {icon && <span className="text-zinc-400">{icon}</span>}

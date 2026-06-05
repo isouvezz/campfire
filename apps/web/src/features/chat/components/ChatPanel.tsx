@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
-import { ChatInput } from './ChatInput';
+import { ChatInput, type ChatInputHandle } from './ChatInput';
+import { isFileDrag } from './_lib';
+import { useFileDropZone } from '../hooks/useFileDropZone';
 import { ThreadPanel } from './ThreadPanel';
 import { PinPanel } from './PinPanel';
 import { useMessages } from '../hooks/useMessages';
@@ -166,9 +168,7 @@ export function ChatPanel({
   } | null>(null);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const { toast } = useToast();
-  const chatInputRef = useRef<{ insertText: (text: string) => void; focus: () => void } | null>(
-    null,
-  );
+  const chatInputRef = useRef<ChatInputHandle | null>(null);
   // 외부 스레드 열기 요청 중복 방지용 — 마지막으로 소비한 요청 키 기록
   const lastConsumedThreadKey = useRef<string | null>(null);
 
@@ -332,6 +332,33 @@ export function ChatPanel({
   // 핀 권한: 일반 채널은 강사·운영진(canManage), DM은 참가자 양쪽 허용
   const canManagePins = channelType === 'DM' ? true : canManage;
 
+  // 입력(=ChatInput) 노출 조건. 공지 채널은 강사·운영진·ADMIN만 작성 가능 → 그 외엔 입력 없음.
+  // 파일 드롭존도 이 조건 + 채널 선택됨일 때만 활성화한다.
+  const canCompose =
+    !!channelId &&
+    !(channelType === 'ANNOUNCEMENT' && !isManagementRole(classRole) && session?.user?.role !== 'ADMIN');
+
+  // 채팅 영역 전체 파일 드롭존 — 입력창 단독이 아니라 메시지 영역까지 덮어 안정적으로 업로드.
+  // (드롭존 로직·깜빡임 방지는 useFileDropZone로 추출 — 스레드 패널과 공유)
+  const mainDrop = useFileDropZone({
+    enabled: canCompose,
+    onFiles: (files) => chatInputRef.current?.addFiles(files),
+  });
+
+  // 채팅 밖(사이드바·스레드 패널 등)에 파일을 떨궈도 브라우저가 파일을 열어버리지 않도록 전역 차단.
+  // 파일 드래그일 때만 preventDefault → dnd-kit 등 비파일 DnD엔 영향 없음.
+  useEffect(() => {
+    const prevent = (e: globalThis.DragEvent) => {
+      if (isFileDrag(e.dataTransfer?.types)) e.preventDefault();
+    };
+    window.addEventListener('dragover', prevent);
+    window.addEventListener('drop', prevent);
+    return () => {
+      window.removeEventListener('dragover', prevent);
+      window.removeEventListener('drop', prevent);
+    };
+  }, []);
+
   if (isContentBlocked) {
     return (
       <div className="flex h-full">
@@ -387,7 +414,21 @@ export function ChatPanel({
   return (
     <CustomEmojiProvider classId={classId}>
     <div className="flex h-full">
-      <div className="flex flex-1 flex-col min-w-0">
+      <div
+        className="relative flex flex-1 flex-col min-w-0"
+        {...mainDrop.dropHandlers}
+      >
+        {/* 파일 드래그 시 채팅 영역 전체 드롭존 오버레이 — 어디에 놓아도 안정적으로 업로드 */}
+        {mainDrop.isDragOver && (
+          <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-orange-500/10 backdrop-blur-sm">
+            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-[#2c2e35]/90 px-8 py-6 text-orange-300">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span className="text-sm font-semibold">파일을 놓아주세요</span>
+            </div>
+          </div>
+        )}
         {/* 채널 헤더 — 모바일: 햄버거+채널명+액션 1단 통합 / 데스크톱: 채널명·설명+액션 기존 유지 */}
         <div className="flex items-center gap-2 border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] h-12">
           {/* 모바일 전용: 햄버거 버튼 */}

@@ -62,6 +62,8 @@ interface PendingFile {
 export interface ChatInputHandle {
   insertText: (text: string) => void;
   focus: () => void;
+  /** 외부(채팅 영역 전체 드롭존)에서 떨어뜨린 파일을 입력창 첨부 흐름으로 넣는다. */
+  addFiles: (files: File[]) => void;
 }
 
 export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, onTypingStop, disabled, classId, channelId, channelName, channelType }, ref) {
@@ -544,6 +546,11 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     focus: () => {
       editor?.commands.focus();
     },
+    addFiles: (files: File[]) => {
+      // 채팅 영역 전체 드롭존(ChatPanel)에서 호출 — 입력창 첨부 흐름 재사용.
+      processFilesRef.current?.(files);
+      editor?.commands.focus();
+    },
   }));
 
   // 파일 업로드 (XHR로 진행률 추적)
@@ -626,32 +633,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     editor?.commands.focus();
   }
 
-  // 드래그앤드롭
-  const [isDragging, setIsDragging] = useState(false);
-
-  function handleDragOver(e: React.DragEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  }
-
-  function handleDragLeave(e: React.DragEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  }
-
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    const droppedFiles = Array.from(e.dataTransfer.files);
-    if (droppedFiles.length > 0) {
-      processFiles(droppedFiles);
-      editor?.commands.focus();
-    }
-  }
-
+  // 드래그앤드롭 — 드롭존은 채팅 영역 전체(ChatPanel)가 소유한다. 떨어진 파일은
+  // ChatInputHandle.addFiles로 들어와 processFiles로 흐른다. (입력창 단독 드롭존은 메시지 목록
+  // 위 드롭 시 브라우저가 파일을 열어버리는 문제가 있어 ChatPanel로 이관)
   // (paste는 editorProps.handlePaste에서 처리 — ProseMirror가 image inline 삽입하기 전 차단)
 
   function removeFile(index: number) {
@@ -736,23 +720,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       ref={formRef}
       id="chat-input-form"
       onSubmit={handleSubmit}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
       className="relative border-t border-[#202225] px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
     >
-      {/* 드래그 오버레이 — 입력바 높이가 짧아 세로 스택은 넘침. 가로 1줄 + 컴팩트 크기로 고정. */}
-      {isDragging && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-orange-500/50 bg-orange-500/5 backdrop-blur-sm">
-          <div className="flex items-center gap-1.5 text-orange-400">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
-            </svg>
-            <span className="text-xs font-medium">파일을 놓아서 업로드</span>
-          </div>
-        </div>
-      )}
-
       {/* 멘션 팝업 — 사용자. 프리로드된 멤버를 클라에서 즉시 필터(서버 왕복 X). */}
       {mentionPopup && (
         <MentionPopupWrapper
