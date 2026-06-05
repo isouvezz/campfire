@@ -397,7 +397,10 @@ export function ChatPanel({
   const [voiceBarInset, setVoiceBarInset] = useState(0);
   useEffect(() => {
     const slot = vcSlotRef.current;
-    if (!slot) return;
+    if (!slot) {
+      setVoiceBarInset(0); // 슬롯 없음(미입장/프리조인) → inset 0
+      return;
+    }
     const measure = () => setVoiceBarInset(slot.childElementCount > 0 ? slot.offsetHeight : 0);
     const mo = new MutationObserver(measure);
     mo.observe(slot, { childList: true });
@@ -405,7 +408,10 @@ export function ChatPanel({
     ro.observe(slot);
     measure();
     return () => { mo.disconnect(); ro.disconnect(); };
-  }, []);
+    // showVoiceControlSlot가 false→true로 바뀌면 슬롯 div가 비로소 마운트되므로(프리조인→입장),
+    // 이 effect를 재실행해 vcSlotRef를 다시 읽고 observer를 부착해야 inset이 측정된다.
+    // true→false면 슬롯 div가 언마운트돼 재실행 시 slot=null → observer 끊김 + inset 0 복귀.
+  }, [showVoiceControlSlot]);
 
   if (isContentBlocked) {
     return (
