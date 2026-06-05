@@ -1227,7 +1227,6 @@ export function AppShell() {
                     </div>
                   ) : (
                     <VoicePrejoinPanel
-                      channelId={selectedChannel.id}
                       channelName={selectedChannelName ?? selectedChannel.name}
                       isConnecting={voice.isConnecting}
                       error={voice.joinError}

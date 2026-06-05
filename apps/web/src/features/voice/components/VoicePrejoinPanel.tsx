@@ -3,7 +3,6 @@
 import { LecturePrejoin } from '@/features/video/components/LecturePrejoin';
 
 interface VoicePrejoinPanelProps {
-  channelId: string;
   channelName: string;
   isConnecting: boolean;
   error: string | null;
@@ -23,7 +22,7 @@ export function VoicePrejoinPanel({ channelName, isConnecting, error, onJoin }: 
         mode="join"
         prompt={`🔊 ${channelName} 화상 채널에 입장합니다.`}
         joinLabel="입장"
-        onJoin={() => onJoin()}
+        onJoin={onJoin}
       />
     </div>
   );
