@@ -23,7 +23,7 @@ interface VoiceConnection {
 export function useVoiceChannel(socket?: Socket | null) {
   const [connection, setConnection] = useState<VoiceConnection | null>(null);
   const [activeChannelId, _setActiveChannelId] = useState<string | null>(null);
-  // 접속한 음성채널이 속한 classId — FloatingVoiceBar 복귀 URL이 현재 라우트가 아닌
+  // 접속한 음성채널이 속한 classId — VoicePiP 복귀 URL이 현재 라우트가 아닌
   // 채널 소속 클래스를 가리키도록 join 시점에 저장(크로스클래스·전역 DM 복귀 깨짐 방지).
   const [activeChannelClassId, setActiveChannelClassId] = useState<string | null>(null);
   const [participants, setParticipants] = useState<Map<string, Participant[]>>(new Map());

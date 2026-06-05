@@ -62,7 +62,7 @@ interface ChatPanelProps {
   onOpenSidebar?: () => void;
   /**
    * 음성 컨트롤바 portal 슬롯(#vc-controls-slot) 렌더 여부. 접속 중인 음성채널의 채팅 패널에서만 true.
-   * 무관한 채널에서도 렌더하면 VoiceControlBar 폴백이 그 슬롯에 portal돼 FloatingVoiceBar와 중복(퇴장 버튼 2개)된다.
+   * 무관한 채널에서도 렌더하면 VoiceControlBar 폴백이 그 슬롯에 portal돼 VoicePiP와 중복(퇴장 버튼 2개)된다.
    */
   showVoiceControlSlot?: boolean;
   /** true면 모든 폭에서 헤더 액션을 케밥 하나로 통합(화상채널 360px 채팅용). */
