@@ -111,7 +111,9 @@ export function CameraPiP() {
       if (videoRef.current) videoRef.current.srcObject = localStream;
       if (thumbVideoRef.current) thumbVideoRef.current.srcObject = localStream;
     }
-  }, [localStream, minimized]);
+    // isMobile 포함: 최소화 상태에서 브레이크포인트(767px)를 넘으면 dockTop이 div↔button
+    // 루트를 교체해 새 <video>가 마운트되므로, 새 엘리먼트에 stream을 재바인딩해야 검은 화면 방지.
+  }, [localStream, minimized, isMobile]);
 
   // useLayoutEffect: layout이 확정된 뒤 offsetWidth/Height를 읽어야 0이 아닌 실측값 사용 가능.
   useLayoutEffect(() => {
@@ -172,20 +174,45 @@ export function CameraPiP() {
   const userName = session?.user?.name ?? '';
   const initial = userName.charAt(0) || '?';
 
+  // 모바일 접힘: 컨트롤 없는 얼굴 전용 16:9 버블(우측상단). 탭하면 펼쳐진 PiP로 복원.
+  if (dockTop) {
+    return (
+      <button
+        type="button"
+        onClick={toggleMinimized}
+        aria-label="카메라 펼치기"
+        style={{ position: 'fixed' }}
+        className="z-[45] right-3 top-[calc(env(safe-area-inset-top,0px)+3.5rem)] overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl"
+      >
+        <div className="relative h-[54px] w-24">
+          {!isCamOff && localStream ? (
+            <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover -scale-x-100" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-zinc-800 text-sm font-bold text-zinc-300">{initial}</div>
+          )}
+          {monitoringEnabled && !isCamOff && (
+            <span className="pointer-events-none absolute right-1 top-1 flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75 [animation-duration:1.5s]" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+            </span>
+          )}
+        </div>
+      </button>
+    );
+  }
+
   return (
     <div
       ref={containerRef}
       style={{
         position: 'fixed',
-        // dockTop(모바일 최소화): 상단 중앙 고정(드래그 무시). 그 외엔 드래그 위치 사용.
-        ...(dockTop ? {} : { left: pos?.x ?? 0, top: pos?.y ?? 0 }),
+        left: pos?.x ?? 0,
+        top: pos?.y ?? 0,
         width,
-        opacity: pos === null && !dockTop ? 0 : 1,
-        pointerEvents: pos === null && !dockTop ? 'none' : undefined,
+        opacity: pos === null ? 0 : 1,
+        pointerEvents: pos === null ? 'none' : undefined,
       }}
       className={`z-[45] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
-        dockTop ? 'left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+3.5rem)]' : ''
-      } ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >
@@ -227,12 +254,12 @@ export function CameraPiP() {
 
       {/* 하단 컨트롤바 — minimized면 controlbar 전체가 드래그 핸들. 버튼은 onPointerDown에서 closest('button') check로 click 살림. */}
       <div
-        className={`flex items-center justify-between px-3 py-2 ${minimized && !dockTop ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
-        onPointerDown={minimized && !dockTop ? onPointerDown : undefined}
-        onPointerMove={minimized && !dockTop ? onPointerMove : undefined}
-        onPointerUp={minimized && !dockTop ? onPointerUp : undefined}
-        onPointerCancel={minimized && !dockTop ? onPointerUp : undefined}
-        style={minimized && !dockTop ? { touchAction: 'none' } : undefined}
+        className={`flex items-center justify-between px-3 py-2 ${minimized ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+        onPointerDown={minimized ? onPointerDown : undefined}
+        onPointerMove={minimized ? onPointerMove : undefined}
+        onPointerUp={minimized ? onPointerUp : undefined}
+        onPointerCancel={minimized ? onPointerUp : undefined}
+        style={minimized ? { touchAction: 'none' } : undefined}
       >
         <div className="flex items-center gap-2">
           {minimized && (

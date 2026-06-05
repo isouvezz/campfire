@@ -27,6 +27,7 @@ describe('CameraPiP', () => {
   });
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
   it('isInRoom true → 아무 것도 렌더하지 않음 (룸 PiP가 대신 노출)', () => {
@@ -105,5 +106,29 @@ describe('CameraPiP', () => {
     // 수정 전: useLayoutEffect([])가 재실행 안 돼 pos=null → opacity 0 + pointer-events auto로 좌상단 클릭 차단.
     expect(pip.style.opacity).not.toBe('0');
     expect(pip.style.pointerEvents).not.toBe('none');
+  });
+
+  it('모바일 + 최소화 → 컨트롤 없는 얼굴 버블, 클릭 시 펼침', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation((q: string) => ({
+      matches: q.includes('max-width: 767px'),
+      media: q, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    localStorage.setItem('campfire:camera-pip-minimized:v1', '1');
+    const fakeStream = {} as MediaStream;
+    useCameraStore.setState({ localStream: fakeStream, localEnabled: true, userEnabled: true });
+
+    const { getByLabelText, queryByLabelText, container } = render(<CameraPiP />);
+    // 접힘 버블 = '카메라 펼치기' 버튼, 얼굴 비디오만(컨트롤 없음)
+    expect(getByLabelText('카메라 펼치기')).toBeTruthy();
+    expect(queryByLabelText('카메라 끄기')).toBeNull();
+    expect(queryByLabelText('카메라 영역 복원')).toBeNull();
+    expect(container.querySelector('video')).toBeTruthy();
+
+    // 클릭 → 최소화 해제(펼침)
+    act(() => { getByLabelText('카메라 펼치기').click(); });
+    expect(localStorage.getItem('campfire:camera-pip-minimized:v1')).toBe('0');
+    expect(queryByLabelText('카메라 펼치기')).toBeNull();
   });
 });
