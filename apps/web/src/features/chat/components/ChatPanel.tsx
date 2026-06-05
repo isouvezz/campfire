@@ -27,6 +27,7 @@ import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
 import { NotificationInbox } from './NotificationInbox';
 import { ThreadListPanel } from './ThreadListPanel';
 import { ChannelLockedPlate } from './ChannelLockedPlate';
+import { ChatHeaderActionsMenu } from './ChatHeaderActionsMenu';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 import { CustomEmojiProvider } from './CustomEmojiContext';
 
@@ -332,6 +333,31 @@ export function ChatPanel({
   // 핀 권한: 일반 채널은 강사·운영진(canManage), DM은 참가자 양쪽 허용
   const canManagePins = channelType === 'DM' ? true : canManage;
 
+  // 헤더 액션 토글 — 데스크톱 아이콘 행과 모바일 케밥 메뉴가 공유(동작 동일). 한 패널 열면 나머지 닫음.
+  const toggleMentionInbox = useCallback(() => {
+    setIsMentionInboxOpen((v) => {
+      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsPinPanelOpen(false); setIsMemberPanelOpen(false); setIsThreadListOpen(false); }
+      return !v;
+    });
+  }, []);
+  const togglePinPanel = useCallback(() => {
+    setIsPinPanelOpen((v) => {
+      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false); setIsThreadListOpen(false); }
+      return !v;
+    });
+  }, []);
+  const toggleThreadListPanel = useCallback(() => {
+    setIsThreadListOpen((v) => !v);
+    setIsPinPanelOpen(false); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false);
+    setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null);
+  }, []);
+  const toggleMemberPanel = useCallback(() => {
+    setIsMemberPanelOpen((v) => {
+      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); setIsThreadListOpen(false); }
+      return !v;
+    });
+  }, []);
+
   // 입력(=ChatInput) 노출 조건. 공지 채널은 강사·운영진·ADMIN만 작성 가능 → 그 외엔 입력 없음.
   // 파일 드롭존도 이 조건 + 채널 선택됨일 때만 활성화한다.
   const canCompose =
@@ -584,6 +610,8 @@ export function ChatPanel({
           </div>
           {channelId && (
             <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
+              {/* 데스크톱: 아이콘 행 (모바일은 아래 케밥 하나로 통합) */}
+              <div className="hidden md:flex items-center gap-1">
               {onSearchOpen && (
                 <Tooltip text="검색 (Ctrl+K)">
                   <button
@@ -601,19 +629,7 @@ export function ChatPanel({
               )}
               <Tooltip text="내 멘션">
                 <button
-                  onClick={() => {
-                    setIsMentionInboxOpen((v) => {
-                      if (!v) {
-                        setThreadMessage(null);
-                        setThreadByIdTarget(null);
-                        setThreadHighlightReplyId(null);
-                        setIsPinPanelOpen(false);
-                        setIsMemberPanelOpen(false);
-                        setIsThreadListOpen(false);
-                      }
-                      return !v;
-                    });
-                  }}
+                  onClick={toggleMentionInbox}
                   className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="내 멘션"
                 >
@@ -623,19 +639,7 @@ export function ChatPanel({
               <ChannelNotifBellMenu channelId={channelId} isDm={channelType === 'DM'} />
               <Tooltip text="고정된 메시지">
                 <button
-                  onClick={() => {
-                    setIsPinPanelOpen((v) => {
-                      if (!v) {
-                        setThreadMessage(null);
-                        setThreadByIdTarget(null);
-                        setThreadHighlightReplyId(null);
-                        setIsMemberPanelOpen(false);
-                        setIsMentionInboxOpen(false);
-                        setIsThreadListOpen(false);
-                      }
-                      return !v;
-                    });
-                  }}
+                  onClick={togglePinPanel}
                   className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="고정된 메시지"
                 >
@@ -656,15 +660,7 @@ export function ChatPanel({
               </Tooltip>
               <Tooltip text="스레드">
                 <button
-                  onClick={() => {
-                    setIsThreadListOpen((v) => !v);
-                    setIsPinPanelOpen(false);
-                    setIsMemberPanelOpen(false);
-                    setIsMentionInboxOpen(false);
-                    setThreadMessage(null);
-                    setThreadByIdTarget(null);
-                    setThreadHighlightReplyId(null);
-                  }}
+                  onClick={toggleThreadListPanel}
                   className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                   aria-label="스레드"
                 >
@@ -674,19 +670,7 @@ export function ChatPanel({
               {channelType !== 'DM' && (
                 <Tooltip text="멤버 목록">
                   <button
-                    onClick={() => {
-                      setIsMemberPanelOpen((v) => {
-                        if (!v) {
-                          setThreadMessage(null);
-                          setThreadByIdTarget(null);
-                          setThreadHighlightReplyId(null);
-                          setIsPinPanelOpen(false);
-                          setIsMentionInboxOpen(false);
-                          setIsThreadListOpen(false);
-                        }
-                        return !v;
-                      });
-                    }}
+                    onClick={toggleMemberPanel}
                     className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-zinc-500 hover:text-zinc-300'}`}
                     aria-label="멤버 목록"
                   >
@@ -709,16 +693,21 @@ export function ChatPanel({
                 </Tooltip>
               )}
               {/* 그룹 관리는 클래스 설정 모달의 '그룹' 탭으로 이동됨 */}
-              {/* 모바일 전용: 검색 아이콘 버튼 */}
-              {onSearchOpen && (
-                <button
-                  onClick={onSearchOpen}
-                  className="md:hidden rounded-lg p-2.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 transition-colors"
-                  aria-label="검색"
-                >
-                  <Search size={16} />
-                </button>
-              )}
+              </div>
+              {/* 모바일: 액션 통합 케밥 (검색·내 멘션·알림·고정·스레드·멤버) */}
+              <div className="md:hidden">
+                <ChatHeaderActionsMenu
+                  channelId={channelId}
+                  isDm={channelType === 'DM'}
+                  showMembers={channelType !== 'DM'}
+                  active={{ mention: isMentionInboxOpen, pin: isPinPanelOpen, thread: isThreadListOpen, members: isMemberPanelOpen }}
+                  onSearch={onSearchOpen}
+                  onToggleMention={toggleMentionInbox}
+                  onTogglePin={togglePinPanel}
+                  onToggleThread={toggleThreadListPanel}
+                  onToggleMembers={toggleMemberPanel}
+                />
+              </div>
             </div>
           )}
         </div>
