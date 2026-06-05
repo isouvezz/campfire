@@ -31,6 +31,7 @@ import { VoiceChannelView } from '@/features/voice/components/VoiceChannelView';
 import { VoicePrejoinPanel } from '@/features/voice/components/VoicePrejoinPanel';
 import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
 import { FloatingVoiceBar } from '@/features/voice/components/FloatingVoiceBar';
+import { VoiceMobileSheet } from '@/features/voice/components/VoiceMobileSheet';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
@@ -1282,6 +1283,8 @@ export function AppShell() {
             />
           </div>
         )}
+        {/* 모바일 전용 카메라 바텀시트 — 내부적으로 md:hidden이라 데스크톱엔 영향 없음. */}
+        {voice.connection && voice.activeChannelId && <VoiceMobileSheet />}
         {voice.connection && voice.activeChannelId && selectedChannel?.id !== voice.activeChannelId && (
           <FloatingVoiceBar
             channelName={voice.connection.channelName}
