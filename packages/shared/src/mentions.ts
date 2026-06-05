@@ -19,3 +19,20 @@ export function parseContentMentions(content: string): {
   const mentionsEveryone = /(^|\s)@all(?!\w)/.test(content);
   return { groupSlugs, mentionsEveryone };
 }
+
+/**
+ * content의 `[@이름](mention:id)` 임베드에서 유저 멘션 id를 추출(중복 제거·순서 보존).
+ * 앞의 `]`(임베드 링크 닫힘)를 요구해, 평문으로 입력된 `(mention:id)` 리터럴은 무시한다
+ * — jsonToMarkdown은 항상 `](mention:id)` 형태로 직렬화하므로 실제 임베드는 모두 매칭.
+ */
+export function extractUserMentionIds(content: string): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const re = /\]\(mention:([^)]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(content)) !== null) {
+    const id = m[1];
+    if (id && !seen.has(id)) { seen.add(id); ids.push(id); }
+  }
+  return ids;
+}

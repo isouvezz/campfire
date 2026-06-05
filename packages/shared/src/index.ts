@@ -5,7 +5,7 @@ export * from './poll-serialize';
 export * from './security/index';
 export * from './markdown/index';
 export * from './role-presentation';
-export { parseContentMentions } from './mentions';
+export { parseContentMentions, extractUserMentionIds } from './mentions';
 export {
   canManageChannelMeta,
   canAccessChannelContent,

@@ -25,6 +25,7 @@ import { EmojiMartPicker } from './EmojiPicker';
 import { getAvatarColor } from '@/lib/avatar-color';
 import { getRoleLabel } from '@campfire/shared';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
+import { markdownToTiptap } from '../lib/markdown-to-tiptap';
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
@@ -49,6 +50,12 @@ interface ChatInputProps {
   channelId?: string | null;
   channelName?: string | null;
   channelType?: string;
+  /** 작성 전용 모드(자동메시지 등): 액션 버튼(첨부/투표/전송) 숨김, Enter=줄바꿈, getContent()로 내용 읽기. */
+  composeMode?: boolean;
+  /** composeMode 초기 내용(임베드 마크다운). 편집 로드용. */
+  initialContent?: string;
+  /** placeholder 오버라이드. */
+  placeholder?: string;
 }
 
 interface PendingFile {
@@ -62,11 +69,12 @@ interface PendingFile {
 export interface ChatInputHandle {
   insertText: (text: string) => void;
   focus: () => void;
+  getContent?: () => { content: string; mentionedUserIds: string[] };
   /** 외부(채팅 영역 전체 드롭존)에서 떨어뜨린 파일을 입력창 첨부 흐름으로 넣는다. */
   addFiles: (files: File[]) => void;
 }
 
-export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, onTypingStop, disabled, classId, channelId, channelName, channelType }, ref) {
+export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput({ onSend, onTyping, onTypingStop, disabled, classId, channelId, channelName, channelType, composeMode, initialContent, placeholder }, ref) {
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [pendingLong, setPendingLong] = useState<{
     content: string;
@@ -87,6 +95,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const fileInputRef = useRef<HTMLInputElement>(null);
   const classIdRef = useRef(classId);
   classIdRef.current = classId;
+  const composeModeRef = useRef(composeMode);
+  composeModeRef.current = composeMode;
   const onSendRef = useRef(onSend);
   onSendRef.current = onSend;
   const onTypingStopRef = useRef(onTypingStop);
@@ -156,7 +166,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       }),
       Link.configure({ openOnClick: false, autolink: true }),
       Placeholder.configure({
-        placeholder: channelName
+        placeholder: placeholder
+          ? placeholder
+          : channelName
           ? channelType === 'DM'
             ? `@${channelName}에게 메시지 보내기`
             : `# ${channelName}에 메시지 보내기`
@@ -365,6 +377,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         },
       }),
     ],
+    content: composeMode && initialContent ? markdownToTiptap(initialContent) : undefined,
     editorProps: {
       attributes: {
         class: 'prose-sm max-w-none text-sm text-white focus:outline-none min-h-[20px] max-h-[40vh] overflow-y-auto px-1',
@@ -416,7 +429,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         }
 
         // Enter → 전송 (Shift+Enter는 커스텀 Extension에서 처리)
-        if (event.key === 'Enter' && !event.shiftKey) {
+        if (!composeModeRef.current && event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
           formRef.current?.requestSubmit();
           return true;
@@ -546,6 +559,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     focus: () => {
       editor?.commands.focus();
     },
+    getContent: () => {
+      const json = editor?.getJSON() ?? { type: 'doc', content: [] };
+      return { content: jsonToMarkdown(json).trim(), mentionedUserIds: collectMentionUserIds(json) };
+    },
     addFiles: (files: File[]) => {
       // 채팅 영역 전체 드롭존(ChatPanel)에서 호출 — 입력창 첨부 흐름 재사용.
       processFilesRef.current?.(files);
@@ -645,6 +662,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
+    if (composeMode) return;
     if (!editor) return;
     if (sendingRef.current) return;  // 동기 가드 (Enter 중복 발화 차단)
 
@@ -678,7 +696,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       setIsSending(false);
       requestAnimationFrame(() => editor.commands.focus());
     }
-  }, [editor, clearDraft, customEmojis]);
+  }, [editor, clearDraft, customEmojis, composeMode]);
 
   const confirmLongMessage = useCallback(async () => {
     if (!pendingLong) return;
@@ -871,17 +889,21 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           </BubbleMenu>
         )}
         <div className="flex items-end gap-1.5 px-3 py-1.5">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={disabled}
-            className="rounded-md p-2.5 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
-            title="파일 첨부"
-            aria-label="파일 첨부"
-          >
-            <Paperclip size={18} />
-          </button>
-          <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={handleFileSelect} className="hidden" />
+          {!composeMode && (
+            <>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled}
+                className="rounded-md p-2.5 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+                title="파일 첨부"
+                aria-label="파일 첨부"
+              >
+                <Paperclip size={18} />
+              </button>
+              <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={handleFileSelect} className="hidden" />
+            </>
+          )}
 
           {/* TipTap 에디터 — self-center: 한 줄일 때 버튼 행 높이 안에서 세로 중앙 정렬.
               멀티라인이면 에디터가 가장 커져 self-center 무효 → 버튼은 items-end로 하단 정렬 유지. */}
@@ -918,17 +940,20 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowPoll(true)}
-            disabled={disabled}
-            className="rounded-md p-2.5 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
-            title="투표 만들기"
-            aria-label="투표 만들기"
-          >
-            <BarChartHorizontalBig size={18} />
-          </button>
+          {!composeMode && (
+            <button
+              type="button"
+              onClick={() => setShowPoll(true)}
+              disabled={disabled}
+              className="rounded-md p-2.5 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+              title="투표 만들기"
+              aria-label="투표 만들기"
+            >
+              <BarChartHorizontalBig size={18} />
+            </button>
+          )}
 
+          {!composeMode && (
           <button
             type="submit"
             // 탭 시 contenteditable의 포커스를 빼앗지 않게 mousedown 기본동작 차단(클릭=제출은 정상).
@@ -941,6 +966,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           >
             {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
+          )}
         </div>
       </div>
 

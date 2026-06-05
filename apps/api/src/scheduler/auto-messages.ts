@@ -2,6 +2,13 @@ import cron, { type ScheduledTask } from 'node-cron';
 import cronParser from 'cron-parser';
 import type { Server } from 'socket.io';
 import { prisma } from '../lib/prisma.js';
+import { parseContentMentions, extractUserMentionIds } from '@campfire/shared';
+import { fanoutUserMentionNotifications } from '../socket/fanout-user-mention.js';
+import { fanoutGroupMentionNotifications } from '../socket/group-mention-fanout.js';
+import { fanoutAllMentionNotifications } from '../socket/fanout-all-mention.js';
+import { sendPushToUsers } from '../lib/push/index.js';
+import { buildPushPayload } from '../lib/push/payload.js';
+import { excludeMutedRecipients } from '../lib/push/mute-filter.js';
 
 const jobs = new Map<string, ScheduledTask>();
 
@@ -58,7 +65,10 @@ async function execute(autoMessageId: string, io: Server): Promise<void> {
       return;
     }
 
-    const channel = await prisma.channel.findUnique({ where: { id: msg.channelId } });
+    const channel = await prisma.channel.findUnique({
+      where: { id: msg.channelId },
+      select: { id: true, classId: true, isPrivate: true, type: true },
+    });
     if (!channel) {
       unregisterJob(autoMessageId);
       return;
@@ -71,9 +81,43 @@ async function execute(autoMessageId: string, io: Server): Promise<void> {
       include: { user: { select: { id: true, name: true, globalRole: true, avatarUrl: true } } },
     });
 
+    // 멘션 해석 — 저장된 content 임베드가 권위(클라 없음).
+    const userMentionIds = extractUserMentionIds(msg.content);
+    const { groupSlugs, mentionsEveryone } = parseContentMentions(msg.content);
+    const groupIds = groupSlugs.length
+      ? (await prisma.group.findMany({
+          where: { classId: channel.classId, slug: { in: groupSlugs } },
+          select: { id: true },
+        })).map((g) => g.id)
+      : [];
+
+    const fanoutBase = {
+      messageId: message.id,
+      channelId: channel.id,
+      classId: channel.classId,
+      isPrivateChannel: channel.isPrivate,
+      senderId: bot.id,
+    };
+    let userMentioned: string[] = [];
+    let groupMentioned: string[] = [];
+    let allMentioned: string[] = [];
+    try {
+      if (userMentionIds.length) userMentioned = await fanoutUserMentionNotifications({ ...fanoutBase, userIds: userMentionIds });
+    } catch (e) { console.error('[auto-msg] user mention fanout 실패', e); }
+    try {
+      if (groupIds.length) groupMentioned = await fanoutGroupMentionNotifications({ ...fanoutBase, groupIds });
+    } catch (e) { console.error('[auto-msg] group mention fanout 실패', e); }
+    try {
+      if (mentionsEveryone) allMentioned = await fanoutAllMentionNotifications(fanoutBase);
+    } catch (e) { console.error('[auto-msg] @all fanout 실패', e); }
+
+    const broadcastMentionedUserIds = Array.from(new Set([...userMentioned, ...groupMentioned]));
+
     io.to(`channel:${msg.channelId}`).emit('chat:message:received', {
       id: message.id,
       channelId: message.channelId,
+      // 크로스클래스 알림 네비 정확도 — 클라가 채널 미로드 시 활성클래스로 오이동하는 것 방지(chat-handler 파리티).
+      classId: channel.classId,
       userId: message.user.id,
       userName: message.user.name,
       userAvatarUrl: message.user.avatarUrl,
@@ -82,7 +126,37 @@ async function execute(autoMessageId: string, io: Server): Promise<void> {
       content: message.content,
       attachments: [],
       createdAt: message.createdAt.toISOString(),
+      mentionedUserIds: broadcastMentionedUserIds,
+      mentionsEveryone,
     });
+
+    // 멘션 수신자에게 모바일 푸시(차단·음소거 제외; 발신자=봇은 fanout이 이미 제외). v1: ALL-구독자 푸시는 스코프 외.
+    const pushIds = Array.from(new Set([...broadcastMentionedUserIds, ...allMentioned]));
+    if (pushIds.length > 0) {
+      void (async () => {
+        const blocked = await prisma.userBlock.findMany({
+          where: { blockedId: bot.id, blockerId: { in: pushIds } },
+          select: { blockerId: true },
+        });
+        const blockedSet = new Set(blocked.map((r) => r.blockerId));
+        const notBlocked = pushIds.filter((id) => !blockedSet.has(id));
+        if (notBlocked.length === 0) return;
+        const muted = await prisma.channelNotificationSetting.findMany({
+          where: { channelId: channel.id, userId: { in: notBlocked }, level: 'NONE' },
+          select: { userId: true },
+        });
+        const notify = excludeMutedRecipients(notBlocked, new Set(muted.map((r) => r.userId)));
+        if (notify.length === 0) return;
+        const unread = await prisma.notification.groupBy({
+          by: ['userId'], where: { userId: { in: notify }, isRead: false }, _count: { _all: true },
+        });
+        const badge = new Map(unread.map((u) => [u.userId, u._count._all]));
+        await sendPushToUsers(notify, buildPushPayload({
+          userName: bot.name, content: message.content,
+          channelId: channel.id, classId: channel.classId, isDirectMessage: false, mentioned: true,
+        }), badge);
+      })().catch((e) => console.error('[auto-msg push] 실패', e));
+    }
 
     const next = cronParser.parseExpression(msg.cron, { tz: 'Asia/Seoul' }).next().toDate();
     await prisma.autoMessage.update({

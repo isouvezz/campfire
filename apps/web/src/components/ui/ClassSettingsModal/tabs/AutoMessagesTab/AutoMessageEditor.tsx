@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useEditor, EditorContent, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Placeholder from '@tiptap/extension-placeholder';
-import { Bold, Italic, Heading2, List, ListOrdered, Quote, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { AutoMessageDto, ChannelDto } from '@campfire/shared';
-import { tiptapToMarkdown } from '@/lib/tiptap-to-markdown';
+import { ChatInput, type ChatInputHandle } from '@/features/chat/components/ChatInput';
 import { useToast } from '@/components/ui/Toast';
 import { toCron, fromCron, formatSchedule, type ScheduleValue } from './_lib';
 import { ScheduleInput } from './ScheduleInput';
@@ -31,19 +28,7 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
   const [saving, setSaving] = useState(false);
   const isNew = useRef(!existing);
 
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: [
-      StarterKit,
-      Placeholder.configure({ placeholder: '자동 발송할 메시지를 작성하세요…' }),
-    ],
-    content: existing?.content
-      ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: existing.content }] }] }
-      : { type: 'doc', content: [{ type: 'paragraph' }] },
-    editorProps: {
-      attributes: { class: 'daily-popup-editor focus:outline-none' },
-    },
-  });
+  const chatRef = useRef<ChatInputHandle>(null);
 
   useEffect(() => {
     fetch(`/api/v1/classes/${classId}/channels`)
@@ -60,7 +45,6 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
   const previewLabel = useMemo(() => formatSchedule(schedule), [schedule]);
 
   async function handleSubmit() {
-    if (!editor) return;
     if (!channelId) {
       toast('채널을 선택하세요', 'error');
       return;
@@ -69,7 +53,7 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
       toast('요일을 선택하세요', 'error');
       return;
     }
-    const content = tiptapToMarkdown(editor.getJSON()).trim();
+    const content = (chatRef.current?.getContent?.().content ?? '').trim();
     if (!content) {
       toast('메시지 내용을 입력하세요', 'error');
       return;
@@ -127,8 +111,17 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
 
           <div>
             <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">메시지</label>
-            <Toolbar editor={editor} />
-            <EditorContent editor={editor} />
+            <div className="rounded-lg bg-[#2c2e35] [&_.ProseMirror]:min-h-[120px] [&_.ProseMirror]:px-3 [&_.ProseMirror]:py-2">
+              <ChatInput
+                ref={chatRef}
+                composeMode
+                classId={classId}
+                channelName={null}
+                initialContent={existing?.content ?? undefined}
+                placeholder="자동 발송할 메시지를 작성하세요…"
+                onSend={async () => {}}
+              />
+            </div>
           </div>
         </main>
 
@@ -140,34 +133,5 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
         </footer>
       </div>
     </div>
-  );
-}
-
-function Toolbar({ editor }: { editor: Editor | null }) {
-  if (!editor) return null;
-  return (
-    <div className="mb-2 flex flex-wrap gap-0.5 rounded-lg bg-[#2c2e35] p-1">
-      <ToolbarBtn active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} label="굵게"><Bold size={15} /></ToolbarBtn>
-      <ToolbarBtn active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()} label="기울임"><Italic size={15} /></ToolbarBtn>
-      <ToolbarBtn active={editor.isActive('heading', { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} label="제목"><Heading2 size={15} /></ToolbarBtn>
-      <span className="mx-1 h-5 w-px bg-zinc-700/60" />
-      <ToolbarBtn active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} label="목록"><List size={15} /></ToolbarBtn>
-      <ToolbarBtn active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()} label="번호"><ListOrdered size={15} /></ToolbarBtn>
-      <ToolbarBtn active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()} label="인용"><Quote size={15} /></ToolbarBtn>
-    </div>
-  );
-}
-
-function ToolbarBtn({ active, onClick, label, children }: { active: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-      className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${active ? 'bg-orange-500/20 text-orange-200' : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'}`}
-    >
-      {children}
-    </button>
   );
 }
