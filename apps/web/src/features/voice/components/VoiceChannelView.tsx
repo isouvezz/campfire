@@ -12,9 +12,9 @@ interface VoiceChannelViewProps {
 }
 
 /**
- * 화상 채널 뷰: 메인=카메라(가변), 우측=채팅(고정 ~360px, 접기 가능).
- * 모바일(md 미만)은 별도 처리(후속 작업) — 여기서는 md↑ 좌우 분할만 담당하고,
- * 모바일에서는 채팅을 전체폭 메인으로 둔다.
+ * 화상 채널 뷰: 데스크톱(md↑)=메인 카메라(가변)+우측 채팅(고정 ~360px, 접기 가능).
+ * 모바일(md 미만)=채팅을 전체폭 메인으로 렌더하고 카메라는 마운트하지 않는다(슬롯 미생성).
+ * 모바일 카메라 그리드는 VoiceMobileSheet 바텀시트가 #vc-grid-slot을 제공해 담당한다.
  */
 export function VoiceChannelView({ main, chat }: VoiceChannelViewProps) {
   const isDesktop = useIsDesktop();

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ChevronUp, X } from 'lucide-react';
+import { useIsDesktop } from '@/lib/use-media-query';
 
 /**
  * 모바일 전용(md 미만): 접속 중 카메라 그리드를 바텀시트로 연다.
@@ -10,13 +11,16 @@ import { ChevronUp, X } from 'lucide-react';
  * 데스크톱에서 #vc-grid-slot이 동시에 둘 생기지 않는다(VoiceChannelView 메인은 데스크톱에서만 마운트).
  */
 export function VoiceMobileSheet() {
+  const isDesktop = useIsDesktop();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    // 시트 open/close 시 그리드 portal이 슬롯을 다시 찾도록 알림
+    // 시트 open/close 또는 브레이크포인트 교차 시 그리드 portal이 슬롯을 다시 찾도록 알림.
+    // 데스크톱으로 리사이즈되면 이 시트의 슬롯은 언마운트되고(아래 !isDesktop 가드),
+    // VoiceChannelView 메인 슬롯이 마운트되므로 portal이 올바른 슬롯을 다시 잡아야 한다.
     const t = setTimeout(() => window.dispatchEvent(new Event('vc-grid-slot-changed')), 0);
     return () => clearTimeout(t);
-  }, [open]);
+  }, [open, isDesktop]);
 
   return (
     <>
@@ -27,7 +31,7 @@ export function VoiceMobileSheet() {
       >
         <ChevronUp size={14} /> 카메라 보기
       </button>
-      {open && (
+      {!isDesktop && open && (
         <>
           <div className="fixed inset-0 z-[80] bg-black/50 md:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
           <div className="fixed inset-x-0 bottom-0 z-[81] h-[70vh] rounded-t-2xl border-t border-[#202225] bg-[#1e1f22] pb-[env(safe-area-inset-bottom)] md:hidden">
