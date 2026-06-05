@@ -891,14 +891,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             )}
           </BubbleMenu>
         )}
-        <div className="flex items-end gap-1.5 px-3 py-1.5">
+        <div className="flex items-end gap-1 px-3 py-1.5 md:gap-1.5">
           {!composeMode && (
             <>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={disabled}
-                className="rounded-md p-2.5 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+                className="rounded-md p-2 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
                 title="파일 첨부"
                 aria-label="파일 첨부"
               >
@@ -920,7 +920,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               type="button"
               onClick={() => setShowEmoji((v) => !v)}
               disabled={disabled}
-              className="rounded-md p-2.5 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 transition-colors"
+              className="rounded-md p-2 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 transition-colors"
               title="이모지"
               aria-label="이모지"
             >
@@ -948,7 +948,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               type="button"
               onClick={() => setShowPoll(true)}
               disabled={disabled}
-              className="rounded-md p-2.5 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+              className="rounded-md p-2 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
               title="투표 만들기"
               aria-label="투표 만들기"
             >
@@ -964,7 +964,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             // 다시 열려 키보드가 깜빡인다. 툴바 버튼들과 동일 패턴.
             onMouseDown={(e) => e.preventDefault()}
             disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
-            className={`rounded-md p-2.5 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
+            className={`rounded-md p-2 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
             aria-label="전송"
           >
             {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
