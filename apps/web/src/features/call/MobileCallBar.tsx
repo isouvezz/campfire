@@ -12,16 +12,26 @@ interface MobileCallBarProps {
   variant: 'voice' | 'video';
   onLeave: () => void;
   onExpand: () => void;
+  /**
+   * true면 `#mobile-callbar-slot` 대신 document.body의 상단 고정 플로팅 바로 렌더한다.
+   * 다른 화상 채널 프리조인처럼 슬롯이 hidden일 때도 보이게 하고, 강의 PiP의 슬롯과 충돌하지 않도록 음성 통화 바에 사용.
+   * 기본 false → 기존 슬롯 동작(강의 PiP 등은 변경 없음).
+   */
+  floating?: boolean;
 }
 
 /**
  * 모바일 통화 중 채팅 화면의 상단 고정 통화 바. ChatPanel 헤더 아래 `#mobile-callbar-slot`로 portal.
+ * `floating`이면 document.body 상단으로 portal(슬롯 hidden·충돌 회피).
  * 반드시 <LiveKitRoom> 하위에서 렌더(포털은 DOM만 이동, room context 유지).
  */
-export function MobileCallBar({ channelName, variant, onLeave, onExpand }: MobileCallBarProps) {
+export function MobileCallBar({ channelName, variant, onLeave, onExpand, floating = false }: MobileCallBarProps) {
   const { localParticipant } = useLocalParticipant();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => { setMounted(true); }, []);
 
   useEffect(() => {
     setSlot(document.getElementById('mobile-callbar-slot'));
@@ -41,9 +51,7 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand }: Mobil
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }], { onlySubscribed: false });
   const selfCam = tracks.find((t) => t.participant.isLocal);
 
-  if (!slot) return null;
-
-  return createPortal(
+  const bar = (
     <div className="flex items-center gap-2 border-b border-[#202225] bg-[#1f2023] px-3 py-2">
       <button
         type="button"
@@ -96,7 +104,19 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand }: Mobil
       >
         <PhoneOff size={16} />
       </button>
-    </div>,
-    slot,
+    </div>
   );
+
+  if (floating) {
+    if (!mounted) return null;
+    return createPortal(
+      <div className="fixed inset-x-2 top-[calc(0.5rem+env(safe-area-inset-top))] z-[60] overflow-hidden rounded-lg shadow-lg md:hidden">
+        {bar}
+      </div>,
+      document.body,
+    );
+  }
+
+  if (!slot) return null;
+  return createPortal(bar, slot);
 }
