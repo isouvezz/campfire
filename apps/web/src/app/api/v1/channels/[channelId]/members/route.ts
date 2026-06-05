@@ -146,6 +146,11 @@ export const DELETE = withErrorHandler(async (req: Request, { params }: { params
     where: { channelId, userId: body.userId },
   });
 
+  // 접근권 잃은 멤버의 알림 구독(ALL/끄기) 정리 — 비공개 채널 메시지가 ALL 푸시로 새지 않도록.
+  await prisma.channelNotificationSetting.deleteMany({
+    where: { channelId, userId: body.userId },
+  });
+
   // 제거된 멤버에게 채널 접근 변경 알림
   try {
     await emitChannelAccessChanged([body.userId]);

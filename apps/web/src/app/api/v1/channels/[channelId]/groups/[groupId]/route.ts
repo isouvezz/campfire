@@ -47,6 +47,23 @@ export const DELETE = withErrorHandler(async (
 
   await prisma.channelGroup.deleteMany({ where: { channelId, groupId } });
 
+  // 이 그룹으로만 접근하던(직접 채널 멤버 아닌) 사용자의 알림 구독 정리 — 접근 잃은 뒤 ALL 푸시 누출 방지.
+  // (다른 그룹/관리 바이패스로 여전히 접근 가능한 사용자도 정리될 수 있으나, 누출보다 안전한 fail-safe.)
+  const memberIds = groupMembers.map((m) => m.userId);
+  if (memberIds.length > 0) {
+    const directMembers = await prisma.channelMember.findMany({
+      where: { channelId, userId: { in: memberIds } },
+      select: { userId: true },
+    });
+    const directSet = new Set(directMembers.map((m) => m.userId));
+    const lostAccess = memberIds.filter((id) => !directSet.has(id));
+    if (lostAccess.length > 0) {
+      await prisma.channelNotificationSetting.deleteMany({
+        where: { channelId, userId: { in: lostAccess } },
+      });
+    }
+  }
+
   // 제거된 그룹의 멤버 전체에게 채널 접근 변경 알림
   try {
     await emitChannelAccessChanged(groupMembers.map((m) => m.userId));
