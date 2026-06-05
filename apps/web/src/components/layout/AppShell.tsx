@@ -30,7 +30,6 @@ import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadRepl
 import { VoiceChannelView } from '@/features/voice/components/VoiceChannelView';
 import { VoicePrejoinPanel } from '@/features/voice/components/VoicePrejoinPanel';
 import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
-import { VoicePiP } from '@/features/voice/components/VoicePiP';
 import { VoiceMobileSheet } from '@/features/voice/components/VoiceMobileSheet';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
@@ -1147,7 +1146,7 @@ export function AppShell() {
         {/* 모바일 헤더 — ChatPanel이 실제로 보일 때(채널 선택됨)만 숨김. ChatPanel이 1단 헤더(햄버거 포함)를
             직접 렌더하기 때문. 단 search 결과뷰·채널 미선택 placeholder·video·captures 탭에서는 ChatPanel이
             없으므로 AppShell 헤더(=햄버거)를 유지해야 한다(미유지 시 사이드바 못 엶 — 회귀). */}
-        <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
+        <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) && !(selectedChannel?.type === 'VOICE' && !(voice.connection && voice.activeChannelId === selectedChannel?.id)) ? ' hidden' : ''}`}>
           <button onClick={() => { hapticLight(); setIsSidebarOpen(true); }} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
@@ -1281,19 +1280,15 @@ export function AppShell() {
               onLeave={voice.leave}
               showRecording={isLectureModerator(currentClassRole) || session?.user?.role === 'ADMIN'}
               classId={selectedClassId ?? undefined}
+              showPip={Boolean(voice.connection && voice.activeChannelId && selectedChannel?.id !== voice.activeChannelId)}
+              onPipMaximize={() => router.push(`/c/${voice.activeChannelClassId}/chat/${voice.activeChannelId}`)}
+              onPipLeave={voice.leave}
+              channelName={voice.connection.channelName}
             />
           </div>
         )}
         {/* 모바일 전용 카메라 바텀시트 — 내부적으로 md:hidden이라 데스크톱엔 영향 없음. */}
         {voice.connection && voice.activeChannelId && <VoiceMobileSheet />}
-        {voice.connection && voice.activeChannelId && selectedChannel?.id !== voice.activeChannelId && (
-          <VoicePiP
-            channelName={voice.connection.channelName}
-            onLeave={voice.leave}
-            onReturn={() => router.push(`/c/${voice.activeChannelClassId}/chat/${voice.activeChannelId}`)}
-            screenShareActive={screenShareActive}
-          />
-        )}
         </div>
 
         {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출. 강의(video) 탭은 랜딩(룸 진입 전)에서도
