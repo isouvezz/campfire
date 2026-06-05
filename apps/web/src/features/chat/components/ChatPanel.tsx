@@ -19,7 +19,7 @@ import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { AtSign, Menu, MessagesSquare, Search, Star } from 'lucide-react';
+import { AtSign, Megaphone, Menu, MessagesSquare, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ChannelNotifBellMenu } from '@/components/ui/ChannelNotifBellMenu';
 import type { MessageDto } from '@campfire/shared';
@@ -807,9 +807,11 @@ export function ChatPanel({
           {channelType === 'ANNOUNCEMENT' &&
           !isManagementRole(classRole) &&
           session?.user?.role !== 'ADMIN' ? (
-            <div className="border-t border-[#202225] bg-amber-500/5 px-4 py-3 text-center text-xs text-zinc-500">
-              <span className="text-amber-400/70">📢</span> 공지사항 채널은 강사·보조강사·매니저만
-              게시할 수 있습니다
+            <div className="border-t border-[#202225] px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-[#40444b]/50 px-4 py-3 text-xs text-zinc-400">
+                <Megaphone size={14} className="shrink-0 text-zinc-500" />
+                <span>공지 채널 · 강사·보조강사·매니저만 게시할 수 있어요</span>
+              </div>
             </div>
           ) : (
             <ChatInput
