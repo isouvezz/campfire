@@ -143,7 +143,9 @@ export function VoicePiPView({ onMaximize, onClose }: { onMaximize: () => void; 
       setPosition(clampPipPosition(saved, w, h, viewport));
       return;
     }
-    setPosition(getPipDefaultPosition(w, h, viewport));
+    // 기본 위치를 강의 PiP(우하단 기본값)보다 한 칸 위로 오프셋 — 강의+음성 동시 시 겹침 방지.
+    const def = getPipDefaultPosition(w, h, viewport);
+    setPosition(clampPipPosition({ x: def.x, y: def.y - h - 16 }, w, h, viewport));
   }, []);
 
   // 창 리사이즈 시 viewport 밖으로 안 나가게 보정.
