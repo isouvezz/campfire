@@ -43,7 +43,7 @@ export function SearchModal({ isOpen, onClose, onSearch }: SearchModalProps) {
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-[max(1rem,8vh)] z-50 flex w-full max-w-lg -translate-x-1/2 animate-fade-in flex-col rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="메시지 검색" className="fixed left-1/2 top-[max(1rem,8vh)] z-50 flex w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 animate-fade-in flex-col rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
         <div className="flex items-center gap-2 px-4 py-3">
           <Search size={18} className="text-zinc-500" />
           <input

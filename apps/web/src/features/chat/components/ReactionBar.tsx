@@ -100,7 +100,7 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
             onClick={() => toggleReaction(r.emoji)}
             aria-pressed={r.reacted}
             aria-label={`${r.emoji} ${r.count}명, ${r.reacted ? '반응 취소' : '반응 추가'}`}
-            className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-all duration-150 hover:scale-105 ${
+            className={`flex items-center gap-1 rounded-full border px-2 py-1 text-xs transition-all duration-150 hover:scale-105 md:py-0.5 ${
               r.reacted
                 ? 'border-orange-500/50 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20'
                 : 'border-zinc-700 bg-zinc-800/50 text-zinc-400 hover:border-zinc-600 hover:bg-zinc-700/50'

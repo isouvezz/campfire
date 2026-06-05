@@ -51,7 +51,7 @@ export function MediaSettingsModal({ isOpen, onClose, cameraOptional }: MediaSet
   return createPortal(
     <>
       <div className="fixed inset-0 z-[120] bg-black/60 animate-fade-in" onClick={onClose} />
-      <div ref={focusTrapRef} className="fixed left-1/2 top-1/2 z-[120] w-full max-w-3xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-hidden rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
+      <div ref={focusTrapRef} className="fixed left-1/2 top-1/2 z-[120] w-[calc(100vw-2rem)] max-w-3xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-hidden rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
           <h2 className="text-lg font-semibold text-white">설정</h2>
           <button

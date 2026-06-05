@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag, MoreHorizontal } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PortalPopover } from '@/components/ui/PortalPopover';
 import type { MessageDto } from '@campfire/shared';
@@ -484,6 +484,17 @@ const MessageItem = memo(function MessageItem({
                     {emoji}
                   </button>
                 ))}
+                {/* 전체 이모지 피커 — 빠른 6개 외 임의 이모지 선택(데스크톱 EmojiPickerButton 재사용, z-201로 시트 위에 열림) */}
+                <EmojiPickerButton
+                  onSelect={(emoji) => {
+                    window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
+                    setShowMobileMenu(false);
+                  }}
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-300 active:bg-zinc-700/50"
+                  title="이모지 더보기"
+                >
+                  <SmilePlus size={22} />
+                </EmojiPickerButton>
               </div>
               {/* 액션 목록 */}
               <div className="flex flex-col py-2">
@@ -585,7 +596,7 @@ const MessageItem = memo(function MessageItem({
             message="이 메시지를 삭제할까요?"
             confirmLabel="삭제"
             cancelLabel="취소"
-            onConfirm={() => { onDelete(msg.id); setConfirmingDelete(false); }}
+            onConfirm={() => { hapticLight(); onDelete(msg.id); setConfirmingDelete(false); }}
             onCancel={() => setConfirmingDelete(false)}
           />
         )}
@@ -641,13 +652,13 @@ const MessageItem = memo(function MessageItem({
                   <span className={`text-[15px] font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{getMessageDisplayName(msg.userName)}</span>
                 </ClickableUser>
                 {msg.isBot && (
-                  <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
+                  <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold text-blue-400">BOT</span>
                 )}
                 {shouldShowRoleBadge(msg.userRole) && (
-                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
                 )}
-                <span className="text-[11px] text-zinc-600 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
-                {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600 shrink-0">(수정됨)</span>}
+                <span className="text-[11px] text-zinc-400 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
+                {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-500 shrink-0">(수정됨)</span>}
               </div>
             )}
 
@@ -679,7 +690,7 @@ const MessageItem = memo(function MessageItem({
                     onChannelMentionClick={onChannelMentionClick}
                   />
                   {!isGroupStart && isEdited && !isOptimistic && (
-                    <span className="ml-1 text-[10px] text-zinc-600">(수정됨)</span>
+                    <span className="ml-1 text-[10px] text-zinc-500">(수정됨)</span>
                   )}
                 </div>
                 {firstUrl && <LinkPreview url={firstUrl} />}

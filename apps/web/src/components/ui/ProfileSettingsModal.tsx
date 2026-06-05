@@ -210,7 +210,7 @@ export function ProfileSettingsModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] bg-black/60 animate-fade-in" onClick={onClose} />
-      <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="프로필 설정" className="fixed left-1/2 top-1/2 z-[100] w-full max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
+      <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="프로필 설정" className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
           <h2 className="text-lg font-semibold text-white">프로필 설정</h2>

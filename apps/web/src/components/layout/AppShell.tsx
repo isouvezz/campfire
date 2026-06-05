@@ -58,7 +58,7 @@ import { CameraPromptModal } from '@/features/camera/components/CameraPromptModa
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 import { getChannelLevel, hydrateMutedChannels, hydrateLevels } from '@/lib/notification-settings';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
-import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler } from '@/lib/mobile-bridge';
+import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler, hapticLight } from '@/lib/mobile-bridge';
 
 export function AppShell() {
   const router = useRouter();
@@ -1040,7 +1040,7 @@ export function AppShell() {
       dmOtherUserAvatarUrl={routeIsDm ? dmOtherUser?.avatarUrl : undefined}
       classId={selectedClassId}
       classRole={currentClassRole}
-      onOpenSidebar={() => setIsSidebarOpen(true)}
+      onOpenSidebar={() => { hapticLight(); setIsSidebarOpen(true); }}
       isPrivateChannel={channel?.isPrivate ?? false}
       canAccessContent={channel?.canAccessContent ?? true}
       socket={socket}
@@ -1147,7 +1147,7 @@ export function AppShell() {
             직접 렌더하기 때문. 단 search 결과뷰·채널 미선택 placeholder·video·captures 탭에서는 ChatPanel이
             없으므로 AppShell 헤더(=햄버거)를 유지해야 한다(미유지 시 사이드바 못 엶 — 회귀). */}
         <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
-          <button onClick={() => setIsSidebarOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
+          <button onClick={() => { hapticLight(); setIsSidebarOpen(true); }} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
           <span className="flex-1 truncate text-sm font-medium text-zinc-300">

@@ -396,9 +396,9 @@ function MemberItem({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onAction(e, e.currentTarget); }}
-          className="hidden rounded p-0.5 text-zinc-400 hover:bg-zinc-700 hover:text-white group-hover:block [@media(hover:none)]:!block"
+          className="hidden rounded p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white group-hover:block [@media(hover:none)]:!block md:p-0.5"
         >
-          <MoreVertical size={12} />
+          <MoreVertical size={16} className="md:h-3 md:w-3" />
         </button>
       )}
     </button>

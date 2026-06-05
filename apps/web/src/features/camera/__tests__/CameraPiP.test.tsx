@@ -131,4 +131,36 @@ describe('CameraPiP', () => {
     expect(localStorage.getItem('campfire:camera-pip-minimized:v1')).toBe('0');
     expect(queryByLabelText('카메라 펼치기')).toBeNull();
   });
+
+  it('회귀: 접힌 채로 처음 표시된 뒤 펼치면 pos가 재계산돼 보이고 클릭 가능해야 한다', () => {
+    // 운영 재현: monitoring OFF로 처음엔 미렌더 → 접힘(dockTop) 상태로 뒤늦게 표시되며
+    // 그 시점 containerRef가 없어 pos가 null로 남는다. 펼침 전환 시 layout effect가
+    // 재실행되지 않으면 펼친 PiP가 opacity:0 / pointer-events:none 으로 안 보인다(#214 회귀).
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation((q: string) => ({
+      matches: q.includes('max-width: 767px'),
+      media: q, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    localStorage.setItem('campfire:camera-pip-minimized:v1', '1');
+
+    // 클래스 로드 전: monitoring OFF + 카메라 OFF → 컨테이너 미렌더(펼친 div가 한 번도 마운트 안 됨)
+    useCameraStore.setState({ monitoringEnabled: false, localStream: null, localEnabled: false, userEnabled: true, isInRoom: false });
+    const { container, queryByLabelText } = render(<CameraPiP />);
+    expect(container.firstChild).toBeNull();
+
+    // 클래스 로드 완료 → monitoring ON + stream → 접힘 버블로 뒤늦게 표시
+    const fakeStream = {} as MediaStream;
+    act(() => {
+      useCameraStore.setState({ monitoringEnabled: true, localStream: fakeStream, localEnabled: true });
+    });
+    expect(queryByLabelText('카메라 펼치기')).toBeTruthy();
+
+    // 접힘 버블 탭 → 펼침. 펼친 PiP는 보여야(opacity≠0) 하고 클릭 가능(pointer-events≠none)해야 한다.
+    act(() => { (queryByLabelText('카메라 펼치기') as HTMLElement).click(); });
+    const pip = container.firstChild as HTMLElement;
+    expect(pip).not.toBeNull();
+    expect(pip.style.opacity).not.toBe('0');
+    expect(pip.style.pointerEvents).not.toBe('none');
+  });
 });
