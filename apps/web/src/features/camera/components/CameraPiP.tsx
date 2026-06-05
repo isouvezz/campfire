@@ -128,7 +128,10 @@ export function CameraPiP() {
     } else {
       setPos(getPipDefaultPosition(w, h, viewport, MARGIN));
     }
-  }, [shouldRender]);
+    // minimized·isMobile 포함: 접힘(dockTop)일 땐 containerRef가 없어 위가 early-return 되고,
+    // 펼침으로 전환되면 새로 마운트된 컨테이너로 pos를 재계산해야 한다. shouldRender만 보면
+    // 접힌 채 처음 표시된 뒤(pos=null) 펼칠 때 effect가 안 돌아 opacity:0·pointer-events:none로 안 보인다(#214 회귀).
+  }, [shouldRender, minimized, isMobile]);
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
