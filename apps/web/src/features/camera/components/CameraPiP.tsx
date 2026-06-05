@@ -52,6 +52,7 @@ export function CameraPiP() {
   const [width, setWidth] = useState(getWidth);
   const [isDragging, setIsDragging] = useState(false);
   const [minimized, setMinimized] = useState(false); // mount 후 localStorage에서 load
+  const [isMobile, setIsMobile] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const [overlayEnabled] = useState(() => getMediaSettings().faceOverlayEnabled !== false);
   const [camVideoEl, setCamVideoEl] = useState<HTMLVideoElement | null>(null);
@@ -77,6 +78,16 @@ export function CameraPiP() {
     if (typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(min-width: 640px)');
     const update = () => setWidth(getWidth());
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // 모바일(md 미만) 여부 — 최소화 시 상단 고정 동작에 사용
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
   }, []);
@@ -155,6 +166,8 @@ export function CameraPiP() {
   // isInRoom(강의 PiP 별도 노출) / 모니터링 OFF & 수동 미사용이면 숨김 — shouldRender로 통합(위 정의).
   if (!shouldRender) return null;
 
+  // 모바일에서 최소화하면 상단(헤더 위치쯤)에 고정 — 드래그 비활성, 최대화 시 원래 위치 복귀.
+  const dockTop = minimized && isMobile;
   const isCamOff = !userEnabled || !localEnabled;
   const userName = session?.user?.name ?? '';
   const initial = userName.charAt(0) || '?';
@@ -164,14 +177,15 @@ export function CameraPiP() {
       ref={containerRef}
       style={{
         position: 'fixed',
-        left: pos?.x ?? 0,
-        top: pos?.y ?? 0,
+        // dockTop(모바일 최소화): 상단 중앙 고정(드래그 무시). 그 외엔 드래그 위치 사용.
+        ...(dockTop ? {} : { left: pos?.x ?? 0, top: pos?.y ?? 0 }),
         width,
-        opacity: pos === null ? 0 : 1,
-        // pos 미계산(=invisible) 동안에는 클릭을 가로채지 않게 한다(좌상단 클릭 차단 방지).
-        pointerEvents: pos === null ? 'none' : undefined,
+        opacity: pos === null && !dockTop ? 0 : 1,
+        pointerEvents: pos === null && !dockTop ? 'none' : undefined,
       }}
       className={`z-[45] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
+        dockTop ? 'left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+3.5rem)]' : ''
+      } ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >
@@ -213,12 +227,12 @@ export function CameraPiP() {
 
       {/* 하단 컨트롤바 — minimized면 controlbar 전체가 드래그 핸들. 버튼은 onPointerDown에서 closest('button') check로 click 살림. */}
       <div
-        className={`flex items-center justify-between px-3 py-2 ${minimized ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
-        onPointerDown={minimized ? onPointerDown : undefined}
-        onPointerMove={minimized ? onPointerMove : undefined}
-        onPointerUp={minimized ? onPointerUp : undefined}
-        onPointerCancel={minimized ? onPointerUp : undefined}
-        style={minimized ? { touchAction: 'none' } : undefined}
+        className={`flex items-center justify-between px-3 py-2 ${minimized && !dockTop ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+        onPointerDown={minimized && !dockTop ? onPointerDown : undefined}
+        onPointerMove={minimized && !dockTop ? onPointerMove : undefined}
+        onPointerUp={minimized && !dockTop ? onPointerUp : undefined}
+        onPointerCancel={minimized && !dockTop ? onPointerUp : undefined}
+        style={minimized && !dockTop ? { touchAction: 'none' } : undefined}
       >
         <div className="flex items-center gap-2">
           {minimized && (
