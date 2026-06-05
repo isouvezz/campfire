@@ -81,11 +81,38 @@ export function dispatchBack(): boolean {
   return false;
 }
 
+/** Capacitor addListener가 돌려주는 핸들(최소) */
+interface PluginListenerHandleLite {
+  remove: () => Promise<void>;
+}
+
 /** @capacitor/app의 최소 인터페이스 — registerPlugin 프록시 접근용 */
 interface AppPlugin {
-  addListener(event: 'backButton', cb: (data: { canGoBack: boolean }) => void): Promise<unknown>;
+  addListener(event: 'backButton', cb: (data: { canGoBack: boolean }) => void): Promise<PluginListenerHandleLite>;
+  addListener(event: 'appStateChange', cb: (data: { isActive: boolean }) => void): Promise<PluginListenerHandleLite>;
   minimizeApp(): Promise<void>;
   exitApp(): Promise<void>;
+}
+
+/**
+ * 앱이 백그라운드/슬립에서 다시 포그라운드로 돌아올 때(resume) 콜백 호출. 웹/데스크톱은 no-op.
+ * 반환된 함수로 해제. 용도: 슬립→재개 시 소켓 즉시 재연결 + 재연결 중 끊김 배너 대신 로딩 표시.
+ */
+export function onAppResume(cb: () => void): () => void {
+  if (!isNativeMobile()) return () => {};
+  let handle: PluginListenerHandleLite | undefined;
+  let removed = false;
+  void (async () => {
+    try {
+      const { registerPlugin } = await import('@capacitor/core');
+      const App = registerPlugin<AppPlugin>('App');
+      const h = await App.addListener('appStateChange', ({ isActive }) => { if (isActive) cb(); });
+      if (removed) { void h.remove(); } else { handle = h; }
+    } catch {
+      /* 플러그인 미존재/실패해도 앱 동작엔 영향 없음 */
+    }
+  })();
+  return () => { removed = true; void handle?.remove(); };
 }
 
 /**

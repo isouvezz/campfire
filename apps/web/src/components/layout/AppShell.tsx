@@ -58,7 +58,8 @@ import { CameraPromptModal } from '@/features/camera/components/CameraPromptModa
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
 import { getChannelLevel, hydrateMutedChannels, hydrateLevels } from '@/lib/notification-settings';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
-import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler, hapticLight } from '@/lib/mobile-bridge';
+import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler, hapticLight, onAppResume } from '@/lib/mobile-bridge';
+import { connectionBannerState } from './connection-banner-state';
 
 export function AppShell() {
   const router = useRouter();
@@ -96,9 +97,27 @@ export function AppShell() {
   const [selectedChannelName, setSelectedChannelName] = useState<string | null>(null);
   const { socket, isConnected } = useSocket();
   // 끊김 배너는 미연결이 2.5s 이상 지속될 때만 — 초기 연결 핸드셰이크·짧은 재연결 블립엔 숨김.
-  const showDisconnectBanner = useSustainedDisconnect(!!socket && !isConnected);
+  const sustainedDisconnect = useSustainedDisconnect(!!socket && !isConnected);
   const socketRef = useRef(socket);
   socketRef.current = socket;
+  // 슬립→재개 직후 grace 윈도. 이 동안 미연결이면 빨간 끊김 배너 대신 차분한 로딩을 보여준다
+  // (정상 재연결을 장애로 오인시키지 않기 위함). grace를 넘겨도 미연결이면 진짜 장애로 폴백.
+  const [justResumed, setJustResumed] = useState(false);
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const off = onAppResume(() => {
+      setJustResumed(true);
+      // backoff 대기 우회 — 재개 즉시 재연결 시도(auth 콜백이 fresh 토큰 발급).
+      const s = socketRef.current;
+      if (s && !s.connected) s.connect();
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = setTimeout(() => setJustResumed(false), 8000);
+    });
+    return () => { off(); if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current); };
+  }, []);
+  // 재연결되면 즉시 로딩 해제(grace 타이머보다 우선).
+  useEffect(() => { if (isConnected && justResumed) setJustResumed(false); }, [isConnected, justResumed]);
+  const bannerState = connectionBannerState({ isConnected, justResumed, sustainedDisconnect });
   const { mentionCounts, hasUnread: hasUnreadByChannel, markAsRead, loaded: unreadLoaded } = useUnreadCounts(selectedChannel?.id ?? null, socket, session?.user?.id ?? null);
   const { getUserStatus } = usePresence(socket, session?.user?.id);
   const {
@@ -1163,8 +1182,18 @@ export function AppShell() {
           </button>
         </div>
 
-        {/* 소켓 연결 해제 배너 — 지속 미연결(2.5s↑)일 때만, 초기 연결/짧은 블립은 숨김 */}
-        {showDisconnectBanner && (
+        {/* 연결 상태 표시. 슬립→재개 직후 재연결 중엔 차분한 로딩('연결 중…'),
+            grace를 넘긴 지속 미연결(진짜 장애)에만 빨간 끊김 배너. (connection-banner-state.ts) */}
+        {bannerState === 'loading' && (
+          <div className="flex items-center justify-center gap-2 bg-zinc-800/80 px-4 py-1.5 text-xs text-zinc-300 animate-fade-in">
+            <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+              <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+            </svg>
+            연결 중…
+          </div>
+        )}
+        {bannerState === 'disconnected' && (
           <div className="flex items-center justify-center gap-2 bg-red-900/60 px-4 py-1.5 text-xs text-red-200 animate-fade-in">
             <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
