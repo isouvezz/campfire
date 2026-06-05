@@ -95,6 +95,8 @@ export function ChatPanel({
   const currentUser = session?.user
     ? { id: session.user.id, name: session.user.name ?? '', role: classRole }
     : undefined;
+  const [localScrollTarget, setLocalScrollTarget] = useState<string | null>(null);
+  const [scrollNonce, setScrollNonce] = useState(0);
   const {
     messages,
     isLoading,
@@ -105,7 +107,7 @@ export function ChatPanel({
     deleteMessage,
     retryMessage,
     dismissFailedMessage,
-  } = useMessages(channelId, socket, currentUser, targetMessageId);
+  } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string } | null>(null);
@@ -199,8 +201,15 @@ export function ChatPanel({
     setThreadHighlightReplyId(null);
     setThreadReturnToList(false);
     setReplyTo(null);
+    setLocalScrollTarget(null);
     lastConsumedThreadKey.current = null;
   }, [channelId]);
+
+  // 멘션/검색 등 외부 네비게이션으로 prop targetMessageId가 갱신되면 로컬 스크롤 타깃을 비워
+  // prop이 우선되도록 한다(stale 로컬 타깃이 외부 점프를 가리지 않게).
+  useEffect(() => {
+    setLocalScrollTarget(null);
+  }, [targetMessageId]);
 
   // 스레드를 열면 해당 부모의 안 읽은 답글 알림을 읽음 처리 — 목록 오렌지 점·받은편지함 뱃지 제거.
   // 한 스레드에 답글 N개면 알림도 N개일 수 있어 매칭되는 항목을 모두 처리.
@@ -677,7 +686,8 @@ export function ChatPanel({
           onLoadMore={loadMore}
           hasMore={hasMore}
           onReply={setReplyTo}
-          targetMessageId={targetMessageId}
+          targetMessageId={localScrollTarget ?? targetMessageId}
+          scrollNonce={scrollNonce}
           onRetry={retryMessage}
           onDismissFailed={dismissFailedMessage}
           canPin={canManagePins}
@@ -808,7 +818,11 @@ export function ChatPanel({
           isOpen={isThreadListOpen}
           onClose={() => setIsThreadListOpen(false)}
           unreadParentIds={unreadThreadParentIds}
-          onOpenThread={(parentId) => openThreadById(parentId, undefined, true)}
+          onOpenThread={(parentId) => {
+            setLocalScrollTarget(parentId);
+            setScrollNonce((n) => n + 1);
+            openThreadById(parentId, undefined, true);
+          }}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
           onChannelMentionClick={handleChannelMentionClick}
