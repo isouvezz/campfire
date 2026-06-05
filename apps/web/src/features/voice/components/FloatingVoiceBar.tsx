@@ -15,7 +15,7 @@ interface FloatingVoiceBarProps {
  */
 export function FloatingVoiceBar({ channelName, onLeave, onReturn }: FloatingVoiceBarProps) {
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-[#202225] bg-[#232428] px-3 py-2 shadow-xl pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:pb-2">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full border border-[#202225] bg-[#232428] px-3 py-2 shadow-xl">
       <button
         type="button"
         onClick={onReturn}
@@ -28,7 +28,7 @@ export function FloatingVoiceBar({ channelName, onLeave, onReturn }: FloatingVoi
       <button
         type="button"
         onClick={onLeave}
-        className="rounded-full bg-red-600 p-1.5 text-white hover:bg-red-500"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-500"
         aria-label="퇴장"
         title="퇴장"
       >
