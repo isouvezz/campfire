@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AtSign, Inbox, MessageSquare, CheckCheck, Users, Loader2 } from 'lucide-react';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
+import { mentionLinksToPlainText } from '@campfire/shared';
 import { useReadMentions, mentionKey } from '../hooks/useReadMentions';
 import { Avatar } from '@/components/ui/Avatar';
 import { RightSidebarShell } from './RightSidebarShell';
@@ -211,7 +212,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                     </span>
                   )}
                 </div>
-                <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{m.content}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{mentionLinksToPlainText(m.content)}</p>
               </button>
             );
           }

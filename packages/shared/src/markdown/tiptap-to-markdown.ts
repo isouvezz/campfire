@@ -109,3 +109,23 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       return children.map(jsonToMarkdown).join('');
   }
 }
+
+/**
+ * 멘션·채널 임베드 링크를 **사람이 읽는 평문**으로 환원한다.
+ *   `[@홍길동](mention:uuid)` → `@홍길동`
+ *   `[#공지](channel:uuid)`   → `#공지`
+ *
+ * jsonToMarkdown이 사용자/채널 멘션을 id 임베드 링크로 직렬화하므로(`case 'mention'`/`'channelMention'`),
+ * 마크다운을 **렌더하지 않고 content를 평문 그대로 표시**하는 표면(알림 인박스·멘션/답글 토스트
+ * 미리보기 등)에서는 링크 문법이 그대로 새어 보인다. 그런 표면에서 이 함수로 환원한다.
+ *
+ * 라벨의 `@`/`#` 접두는 링크 텍스트에 이미 포함돼 있어 그대로 보존된다. 그룹 멘션(`@@slug`)·
+ * 일반 http 링크는 대상 스킴(mention/channel)이 아니므로 변경하지 않는다.
+ *
+ * 주의: 정규식이 `[`/`(` 미닫힘 입력에서 O(n²)로 동작하므로 **길이가 제한된 메시지 content**
+ * (현재 작성 경로 ≤2000~5000자)에만 적용한다. 무제한·연결된 텍스트에 직접 돌리지 말 것.
+ * 또한 멘션 링크가 중간에 잘리면 매칭 안 돼 깨진 문법이 남으므로, 자르기는 항상 이 함수 *뒤*에 한다.
+ */
+export function mentionLinksToPlainText(content: string): string {
+  return content.replace(/\[([^\]]+)\]\((?:mention|channel):[^)]*\)/g, '$1');
+}

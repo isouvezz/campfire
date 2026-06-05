@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { computeThreadReplyRecipients } from '@/lib/notification-recipients';
 import { getEmitter } from '@/lib/socket-emitter';
-import { isManagementRole } from '@campfire/shared';
+import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
@@ -260,7 +260,9 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       );
 
       const emitter = await getEmitter();
-      const replyPreview = reply.content.slice(0, 80);
+      // 멘션 임베드 링크(`[@이름](mention:id)`)를 평문(`@이름`)으로 환원 후 자른다.
+      // 변환을 자르기 *전*에 해야 링크가 중간에 잘려 깨진 문법이 새어 나오지 않는다.
+      const replyPreview = mentionLinksToPlainText(reply.content).slice(0, 80);
 
       for (const notification of notifications) {
         const payload = {

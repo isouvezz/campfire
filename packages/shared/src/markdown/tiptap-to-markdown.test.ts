@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { jsonToMarkdown, type TiptapJsonNode } from './tiptap-to-markdown';
+import { jsonToMarkdown, mentionLinksToPlainText, type TiptapJsonNode } from './tiptap-to-markdown';
 
 function doc(...content: TiptapJsonNode[]): TiptapJsonNode {
   return { type: 'doc', content };
@@ -132,5 +132,33 @@ describe('jsonToMarkdown mention (id 임베드)', () => {
       { type: 'mention', attrs: { label: '홍길동' } },
     ] }] };
     expect(jsonToMarkdown(node as never)).toBe('@홍길동');
+  });
+});
+
+describe('mentionLinksToPlainText (미리보기 평문 환원)', () => {
+  it('[@label](mention:id) → @label (라벨의 @ 보존)', () => {
+    expect(mentionLinksToPlainText('안녕 [@홍길동](mention:u-1) 님')).toBe('안녕 @홍길동 님');
+  });
+
+  it('[#label](channel:id) → #label', () => {
+    expect(mentionLinksToPlainText('[#공지](channel:ch-1) 확인')).toBe('#공지 확인');
+  });
+
+  it('공백·괄호 포함 닉네임 멘션도 전체 라벨 보존 (스크린샷 재현 케이스)', () => {
+    expect(
+      mentionLinksToPlainText('[@관리자](mention:70b96870-764f-4921-bade-84dd2c1887f8) 알림 테스트에요'),
+    ).toBe('@관리자 알림 테스트에요');
+  });
+
+  it('한 메시지에 멘션·채널 멘션 혼합', () => {
+    expect(mentionLinksToPlainText('[@A](mention:1) 그리고 [#B](channel:2)')).toBe('@A 그리고 #B');
+  });
+
+  it('일반 http 링크는 변환하지 않는다', () => {
+    expect(mentionLinksToPlainText('[click](https://x.com)')).toBe('[click](https://x.com)');
+  });
+
+  it('멘션이 없으면 원문 그대로 (그룹 @@slug·평문 불변)', () => {
+    expect(mentionLinksToPlainText('@@team-leads 평문 @홍길동')).toBe('@@team-leads 평문 @홍길동');
   });
 });

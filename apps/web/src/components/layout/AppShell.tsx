@@ -37,7 +37,7 @@ import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
-import { isLectureModerator, isManagementRole, isCameraNudgeTarget } from '@campfire/shared';
+import { isLectureModerator, isManagementRole, isCameraNudgeTarget, mentionLinksToPlainText } from '@campfire/shared';
 import { useBlockStore } from '@/features/chat/blockStore';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useChannelHide } from '@/hooks/use-channel-hide';
@@ -335,7 +335,7 @@ export function AppShell() {
               sender: payload.userName,
               avatarUrl: payload.userAvatarUrl ?? null,
               senderId: payload.userId,
-              preview: payload.content.substring(0, 140),
+              preview: mentionLinksToPlainText(payload.content).substring(0, 140),
               channelLabel: isDm ? 'DM' : (ch ? `#${ch.name}` : '채널'),
               isDm,
               url,
@@ -352,7 +352,7 @@ export function AppShell() {
               : `${payload.userName}님이 회원님을 멘션했습니다`;
             m.showBrowserNotification(
               title,
-              payload.content.substring(0, 100),
+              mentionLinksToPlainText(payload.content).substring(0, 100),
               () => {
                 // 데스크톱: 트레이 최소화 상태에서 renderer window.focus()로는 네이티브 창을 못 띄움.
                 // requestFocusNavigate가 창을 restore/show/focus하고, 라우팅은 onDesktopNavigate로 되돌아옴.

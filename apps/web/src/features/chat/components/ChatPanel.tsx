@@ -21,7 +21,7 @@ import { AtSign, Menu, MessagesSquare, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ChannelNotifBellMenu } from '@/components/ui/ChannelNotifBellMenu';
 import type { MessageDto } from '@campfire/shared';
-import { isManagementRole } from '@campfire/shared';
+import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
 import { NotificationInbox } from './NotificationInbox';
 import { ThreadListPanel } from './ThreadListPanel';
 import { ChannelLockedPlate } from './ChannelLockedPlate';
@@ -714,7 +714,7 @@ export function ChatPanel({
               <span className="font-medium text-orange-400">{replyTo.userName}</span>
               <span className="ml-1 text-zinc-500">에게 답장 중</span>
             </span>
-            <span className="flex-1 truncate text-xs text-zinc-600">{replyTo.content}</span>
+            <span className="flex-1 truncate text-xs text-zinc-600">{mentionLinksToPlainText(replyTo.content)}</span>
             <button onClick={() => setReplyTo(null)} className="text-zinc-500 hover:text-white">
               <svg
                 width="14"
@@ -747,7 +747,7 @@ export function ChatPanel({
             onSend={async (content, attachments, mentionedUserIds) => {
               await sendMessage(
                 replyTo
-                  ? `> ${replyTo.userName}: ${replyTo.content.substring(0, 50)}\n\n${content}`
+                  ? `> ${replyTo.userName}: ${mentionLinksToPlainText(replyTo.content).substring(0, 50)}\n\n${content}`
                   : content,
                 attachments,
                 mentionedUserIds ? { mentionedUserIds } : undefined,

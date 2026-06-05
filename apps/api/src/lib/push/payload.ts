@@ -1,3 +1,5 @@
+import { mentionLinksToPlainText } from '@campfire/shared';
+
 export interface MentionEvent {
   userName: string;
   content: string;
@@ -18,7 +20,8 @@ export function buildPushPayload(e: MentionEvent): PushPayload {
   const title = e.isDirectMessage
     ? `${e.userName}님의 메시지`
     : `${e.userName}님이 회원님을 멘션했습니다`;
-  const body = e.content.slice(0, 100);
+  // 멘션 임베드 링크(`[@이름](mention:id)`)를 평문(`@이름`)으로 환원 후 자른다(자르기 전 변환 — 링크 중간 절단 방지).
+  const body = mentionLinksToPlainText(e.content).slice(0, 100);
   const sub = e.isDirectMessage ? 'dm' : 'chat';
   const url = e.classId ? `/c/${e.classId}/${sub}/${e.channelId}` : `/dm/${e.channelId}`;
   return { title, body, data: { url } };

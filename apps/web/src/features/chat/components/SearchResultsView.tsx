@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
+import { mentionLinksToPlainText } from '@campfire/shared';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import {
   DEFAULT_SEARCH_FILTERS,
@@ -274,7 +275,7 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
                   </span>
                   <span className="ml-auto shrink-0 text-zinc-500">{formatSearchResultDateTime(r.createdAt)}</span>
                 </div>
-                <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(r.content, highlightPattern)}</div>
+                <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(mentionLinksToPlainText(r.content), highlightPattern)}</div>
               </div>
             </button>
           ))}

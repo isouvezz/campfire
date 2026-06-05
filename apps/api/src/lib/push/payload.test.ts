@@ -23,4 +23,8 @@ describe('buildPushPayload', () => {
     const p = buildPushPayload({ ...base, isDirectMessage: true, classId: null });
     expect(p.data.url).toBe('/dm/ch1');
   });
+  it('멘션 임베드 링크는 평문(@이름)으로 환원해 본문에 넣는다', () => {
+    const p = buildPushPayload({ ...base, content: '[@정민경](mention:u-1) 회의 시작' });
+    expect(p.body).toBe('@정민경 회의 시작');
+  });
 });

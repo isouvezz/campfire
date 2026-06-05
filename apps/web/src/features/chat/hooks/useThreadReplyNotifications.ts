@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { Socket } from 'socket.io-client';
 import { useToast } from '@/components/ui/Toast';
 import { isChannelMuted } from '@/lib/notification-settings';
-import type { ThreadReplyNotificationPayload } from '@campfire/shared';
+import { mentionLinksToPlainText, type ThreadReplyNotificationPayload } from '@campfire/shared';
 
 export interface ThreadReplyNotification {
   notificationId: string;
@@ -76,7 +76,7 @@ export function useThreadReplyNotifications(
           classId: n.classId,
           parentAuthorName: '',
           replyAuthor: n.message.author,
-          replyPreview: n.message.content.slice(0, 80),
+          replyPreview: mentionLinksToPlainText(n.message.content).slice(0, 80),
           createdAt: n.createdAt,
           isRead: n.isRead,
         })),
