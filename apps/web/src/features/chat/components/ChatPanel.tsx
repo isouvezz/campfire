@@ -359,6 +359,22 @@ export function ChatPanel({
     };
   }, []);
 
+  // 음성 컨트롤바(vc-controls-slot에 portal됨)는 입력창 위에 떠 있어, 그 높이만큼 메시지 목록 끝에
+  // 여백을 줘야 최신 메시지가 바에 가리지 않는다. 슬롯 점유·크기를 관찰해 inset 계산.
+  const vcSlotRef = useRef<HTMLDivElement>(null);
+  const [voiceBarInset, setVoiceBarInset] = useState(0);
+  useEffect(() => {
+    const slot = vcSlotRef.current;
+    if (!slot) return;
+    const measure = () => setVoiceBarInset(slot.childElementCount > 0 ? slot.offsetHeight : 0);
+    const mo = new MutationObserver(measure);
+    mo.observe(slot, { childList: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(slot);
+    measure();
+    return () => { mo.disconnect(); ro.disconnect(); };
+  }, []);
+
   if (isContentBlocked) {
     return (
       <div className="flex h-full">
@@ -729,6 +745,7 @@ export function ChatPanel({
           onReply={setReplyTo}
           targetMessageId={localScrollTarget ?? targetMessageId}
           scrollNonce={scrollNonce}
+          bottomInsetPx={voiceBarInset}
           onRetry={retryMessage}
           onDismissFailed={dismissFailedMessage}
           canPin={canManagePins}
@@ -785,7 +802,7 @@ export function ChatPanel({
         <div className="relative">
           {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 입력창 위 오버레이라
               레이아웃 높이를 차지하지 않음(이전엔 in-flow라 채팅이 잘렸음). 비어있으면 숨김. */}
-          <div id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center empty:hidden px-3 pb-2" />
+          <div ref={vcSlotRef} id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center empty:hidden px-3 pb-2" />
 
           {channelType === 'ANNOUNCEMENT' &&
           !isManagementRole(classRole) &&

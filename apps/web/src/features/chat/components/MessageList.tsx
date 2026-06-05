@@ -78,6 +78,8 @@ interface MessageListProps {
   onReply?: (message: MessageDto) => void;
   targetMessageId?: string | null;
   scrollNonce?: number;
+  /** 하단에 떠 있는 음성 컨트롤바 높이만큼 메시지 목록 끝에 여백 확보 — 최신 메시지가 바에 가리지 않게 */
+  bottomInsetPx?: number;
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
   canPin?: boolean;
@@ -701,7 +703,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, scrollNonce = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, scrollNonce = 0, bottomInsetPx = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -1013,6 +1015,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
             </div>
           );
         })}
+        {/* 플로팅 음성 컨트롤바가 가리지 않도록 끝에 여백 — 스크롤 시 마지막 메시지가 바 위로 올라옴 */}
+        {bottomInsetPx > 0 && <div aria-hidden style={{ height: bottomInsetPx }} />}
         <div ref={bottomRef} />
       </div>
 
