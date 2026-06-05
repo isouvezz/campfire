@@ -14,6 +14,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { FavoritesSection } from '../FavoritesSection';
 import { LectureEntry } from './LectureEntry';
 import { CreateChannelModal } from '@/components/ui/CreateChannelModal';
+import { CreateCategoryModal } from '@/components/ui/CreateCategoryModal';
 import { ChannelKebabMenu } from '@/components/ui/ChannelKebabMenu';
 import { NewDmModal } from '@/components/ui/NewDmModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
@@ -585,9 +586,8 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
     });
   };
 
-  // 카테고리 추가 inline UI 상태
+  // 카테고리 생성 모달 open 상태
   const [creatingCategory, setCreatingCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
 
   // Drag overlay (active item ghost) — cross-category preview는 무한 루프 방지를 위해 제거.
   // 사용자는 DragOverlay ghost가 마우스를 따라다니며 빈 카테고리 droppable의 isOver 하이라이트로 위치를 확인한다.
@@ -728,15 +728,14 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
     }
   }
 
-  async function handleCreateCategory() {
-    const trimmed = newCategoryName.trim();
+  async function handleCreateCategory(name: string) {
+    const trimmed = name.trim();
     if (!trimmed) return;
     try {
       await createCategory.mutateAsync(trimmed);
-      setNewCategoryName('');
       setCreatingCategory(false);
-    } catch {
-      // 무시 — 사용자가 다시 시도
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '카테고리 생성에 실패했습니다', 'error');
     }
   }
 
@@ -747,24 +746,12 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
       onDragEnd={handleDragEnd}
       sensors={sensors}
     >
-      {creatingCategory && (
-        <div className="mb-2 px-1">
-          <input
-            name="newCategoryInline"
-            value={newCategoryName}
-            onChange={(e) => setNewCategoryName(e.target.value)}
-            onBlur={() => { if (!newCategoryName.trim()) setCreatingCategory(false); }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void handleCreateCategory();
-              if (e.key === 'Escape') { setNewCategoryName(''); setCreatingCategory(false); }
-            }}
-            autoFocus
-            maxLength={50}
-            placeholder="카테고리 이름 (Enter로 추가)"
-            className="w-full rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-200 outline-none ring-1 ring-orange-500/50"
-          />
-        </div>
-      )}
+      <CreateCategoryModal
+        isOpen={creatingCategory}
+        onClose={() => setCreatingCategory(false)}
+        onCreate={(name) => { void handleCreateCategory(name); }}
+        isPending={createCategory.isPending}
+      />
 
       {/* 카테고리 묶음 wrapper — DndContext가 끝에 렌더하는 접근성 안내 div가 마지막 카테고리의
           last:mb-0를 가로채 섹션 간격이 벌어지므로, 카테고리만 별도 div로 감싸 :last-child가 적용되게 함. */}
