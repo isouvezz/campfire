@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, BellOff } from 'lucide-react';
+import { Bell, BellOff, BellRing } from 'lucide-react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { NotifLevelMenuItems } from '@/components/ui/NotifLevelMenuItems';
 import { getChannelLevel, setChannelLevel, type NotifLevel } from '@/lib/notification-settings';
@@ -63,6 +63,7 @@ export function ChannelNotifBellMenu({ channelId, isDm = false }: { channelId: s
   }, [open]);
 
   const muted = level === 'NONE';
+  const all = level === 'ALL';
 
   return (
     <>
@@ -72,12 +73,12 @@ export function ChannelNotifBellMenu({ channelId, isDm = false }: { channelId: s
           type="button"
           onClick={() => setOpen((v) => !v)}
           disabled={!channelId}
-          className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${muted ? 'text-red-400' : 'text-zinc-500 hover:text-zinc-300'} disabled:opacity-40`}
+          className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${muted ? 'text-red-400' : all ? 'text-indigo-400' : 'text-zinc-500 hover:text-zinc-300'} disabled:opacity-40`}
           aria-label="알림 설정"
           aria-haspopup="menu"
           aria-expanded={open}
         >
-          {muted ? <BellOff size={16} /> : <Bell size={16} />}
+          {muted ? <BellOff size={16} /> : all ? <BellRing size={16} /> : <Bell size={16} />}
         </button>
       </Tooltip>
       {open && channelId && typeof document !== 'undefined' && createPortal(

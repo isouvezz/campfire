@@ -61,6 +61,28 @@ AI의 권장안과 이유.
 
 ## Active Issues
 
+## #12 [2026-06-05] 채널 알림 ALL 레벨 enum + channelId 인덱스 — 운영 적용 승인 요청
+**Status**: 🔴 Open
+**Tags**: [REVIEW-GATE]
+**Raised by**: AI (session: feat/notif-level-all, Task 1)
+**Related**: `prisma/migrations/20260605120000_channel_notif_all/migration.sql`, 브랜치 `feat/notif-level-all`
+
+### Context
+채널 알림 레벨에 `ALL`(모든 메시지 알림) 값을 추가하는 스키마 변경을 생성했습니다(**DB 미적용 상태**):
+- `ChannelNotifLevel` enum에 `ALL` 값 추가 (`ALTER TYPE ... ADD VALUE`)
+- `channel_notification_settings` 테이블에 `channel_id` 인덱스 추가
+- 기존 데이터 변경 없음(ADD VALUE + CREATE INDEX만), 데이터 손실 위험 없음
+
+**⚠️ 트랜잭션 주의**: Postgres `ALTER TYPE ... ADD VALUE`는 동일 트랜잭션 내에서 해당 값을 바로 사용할 수 없습니다. Prisma `migrate deploy`는 마이그레이션마다 독립 트랜잭션으로 적용하므로 이 마이그레이션 단독 파일로 안전합니다.
+
+### The Question
+이 마이그레이션을 운영에 적용해도 될지 승인 요청.
+
+### Impact if Delayed
+구현 코드(ALL 레벨 알림 전송 로직)는 빌드 가능하나, 실제 동작/배포는 마이그레이션 적용 전까지 불가.
+
+---
+
 ## #11 [2026-06-04] 채널 알림 레벨 마이그레이션 운영 적용 승인 요청
 **Status**: 🔴 Open
 **Tags**: [REVIEW-GATE]

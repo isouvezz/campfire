@@ -33,16 +33,18 @@ interface ShouldNotifyParams {
    * 슬랙식: 보고 있는 채널이라도 창을 안 보고 있으면(최소화·다른 앱 포커스) 알림한다.
    */
   isActivelyViewing?: boolean;
-  /** 채널 음소거 여부 — true면 멘션이어도 알림하지 않음. */
-  isMuted?: boolean;
+  /** 채널 알림 레벨 — NONE이면 멘션이어도 억제, ALL이면 멘션 아니어도 알림. 기본 MENTIONS. */
+  level?: 'ALL' | 'MENTIONS' | 'NONE';
 }
 
 /**
  * 수신 메시지로 멘션 알림(인앱 토스트 또는 OS)을 띄울지 판정 — 인앱/OS 공통 게이트.
  *
  * - DnD면 알림하지 않음.
+ * - level=NONE이면 멘션이어도 알림하지 않음.
  * - 지금 보고 있는 채널 + **실제로 그 창을 보고 있을 때**만 알림 억제(이미 눈으로 보고 있으므로).
  *   최소화·다른 앱 포커스 등 창을 안 보는 상태면 활성 채널이라도 알림(슬랙 동작).
+ * - level=ALL이면 멘션 아니어도 알림.
  * - 그 외엔 권위 신호(isMentionForUser: DM·@all·그룹/@user 멘션)로 판정. 이름 문자열 매칭 금지.
  *
  * 인앱 vs OS 분기는 호출 측이 isActivelyViewing으로 결정한다.
@@ -53,11 +55,12 @@ export function shouldNotifyMention({
   activeChannelId,
   isDnd,
   isActivelyViewing = false,
-  isMuted = false,
+  level = 'MENTIONS',
 }: ShouldNotifyParams): boolean {
   if (isDnd) return false;
-  if (isMuted) return false;
+  if (level === 'NONE') return false;
   if (isActivelyViewing && payload.channelId === activeChannelId) return false;
+  if (level === 'ALL') return true;
   return isMentionForUser(payload, currentUserId);
 }
 

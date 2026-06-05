@@ -20,7 +20,7 @@ import { NewDmModal } from '@/components/ui/NewDmModal';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import type { ChannelDto } from '@campfire/shared';
 import { isManagementRole, isLectureModerator } from '@campfire/shared';
-import { isChannelMuted, setChannelLevel } from '@/lib/notification-settings';
+import { getChannelLevel, setChannelLevel } from '@/lib/notification-settings';
 import { useUnreadJump } from './useUnreadJump';
 
 // notificationsLoaded=false일 때 effectiveUnread로 쓰는 stable empty Map (재렌더 트리거 방지).
@@ -887,13 +887,14 @@ const SortableChannelItem = memo(function SortableChannelItem({
     opacity: isDragging ? 0.5 : 1,
   };
 
-  const [muted, setMuted] = useState(() => isChannelMuted(ch.id));
+  const [level, setLevel] = useState(() => getChannelLevel(ch.id));
   useEffect(() => {
-    const update = () => setMuted(isChannelMuted(ch.id));
+    const update = () => setLevel(getChannelLevel(ch.id));
     update();
     window.addEventListener('campfire:mute-changed', update);
     return () => window.removeEventListener('campfire:mute-changed', update);
   }, [ch.id]);
+  const muted = level === 'NONE';
 
   const Icon = ch.isPrivate ? Lock : ch.type === 'ANNOUNCEMENT' ? Megaphone : Hash;
   // 볼드/흰색 = 안읽음 존재(hasUnread), 빨강 배지 = 멘션 수(unread). 활성 채널은 둘 다 숨김.
@@ -934,7 +935,7 @@ const SortableChannelItem = memo(function SortableChannelItem({
         <ChannelKebabMenu
           isFavorited={ch.isFavorited ?? false}
           isHidden={isHidden}
-          notifLevel={muted ? 'NONE' : 'MENTIONS'}
+          notifLevel={level}
           onToggleFavorite={onToggleFavorite}
           onHide={onHide}
           onUnhide={onUnhide}

@@ -14,6 +14,7 @@ import { rateLimit } from './rate-limit.js';
 import { buildPushPayload } from '../lib/push/payload.js';
 import { sendPushToUsers } from '../lib/push/index.js';
 import { excludeMutedRecipients } from '../lib/push/mute-filter.js';
+import { mergeAllSubscribers } from '../lib/push/all-fanout.js';
 import { isBlockedBy } from '../lib/blocks.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
@@ -364,9 +365,15 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         channel.type === 'DM'
           ? getDmParticipants(channel.name).filter((id) => id !== socket.user.id)
           : [];
-      const pushRecipientIds = Array.from(
+      // 이 채널을 '전체(ALL)'로 설정한 구독자 — 멘션 없어도 푸시(발신자 제외). @전체 fanout과 동일 패턴.
+      const allSubRows = await prisma.channelNotificationSetting.findMany({
+        where: { channelId: parsed.data.channelId, level: 'ALL', userId: { not: socket.user.id } },
+        select: { userId: true },
+      });
+      const mentionRecipientIds = Array.from(
         new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
       );
+      const pushRecipientIds = mergeAllSubscribers(mentionRecipientIds, allSubRows.map((r) => r.userId));
       // 발신자를 차단한 수신자는 멘션/푸시 대상에서 제외 (단일 쿼리 — @all 대량 멘션 N+1 회피)
       const blockedRows = pushRecipientIds.length
         ? await prisma.userBlock.findMany({

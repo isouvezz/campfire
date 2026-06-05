@@ -7,7 +7,7 @@ import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 
 type RouteContext = { params: Promise<{ channelId: string }> };
 
-const BodySchema = z.object({ level: z.enum(['MENTIONS', 'NONE']) });
+const BodySchema = z.object({ level: z.enum(['ALL', 'MENTIONS', 'NONE']) });
 
 /**
  * 채널 알림 레벨 설정.
@@ -48,14 +48,14 @@ export const PUT = withErrorHandler(async (req: Request, ctx: RouteContext) => {
     }
   }
 
-  if (level === 'NONE') {
+  if (level === 'MENTIONS') {
+    await prisma.channelNotificationSetting.deleteMany({ where: { userId, channelId } });
+  } else {
     await prisma.channelNotificationSetting.upsert({
       where: { userId_channelId: { userId, channelId } },
-      create: { userId, channelId, level: 'NONE' },
-      update: { level: 'NONE' },
+      create: { userId, channelId, level },
+      update: { level },
     });
-  } else {
-    await prisma.channelNotificationSetting.deleteMany({ where: { userId, channelId } });
   }
 
   return NextResponse.json({ data: { level } });

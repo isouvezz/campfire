@@ -33,7 +33,7 @@ export interface ChannelDto {
   categoryId?: string | null;
   createdAt: string;
   isFavorited?: boolean;
-  notifLevel?: 'MENTIONS' | 'NONE';
+  notifLevel?: 'ALL' | 'MENTIONS' | 'NONE';
   /** 본인이 숨긴 채널 여부(개인 뷰). */
   isHidden?: boolean;
   favoritePosition?: number;

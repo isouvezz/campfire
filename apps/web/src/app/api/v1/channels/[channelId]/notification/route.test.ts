@@ -35,7 +35,7 @@ describe('PUT channel notification level', () => {
   });
 
   it('400 잘못된 level', async () => {
-    expect((await PUT(req({ level: 'ALL' }), ctx)).status).toBe(400);
+    expect((await PUT(req({ level: 'INVALID' }), ctx)).status).toBe(400);
   });
 
   it('403 미수강', async () => {
@@ -69,5 +69,13 @@ describe('PUT channel notification level', () => {
   it('DM 비참가자는 403', async () => {
     mockPrisma.channel.findUnique.mockResolvedValue({ id: 'ch1', classId: 'c1', type: 'DM', name: 'dm:u8:u9' });
     expect((await PUT(req({ level: 'NONE' }), ctx)).status).toBe(403);
+  });
+
+  it('ALL → upsert 호출', async () => {
+    const res = await PUT(req({ level: 'ALL' }), ctx);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ data: { level: 'ALL' } });
+    expect(mockPrisma.channelNotificationSetting.upsert).toHaveBeenCalledOnce();
+    expect(mockPrisma.channelNotificationSetting.deleteMany).not.toHaveBeenCalled();
   });
 });

@@ -50,7 +50,7 @@ import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
-import { isChannelMuted, hydrateMutedChannels, hydrateMutedIds } from '@/lib/notification-settings';
+import { getChannelLevel, hydrateMutedChannels, hydrateLevels } from '@/lib/notification-settings';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
 import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler } from '@/lib/mobile-bridge';
 
@@ -312,7 +312,7 @@ export function AppShell() {
         activeChannelId: selectedChannelRef.current?.id ?? null,
         isDnd: isSelfDnd(),
         isActivelyViewing,
-        isMuted: isChannelMuted(payload.channelId),
+        level: getChannelLevel(payload.channelId),
       });
       if (notify) {
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
@@ -671,12 +671,11 @@ export function AppShell() {
       : '/api/v1/init';
     fetch(initUrl)
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
-      .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[]; blockedUserIds?: string[]; mutedChannelIds?: string[] } }) => {
-        const { classes: cls, channels: chs, blockedUserIds, mutedChannelIds } = json.data;
+      .then((json: { data: { classes: EnrollmentDto[]; channels: ChannelDto[]; blockedUserIds?: string[]; channelLevels?: Array<{ channelId: string; level: 'ALL' | 'MENTIONS' | 'NONE' }> } }) => {
+        const { classes: cls, channels: chs, blockedUserIds, channelLevels } = json.data;
         setClasses(cls);
         useBlockStore.getState().setBlockedUserIds(blockedUserIds ?? []);
-        // 전체 음소거 채널을 로드 시 권위적으로 세팅(cross-class 게이팅). 이후 클래스별 fetch는 병합만.
-        hydrateMutedIds(mutedChannelIds ?? []);
+        hydrateLevels(channelLevels ?? []);
 
         if (chs.length > 0) {
           setChannels(chs);
@@ -748,7 +747,7 @@ export function AppShell() {
     voiceRef.current.fetchParticipants(voiceChannelIdsKey.split(','));
   }, [voiceChannelIdsKey]);
 
-  // channels 변경 시 음소거 집합 hydrate — shouldNotifyMention의 isChannelMuted 참조를 최신으로 유지.
+  // channels 변경 시 알림 레벨 hydrate — shouldNotifyMention의 getChannelLevel 참조를 최신으로 유지.
   useEffect(() => {
     hydrateMutedChannels(channels);
   }, [channels]);

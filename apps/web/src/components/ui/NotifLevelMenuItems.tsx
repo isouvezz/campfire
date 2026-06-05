@@ -1,14 +1,19 @@
 'use client';
 
-import { Bell, BellOff, Check } from 'lucide-react';
+import { Bell, BellOff, BellRing, Check } from 'lucide-react';
 import type { NotifLevel } from '@/lib/notification-settings';
 
 // DM은 '멘션' 개념이 없어(모든 메시지가 직접 전달) MENTIONS=알림 켬 의미. 라벨을 맥락에 맞게 바꾼다.
 function options(variant: 'channel' | 'dm'): Array<{ value: NotifLevel; label: string; desc: string; icon: typeof Bell }> {
+  if (variant === 'dm') {
+    return [
+      { value: 'MENTIONS', label: '알림 받기', desc: '모든 메시지 알림', icon: Bell },
+      { value: 'NONE', label: '알림 끄기', desc: '데스크톱·푸시·소리 끔', icon: BellOff },
+    ];
+  }
   return [
-    variant === 'dm'
-      ? { value: 'MENTIONS', label: '알림 받기', desc: '모든 메시지 알림', icon: Bell }
-      : { value: 'MENTIONS', label: '멘션만', desc: '나를 멘션할 때만 알림', icon: Bell },
+    { value: 'ALL', label: '전체 메시지', desc: '모든 새 메시지 알림', icon: BellRing },
+    { value: 'MENTIONS', label: '멘션만', desc: '나를 멘션할 때만 알림', icon: Bell },
     { value: 'NONE', label: '알림 끄기', desc: '데스크톱·푸시·소리 끔', icon: BellOff },
   ];
 }

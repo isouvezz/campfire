@@ -70,15 +70,36 @@ describe('shouldNotifyMention', () => {
   it('음소거 채널이면 멘션이어도 false', () => {
     expect(shouldNotifyMention({
       payload: { ...base, mentionedUserIds: ['me'] },
-      currentUserId: 'me', activeChannelId: 'other', isDnd: false, isMuted: true,
+      currentUserId: 'me', activeChannelId: 'other', isDnd: false, level: 'NONE',
     })).toBe(false);
   });
 
-  it('isMuted 미지정이면 기존 동작(멘션 true)', () => {
+  it('level 미지정이면 기존 동작(멘션 true)', () => {
     expect(shouldNotifyMention({
       payload: { ...base, mentionedUserIds: ['me'] },
       currentUserId: 'me', activeChannelId: 'other', isDnd: false,
     })).toBe(true);
+  });
+
+  it('ALL 레벨: 멘션 아니어도 true', () => {
+    expect(shouldNotifyMention({
+      payload: { ...base, mentionedUserIds: ['someone-else'] },
+      currentUserId: 'me', activeChannelId: 'other', isDnd: false, level: 'ALL',
+    })).toBe(true);
+  });
+
+  it('ALL이어도 보고 있는 그 채널 + 포커스면 억제', () => {
+    expect(shouldNotifyMention({
+      payload: { ...base, mentionedUserIds: ['x'] },
+      currentUserId: 'me', activeChannelId: 'c1', isDnd: false, isActivelyViewing: true, level: 'ALL',
+    })).toBe(false);
+  });
+
+  it('NONE 레벨: 멘션이어도 false', () => {
+    expect(shouldNotifyMention({
+      payload: { ...base, mentionedUserIds: ['me'] },
+      currentUserId: 'me', activeChannelId: 'other', isDnd: false, level: 'NONE',
+    })).toBe(false);
   });
 });
 

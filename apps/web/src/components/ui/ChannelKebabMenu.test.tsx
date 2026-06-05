@@ -56,6 +56,7 @@ describe('ChannelKebabMenu', () => {
   it('알림 레벨 선택지 노출 + "알림 끄기" 클릭 시 onSetNotifLevel(NONE)', () => {
     const { onSetNotifLevel } = setup();
     fireEvent.click(screen.getByLabelText('채널 메뉴'));
+    expect(screen.getByText('전체 메시지')).toBeInTheDocument();
     expect(screen.getByText('멘션만')).toBeInTheDocument();
     fireEvent.click(screen.getByText('알림 끄기'));
     expect(onSetNotifLevel).toHaveBeenCalledWith('NONE');

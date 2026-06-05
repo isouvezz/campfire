@@ -20,6 +20,7 @@ enum GlobalRole {
 }
 
 enum ChannelNotifLevel {
+  ALL
   MENTIONS
   NONE
 }
@@ -460,6 +461,7 @@ model ChannelNotificationSetting {
 
   @@unique([userId, channelId])
   @@index([userId])
+  @@index([channelId])
   @@map("channel_notification_settings")
 }
 
