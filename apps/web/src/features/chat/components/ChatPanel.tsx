@@ -794,7 +794,7 @@ export function ChatPanel({
         <div className="relative">
           {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 입력창 위 오버레이라
               레이아웃 높이를 차지하지 않음(이전엔 in-flow라 채팅이 잘렸음). 비어있으면 숨김. */}
-          <div ref={vcSlotRef} id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 hidden md:flex justify-center empty:hidden px-3 pb-2" />
+          <div ref={vcSlotRef} id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center empty:hidden px-3 pb-2" />
 
           {channelType === 'ANNOUNCEMENT' &&
           !isManagementRole(classRole) &&

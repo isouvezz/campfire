@@ -26,9 +26,9 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggle
   const conn = connectionStateLabel(connState);
   const toneColor = conn.tone === 'ok' ? 'bg-green-500' : conn.tone === 'warn' ? 'bg-yellow-500' : conn.tone === 'bad' ? 'bg-red-500' : 'bg-zinc-500';
 
-  // md↑: 채팅 우측 사이드 패널(세로), md미만: 하단 패널.
+  // md↑: 채팅 우측 사이드 패널(세로). md미만: 채팅 상단 패널(order-first로 main 위로 — 통화 UI를 채팅 위에).
   return (
-    <div className="flex flex-col border-t border-zinc-700 bg-[#232428] md:h-full md:w-72 md:shrink-0 md:border-t-0 md:border-l">
+    <div className="order-first flex flex-col border-b border-zinc-700 bg-[#232428] md:order-none md:h-full md:w-72 md:shrink-0 md:border-b-0 md:border-l">
       <div className="flex h-12 items-center justify-between border-b border-[#202225] px-3 sm:px-4 py-1.5 sm:py-2">
         <div className="flex items-center gap-2">
           <div className={`h-2 w-2 rounded-full ${toneColor} ${conn.tone === 'pending' || conn.tone === 'warn' ? 'animate-pulse' : ''}`} />
@@ -47,7 +47,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggle
 
       {/* 모바일: 접으면 숨김/펼치면 h-52. 데스크톱: 항상 표시하며 남은 높이를 채움. */}
       <div className={isExpanded ? 'h-52 md:flex-1 md:min-h-0' : 'hidden md:block md:flex-1 md:min-h-0'}>
-        <VoiceRoom token={token} serverUrl={serverUrl} channelName={channelName} onLeave={onLeave} showRecording={showRecording} classId={classId} />
+        <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} showRecording={showRecording} classId={classId} />
       </div>
     </div>
   );
