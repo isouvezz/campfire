@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { usePathname } from 'next/navigation';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -26,17 +28,36 @@ interface VoiceRoomProps {
 
 function VoiceParticipants() {
   const participants = useParticipants();
-  return (
-    <div className="flex-1 overflow-y-auto p-2">
-      <div className="grid grid-cols-1 gap-2">
-        {participants.map((p) => (
-          <VoiceTile key={p.identity} participant={p} />
-        ))}
+  const pathname = usePathname();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+
+  // 화상 채널 뷰가 마운트/리마운트되면 슬롯 노드가 새로 생긴다(VoiceControlBar와 동일 패턴).
+  useEffect(() => {
+    const find = () => setSlot(document.getElementById('vc-grid-slot'));
+    find();
+    const t = setTimeout(find, 0); // 슬롯이 다음 틱에 생기는 경우 대비 1회 재시도
+    return () => clearTimeout(t);
+  }, [pathname]);
+
+  if (!slot) return null;
+
+  const n = participants.length;
+  const cols = n <= 1 ? 'grid-cols-1' : n <= 4 ? 'grid-cols-2' : n <= 9 ? 'grid-cols-3' : 'grid-cols-4';
+
+  return createPortal(
+    <div className="flex h-full flex-col">
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className={`grid gap-2 ${cols}`}>
+          {participants.map((p) => (
+            <VoiceTile key={p.identity} participant={p} />
+          ))}
+        </div>
+        {participants.length <= 1 && (
+          <p className="mt-3 text-center text-xs text-zinc-500">아직 아무도 없어요</p>
+        )}
       </div>
-      {participants.length <= 1 && (
-        <p className="mt-3 text-center text-xs text-zinc-500">아직 아무도 없어요</p>
-      )}
-    </div>
+    </div>,
+    slot,
   );
 }
 
