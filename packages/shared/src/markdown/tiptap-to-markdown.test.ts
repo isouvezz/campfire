@@ -133,6 +133,13 @@ describe('jsonToMarkdown mention (id 임베드)', () => {
     ] }] };
     expect(jsonToMarkdown(node as never)).toBe('@홍길동');
   });
+
+  it('@all 예약 키워드(id=all)는 id 임베드하지 않고 평문 @all로 직렬화 (서버 @all 감지 보존)', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'mention', attrs: { id: 'all', label: 'all' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('@all');
+  });
 });
 
 describe('mentionLinksToPlainText (미리보기 평문 환원)', () => {

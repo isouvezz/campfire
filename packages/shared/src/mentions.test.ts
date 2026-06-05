@@ -17,6 +17,12 @@ describe('parseContentMentions — @all', () => {
     expect(parseContentMentions('me@all.com').mentionsEveryone).toBe(false);
     expect(parseContentMentions('@allteam').mentionsEveryone).toBe(false);
   });
+
+  it('id 임베드 형식 [@all](mention:all)도 인식한다 (TASK-6141 직렬화 회귀 방어)', () => {
+    expect(parseContentMentions('[@all](mention:all) 주목!').mentionsEveryone).toBe(true);
+    expect(parseContentMentions('## [@all](mention:all) 공지').mentionsEveryone).toBe(true);
+    expect(parseContentMentions('안녕 [@all](mention:all)').mentionsEveryone).toBe(true);
+  });
 });
 
 describe('parseContentMentions — 그룹 슬러그', () => {

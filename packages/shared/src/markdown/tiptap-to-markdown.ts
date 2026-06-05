@@ -58,6 +58,10 @@ export function jsonToMarkdown(node: TiptapJsonNode): string {
       // 첫 공백에서 끊겨 닉네임 일부만 하이라이트되던 문제). label의 []는 링크 문법 깨지므로 제거.
       const id = String(node.attrs?.['id'] ?? '');
       const label = String(node.attrs?.['label'] ?? '').replace(/[[\]]/g, '');
+      // @all은 실유저가 아닌 예약 키워드(가상 멘션, id='all'). id 임베드하면 본문이
+      // `[@all](mention:all)`이 돼 서버의 @all 감지(parseContentMentions `@all` 정규식)가
+      // 깨진다(TASK-6141 회귀). 평문 `@all`로 직렬화해 감지를 보존한다.
+      if (id === 'all') return '@all';
       return id ? `[@${label}](mention:${id})` : `@${label}`;
     }
     case 'groupMention': {

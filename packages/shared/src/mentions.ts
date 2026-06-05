@@ -14,9 +14,10 @@ export function parseContentMentions(content: string): {
   const groupSlugs = slugMatches
     ? Array.from(new Set(slugMatches.map((m) => m.slice(2).toLowerCase())))
     : [];
-  // @all 뒤에 단어문자가 아니면(공백·구두점·끝) 매칭 — `@all!`, `@all,` 등도 인식. `me@all.com`은
-  // 앞 경계(^|\s)로 여전히 제외(@ 앞이 단어문자라 매칭 안 됨).
-  const mentionsEveryone = /(^|\s)@all(?!\w)/.test(content);
+  // @all 앞은 비단어문자(\W) 또는 문자열 시작, 뒤는 비단어문자 — `@all!`/`@all,`/끝도 인식.
+  // 앞 경계를 \s 대신 \W로 둬 id 임베드 직렬화 `[@all](mention:all)`(앞이 `[`)도 인식한다(TASK-6141 방어).
+  // `me@all.com`은 @ 앞이 단어문자(e)라 여전히 제외.
+  const mentionsEveryone = /(^|\W)@all(?!\w)/.test(content);
   return { groupSlugs, mentionsEveryone };
 }
 
