@@ -7,6 +7,7 @@ import { getEmitter } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
+import { buildClassRoleMap, serializeMessageAuthor } from '@/lib/message-author';
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
 import { getBlockedUserIds } from '@/lib/blocks';
@@ -81,16 +82,8 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   const hasMore = messages.length > limit;
   const items = hasMore ? messages.slice(0, limit) : messages;
 
-  // 유저별 클래스 역할 배치 조회 (DM 제외)
-  const userIds = [...new Set(items.map((m) => m.user.id))];
-  const roleMap = new Map<string, string>();
-  if (channel.classId && userIds.length > 0) {
-    const enrollments = await prisma.enrollment.findMany({
-      where: { classId: channel.classId, userId: { in: userIds } },
-      select: { userId: true, role: true },
-    });
-    for (const e of enrollments) roleMap.set(e.userId, e.role);
-  }
+  // 유저별 클래스 역할 배치 조회 (DM 제외) — 모든 메시지 엔드포인트 공유 단일 출처.
+  const roleMap = await buildClassRoleMap(channel.classId, [...new Set(items.map((m) => m.user.id))]);
 
   // 스레드 요약 배치: 로드된 메시지의 답글 참여자(최대 3, 중복 제거)·마지막 답글 시각
   const parentIds = items.map((m) => m.id);
@@ -129,11 +122,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     return {
       id: m.id,
       channelId: m.channelId,
-      userId: m.user.id,
-      userName: m.user.name,
-      userAvatarUrl: m.user.avatarUrl,
-      userRole: roleMap.get(m.user.id) ?? null,
-      isBot: m.user.globalRole === 'BOT',
+      ...serializeMessageAuthor(m.user, roleMap),
       content: m.content,
       createdAt: m.createdAt.toISOString(),
       updatedAt: m.updatedAt.toISOString(),

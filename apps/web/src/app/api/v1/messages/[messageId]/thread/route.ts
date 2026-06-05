@@ -8,6 +8,7 @@ import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
+import { buildClassRoleMap, serializeMessageAuthor } from '@/lib/message-author';
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 
 // 스레드 메시지 목록 조회
@@ -33,7 +34,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       createdAt: true,
       updatedAt: true,
       channel: { select: { classId: true, isPrivate: true } },
-      user: { select: { id: true, name: true, avatarUrl: true } },
+      user: { select: { id: true, name: true, avatarUrl: true, globalRole: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
       reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
     },
@@ -67,7 +68,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     include: {
-      user: { select: { id: true, name: true, avatarUrl: true } },
+      user: { select: { id: true, name: true, avatarUrl: true, globalRole: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
       reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
     },
@@ -81,16 +82,11 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     where: { threadId: messageId, deletedAt: null },
   });
 
-  // 작성자 클래스 역할 배치 조회 (이름 색상용) — 부모 작성자 포함
-  const replyUserIds = [...new Set([parent.user.id, ...items.map((m) => m.user.id)])];
-  const roleMap = new Map<string, string>();
-  if (parent.channel.classId && replyUserIds.length > 0) {
-    const ens = await prisma.enrollment.findMany({
-      where: { classId: parent.channel.classId, userId: { in: replyUserIds } },
-      select: { userId: true, role: true },
-    });
-    for (const e of ens) roleMap.set(e.userId, e.role);
-  }
+  // 작성자 클래스 역할 배치 조회 (이름 색상용) — 부모 작성자 포함. 공유 단일 출처.
+  const roleMap = await buildClassRoleMap(
+    parent.channel.classId,
+    [...new Set([parent.user.id, ...items.map((m) => m.user.id)])],
+  );
 
   type RawMsg = {
     id: string;
@@ -99,7 +95,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     content: string;
     createdAt: Date;
     updatedAt: Date;
-    user: { id: string; name: string; avatarUrl: string | null };
+    user: { id: string; name: string; avatarUrl: string | null; globalRole: string };
     attachments: { id: string; fileName: string; fileSize: number; mimeType: string; url: string }[];
     reactions: { emoji: string; userId: string; user: { name: string } }[];
   };
@@ -122,10 +118,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       id: m.id,
       channelId: m.channelId,
       threadId: m.threadId,
-      userId: m.user.id,
-      userName: m.user.name,
-      userAvatarUrl: m.user.avatarUrl,
-      userRole: roleMap.get(m.user.id) ?? null,
+      ...serializeMessageAuthor(m.user, roleMap),
       content: m.content,
       createdAt: m.createdAt.toISOString(),
       updatedAt: m.updatedAt.toISOString(),

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
+import { buildClassRoleMap, serializeMessageAuthor } from '@/lib/message-author';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -52,15 +53,16 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   const pins = await prisma.message.findMany({
     where: { channelId, deletedAt: null, pinnedAt: { not: null } },
     orderBy: { pinnedAt: 'desc' },
-    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true, globalRole: true } } },
   });
+
+  // 작성자 클래스 역할 — 공유 단일 출처(다른 메시지 엔드포인트와 동일하게 userRole 포함).
+  const roleMap = await buildClassRoleMap(channel.classId, [...new Set(pins.map((m) => m.user.id))]);
 
   const data = pins.map((m) => ({
     id: m.id,
     channelId: m.channelId,
-    userId: m.user.id,
-    userName: m.user.name,
-    userAvatarUrl: m.user.avatarUrl,
+    ...serializeMessageAuthor(m.user, roleMap),
     content: m.content,
     createdAt: m.createdAt.toISOString(),
     pinnedAt: m.pinnedAt!.toISOString(),

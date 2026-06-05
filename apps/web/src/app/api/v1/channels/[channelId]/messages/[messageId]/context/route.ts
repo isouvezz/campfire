@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
+import { buildClassRoleMap, serializeMessageAuthor } from '@/lib/message-author';
 
 /**
  * GET /api/v1/channels/:channelId/messages/:messageId/context?limit=25
@@ -95,6 +96,10 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   // 시간순 정렬: before(역순) + target + after
   const all = [...before.reverse(), targetMsg, ...after];
 
+  // 작성자 클래스 역할 배치 조회 — 일반 목록 라우트와 동일하게 userRole 포함(검색·permalink 입장 시
+  // 권한 사용자 이름색·뱃지 정상화). 단일 출처 serializeMessageAuthor 경유.
+  const roleMap = await buildClassRoleMap(channel.classId, [...new Set(all.map((m) => m.user.id))]);
+
   // 스레드 요약 배치: 로드된 메시지의 답글 참여자(최대 3, 중복 제거)·마지막 답글 시각
   const parentIds = all.map((m) => m.id);
   const threadSummary = new Map<string, { lastReplyAt: string; participants: { id: string; name: string; avatarUrl: string | null }[] }>();
@@ -131,10 +136,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     return {
       id: m.id,
       channelId: m.channelId,
-      userId: m.user.id,
-      userName: m.user.name,
-      userAvatarUrl: m.user.avatarUrl,
-      isBot: m.user.globalRole === 'BOT',
+      ...serializeMessageAuthor(m.user, roleMap),
       content: m.content,
       createdAt: m.createdAt.toISOString(),
       updatedAt: m.updatedAt.toISOString(),
