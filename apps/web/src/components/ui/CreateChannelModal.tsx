@@ -307,8 +307,8 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   name="channelName"
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
-                  placeholder="새-채널"
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="새 채널"
                   maxLength={50}
                   className="flex-1 bg-transparent text-sm text-white placeholder-zinc-600 focus:outline-none"
                 />
