@@ -27,7 +27,11 @@ import { SearchModal } from '@/features/chat/components/SearchModal';
 import { SearchResultsView } from '@/features/chat/components/SearchResultsView';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
 import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadReplyNotifications';
-import { VoicePanel } from '@/features/voice/components/VoicePanel';
+import { VoiceChannelView } from '@/features/voice/components/VoiceChannelView';
+import { VoicePrejoinPanel } from '@/features/voice/components/VoicePrejoinPanel';
+import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
+import { FloatingVoiceBar } from '@/features/voice/components/FloatingVoiceBar';
+import { VoiceMobileSheet } from '@/features/voice/components/VoiceMobileSheet';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
@@ -114,7 +118,9 @@ export function AppShell() {
   useCamera();
   // 자동 카메라 캡쳐 — 매 10분 KST 08:00-19:50 서버 trigger에 응답
   useCameraCapture();
-  const isAnyRoomActive = Boolean(livekit.connection || voice.connection);
+  // 화상(VOICE) 채널을 보는 중이면(프리조인 포함) room-active로 취급 — 프리조인이 카메라를 단독
+  // 점유하도록 채팅모드 카메라/PiP를 내린다(이중 self-view·단일카메라 NotReadableError 방지).
+  const isAnyRoomActive = Boolean(livekit.connection || voice.connection) || selectedChannel?.type === 'VOICE';
   useEffect(() => {
     useCameraStore.getState().setIsInRoom(isAnyRoomActive);
   }, [isAnyRoomActive]);
@@ -131,7 +137,6 @@ export function AppShell() {
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
   const [pendingThread, setPendingThread] = useState<{ channelId: string; parentMessageId: string; replyId: string } | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isVoicePanelExpanded, setIsVoicePanelExpanded] = useState(true);
   // 음성채널 화면공유 활성 여부 — VoiceRoom의 ScreenShareStage가 voice-screenshare-changed로 통지.
   // true면 메인을 상단(공유)/하단(채팅)으로 분할.
   const [screenShareActive, setScreenShareActive] = useState(false);
@@ -1023,6 +1028,60 @@ export function AppShell() {
   );
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
 
+  // 텍스트 채널·화상 채널(우측 패널) 양쪽에서 동일 props로 ChatPanel을 렌더 — prop 중복 방지.
+  // channel이 null이면(채널 클릭 직후 selectedChannel 해소 전 짧은 윈도우) placeholder 깜빡임 방지용 빈 ChatPanel.
+  const renderChatPanel = (channel: ChannelDto | null) => (
+    <ChatPanel
+      channelId={channel?.id ?? null}
+      channelName={selectedChannelName}
+      channelDescription={channel?.description}
+      channelType={channel?.type}
+      dmOtherUserId={routeIsDm ? dmOtherUser?.id : undefined}
+      dmOtherUserAvatarUrl={routeIsDm ? dmOtherUser?.avatarUrl : undefined}
+      classId={selectedClassId}
+      classRole={currentClassRole}
+      onOpenSidebar={() => { hapticLight(); setIsSidebarOpen(true); }}
+      isPrivateChannel={channel?.isPrivate ?? false}
+      canAccessContent={channel?.canAccessContent ?? true}
+      socket={socket}
+      getUserStatus={getUserStatus}
+      isFavorited={channel?.isFavorited ?? false}
+      onToggleFavorite={() => {
+        if (channel) favoriteMutation.mutate(channel.id);
+      }}
+      onOpenChannelDetail={() => { if (channel) setDetailChannel(channel); }}
+      onMarkAsRead={markAsRead}
+      onSearchOpen={() => setIsSearchOpen(true)}
+      onMentionNavigate={({ channelId: chId, messageId: msgId, parentMessageId: parentMsgId, classId, isDirectMessage }) => {
+        const ch = channels.find((c) => c.id === chId);
+        // 메시지의 실제 classId를 권위로 사용 — 다른 클래스 알림이 활성 클래스로 잘못 열리던 버그 방지(토스트와 동일).
+        const { url } = notificationTarget({
+          channelId: chId,
+          classId,
+          isDirectMessage,
+          knownChannel: ch ? { classId: ch.classId, type: ch.type } : null,
+          activeClassId: selectedClassId,
+        });
+        router.push(url);
+        if (parentMsgId) {
+          // 스레드 답글: 스레드 패널을 열고 해당 답글로 스크롤
+          setPendingThread({ channelId: chId, parentMessageId: parentMsgId, replyId: msgId });
+        } else {
+          // 일반 메시지: 채널 내 해당 메시지로 스크롤
+          setTargetMessageId(msgId);
+        }
+      }}
+      targetMessageId={targetMessageId}
+      openThreadRequest={pendingThread && pendingThread.channelId === (channel?.id ?? null) ? { parentId: pendingThread.parentMessageId, replyId: pendingThread.replyId } : null}
+      onThreadRequestConsumed={() => setPendingThread(null)}
+      threadNotifications={threadNotifications}
+      onMarkThreadRead={markThreadRead}
+      onMarkAllThreadRead={markAllThreadRead}
+      onNavigateDm={handleNavigateDm}
+      showVoiceControlSlot={voice.activeChannelId != null && voice.activeChannelId === channel?.id}
+    />
+  );
+
   return (
     <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-[#313338] text-white">
       {/* 좌엣지 스와이프로 사이드바 열기(모바일) — 드로어 닫혀 있을 때만 활성 */}
@@ -1074,11 +1133,6 @@ export function AppShell() {
             onHideChannel: (id) => channelHide.hide(id),
             onUnhideChannel: (id) => channelHide.unhide(id),
             onReorderChannels: handleReorderChannels,
-            onVoiceJoin: (channelId: string) => {
-              voice.join(channelId);
-              router.push(`/c/${selectedClassId}/chat/${channelId}`);
-              setIsSidebarOpen(false);
-            },
             onVoiceLeave: voice.leave,
             voiceActiveChannelId: voice.activeChannelId,
             voiceIsConnecting: voice.isConnecting,
@@ -1164,55 +1218,28 @@ export function AppShell() {
                 canManage={session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole)}
                 onCreateChannel={() => window.dispatchEvent(new Event('open-create-channel-modal'))}
               />
-            ) : (
-              <ChatPanel
-                channelId={selectedChannel?.id ?? null}
-                channelName={selectedChannelName}
-                channelDescription={selectedChannel?.description}
-                channelType={selectedChannel?.type}
-                dmOtherUserId={routeIsDm ? dmOtherUser?.id : undefined}
-                dmOtherUserAvatarUrl={routeIsDm ? dmOtherUser?.avatarUrl : undefined}
-                classId={selectedClassId}
-                classRole={currentClassRole}
-                onOpenSidebar={() => { hapticLight(); setIsSidebarOpen(true); }}
-                isPrivateChannel={selectedChannel?.isPrivate ?? false}
-                canAccessContent={selectedChannel?.canAccessContent ?? true}
-                socket={socket}
-                getUserStatus={getUserStatus}
-                isFavorited={selectedChannel?.isFavorited ?? false}
-                onToggleFavorite={() => {
-                  if (selectedChannel) favoriteMutation.mutate(selectedChannel.id);
-                }}
-                onOpenChannelDetail={() => { if (selectedChannel) setDetailChannel(selectedChannel); }}
-                onMarkAsRead={markAsRead}
-                onSearchOpen={() => setIsSearchOpen(true)}
-                onMentionNavigate={({ channelId: chId, messageId: msgId, parentMessageId: parentMsgId, classId, isDirectMessage }) => {
-                  const ch = channels.find((c) => c.id === chId);
-                  // 메시지의 실제 classId를 권위로 사용 — 다른 클래스 알림이 활성 클래스로 잘못 열리던 버그 방지(토스트와 동일).
-                  const { url } = notificationTarget({
-                    channelId: chId,
-                    classId,
-                    isDirectMessage,
-                    knownChannel: ch ? { classId: ch.classId, type: ch.type } : null,
-                    activeClassId: selectedClassId,
-                  });
-                  router.push(url);
-                  if (parentMsgId) {
-                    // 스레드 답글: 스레드 패널을 열고 해당 답글로 스크롤
-                    setPendingThread({ channelId: chId, parentMessageId: parentMsgId, replyId: msgId });
-                  } else {
-                    // 일반 메시지: 채널 내 해당 메시지로 스크롤
-                    setTargetMessageId(msgId);
-                  }
-                }}
-                targetMessageId={targetMessageId}
-                openThreadRequest={pendingThread && pendingThread.channelId === (selectedChannel?.id ?? null) ? { parentId: pendingThread.parentMessageId, replyId: pendingThread.replyId } : null}
-                onThreadRequestConsumed={() => setPendingThread(null)}
-                threadNotifications={threadNotifications}
-                onMarkThreadRead={markThreadRead}
-                onMarkAllThreadRead={markAllThreadRead}
-                onNavigateDm={handleNavigateDm}
+            ) : selectedChannel?.type === 'VOICE' ? (
+              <VoiceChannelView
+                main={
+                  voice.connection && voice.activeChannelId === selectedChannel.id ? (
+                    <div className="flex h-full flex-col bg-[#1e1f22]">
+                      <div id="vc-grid-slot" className="min-h-0 flex-1" />
+                      <div id="vc-controls-slot-main" className="flex shrink-0 justify-center border-t border-[#202225] p-2 empty:hidden" />
+                    </div>
+                  ) : (
+                    <VoicePrejoinPanel
+                      channelName={selectedChannelName ?? selectedChannel.name}
+                      isConnecting={voice.isConnecting}
+                      error={voice.joinError}
+                      onJoin={() => voice.join(selectedChannel.id, selectedChannel.classId)}
+                    />
+                  )
+                }
+                chat={renderChatPanel(selectedChannel)}
+                connected={Boolean(voice.connection && voice.activeChannelId === selectedChannel.id)}
               />
+            ) : (
+              renderChatPanel(selectedChannel)
             )}
           </div>
           {/* VideoPanel은 항상 마운트 — 내부에서 mode(full/pip)를 전환 */}
@@ -1243,18 +1270,26 @@ export function AppShell() {
           </>
         </main>
 
-        {/* 보이스 룸 — 우측 패널(md↑) / 하단 패널(모바일) */}
+        {/* LiveKit 연결 영구 호스트 — 화면엔 안 보이고 그리드/컨트롤은 portal로 배치. 채널 전환에도 연결 유지(디스코드형). */}
         {voice.connection && (
-          <VoicePanel
-            key={voice.connection.roomName}
-            token={voice.connection.token}
-            serverUrl={voice.connection.livekitUrl}
+          <div className="hidden">
+            <VoiceRoom
+              key={voice.connection.roomName}
+              token={voice.connection.token}
+              serverUrl={voice.connection.livekitUrl}
+              onLeave={voice.leave}
+              showRecording={isLectureModerator(currentClassRole) || session?.user?.role === 'ADMIN'}
+              classId={selectedClassId ?? undefined}
+            />
+          </div>
+        )}
+        {/* 모바일 전용 카메라 바텀시트 — 내부적으로 md:hidden이라 데스크톱엔 영향 없음. */}
+        {voice.connection && voice.activeChannelId && <VoiceMobileSheet />}
+        {voice.connection && voice.activeChannelId && selectedChannel?.id !== voice.activeChannelId && (
+          <FloatingVoiceBar
             channelName={voice.connection.channelName}
-            isExpanded={isVoicePanelExpanded}
-            onToggleExpand={() => setIsVoicePanelExpanded((v) => !v)}
             onLeave={voice.leave}
-            showRecording={isLectureModerator(currentClassRole) || session?.user?.role === 'ADMIN'}
-            classId={selectedClassId ?? undefined}
+            onReturn={() => router.push(`/c/${voice.activeChannelClassId}/chat/${voice.activeChannelId}`)}
           />
         )}
         </div>

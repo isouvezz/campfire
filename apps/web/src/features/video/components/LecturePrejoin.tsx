@@ -12,12 +12,16 @@ interface Props {
   error: string | null;
   /** 'open'이면 모더레이터 강의 열기 모드(AI 체크박스 노출, 버튼 라벨 변경). */
   mode?: 'join' | 'open';
+  /** 상단 안내 문구 override. 미지정 시 강의 기본 문구. */
+  prompt?: string;
+  /** 입장 버튼 라벨 override. 미지정 시 강의 기본 라벨. */
+  joinLabel?: string;
   onJoin: (opts?: { aiSummaryEnabled: boolean }) => void;
 }
 
 type PermState = 'denied' | 'nodevice' | 'other' | null;
 
-export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: Props) {
+export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, onJoin }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -145,7 +149,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: P
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
-      <p className="text-zinc-300">{mode === 'open' ? '강의를 열고 참여합니다.' : '전체 강의실 강의 세션에 참여하시겠습니까?'}</p>
+      <p className="text-zinc-300">{prompt ?? (mode === 'open' ? '강의를 열고 참여합니다.' : '전체 강의실 강의 세션에 참여하시겠습니까?')}</p>
 
       {permState === 'denied' ? (
         <div className="flex w-full max-w-sm flex-col gap-2 rounded-lg bg-zinc-800 p-4">
@@ -210,7 +214,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', onJoin }: P
 
       {error && <p className="text-sm text-red-400">{error}</p>}
       <button type="button" onClick={handleJoin} disabled={isConnecting} className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
-        {isConnecting ? '연결 중...' : mode === 'open' ? '강의 열기 및 참여' : '강의 참여'}
+        {isConnecting ? '연결 중...' : joinLabel ?? (mode === 'open' ? '강의 열기 및 참여' : '강의 참여')}
       </button>
     </div>
   );

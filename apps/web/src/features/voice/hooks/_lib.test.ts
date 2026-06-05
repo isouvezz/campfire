@@ -71,6 +71,20 @@ describe('buildParticipantsMap', () => {
     expect(map.has('ch1')).toBe(true);
     expect(map.get('ch1')).toEqual([]);
   });
+
+  it('participant의 avatarUrl을 보존한다', () => {
+    const map = buildParticipantsMap([
+      { id: 'ch1', data: [{ userId: 'u1', userName: '홍길동', avatarUrl: 'https://x/a.png' }] },
+    ]);
+    expect(map.get('ch1')?.[0]?.avatarUrl).toBe('https://x/a.png');
+  });
+
+  it('avatarUrl이 없으면 undefined로 둔다', () => {
+    const map = buildParticipantsMap([
+      { id: 'ch1', data: [{ userId: 'u1', userName: '홍길동' }] },
+    ]);
+    expect(map.get('ch1')?.[0]?.avatarUrl).toBeUndefined();
+  });
 });
 
 describe('extractJoinError', () => {

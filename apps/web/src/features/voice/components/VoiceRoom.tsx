@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { usePathname } from 'next/navigation';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -26,17 +28,43 @@ interface VoiceRoomProps {
 
 function VoiceParticipants() {
   const participants = useParticipants();
-  return (
-    <div className="flex-1 overflow-y-auto p-2">
-      <div className="grid grid-cols-1 gap-2">
-        {participants.map((p) => (
-          <VoiceTile key={p.identity} participant={p} />
-        ))}
+  const pathname = usePathname();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+
+  // 화상 채널 뷰가 마운트/리마운트되면 슬롯 노드가 새로 생긴다(VoiceControlBar와 동일 패턴).
+  // 모바일 바텀시트는 라우트 변경과 무관하게 슬롯을 열고 닫으므로, 'vc-grid-slot-changed'
+  // 이벤트로도 재탐색해 시트가 열릴 때 그리드 portal이 슬롯을 다시 잡도록 한다.
+  useEffect(() => {
+    const find = () => setSlot(document.getElementById('vc-grid-slot'));
+    find();
+    // 방어적 재시도 — 슬롯이 같은 커밋에 마운트되면 불필요하나 안전망.
+    const t = setTimeout(find, 0); // 슬롯이 다음 틱에 생기는 경우 대비 1회 재시도
+    window.addEventListener('vc-grid-slot-changed', find);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('vc-grid-slot-changed', find);
+    };
+  }, [pathname]);
+
+  if (!slot) return null;
+
+  const n = participants.length;
+  const cols = n <= 1 ? 'grid-cols-1' : n <= 4 ? 'grid-cols-2' : n <= 9 ? 'grid-cols-3' : 'grid-cols-4';
+
+  return createPortal(
+    <div className="flex h-full flex-col">
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className={`grid gap-2 ${cols}`}>
+          {participants.map((p) => (
+            <VoiceTile key={p.identity} participant={p} />
+          ))}
+        </div>
+        {participants.length <= 1 && (
+          <p className="mt-3 text-center text-xs text-zinc-500">아직 아무도 없어요</p>
+        )}
       </div>
-      {participants.length <= 1 && (
-        <p className="mt-3 text-center text-xs text-zinc-500">아직 아무도 없어요</p>
-      )}
-    </div>
+    </div>,
+    slot,
   );
 }
 

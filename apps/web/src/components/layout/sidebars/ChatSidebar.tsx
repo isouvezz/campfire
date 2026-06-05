@@ -63,11 +63,10 @@ interface ChatSidebarProps {
   onHideChannel?: (channelId: string) => void;
   onUnhideChannel?: (channelId: string) => void;
   onReorderChannels?: (reorderedChannels: ChannelDto[]) => void;
-  onVoiceJoin?: (channelId: string) => void;
   onVoiceLeave?: () => void;
   voiceActiveChannelId?: string | null;
   voiceIsConnecting?: boolean;
-  voiceParticipants?: Map<string, { userId: string; userName: string }[]>;
+  voiceParticipants?: Map<string, { userId: string; userName: string; avatarUrl?: string | null }[]>;
   voiceParticipantStates?: Map<string, { isMuted: boolean; isSpeaking: boolean }>;
   getUserStatus?: (userId: string) => string;
 }
@@ -88,7 +87,6 @@ export const ChatSidebar = memo(function ChatSidebar({
   onHideChannel,
   onUnhideChannel,
   onReorderChannels,
-  onVoiceJoin,
   onVoiceLeave,
   voiceActiveChannelId,
   voiceIsConnecting,
@@ -312,17 +310,16 @@ export const ChatSidebar = memo(function ChatSidebar({
                         <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
                       )}
                       <button
-                        onClick={() => {
-                          if (!isActive) onVoiceJoin?.(ch.id);
-                          else onChannelSelect(ch);
-                        }}
+                        onClick={() => onChannelSelect(ch)}
                         disabled={voiceIsConnecting}
                         className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
                             ? 'bg-green-900/30 text-green-400'
-                            : vHasUnread
-                              ? 'font-semibold text-white hover:bg-[#35373c]'
-                              : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                            : isViewing
+                              ? 'bg-[#35373c] text-white'
+                              : vHasUnread
+                                ? 'font-semibold text-white hover:bg-[#35373c]'
+                                : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
                         } ${isActive ? 'pr-7' : ''}`}
                       >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
@@ -357,10 +354,8 @@ export const ChatSidebar = memo(function ChatSidebar({
                           const isMuted = audioState?.isMuted ?? false;
                           return (
                             <div key={p.userId} className="flex items-center gap-2 py-0.5 text-[11px] text-zinc-500">
-                              <div className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white shrink-0 ${
-                                isSpeaking ? 'bg-green-600 ring-2 ring-green-400/40' : 'bg-zinc-600'
-                              }`}>
-                                {p.userName?.charAt(0) ?? '?'}
+                              <div className={`shrink-0 rounded-full ${isSpeaking ? 'ring-2 ring-green-400/60' : ''}`}>
+                                <AvatarWithStatus userId={p.userId} name={p.userName} avatarUrl={p.avatarUrl} size="xs" showStatus={false} />
                               </div>
                               <span className={`flex-1 truncate ${isSpeaking ? 'text-zinc-300' : ''}`}>{p.userName}</span>
                               {isMuted && (

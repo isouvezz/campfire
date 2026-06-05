@@ -56,11 +56,20 @@ export function useCamera(): void {
     }
 
     function stop() {
+      const stopped = activeStream;
       if (activeStream) {
         activeStream.getTracks().forEach((t) => t.stop());
         activeStream = null;
       }
-      useCameraStore.getState().setLocalStream(null);
+      // 끝낸 채팅 stream이 captureStream으로도 참조 중이면 함께 null.
+      // 음성 프리조인(isInRoom=true·RoomCameraSync 미마운트)에서 죽은 stream이 captureStream에
+      // 남아 출석 캡쳐가 CAPTURE_FAILED(검은 프레임)로 오기록되는 것을 방지.
+      // RoomCameraSync는 별도 room MediaStream을 set하므로 참조가 달라 실제 룸은 영향 없음.
+      const store = useCameraStore.getState();
+      if (stopped && store.captureStream === stopped) {
+        store.setCaptureStream(null);
+      }
+      store.setLocalStream(null);
     }
 
     // T3: shouldRun = 룸 밖 + 사용자가 명시적으로 끄지 않은 경우만 카메라 ON

@@ -8,9 +8,10 @@
 // 두 번 fan-in되거나 (b) participantStates가 stale 상태로 남아 마이크 인디케이터가 틀리는
 // 문제가 났었다. 그래서 데이터 변환은 모두 _lib로 분리해 fan-in 동작을 명시적으로 테스트한다.
 
-interface Participant {
+export interface Participant {
   userId: string;
   userName: string;
+  avatarUrl?: string | null;
 }
 
 interface ParticipantStateInput {

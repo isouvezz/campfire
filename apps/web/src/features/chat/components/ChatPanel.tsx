@@ -60,6 +60,11 @@ interface ChatPanelProps {
   dmOtherUserAvatarUrl?: string | null;
   /** 모바일 햄버거 버튼 클릭 시 사이드바 열기 콜백 (AppShell에서 주입). */
   onOpenSidebar?: () => void;
+  /**
+   * 음성 컨트롤바 portal 슬롯(#vc-controls-slot) 렌더 여부. 접속 중인 음성채널의 채팅 패널에서만 true.
+   * 무관한 채널에서도 렌더하면 VoiceControlBar 폴백이 그 슬롯에 portal돼 FloatingVoiceBar와 중복(퇴장 버튼 2개)된다.
+   */
+  showVoiceControlSlot?: boolean;
 }
 
 export function ChatPanel({
@@ -89,6 +94,7 @@ export function ChatPanel({
   dmOtherUserId,
   dmOtherUserAvatarUrl,
   onOpenSidebar,
+  showVoiceControlSlot = false,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -391,7 +397,10 @@ export function ChatPanel({
   const [voiceBarInset, setVoiceBarInset] = useState(0);
   useEffect(() => {
     const slot = vcSlotRef.current;
-    if (!slot) return;
+    if (!slot) {
+      setVoiceBarInset(0); // 슬롯 없음(미입장/프리조인) → inset 0
+      return;
+    }
     const measure = () => setVoiceBarInset(slot.childElementCount > 0 ? slot.offsetHeight : 0);
     const mo = new MutationObserver(measure);
     mo.observe(slot, { childList: true });
@@ -399,7 +408,10 @@ export function ChatPanel({
     ro.observe(slot);
     measure();
     return () => { mo.disconnect(); ro.disconnect(); };
-  }, []);
+    // showVoiceControlSlot가 false→true로 바뀌면 슬롯 div가 비로소 마운트되므로(프리조인→입장),
+    // 이 effect를 재실행해 vcSlotRef를 다시 읽고 observer를 부착해야 inset이 측정된다.
+    // true→false면 슬롯 div가 언마운트돼 재실행 시 slot=null → observer 끊김 + inset 0 복귀.
+  }, [showVoiceControlSlot]);
 
   if (isContentBlocked) {
     return (
@@ -794,7 +806,9 @@ export function ChatPanel({
         <div className="relative">
           {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 입력창 위 오버레이라
               레이아웃 높이를 차지하지 않음(이전엔 in-flow라 채팅이 잘렸음). 비어있으면 숨김. */}
-          <div ref={vcSlotRef} id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center empty:hidden px-3 pb-2" />
+          {showVoiceControlSlot && (
+            <div ref={vcSlotRef} id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center empty:hidden px-3 pb-2" />
+          )}
 
           {channelType === 'ANNOUNCEMENT' &&
           !isManagementRole(classRole) &&
