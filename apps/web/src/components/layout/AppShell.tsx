@@ -39,6 +39,7 @@ import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isLectureModerator, isManagementRole, isCameraNudgeTarget, mentionLinksToPlainText } from '@campfire/shared';
+import { MESSAGE_LINK_PARAM } from '@/features/chat/components/_lib';
 import { useBlockStore } from '@/features/chat/blockStore';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useChannelHide } from '@/hooks/use-channel-hide';
@@ -457,6 +458,21 @@ export function AppShell() {
       window.history.replaceState({}, '', url.pathname + url.search);
     }
   }, [searchParams, selectedClassId]);
+
+  // `?msg=<id>` 딥링크(메시지 링크 복사·외부 진입) → 해당 메시지로 스크롤·하이라이트.
+  // in-app 네비(검색/멘션/스레드)는 onNavigate로 targetMessageId를 직접 세팅하지만, 붙여넣어 진입한
+  // 링크는 URL 파라미터로만 들어오므로 여기서 소비한다. targetMessageId만 세팅하면 기존 머신
+  // (useMessages의 context 로드 + MessageList 스크롤·하이라이트)이 그대로 동작한다.
+  // 소비 후 param 제거 — 새로고침/재렌더 시 재발동 방지(state가 값을 유지하므로 안전).
+  useEffect(() => {
+    const msgId = searchParams?.get(MESSAGE_LINK_PARAM);
+    if (msgId) {
+      setTargetMessageId(msgId);
+      const url = new URL(window.location.href);
+      url.searchParams.delete(MESSAGE_LINK_PARAM);
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  }, [searchParams]);
 
   // 총 안읽은 수 — 문서 타이틀과 데스크톱 뱃지가 공유하는 단일 집계값.
   const totalUnreadCount = useMemo(() => {
