@@ -24,6 +24,7 @@ import {
   buildMessageLink,
   buildSearchHighlightPattern,
   buildSearchQueryParams,
+  scrollDedupeKey,
   mergeSearchResults,
   type SearchResult,
   canDeleteMessage,
@@ -1501,5 +1502,19 @@ describe('collectMentionUserIds', () => {
     expect(collectMentionUserIds(null)).toEqual([]);
     expect(collectMentionUserIds(undefined)).toEqual([]);
     expect(collectMentionUserIds({ type: 'doc' })).toEqual([]);
+  });
+});
+
+describe('scrollDedupeKey', () => {
+  it('같은 id·nonce면 같은 키', () => {
+    expect(scrollDedupeKey('m1', 0)).toBe(scrollDedupeKey('m1', 0));
+  });
+
+  it('nonce가 다르면 키가 달라짐(같은 메시지 재스크롤 허용)', () => {
+    expect(scrollDedupeKey('m1', 1)).not.toBe(scrollDedupeKey('m1', 0));
+  });
+
+  it('id가 다르면 키가 달라짐', () => {
+    expect(scrollDedupeKey('m1', 0)).not.toBe(scrollDedupeKey('m2', 0));
   });
 });

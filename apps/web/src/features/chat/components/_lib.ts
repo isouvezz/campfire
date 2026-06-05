@@ -537,6 +537,14 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
 };
 
 /**
+ * 메시지 스크롤 dedup 키 — 같은 메시지라도 nonce를 바꾸면 재스크롤을 허용한다.
+ * (MessageList가 sorted 재계산 시 반복 스크롤하지 않도록 키 동일 시 스킵하는 데 사용)
+ */
+export function scrollDedupeKey(targetMessageId: string, scrollNonce: number): string {
+  return `${targetMessageId}#${scrollNonce}`;
+}
+
+/**
  * 검색 API URL의 query string을 `URLSearchParams`로 빌드.
  *
  * - `q`는 항상 포함 (호출 측이 query.length 검증 후 호출)
