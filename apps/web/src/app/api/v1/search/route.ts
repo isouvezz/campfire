@@ -37,6 +37,9 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const q = req.nextUrl.searchParams.get('q') ?? '';
   const channelId = req.nextUrl.searchParams.get('channelId');
+  // 클래스 스코프 — 지정 시 해당 클래스의 채널 메시지만 (단 본인 DM은 클래스 무관 항상 포함).
+  // 미지정(글로벌 뷰)이면 권한 채널 전체.
+  const classId = req.nextUrl.searchParams.get('classId');
   const userId = req.nextUrl.searchParams.get('userId');
   // ISO-8601 또는 YYYY-MM-DD 둘 다 받음 — Date 생성자가 두 형태 모두 파싱.
   const fromParam = req.nextUrl.searchParams.get('from');
@@ -70,6 +73,10 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   // 추가 필터 SQL 조각 — FTS와 ILIKE 두 분기에서 공통 사용.
   const fromFilter = validFrom ? Prisma.sql`AND m.created_at >= ${validFrom}` : Prisma.empty;
   const toFilter = validTo ? Prisma.sql`AND m.created_at <= ${validTo}` : Prisma.empty;
+  // 클래스 스코프: 비-DM 채널은 현재 클래스만, DM은 클래스 무관 항상 포함(권한 필터가 이미 본인 DM만 허용).
+  const classFilter = classId
+    ? Prisma.sql`AND (c.type = 'DM' OR c.class_id = ${classId})`
+    : Prisma.empty;
   // hasAttachments=true는 attachments 테이블에 row가 있는 메시지만 — EXISTS 서브쿼리.
   const attachmentFilter = hasAttachments
     ? Prisma.sql`AND EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id)`
@@ -87,6 +94,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
         JOIN channels c ON c.id = m.channel_id
         WHERE m.deleted_at IS NULL
           AND m.channel_id = ANY(${accessibleChannelIds})
+          ${classFilter}
           ${channelId ? Prisma.sql`AND m.channel_id = ${channelId}` : Prisma.empty}
           ${userId ? Prisma.sql`AND m.user_id = ${userId}` : Prisma.empty}
           ${fromFilter}
@@ -113,10 +121,10 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       }));
     } catch {
       // FTS 실패 시 ILIKE 폴백
-      rawData = await searchWithLike(q, accessibleChannelIds, channelId, userId, validFrom, validTo, hasAttachments, limit, offset);
+      rawData = await searchWithLike(q, accessibleChannelIds, channelId, classId, userId, validFrom, validTo, hasAttachments, limit, offset);
     }
   } else {
-    rawData = await searchWithLike(q, accessibleChannelIds, channelId, userId, validFrom, validTo, hasAttachments, limit, offset);
+    rawData = await searchWithLike(q, accessibleChannelIds, channelId, classId, userId, validFrom, validTo, hasAttachments, limit, offset);
   }
 
   const hasMore = rawData.length > limit;
@@ -148,6 +156,7 @@ async function searchWithLike(
   q: string,
   channelIds: string[],
   channelId: string | null,
+  classId: string | null,
   userId: string | null,
   fromDate: Date | null,
   toDate: Date | null,
@@ -157,6 +166,9 @@ async function searchWithLike(
 ) {
   const fromFilter = fromDate ? Prisma.sql`AND m.created_at >= ${fromDate}` : Prisma.empty;
   const toFilter = toDate ? Prisma.sql`AND m.created_at <= ${toDate}` : Prisma.empty;
+  const classFilter = classId
+    ? Prisma.sql`AND (c.type = 'DM' OR c.class_id = ${classId})`
+    : Prisma.empty;
   const attachmentFilter = hasAttachments
     ? Prisma.sql`AND EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id)`
     : Prisma.empty;
@@ -170,6 +182,7 @@ async function searchWithLike(
     JOIN channels c ON c.id = m.channel_id
     WHERE m.deleted_at IS NULL
       AND m.channel_id = ANY(${channelIds})
+      ${classFilter}
       ${channelId ? Prisma.sql`AND m.channel_id = ${channelId}` : Prisma.empty}
       ${userId ? Prisma.sql`AND m.user_id = ${userId}` : Prisma.empty}
       ${fromFilter}

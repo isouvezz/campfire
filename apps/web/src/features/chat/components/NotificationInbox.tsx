@@ -15,6 +15,7 @@ interface MentionItem {
   channelId: string;
   channelName: string;
   classId: string;
+  channelType: string;
   userId: string;
   userName: string;
   userAvatarUrl?: string | null;
@@ -32,7 +33,7 @@ type InboxItem =
 interface NotificationInboxProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigate?: (channelId: string, messageId: string, parentMessageId?: string) => void;
+  onNavigate?: (target: { channelId: string; messageId: string; parentMessageId?: string; classId: string | null; isDirectMessage: boolean }) => void;
   threadNotifications: ThreadReplyNotification[];
   onMarkRead: (notificationId: string) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
@@ -183,7 +184,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                 onClick={() => {
                   markMentionsRead([mentionKey(m)]);
                   if (isGroup && m.notificationId) void onMarkRead(m.notificationId);
-                  onNavigate?.(m.channelId, m.id, m.threadId ?? undefined);
+                  onNavigate?.({ channelId: m.channelId, messageId: m.id, parentMessageId: m.threadId ?? undefined, classId: m.classId, isDirectMessage: m.channelType === 'DM' });
                   onClose();
                 }}
                 className={`relative w-full border-b border-[#202225]/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
@@ -223,7 +224,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
               key={`thread-${n.notificationId}`}
               onClick={() => {
                 void onMarkRead(n.notificationId);
-                onNavigate?.(n.channelId, n.messageId, n.parentMessageId);
+                onNavigate?.({ channelId: n.channelId, messageId: n.messageId, parentMessageId: n.parentMessageId, classId: n.classId, isDirectMessage: n.channelType === 'DM' });
                 onClose();
               }}
               className={`relative w-full border-b border-[#202225]/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}

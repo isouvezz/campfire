@@ -75,6 +75,7 @@ export interface ThreadReplyNotificationPayload {
   parentMessageId: string;
   channelId: string;
   classId: string | null;
+  channelType: string;
   parentAuthorName: string;
   replyAuthor: { id: string; name: string; avatarUrl: string | null };
   replyPreview: string;

@@ -13,6 +13,7 @@ export interface ThreadReplyNotification {
   parentMessageId: string;
   channelId: string;
   classId: string | null;
+  channelType: string;
   parentAuthorName: string;
   replyAuthor: { id: string; name: string; avatarUrl: string | null };
   replyPreview: string;
@@ -59,7 +60,7 @@ export function useThreadReplyNotifications(
           content: string;
           parentMessageId: string | null;
           author: { id: string; name: string; avatarUrl: string | null };
-          channel: { id: string; name: string; classId: string };
+          channel: { id: string; name: string; classId: string; type: string };
         };
       }>;
     };
@@ -74,6 +75,7 @@ export function useThreadReplyNotifications(
           parentMessageId: n.message.parentMessageId ?? '',
           channelId: n.channelId,
           classId: n.classId,
+          channelType: n.message.channel.type,
           parentAuthorName: '',
           replyAuthor: n.message.author,
           replyPreview: n.message.content.slice(0, 80),

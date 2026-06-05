@@ -42,7 +42,7 @@ interface ChatPanelProps {
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   onNavigateDm?: (targetUserId: string) => void;
   onSearchOpen?: () => void;
-  onMentionNavigate?: (channelId: string, messageId: string, parentMessageId?: string) => void;
+  onMentionNavigate?: (target: { channelId: string; messageId: string; parentMessageId?: string; classId: string | null; isDirectMessage: boolean }) => void;
   targetMessageId?: string | null;
   openThreadRequest?: { parentId: string; replyId: string } | null;
   onThreadRequestConsumed?: () => void;
@@ -798,7 +798,7 @@ export function ChatPanel({
           onGroupMentionClick={handleGroupMentionClick}
           onChannelMentionClick={handleChannelMentionClick}
           canManage={canManagePins}
-          onJump={(msgId) => { if (channelId) onMentionNavigate?.(channelId, msgId); }}
+          onJump={(msgId) => { if (channelId) onMentionNavigate?.({ channelId, messageId: msgId, classId, isDirectMessage: channelType === 'DM' }); }}
         />
       )}
 

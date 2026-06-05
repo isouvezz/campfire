@@ -1398,6 +1398,16 @@ describe('buildSearchQueryParams opts', () => {
     expect(p.get('limit')).toBe('30');
     expect(p.has('offset')).toBe(false);
   });
+
+  it('classId 있으면 classId 포함 (클래스 스코프 검색)', () => {
+    const p = buildSearchQueryParams('hello', filters, { classId: 'classA' });
+    expect(p.get('classId')).toBe('classA');
+  });
+
+  it('classId 없거나 null이면 classId 미포함 (글로벌 검색)', () => {
+    expect(buildSearchQueryParams('hello', filters).has('classId')).toBe(false);
+    expect(buildSearchQueryParams('hello', filters, { classId: null }).has('classId')).toBe(false);
+  });
 });
 
 describe('dmPartnerId', () => {

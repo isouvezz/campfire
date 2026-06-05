@@ -70,7 +70,7 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
     setIsLoading(true);
     setError(false);
     try {
-      const params = buildSearchQueryParams(query, filters, { limit: SEARCH_PAGE_SIZE, offset });
+      const params = buildSearchQueryParams(query, filters, { limit: SEARCH_PAGE_SIZE, offset, classId });
       const res = await fetch(`/api/v1/search?${params}`, { signal: controller.signal });
       if (!res.ok) { setError(true); return; }
       const json = await res.json() as { data: SearchResult[]; hasMore: boolean };
@@ -84,7 +84,7 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
       isLoadingRef.current = false;
       if (!controller.signal.aborted) setIsLoading(false);
     }
-  }, [query, filters]);
+  }, [query, filters, classId]);
 
   // query 또는 filters 변경 → offset 0부터 재검색
   useEffect(() => {

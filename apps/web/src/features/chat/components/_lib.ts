@@ -546,7 +546,7 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
 export function buildSearchQueryParams(
   query: string,
   filters: SearchFilters,
-  opts: { limit?: number; offset?: number } = {},
+  opts: { limit?: number; offset?: number; classId?: string | null } = {},
 ): URLSearchParams {
   const params = new URLSearchParams({ q: query });
   if (filters.channel) params.set('channelId', filters.channel);
@@ -556,6 +556,7 @@ export function buildSearchQueryParams(
   if (filters.userId) params.set('userId', filters.userId);
   if (opts.limit != null) params.set('limit', String(opts.limit));
   if (opts.offset) params.set('offset', String(opts.offset)); // offset 0은 omit (첫 페이지)
+  if (opts.classId) params.set('classId', opts.classId); // 클래스 스코프 검색 (null/미지정이면 글로벌)
   return params;
 }
 
