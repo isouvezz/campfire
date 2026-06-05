@@ -65,6 +65,8 @@ interface ChatPanelProps {
    * 무관한 채널에서도 렌더하면 VoiceControlBar 폴백이 그 슬롯에 portal돼 FloatingVoiceBar와 중복(퇴장 버튼 2개)된다.
    */
   showVoiceControlSlot?: boolean;
+  /** true면 모든 폭에서 헤더 액션을 케밥 하나로 통합(화상채널 360px 채팅용). */
+  compactActions?: boolean;
 }
 
 export function ChatPanel({
@@ -95,6 +97,7 @@ export function ChatPanel({
   dmOtherUserAvatarUrl,
   onOpenSidebar,
   showVoiceControlSlot = false,
+  compactActions = false,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -623,7 +626,7 @@ export function ChatPanel({
           {channelId && (
             <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
               {/* 데스크톱: 아이콘 행 (모바일은 아래 케밥 하나로 통합) */}
-              <div className="hidden md:flex items-center gap-1">
+              <div className={`${compactActions ? 'hidden' : 'hidden md:flex'} items-center gap-1`}>
               {onSearchOpen && (
                 <Tooltip text="검색 (Ctrl+K)">
                   <button
@@ -707,7 +710,7 @@ export function ChatPanel({
               {/* 그룹 관리는 클래스 설정 모달의 '그룹' 탭으로 이동됨 */}
               </div>
               {/* 모바일: 액션 통합 케밥 (검색·내 멘션·알림·고정·스레드·멤버) */}
-              <div className="md:hidden">
+              <div className={compactActions ? '' : 'md:hidden'}>
                 <ChatHeaderActionsMenu
                   channelId={channelId}
                   isDm={channelType === 'DM'}

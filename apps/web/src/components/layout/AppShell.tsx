@@ -1079,6 +1079,7 @@ export function AppShell() {
       onMarkAllThreadRead={markAllThreadRead}
       onNavigateDm={handleNavigateDm}
       showVoiceControlSlot={voice.activeChannelId != null && voice.activeChannelId === channel?.id}
+      compactActions={channel?.type === 'VOICE'}
     />
   );
 
