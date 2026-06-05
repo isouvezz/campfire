@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import type { Socket } from 'socket.io-client';
 import { useToast } from '@/components/ui/Toast';
 import { isChannelMuted } from '@/lib/notification-settings';
@@ -27,7 +26,6 @@ interface UseThreadReplyNotificationsResult {
   unreadByChannel: Map<string, number>;
   /** 첫 fetch 완료 여부. false면 호출처가 badge 미렌더로 0→N flash 차단. */
   loaded: boolean;
-  navigateToReply: (n: ThreadReplyNotification) => Promise<void>;
   markRead: (notificationId: string) => Promise<void>;
   markChannelRead: (channelId: string) => Promise<void>;
   markAllRead: () => Promise<void>;
@@ -41,7 +39,6 @@ export function useThreadReplyNotifications(
   const [notifications, setNotifications] = useState<ThreadReplyNotification[]>([]);
   const [loaded, setLoaded] = useState(false);
   const { toast } = useToast();
-  const router = useRouter();
   const fetchedRef = useRef(false);
 
   const fetchNotifications = useCallback(async () => {
@@ -130,14 +127,6 @@ export function useThreadReplyNotifications(
     );
   }, []);
 
-  const navigateToReply = useCallback(async (n: ThreadReplyNotification) => {
-    const path = n.classId
-      ? `/c/${n.classId}/chat/${n.channelId}?thread=${n.parentMessageId}`
-      : `/dm/${n.channelId}?thread=${n.parentMessageId}`;
-    router.push(path);
-    await markRead(n.notificationId);
-  }, [router, markRead]);
-
   const markChannelRead = useCallback(async (channelId: string) => {
     await fetch('/api/v1/notifications/read-all', {
       method: 'PATCH',
@@ -171,7 +160,6 @@ export function useThreadReplyNotifications(
     unreadCount,
     unreadByChannel,
     loaded,
-    navigateToReply,
     markRead,
     markChannelRead,
     markAllRead,
