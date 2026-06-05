@@ -30,6 +30,7 @@ import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadRepl
 import { VoiceChannelView } from '@/features/voice/components/VoiceChannelView';
 import { VoicePrejoinPanel } from '@/features/voice/components/VoicePrejoinPanel';
 import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
+import { FloatingVoiceBar } from '@/features/voice/components/FloatingVoiceBar';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
@@ -1280,6 +1281,13 @@ export function AppShell() {
               classId={selectedClassId ?? undefined}
             />
           </div>
+        )}
+        {voice.connection && voice.activeChannelId && selectedChannel?.id !== voice.activeChannelId && (
+          <FloatingVoiceBar
+            channelName={voice.connection.channelName}
+            onLeave={voice.leave}
+            onReturn={() => router.push(`/c/${selectedClassId}/chat/${voice.activeChannelId}`)}
+          />
         )}
         </div>
 
