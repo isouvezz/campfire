@@ -23,6 +23,9 @@ interface VoiceConnection {
 export function useVoiceChannel(socket?: Socket | null) {
   const [connection, setConnection] = useState<VoiceConnection | null>(null);
   const [activeChannelId, _setActiveChannelId] = useState<string | null>(null);
+  // 접속한 음성채널이 속한 classId — FloatingVoiceBar 복귀 URL이 현재 라우트가 아닌
+  // 채널 소속 클래스를 가리키도록 join 시점에 저장(크로스클래스·전역 DM 복귀 깨짐 방지).
+  const [activeChannelClassId, setActiveChannelClassId] = useState<string | null>(null);
   const [participants, setParticipants] = useState<Map<string, Participant[]>>(new Map());
   const [isConnecting, setIsConnecting] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -200,7 +203,7 @@ export function useVoiceChannel(socket?: Socket | null) {
 
   const connectingRef = useRef(false);
 
-  const join = useCallback(async (channelId: string) => {
+  const join = useCallback(async (channelId: string, classId: string) => {
     if (connectingRef.current) return;
 
     // 이미 같은 채널에 접속 중이면 무시 (re-join 방지)
@@ -232,6 +235,7 @@ export function useVoiceChannel(socket?: Socket | null) {
 
       setConnection(json.data);
       setActiveChannelId(channelId);
+      setActiveChannelClassId(classId);
 
       // 소켓으로 타 사용자에게 알림 + 즉시 갱신
       socket?.emit('voice:participant:joined', channelId);
@@ -248,6 +252,7 @@ export function useVoiceChannel(socket?: Socket | null) {
     const chId = activeChannelIdRef.current;
     setConnection(null);
     setActiveChannelId(null);
+    setActiveChannelClassId(null);
 
     try {
       if (chId) {
@@ -265,6 +270,7 @@ export function useVoiceChannel(socket?: Socket | null) {
   return {
     connection,
     activeChannelId,
+    activeChannelClassId,
     participants,
     participantStates,
     isConnecting,

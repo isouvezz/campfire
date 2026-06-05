@@ -60,6 +60,11 @@ interface ChatPanelProps {
   dmOtherUserAvatarUrl?: string | null;
   /** 모바일 햄버거 버튼 클릭 시 사이드바 열기 콜백 (AppShell에서 주입). */
   onOpenSidebar?: () => void;
+  /**
+   * 음성 컨트롤바 portal 슬롯(#vc-controls-slot) 렌더 여부. 접속 중인 음성채널의 채팅 패널에서만 true.
+   * 무관한 채널에서도 렌더하면 VoiceControlBar 폴백이 그 슬롯에 portal돼 FloatingVoiceBar와 중복(퇴장 버튼 2개)된다.
+   */
+  showVoiceControlSlot?: boolean;
 }
 
 export function ChatPanel({
@@ -89,6 +94,7 @@ export function ChatPanel({
   dmOtherUserId,
   dmOtherUserAvatarUrl,
   onOpenSidebar,
+  showVoiceControlSlot = false,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -794,7 +800,9 @@ export function ChatPanel({
         <div className="relative">
           {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 입력창 위 오버레이라
               레이아웃 높이를 차지하지 않음(이전엔 in-flow라 채팅이 잘렸음). 비어있으면 숨김. */}
-          <div ref={vcSlotRef} id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center empty:hidden px-3 pb-2" />
+          {showVoiceControlSlot && (
+            <div ref={vcSlotRef} id="vc-controls-slot" className="pointer-events-none absolute inset-x-0 bottom-full z-30 flex justify-center empty:hidden px-3 pb-2" />
+          )}
 
           {channelType === 'ANNOUNCEMENT' &&
           !isManagementRole(classRole) &&

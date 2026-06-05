@@ -118,7 +118,9 @@ export function AppShell() {
   useCamera();
   // 자동 카메라 캡쳐 — 매 10분 KST 08:00-19:50 서버 trigger에 응답
   useCameraCapture();
-  const isAnyRoomActive = Boolean(livekit.connection || voice.connection);
+  // 화상(VOICE) 채널을 보는 중이면(프리조인 포함) room-active로 취급 — 프리조인이 카메라를 단독
+  // 점유하도록 채팅모드 카메라/PiP를 내린다(이중 self-view·단일카메라 NotReadableError 방지).
+  const isAnyRoomActive = Boolean(livekit.connection || voice.connection) || selectedChannel?.type === 'VOICE';
   useEffect(() => {
     useCameraStore.getState().setIsInRoom(isAnyRoomActive);
   }, [isAnyRoomActive]);
@@ -1076,6 +1078,7 @@ export function AppShell() {
       onMarkThreadRead={markThreadRead}
       onMarkAllThreadRead={markAllThreadRead}
       onNavigateDm={handleNavigateDm}
+      showVoiceControlSlot={voice.activeChannelId != null && voice.activeChannelId === channel?.id}
     />
   );
 
@@ -1228,7 +1231,7 @@ export function AppShell() {
                       channelName={selectedChannelName ?? selectedChannel.name}
                       isConnecting={voice.isConnecting}
                       error={voice.joinError}
-                      onJoin={() => voice.join(selectedChannel.id)}
+                      onJoin={() => voice.join(selectedChannel.id, selectedChannel.classId)}
                     />
                   )
                 }
@@ -1285,7 +1288,7 @@ export function AppShell() {
           <FloatingVoiceBar
             channelName={voice.connection.channelName}
             onLeave={voice.leave}
-            onReturn={() => router.push(`/c/${selectedClassId}/chat/${voice.activeChannelId}`)}
+            onReturn={() => router.push(`/c/${voice.activeChannelClassId}/chat/${voice.activeChannelId}`)}
           />
         )}
         </div>
