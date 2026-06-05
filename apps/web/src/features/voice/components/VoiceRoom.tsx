@@ -96,6 +96,7 @@ function VoicePipHost({ channelName, onMaximize, onLeave }: { channelName: strin
       variant="voice"
       onLeave={() => onLeave?.()}
       onExpand={() => onMaximize?.()}
+      floating
     />
   );
 }

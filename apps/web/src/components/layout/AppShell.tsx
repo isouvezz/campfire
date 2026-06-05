@@ -1287,8 +1287,9 @@ export function AppShell() {
             />
           </div>
         )}
-        {/* 모바일 전용 카메라 바텀시트 — 내부적으로 md:hidden이라 데스크톱엔 영향 없음. */}
-        {voice.connection && voice.activeChannelId && <VoiceMobileSheet />}
+        {/* 모바일 전용 카메라 바텀시트 — 내부적으로 md:hidden이라 데스크톱엔 영향 없음.
+            연결된 음성 채널을 보고 있을 때만 노출(다른 채널에선 플로팅 통화 바가 컨트롤을 담당하므로 중복 트리거 제거). */}
+        {voice.connection && voice.activeChannelId && selectedChannel?.id === voice.activeChannelId && <VoiceMobileSheet />}
         </div>
 
         {/* T2: 본인 카메라 PiP — 채팅 탭에서만 노출. 강의(video) 탭은 랜딩(룸 진입 전)에서도
