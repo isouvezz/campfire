@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
 import { ChatInput, type ChatInputHandle } from './ChatInput';
 import { isFileDrag } from './_lib';
+import { useFileDropZone } from '../hooks/useFileDropZone';
 import { ThreadPanel } from './ThreadPanel';
 import { PinPanel } from './PinPanel';
 import { useMessages } from '../hooks/useMessages';
@@ -338,36 +339,11 @@ export function ChatPanel({
     !(channelType === 'ANNOUNCEMENT' && !isManagementRole(classRole) && session?.user?.role !== 'ADMIN');
 
   // 채팅 영역 전체 파일 드롭존 — 입력창 단독이 아니라 메시지 영역까지 덮어 안정적으로 업로드.
-  // dragenter/leave가 자식 위를 지날 때마다 토글되어 깜빡이던 버벅임은 depth 카운터로 해결.
-  const [isFileDragOver, setIsFileDragOver] = useState(false);
-  const dragDepthRef = useRef(0);
-
-  const handleChatDragEnter = useCallback((e: React.DragEvent) => {
-    if (!canCompose || !isFileDrag(e.dataTransfer?.types)) return;
-    e.preventDefault();
-    dragDepthRef.current += 1;
-    if (dragDepthRef.current === 1) setIsFileDragOver(true);
-  }, [canCompose]);
-
-  const handleChatDragOver = useCallback((e: React.DragEvent) => {
-    if (!canCompose || !isFileDrag(e.dataTransfer?.types)) return;
-    e.preventDefault(); // drop을 허용 + 브라우저 기본 파일 열기 차단
-  }, [canCompose]);
-
-  const handleChatDragLeave = useCallback((e: React.DragEvent) => {
-    if (!isFileDrag(e.dataTransfer?.types)) return;
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) setIsFileDragOver(false);
-  }, []);
-
-  const handleChatDrop = useCallback((e: React.DragEvent) => {
-    if (!canCompose || !isFileDrag(e.dataTransfer?.types)) return;
-    e.preventDefault();
-    dragDepthRef.current = 0;
-    setIsFileDragOver(false);
-    const dropped = Array.from(e.dataTransfer.files);
-    if (dropped.length > 0) chatInputRef.current?.addFiles(dropped);
-  }, [canCompose]);
+  // (드롭존 로직·깜빡임 방지는 useFileDropZone로 추출 — 스레드 패널과 공유)
+  const mainDrop = useFileDropZone({
+    enabled: canCompose,
+    onFiles: (files) => chatInputRef.current?.addFiles(files),
+  });
 
   // 채팅 밖(사이드바·스레드 패널 등)에 파일을 떨궈도 브라우저가 파일을 열어버리지 않도록 전역 차단.
   // 파일 드래그일 때만 preventDefault → dnd-kit 등 비파일 DnD엔 영향 없음.
@@ -440,13 +416,10 @@ export function ChatPanel({
     <div className="flex h-full">
       <div
         className="relative flex flex-1 flex-col min-w-0"
-        onDragEnter={handleChatDragEnter}
-        onDragOver={handleChatDragOver}
-        onDragLeave={handleChatDragLeave}
-        onDrop={handleChatDrop}
+        {...mainDrop.dropHandlers}
       >
         {/* 파일 드래그 시 채팅 영역 전체 드롭존 오버레이 — 어디에 놓아도 안정적으로 업로드 */}
-        {isFileDragOver && (
+        {mainDrop.isDragOver && (
           <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-orange-500/10 backdrop-blur-sm">
             <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-[#2c2e35]/90 px-8 py-6 text-orange-300">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

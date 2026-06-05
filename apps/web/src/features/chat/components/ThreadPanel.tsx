@@ -6,7 +6,8 @@ import { MarkdownContent } from './MarkdownContent';
 import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
-import { ChatInput } from './ChatInput';
+import { ChatInput, type ChatInputHandle } from './ChatInput';
+import { useFileDropZone } from '../hooks/useFileDropZone';
 import { Avatar } from '@/components/ui/Avatar';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
 import { getRoleColorClass, getMessageDisplayName, formatRelativeTime, getEditTextareaRows } from './_lib';
@@ -135,6 +136,13 @@ export function ThreadPanel({
   const bottomRef = useRef<HTMLDivElement>(null);
   const cancelledRef = useRef(false);
   const fetchingRef = useRef(false);
+  const threadInputRef = useRef<ChatInputHandle>(null);
+
+  // 스레드 패널 전체를 파일 드롭존으로 — 답글 입력창 단독이 아니라 패널 어디에 놓아도 첨부.
+  const drop = useFileDropZone({
+    enabled: true,
+    onFiles: (files) => threadInputRef.current?.addFiles(files),
+  });
 
   // 유효한 부모 id — parentMessage 또는 parentMessageId 중 하나는 반드시 존재해야 함
   const parentId = parentMessage?.id ?? parentMessageId ?? '';
@@ -262,8 +270,22 @@ export function ThreadPanel({
       onClose={onClose}
       closeLabel="스레드 닫기"
       widthClassName="md:w-[420px]"
+      dropHandlers={drop.dropHandlers}
+      dropOverlay={
+        drop.isDragOver ? (
+          <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-orange-500/10 backdrop-blur-sm">
+            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-[#2c2e35]/90 px-6 py-5 text-orange-300">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span className="text-sm font-semibold">파일을 놓아주세요</span>
+            </div>
+          </div>
+        ) : null
+      }
       footer={
         <ChatInput
+          ref={threadInputRef}
           onSend={postThreadReply}
           disabled={false}
           classId={classId}
