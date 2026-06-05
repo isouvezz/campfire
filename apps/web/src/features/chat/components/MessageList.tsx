@@ -335,6 +335,19 @@ const MessageItem = memo(function MessageItem({
         onTouchEnd={handleTouchEnd}
         onTouchMove={handleTouchMove}
       >
+        {/* 모바일: 상시 더보기(⋯) — hover가 없는 터치 환경의 액션 메뉴 진입점(롱프레스·스와이프는 보조 단축).
+            데스크톱(md+)은 hover 툴바가 있어 숨김. 같은 showMobileMenu 바텀시트를 재사용. */}
+        {!isOptimistic && !isEditing && (
+          <button
+            type="button"
+            onClick={() => { hapticLight(); setShowMobileMenu(true); }}
+            className="absolute right-1 top-1 z-10 rounded-md bg-[#2c2e35]/70 p-2 text-zinc-400 active:bg-[#2c2e35] md:hidden"
+            aria-label="메시지 작업"
+            aria-haspopup="menu"
+          >
+            <MoreHorizontal size={16} />
+          </button>
+        )}
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
           <div className={`absolute -top-3.5 right-2 items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl z-10 animate-fade-in ${showMore ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
@@ -629,7 +642,8 @@ const MessageItem = memo(function MessageItem({
             )}
           </div>
 
-          <div className="min-w-0 flex-1">
+          {/* pr-10(모바일): 우상단 ⋯ 버튼이 본문 첫 줄 텍스트를 덮지 않도록 오른쪽 거터 확보. 데스크톱은 hover 툴바라 불필요(md:pr-0). */}
+          <div className="min-w-0 flex-1 pr-10 md:pr-0">
             {msg.pinnedAt && (
               <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium text-orange-400/80">
                 <Pin size={10} className="fill-current" /> 고정된 메시지
