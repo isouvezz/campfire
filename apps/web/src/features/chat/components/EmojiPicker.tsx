@@ -34,6 +34,16 @@ const GAP = 6;
 export function EmojiMartPicker({ onSelect }: { onSelect: (value: string) => void }) {
   const { classId, items } = useCustomEmojiCtx();
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  // 모바일에선 피커를 더 작게(열 수·버튼·이모지 크기 축소) — 기본 크기는 좁은 화면에서 과하게 큼.
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 640px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
   const panelRef = useRef<HTMLDivElement>(null);
 
   // '이모지 추가' 바가 붙는 경우, emoji-mart 카드(shadow DOM #root)의 하단 라운드를 0으로 만들어
@@ -74,6 +84,9 @@ export function EmojiMartPicker({ onSelect }: { onSelect: (value: string) => voi
           previewPosition="none"
           skinTonePosition="none"
           set="native"
+          perLine={isMobile ? 8 : 9}
+          emojiButtonSize={isMobile ? 32 : 36}
+          emojiSize={isMobile ? 20 : 24}
           custom={items.length > 0 ? [{
             id: 'campfire',
             name: '커스텀',
@@ -119,11 +132,16 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
       if (!btn) return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const top = btn.top >= PICKER_H + GAP
-        ? btn.top - PICKER_H - GAP            // 위에 공간 충분 → 위로
-        : Math.min(btn.bottom + GAP, vh - PICKER_H - GAP); // 아니면 아래(넘치면 위로 당김)
-      const left = Math.max(GAP, Math.min(btn.right - PICKER_W, vw - PICKER_W - GAP));
-      setPos({ top: Math.max(GAP, top), left });
+      // 모바일: 피커가 작아졌으니 추정치도 축소하고, 위로 펼칠 때 상단 헤더(약 56px)를 가리지 않게 top 하한을 둔다.
+      const isMobile = vw <= 640;
+      const pickerW = isMobile ? 288 : PICKER_W;
+      const pickerH = isMobile ? 392 : PICKER_H;
+      const topMin = isMobile ? 60 : GAP;
+      const top = btn.top >= pickerH + GAP
+        ? btn.top - pickerH - GAP            // 위에 공간 충분 → 위로
+        : Math.min(btn.bottom + GAP, vh - pickerH - GAP); // 아니면 아래(넘치면 위로 당김)
+      const left = Math.max(GAP, Math.min(btn.right - pickerW, vw - pickerW - GAP));
+      setPos({ top: Math.max(topMin, top), left });
     };
     compute();
     window.addEventListener('resize', compute);
