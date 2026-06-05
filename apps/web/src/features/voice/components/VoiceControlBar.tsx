@@ -87,8 +87,10 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     const find = () => setSlot(document.getElementById('vc-controls-slot-main') ?? document.getElementById('vc-controls-slot'));
     find();
+    // 방어적 재시도 — #vc-controls-slot-main이 같은 커밋에 마운트 안 되는 복귀 케이스 대비(그리드와 동일).
+    const t = setTimeout(find, 0);
     window.addEventListener('vc-grid-slot-changed', find);
-    return () => window.removeEventListener('vc-grid-slot-changed', find);
+    return () => { clearTimeout(t); window.removeEventListener('vc-grid-slot-changed', find); };
   }, [pathname]);
 
   const toastRef = useRef(toast); toastRef.current = toast;
@@ -119,7 +121,7 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
 
   return createPortal(
     <>
-    <div className="pointer-events-auto flex flex-nowrap items-center gap-1.5 rounded-full border border-[#202225] bg-[#2c2e35]/95 px-2 py-1.5 shadow-xl backdrop-blur">
+    <div className="pointer-events-auto flex flex-nowrap items-center gap-1.5 max-w-[calc(100vw-1rem)] overflow-x-auto rounded-full border border-[#202225] bg-[#2c2e35]/95 px-2 py-1.5 shadow-xl backdrop-blur">
       <div className={`flex items-center rounded-full ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
         <button onClick={() => { void handleToggleMic(); }} className="flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium text-white" aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}>
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}<span className="hidden lg:inline">{isMicOn ? '마이크' : '음소거'}</span>

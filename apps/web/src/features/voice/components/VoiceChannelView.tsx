@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { useIsDesktop } from '@/lib/use-media-query';
 
@@ -26,6 +26,13 @@ export function VoiceChannelView({ main, chat, connected }: VoiceChannelViewProp
   const [chatOpen, setChatOpen] = useState(true);
   // 모바일에서 아직 입장 전이면 프리조인(main)을 전체폭으로 보여 입장할 수 있게 한다.
   const showMainMobile = !isDesktop && !connected;
+
+  // main(#vc-controls-slot-main/#vc-grid-slot 포함) 마운트 조건이 바뀌면 portal 소비자(컨트롤바·그리드)가
+  // 슬롯을 재취득하도록 알림. (PIP 복귀 시 데스크톱은 pathname만으론 타이밍이 어긋남)
+  useEffect(() => {
+    const t = setTimeout(() => window.dispatchEvent(new Event('vc-grid-slot-changed')), 0);
+    return () => clearTimeout(t);
+  }, [connected, isDesktop]);
   return (
     <div className="flex h-full flex-col md:flex-row">
       {/* 메인 카메라/프리조인 영역 — 데스크톱은 항상, 모바일은 미접속(프리조인)일 때만 마운트.
