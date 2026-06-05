@@ -392,27 +392,35 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         : [];
       const notifyPushIds = excludeMutedRecipients(finalPushIds, new Set(mutedRows.map((r) => r.userId)));
       if (notifyPushIds.length > 0) {
+        // 멘션/DM 수신자와 'ALL' 전용 구독자를 분리 — 제목("멘션했습니다" vs 일반)과 뱃지를 다르게.
+        const mentionSet = new Set(mentionRecipientIds);
+        const mentionPushIds = notifyPushIds.filter((id) => mentionSet.has(id));
+        const allOnlyPushIds = notifyPushIds.filter((id) => !mentionSet.has(id));
         // 전체 fire-and-forget(푸시가 메시지 fanout을 막지 않도록). 토큰 조회는 sendPushToUsers가 1회 배치.
         void (async () => {
-          // 뱃지 = 수신자별 미읽음 멘션 수(groupBy 1회). 멘션 fanout이 위에서 이미 notification을
-          // 생성했으므로 현 메시지 포함. DM/멘션無 수신자는 map에 없어 기본 1.
+          // 뱃지 = 수신자별 미읽음 멘션 수(groupBy 1회).
           const unread = await prisma.notification.groupBy({
             by: ['userId'],
             where: { userId: { in: notifyPushIds }, isRead: false },
             _count: { _all: true },
           });
-          const badgeByUser = new Map(unread.map((u) => [u.userId, u._count._all]));
-          await sendPushToUsers(
-            notifyPushIds,
-            buildPushPayload({
-              userName: socket.user.name,
-              content: message.content,
-              channelId: parsed.data.channelId,
-              classId: channel.classId,
-              isDirectMessage: channel.type === 'DM',
-            }),
-            badgeByUser,
-          );
+          const realUnread = new Map(unread.map((u) => [u.userId, u._count._all]));
+          const base = {
+            userName: socket.user.name,
+            content: message.content,
+            channelId: parsed.data.channelId,
+            classId: channel.classId,
+            isDirectMessage: channel.type === 'DM',
+          };
+          // 멘션/DM 그룹 — fanout이 notification 이미 생성, 없으면 기본 1(기존 동작).
+          if (mentionPushIds.length > 0) {
+            await sendPushToUsers(mentionPushIds, buildPushPayload({ ...base, mentioned: true }), realUnread);
+          }
+          // ALL 전용 그룹 — 일반 제목, 뱃지는 실제 미읽음(없으면 0 — 기존 뱃지를 1로 덮지 않음).
+          if (allOnlyPushIds.length > 0) {
+            const allBadge = new Map(allOnlyPushIds.map((id) => [id, realUnread.get(id) ?? 0]));
+            await sendPushToUsers(allOnlyPushIds, buildPushPayload({ ...base, mentioned: false }), allBadge);
+          }
         })().catch((e) => console.error('[push] send 실패', e));
       }
 

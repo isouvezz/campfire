@@ -10,6 +10,7 @@ import { Logo } from './Logo';
 import { ClassHomeButton } from './ClassHomeButton';
 import { MentionToastStack } from './MentionToastStack';
 import { shouldNotifyMention, notificationTarget, type MentionToastData } from '@/lib/mention-toast';
+import { isMentionForUser } from '@/features/chat/hooks/_lib';
 import { ActiveSidebar } from './ActiveSidebar';
 import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
@@ -347,7 +348,9 @@ export function AppShell() {
           // 최소화·숨김·포커스 아님 → OS 알림(슬랙형 우상단 배너).
           // 네이티브 모바일에선 네이티브 푸시가 백그라운드 알림을 담당하므로 건너뜀(중복 방지).
           void import('@/lib/browser-notification').then((m) => {
-            const title = isDm
+            // 실제 멘션이 아닌 '전체(ALL)' 구독으로 뜬 알림이면 "멘션했습니다" 대신 일반 제목.
+            const mentioned = isMentionForUser(payload, sessionRef.current?.user?.id ?? null);
+            const title = (isDm || !mentioned)
               ? `${payload.userName}님의 메시지`
               : `${payload.userName}님이 회원님을 멘션했습니다`;
             m.showBrowserNotification(

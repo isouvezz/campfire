@@ -23,6 +23,14 @@ describe('buildPushPayload', () => {
     const p = buildPushPayload({ ...base, isDirectMessage: true, classId: null });
     expect(p.data.url).toBe('/dm/ch1');
   });
+  it('전체(ALL) 구독 알림(mentioned:false): 멘션 문구 대신 일반 제목', () => {
+    const p = buildPushPayload({ ...base, mentioned: false });
+    expect(p.title).toBe('김강사님의 메시지');
+    expect(p.data.url).toBe('/c/c1/chat/ch1');
+  });
+  it('mentioned 미지정이면 기존 멘션 제목(기본 true)', () => {
+    expect(buildPushPayload(base).title).toBe('김강사님이 회원님을 멘션했습니다');
+  });
   it('멘션 임베드 링크는 평문(@이름)으로 환원해 본문에 넣는다', () => {
     const p = buildPushPayload({ ...base, content: '[@정민경](mention:u-1) 회의 시작' });
     expect(p.body).toBe('@정민경 회의 시작');

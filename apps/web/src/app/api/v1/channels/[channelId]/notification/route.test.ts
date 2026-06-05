@@ -1,15 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockAuth, mockPrisma } = vi.hoisted(() => ({
+const { mockAuth, mockPrisma, mockCanAccess } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockPrisma: {
     channel: { findUnique: vi.fn() },
     enrollment: { findUnique: vi.fn() },
     channelNotificationSetting: { upsert: vi.fn(), deleteMany: vi.fn() },
   },
+  mockCanAccess: vi.fn(),
 }));
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
+vi.mock('@/lib/permissions/channel-access', () => ({ canAccessChannelContent: mockCanAccess }));
 
 import { PUT } from './route';
 
@@ -27,6 +29,13 @@ describe('PUT channel notification level', () => {
     mockAuth.mockResolvedValue({ user: { id: 'u1', role: 'USER' } });
     mockPrisma.channel.findUnique.mockResolvedValue({ id: 'ch1', classId: 'c1' });
     mockPrisma.enrollment.findUnique.mockResolvedValue({ id: 'e1' });
+    mockCanAccess.mockResolvedValue(true);
+  });
+
+  it('403 비공개 채널 비멤버 (접근권 없음) — ALL 누출 방지', async () => {
+    mockCanAccess.mockResolvedValue(false);
+    expect((await PUT(req({ level: 'ALL' }), ctx)).status).toBe(403);
+    expect(mockPrisma.channelNotificationSetting.upsert).not.toHaveBeenCalled();
   });
 
   it('401 미인증', async () => {

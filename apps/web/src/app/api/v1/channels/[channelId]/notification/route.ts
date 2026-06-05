@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 
 type RouteContext = { params: Promise<{ channelId: string }> };
 
@@ -45,6 +46,13 @@ export const PUT = withErrorHandler(async (req: Request, ctx: RouteContext) => {
     });
     if (!enrollment) {
       return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
+    }
+    // 비공개 채널 접근권 검증 — ALL 레벨 푸시가 채널 내용을 비멤버에게 누출하지 않도록(형제 라우트 messages/read와 동일 게이트).
+    const allowed = await canAccessChannelContent({
+      channelId, userId, classId: channel.classId, enrollment, userRole: session.user.role,
+    });
+    if (!allowed) {
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a member of this private channel' } }, { status: 403 });
     }
   }
 
