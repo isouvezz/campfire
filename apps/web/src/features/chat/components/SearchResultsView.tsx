@@ -24,7 +24,7 @@ interface SearchResultsViewProps {
   query: string;
   classId: string | null;
   channels?: { id: string; name: string }[];
-  onNavigate: (channelId: string, messageId: string) => void;
+  onNavigate: (target: { channelId: string; messageId: string; classId: string | null; isDirectMessage: boolean }) => void;
   onClose: () => void;
 }
 
@@ -260,7 +260,7 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
           {results.map((r) => (
             <button
               key={r.id}
-              onClick={() => onNavigate(r.channelId, r.id)}
+              onClick={() => onNavigate({ channelId: r.channelId, messageId: r.id, classId: r.classId, isDirectMessage: r.channelType === 'DM' })}
               className="flex w-full gap-2.5 rounded-xl border border-[#232428] bg-[#2b2d31] px-3.5 py-3 text-left transition-colors hover:border-zinc-600 hover:bg-[#313338] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500"
             >
               <div className="mt-0.5 shrink-0">

@@ -507,6 +507,7 @@ export interface SearchResult {
   userName: string;
   userAvatar: string | null;
   channelType: string;
+  classId: string;
   content: string;
   createdAt: string;
 }

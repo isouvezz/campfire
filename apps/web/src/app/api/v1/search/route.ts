@@ -16,6 +16,7 @@ interface SearchResultRow {
   user_avatar: string | null;
   channel_name: string;
   channel_type: string;
+  class_id: string;
 }
 
 /** 검색어를 tsquery 문자열로 변환 (접두사 매칭) */
@@ -88,7 +89,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       const rows = await prisma.$queryRaw<SearchResultRow[]>`
         SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at,
                u.name AS user_name, u.avatar_url AS user_avatar,
-               c.name AS channel_name, c.type AS channel_type
+               c.name AS channel_name, c.type AS channel_type, c.class_id AS class_id
         FROM messages m
         JOIN users u ON u.id = m.user_id
         JOIN channels c ON c.id = m.channel_id
@@ -116,6 +117,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
         userName: r.user_name,
         userAvatar: r.user_avatar,
         channelType: r.channel_type,
+        classId: r.class_id,
         content: r.content,
         createdAt: r.created_at.toISOString(),
       }));
@@ -176,7 +178,7 @@ async function searchWithLike(
   const rows = await prisma.$queryRaw<SearchResultRow[]>`
     SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at,
            u.name AS user_name, u.avatar_url AS user_avatar,
-           c.name AS channel_name, c.type AS channel_type
+           c.name AS channel_name, c.type AS channel_type, c.class_id AS class_id
     FROM messages m
     JOIN users u ON u.id = m.user_id
     JOIN channels c ON c.id = m.channel_id
@@ -201,6 +203,7 @@ async function searchWithLike(
     userName: r.user_name,
     userAvatar: r.user_avatar,
     channelType: r.channel_type,
+    classId: r.class_id,
     content: r.content,
     createdAt: r.created_at.toISOString(),
   }));

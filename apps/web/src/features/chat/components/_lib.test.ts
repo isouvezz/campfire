@@ -1358,7 +1358,7 @@ describe('isLikelyCode', () => {
 describe('mergeSearchResults', () => {
   const r = (id: string): SearchResult => ({
     id, channelId: 'c1', channelName: 'general', userId: 'u1', userName: '홍길동',
-    userAvatar: null, channelType: 'PUBLIC',
+    userAvatar: null, channelType: 'PUBLIC', classId: 'cls-1',
     content: 'hi', createdAt: '2026-05-28T00:00:00.000Z',
   });
 

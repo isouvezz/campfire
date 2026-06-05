@@ -1119,15 +1119,17 @@ export function AppShell() {
                 query={searchView.query}
                 classId={selectedClassId}
                 channels={searchableChannels}
-                onNavigate={(channelId, messageId) => {
+                onNavigate={({ channelId, messageId, classId, isDirectMessage }) => {
                   const ch = channels.find((c) => c.id === channelId);
-                  if (ch) {
-                    router.push(`/c/${ch.classId || selectedClassId}/chat/${channelId}`);
-                  } else if (selectedClassId) {
-                    router.push(`/c/${selectedClassId}/dm/${channelId}`);
-                  } else {
-                    router.push(`/dm/${channelId}`);
-                  }
+                  // 결과의 실제 classId·채널 type을 권위로 사용 — 다른 클래스/DM 결과가 활성 클래스로 잘못 열리던 문제 방지(알림과 동일).
+                  const { url } = notificationTarget({
+                    channelId,
+                    classId,
+                    isDirectMessage,
+                    knownChannel: ch ? { classId: ch.classId, type: ch.type } : null,
+                    activeClassId: selectedClassId,
+                  });
+                  router.push(url);
                   setTargetMessageId(messageId);
                   setSearchView(null);
                 }}
