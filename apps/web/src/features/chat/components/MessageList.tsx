@@ -36,6 +36,7 @@ import {
   MOBILE_LONG_PRESS_DURATION_MS,
   needsDateSeparator,
   pickInitialSeenBoundaryId,
+  scrollDedupeKey,
   shouldShowNewLine,
   shouldShowRoleBadge,
   shouldShowScrollButton,
@@ -76,6 +77,7 @@ interface MessageListProps {
   hasMore?: boolean;
   onReply?: (message: MessageDto) => void;
   targetMessageId?: string | null;
+  scrollNonce?: number;
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
   canPin?: boolean;
@@ -699,7 +701,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, scrollNonce = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -865,7 +867,8 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
   useEffect(() => {
     if (!targetMessageId || isLoading) return;
     // 이미 이 targetMessageId로 스크롤했으면 재실행 방지 (sorted 변경 시 반복 방지)
-    if (scrolledForTargetRef.current === targetMessageId) return;
+    const scrollKey = scrollDedupeKey(targetMessageId, scrollNonce);
+    if (scrolledForTargetRef.current === scrollKey) return;
     const exists = sorted.some((m) => m.id === targetMessageId);
     if (!exists) {
       // 로드 완료 후에도 대상 메시지가 없으면 — loadContext가 이미 시도했음. 사용자에게 알림.
@@ -873,7 +876,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
       return;
     }
 
-    scrolledForTargetRef.current = targetMessageId;
+    scrolledForTargetRef.current = scrollKey;
     let timerId: ReturnType<typeof setTimeout> | null = null;
     requestAnimationFrame(() => {
       const el = document.getElementById(`msg-${targetMessageId}`);
@@ -886,7 +889,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
     return () => {
       if (timerId !== null) clearTimeout(timerId);
     };
-  }, [targetMessageId, isLoading, sorted, toast]);
+  }, [targetMessageId, scrollNonce, isLoading, sorted, toast]);
 
   // 링크 프리뷰 / 첨부 이미지 로드 완료 시 — 하단 근처면 스크롤 재맞춤.
   // (이미지는 lazy load라 DOM 진입 시점엔 height 0 → 첫 scrollIntoView가 텍스트까지만 내려감)

@@ -271,6 +271,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
           parentMessageId: parent.id,
           channelId: reply.channelId,
           classId: channel.classId ?? null,
+          channelType: channel.type,
           parentAuthorName: parent.user.name,
           replyAuthor: {
             id: session.user.id,

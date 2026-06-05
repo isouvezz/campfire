@@ -38,7 +38,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     take: limit,
     include: {
       user: { select: { id: true, name: true, avatarUrl: true } },
-      channel: { select: { id: true, name: true, classId: true } },
+      channel: { select: { id: true, name: true, classId: true, type: true } },
     },
   });
 
@@ -59,7 +59,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
           deletedAt: true,
           threadId: true,
           user: { select: { id: true, name: true, avatarUrl: true } },
-          channel: { select: { id: true, name: true, classId: true } },
+          channel: { select: { id: true, name: true, classId: true, type: true } },
         },
       },
     },
@@ -92,6 +92,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     channelId: string;
     channelName: string;
     classId: string;
+    channelType: string;
     userId: string;
     userName: string;
     userAvatarUrl?: string | null;
@@ -108,6 +109,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     channelId: m.channel.id,
     channelName: m.channel.name,
     classId: m.channel.classId,
+    channelType: m.channel.type,
     userId: m.user.id,
     userName: m.user.name,
     userAvatarUrl: m.user.avatarUrl,
@@ -133,6 +135,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       channelId: n.message.channel.id,
       channelName: n.message.channel.name,
       classId: n.message.channel.classId,
+      channelType: n.message.channel.type,
       userId: n.message.user.id,
       userName: n.message.user.name,
       userAvatarUrl: n.message.user.avatarUrl,

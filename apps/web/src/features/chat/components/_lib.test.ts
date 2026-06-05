@@ -24,6 +24,7 @@ import {
   buildMessageLink,
   buildSearchHighlightPattern,
   buildSearchQueryParams,
+  scrollDedupeKey,
   mergeSearchResults,
   type SearchResult,
   canDeleteMessage,
@@ -1358,7 +1359,7 @@ describe('isLikelyCode', () => {
 describe('mergeSearchResults', () => {
   const r = (id: string): SearchResult => ({
     id, channelId: 'c1', channelName: 'general', userId: 'u1', userName: '홍길동',
-    userAvatar: null, channelType: 'PUBLIC',
+    userAvatar: null, channelType: 'PUBLIC', classId: 'cls-1',
     content: 'hi', createdAt: '2026-05-28T00:00:00.000Z',
   });
 
@@ -1397,6 +1398,16 @@ describe('buildSearchQueryParams opts', () => {
     const p = buildSearchQueryParams('hello', filters, { limit: 30, offset: 0 });
     expect(p.get('limit')).toBe('30');
     expect(p.has('offset')).toBe(false);
+  });
+
+  it('classId 있으면 classId 포함 (클래스 스코프 검색)', () => {
+    const p = buildSearchQueryParams('hello', filters, { classId: 'classA' });
+    expect(p.get('classId')).toBe('classA');
+  });
+
+  it('classId 없거나 null이면 classId 미포함 (글로벌 검색)', () => {
+    expect(buildSearchQueryParams('hello', filters).has('classId')).toBe(false);
+    expect(buildSearchQueryParams('hello', filters, { classId: null }).has('classId')).toBe(false);
   });
 });
 
@@ -1491,5 +1502,19 @@ describe('collectMentionUserIds', () => {
     expect(collectMentionUserIds(null)).toEqual([]);
     expect(collectMentionUserIds(undefined)).toEqual([]);
     expect(collectMentionUserIds({ type: 'doc' })).toEqual([]);
+  });
+});
+
+describe('scrollDedupeKey', () => {
+  it('같은 id·nonce면 같은 키', () => {
+    expect(scrollDedupeKey('m1', 0)).toBe(scrollDedupeKey('m1', 0));
+  });
+
+  it('nonce가 다르면 키가 달라짐(같은 메시지 재스크롤 허용)', () => {
+    expect(scrollDedupeKey('m1', 1)).not.toBe(scrollDedupeKey('m1', 0));
+  });
+
+  it('id가 다르면 키가 달라짐', () => {
+    expect(scrollDedupeKey('m1', 0)).not.toBe(scrollDedupeKey('m2', 0));
   });
 });

@@ -21,6 +21,7 @@ const makeMention = (overrides: Record<string, unknown> = {}) => ({
   channelId: 'ch-1',
   channelName: '일반',
   classId: 'cls-1',
+  channelType: 'TEXT',
   userId: 'u-1',
   userName: '테스터',
   content: '멘션 내용',
@@ -28,7 +29,7 @@ const makeMention = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-describe('NotificationInbox — 멘션 클릭 시 onNavigate 세 번째 인자', () => {
+describe('NotificationInbox — 멘션 클릭 시 onNavigate target', () => {
   beforeEach(() => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -37,8 +38,7 @@ describe('NotificationInbox — 멘션 클릭 시 onNavigate 세 번째 인자',
   });
   afterEach(() => { vi.restoreAllMocks(); cleanup(); });
 
-  it('threadId가 있으면 세 번째 인자로 parentMessageId를 전달한다', async () => {
-    const onNavigate = vi.fn();
+  const renderInbox = (onNavigate: ReturnType<typeof vi.fn>) =>
     render(
       <NotificationInbox
         isOpen
@@ -49,37 +49,72 @@ describe('NotificationInbox — 멘션 클릭 시 onNavigate 세 번째 인자',
         onMarkAllRead={async () => {}}
       />,
     );
+
+  it('threadId가 있으면 parentMessageId·classId·isDirectMessage를 함께 전달한다', async () => {
+    const onNavigate = vi.fn();
+    renderInbox(onNavigate);
 
     // 멘션 목록이 로드될 때까지 대기
     const btn = await screen.findByRole('button', { name: /테스터/i });
     fireEvent.click(btn);
 
     expect(onNavigate).toHaveBeenCalledOnce();
-    expect(onNavigate).toHaveBeenCalledWith('ch-1', 'msg-1', 'thread-parent-1');
+    expect(onNavigate).toHaveBeenCalledWith({
+      channelId: 'ch-1', messageId: 'msg-1', parentMessageId: 'thread-parent-1',
+      classId: 'cls-1', isDirectMessage: false,
+    });
   });
 
-  it('threadId가 없으면 세 번째 인자가 undefined다', async () => {
+  it('threadId가 없으면 parentMessageId가 undefined다', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ data: [makeMention()] }), // threadId 없음
     }) as unknown as typeof fetch;
 
     const onNavigate = vi.fn();
-    render(
-      <NotificationInbox
-        isOpen
-        onClose={vi.fn()}
-        onNavigate={onNavigate}
-        threadNotifications={[]}
-        onMarkRead={async () => {}}
-        onMarkAllRead={async () => {}}
-      />,
-    );
+    renderInbox(onNavigate);
 
     const btn = await screen.findByRole('button', { name: /테스터/i });
     fireEvent.click(btn);
 
     expect(onNavigate).toHaveBeenCalledOnce();
-    expect(onNavigate).toHaveBeenCalledWith('ch-1', 'msg-1', undefined);
+    expect(onNavigate).toHaveBeenCalledWith({
+      channelId: 'ch-1', messageId: 'msg-1', parentMessageId: undefined,
+      classId: 'cls-1', isDirectMessage: false,
+    });
+  });
+
+  it('다른 클래스 채널 멘션이면 그 채널의 classId를 권위로 전달한다(cross-class)', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [makeMention({ classId: 'cls-OTHER' })] }),
+    }) as unknown as typeof fetch;
+
+    const onNavigate = vi.fn();
+    renderInbox(onNavigate);
+
+    const btn = await screen.findByRole('button', { name: /테스터/i });
+    fireEvent.click(btn);
+
+    expect(onNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({ channelId: 'ch-1', classId: 'cls-OTHER', isDirectMessage: false }),
+    );
+  });
+
+  it('DM 채널 멘션이면 isDirectMessage=true를 전달한다', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [makeMention({ channelType: 'DM' })] }),
+    }) as unknown as typeof fetch;
+
+    const onNavigate = vi.fn();
+    renderInbox(onNavigate);
+
+    const btn = await screen.findByRole('button', { name: /테스터/i });
+    fireEvent.click(btn);
+
+    expect(onNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({ channelId: 'ch-1', isDirectMessage: true }),
+    );
   });
 });

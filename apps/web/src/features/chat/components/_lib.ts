@@ -507,6 +507,7 @@ export interface SearchResult {
   userName: string;
   userAvatar: string | null;
   channelType: string;
+  classId: string;
   content: string;
   createdAt: string;
 }
@@ -536,6 +537,14 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
 };
 
 /**
+ * 메시지 스크롤 dedup 키 — 같은 메시지라도 nonce를 바꾸면 재스크롤을 허용한다.
+ * (MessageList가 sorted 재계산 시 반복 스크롤하지 않도록 키 동일 시 스킵하는 데 사용)
+ */
+export function scrollDedupeKey(targetMessageId: string, scrollNonce: number): string {
+  return `${targetMessageId}#${scrollNonce}`;
+}
+
+/**
  * 검색 API URL의 query string을 `URLSearchParams`로 빌드.
  *
  * - `q`는 항상 포함 (호출 측이 query.length 검증 후 호출)
@@ -546,7 +555,7 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
 export function buildSearchQueryParams(
   query: string,
   filters: SearchFilters,
-  opts: { limit?: number; offset?: number } = {},
+  opts: { limit?: number; offset?: number; classId?: string | null } = {},
 ): URLSearchParams {
   const params = new URLSearchParams({ q: query });
   if (filters.channel) params.set('channelId', filters.channel);
@@ -556,6 +565,7 @@ export function buildSearchQueryParams(
   if (filters.userId) params.set('userId', filters.userId);
   if (opts.limit != null) params.set('limit', String(opts.limit));
   if (opts.offset) params.set('offset', String(opts.offset)); // offset 0은 omit (첫 페이지)
+  if (opts.classId) params.set('classId', opts.classId); // 클래스 스코프 검색 (null/미지정이면 글로벌)
   return params;
 }
 

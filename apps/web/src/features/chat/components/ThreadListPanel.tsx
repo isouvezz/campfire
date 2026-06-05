@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MessagesSquare } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
 import { RightSidebarShell } from './RightSidebarShell';
@@ -21,8 +21,17 @@ interface ThreadListPanelProps {
 
 export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, onOpenThread, onUserMentionClick, onGroupMentionClick, onChannelMentionClick }: ThreadListPanelProps) {
   const [threads, setThreads] = useState<ThreadListItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
+
+  // 채널 전환 시 옛 채널 목록이 한 프레임 보이지 않도록 렌더 중 동기 리셋(플리커 방지).
+  const prevChannelRef = useRef(channelId);
+  if (prevChannelRef.current !== channelId) {
+    prevChannelRef.current = channelId;
+    setThreads([]);
+    setIsLoading(true);
+    setError(false);
+  }
 
   const fetchThreads = useCallback(async () => {
     setIsLoading(true);

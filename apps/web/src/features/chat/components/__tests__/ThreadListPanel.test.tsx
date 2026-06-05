@@ -107,4 +107,40 @@ describe('ThreadListPanel', () => {
     await waitFor(() => screen.getByText('아직 스레드가 없습니다'));
     expect(screen.getByText('아직 스레드가 없습니다')).toBeTruthy();
   });
+
+  it('열린 직후 fetch 진행 중에는 빈상태 문구를 보이지 않는다(깜빡임 방지)', () => {
+    // 영원히 pending인 fetch — 초기 렌더 상태를 관찰
+    global.fetch = vi.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+    render(
+      <ThreadListPanel
+        channelId="ch-1"
+        isOpen
+        onClose={() => {}}
+        unreadParentIds={new Set()}
+        onOpenThread={() => {}}
+      />
+    );
+    expect(screen.queryByText('아직 스레드가 없습니다')).toBeNull();
+  });
+
+  it('채널 전환 시 옛 채널 스레드가 한 프레임도 보이지 않는다(동기 리셋)', async () => {
+    let resolveSecond: (v: unknown) => void = () => {};
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { threads: [ITEM1] } }) })
+      .mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; })) as unknown as typeof fetch;
+
+    const { rerender } = render(
+      <ThreadListPanel channelId="ch-1" isOpen onClose={() => {}} unreadParentIds={new Set()} onOpenThread={() => {}} />
+    );
+    await waitFor(() => screen.getByText('첫 번째 원글'));
+
+    rerender(
+      <ThreadListPanel channelId="ch-2" isOpen onClose={() => {}} unreadParentIds={new Set()} onOpenThread={() => {}} />
+    );
+    // 렌더 중 동기 리셋으로 옛 채널 ITEM1은 즉시 사라져야 함(아직 ch-2 응답 전).
+    expect(screen.queryByText('첫 번째 원글')).toBeNull();
+
+    resolveSecond({ ok: true, json: async () => ({ data: { threads: [ITEM2] } }) });
+    await waitFor(() => screen.getByText('두 번째 원글'));
+  });
 });
