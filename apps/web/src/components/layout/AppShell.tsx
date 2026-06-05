@@ -641,8 +641,9 @@ export function AppShell() {
       if (cId === selectedClassIdRef.current) {
         setChannels((prev) => prev.filter((ch) => ch.id !== chId));
         if (selectedChannelRef.current?.id === chId) {
-          // 삭제된 채널이 현재 채널이면 홈으로 이동
-          router.push('/');
+          // 삭제된 채널이 현재 채널이면 같은 클래스의 첫 채널로 이동.
+          // (루트 '/'로 보내면 page.tsx가 가장 먼저 생성된 클래스로 리다이렉트해 다른 클래스로 튕김)
+          router.push(`/c/${cId}/chat`);
         }
       }
     }
@@ -923,7 +924,8 @@ export function AppShell() {
     if (res.ok) {
       setChannels((prev) => prev.filter((ch) => ch.id !== channelId));
       if (selectedChannel?.id === channelId) {
-        router.push('/');
+        // 같은 클래스의 첫 채널로 이동 — '/'는 가장 먼저 생성된 클래스로 튕김.
+        router.push(`/c/${deletedClassId ?? selectedClassIdRef.current}/chat`);
       }
       toast('채널이 삭제되었습니다', 'success');
       if (deletedClassId) {
