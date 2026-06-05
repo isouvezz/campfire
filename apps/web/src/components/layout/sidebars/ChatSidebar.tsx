@@ -88,7 +88,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   onHideChannel,
   onUnhideChannel,
   onReorderChannels,
-  onVoiceJoin,
+  onVoiceJoin: _onVoiceJoin,
   onVoiceLeave,
   voiceActiveChannelId,
   voiceIsConnecting,
@@ -312,17 +312,16 @@ export const ChatSidebar = memo(function ChatSidebar({
                         <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
                       )}
                       <button
-                        onClick={() => {
-                          if (!isActive) onVoiceJoin?.(ch.id);
-                          else onChannelSelect(ch);
-                        }}
+                        onClick={() => onChannelSelect(ch)}
                         disabled={voiceIsConnecting}
                         className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
                             ? 'bg-green-900/30 text-green-400'
-                            : vHasUnread
-                              ? 'font-semibold text-white hover:bg-[#35373c]'
-                              : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                            : isViewing
+                              ? 'bg-[#35373c] text-white'
+                              : vHasUnread
+                                ? 'font-semibold text-white hover:bg-[#35373c]'
+                                : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
                         } ${isActive ? 'pr-7' : ''}`}
                       >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
