@@ -743,9 +743,9 @@ export function ChatPanel({
           canPin={canManagePins}
         />
 
-        {/* 타이핑 인디케이터 — 디스코드 위치 (입력란 바로 위, 메시지 영역 밖) */}
-        <div className="h-6 px-4 flex items-center">
-          {typingText && (
+        {/* 타이핑 인디케이터 — 입력 중일 때만 렌더(평소 빈 24px 줄 예약 제거). 입력란 바로 위. */}
+        {typingText && (
+          <div className="h-6 px-4 flex items-center">
             <div className="flex items-center gap-1.5 animate-fade-in">
               <span className="flex gap-0.5">
                 <span
@@ -763,8 +763,8 @@ export function ChatPanel({
               </span>
               <span className="text-xs text-zinc-500">{typingText}</span>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* 답장 대상 표시 */}
         {replyTo && (

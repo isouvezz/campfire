@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag, MoreHorizontal } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PortalPopover } from '@/components/ui/PortalPopover';
 import type { MessageDto } from '@campfire/shared';
@@ -484,6 +484,17 @@ const MessageItem = memo(function MessageItem({
                     {emoji}
                   </button>
                 ))}
+                {/* 전체 이모지 피커 — 빠른 6개 외 임의 이모지 선택(데스크톱 EmojiPickerButton 재사용, z-201로 시트 위에 열림) */}
+                <EmojiPickerButton
+                  onSelect={(emoji) => {
+                    window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
+                    setShowMobileMenu(false);
+                  }}
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-300 active:bg-zinc-700/50"
+                  title="이모지 더보기"
+                >
+                  <SmilePlus size={22} />
+                </EmojiPickerButton>
               </div>
               {/* 액션 목록 */}
               <div className="flex flex-col py-2">
