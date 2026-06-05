@@ -9,6 +9,7 @@ import {
   getTokenRefreshDelayMs,
   parseParticipantStates,
   POLLING_BASE_INTERVAL_MS,
+  type Participant,
   type ParticipantUiState,
 } from './_lib';
 
@@ -17,11 +18,6 @@ interface VoiceConnection {
   roomName: string;
   livekitUrl: string;
   channelName: string;
-}
-
-interface Participant {
-  userId: string;
-  userName: string;
 }
 
 export function useVoiceChannel(socket?: Socket | null) {

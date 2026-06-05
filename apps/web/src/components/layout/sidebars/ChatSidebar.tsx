@@ -67,7 +67,7 @@ interface ChatSidebarProps {
   onVoiceLeave?: () => void;
   voiceActiveChannelId?: string | null;
   voiceIsConnecting?: boolean;
-  voiceParticipants?: Map<string, { userId: string; userName: string }[]>;
+  voiceParticipants?: Map<string, { userId: string; userName: string; avatarUrl?: string | null }[]>;
   voiceParticipantStates?: Map<string, { isMuted: boolean; isSpeaking: boolean }>;
   getUserStatus?: (userId: string) => string;
 }
@@ -357,10 +357,8 @@ export const ChatSidebar = memo(function ChatSidebar({
                           const isMuted = audioState?.isMuted ?? false;
                           return (
                             <div key={p.userId} className="flex items-center gap-2 py-0.5 text-[11px] text-zinc-500">
-                              <div className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white shrink-0 ${
-                                isSpeaking ? 'bg-green-600 ring-2 ring-green-400/40' : 'bg-zinc-600'
-                              }`}>
-                                {p.userName?.charAt(0) ?? '?'}
+                              <div className={`shrink-0 rounded-full ${isSpeaking ? 'ring-2 ring-green-400/60' : ''}`}>
+                                <AvatarWithStatus userId={p.userId} name={p.userName} avatarUrl={p.avatarUrl} size="xs" showStatus={false} />
                               </div>
                               <span className={`flex-1 truncate ${isSpeaking ? 'text-zinc-300' : ''}`}>{p.userName}</span>
                               {isMuted && (
