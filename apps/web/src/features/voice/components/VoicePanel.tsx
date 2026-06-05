@@ -47,7 +47,7 @@ export function VoicePanel({ token, serverUrl, channelName, isExpanded, onToggle
 
       {/* 모바일: 접으면 숨김/펼치면 h-52. 데스크톱: 항상 표시하며 남은 높이를 채움. */}
       <div className={isExpanded ? 'h-52 md:flex-1 md:min-h-0' : 'hidden md:block md:flex-1 md:min-h-0'}>
-        <VoiceRoom token={token} serverUrl={serverUrl} onLeave={onLeave} showRecording={showRecording} classId={classId} />
+        <VoiceRoom token={token} serverUrl={serverUrl} channelName={channelName} onLeave={onLeave} showRecording={showRecording} classId={classId} />
       </div>
     </div>
   );
