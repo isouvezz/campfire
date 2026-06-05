@@ -1236,6 +1236,7 @@ export function AppShell() {
                   )
                 }
                 chat={renderChatPanel(selectedChannel)}
+                connected={Boolean(voice.connection && voice.activeChannelId === selectedChannel.id)}
               />
             ) : (
               renderChatPanel(selectedChannel)
