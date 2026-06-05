@@ -15,7 +15,7 @@ import { createLowlight, common } from 'lowlight';
 import { Extension } from '@tiptap/react';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
-import { jsonToMarkdown } from '@campfire/shared';
+import { jsonToMarkdown, buildAcceptAttribute } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
 import { useMentionData } from '../hooks/useMentionData';
 import { filterUsers, filterGroups, filterChannels, highlightParts, type MentionUser, type MentionGroup, type MentionChannel } from '../lib/mention-match';
@@ -40,6 +40,9 @@ let standardEmojiCache: StandardEmoji[] | null = null;
 function editorToMarkdown(editor: Editor): string {
   return jsonToMarkdown(editor.getJSON());
 }
+
+// 파일 선택창 accept — 허용 확장자 단일 소스(@campfire/shared)에서 파생(서버 검증과 일치).
+const ATTACHMENT_ACCEPT = buildAcceptAttribute();
 
 interface ChatInputProps {
   onSend: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], mentionedUserIds?: string[]) => Promise<void>;
@@ -901,7 +904,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               >
                 <Paperclip size={18} />
               </button>
-              <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={handleFileSelect} className="hidden" />
+              <input ref={fileInputRef} type="file" multiple accept={ATTACHMENT_ACCEPT} onChange={handleFileSelect} className="hidden" />
             </>
           )}
 

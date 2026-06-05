@@ -1,37 +1,12 @@
 import { prisma } from '@/lib/prisma';
+import { DEFAULT_ALLOWED_EXTENSIONS, DEFAULT_ALLOWED_MIME_TYPES, extensionsToMimes } from '@campfire/shared';
 
 const TTL_MS = 30_000;
 
-const EXT_TO_MIME: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  pdf: 'application/pdf',
-  txt: 'text/plain',
-  csv: 'text/csv',
-  json: 'application/json',
-  zip: 'application/zip',
-  gz: 'application/gzip',
-  doc: 'application/msword',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xls: 'application/vnd.ms-excel',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  ppt: 'application/vnd.ms-powerpoint',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-};
+// 첨부 허용 목록은 @campfire/shared(file-types)가 단일 소스 — 여기서 재노출만.
+export { DEFAULT_ALLOWED_MIME_TYPES };
 
-export const DEFAULT_ALLOWED_MIME_TYPES: ReadonlySet<string> = new Set([
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-  'application/pdf',
-  'text/plain', 'text/csv',
-  'application/json',
-  'application/zip', 'application/gzip', 'application/x-zip-compressed',
-  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-]);
+const DEFAULT_ALLOWED_EXTENSIONS_SET: ReadonlySet<string> = new Set(DEFAULT_ALLOWED_EXTENSIONS);
 
 interface CacheEntry {
   map: Map<string, unknown>;
@@ -86,21 +61,29 @@ export async function getMaxUploadSizeBytes(): Promise<number> {
   return mb * 1024 * 1024;
 }
 
-export async function getAllowedMimeTypes(): Promise<ReadonlySet<string>> {
+/**
+ * 업로드 허용 확장자 집합. 관리자 설정(site.allowedFileTypes)을 읽되 알려진 안전 확장자로만 제한.
+ * 비었거나 전부 미매핑이면 기본 목록 전체.
+ */
+export async function getAllowedExtensions(): Promise<ReadonlySet<string>> {
   const map = await loadAll();
   const raw = readString(map.get('site.allowedFileTypes'));
-  if (!raw || raw.trim() === '') return DEFAULT_ALLOWED_MIME_TYPES;
+  if (!raw || raw.trim() === '') return DEFAULT_ALLOWED_EXTENSIONS_SET;
 
-  const exts = raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (exts.length === 0) return DEFAULT_ALLOWED_MIME_TYPES;
+  const exts = raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .filter((e) => DEFAULT_ALLOWED_EXTENSIONS_SET.has(e));
+  if (exts.length === 0) return DEFAULT_ALLOWED_EXTENSIONS_SET;
+  return new Set(exts);
+}
 
-  const set = new Set<string>();
-  for (const ext of exts) {
-    const mime = EXT_TO_MIME[ext];
-    if (mime) set.add(mime);
-  }
-  if (set.size === 0) return DEFAULT_ALLOWED_MIME_TYPES;
-  return set;
+/** 허용 MIME 집합(하위호환 — broadcast 등 MIME 기반 검증용). 확장자 집합에서 파생. */
+export async function getAllowedMimeTypes(): Promise<ReadonlySet<string>> {
+  const exts = await getAllowedExtensions();
+  if (exts === DEFAULT_ALLOWED_EXTENSIONS_SET) return DEFAULT_ALLOWED_MIME_TYPES;
+  return extensionsToMimes(exts);
 }
 
 export async function isRecordingEnabled(): Promise<boolean> {

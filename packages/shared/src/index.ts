@@ -34,3 +34,4 @@ export {
 } from './camera-capture-schedule';
 export { isOutsideRecordingWindow } from './recording-schedule';
 export * from './custom-emoji';
+export * from './file-types';

@@ -6,6 +6,7 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { useToast } from '@/components/Toast';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Save, RefreshCw, Minus, Plus, Trash2, Video, Upload } from 'lucide-react';
+import { DEFAULT_ALLOWED_EXTENSIONS } from '@campfire/shared';
 
 interface SettingDef {
   key: string;
@@ -32,7 +33,7 @@ const SECTIONS: SettingSection[] = [
     title: '파일 설정',
     settings: [
       { key: 'site.maxUploadSize', label: '최대 업로드 크기 (MB)', description: '파일 업로드 시 허용되는 최대 용량을 MB 단위로 설정합니다. 비워두거나 0/음수면 기본값이 적용됩니다.', type: 'number', defaultDisplay: '25 MB' },
-      { key: 'site.allowedFileTypes', label: '허용 파일 타입', description: '업로드 가능한 파일 확장자 목록 (예: jpg,png,pdf). 비워두면 표준 파일 형식이 허용됩니다.', type: 'text', defaultDisplay: '표준 16개 확장자 (jpg, png, gif, webp, pdf, txt, csv, json, zip, gz, doc, docx, xls, xlsx, ppt, pptx)' },
+      { key: 'site.allowedFileTypes', label: '허용 파일 타입', description: '업로드 가능한 파일 확장자 목록 (예: jpg,png,pdf). 비워두면 기본 허용 목록이 적용됩니다. 알려진 안전 확장자만 인식되며, 그 외 값은 무시됩니다.', type: 'text', defaultDisplay: `기본 ${DEFAULT_ALLOWED_EXTENSIONS.length}개 확장자 (${DEFAULT_ALLOWED_EXTENSIONS.join(', ')})` },
     ],
   },
   {
