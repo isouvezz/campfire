@@ -641,13 +641,13 @@ const MessageItem = memo(function MessageItem({
                   <span className={`text-[15px] font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{getMessageDisplayName(msg.userName)}</span>
                 </ClickableUser>
                 {msg.isBot && (
-                  <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">BOT</span>
+                  <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold text-blue-400">BOT</span>
                 )}
                 {shouldShowRoleBadge(msg.userRole) && (
-                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
                 )}
-                <span className="text-[11px] text-zinc-600 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
-                {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-600 shrink-0">(수정됨)</span>}
+                <span className="text-[11px] text-zinc-400 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
+                {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-500 shrink-0">(수정됨)</span>}
               </div>
             )}
 
@@ -679,7 +679,7 @@ const MessageItem = memo(function MessageItem({
                     onChannelMentionClick={onChannelMentionClick}
                   />
                   {!isGroupStart && isEdited && !isOptimistic && (
-                    <span className="ml-1 text-[10px] text-zinc-600">(수정됨)</span>
+                    <span className="ml-1 text-[10px] text-zinc-500">(수정됨)</span>
                   )}
                 </div>
                 {firstUrl && <LinkPreview url={firstUrl} />}

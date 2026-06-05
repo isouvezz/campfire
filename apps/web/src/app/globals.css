@@ -41,6 +41,17 @@ html.is-native-mobile .tiptap {
   font-size: 16px;
 }
 
+/* ④ 네이티브 탭 폴리시: 탭 시 회색 하이라이트 플래시 제거(앱이 느려보이는 인상 차단) +
+   UI 크롬(버튼) 롱프레스 시 텍스트 선택 방지. 메시지 본문·입력창의 선택은 유지(버튼만 한정). */
+html.is-native-mobile {
+  -webkit-tap-highlight-color: transparent;
+}
+html.is-native-mobile button,
+html.is-native-mobile [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* 접근성: 키보드 포커스 링 */
 @layer base {
   *:focus-visible {
