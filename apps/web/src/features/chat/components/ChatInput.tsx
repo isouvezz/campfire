@@ -28,6 +28,7 @@ import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortc
 import { markdownToTiptap } from '../lib/markdown-to-tiptap';
 import { insertCodeBlockFromSelection, selectionTouchesCodeBlock, releaseCodeBlock } from './code-block-commands';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { hapticLight } from '@/lib/mobile-bridge';
 import { useToast } from '@/components/ui/Toast';
 import { isOverLengthLimit, buildTextAttachmentFile, MAX_MESSAGE_LENGTH } from '../lib/long-message';
 
@@ -689,6 +690,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
     try {
       await onSendRef.current(content || '📎', uploadedFiles.length > 0 ? uploadedFiles : undefined, mentionedUserIds.length > 0 ? mentionedUserIds : undefined);
+      hapticLight(); // 전송 성공 촉각 피드백(네이티브 모바일 한정, 웹 no-op)
       // 전송 성공 후에만 초기화 — 실패 시 사용자가 내용을 재확인·재전송할 수 있도록 보존.
       clearDraft();
       onTypingStopRef.current?.(); // 전송 완료 = 타이핑 종료 → 상대 인디케이터 즉시 해제

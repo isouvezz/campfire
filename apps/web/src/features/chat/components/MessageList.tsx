@@ -585,7 +585,7 @@ const MessageItem = memo(function MessageItem({
             message="이 메시지를 삭제할까요?"
             confirmLabel="삭제"
             cancelLabel="취소"
-            onConfirm={() => { onDelete(msg.id); setConfirmingDelete(false); }}
+            onConfirm={() => { hapticLight(); onDelete(msg.id); setConfirmingDelete(false); }}
             onCancel={() => setConfirmingDelete(false)}
           />
         )}
