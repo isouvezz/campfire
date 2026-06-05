@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Camera, Sparkles, Mic, Volume2, Upload, Trash2, Play } from 'lucide-react';
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
 import { Track, LocalVideoTrack, LocalAudioTrack } from 'livekit-client';
@@ -43,9 +44,11 @@ export function MediaSettingsModal({ isOpen, onClose, cameraOptional }: MediaSet
     setSettings(saveMediaSettings(p));
   }
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  // document.body로 portal — 음성/화상 컨트롤바가 backdrop-filter(backdrop-blur)를 가져
+  // 그 안에 두면 모달의 fixed가 컨트롤바 기준이 돼 하단에 붙고 잘리는 문제 방지(뷰포트 중앙 고정).
+  return createPortal(
     <>
       <div className="fixed inset-0 z-[120] bg-black/60 animate-fade-in" onClick={onClose} />
       <div ref={focusTrapRef} className="fixed left-1/2 top-1/2 z-[120] w-full max-w-3xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-hidden rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
@@ -76,7 +79,8 @@ export function MediaSettingsModal({ isOpen, onClose, cameraOptional }: MediaSet
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 
