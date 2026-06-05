@@ -25,6 +25,7 @@ import {
   buildSearchHighlightPattern,
   buildSearchQueryParams,
   scrollDedupeKey,
+  isFileDrag,
   mergeSearchResults,
   type SearchResult,
   canDeleteMessage,
@@ -1516,5 +1517,27 @@ describe('scrollDedupeKey', () => {
 
   it('id가 다르면 키가 달라짐', () => {
     expect(scrollDedupeKey('m1', 0)).not.toBe(scrollDedupeKey('m2', 0));
+  });
+});
+
+describe('isFileDrag', () => {
+  it('Files 타입 포함 시 true (파일 드래그)', () => {
+    expect(isFileDrag(['Files'])).toBe(true);
+    expect(isFileDrag(['text/plain', 'Files'])).toBe(true);
+  });
+
+  it('Files 없으면 false (텍스트·요소 드래그)', () => {
+    expect(isFileDrag(['text/plain'])).toBe(false);
+    expect(isFileDrag([])).toBe(false);
+  });
+
+  it('null/undefined 안전', () => {
+    expect(isFileDrag(null)).toBe(false);
+    expect(isFileDrag(undefined)).toBe(false);
+  });
+
+  it('DOMStringList류(ArrayLike)도 처리', () => {
+    const domStringListLike = { 0: 'Files', length: 1 } as unknown as ArrayLike<string>;
+    expect(isFileDrag(domStringListLike)).toBe(true);
   });
 });

@@ -545,6 +545,16 @@ export function scrollDedupeKey(targetMessageId: string, scrollNonce: number): s
 }
 
 /**
+ * DragEvent가 OS 파일 드래그인지 — `dataTransfer.types`에 'Files'가 있으면 true.
+ * 텍스트 선택·요소(채널 정렬 등) 드래그엔 false라, 파일 드롭존 오버레이를 파일에만 띄우는 게이트로 쓴다.
+ * `dataTransfer.types`는 브라우저별로 string[] 또는 DOMStringList(ArrayLike)라 Array.from으로 정규화.
+ */
+export function isFileDrag(types: ArrayLike<string> | null | undefined): boolean {
+  if (!types) return false;
+  return Array.from(types).includes('Files');
+}
+
+/**
  * 검색 API URL의 query string을 `URLSearchParams`로 빌드.
  *
  * - `q`는 항상 포함 (호출 측이 query.length 검증 후 호출)
