@@ -82,7 +82,14 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
 
   // 탭 전환(음성↔강의 등)으로 ChatPanel이 remount되면 vc-controls-slot 노드가 새로 생긴다.
   // 마운트 1회만 잡으면 옛(떼어진) 노드에 portal되어 컨트롤바가 사라지므로, 경로 변경마다 재취득.
-  useEffect(() => { setSlot(document.getElementById('vc-controls-slot-main') ?? document.getElementById('vc-controls-slot')); }, [pathname]);
+  // 데스크톱 리로드 시 useIsDesktop이 false→true로 뒤집히며 #vc-controls-slot-main이 마운트되는데
+  // pathname 변화가 없으므로 vc-grid-slot-changed 이벤트도 함께 구독해 슬롯을 재취득한다.
+  useEffect(() => {
+    const find = () => setSlot(document.getElementById('vc-controls-slot-main') ?? document.getElementById('vc-controls-slot'));
+    find();
+    window.addEventListener('vc-grid-slot-changed', find);
+    return () => window.removeEventListener('vc-grid-slot-changed', find);
+  }, [pathname]);
 
   const toastRef = useRef(toast); toastRef.current = toast;
   useEffect(() => {

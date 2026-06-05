@@ -63,7 +63,6 @@ interface ChatSidebarProps {
   onHideChannel?: (channelId: string) => void;
   onUnhideChannel?: (channelId: string) => void;
   onReorderChannels?: (reorderedChannels: ChannelDto[]) => void;
-  onVoiceJoin?: (channelId: string) => void;
   onVoiceLeave?: () => void;
   voiceActiveChannelId?: string | null;
   voiceIsConnecting?: boolean;
@@ -88,7 +87,6 @@ export const ChatSidebar = memo(function ChatSidebar({
   onHideChannel,
   onUnhideChannel,
   onReorderChannels,
-  onVoiceJoin: _onVoiceJoin,
   onVoiceLeave,
   voiceActiveChannelId,
   voiceIsConnecting,

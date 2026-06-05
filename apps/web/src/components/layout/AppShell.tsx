@@ -1130,10 +1130,6 @@ export function AppShell() {
             onHideChannel: (id) => channelHide.hide(id),
             onUnhideChannel: (id) => channelHide.unhide(id),
             onReorderChannels: handleReorderChannels,
-            onVoiceJoin: (channelId: string) => {
-              router.push(`/c/${selectedClassId}/chat/${channelId}`);
-              setIsSidebarOpen(false);
-            },
             onVoiceLeave: voice.leave,
             voiceActiveChannelId: voice.activeChannelId,
             voiceIsConnecting: voice.isConnecting,
