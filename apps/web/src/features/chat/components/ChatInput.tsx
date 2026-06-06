@@ -540,11 +540,15 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     if (editor) editor.setEditable(!disabled);
   }, [editor, disabled]);
 
-  // 채널 변경 시 포커스
+  // 채널 변경 시 포커스 — 단, 터치 기기(모바일)에선 자동 포커스가 소프트 키보드를 띄워
+  // 채널 입장마다 거슬리므로 제외. 데스크톱/마우스 환경에서만 자동 포커스(입력창 탭 시엔 정상 동작).
   useEffect(() => {
-    if (editor && !disabled) {
-      requestAnimationFrame(() => editor.commands.focus());
-    }
+    if (!editor || disabled) return;
+    const isTouch = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(pointer: coarse)').matches;
+    if (isTouch) return;
+    requestAnimationFrame(() => editor.commands.focus());
   }, [editor, disabled, classId]);
 
   // 언마운트 시 typing-stop 발신 (ghost 인디케이터 방지)
