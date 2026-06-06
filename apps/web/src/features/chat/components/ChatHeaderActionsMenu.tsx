@@ -12,6 +12,8 @@ interface ChatHeaderActionsMenuProps {
   isDm: boolean;
   showMembers: boolean;
   active: { mention: boolean; pin: boolean; thread: boolean; members: boolean };
+  /** 미확인 알림(멘션/스레드답글) 존재 — 케밥 트리거와 '내 멘션' 행에 빨간 점. */
+  hasUnread?: boolean;
   onSearch?: () => void;
   onToggleMention: () => void;
   onTogglePin: () => void;
@@ -29,6 +31,7 @@ export function ChatHeaderActionsMenu({
   isDm,
   showMembers,
   active,
+  hasUnread = false,
   onSearch,
   onToggleMention,
   onTogglePin,
@@ -90,19 +93,22 @@ export function ChatHeaderActionsMenu({
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-lg p-2.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
-        aria-label="채널 메뉴"
+        className="relative rounded-lg p-2.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
+        aria-label={hasUnread ? '채널 메뉴 (새 알림 있음)' : '채널 메뉴'}
         aria-haspopup="menu"
         aria-expanded={open}
       >
         <MoreVertical size={20} />
+        {hasUnread && !open && (
+          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-canvas" aria-hidden />
+        )}
       </button>
       {open && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="fixed z-50 w-56 rounded-lg border border-border-strong bg-surface-raised py-1 shadow-xl" style={style} role="menu">
             {onSearch && <MenuRow icon={<Search size={16} />} label="검색" onClick={() => run(onSearch)} />}
-            <MenuRow icon={<AtSign size={16} />} label="내 멘션" active={active.mention} onClick={() => run(onToggleMention)} />
+            <MenuRow icon={<AtSign size={16} />} label="내 멘션" active={active.mention} onClick={() => run(onToggleMention)} trailing={hasUnread ? <span className="h-2 w-2 rounded-full bg-[#f04747]" aria-label="새 알림" /> : undefined} />
             <MenuRow icon={<Pin size={16} />} label="고정된 메시지" active={active.pin} onClick={() => run(onTogglePin)} />
             <MenuRow icon={<MessagesSquare size={16} />} label="스레드" active={active.thread} onClick={() => run(onToggleThread)} />
             {showMembers && (
@@ -123,7 +129,7 @@ export function ChatHeaderActionsMenu({
   );
 }
 
-function MenuRow({ icon, label, active, onClick }: { icon: React.ReactNode; label: string; active?: boolean; onClick: () => void }) {
+function MenuRow({ icon, label, active, onClick, trailing }: { icon: React.ReactNode; label: string; active?: boolean; onClick: () => void; trailing?: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -133,6 +139,7 @@ function MenuRow({ icon, label, active, onClick }: { icon: React.ReactNode; labe
     >
       <span className="shrink-0">{icon}</span>
       <span className="flex-1 truncate">{label}</span>
+      {trailing && <span className="shrink-0">{trailing}</span>}
       {active && <Check size={14} className="shrink-0 text-orange-400" />}
     </button>
   );

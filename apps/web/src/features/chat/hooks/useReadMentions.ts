@@ -1,7 +1,10 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { safeLocalStorage } from '@/lib/storage';
+
+// 같은 탭의 다른 훅 인스턴스(헤더 알림점 ↔ 알림함)가 읽음 상태를 공유하도록 알리는 이벤트.
+const READ_MENTIONS_EVENT = 'campfire:read-mentions-changed';
 
 /**
  * 멘션 읽음 상태를 클라이언트(localStorage)에 보관한다.
@@ -38,17 +41,26 @@ function save(keys: Set<string>): void {
 export function useReadMentions() {
   const [keys, setKeys] = useState<Set<string>>(load);
 
+  // 다른 인스턴스가 읽음 처리하면 localStorage에서 재로드 — 헤더 알림점과 알림함이 동기화된다.
+  useEffect(() => {
+    const onChanged = () => setKeys(load());
+    window.addEventListener(READ_MENTIONS_EVENT, onChanged);
+    return () => window.removeEventListener(READ_MENTIONS_EVENT, onChanged);
+  }, []);
+
   const isRead = useCallback((key: string) => keys.has(key), [keys]);
 
   const markRead = useCallback((newKeys: string[]) => {
     if (newKeys.length === 0) return;
-    setKeys((prev) => {
-      const next = new Set(prev);
-      for (const k of newKeys) next.add(k);
-      const bounded = new Set([...next].slice(-MAX_KEYS));
-      save(bounded);
-      return bounded;
-    });
+    // 최신 localStorage 기준으로 병합·저장을 **동기적으로** 먼저 한 뒤 전파한다.
+    // (save를 setState updater 안에 두면 dispatch가 save보다 먼저 실행돼 리스너가 stale을 읽음.)
+    const merged = load();
+    for (const k of newKeys) merged.add(k);
+    const bounded = new Set([...merged].slice(-MAX_KEYS));
+    save(bounded);
+    setKeys(bounded);
+    // 같은 탭의 다른 훅 인스턴스에 전파 — 이 시점엔 localStorage가 이미 갱신됨.
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(READ_MENTIONS_EVENT));
   }, []);
 
   return { isRead, markRead };

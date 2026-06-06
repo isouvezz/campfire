@@ -13,6 +13,7 @@ import { useMessages } from '../hooks/useMessages';
 import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 import { isOptimisticMessageId } from '../hooks/_lib';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
+import { useMentionInboxUnread } from '../hooks/useMentionInboxUnread';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import { MemberPanel } from './MemberPanel';
@@ -139,6 +140,9 @@ export function ChatPanel({
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
   const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
+  // 헤더 @ 아이콘 빨간 점 — 알림함과 동일 소스(미열람 멘션 + 미읽은 스레드 답글).
+  // 멘션 도착 시 소켓으로 즉시 갱신, 알림함 "모두 읽음"·항목 읽음 시 함께 사라짐.
+  const hasUnreadNotifications = useMentionInboxUnread(threadNotifications, socket, currentUser?.id ?? null);
   const [isThreadListOpen, setIsThreadListOpen] = useState(false);
 
   const unreadThreadParentIds = useMemo(
@@ -657,10 +661,13 @@ export function ChatPanel({
               <Tooltip text="내 멘션">
                 <button
                   onClick={toggleMentionInbox}
-                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
-                  aria-label="내 멘션"
+                  className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
+                  aria-label={hasUnreadNotifications ? '내 멘션 (새 알림 있음)' : '내 멘션'}
                 >
                   <AtSign size={16} />
+                  {hasUnreadNotifications && (
+                    <span className="absolute right-1 top-1 md:right-0.5 md:top-0.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-canvas" aria-hidden />
+                  )}
                 </button>
               </Tooltip>
               <ChannelNotifBellMenu channelId={channelId} isDm={channelType === 'DM'} />
@@ -728,6 +735,7 @@ export function ChatPanel({
                   isDm={channelType === 'DM'}
                   showMembers={channelType !== 'DM'}
                   active={{ mention: isMentionInboxOpen, pin: isPinPanelOpen, thread: isThreadListOpen, members: isMemberPanelOpen }}
+                  hasUnread={hasUnreadNotifications}
                   onSearch={onSearchOpen}
                   onToggleMention={toggleMentionInbox}
                   onTogglePin={togglePinPanel}
