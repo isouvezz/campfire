@@ -67,6 +67,8 @@ interface ChatPanelProps {
   showVoiceControlSlot?: boolean;
   /** true면 모든 폭에서 헤더 액션을 케밥 하나로 통합(화상채널 360px 채팅용). */
   compactActions?: boolean;
+  /** 채널 헤더 바로 아래에 렌더되는 배너(모바일 화상 바 등). 노드 자체가 반응형 가드를 가짐. */
+  headerBanner?: React.ReactNode;
 }
 
 export function ChatPanel({
@@ -98,6 +100,7 @@ export function ChatPanel({
   onOpenSidebar,
   showVoiceControlSlot = false,
   compactActions = false,
+  headerBanner,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -726,6 +729,7 @@ export function ChatPanel({
             </div>
           )}
         </div>
+        {headerBanner}
 
         {/* 모바일 통화 바 슬롯 — MobileCallBar가 portal로 채움. 통화 중에만 채워지고 비면 숨김. 데스크톱은 미사용. */}
         <div id="mobile-callbar-slot" className="md:hidden empty:hidden" />
