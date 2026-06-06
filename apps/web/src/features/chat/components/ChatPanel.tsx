@@ -69,6 +69,12 @@ interface ChatPanelProps {
   compactActions?: boolean;
   /** 채널 헤더 바로 아래에 렌더되는 배너(모바일 화상 바 등). 노드 자체가 반응형 가드를 가짐. */
   headerBanner?: React.ReactNode;
+  /**
+   * 강의 옆 임베드 모드 — 헤더 chrome(채널명·검색·멘션함·핀·스레드·멤버·알림벨·즐겨찾기·햄버거)을 숨기고,
+   * 우측 보조 패널(멤버/핀/스레드/멘션함)을 열지 않는다. 메시지 목록+입력창+타이핑·답장 미리보기는 그대로.
+   * false(기본)면 동작 완전 동일.
+   */
+  embedded?: boolean;
 }
 
 export function ChatPanel({
@@ -101,6 +107,7 @@ export function ChatPanel({
   showVoiceControlSlot = false,
   compactActions = false,
   headerBanner,
+  embedded = false,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -490,6 +497,8 @@ export function ChatPanel({
           </div>
         )}
         {/* 채널 헤더 — 모바일: 햄버거+채널명+액션 1단 통합 / 데스크톱: 채널명·설명+액션 기존 유지 */}
+        {/* embedded(강의 옆 임베드)면 헤더 chrome 전체 숨김 */}
+        {!embedded && (
         <div className="flex items-center gap-2 border-b border-border dark:border-white/10 px-3 sm:px-4 py-1.5 sm:py-2 h-12 md:border-border-strong dark:md:border-border-strong md:shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
           {/* 모바일 전용: 햄버거 버튼 */}
           {onOpenSidebar && (
@@ -729,6 +738,7 @@ export function ChatPanel({
             </div>
           )}
         </div>
+        )}
         {headerBanner}
 
         {/* 모바일 통화 바 슬롯 — MobileCallBar가 portal로 채움. 통화 중에만 채워지고 비면 숨김. 데스크톱은 미사용. */}
@@ -744,7 +754,7 @@ export function ChatPanel({
           currentUserRole={userRole}
           onEdit={editMessage}
           onDelete={deleteMessage}
-          onOpenThread={handleOpenThreadFromMessage}
+          onOpenThread={embedded ? undefined : handleOpenThreadFromMessage}
           onSendDM={handleSendDm}
           onMention={handleMention}
           onUserMentionClick={handleUserMentionClick}
@@ -840,7 +850,7 @@ export function ChatPanel({
         </div>
       </div>
 
-      {(threadMessage || threadByIdTarget) && (
+      {!embedded && (threadMessage || threadByIdTarget) && (
         <ThreadPanel
           parentMessage={threadMessage ?? undefined}
           parentMessageId={threadByIdTarget?.parentId}
@@ -866,7 +876,7 @@ export function ChatPanel({
       {channelId && (
         <PinPanel
           channelId={channelId}
-          isOpen={isPinPanelOpen}
+          isOpen={!embedded && isPinPanelOpen}
           onClose={() => setIsPinPanelOpen(false)}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
@@ -879,7 +889,7 @@ export function ChatPanel({
       {channelId && (
         <ThreadListPanel
           channelId={channelId}
-          isOpen={isThreadListOpen}
+          isOpen={!embedded && isThreadListOpen}
           onClose={() => setIsThreadListOpen(false)}
           unreadParentIds={unreadThreadParentIds}
           onOpenThread={(parentId) => {
@@ -895,7 +905,7 @@ export function ChatPanel({
 
       {/* 알림 받은 편지함 (멘션 + 스레드 답글) */}
       <NotificationInbox
-        isOpen={isMentionInboxOpen}
+        isOpen={!embedded && isMentionInboxOpen}
         onClose={() => setIsMentionInboxOpen(false)}
         onNavigate={onMentionNavigate}
         threadNotifications={threadNotifications}
@@ -907,7 +917,7 @@ export function ChatPanel({
       {classId && (
         <MemberPanel
           classId={classId}
-          isOpen={isMemberPanelOpen}
+          isOpen={!embedded && isMemberPanelOpen}
           currentUserId={userId}
           currentUserRole={session?.user?.role === 'ADMIN' ? 'ADMIN' : (classRole ?? 'STUDENT')}
           getUserStatus={getUserStatus ?? (() => 'offline')}

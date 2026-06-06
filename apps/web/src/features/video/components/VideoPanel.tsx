@@ -3,9 +3,11 @@
 import { VideoRoom } from './VideoRoom';
 import { BreakoutRoomView } from './BreakoutRoomView';
 import { LecturePrejoin } from './LecturePrejoin';
+import { LectureChatDock } from './LectureChatDock';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
 import { useLectureStatus } from '../hooks/useLectureStatus';
 import { isLectureModerator, isManagementRole } from '@campfire/shared';
+import type { ReactNode } from 'react';
 import type { Socket } from 'socket.io-client';
 
 interface VideoPanelProps {
@@ -41,6 +43,15 @@ export function VideoPanel({
   const canViewAttendance = isAdmin || isManagementRole(currentClassRole);
   const { open: lectureOpen } = useLectureStatus(classId);
   const showBreakout = false;
+
+  // 강의 뷰 옆에 강의 채팅 도크를 붙이는 래퍼.
+  // 데스크톱: 우측 패널 / 모바일: 도크 내부 플로팅 시트(레이아웃 분할 없음).
+  const withChat = (main: ReactNode) => (
+    <div className="flex h-full min-h-0">
+      <div className="flex min-w-0 flex-1 flex-col">{main}</div>
+      {isActiveTab && classId && <LectureChatDock classId={classId} socket={socket} currentClassRole={currentClassRole ?? ''} />}
+    </div>
+  );
 
   if (!classId) {
     if (!isActiveTab) return null;
@@ -95,7 +106,7 @@ export function VideoPanel({
 
   // 연결됨 — 메인 화상룸 + 강사는 브레이크아웃 패널
   if (connection) {
-    return (
+    return withChat(
       <div className="flex h-full">
         <div className="flex-1">
           <VideoRoom
@@ -123,7 +134,7 @@ export function VideoPanel({
           />
         </div>
         {/* 브레이크아웃은 숨김 */}
-      </div>
+      </div>,
     );
   }
 
@@ -132,7 +143,7 @@ export function VideoPanel({
 
   // 모더레이터 + 닫힘 → 강의 열기 화면(AI 체크박스). 열기 성공 후 입장.
   if (isLectureMod && !lectureOpen) {
-    return (
+    return withChat(
       <LecturePrejoin
         isConnecting={isConnecting}
         error={error}
@@ -149,22 +160,25 @@ export function VideoPanel({
             onConnect(classId);
           })();
         }}
-      />
+      />,
     );
   }
 
-  // 비모더레이터 + 닫힘 → 안내만
+  // 비모더레이터 + 닫힘 → 입장 비활성 prejoin 랜딩
   if (!isLectureMod && !lectureOpen) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
-        <p className="text-sm">강의가 아직 시작되지 않았습니다</p>
-        <p className="text-xs text-zinc-600">모더레이터가 강의를 열면 입장할 수 있습니다.</p>
-      </div>
+    return withChat(
+      <LecturePrejoin
+        isConnecting={isConnecting}
+        error={error}
+        canJoin={false}
+        disabledReason="모더레이터가 강의를 열면 입장할 수 있습니다."
+        onJoin={() => onConnect(classId)}
+      />,
     );
   }
 
   // 열림 → 일반 prejoin
-  return (
-    <LecturePrejoin isConnecting={isConnecting} error={error} onJoin={() => onConnect(classId)} />
+  return withChat(
+    <LecturePrejoin isConnecting={isConnecting} error={error} onJoin={() => onConnect(classId)} />,
   );
 }

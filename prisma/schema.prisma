@@ -46,6 +46,7 @@ enum ChannelType {
   ANNOUNCEMENT
   DM
   VOICE
+  LECTURE
 }
 
 enum NotificationType {

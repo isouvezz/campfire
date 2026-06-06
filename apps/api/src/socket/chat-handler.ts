@@ -299,6 +299,15 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       let groupMentionedIds: string[] = [];
       let userMentionedIds: string[] = [];
       let allMentionedIds: string[] = [];
+      // 사이드바 멘션 카운트용 권위 신호 — 그룹/@user 수신자 합집합(발신자는 fanout에서 이미 제외).
+      let broadcastMentionedUserIds: string[] = [];
+      // @all 플래그 — 브로드캐스트 페이로드용. LECTURE는 알림/푸시를 보내지 않으므로 항상 false.
+      let hasAllMention = false;
+
+      // LECTURE 채널(라이브성)은 Notification row·네이티브 푸시를 만들지 않는다.
+      // 메시지 영속화·룸 브로드캐스트는 가드 밖에서 그대로 수행되어 실시간 전달은 유지된다.
+      // (클라 하이라이트는 본문 파생, 뱃지는 이미 LECTURE 제외 — 빈 mention 페이로드가 정상.)
+      if (channel.type !== 'LECTURE') {
       if (validGroupIds.length > 0) {
         try {
           groupMentionedIds = await fanoutGroupMentionNotifications({
@@ -317,7 +326,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
       // @all mention 감지 — 누구나 사용 가능, public/private 채널 모두에서 채널 가시 사용자에게 fanout.
       // spec: docs/superpowers/specs/2026-05-11-chat-ux-fixes-design.md §3
-      const hasAllMention = parseContentMentions(parsed.data.content).mentionsEveryone;
+      hasAllMention = parseContentMentions(parsed.data.content).mentionsEveryone;
       if (hasAllMention) {
         try {
           allMentionedIds = await fanoutAllMentionNotifications({
@@ -350,9 +359,8 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         }
       }
 
-      // 사이드바 멘션 카운트용 권위 신호 — 그룹/@user 수신자 합집합(발신자는 fanout에서 이미 제외).
       // @all은 큰 배열 대신 플래그, DM은 수신자 항상 카운트라 플래그.
-      const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
+      broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
 
       // 네이티브 푸시 — 인앱 알림을 받는 수신자(멘션/@all/DM 상대, 발신자 제외)에게 fire-and-forget 발송.
       // 푸시 실패가 메시지 fanout을 막거나 깨뜨리지 않도록 void + catch.
@@ -375,6 +383,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         isDirectMessage: channel.type === 'DM',
         mentionRecipientIds,
       }).catch((e) => console.error('[push] send 실패', e));
+      } // end: LECTURE 채널은 멘션 fanout·푸시 skip (영속화·브로드캐스트는 아래에서 계속)
 
       const broadcastPayload = {
         id: message.id,

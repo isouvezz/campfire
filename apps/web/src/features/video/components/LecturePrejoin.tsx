@@ -16,12 +16,16 @@ interface Props {
   prompt?: string;
   /** 입장 버튼 라벨 override. 미지정 시 강의 기본 라벨. */
   joinLabel?: string;
+  /** false이면 입장 버튼 비활성. 기본 true. */
+  canJoin?: boolean;
+  /** canJoin=false일 때 버튼 위에 표시할 안내 문구. */
+  disabledReason?: string;
   onJoin: (opts?: { aiSummaryEnabled: boolean }) => void;
 }
 
 type PermState = 'denied' | 'nodevice' | 'other' | null;
 
-export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, onJoin }: Props) {
+export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, canJoin = true, disabledReason, onJoin }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -213,7 +217,10 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
       )}
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <button type="button" onClick={handleJoin} disabled={isConnecting} className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+      {!canJoin && disabledReason && (
+        <p className="text-xs text-muted-foreground">{disabledReason}</p>
+      )}
+      <button type="button" onClick={handleJoin} disabled={isConnecting || !canJoin} className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
         {isConnecting ? '연결 중...' : joinLabel ?? (mode === 'open' ? '강의 열기 및 참여' : '강의 참여')}
       </button>
     </div>
