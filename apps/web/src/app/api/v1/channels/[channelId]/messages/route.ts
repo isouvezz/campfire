@@ -229,12 +229,26 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     };
   }).filter((a): a is NonNullable<typeof a> => a !== null);
 
-  // 멘션 — 소켓 경로(chat-handler)와 동일하게 본문 @@slug/@all 파싱 + 클라가 보낸 @user id. 본인 제외.
-  const { groupSlugs, mentionsEveryone } = parseContentMentions(parsed.data.content);
-  const validGroups = groupSlugs.length > 0
-    ? await prisma.group.findMany({ where: { classId: channel.classId, slug: { in: groupSlugs } }, select: { id: true } })
+  // 멘션 — 소켓 경로(chat-handler)와 동일하게 본문 @@slug(레거시)+id 임베드(신규) 파싱 + 클라 @user id. 본인 제외.
+  const { groupSlugs, groupIds: idsFromContent, mentionsEveryone } = parseContentMentions(parsed.data.content);
+  const allGroupIds = [...idsFromContent, ...(parsed.data.mentionedGroupIds ?? [])];
+  const validGroups = (groupSlugs.length > 0 || allGroupIds.length > 0)
+    ? await prisma.group.findMany({
+        where: {
+          classId: channel.classId,
+          OR: [
+            ...(groupSlugs.length > 0 ? [{ slug: { in: groupSlugs } }] : []),
+            ...(allGroupIds.length > 0 ? [{ id: { in: allGroupIds } }] : []),
+          ],
+        },
+        select: { id: true },
+      })
     : [];
-  const validGroupIds = validGroups.map((g) => g.id);
+  const seen = new Set<string>();
+  const validGroupIds: string[] = [];
+  for (const g of validGroups) {
+    if (!seen.has(g.id)) { seen.add(g.id); validGroupIds.push(g.id); }
+  }
   const mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter((id) => id !== session.user.id);
   const mentionsData = [
     ...validGroupIds.map((groupId) => ({ type: 'group' as const, groupId })),

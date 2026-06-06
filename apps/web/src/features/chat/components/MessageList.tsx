@@ -117,6 +117,7 @@ const MessageItem = memo(function MessageItem({
   canPin,
   classId,
   myGroupSlugs,
+  myGroupIds,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -141,8 +142,10 @@ const MessageItem = memo(function MessageItem({
   onEditRequestHandled?: () => void;
   canPin: boolean;
   classId?: string | null;
-  /** 현재 사용자가 속한 그룹 slug 목록 — @@그룹 멘션 강조 판정용. */
+  /** 현재 사용자가 속한 그룹 slug 목록 — 레거시 @@slug 멘션 강조 판정용. */
   myGroupSlugs?: string[];
+  /** 현재 사용자가 속한 그룹 id 목록 — 신규 id 임베드(group:id) 멘션 강조 판정용. */
+  myGroupIds?: string[];
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -154,7 +157,7 @@ const MessageItem = memo(function MessageItem({
   const isFailed = isFailedMessageId(msg.id);
   const isOwner = msg.userId === currentUserId;
   // 본인이 멘션된 메시지 강조(디스코드식). 본인 메시지는 제외(@all/자기멘션 시 자기 메시지 강조 방지).
-  const mentionsMe = !isOwner && contentMentionsCurrentUser(msg.content, currentUserId, myGroupSlugs);
+  const mentionsMe = !isOwner && contentMentionsCurrentUser(msg.content, currentUserId, myGroupSlugs, myGroupIds);
   const canDelete = canDeleteMessage(isOwner, currentUserRole);
   const isEdited = isMessageEdited(msg);
   const isUserBlocked = useBlockStore((s) => s.blockedUserIds.includes(msg.userId));
@@ -767,6 +770,11 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
     () => mentionGroups.filter((g) => g.viewerIsMember).map((g) => g.slug),
     [mentionGroups],
   );
+  // 신규 id 임베드 그룹 멘션 강조 판정용 — 본문의 group:id가 viewer 그룹 id와 겹치는지.
+  const myGroupIds = useMemo(
+    () => mentionGroups.filter((g) => g.viewerIsMember).map((g) => g.id),
+    [mentionGroups],
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -1075,6 +1083,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
               canPin={canPin}
               classId={classId}
               myGroupSlugs={myGroupSlugs}
+              myGroupIds={myGroupIds}
             />
             </div>
           );

@@ -6,7 +6,8 @@ import Link from 'next/link';
 
 interface GroupMentionPopupProps {
   classId: string;
-  slug: string;
+  /** 그룹 식별 토큰 — 신규 id 임베드 칩은 group.id, 레거시 @@slug 칩은 group.slug. 조회 시 둘 다 매칭. */
+  token: string;
   position?: { x: number; y: number };
   onClose: () => void;
 }
@@ -28,7 +29,7 @@ interface GroupDetail {
  * - position 기준으로 클릭 좌표 옆에 띄움 (UserProfilePopup과 동일 패턴)
  * - 외부 클릭/Esc로 닫힘
  */
-export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMentionPopupProps) {
+export function GroupMentionPopup({ classId, token, position, onClose }: GroupMentionPopupProps) {
   const [detail, setDetail] = useState<GroupDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -55,13 +56,14 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
     setIsLoading(true);
     setNotFound(false);
 
-    // 2-step: 그룹 list에서 slug 매치 → groupId 추출 → 멤버 fetch
+    // 2-step: 그룹 list에서 token(id 또는 slug) 매치 → groupId 추출 → 멤버 fetch.
+    // 신규 id 임베드 칩은 token=group.id, 레거시 @@slug 칩은 token=group.slug 둘 다 매칭.
     (async () => {
       try {
         const listRes = await fetch(`/api/v1/classes/${classId}/groups`);
         if (!listRes.ok) { if (!cancelled) setNotFound(true); return; }
         const listJson = await listRes.json() as { data: Array<{ id: string; name: string; slug: string; description: string | null }> };
-        const found = listJson.data.find((g) => g.slug === slug);
+        const found = listJson.data.find((g) => g.id === token || g.slug === token);
         if (!found) { if (!cancelled) setNotFound(true); return; }
 
         const memRes = await fetch(`/api/v1/classes/${classId}/groups/${found.id}/members`);
@@ -83,7 +85,7 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
     })();
 
     return () => { cancelled = true; };
-  }, [classId, slug]);
+  }, [classId, token]);
 
   // 외부 클릭 시 닫기
   useEffect(() => {
@@ -147,7 +149,7 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
 
         {!isLoading && notFound && (
           <div className="px-4 py-6 text-center text-xs text-subtle-foreground">
-            <p>이 채널의 그룹 목록에서 <span className="font-mono text-orange-400">@@{slug}</span> 를 찾을 수 없습니다.</p>
+            <p>이 채널의 그룹 목록에서 해당 그룹을 찾을 수 없습니다.</p>
             <p className="mt-1 text-faint-foreground">삭제됐거나 다른 클래스 그룹일 수 있습니다.</p>
           </div>
         )}

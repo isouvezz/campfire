@@ -1600,6 +1600,25 @@ describe('contentMentionsCurrentUser — 그룹 멘션(@@)', () => {
   });
 });
 
+describe('contentMentionsCurrentUser — 그룹 id 임베드([@@이름](group:id))', () => {
+  it('내가 속한 그룹(group:id)이 멘션되면 true', () => {
+    expect(contentMentionsCurrentUser('[@@1조](group:g-1) 회의합시다', 'u-1', [], ['g-1'])).toBe(true);
+  });
+  it('내가 안 속한 그룹 id면 false', () => {
+    expect(contentMentionsCurrentUser('[@@2조](group:g-2) 공지', 'u-1', [], ['g-1'])).toBe(false);
+  });
+  it('myGroupIds 없으면(미로드) id 임베드 그룹 멘션 무시', () => {
+    expect(contentMentionsCurrentUser('[@@1조](group:g-1) 공지', 'u-1', [])).toBe(false);
+    expect(contentMentionsCurrentUser('[@@1조](group:g-1) 공지', 'u-1')).toBe(false);
+  });
+  it('레거시 slug + 신규 id 동시 — 둘 중 하나라도 매칭이면 true', () => {
+    // slug만 매칭
+    expect(contentMentionsCurrentUser('@@team-a', 'u-1', ['team-a'], [])).toBe(true);
+    // id만 매칭
+    expect(contentMentionsCurrentUser('[@@조](group:g-9)', 'u-1', [], ['g-9'])).toBe(true);
+  });
+});
+
 describe('contentMentionsCurrentUser — 오탐 방지(서버 추출기 정합)', () => {
   it('리터럴 (mention:id) 텍스트(앞에 ] 없음)는 강조 안 함 — 뱃지와 정합', () => {
     expect(contentMentionsCurrentUser('내 토큰은 (mention:u-1) 입니다', 'u-1')).toBe(false);

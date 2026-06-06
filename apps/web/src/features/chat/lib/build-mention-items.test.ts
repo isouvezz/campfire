@@ -33,8 +33,8 @@ describe('buildMentionItems', () => {
     expect(items[1]).toMatchObject({ kind: 'user', id: 'u1' });
     expect(items[2]).toMatchObject({ kind: 'user', id: 'u2' });
     // 그룹
-    expect(items[3]).toMatchObject({ kind: 'group', id: 'g1', slug: 'staff' });
-    expect(items[4]).toMatchObject({ kind: 'group', id: 'g2', slug: 'mentor' });
+    expect(items[3]).toMatchObject({ kind: 'group', id: 'g1', name: '운영진' });
+    expect(items[4]).toMatchObject({ kind: 'group', id: 'g2', name: '멘토' });
   });
 
   it('유저만 있을 때 그룹 없음', () => {

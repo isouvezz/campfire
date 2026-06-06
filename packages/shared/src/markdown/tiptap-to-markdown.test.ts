@@ -142,6 +142,29 @@ describe('jsonToMarkdown mention (id 임베드)', () => {
   });
 });
 
+describe('jsonToMarkdown groupMention (id 임베드)', () => {
+  it('id 있으면 [@@이름](group:id) 직렬화', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'groupMention', attrs: { id: 'g-1', label: '1조' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('[@@1조](group:g-1)');
+  });
+
+  it('id 없으면 레거시 평문 @@slug 직렬화', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'groupMention', attrs: { label: 'team-a' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('@@team-a');
+  });
+
+  it('groupMention label의 대괄호는 제거 (링크 깨짐 방지)', () => {
+    const node = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'groupMention', attrs: { id: 'g-2', label: 'a]b[c' } },
+    ] }] };
+    expect(jsonToMarkdown(node as never)).toBe('[@@abc](group:g-2)');
+  });
+});
+
 describe('mentionLinksToPlainText (미리보기 평문 환원)', () => {
   it('[@label](mention:id) → @label (라벨의 @ 보존)', () => {
     expect(mentionLinksToPlainText('안녕 [@홍길동](mention:u-1) 님')).toBe('안녕 @홍길동 님');
@@ -157,8 +180,12 @@ describe('mentionLinksToPlainText (미리보기 평문 환원)', () => {
     ).toBe('@관리자 알림 테스트에요');
   });
 
-  it('한 메시지에 멘션·채널 멘션 혼합', () => {
-    expect(mentionLinksToPlainText('[@A](mention:1) 그리고 [#B](channel:2)')).toBe('@A 그리고 #B');
+  it('[@@label](group:id) → @@label (라벨의 @@ 보존)', () => {
+    expect(mentionLinksToPlainText('[@@1조](group:g-1) 모여요')).toBe('@@1조 모여요');
+  });
+
+  it('한 메시지에 멘션·채널·그룹 멘션 혼합', () => {
+    expect(mentionLinksToPlainText('[@A](mention:1) 그리고 [#B](channel:2) 또 [@@C](group:3)')).toBe('@A 그리고 #B 또 @@C');
   });
 
   it('일반 http 링크는 변환하지 않는다', () => {

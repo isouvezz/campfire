@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { canManageGroups, isValidGroupSlug } from '@/lib/group-permissions';
+import { canManageGroups } from '@/lib/group-permissions';
 import { logAudit } from '@/lib/audit';
 
 type Ctx = { params: Promise<{ classId: string; groupId: string }> };
@@ -25,7 +25,8 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Group not found in this class' } }, { status: 404 });
   }
 
-  const body = (await req.json()) as { name?: string; slug?: string; description?: string | null };
+  // PATCH는 name + description만 수정한다. slug는 레거시 @@slug 매칭 안정성을 위해 변경하지 않는다.
+  const body = (await req.json()) as { name?: string; description?: string | null };
   const updates: Record<string, unknown> = {};
 
   if (body.name !== undefined) {
@@ -34,17 +35,6 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
       return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'name은 1~40자' } }, { status: 400 });
     }
     updates['name'] = name;
-  }
-  if (body.slug !== undefined) {
-    const slug = body.slug.trim().toLowerCase();
-    if (!isValidGroupSlug(slug)) {
-      return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'slug 형식 오류' } }, { status: 400 });
-    }
-    const conflict = await prisma.group.findUnique({ where: { classId_slug: { classId, slug } } });
-    if (conflict && conflict.id !== groupId) {
-      return NextResponse.json({ error: { code: 'CONFLICT', message: '같은 슬러그의 그룹이 이미 있습니다' } }, { status: 409 });
-    }
-    updates['slug'] = slug;
   }
   if (body.description !== undefined) {
     updates['description'] = body.description?.trim() || null;

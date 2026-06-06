@@ -544,9 +544,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       const range = mentionRangeRef.current;
       if (range && editor) {
         editor.chain().focus().insertContentAt(range, [
+          // id + label(이름) — 직렬화 시 `[@@이름](group:id)` 임베드로 변환됨.
           // mentionSuggestionChar: '@@' — 기존 @@ command 경로와 동일하게 세팅.
           // 누락 시 base Mention attr 기본값('@')이 적용돼 칩 백스페이스 시 트리거가 '@'로 복원됨.
-          { type: 'groupMention', attrs: { id: item.id, label: item.slug, mentionSuggestionChar: '@@' } },
+          { type: 'groupMention', attrs: { id: item.id, label: item.name, mentionSuggestionChar: '@@' } },
           { type: 'text', text: ' ' },
         ]).run();
       }
@@ -1201,7 +1202,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@@</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm"><HighlightedName name={group.name} query={query} /></div>
-                  <div className="truncate font-mono text-[10px] text-orange-400">@@{group.slug} · 멤버 {group.memberCount}명</div>
+                  <div className="truncate text-[10px] text-orange-400">멤버 {group.memberCount}명</div>
                 </div>
               </button>
             );

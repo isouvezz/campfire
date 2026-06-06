@@ -187,7 +187,8 @@ export function ChatPanel({
     position: { x: number; y: number };
   } | null>(null);
   const [groupPopup, setGroupPopup] = useState<{
-    slug: string;
+    // 그룹 식별 토큰 — 신규 id 임베드 칩은 group.id, 레거시 @@slug 칩은 group.slug.
+    token: string;
     position: { x: number; y: number };
   } | null>(null);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
@@ -335,11 +336,12 @@ export function ChatPanel({
     [classId],
   );
 
-  // 채팅 메시지의 @@그룹 클릭 — 그룹 팝업 (멤버 목록 + 그룹 관리 페이지 링크)
+  // 채팅 메시지의 @@그룹 클릭 — 그룹 팝업 (멤버 목록 + 그룹 관리 페이지 링크).
+  // token은 신규 id 임베드 칩이면 group.id, 레거시 @@slug 칩이면 group.slug.
   const handleGroupMentionClick = useCallback(
-    (slug: string, e: React.MouseEvent) => {
+    (token: string, e: React.MouseEvent) => {
       if (!classId) return;
-      setGroupPopup({ slug, position: { x: e.clientX, y: e.clientY } });
+      setGroupPopup({ token, position: { x: e.clientX, y: e.clientY } });
       setProfilePopup(null);
     },
     [classId],
@@ -963,11 +965,11 @@ export function ChatPanel({
         />
       )}
 
-      {/* 그룹 멘션 팝업 (@@슬러그 클릭 시) */}
+      {/* 그룹 멘션 팝업 (그룹 칩 클릭 시 — id 임베드/레거시 @@slug 모두) */}
       {groupPopup && classId && (
         <GroupMentionPopup
           classId={classId}
-          slug={groupPopup.slug}
+          token={groupPopup.token}
           position={groupPopup.position}
           onClose={() => setGroupPopup(null)}
         />

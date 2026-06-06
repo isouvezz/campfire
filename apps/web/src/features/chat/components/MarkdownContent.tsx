@@ -9,10 +9,10 @@ import { useCustomEmojiCtx } from './CustomEmojiContext';
 import { renderWithCustomEmoji } from '../lib/render-custom-emoji';
 import type { CustomEmojiEntry } from '../lib/render-custom-emoji';
 
-// 채널 멘션(channel:id)·사용자 멘션(mention:id) 링크가 sanitize에 살아남도록 href 프로토콜 허용.
+// 채널 멘션(channel:id)·사용자 멘션(mention:id)·그룹 멘션(group:id) 링크가 sanitize에 살아남도록 href 프로토콜 허용.
 const SANITIZE_SCHEMA = {
   ...defaultSchema,
-  protocols: { ...defaultSchema.protocols, href: [...(defaultSchema.protocols?.['href'] ?? []), 'channel', 'mention'] },
+  protocols: { ...defaultSchema.protocols, href: [...(defaultSchema.protocols?.['href'] ?? []), 'channel', 'mention', 'group'] },
 };
 
 interface MarkdownContentProps {
@@ -29,9 +29,9 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeSanitize, SANITIZE_SCHEMA], rehypeHighlight]}
-        // react-markdown 기본 urlTransform이 channel: 스킴을 빈 문자열로 제거하므로
-        // 채널 멘션 링크는 그대로 통과시키고 나머지는 기본 동작에 맡긴다.
-        urlTransform={(url) => (url.startsWith('channel:') || url.startsWith('mention:') ? url : defaultUrlTransform(url))}
+        // react-markdown 기본 urlTransform이 channel:/mention:/group: 스킴을 빈 문자열로 제거하므로
+        // 멘션 링크는 그대로 통과시키고 나머지는 기본 동작에 맡긴다.
+        urlTransform={(url) => (url.startsWith('channel:') || url.startsWith('mention:') || url.startsWith('group:') ? url : defaultUrlTransform(url))}
         components={{
           // 코드 블록에 복사 버튼
           pre({ children }) {
@@ -101,6 +101,23 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 >
                   {children}
                 </button>
+              );
+            }
+            if (href && href.startsWith('group:')) {
+              // 그룹 멘션 id 임베드 `[@@이름](group:id)` — 오렌지 칩으로 렌더. 레거시 @@slug와 동일 스타일.
+              // 팝업 조회는 href의 id 토큰으로 — GroupMentionPopup이 id 또는 slug 둘 다 매칭한다.
+              // (이름이 한글이면 slug와 다르므로 라벨이 아닌 id를 넘겨야 정확히 조회됨.)
+              const groupId = href.slice('group:'.length);
+              return onGroupMentionClick ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onGroupMentionClick(groupId, e); }}
+                  className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-200"
+                >
+                  {children}
+                </button>
+              ) : (
+                <span className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{children}</span>
               );
             }
             return (

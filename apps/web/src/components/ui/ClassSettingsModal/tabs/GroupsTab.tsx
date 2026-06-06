@@ -23,8 +23,6 @@ interface ClassMember {
 
 interface GroupMemberItem { userId: string; name: string; email: string }
 
-const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$|^[a-z0-9]$/;
-
 /** 클래스 설정 모달의 그룹 탭. 기존 `/classes/[classId]/groups` 페이지 컨텐츠를 모달 컬럼에 맞게 이식.
  *  서버 가드(`/api/v1/classes/[classId]/groups`)가 권한을 검증 — 학생은 403으로 빈 상태. */
 export function GroupsTab({ classId }: { classId: string }) {
@@ -37,7 +35,7 @@ export function GroupsTab({ classId }: { classId: string }) {
 
   const [editTarget, setEditTarget] = useState<GroupItem | null>(null);
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ name: '', slug: '', description: '' });
+  const [form, setForm] = useState({ name: '', description: '' });
   const [saving, setSaving] = useState(false);
 
   const [memberTarget, setMemberTarget] = useState<GroupItem | null>(null);
@@ -113,22 +111,18 @@ export function GroupsTab({ classId }: { classId: string }) {
   }, [classId]);
 
   const handleCreate = async () => {
-    if (!form.name.trim() || !form.slug.trim()) return;
-    if (!SLUG_RE.test(form.slug.toLowerCase())) {
-      toast('슬러그는 영문 소문자·숫자·하이픈만 (양끝은 영숫자)', 'error');
-      return;
-    }
+    if (!form.name.trim()) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/v1/classes/${classId}/groups`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: form.name.trim(), slug: form.slug.toLowerCase(), description: form.description.trim() || null }),
+        body: JSON.stringify({ name: form.name.trim(), description: form.description.trim() || null }),
       });
       if (res.ok) {
         toast('그룹이 생성되었습니다', 'success');
         setShowCreate(false);
-        setForm({ name: '', slug: '', description: '' });
+        setForm({ name: '', description: '' });
         await loadGroups();
       } else {
         const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
@@ -140,16 +134,12 @@ export function GroupsTab({ classId }: { classId: string }) {
 
   const handleEdit = async () => {
     if (!editTarget) return;
-    if (!form.slug || !SLUG_RE.test(form.slug.toLowerCase())) {
-      toast('슬러그 형식 오류', 'error');
-      return;
-    }
     setSaving(true);
     try {
       const res = await fetch(`/api/v1/classes/${classId}/groups/${editTarget.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: form.name.trim(), slug: form.slug.toLowerCase(), description: form.description.trim() || null }),
+        body: JSON.stringify({ name: form.name.trim(), description: form.description.trim() || null }),
       });
       if (res.ok) {
         toast('수정되었습니다', 'success');
@@ -228,10 +218,10 @@ export function GroupsTab({ classId }: { classId: string }) {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-hover-foreground">그룹 관리</p>
-          <p className="mt-0.5 text-xs text-subtle-foreground">@@슬러그로 멘션해 그룹 멤버에게 알림</p>
+          <p className="mt-0.5 text-xs text-subtle-foreground">@@이름으로 멘션해 그룹 멤버에게 알림</p>
         </div>
         <button
-          onClick={() => { setForm({ name: '', slug: '', description: '' }); setShowCreate(true); }}
+          onClick={() => { setForm({ name: '', description: '' }); setShowCreate(true); }}
           className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-500"
         >
           <Plus size={13} /> 그룹 생성
@@ -254,7 +244,6 @@ export function GroupsTab({ classId }: { classId: string }) {
               <div className="mb-1.5 flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-foreground-strong">{g.name}</div>
-                  <div className="truncate font-mono text-[11px] text-orange-400">@@{g.slug}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
                   <button
@@ -265,7 +254,7 @@ export function GroupsTab({ classId }: { classId: string }) {
                     <Users size={13} />
                   </button>
                   <button
-                    onClick={() => { setEditTarget(g); setForm({ name: g.name, slug: g.slug, description: g.description ?? '' }); }}
+                    onClick={() => { setEditTarget(g); setForm({ name: g.name, description: g.description ?? '' }); }}
                     className="rounded p-1 text-subtle-foreground hover:bg-control hover:text-foreground-strong"
                     title="편집"
                   >
@@ -298,12 +287,8 @@ export function GroupsTab({ classId }: { classId: string }) {
             <div className="space-y-4">
               <div>
                 <label className="mb-1 block text-xs text-subtle-foreground">이름</label>
-                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={40} className="w-full rounded-lg border border-control bg-modal px-3 py-2 text-sm text-foreground-strong" placeholder="예: 1조" />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-subtle-foreground">슬러그 (멘션용 — @@슬러그)</label>
-                <input type="text" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} maxLength={40} className="w-full rounded-lg border border-control bg-modal px-3 py-2 font-mono text-sm text-foreground-strong" placeholder="cohort7-team1" />
-                <p className="mt-1 text-[10px] text-faint-foreground">영문 소문자·숫자·하이픈만 (양끝 영숫자), 1~40자</p>
+                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={40} className="w-full rounded-lg border border-control bg-modal px-3 py-2 text-sm text-foreground-strong" placeholder="예: 1조, 조원들, 디자인팀" />
+                <p className="mt-1 text-[10px] text-faint-foreground">한글·영문·공백 모두 가능, 최대 40자</p>
               </div>
               <div>
                 <label className="mb-1 block text-xs text-subtle-foreground">설명 (선택)</label>
@@ -313,7 +298,7 @@ export function GroupsTab({ classId }: { classId: string }) {
                 <button onClick={() => { setShowCreate(false); setEditTarget(null); }} className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:text-foreground-strong">취소</button>
                 <button
                   onClick={editTarget ? handleEdit : handleCreate}
-                  disabled={saving || !form.name.trim() || !form.slug.trim()}
+                  disabled={saving || !form.name.trim()}
                   className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-40"
                 >
                   {saving ? '저장 중...' : (editTarget ? '저장' : '생성')}
@@ -331,8 +316,7 @@ export function GroupsTab({ classId }: { classId: string }) {
             <button onClick={() => setMemberTarget(null)} className="absolute right-4 top-4 text-subtle-foreground hover:text-hover-foreground">
               <X size={18} />
             </button>
-            <h3 className="mb-1 text-lg font-semibold text-foreground-strong">{memberTarget.name} 멤버 관리</h3>
-            <p className="mb-4 font-mono text-xs text-orange-400">@@{memberTarget.slug}</p>
+            <h3 className="mb-4 text-lg font-semibold text-foreground-strong">{memberTarget.name} 멤버 관리</h3>
 
             <div className="grid grid-cols-2 gap-4">
               <div>

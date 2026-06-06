@@ -12,6 +12,33 @@ describe('markdownToTiptap', () => {
     const mention = (p.content ?? []).find((n: TiptapNode) => n.type === 'mention');
     expect(mention?.attrs).toEqual({ id: 'u-1', label: '홍길동' });
   });
+
+  it('그룹 id 임베드 [@@이름](group:id) → groupMention {id, label}', () => {
+    const doc = markdownToTiptap('[@@1조](group:g-abc)');
+    const p = doc.content[0] as TiptapNode;
+    const node = (p.content ?? []).find((n: TiptapNode) => n.type === 'groupMention');
+    expect(node?.attrs).toEqual({ id: 'g-abc', label: '1조' });
+  });
+
+  it('레거시 @@slug → groupMention {label} (id 없음)', () => {
+    const doc = markdownToTiptap('@@team-a 안녕');
+    const p = doc.content[0] as TiptapNode;
+    const node = (p.content ?? []).find((n: TiptapNode) => n.type === 'groupMention');
+    expect(node?.attrs).toEqual({ label: 'team-a' });
+    expect(node?.attrs?.['id']).toBeUndefined();
+  });
+
+  it('그룹 id 임베드 라운드트립 [@@이름](group:id)', async () => {
+    const { jsonToMarkdown } = await import('@campfire/shared');
+    const md = '[@@1조](group:g-abc)';
+    expect(jsonToMarkdown(markdownToTiptap(md)).trim()).toBe(md);
+  });
+
+  it('레거시 @@slug 라운드트립 보존', async () => {
+    const { jsonToMarkdown } = await import('@campfire/shared');
+    const md = '@@team-leads 안녕';
+    expect(jsonToMarkdown(markdownToTiptap(md)).trim()).toBe(md);
+  });
   it('빈/평문은 단일 paragraph text', () => {
     const doc = markdownToTiptap('그냥 텍스트');
     expect((doc.content[0] as TiptapNode).content?.[0]).toEqual({ type: 'text', text: '그냥 텍스트' });

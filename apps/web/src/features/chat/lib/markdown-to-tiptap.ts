@@ -2,7 +2,9 @@ export type TiptapNode = { type: string; text?: string; attrs?: Record<string, u
 type Node = TiptapNode;
 
 // 줄 안에서 임베드 패턴을 노드로 분해.
-const TOKEN = /\[@([^\]]+)\]\(mention:([^)]+)\)|\[#([^\]]+)\]\(channel:([^)]+)\)|@@([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])/g;
+// 그룹 멘션: `[@@이름](group:id)` (새 id 임베드) 또는 `@@slug` (레거시 평문).
+// id 임베드가 더 긴 패턴이므로 먼저 위치시킨다.
+const TOKEN = /\[@([^\]]+)\]\(mention:([^)]+)\)|\[#([^\]]+)\]\(channel:([^)]+)\)|\[@@([^\]]+)\]\(group:([^)]+)\)|@@([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])/g;
 
 function inline(line: string): Node[] {
   const nodes: Node[] = [];
@@ -13,7 +15,8 @@ function inline(line: string): Node[] {
     if (m.index > last) nodes.push({ type: 'text', text: line.slice(last, m.index) });
     if (m[2]) nodes.push({ type: 'mention', attrs: { id: m[2], label: m[1] } });
     else if (m[4]) nodes.push({ type: 'channelMention', attrs: { id: m[4], label: m[3] } });
-    else if (m[5]) nodes.push({ type: 'groupMention', attrs: { label: m[5] } });
+    else if (m[6]) nodes.push({ type: 'groupMention', attrs: { id: m[6], label: m[5] } });
+    else if (m[7]) nodes.push({ type: 'groupMention', attrs: { label: m[7] } });
     last = m.index + m[0].length;
   }
   if (last < line.length) nodes.push({ type: 'text', text: line.slice(last) });

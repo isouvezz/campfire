@@ -252,23 +252,27 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         }
       }
 
-      // 그룹 mention 검증 — content의 @@슬러그 패턴 자동 추출 (소켓/REST 공용 파서).
+      // 그룹 mention 검증 — content에서 @@slug(레거시) + id 임베드(신규) 모두 추출 (소켓/REST 공용 파서).
       // 클라이언트가 명시적 mentionedGroupIds 보내면 합집합. 같은 클래스 그룹만 허용.
-      const slugsFromContent = parseContentMentions(parsed.data.content).groupSlugs;
+      const { groupSlugs: slugsFromContent, groupIds: idsFromContent } = parseContentMentions(parsed.data.content);
       const explicitGroupIds = parsed.data.mentionedGroupIds ?? [];
+      const allGroupIds = [...idsFromContent, ...explicitGroupIds];
       const validGroupIds: string[] = [];
-      if (slugsFromContent.length > 0 || explicitGroupIds.length > 0) {
+      if (slugsFromContent.length > 0 || allGroupIds.length > 0) {
         const groups = await prisma.group.findMany({
           where: {
             classId: channel.classId,
             OR: [
               ...(slugsFromContent.length > 0 ? [{ slug: { in: slugsFromContent } }] : []),
-              ...(explicitGroupIds.length > 0 ? [{ id: { in: explicitGroupIds } }] : []),
+              ...(allGroupIds.length > 0 ? [{ id: { in: allGroupIds } }] : []),
             ],
           },
           select: { id: true },
         });
-        validGroupIds.push(...groups.map((g) => g.id));
+        const seen = new Set<string>();
+        for (const g of groups) {
+          if (!seen.has(g.id)) { seen.add(g.id); validGroupIds.push(g.id); }
+        }
       }
 
       // 사용자(@) mention — 에디터 멘션 노드 id. 본문엔 @이름만 직렬화되므로 id로 별도 전달받음.

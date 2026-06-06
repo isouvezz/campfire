@@ -3,7 +3,7 @@ import type { MentionUser, MentionGroup } from './mention-match';
 
 export type MentionPickItem =
   | { kind: 'user'; id: string; name: string }
-  | { kind: 'group'; id: string; slug: string };
+  | { kind: 'group'; id: string; name: string };
 
 /**
  * 통합 멘션 팝업의 플랫 아이템 리스트 생성.
@@ -23,7 +23,7 @@ export function buildMentionItems(
     result.push({ kind: 'user', id: u.id, name: u.name });
   }
   for (const g of groups) {
-    result.push({ kind: 'group', id: g.id, slug: g.slug });
+    result.push({ kind: 'group', id: g.id, name: g.name });
   }
   return result;
 }

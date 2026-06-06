@@ -34,3 +34,30 @@ describe('parseContentMentions — 그룹 슬러그', () => {
     expect(parseContentMentions('일반 메시지').groupSlugs).toEqual([]);
   });
 });
+
+describe('parseContentMentions — 그룹 id 임베드', () => {
+  it('[@@이름](group:id)에서 groupIds를 추출한다', () => {
+    const r = parseContentMentions('[@@1조](group:abc-123) 안녕');
+    expect(r.groupIds).toEqual(['abc-123']);
+  });
+
+  it('중복 제거 + 순서 보존', () => {
+    const r = parseContentMentions('[@@A](group:g1) [@@B](group:g2) [@@A](group:g1)');
+    expect(r.groupIds).toEqual(['g1', 'g2']);
+  });
+
+  it('레거시 @@slug와 신규 id 임베드 공존', () => {
+    const r = parseContentMentions('@@team-a [@@1조](group:g-1)');
+    expect(r.groupSlugs).toEqual(['team-a']);
+    expect(r.groupIds).toEqual(['g-1']);
+  });
+
+  it('임베드 없으면 groupIds 빈 배열', () => {
+    expect(parseContentMentions('@@slug 일반').groupIds).toEqual([]);
+  });
+
+  it('평문 (group:id) 리터럴은 무시 — 임베드 대괄호 필요', () => {
+    expect(parseContentMentions('수상한 (group:victim) 텍스트').groupIds).toEqual([]);
+    expect(parseContentMentions('진짜 [@@a](group:g1) 와 가짜 (group:g2)').groupIds).toEqual(['g1']);
+  });
+});

@@ -82,14 +82,22 @@ async function execute(autoMessageId: string, io: Server): Promise<void> {
     });
 
     // 멘션 해석 — 저장된 content 임베드가 권위(클라 없음).
+    // 그룹은 레거시 @@slug + 신규 id 임베드(`[@@이름](group:id)`) 둘 다 해석 (chat-handler/messages-route 파리티).
     const userMentionIds = extractUserMentionIds(msg.content);
-    const { groupSlugs, mentionsEveryone } = parseContentMentions(msg.content);
-    const groupIds = groupSlugs.length
-      ? (await prisma.group.findMany({
-          where: { classId: channel.classId, slug: { in: groupSlugs } },
+    const { groupSlugs, groupIds: idsFromContent, mentionsEveryone } = parseContentMentions(msg.content);
+    const resolvedGroups = (groupSlugs.length || idsFromContent.length)
+      ? await prisma.group.findMany({
+          where: {
+            classId: channel.classId,
+            OR: [
+              ...(groupSlugs.length ? [{ slug: { in: groupSlugs } }] : []),
+              ...(idsFromContent.length ? [{ id: { in: idsFromContent } }] : []),
+            ],
+          },
           select: { id: true },
-        })).map((g) => g.id)
+        })
       : [];
+    const groupIds = [...new Set(resolvedGroups.map((g) => g.id))];
 
     const fanoutBase = {
       messageId: message.id,

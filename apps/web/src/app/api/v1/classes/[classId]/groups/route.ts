@@ -1,9 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'crypto';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { canManageGroups, canViewClass, isValidGroupSlug } from '@/lib/group-permissions';
+import { canManageGroups, canViewClass } from '@/lib/group-permissions';
 import { logAudit } from '@/lib/audit';
+import { slugify } from './_slugify';
+
+/**
+ * classId 내 고유 slug 생성. slugify(name) 시도 후 충돌/빈 결과면 `g-<6 hex>` 랜덤 폴백(최대 5회).
+ */
+async function generateUniqueSlug(name: string, classId: string): Promise<string> {
+  const base = slugify(name);
+  if (base) {
+    const conflict = await prisma.group.findUnique({ where: { classId_slug: { classId, slug: base } } });
+    if (!conflict) return base;
+  }
+  // 랜덤 폴백 — 최대 5회 시도
+  for (let i = 0; i < 5; i++) {
+    const candidate = `g-${randomBytes(3).toString('hex')}`;
+    const conflict = await prisma.group.findUnique({ where: { classId_slug: { classId, slug: candidate } } });
+    if (!conflict) return candidate;
+  }
+  // 극히 희박한 exhaustion — 타임스탬프 suffix 추가
+  return `g-${randomBytes(3).toString('hex')}-${Date.now().toString(36).slice(-4)}`;
+}
 
 type Ctx = { params: Promise<{ classId: string }> };
 
@@ -58,28 +79,16 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: '강사 또는 관리자만 그룹을 생성할 수 있습니다' } }, { status: 403 });
   }
 
-  const body = (await req.json()) as { name?: string; slug?: string; description?: string };
+  const body = (await req.json()) as { name?: string; description?: string };
   const name = body.name?.trim();
-  const slug = body.slug?.trim().toLowerCase();
   const description = body.description?.trim() || null;
 
   if (!name || name.length === 0 || name.length > 40) {
     return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'name은 1~40자' } }, { status: 400 });
   }
-  if (!slug || !isValidGroupSlug(slug)) {
-    return NextResponse.json(
-      { error: { code: 'BAD_REQUEST', message: 'slug는 영문 소문자·숫자·하이픈만 (1~40자, 양끝은 영숫자)' } },
-      { status: 400 },
-    );
-  }
 
-  // unique check (classId + slug)
-  const existing = await prisma.group.findUnique({
-    where: { classId_slug: { classId, slug } },
-  });
-  if (existing) {
-    return NextResponse.json({ error: { code: 'CONFLICT', message: '같은 슬러그의 그룹이 이미 있습니다' } }, { status: 409 });
-  }
+  // slug는 서버 자동 생성 — 레거시 @@slug 매칭 안정성 보존 + 한글 이름 지원.
+  const slug = await generateUniqueSlug(name, classId);
 
   const created = await prisma.group.create({
     data: { classId, name, slug, description, createdById: session.user.id },
