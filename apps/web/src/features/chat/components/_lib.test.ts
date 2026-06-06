@@ -870,10 +870,11 @@ describe('getMessageItemContainerClassName', () => {
     expect(inner).not.toContain('mt-3');
   });
 
-  it('hasAttachments=true → pb-1.5 (첨부 카드 정렬), false → pb-px', () => {
+  it('hasAttachments=true → pb-1.5 (첨부 카드 정렬), false → pb-1 (기본 하단 여백 4px)', () => {
     expect(build({ hasAttachments: true })).toContain('pb-1.5');
-    expect(build({ hasAttachments: true })).not.toContain('pb-px');
-    expect(build({ hasAttachments: false })).toContain('pb-px');
+    const noAtt = build({ hasAttachments: false });
+    expect(noAtt).toContain('pb-1');
+    expect(noAtt).not.toContain('pb-1.5');
   });
 
   it('isOptimistic=true → opacity-50 (전송 중 시각화), false → 미적용', () => {

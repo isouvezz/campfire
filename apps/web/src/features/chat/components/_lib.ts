@@ -450,7 +450,7 @@ export function getMessageItemContainerClassName(opts: {
   const parts: string[] = [
     'group relative',
     opts.isGroupStart ? 'mt-3 pt-1' : 'pt-px',
-    opts.hasAttachments ? 'pb-1.5' : 'pb-px',
+    opts.hasAttachments ? 'pb-1.5' : 'pb-1',
     'rounded px-2 transition-colors hover:bg-foreground/[0.03]',
   ];
   if (opts.isOptimistic) parts.push('opacity-50');

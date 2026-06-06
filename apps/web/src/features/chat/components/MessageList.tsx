@@ -1081,6 +1081,9 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
         })}
         {/* 플로팅 음성 컨트롤바가 가리지 않도록 끝에 여백 — 스크롤 시 마지막 메시지가 바 위로 올라옴 */}
         {bottomInsetPx > 0 && <div aria-hidden style={{ height: bottomInsetPx }} />}
+        {/* 입력창 위에 absolute로 뜨는 타이핑 인디케이터(h-6)가 마지막 메시지를 가리지 않도록
+            상시 최소 여백 확보(타이핑 토글과 무관한 고정 높이라 스크롤 밀림 없음). */}
+        <div aria-hidden className="h-6 shrink-0" />
         <div ref={bottomRef} />
       </div>
 
