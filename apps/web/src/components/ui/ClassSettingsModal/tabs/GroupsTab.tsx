@@ -218,7 +218,7 @@ export function GroupsTab({ classId }: { classId: string }) {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-hover-foreground">그룹 관리</p>
-          <p className="mt-0.5 text-xs text-subtle-foreground">@@이름으로 멘션해 그룹 멤버에게 알림</p>
+          <p className="mt-0.5 text-xs text-subtle-foreground">@이름으로 멘션해 그룹 멤버에게 알림</p>
         </div>
         <button
           onClick={() => { setForm({ name: '', description: '' }); setShowCreate(true); }}

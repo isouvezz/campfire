@@ -242,7 +242,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       Mention.extend({ name: 'groupMention' }).configure({
         HTMLAttributes: { class: 'rounded bg-orange-500/20 px-1 text-orange-300 font-medium' },
         renderHTML({ options, node }) {
-          return ['span', options.HTMLAttributes, `@@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
+          // 단일 `@` 트리거로 통합됐으므로 표시도 단일 `@`(유저 멘션과 일관). 저장은 `@@`/group:id 유지.
+          return ['span', options.HTMLAttributes, `@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
         },
         suggestion: {
           char: '@@',
@@ -1199,7 +1200,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
                   flatIdx === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
                 }`}
               >
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@@</div>
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm"><HighlightedName name={group.name} query={query} /></div>
                   <div className="truncate text-[10px] text-orange-400">멤버 {group.memberCount}명</div>

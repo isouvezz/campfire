@@ -108,16 +108,19 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
               // 팝업 조회는 href의 id 토큰으로 — GroupMentionPopup이 id 또는 slug 둘 다 매칭한다.
               // (이름이 한글이면 slug와 다르므로 라벨이 아닌 id를 넘겨야 정확히 조회됨.)
               const groupId = href.slice('group:'.length);
+              // 표시는 단일 `@`(유저 멘션과 일관). 저장 링크 텍스트는 `@@이름`이므로 선행 `@@`→`@`로 정규화.
+              const rawText = typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : '';
+              const display = rawText.replace(/^@@/, '@');
               return onGroupMentionClick ? (
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onGroupMentionClick(groupId, e); }}
                   className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-200"
                 >
-                  {children}
+                  {display}
                 </button>
               ) : (
-                <span className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{children}</span>
+                <span className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{display}</span>
               );
             }
             return (
@@ -199,8 +202,10 @@ function highlightMentions(
     }
     return parts.map((part, i) => {
       if (part.startsWith('@@')) {
-        // 그룹 mention — 클릭 시 그룹 멤버 popup. slug는 @@ 제거 후.
+        // 레거시 평문 그룹 mention(@@slug) — 클릭 시 그룹 멤버 popup. slug는 @@ 제거 후.
+        // 표시는 단일 `@`로 통일(유저 멘션·신규 칩과 일관).
         const slug = part.slice(2);
+        const display = `@${slug}`;
         const handler = onGroupClick;
         return handler ? (
           <button
@@ -209,10 +214,10 @@ function highlightMentions(
             onClick={(e) => { e.stopPropagation(); handler(slug, e); }}
             className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-200"
           >
-            {part}
+            {display}
           </button>
         ) : (
-          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{part}</span>
+          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{display}</span>
         );
       }
       if (part.startsWith('@')) {

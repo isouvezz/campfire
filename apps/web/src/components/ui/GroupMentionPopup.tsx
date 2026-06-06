@@ -119,14 +119,14 @@ export function GroupMentionPopup({ classId, token, position, onClose }: GroupMe
     >
       {/* 헤더 */}
       <div className="flex items-center gap-2 border-b border-border-strong bg-surface-panel/50 px-4 py-3">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-700/40 text-xs font-bold text-orange-300">@@</div>
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-700/40 text-xs font-bold text-orange-300">@</div>
         <div className="min-w-0 flex-1">
           {isLoading ? (
             <div className="h-3 w-32 animate-pulse rounded bg-control" />
           ) : detail ? (
             <>
               <div className="truncate text-sm font-semibold text-foreground-strong">{detail.name}</div>
-              <div className="truncate font-mono text-[10px] text-orange-400">@@{detail.slug}</div>
+              <div className="truncate font-mono text-[10px] text-orange-400">@{detail.slug}</div>
             </>
           ) : (
             <div className="text-sm text-subtle-foreground">그룹을 찾을 수 없습니다</div>
