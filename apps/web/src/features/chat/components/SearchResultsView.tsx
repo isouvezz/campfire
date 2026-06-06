@@ -155,7 +155,7 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
   }
 
   return (
-    <div className="flex h-full flex-col bg-surface">
+    <div className="flex h-full flex-col bg-canvas">
       {/* 헤더 */}
       <div className="flex items-center gap-2 border-b border-border-strong px-4 py-3">
         <Search size={18} className="shrink-0 text-muted-foreground" />

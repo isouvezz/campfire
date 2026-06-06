@@ -1111,7 +1111,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-surface text-foreground-strong">
+    <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-canvas text-foreground-strong">
       {/* 좌엣지 스와이프로 사이드바 열기(모바일) — 드로어 닫혀 있을 때만 활성 */}
       {!isSidebarOpen && <EdgeSwipeOpener onOpen={() => setIsSidebarOpen(true)} />}
       <SidebarShell

@@ -27,6 +27,7 @@ const config: Config = {
         },
         background: 'rgb(var(--background) / <alpha-value>)',
         surface: 'rgb(var(--surface) / <alpha-value>)',
+        canvas: 'rgb(var(--canvas) / <alpha-value>)',
         'surface-raised': 'rgb(var(--surface-raised) / <alpha-value>)',
         border: 'rgb(var(--border) / <alpha-value>)',
         foreground: 'rgb(var(--foreground) / <alpha-value>)',

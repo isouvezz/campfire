@@ -43,7 +43,7 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
   }
 
   return (
-    <div className="flex h-full flex-col bg-surface">
+    <div className="flex h-full flex-col bg-canvas">
       {actionError && (
         <div className="bg-red-900/40 px-4 py-2 text-xs text-red-300">재생 URL을 가져오지 못했습니다. 다시 시도해 주세요.</div>
       )}

@@ -64,7 +64,7 @@ export function ClassEmptyPlaceholder({ classId, className, classDescription, ch
   const showPopup = popupEnabled && popupHTML.length > 0;
 
   return (
-    <div className="h-full overflow-y-auto bg-surface">
+    <div className="h-full overflow-y-auto bg-canvas">
       <div className="flex min-h-full items-center justify-center px-6 py-12">
         <div className="w-full max-w-2xl">
           <header className="text-center">

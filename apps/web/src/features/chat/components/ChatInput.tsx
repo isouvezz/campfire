@@ -747,7 +747,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       ref={formRef}
       id="chat-input-form"
       onSubmit={handleSubmit}
-      className="relative border-t border-border-strong px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+      className="relative bg-canvas px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
     >
       {/* 멘션 팝업 — 사용자. 프리로드된 멤버를 클라에서 즉시 필터(서버 왕복 X). */}
       {mentionPopup && (
@@ -822,7 +822,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       )}
 
-      <div className="rounded-lg border border-border bg-input-bg shadow-sm dark:border-0 dark:shadow-none">
+      <div className="rounded-lg border border-border bg-input-bg shadow-md dark:border-white/10 dark:shadow-lg">
         {editor && (
           <BubbleMenu editor={editor} updateDelay={0} getReferencedVirtualElement={bubbleReference} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-control bg-popover px-1 py-0.5 shadow-xl">
             {bs.touchesCodeBlock ? (

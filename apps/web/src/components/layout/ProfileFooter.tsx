@@ -102,7 +102,7 @@ export function ProfileFooter({
 
   if (isLoading) {
     return (
-      <div className="border-t border-border-strong bg-popover px-3 h-[61px] dark:h-[59px] flex items-center">
+      <div className="border-t border-border-strong bg-[rgb(241_234_223)] dark:bg-popover px-3 h-[60px] flex items-center">
         <div className="flex w-full items-center gap-2 px-1 py-0.5">
           <div className="h-7 w-7 animate-pulse rounded-full bg-control" />
           <div className="flex-1 min-w-0">
@@ -115,7 +115,7 @@ export function ProfileFooter({
   }
 
   return (
-    <div ref={panelRef} className="border-t border-border-strong bg-popover px-3 h-[61px] dark:h-[59px] flex items-center">
+    <div ref={panelRef} className="border-t border-border-strong bg-[rgb(241_234_223)] dark:bg-popover px-3 h-[60px] flex items-center">
       <div className="flex w-full items-center">
         <button
           onClick={handleTogglePopup}
