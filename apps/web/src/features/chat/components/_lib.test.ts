@@ -43,6 +43,7 @@ import {
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
+  contentMentionsCurrentUser,
   getMemberRoleNameColorClass,
   getMessageDisplayName,
   getMessageItemContainerClassName,
@@ -1539,5 +1540,70 @@ describe('isFileDrag', () => {
   it('DOMStringList류(ArrayLike)도 처리', () => {
     const domStringListLike = { 0: 'Files', length: 1 } as unknown as ArrayLike<string>;
     expect(isFileDrag(domStringListLike)).toBe(true);
+  });
+});
+
+describe('contentMentionsCurrentUser', () => {
+  it('@user (mention:내id) 포함 → true', () => {
+    expect(contentMentionsCurrentUser('안녕 [@홍길동](mention:u-1) 님', 'u-1')).toBe(true);
+  });
+  it('다른 사람 멘션만 있으면 false', () => {
+    expect(contentMentionsCurrentUser('[@철수](mention:u-2) 안녕', 'u-1')).toBe(false);
+  });
+  it('@all(mentionsEveryone)이면 true', () => {
+    expect(contentMentionsCurrentUser('@all 모두 보세요', 'u-1')).toBe(true);
+  });
+  it('멘션 없으면 false', () => {
+    expect(contentMentionsCurrentUser('그냥 메시지', 'u-1')).toBe(false);
+  });
+  it('currentUserId 없으면 false', () => {
+    expect(contentMentionsCurrentUser('[@홍길동](mention:u-1)', null)).toBe(false);
+    expect(contentMentionsCurrentUser('[@홍길동](mention:u-1)', undefined)).toBe(false);
+  });
+  it('빈 본문 false', () => {
+    expect(contentMentionsCurrentUser('', 'u-1')).toBe(false);
+  });
+});
+
+describe('getMessageItemContainerClassName — mentionsMe', () => {
+  const base = { isGroupStart: false, hasAttachments: false, isOptimistic: false, isFailed: false, isHighlighted: false };
+  it('mentionsMe면 주황 좌측 보더 + 틴트', () => {
+    const cls = getMessageItemContainerClassName({ ...base, mentionsMe: true });
+    expect(cls).toContain('border-orange-500');
+    expect(cls).toContain('bg-orange-500/10');
+  });
+  it('mentionsMe 아니면 주황 강조 없음', () => {
+    expect(getMessageItemContainerClassName({ ...base, mentionsMe: false })).not.toContain('border-orange-500');
+  });
+  it('실패(빨강)가 멘션(주황)보다 우선', () => {
+    const cls = getMessageItemContainerClassName({ ...base, isFailed: true, mentionsMe: true });
+    expect(cls).toContain('border-red-500/50');
+    expect(cls).not.toContain('border-orange-500');
+  });
+});
+
+describe('contentMentionsCurrentUser — 그룹 멘션(@@)', () => {
+  it('내가 속한 그룹(@@slug)이 멘션되면 true', () => {
+    expect(contentMentionsCurrentUser('@@team-leads 회의합시다', 'u-1', ['team-leads'])).toBe(true);
+  });
+  it('내가 안 속한 그룹이면 false', () => {
+    expect(contentMentionsCurrentUser('@@other-team 공지', 'u-1', ['team-leads'])).toBe(false);
+  });
+  it('myGroupSlugs 없으면(미로드) 그룹 멘션 무시', () => {
+    expect(contentMentionsCurrentUser('@@team-leads 공지', 'u-1', [])).toBe(false);
+    expect(contentMentionsCurrentUser('@@team-leads 공지', 'u-1')).toBe(false);
+  });
+  it('@user/@all은 그룹 인자와 무관하게 그대로 동작', () => {
+    expect(contentMentionsCurrentUser('[@나](mention:u-1)', 'u-1', [])).toBe(true);
+    expect(contentMentionsCurrentUser('@all', 'u-1', [])).toBe(true);
+  });
+});
+
+describe('contentMentionsCurrentUser — 오탐 방지(서버 추출기 정합)', () => {
+  it('리터럴 (mention:id) 텍스트(앞에 ] 없음)는 강조 안 함 — 뱃지와 정합', () => {
+    expect(contentMentionsCurrentUser('내 토큰은 (mention:u-1) 입니다', 'u-1')).toBe(false);
+  });
+  it('실제 멘션 [@name](mention:id)는 강조', () => {
+    expect(contentMentionsCurrentUser('[@나](mention:u-1) 안녕', 'u-1')).toBe(true);
   });
 });

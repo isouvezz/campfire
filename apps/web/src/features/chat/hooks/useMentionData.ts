@@ -9,6 +9,8 @@ interface MentionData { members: MentionUser[]; groups: MentionGroup[]; channels
 // 채널 진입 시 1회 받아 클라이언트에서 즉시 필터(슬랙·디스코드식)하게 한다.
 const TTL_MS = 120_000;
 const cache = new Map<string, { data: MentionData; ts: number }>();
+// 진행 중 요청 dedup — 같은 클래스에서 동시 소비자(ChatInput + MessageList)가 각자 fetch하지 않도록 공유.
+const inflight = new Map<string, Promise<MentionData>>();
 
 async function load(classId: string): Promise<MentionData> {
   const [u, g, c] = await Promise.all([
@@ -39,7 +41,14 @@ export function useMentionData(classId: string | null): MentionData {
     const cached = cache.get(classId);
     if (cached && Date.now() - cached.ts < TTL_MS) { setData(cached.data); return; }
     let cancelled = false;
-    void load(classId).then((d) => {
+    // 동시 소비자 중복 fetch 방지 — 진행 중 요청이 있으면 공유, 없으면 새로 시작.
+    let p = inflight.get(classId);
+    if (!p) {
+      p = load(classId);
+      inflight.set(classId, p);
+      void p.finally(() => { if (inflight.get(classId) === p) inflight.delete(classId); });
+    }
+    void p.then((d) => {
       if (cancelled) return;
       cache.set(classId, { data: d, ts: Date.now() });
       setData(d);

@@ -48,7 +48,7 @@ export function matchScore(haystacks: Array<string | null | undefined>, rawQuery
 }
 
 export interface MentionUser { id: string; name: string; role: string; avatarUrl?: string | null; emailPrefix?: string; }
-export interface MentionGroup { id: string; name: string; slug: string; memberCount: number; }
+export interface MentionGroup { id: string; name: string; slug: string; memberCount: number; viewerIsMember?: boolean; }
 
 export function filterUsers(users: MentionUser[], query: string): MentionUser[] {
   return users

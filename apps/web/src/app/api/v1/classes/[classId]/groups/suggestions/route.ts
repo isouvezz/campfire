@@ -35,12 +35,14 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx: Ctx) => {
       name: true,
       slug: true,
       _count: { select: { members: true } },
+      // 본인 멤버십 — 그룹 멘션(@@slug) 강조에 사용(클라가 @@슬러그→내 멤버십 해석).
+      members: { where: { userId: session.user.id }, select: { userId: true }, take: 1 },
     },
     orderBy: { name: 'asc' },
     take: 50,
   });
 
   return NextResponse.json({
-    data: groups.map((g) => ({ id: g.id, name: g.name, slug: g.slug, memberCount: g._count.members })),
+    data: groups.map((g) => ({ id: g.id, name: g.name, slug: g.slug, memberCount: g._count.members, viewerIsMember: g.members.length > 0 })),
   });
 });

@@ -10,6 +10,7 @@
 // 순수 함수만 추출. UI/state 로직은 그대로 컴포넌트 안에 둔다.
 
 import type { ClassRole, MessageDto } from '@campfire/shared';
+import { parseContentMentions, extractUserMentionIds } from '@campfire/shared';
 import { ROLE_LABELS, isManagementRole } from '@campfire/shared';
 import { isStableMessageId } from '../hooks/_lib';
 
@@ -443,6 +444,8 @@ export function getMessageItemContainerClassName(opts: {
   isOptimistic: boolean;
   isFailed: boolean;
   isHighlighted: boolean;
+  /** 본인이 멘션된 메시지 — 디스코드식 좌측 주황 보더 + 옅은 주황 배경 강조. */
+  mentionsMe?: boolean;
 }): string {
   const parts: string[] = [
     'group relative',
@@ -452,8 +455,32 @@ export function getMessageItemContainerClassName(opts: {
   ];
   if (opts.isOptimistic) parts.push('opacity-50');
   if (opts.isFailed) parts.push('border-l-2 border-red-500/50 bg-red-950/10');
+  // 본인 멘션 강조 — orange-500 좌측 보더 + 10% 주황 틴트(라이트/다크 모두 자연스러움).
+  // 실패(빨강) 상태가 우선이라 else로 둔다.
+  else if (opts.mentionsMe) parts.push('border-l-2 border-orange-500 bg-orange-500/10');
   if (opts.isHighlighted) parts.push('animate-highlight-flash');
   return parts.join(' ');
+}
+
+/**
+ * 메시지 본문이 현재 사용자를 멘션하는지 — 본인 멘션 강조용(클라 도출, 백엔드 불필요).
+ * - @all  : parseContentMentions(content).mentionsEveryone
+ * - @user : 본문에 `(mention:<userId>)` 토큰(=`[@name](mention:id)` 직렬화) 포함
+ * - @@group: 본문의 그룹 슬러그(parseContentMentions.groupSlugs)가 내가 속한 그룹(myGroupSlugs)과 겹침
+ *   myGroupSlugs는 useMentionData의 groups에서 viewerIsMember인 것들의 slug(클래스별 프리로드).
+ */
+export function contentMentionsCurrentUser(
+  content: string,
+  currentUserId: string | null | undefined,
+  myGroupSlugs: string[] = [],
+): boolean {
+  if (!currentUserId || !content) return false;
+  const parsed = parseContentMentions(content);
+  if (parsed.mentionsEveryone) return true;
+  // 서버 추출기와 동일하게 `](mention:id)` 형태만 인정(리터럴 텍스트 `(mention:id)` 오탐 방지·뱃지와 정합).
+  if (extractUserMentionIds(content).includes(currentUserId)) return true;
+  if (myGroupSlugs.length > 0 && parsed.groupSlugs.some((s) => myGroupSlugs.includes(s))) return true;
+  return false;
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

@@ -12,6 +12,7 @@ import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { PollCard } from './PollCard';
 import { EmojiPickerButton } from './EmojiPicker';
+import { useMentionData } from '../hooks/useMentionData';
 import {
   buildMessageLink,
   canDeleteMessage,
@@ -25,6 +26,7 @@ import {
   formatTime,
   formatTimeShort,
   getEditTextareaRows,
+  contentMentionsCurrentUser,
   getMessageDisplayName,
   getMessageItemContainerClassName,
   getRoleBadgeClass,
@@ -114,6 +116,7 @@ const MessageItem = memo(function MessageItem({
   onEditRequestHandled,
   canPin,
   classId,
+  myGroupSlugs,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
@@ -138,6 +141,8 @@ const MessageItem = memo(function MessageItem({
   onEditRequestHandled?: () => void;
   canPin: boolean;
   classId?: string | null;
+  /** 현재 사용자가 속한 그룹 slug 목록 — @@그룹 멘션 강조 판정용. */
+  myGroupSlugs?: string[];
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
@@ -148,6 +153,8 @@ const MessageItem = memo(function MessageItem({
   const isOptimistic = isOptimisticMessageId(msg.id);
   const isFailed = isFailedMessageId(msg.id);
   const isOwner = msg.userId === currentUserId;
+  // 본인이 멘션된 메시지 강조(디스코드식). 본인 메시지는 제외(@all/자기멘션 시 자기 메시지 강조 방지).
+  const mentionsMe = !isOwner && contentMentionsCurrentUser(msg.content, currentUserId, myGroupSlugs);
   const canDelete = canDeleteMessage(isOwner, currentUserRole);
   const isEdited = isMessageEdited(msg);
   const isUserBlocked = useBlockStore((s) => s.blockedUserIds.includes(msg.userId));
@@ -330,6 +337,7 @@ const MessageItem = memo(function MessageItem({
           isOptimistic,
           isFailed,
           isHighlighted: !!isHighlighted,
+          mentionsMe,
         })}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -753,6 +761,12 @@ function MessageSkeleton() {
 }
 
 export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, scrollNonce = 0, bottomInsetPx = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+  // 본인이 속한 그룹 slug — @@그룹 멘션 강조 판정용. useMentionData는 클래스별 프리로드 캐시(ChatInput과 공유 → 추가 fetch 없음).
+  const { groups: mentionGroups } = useMentionData(classId ?? null);
+  const myGroupSlugs = useMemo(
+    () => mentionGroups.filter((g) => g.viewerIsMember).map((g) => g.slug),
+    [mentionGroups],
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -1060,6 +1074,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
               onEditRequestHandled={handleEditRequestHandled}
               canPin={canPin}
               classId={classId}
+              myGroupSlugs={myGroupSlugs}
             />
             </div>
           );
