@@ -30,7 +30,9 @@ export function MobileBottomSheet({ open, onClose, title, heightClass = 'h-[70vh
 
   useEffect(() => {
     if (!open) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
+    return () => { prevFocused?.focus?.(); };
   }, [open]);
 
   useEffect(() => {

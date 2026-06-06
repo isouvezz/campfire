@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Video, ChevronRight } from 'lucide-react';
+import { useIsDesktop } from '@/lib/use-media-query';
 import { MobileBottomSheet } from './MobileBottomSheet';
 import { VoicePrejoinPanel } from './VoicePrejoinPanel';
 
@@ -23,6 +24,7 @@ interface VoiceMobileBarProps {
  */
 export function VoiceMobileBar({ channelName, connected, isConnecting, joinError, onJoin }: VoiceMobileBarProps) {
   const [sheet, setSheet] = useState<null | 'prejoin' | 'grid'>(null);
+  const isDesktop = useIsDesktop();
 
   // 그리드 시트 open/close 시 그리드 portal이 #vc-grid-slot을 재취득하도록 알림.
   useEffect(() => {
@@ -30,7 +32,17 @@ export function VoiceMobileBar({ channelName, connected, isConnecting, joinError
     return () => clearTimeout(t);
   }, [sheet]);
 
-  function handleJoin() { onJoin(); setSheet(null); }
+  // 데스크톱으로 넘어가면 시트를 언마운트 — 시트의 #vc-grid-slot이 데스크톱 메인 슬롯과 중복되지 않게.
+  useEffect(() => {
+    if (isDesktop) setSheet(null);
+  }, [isDesktop]);
+
+  // 접속 성공 시 프리조인 시트 닫기. (연결 중/에러 동안은 시트를 열어 둬 피드백을 보여 줌.)
+  useEffect(() => {
+    if (connected && sheet === 'prejoin') setSheet(null);
+  }, [connected, sheet]);
+
+  function handleJoin() { onJoin(); }
 
   return (
     <div className="md:hidden">
