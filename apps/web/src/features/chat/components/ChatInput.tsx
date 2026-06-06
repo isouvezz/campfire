@@ -19,6 +19,7 @@ import { jsonToMarkdown, buildAcceptAttribute } from '@campfire/shared';
 import { useChannelDraft } from '../hooks/useChannelDraft';
 import { useMentionData } from '../hooks/useMentionData';
 import { filterUsers, filterGroups, filterChannels, highlightParts, type MentionUser, type MentionGroup, type MentionChannel } from '../lib/mention-match';
+import { buildMentionItems, type MentionPickItem } from '../lib/build-mention-items';
 import { filterEmojis, flattenStandardEmojis, type EmojiCandidate, type StandardEmoji, type CustomEmojiLite } from '../lib/emoji-match';
 import { useCustomEmojiCtx } from './CustomEmojiContext';
 import { EmojiMartPicker } from './EmojiPicker';
@@ -113,7 +114,6 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // command는 항상 LATEST 것을 ref로 호출해야 한다 — onUpdate가 다시 fire될 때마다 갱신되며,
   // React state로 capture하면 stale closure로 인해 부분 교체 버그 발생 ("@김강"+Tab → "@김강사 강").
   const [mentionPopup, setMentionPopup] = useState<{ query: string } | null>(null);
-  const [groupMentionPopup, setGroupMentionPopup] = useState<{ query: string } | null>(null);
   const [channelMentionPopup, setChannelMentionPopup] = useState<{ query: string } | null>(null);
   // 이모지 콜론(:) 자동완성 — 멘션과 달리 본문에 텍스트(글리프/:name:)를 삽입.
   // 콜론은 일반 텍스트에 흔하므로 선택 상태를 컴포넌트가 직접 보유하고, "후보가 있을 때만"
@@ -123,11 +123,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const [standardEmojis, setStandardEmojis] = useState<StandardEmoji[]>(() => standardEmojiCache ?? []);
   const emojiCommandRef = useRef<((attrs: { insert: string }) => void) | null>(null);
   const mentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
-  const groupMentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
   const channelMentionCommandRef = useRef<((attrs: { id: string; label: string }) => void) | null>(null);
   const mentionPopupRef = useRef<MentionPopupHandle | null>(null);
-  const groupMentionPopupRef = useRef<GroupMentionPopupHandle | null>(null);
   const channelMentionPopupRef = useRef<ChannelMentionPopupHandle | null>(null);
+  // 통합 멘션 팝업 — `@` 하나로 멤버+그룹 선택. mention range는 그룹 노드 삽입 시 필요.
+  const mentionRangeRef = useRef<{ from: number; to: number } | null>(null);
+  // applyMentionPick은 useEditor 클로저 밖(render callback) 에서도 최신 버전을 참조해야 하므로 ref 경유.
+  const applyPickRef = useRef<((item: MentionPickItem) => void) | null>(null);
   // 자기 폼 참조 — Enter 전송 시 정적 id(getElementById)는 스레드/메인 컴포저가 동시에 있을 때
   // 첫 번째(메인) 폼을 submit하는 버그가 있어, 이 인스턴스의 폼을 직접 submit한다.
   const formRef = useRef<HTMLFormElement>(null);
@@ -179,7 +181,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           : '메시지를 입력하세요...',
         emptyEditorClass: 'is-editor-empty',
       }),
-      // 사용자 멘션 — `@` trigger
+      // 사용자+그룹 통합 멘션 — `@` 단일 트리거. @@ guard 제거.
       Mention.extend({ name: 'mention' }).configure({
         HTMLAttributes: { class: 'rounded bg-blue-500/20 px-0.5 text-blue-400 font-medium' },
         renderHTML({ options, node }) {
@@ -188,22 +190,19 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         suggestion: {
           char: '@',
           pluginKey: new PluginKey('mention'),
-          // @@ 시작이면 그룹 멘션이라 사용자 멘션은 비활성 (allow=false)
-          allow: ({ state, range }: { state: { doc: { textBetween: (from: number, to: number) => string } }; range: { from: number } }) => {
-            const before = state.doc.textBetween(Math.max(0, range.from - 2), range.from);
-            return !before.endsWith('@');
-          },
           items: ({ query }: { query: string }) => [query],
           render: () => {
             return {
-              onStart: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
+              onStart: (props: { query: string; range: { from: number; to: number }; command: (attrs: { id: string; label: string }) => void }) => {
                 mentionCommandRef.current = props.command;
+                mentionRangeRef.current = props.range;
                 setMentionPopup({ query: props.query });
               },
-              onUpdate: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
+              onUpdate: (props: { query: string; range: { from: number; to: number }; command: (attrs: { id: string; label: string }) => void }) => {
                 // command를 매 키스트로크마다 ref 갱신 — TipTap suggestion이 fresh range로 새 command 발급.
                 // ref로 항상 LATEST를 호출해야 부분 교체 버그(stale range) 방지.
                 mentionCommandRef.current = props.command;
+                mentionRangeRef.current = props.range;
                 setMentionPopup({ query: props.query });
               },
               onKeyDown: (props: { event: KeyboardEvent }) => {
@@ -223,24 +222,23 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                 }
                 if (key === 'Enter' || key === 'Tab') {
                   const selected = handle?.getSelected();
-                  if (selected && mentionCommandRef.current) {
-                    mentionCommandRef.current({ id: selected.id, label: selected.name });
-                  }
-                  setMentionPopup(null);
+                  if (selected) applyPickRef.current?.(selected);
+                  else setMentionPopup(null);
                   return true;
                 }
                 return false;
               },
               onExit: () => {
                 mentionCommandRef.current = null;
+                mentionRangeRef.current = null;
                 setMentionPopup(null);
               },
             };
           },
         },
       }),
-      // 그룹 멘션 — `@@` trigger. 별 instance + 별 pluginKey + 별 node name으로 충돌 회피.
-      // tiptap-extension-mention의 char는 단일 문자 가정이지만 prefix 매칭으로 동작.
+      // 그룹 멘션 노드 — 트리거는 비활성(통합 `@` 팝업에서 insertContentAt으로 삽입).
+      // 노드 스키마는 보존 — 기존 메시지의 groupMention 노드가 계속 렌더·직렬화돼야 함.
       Mention.extend({ name: 'groupMention' }).configure({
         HTMLAttributes: { class: 'rounded bg-orange-500/20 px-1 text-orange-300 font-medium' },
         renderHTML({ options, node }) {
@@ -249,48 +247,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         suggestion: {
           char: '@@',
           pluginKey: new PluginKey('groupMention'),
-          items: ({ query }: { query: string }) => [query],
-          render: () => {
-            return {
-              onStart: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
-                groupMentionCommandRef.current = props.command;
-                setGroupMentionPopup({ query: props.query });
-              },
-              onUpdate: (props: { query: string; command: (attrs: { id: string; label: string }) => void }) => {
-                groupMentionCommandRef.current = props.command;
-                setGroupMentionPopup({ query: props.query });
-              },
-              onKeyDown: (props: { event: KeyboardEvent }) => {
-                const handle = groupMentionPopupRef.current;
-                const key = props.event.key;
-                if (key === 'Escape') {
-                  setGroupMentionPopup(null);
-                  return true;
-                }
-                if (key === 'ArrowDown') {
-                  handle?.selectNext();
-                  return true;
-                }
-                if (key === 'ArrowUp') {
-                  handle?.selectPrev();
-                  return true;
-                }
-                if (key === 'Enter' || key === 'Tab') {
-                  const selected = handle?.getSelected();
-                  if (selected && groupMentionCommandRef.current) {
-                    groupMentionCommandRef.current({ id: selected.id, label: selected.slug });
-                  }
-                  setGroupMentionPopup(null);
-                  return true;
-                }
-                return false;
-              },
-              onExit: () => {
-                groupMentionCommandRef.current = null;
-                setGroupMentionPopup(null);
-              },
-            };
-          },
+          allow: () => false,
+          items: () => [],
+          render: () => ({ onStart: () => {}, onUpdate: () => {}, onKeyDown: () => false, onExit: () => {} }),
         },
       }),
       // 채널 멘션 — `#` trigger. 별 instance + 별 pluginKey + 별 node name.
@@ -428,7 +387,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         // popup 선택 전에 form submit이 트리거되던 문제 fix.
         // mention/group/channel popup 또는 이모지 후보가 있으면 Enter/Tab/Arrow를 suggestion onKeyDown에 양보.
         // 이모지는 "후보가 있을 때만"(emojiHasItemsRef) — 콜론이 일반 텍스트일 땐 전송을 막지 않는다.
-        if (mentionPopupRef.current || groupMentionPopupRef.current || channelMentionPopupRef.current || emojiHasItemsRef.current) {
+        if (mentionPopupRef.current || channelMentionPopupRef.current || emojiHasItemsRef.current) {
           return false;
         }
 
@@ -577,6 +536,27 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       editor?.commands.focus();
     },
   }));
+
+  // 통합 멘션 팝업 선택 핸들러 — 유저/@all은 TipTap command로, 그룹은 insertContentAt으로.
+  // useEditor render 클로저에서 직접 참조하면 stale closure 문제가 생기므로 applyPickRef 경유.
+  function applyMentionPick(item: MentionPickItem) {
+    if (item.kind === 'group') {
+      const range = mentionRangeRef.current;
+      if (range && editor) {
+        editor.chain().focus().insertContentAt(range, [
+          // mentionSuggestionChar: '@@' — 기존 @@ command 경로와 동일하게 세팅.
+          // 누락 시 base Mention attr 기본값('@')이 적용돼 칩 백스페이스 시 트리거가 '@'로 복원됨.
+          { type: 'groupMention', attrs: { id: item.id, label: item.slug, mentionSuggestionChar: '@@' } },
+          { type: 'text', text: ' ' },
+        ]).run();
+      }
+    } else {
+      mentionCommandRef.current?.({ id: item.id, label: item.name });
+    }
+    setMentionPopup(null);
+  }
+  // 매 render마다 ref 갱신 — suggestion render 클로저가 최신 함수를 참조하도록.
+  applyPickRef.current = applyMentionPick;
 
   // 파일 업로드 (XHR로 진행률 추적)
   function uploadFile(file: File, onProgress: (pct: number) => void): Promise<PendingFile['result']> {
@@ -749,29 +729,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       onSubmit={handleSubmit}
       className="relative bg-canvas px-2 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:px-4"
     >
-      {/* 멘션 팝업 — 사용자. 프리로드된 멤버를 클라에서 즉시 필터(서버 왕복 X). */}
+      {/* 통합 멘션 팝업 — `@` 단일 트리거로 멤버(@all 포함) + 그룹 통합 노출. */}
       {mentionPopup && (
         <MentionPopupWrapper
           ref={mentionPopupRef}
           query={mentionPopup.query}
           members={mentionMembers}
-          onSelect={(user) => {
-            mentionCommandRef.current?.({ id: user.id, label: user.name });
-            setMentionPopup(null);
-          }}
-        />
-      )}
-
-      {/* 멘션 팝업 — 그룹 (@@) */}
-      {groupMentionPopup && (
-        <GroupMentionPopupWrapper
-          ref={groupMentionPopupRef}
-          query={groupMentionPopup.query}
           groups={mentionGroups}
-          onSelect={(group) => {
-            groupMentionCommandRef.current?.({ id: group.id, label: group.slug });
-            setGroupMentionPopup(null);
-          }}
+          onSelect={(item) => applyMentionPick(item)}
         />
       )}
 
@@ -1003,20 +968,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 });
 
 /**
- * 멘션 팝업 핸들 — TipTap suggestion onKeyDown에서 imperative하게 호출.
+ * 통합 멘션 팝업 핸들 — TipTap suggestion onKeyDown에서 imperative하게 호출.
  * 키보드 핸들링을 single source of truth(TipTap suggestion plugin)로 두기 위함.
  * popup 내부 document.addEventListener는 제거 — 이중 처리 충돌과 stale closure 방지.
  */
 type MentionPopupHandle = {
   selectNext(): void;
   selectPrev(): void;
-  getSelected(): { id: string; name: string } | null;
-};
-
-type GroupMentionPopupHandle = {
-  selectNext(): void;
-  selectPrev(): void;
-  getSelected(): { id: string; slug: string } | null;
+  getSelected(): MentionPickItem | null;
 };
 
 type ChannelMentionPopupHandle = {
@@ -1046,49 +1005,6 @@ function useScrollSelectedIntoView(selectedIndex: number) {
   return ref;
 }
 
-const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
-  query: string;
-  groups: MentionGroup[];
-  onSelect: (group: { id: string; slug: string }) => void;
-}>(function GroupMentionPopupWrapper({ query, groups, onSelect }, ref) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  // 프리로드된 그룹을 클라에서 즉시 필터(서버 왕복 없음).
-  const filtered = useMemo(() => filterGroups(groups, query), [groups, query]);
-  useEffect(() => { setSelectedIndex(0); }, [query, groups]);
-
-  useImperativeHandle(ref, () => ({
-    selectNext: () => setSelectedIndex((i) => (filtered.length === 0 ? 0 : Math.min(i + 1, filtered.length - 1))),
-    selectPrev: () => setSelectedIndex((i) => Math.max(i - 1, 0)),
-    getSelected: () => filtered[selectedIndex] ?? null,
-  }), [filtered, selectedIndex]);
-  const listRef = useScrollSelectedIntoView(selectedIndex);
-
-  if (filtered.length === 0) return null;
-
-  return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
-      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">그룹 멘션</div>
-      {filtered.map((group, i) => (
-        <button
-          key={group.id}
-          type="button"
-          data-idx={i}
-          onMouseEnter={() => setSelectedIndex(i)}
-          onClick={() => onSelect(group)}
-          className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
-            i === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
-          }`}
-        >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@@</div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm"><HighlightedName name={group.name} query={query} /></div>
-            <div className="truncate font-mono text-[10px] text-orange-400">@@{group.slug} · 멤버 {group.memberCount}명</div>
-          </div>
-        </button>
-      ))}
-    </div>
-  );
-});
 
 const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
   query: string;
@@ -1168,23 +1084,26 @@ function EmojiPopupList({
   );
 }
 
-type MentionItem = MentionUser & { isAll?: boolean };
-
+// 통합 멘션 팝업 — 멤버(@all 포함) + 그룹 섹션을 단일 팝업으로 표시.
+// 플랫 인덱스 기반 키보드 탐색, 섹션 헤더는 비선택 구분자.
 const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   query: string;
   members: MentionUser[];
-  onSelect: (user: { id: string; name: string }) => void;
-}>(function MentionPopupWrapper({ query, members, onSelect }, ref) {
+  groups: MentionGroup[];
+  onSelect: (item: MentionPickItem) => void;
+}>(function MentionPopupWrapper({ query, members, groups, onSelect }, ref) {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  // 프리로드된 멤버를 클라에서 즉시 필터/랭킹(부분일치·초성·prefix). 서버 왕복 없음.
-  const filtered = useMemo(() => filterUsers(members, query), [members, query]);
+  // 프리로드된 멤버/그룹을 클라에서 즉시 필터/랭킹(서버 왕복 없음).
+  const fu = useMemo(() => filterUsers(members, query), [members, query]);
+  const fg = useMemo(() => filterGroups(groups, query), [groups, query]);
   // @all 가상 항목 — 'all'의 prefix일 때 상단 노출.
   const showAll = 'all'.startsWith(query.trim().toLowerCase());
-  const items = useMemo<MentionItem[]>(
-    () => (showAll ? [{ id: 'all', name: 'all', role: '채널 전원', isAll: true }, ...filtered] : filtered),
-    [showAll, filtered],
+  // 플랫 아이템 리스트 — 키보드 인덱스와 1:1.
+  const items = useMemo<MentionPickItem[]>(
+    () => buildMentionItems(showAll, fu, fg),
+    [showAll, fu, fg],
   );
-  useEffect(() => { setSelectedIndex(0); }, [query, members]);
+  useEffect(() => { setSelectedIndex(0); }, [query, members, groups]);
 
   useImperativeHandle(ref, () => ({
     selectNext: () => setSelectedIndex((i) => (items.length === 0 ? 0 : Math.min(i + 1, items.length - 1))),
@@ -1195,41 +1114,100 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
 
   if (items.length === 0) return null;
 
+  // 플랫 인덱스 계산용 오프셋
+  const allOffset = showAll ? 1 : 0;
+
   return (
     <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
-      {items.map((item, i) => (
-        <button
-          key={item.id}
-          type="button"
-          data-idx={i}
-          onMouseEnter={() => setSelectedIndex(i)}
-          onClick={() => onSelect(item)}
-          className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
-            i === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
-          }`}
-        >
-          {item.isAll ? (
+      {/* @all 행 (헤더 없음 — 상단 단독) */}
+      {showAll && (() => {
+        const flatIdx = 0;
+        return (
+          <button
+            key="all"
+            type="button"
+            data-idx={flatIdx}
+            onMouseEnter={() => setSelectedIndex(flatIdx)}
+            onClick={() => onSelect(items[flatIdx]!)}
+            className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
+              flatIdx === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
+            }`}
+          >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white">@</div>
-          ) : item.avatarUrl ? (
-            <img src={item.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
-          ) : (
-            <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-foreground-strong ${getAvatarColor(item.id)}`}>
-              {item.name.charAt(0)}
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm">@all</div>
+              <div className="truncate text-[10px] text-subtle-foreground">채널 전원</div>
             </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1 truncate text-sm">
-              <span className="truncate">
-                {item.isAll ? '@all' : <HighlightedName name={item.name} query={query} />}
-              </span>
-              {item.emailPrefix && (
-                <span className="truncate font-mono text-[10px] text-subtle-foreground" title={`${item.emailPrefix}@…`}>{item.emailPrefix}</span>
-              )}
-            </div>
-            <div className="truncate text-[10px] text-subtle-foreground">{item.isAll ? item.role : getRoleLabel(item.role)}</div>
-          </div>
-        </button>
-      ))}
+          </button>
+        );
+      })()}
+
+      {/* 멤버 섹션 */}
+      {fu.length > 0 && (
+        <>
+          <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">멤버</div>
+          {fu.map((user, i) => {
+            const flatIdx = allOffset + i;
+            return (
+              <button
+                key={user.id}
+                type="button"
+                data-idx={flatIdx}
+                onMouseEnter={() => setSelectedIndex(flatIdx)}
+                onClick={() => onSelect(items[flatIdx]!)}
+                className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
+                  flatIdx === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
+                }`}
+              >
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-foreground-strong ${getAvatarColor(user.id)}`}>
+                    {user.name.charAt(0)}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 truncate text-sm">
+                    <span className="truncate"><HighlightedName name={user.name} query={query} /></span>
+                    {user.emailPrefix && (
+                      <span className="truncate font-mono text-[10px] text-subtle-foreground" title={`${user.emailPrefix}@…`}>{user.emailPrefix}</span>
+                    )}
+                  </div>
+                  <div className="truncate text-[10px] text-subtle-foreground">{getRoleLabel(user.role)}</div>
+                </div>
+              </button>
+            );
+          })}
+        </>
+      )}
+
+      {/* 그룹 섹션 */}
+      {fg.length > 0 && (
+        <>
+          <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">그룹</div>
+          {fg.map((group, i) => {
+            const flatIdx = allOffset + fu.length + i;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                data-idx={flatIdx}
+                onMouseEnter={() => setSelectedIndex(flatIdx)}
+                onClick={() => onSelect(items[flatIdx]!)}
+                className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
+                  flatIdx === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
+                }`}
+              >
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@@</div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm"><HighlightedName name={group.name} query={query} /></div>
+                  <div className="truncate font-mono text-[10px] text-orange-400">@@{group.slug} · 멤버 {group.memberCount}명</div>
+                </div>
+              </button>
+            );
+          })}
+        </>
+      )}
     </div>
   );
 });
