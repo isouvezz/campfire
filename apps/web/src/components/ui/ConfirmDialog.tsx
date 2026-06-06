@@ -63,7 +63,7 @@ export function ConfirmDialog({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-foreground-strong hover:bg-red-500"
+            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-500"
           >
             {confirmLabel}
           </button>

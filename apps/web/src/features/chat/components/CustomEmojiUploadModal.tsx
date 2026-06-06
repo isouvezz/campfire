@@ -217,7 +217,7 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
                 <button
                   onClick={() => void handleSubmit()}
                   disabled={!canSubmit}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-foreground-strong hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? '등록 중…' : '등록'}
                 </button>

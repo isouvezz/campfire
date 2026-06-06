@@ -74,7 +74,7 @@ export function CreatePollModal({ open, channelId, onClose }: Props) {
           </div>
           <div className="flex justify-end">
             <button onClick={() => void submit()} disabled={!valid || submitting}
-              className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-foreground-strong hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+              className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
               {submitting ? '만드는 중…' : '투표 만들기'}
             </button>
           </div>

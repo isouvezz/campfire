@@ -59,7 +59,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         <span className="min-w-0 truncate text-left">{name}</span>
         {collapsed ? <ChevronRight size={11} className="shrink-0" /> : <ChevronDown size={11} className="shrink-0" />}
         {collapsed && collapsedUnread != null && collapsedUnread > 0 && (
-          <span className="ml-auto inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#f04747] px-1 text-[9px] font-bold leading-none text-foreground-strong">
+          <span className="ml-auto inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#f04747] px-1 text-[9px] font-bold leading-none text-white">
             {collapsedUnread > 99 ? '99+' : collapsedUnread}
           </span>
         )}

@@ -54,13 +54,13 @@ export function Lightbox({ src, alt, onClose }: LightboxProps) {
 
   return (
     <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-black/95 animate-fade-in" role="dialog" aria-modal="true" aria-label="이미지 보기" onClick={onClose}>
-      {/* 상단 바 */}
-      <div className="absolute left-0 right-0 top-0 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3" onClick={(e) => e.stopPropagation()}>
-        <span className="truncate text-sm text-muted-foreground max-w-[50vw]">{alt}</span>
+      {/* 상단 바 — z-20으로 이미지(확대 시 오버플로) 위에 고정해 컨트롤 클릭 보장 */}
+      <div className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3" onClick={(e) => e.stopPropagation()}>
+        <span className="truncate text-sm text-zinc-300 max-w-[50vw]">{alt}</span>
         <div className="flex items-center gap-1">
           <button
             onClick={handleZoomOut}
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-hover hover:text-white"
+            className="rounded-lg p-2 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="축소"
           >
             <ZoomOut size={18} />
@@ -68,14 +68,14 @@ export function Lightbox({ src, alt, onClose }: LightboxProps) {
           <span className="min-w-[3rem] text-center text-xs text-zinc-500">{Math.round(scale * 100)}%</span>
           <button
             onClick={handleZoomIn}
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-hover hover:text-white"
+            className="rounded-lg p-2 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="확대"
           >
             <ZoomIn size={18} />
           </button>
           <button
             onClick={handleRotate}
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-hover hover:text-white"
+            className="rounded-lg p-2 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="회전"
           >
             <RotateCw size={18} />
@@ -85,13 +85,13 @@ export function Lightbox({ src, alt, onClose }: LightboxProps) {
             href={src}
             download={alt}
             onClick={(e) => e.stopPropagation()}
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-hover hover:text-white"
+            className="rounded-lg p-2 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="다운로드"
           >
             <Download size={18} />
           </a>
           <button
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-hover hover:text-white"
+            className="rounded-lg p-2 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
             onClick={onClose}
             aria-label="닫기"
           >
@@ -105,14 +105,14 @@ export function Lightbox({ src, alt, onClose }: LightboxProps) {
         ref={imgRef}
         src={src}
         alt={alt}
-        className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain transition-transform duration-200"
+        className="relative z-0 max-h-[85vh] max-w-[90vw] rounded-lg object-contain transition-transform duration-200"
         style={{ transform: `scale(${scale}) rotate(${rotation}deg)` }}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={handleReset}
       />
 
       {/* 단축키 힌트 */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-lg bg-modal/80 px-4 py-2 text-[10px] text-zinc-600" onClick={(e) => e.stopPropagation()}>
+      <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 flex items-center gap-3 rounded-lg bg-white/10 px-4 py-2 text-[10px] text-zinc-400" onClick={(e) => e.stopPropagation()}>
         <span>+/- 줌</span>
         <span>R 회전</span>
         <span>0 리셋</span>

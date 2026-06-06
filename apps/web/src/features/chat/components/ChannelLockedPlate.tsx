@@ -22,7 +22,7 @@ export function ChannelLockedPlate({ canManage, onOpenSettings, onDelete }: Chan
             <div className="mt-4 space-y-2">
               <button
                 onClick={onOpenSettings}
-                className="w-full rounded-md bg-orange-600 px-3 py-2 text-sm font-medium text-foreground-strong hover:bg-orange-700"
+                className="w-full rounded-md bg-orange-600 px-3 py-2 text-sm font-medium text-white hover:bg-orange-700"
               >
                 채널 설정에서 자동 접근 켜기
               </button>
