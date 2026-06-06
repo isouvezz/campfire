@@ -747,7 +747,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       ref={formRef}
       id="chat-input-form"
       onSubmit={handleSubmit}
-      className="relative bg-canvas px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+      className="relative bg-canvas px-2 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:px-4"
     >
       {/* 멘션 팝업 — 사용자. 프리로드된 멤버를 클라에서 즉시 필터(서버 왕복 X). */}
       {mentionPopup && (
@@ -822,7 +822,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
         </div>
       )}
 
-      <div className="rounded-lg border border-border bg-input-bg shadow-md dark:border-white/10 dark:shadow-lg">
+      <div className="rounded-2xl border border-border bg-input-bg shadow-md dark:border-white/10 dark:shadow-lg md:rounded-lg">
         {editor && (
           <BubbleMenu editor={editor} updateDelay={0} getReferencedVirtualElement={bubbleReference} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-control bg-popover px-1 py-0.5 shadow-xl">
             {bs.touchesCodeBlock ? (
@@ -897,7 +897,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             )}
           </BubbleMenu>
         )}
-        <div className="flex flex-wrap items-end gap-1 px-3 py-1.5 md:flex-nowrap md:gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 px-3 py-2.5 md:flex-nowrap md:items-end md:gap-1.5 md:px-3 md:py-1.5">
           {!composeMode && (
             <>
               <button
@@ -916,7 +916,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
           {/* TipTap 에디터 — self-center: 한 줄일 때 버튼 행 높이 안에서 세로 중앙 정렬.
               멀티라인이면 에디터가 가장 커져 self-center 무효 → 버튼은 items-end로 하단 정렬 유지. */}
-          <div className="order-1 w-full min-w-0 self-center md:order-2 md:w-auto md:flex-1">
+          <div className="order-1 flex w-full min-h-[1.75rem] min-w-0 flex-col justify-center px-1 self-center md:order-2 md:block md:min-h-0 md:w-auto md:flex-1 md:px-0">
             <EditorContent editor={editor} />
           </div>
 
@@ -970,7 +970,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             // 다시 열려 키보드가 깜빡인다. 툴바 버튼들과 동일 패턴.
             onMouseDown={(e) => e.preventDefault()}
             disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
-            className={`order-3 ml-auto md:ml-0 rounded-md p-2 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-muted-foreground hover:text-hover-foreground'}`}
+            className={`order-3 ml-auto md:ml-0 shrink-0 rounded-full p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40 md:rounded-md md:p-1 md:bg-transparent ${(!isEmpty || uploadedFileCount > 0) ? 'bg-orange-500 text-white hover:bg-orange-400 md:text-orange-400 md:hover:bg-transparent md:hover:text-orange-300' : 'text-muted-foreground hover:text-hover-foreground'}`}
             aria-label="전송"
           >
             {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
