@@ -21,11 +21,15 @@ interface Props {
   /** canJoin=false일 때 버튼 위에 표시할 안내 문구. */
   disabledReason?: string;
   onJoin: (opts?: { aiSummaryEnabled: boolean }) => void;
+  /** VideoPanel에서 관리하는 채팅 패널 열림 상태. */
+  chatOpen?: boolean;
+  /** 채팅 패널 토글 — VideoPanel이 주입. */
+  onToggleChat?: () => void;
 }
 
 type PermState = 'denied' | 'nodevice' | 'other' | null;
 
-export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, canJoin = true, disabledReason, onJoin }: Props) {
+export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, canJoin = true, disabledReason, onJoin, chatOpen, onToggleChat }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -220,9 +224,16 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
       {!canJoin && disabledReason && (
         <p className="text-xs text-muted-foreground">{disabledReason}</p>
       )}
-      <button type="button" onClick={handleJoin} disabled={isConnecting || !canJoin} className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
-        {isConnecting ? '연결 중...' : joinLabel ?? (mode === 'open' ? '강의 열기 및 참여' : '강의 참여')}
-      </button>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={handleJoin} disabled={isConnecting || !canJoin} className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+          {isConnecting ? '연결 중...' : joinLabel ?? (mode === 'open' ? '강의 열기 및 참여' : '강의 참여')}
+        </button>
+        {onToggleChat && (
+          <button type="button" onClick={onToggleChat} className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground-strong hover:bg-hover dark:border-0 dark:bg-hover">
+            {chatOpen ? '채팅 닫기' : '채팅 열기'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

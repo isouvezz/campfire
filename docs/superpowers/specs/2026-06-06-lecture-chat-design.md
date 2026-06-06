@@ -88,3 +88,59 @@
 ## 범위 밖 (후속 후보)
 - 강의 채팅 모더레이션(고정/삭제 UI), 파일 첨부 정책
 - @멘션 알림(라이브형이라 v1 제외)
+
+---
+
+# 리워크 v2 — 채팅 패널 위치/연속성/컨트롤 (2026-06-06)
+
+PR #239(prod 배포 완료) 이후 오너 피드백으로 강의 채팅 UI를 재설계한다. **프론트엔드 전용**(백엔드·채널·마이그레이션 무변경). 채널·소켓·`embedded` ChatPanel·get-or-create는 그대로 재사용.
+
+## 변경 요구사항 (오너)
+1. **너비**: 화상 채널 채팅과 동일 너비 — `md:w-[360px]`(`VoiceChannelView`). 기존 `md:w-80`(320px) 교체.
+2. **헤더 + 닫기**: 패널 헤더에 제목("강의 채팅")과 X 버튼, 닫을 수 있어야 함.
+3. **참가자 패널과 같은 영역 점유**: 채팅은 강의의 '참가자 패널'과 같은 우측 영역(데스크톱 우측 컬럼 / 모바일 우측 85vw 오버레이)에 표시. 한 번에 하나만(상호 배타).
+4. **입장 시 기본 열림 패널은 채팅**: 강의 입장(connected) 시 기본으로 열리는 패널이 참가자 패널이 아니라 **채팅**. 참가자 패널 기본값 false로.
+5. **컨트롤바 토글**: 채팅 열기/닫기 버튼을 하단 컨트롤 바(마이크/카메라/공유 바)에 배치. 모바일에서 깨지지 않게.
+6. **랜딩 ↔ 입장 연속성**: 강의 랜딩(prejoin)에서 보이는 채팅창이 입장 후에도 **동일하게** 보임. 랜딩에도 X 버튼 존재, 랜딩의 '강의 참여' 버튼 옆에 '채팅 열기/닫기' 버튼.
+
+## 설계
+
+### 상태 소유 — `chatOpen`을 `VideoPanel`로 승격
+- `VideoPanel`이 `chatOpen` state 소유. 초기값: 데스크톱(`matchMedia('(min-width:768px)')`) `true`, 모바일 `false`. (참가자 패널이 쓰던 기본열림 슬롯을 채팅이 인수.)
+- `withChat(main)` 래퍼는 **모든 분기(prejoin·open·connected)에서 동일 구조로 유지** → React 재조정이 채팅 인스턴스를 언마운트하지 않아 **랜딩→입장 연속성** 확보. 채널/스크롤/소켓 구독 보존을 위해 닫힘은 **언마운트가 아닌 CSS 숨김(`hidden`)**.
+
+### 채팅 패널 — `LectureChatDock` 재작성 (`ParticipantsPanel` 패턴 차용)
+- props: `{ classId, socket, currentClassRole, open, onClose }`.
+- channelId fetch 로직 유지(`GET /api/v1/classes/{classId}/lecture/chat-channel`). channelId 없으면 `null` 렌더.
+- 마크업(ParticipantsPanel 동형):
+  - 모바일 backdrop: `open`일 때만 `md:hidden fixed inset-0 z-[80] bg-black/50`, 클릭 시 `onClose`.
+  - `<aside>`: 모바일 우측 오버레이(`fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-sm` + safe-area pt/pb) / 데스크톱 인플로우 컬럼(`md:relative md:w-[360px] md:shrink-0 md:z-auto md:inset-auto md:pt-0 md:pb-0`). 공통 `flex flex-col bg-surface-panel border-l border-border-strong h-full`.
+  - 닫힘: `open`이 false면 className에 `hidden` 추가(display:none → 마운트 유지, 폭 0).
+  - 헤더: `flex items-center justify-between border-b border-border-strong px-4 py-3`, 좌측 `강의 채팅`, 우측 X 버튼(`aria-label="채팅 닫기"`, `onClick={onClose}`) — ParticipantsPanel 헤더와 동일 스타일.
+  - 본문: `flex-1 min-h-0`에 `<ChatPanel embedded channelId channelName="강의 채팅" classId classRole={currentClassRole} socket />`.
+- **`MobileBottomSheet`·`useIsDesktop`·플로팅 버튼 제거**(모바일도 우측 오버레이로 통일 — 참가자 패널과 동일 영역).
+
+### `LecturePrejoin` — 채팅 토글 버튼
+- props 추가: `chatOpen?: boolean`, `onToggleChat?: () => void`.
+- '강의 참여' 버튼을 `flex items-center gap-2` 행으로 감싸고, 옆에 보조 버튼 추가: 라벨 `chatOpen ? '채팅 닫기' : '채팅 열기'`, `onClick={onToggleChat}`, 보조 스타일(`border`/`bg-surface`, 주황 아님). `onToggleChat` 없으면 버튼 미렌더.
+
+### `VideoRoom` — 컨트롤바 채팅 토글 + 한 번에 하나
+- `VideoRoom`/`FullRoomBody`에 props 추가: `chatOpen?: boolean`, `onToggleChat?: () => void`(= `VideoPanel`의 토글). `participantsOpen` 초기값 `false`(matchMedia 제거 — 채팅이 기본 열림).
+- 상호 배타 조정(`FullRoomBody`):
+  - 참가자 토글: 열 때 채팅 닫기 — `() => setParticipantsOpen(v => { const n=!v; if(n) onCloseChat(); return n; })`. (`onCloseChat`는 `VideoPanel`이 `setChatOpen(false)`로 주입, 또는 `onToggleChat`과 별도 `onCloseChat` prop.)
+  - 채팅 토글: 열 때 참가자 닫기 — 컨트롤바 버튼 `onClick`에서 `setParticipantsOpen(false)` 후 `onToggleChat()`.
+- 컨트롤바 버튼: '손 들기' 버튼 옆에 전용 아이콘 버튼(`MessageSquare`), hand 버튼과 동일 패턴(`h-11 w-11 sm:h-auto` 모바일 아이콘 / `lg:inline` 라벨), `active` = `chatOpen`. 모바일 폭 안전(아이콘 only).
+
+### 레이아웃 관계(투명한 트레이드오프)
+- 채팅 패널은 `VideoPanel`의 `withChat`(VideoRoom 컨테이너의 형제, 우측 풀하이트 컬럼)에서 렌더 → **연속성**.
+- 참가자 패널은 `VideoRoom` 내부 grid-row(컨트롤바 위)에서 렌더(LiveKit 컨텍스트 필수: `useParticipants`/`useLocalParticipant`).
+- 둘은 **다른 레이어**지만 **한 번에 하나만** 열려 같은 "우측 영역" 경험 제공. 채팅은 컨트롤바 높이까지 풀하이트, 참가자는 grid-row까지 — 동시 노출이 없으므로 사용자에겐 동일 영역으로 보임(허용된 차이).
+
+## 영향 파일
+- `apps/web/src/features/video/components/LectureChatDock.tsx` — 재작성(props·마크업).
+- `apps/web/src/features/video/components/VideoPanel.tsx` — `chatOpen` state, `withChat`에 open/onClose 전달, VideoRoom·LecturePrejoin에 토글 prop 전달.
+- `apps/web/src/features/video/components/VideoRoom.tsx` — `chatOpen`/`onToggleChat` prop 관통, `participantsOpen` 기본 false, 상호 배타, 컨트롤바 채팅 버튼.
+- `apps/web/src/features/video/components/LecturePrejoin.tsx` — 채팅 토글 버튼.
+
+## 범위 밖(불변)
+- 백엔드/채널/소켓/마이그레이션/`embedded` ChatPanel 내부.

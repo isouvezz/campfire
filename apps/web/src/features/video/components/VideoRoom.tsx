@@ -22,7 +22,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, DisconnectReason, type Participant } from 'livekit-client';
-import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell, Power } from 'lucide-react';
+import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell, Power, MessageSquare } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import { MobileCallBar } from '@/features/call/MobileCallBar';
 import type { LocalAudioTrack } from 'livekit-client';
@@ -108,6 +108,12 @@ interface VideoRoomProps {
   isModerator?: boolean;
   /** 강의 열기 시 선택된 AI 요약 활성화 여부 — false이면 STT 비활성(recordingActive 무력화). 기본 true. */
   aiSummaryEnabled?: boolean;
+  /** VideoPanel에서 관리하는 채팅 패널 열림 상태. */
+  chatOpen?: boolean;
+  /** 채팅 패널 토글 — VideoPanel이 주입; FullRoomBody 컨트롤바로 전달. */
+  onToggleChat?: () => void;
+  /** 채팅 패널 닫기 — VideoPanel이 주입; 참가자 패널 열림 시 상호 배제. */
+  onCloseChat?: () => void;
 }
 
 
@@ -461,6 +467,9 @@ function FullRoomBody({
   lectureMode,
   onSwitchToPublisher,
   onNavigateDm,
+  chatOpen,
+  onToggleChat,
+  onCloseChat,
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
@@ -473,6 +482,9 @@ function FullRoomBody({
   lectureMode: 'publisher' | 'viewer';
   onSwitchToPublisher?: () => void;
   onNavigateDm?: (targetUserId: string) => void;
+  chatOpen?: boolean;
+  onToggleChat?: () => void;
+  onCloseChat?: () => void;
 }) {
   const localFace = useLocalFaceDetection();
   const room = useRoomContext();
@@ -497,13 +509,8 @@ function FullRoomBody({
     return () => { room.off(RoomEvent.Disconnected, onDisconnected); };
   }, [room, onDisconnect]);
 
-  // 데스크톱(md+)은 사이드바 기본 열림, 모바일은 닫힘.
-  // SSR 안전: 첫 렌더는 false, 마운트 후 matchMedia로 결정 (hydration 불일치 방지).
+  // 참가자 패널 기본 닫힘 — 채팅 패널이 기본 열림 패널이 됨.
   const [participantsOpen, setParticipantsOpen] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    setParticipantsOpen(window.matchMedia('(min-width: 768px)').matches);
-  }, []);
   const [layout, setLayout] = useState<VideoLayout>(() => getMediaSettings().videoLayout);
   const [birdsEye, setBirdsEye] = useState(false);
   const [attendanceOpen, setAttendanceOpen] = useState(false);
@@ -627,12 +634,14 @@ function FullRoomBody({
         classId={classId}
         roomName={roomName}
         participantsOpen={participantsOpen}
-        onToggleParticipants={() => setParticipantsOpen((v) => !v)}
+        onToggleParticipants={() => setParticipantsOpen((v) => { const n = !v; if (n) onCloseChat?.(); return n; })}
         onOpenAttendance={canViewAttendance && classId ? () => setAttendanceOpen(true) : undefined}
         layout={layout}
         onToggleLayout={toggleLayout}
         birdsEye={birdsEye}
         onToggleBirdsEye={toggleBirdsEye}
+        chatOpen={chatOpen}
+        onToggleChat={onToggleChat ? () => { setParticipantsOpen(false); onToggleChat(); } : undefined}
       />
       {permissionError && (
         <PermissionErrorOverlay error={permissionError} onClose={onClearPermissionError} />
@@ -948,6 +957,8 @@ function VideoControlBar({
   onToggleLayout,
   birdsEye,
   onToggleBirdsEye,
+  chatOpen,
+  onToggleChat,
 }: {
   onDisconnect: () => void;
   showRecording?: boolean;
@@ -961,6 +972,8 @@ function VideoControlBar({
   onToggleLayout?: () => void;
   birdsEye?: boolean;
   onToggleBirdsEye?: () => void;
+  chatOpen?: boolean;
+  onToggleChat?: () => void;
 }) {
   const { localParticipant } = useLocalParticipant();
   const { toast } = useToast();
@@ -1220,6 +1233,19 @@ function VideoControlBar({
         <Hand size={15} className={handRaised ? 'animate-pulse' : ''} />
         <span className="hidden lg:inline">{handRaised ? '손 내리기' : '손 들기'}</span>
       </button>
+
+      {onToggleChat && (
+        <button
+          onClick={onToggleChat}
+          aria-label={chatOpen ? '채팅 닫기' : '채팅 열기'}
+          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
+            chatOpen ? 'bg-orange-600 text-white hover:bg-orange-500' : 'bg-zinc-700/50 text-muted-foreground hover:bg-zinc-600 hover:text-white'
+          }`}
+        >
+          <MessageSquare size={15} />
+          <span className="hidden lg:inline">채팅</span>
+        </button>
+      )}
 
       {/* 보조 액션 — ⋯ 더보기 메뉴로 묶음 (강사·수강생 모두 동일 위치) */}
       <div className="shrink-0">
@@ -1786,7 +1812,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, channelName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator, aiSummaryEnabled }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, channelName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator, aiSummaryEnabled, chatOpen, onToggleChat, onCloseChat }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1864,6 +1890,9 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
           lectureMode={lectureMode}
           onSwitchToPublisher={onSwitchToPublisher}
           onNavigateDm={onNavigateDm}
+          chatOpen={chatOpen}
+          onToggleChat={onToggleChat}
+          onCloseChat={onCloseChat}
         />
       )}
       {mode === 'pip' && (

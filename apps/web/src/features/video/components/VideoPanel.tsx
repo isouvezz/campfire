@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { VideoRoom } from './VideoRoom';
 import { BreakoutRoomView } from './BreakoutRoomView';
 import { LecturePrejoin } from './LecturePrejoin';
@@ -44,12 +45,25 @@ export function VideoPanel({
   const { open: lectureOpen } = useLectureStatus(classId);
   const showBreakout = false;
 
+  // 채팅 패널 열림 상태 — 데스크톱은 기본 열림, 모바일은 기본 닫힘.
+  const [chatOpen, setChatOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window !== 'undefined') setChatOpen(window.matchMedia('(min-width: 768px)').matches);
+  }, []);
+
   // 강의 뷰 옆에 강의 채팅 도크를 붙이는 래퍼.
-  // 데스크톱: 우측 패널 / 모바일: 도크 내부 플로팅 시트(레이아웃 분할 없음).
   const withChat = (main: ReactNode) => (
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">{main}</div>
-      {isActiveTab && classId && <LectureChatDock classId={classId} socket={socket} currentClassRole={currentClassRole ?? ''} />}
+      {isActiveTab && classId && (
+        <LectureChatDock
+          classId={classId}
+          socket={socket}
+          currentClassRole={currentClassRole ?? ''}
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
     </div>
   );
 
@@ -108,7 +122,7 @@ export function VideoPanel({
   if (connection) {
     return withChat(
       <div className="flex h-full">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <VideoRoom
             token={connection.token}
             serverUrl={connection.livekitUrl}
@@ -131,6 +145,9 @@ export function VideoPanel({
             // STT: 녹화 활성 시 전원(강사·학생) STT 마운트. is_moderator는 강의 모더레이터 역할 기준.
             recordingActive={connection.recordingEnabled}
             isModerator={isLectureMod}
+            chatOpen={chatOpen}
+            onToggleChat={() => setChatOpen((v) => !v)}
+            onCloseChat={() => setChatOpen(false)}
           />
         </div>
         {/* 브레이크아웃은 숨김 */}
@@ -148,6 +165,8 @@ export function VideoPanel({
         isConnecting={isConnecting}
         error={error}
         mode="open"
+        chatOpen={chatOpen}
+        onToggleChat={() => setChatOpen((v) => !v)}
         onJoin={(opts) => {
           void (async () => {
             try {
@@ -172,6 +191,8 @@ export function VideoPanel({
         error={error}
         canJoin={false}
         disabledReason="모더레이터가 강의를 열면 입장할 수 있습니다."
+        chatOpen={chatOpen}
+        onToggleChat={() => setChatOpen((v) => !v)}
         onJoin={() => onConnect(classId)}
       />,
     );
@@ -179,6 +200,12 @@ export function VideoPanel({
 
   // 열림 → 일반 prejoin
   return withChat(
-    <LecturePrejoin isConnecting={isConnecting} error={error} onJoin={() => onConnect(classId)} />,
+    <LecturePrejoin
+      isConnecting={isConnecting}
+      error={error}
+      chatOpen={chatOpen}
+      onToggleChat={() => setChatOpen((v) => !v)}
+      onJoin={() => onConnect(classId)}
+    />,
   );
 }

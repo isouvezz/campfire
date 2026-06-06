@@ -2,30 +2,28 @@
 
 import { useEffect, useState } from 'react';
 import type { Socket } from 'socket.io-client';
-import { MessageSquare } from 'lucide-react';
+import { X } from 'lucide-react';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
-import { MobileBottomSheet } from '@/features/voice/components/MobileBottomSheet';
-import { useIsDesktop } from '@/lib/use-media-query';
 
 interface Props {
   classId: string;
   socket: Socket | null;
   /** 클래스 단위 역할 — 메시지의 강사 태그/노란 이름 표시에 사용(ChatPanel.classRole). */
   currentClassRole: string;
+  open: boolean;
+  onClose: () => void;
 }
 
 /**
  * 강의 화면 옆 채팅 도크.
- * - 데스크톱: 우측 고정 패널로 임베드 채팅 상시 노출.
- * - 모바일: 플로팅 버튼 → MobileBottomSheet로 채팅 열기.
- * 채팅 본체는 Task 9의 임베드 모드 ChatPanel(헤더 chrome 숨김)을 재사용한다.
- * currentUser는 ChatPanel이 내부 useSession()으로 채우므로 별도로 넘기지 않는다.
- * ChatPanel은 뷰포트 분기에 따라 단 하나만 마운트된다(소켓 구독 중복 방지).
+ * 열림 동안 ChatPanel을 마운트 상태로 두고 open/hidden 클래스로 표시 여부만 전환 →
+ * 닫았다 열어도 스크롤 위치·소켓 구독 보존(continuity). 랜딩→입장 전환도 VideoPanel의
+ * withChat이 동일 위치에서 렌더해 인스턴스를 유지한다.
+ * (단, 강의 탭을 벗어나면 VideoPanel의 isActiveTab 게이팅으로 언마운트됨.)
+ * channelId fetch 중에는 컬럼(360px)을 미리 잡아 로딩 표시 — channelId 도착 시 레이아웃 점프 방지.
  */
-export function LectureChatDock({ classId, socket, currentClassRole }: Props) {
+export function LectureChatDock({ classId, socket, currentClassRole, open, onClose }: Props) {
   const [channelId, setChannelId] = useState<string | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const isDesktop = useIsDesktop();
 
   useEffect(() => {
     let cancelled = false;
@@ -40,40 +38,45 @@ export function LectureChatDock({ classId, socket, currentClassRole }: Props) {
     };
   }, [classId]);
 
-  if (!channelId) return null;
-
-  const chat = (
-    <ChatPanel
-      embedded
-      channelId={channelId}
-      channelName="강의 채팅"
-      classId={classId}
-      classRole={currentClassRole}
-      socket={socket}
-    />
-  );
-
-  if (isDesktop) {
-    return (
-      <aside className="flex w-80 shrink-0 flex-col border-l border-border-strong">
-        {chat}
-      </aside>
-    );
-  }
+  // 닫혀 있고 아직 channelId도 없으면 렌더 비용 0 (열기 전까지 빈 슬롯조차 불필요).
+  if (!open && !channelId) return null;
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setSheetOpen(true)}
-        aria-label="강의 채팅 열기"
-        className="fixed bottom-4 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-orange-600 text-white shadow-lg active:bg-orange-500"
+      {open && (
+        <div className="md:hidden fixed inset-0 z-[80] bg-black/50" onClick={onClose} aria-hidden="true" />
+      )}
+      <aside
+        className={`flex flex-col bg-surface-panel border-l border-border-strong h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-[360px] md:shrink-0 md:z-auto md:inset-auto${!open ? ' hidden' : ''}`}
       >
-        <MessageSquare size={20} />
-      </button>
-      <MobileBottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="강의 채팅">
-        {chat}
-      </MobileBottomSheet>
+        <header className="flex items-center justify-between border-b border-border-strong px-4 py-3">
+          <h3 className="text-sm font-semibold text-foreground-strong">강의 채팅</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground-strong"
+            aria-label="채팅 닫기"
+          >
+            <X size={16} />
+          </button>
+        </header>
+        <div className="flex-1 min-h-0">
+          {channelId ? (
+            <ChatPanel
+              embedded
+              channelId={channelId}
+              channelName="강의 채팅"
+              classId={classId}
+              classRole={currentClassRole}
+              socket={socket}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+              채팅을 불러오는 중…
+            </div>
+          )}
+        </div>
+      </aside>
     </>
   );
 }
