@@ -897,14 +897,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             )}
           </BubbleMenu>
         )}
-        <div className="flex items-end gap-1 px-3 py-1.5 md:gap-1.5">
+        <div className="flex flex-wrap items-end gap-1 px-3 py-1.5 md:flex-nowrap md:gap-1.5">
           {!composeMode && (
             <>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={disabled}
-                className="rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 shrink-0 transition-colors"
+                className="order-2 rounded-md p-2 md:order-1 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 shrink-0 transition-colors"
                 title="파일 첨부"
                 aria-label="파일 첨부"
               >
@@ -916,12 +916,12 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
 
           {/* TipTap 에디터 — self-center: 한 줄일 때 버튼 행 높이 안에서 세로 중앙 정렬.
               멀티라인이면 에디터가 가장 커져 self-center 무효 → 버튼은 items-end로 하단 정렬 유지. */}
-          <div className="flex-1 min-w-0 self-center">
+          <div className="order-1 w-full min-w-0 self-center md:order-2 md:w-auto md:flex-1">
             <EditorContent editor={editor} />
           </div>
 
           {/* 이모지 피커 — flex로 래퍼 높이를 버튼과 일치(인라인 여백 제거, items-end 정렬 어긋남 방지) */}
-          <div className="relative flex shrink-0">
+          <div className="relative flex shrink-0 order-3">
             <button
               type="button"
               onClick={() => setShowEmoji((v) => !v)}
@@ -954,7 +954,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               type="button"
               onClick={() => setShowPoll(true)}
               disabled={disabled}
-              className="rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 shrink-0 transition-colors"
+              className="order-3 rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 shrink-0 transition-colors"
               title="투표 만들기"
               aria-label="투표 만들기"
             >
@@ -970,7 +970,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             // 다시 열려 키보드가 깜빡인다. 툴바 버튼들과 동일 패턴.
             onMouseDown={(e) => e.preventDefault()}
             disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
-            className={`rounded-md p-2 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-muted-foreground hover:text-hover-foreground'}`}
+            className={`order-3 ml-auto md:ml-0 rounded-md p-2 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-muted-foreground hover:text-hover-foreground'}`}
             aria-label="전송"
           >
             {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}

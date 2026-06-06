@@ -50,7 +50,7 @@ export function VoiceChannelView({ main, chat, connected }: VoiceChannelViewProp
       <div
         className={`flex min-h-0 flex-col ${
           isDesktop
-            ? `md:border-l md:border-[#202225] ${chatOpen ? 'md:w-[360px] md:flex-none' : 'md:hidden'} flex-1`
+            ? `md:border-l md:border-border-strong ${chatOpen ? 'md:w-[360px] md:flex-none' : 'md:hidden'} flex-1`
             : 'flex-1'
         }`}
       >

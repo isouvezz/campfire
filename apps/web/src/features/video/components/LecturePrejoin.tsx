@@ -152,8 +152,8 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
       <p className="text-hover-foreground">{prompt ?? (mode === 'open' ? '강의를 열고 참여합니다.' : '전체 강의실 강의 세션에 참여하시겠습니까?')}</p>
 
       {permState === 'denied' ? (
-        <div className="flex w-full max-w-sm flex-col gap-2 rounded-lg bg-hover p-4">
-          <div className="flex items-center gap-2 text-sm text-red-300">
+        <div className="flex w-full max-w-sm flex-col gap-2 rounded-lg border border-border bg-surface p-4 dark:border-0 dark:bg-hover">
+          <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-300">
             <Video size={18} className="shrink-0 text-subtle-foreground" />
             카메라·마이크 권한이 차단되어 있습니다.
           </div>
@@ -166,16 +166,16 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
           <div className="flex justify-center">{retryButton}</div>
         </div>
       ) : permState === 'nodevice' ? (
-        <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-lg bg-hover p-4 text-center">
+        <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-lg border border-border bg-surface p-4 dark:border-0 dark:bg-hover text-center">
           <Video size={32} className="text-faint-foreground" />
-          <p className="text-sm text-red-300">카메라·마이크 장치를 찾을 수 없습니다.</p>
+          <p className="text-sm text-red-600 dark:text-red-300">카메라·마이크 장치를 찾을 수 없습니다.</p>
           <p className="text-xs text-subtle-foreground">장치를 연결한 뒤 다시 시도해 주세요.</p>
           {retryButton}
         </div>
       ) : permState === 'other' ? (
-        <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-lg bg-hover p-4 text-center">
+        <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-lg border border-border bg-surface p-4 dark:border-0 dark:bg-hover text-center">
           <Video size={32} className="text-faint-foreground" />
-          <p className="text-sm text-red-300">카메라·마이크를 사용할 수 없습니다.</p>
+          <p className="text-sm text-red-600 dark:text-red-300">카메라·마이크를 사용할 수 없습니다.</p>
           <p className="text-xs text-subtle-foreground">다른 앱이 카메라를 사용 중이거나 기기 접근에 실패했습니다. 카메라를 쓰는 다른 앱·탭을 닫고 다시 시도해 주세요.</p>
           {mediaError && (
             <p className="text-[10px] text-faint-foreground">({mediaError.name}{mediaError.message ? `: ${mediaError.message}` : ''})</p>
@@ -187,11 +187,11 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
           <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full -scale-x-100 rounded-lg bg-black object-cover" />
           <MicLevelMeter stream={stream} />
           <div className="flex w-full flex-col gap-2">
-            <select aria-label="카메라 선택" value={videoInputId ?? ''} onChange={(e) => onCameraChange(e.target.value)} className="rounded bg-hover px-2 py-1.5 text-sm text-foreground-strong">
+            <select aria-label="카메라 선택" value={videoInputId ?? ''} onChange={(e) => onCameraChange(e.target.value)} className="rounded bg-surface px-2 py-1.5 dark:bg-hover text-sm text-foreground-strong">
               {cameras.length === 0 && <option value="">카메라 없음</option>}
               {cameras.map((c) => <option key={c.deviceId} value={c.deviceId}>{c.label || '카메라'}</option>)}
             </select>
-            <select aria-label="마이크 선택" value={audioInputId ?? ''} onChange={(e) => onMicChange(e.target.value)} className="rounded bg-hover px-2 py-1.5 text-sm text-foreground-strong">
+            <select aria-label="마이크 선택" value={audioInputId ?? ''} onChange={(e) => onMicChange(e.target.value)} className="rounded bg-surface px-2 py-1.5 dark:bg-hover text-sm text-foreground-strong">
               {mics.length === 0 && <option value="">마이크 없음</option>}
               {mics.map((m) => <option key={m.deviceId} value={m.deviceId}>{m.label || '마이크'}</option>)}
             </select>
@@ -200,7 +200,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
       )}
 
       {mode === 'open' && (
-        <label className="flex w-full max-w-sm cursor-pointer items-center gap-2 rounded-lg bg-hover px-3 py-2.5 text-sm text-foreground-bright">
+        <label className="flex w-full max-w-sm cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 dark:border-0 dark:bg-hover text-sm text-foreground-bright">
           <input
             type="checkbox"
             checked={aiSummaryEnabled}
@@ -212,7 +212,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
         </label>
       )}
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <button type="button" onClick={handleJoin} disabled={isConnecting} className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
         {isConnecting ? '연결 중...' : joinLabel ?? (mode === 'open' ? '강의 열기 및 참여' : '강의 참여')}
       </button>

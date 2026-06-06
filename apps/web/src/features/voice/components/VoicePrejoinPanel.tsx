@@ -15,7 +15,7 @@ interface VoicePrejoinPanelProps {
  */
 export function VoicePrejoinPanel({ channelName, isConnecting, error, onJoin }: VoicePrejoinPanelProps) {
   return (
-    <div className="h-full bg-[#1e1f22]">
+    <div className="h-full bg-canvas dark:bg-code-bg">
       <LecturePrejoin
         isConnecting={isConnecting}
         error={error}
