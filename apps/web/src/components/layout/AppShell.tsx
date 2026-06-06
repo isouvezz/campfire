@@ -16,6 +16,8 @@ import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
 import { tabFromPathname } from './tab-from-pathname';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
+import { resolveRoomSwitch } from '@/lib/room-switch';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { VideoPanel } from '@/features/video/components/VideoPanel';
 import { ClassMonitoringView } from '@/features/recordings/components/ClassMonitoringView';
@@ -142,6 +144,21 @@ export function AppShell() {
   useEffect(() => {
     useCameraStore.getState().setIsInRoom(isAnyRoomActive);
   }, [isAnyRoomActive]);
+
+  // 단일 LiveKit 컨텍스트 정책 — 강의·화상 채널 동시 참여 차단(카메라/마이크 경합·출석 캡쳐 오귀속·
+  // 오디오 중첩 방지). 다른 컨텍스트가 활성이면 확인 후 기존을 떠나고 전환한다. resolveRoomSwitch(lib)로 판정.
+  const [pendingSwitch, setPendingSwitch] = useState<{ message: string; run: () => void } | null>(null);
+  const joinVoiceWithGuard = useCallback((channelId: string, classId: string) => {
+    const conflict = resolveRoomSwitch('voice', { lecture: Boolean(livekit.connection), voice: Boolean(voice.connection) });
+    const run = (): void => { livekit.disconnect(); void voice.join(channelId, classId); };
+    if (conflict) { setPendingSwitch({ message: conflict.message, run }); return; }
+    void voice.join(channelId, classId);
+  }, [livekit.connection, livekit.disconnect, voice]);
+  const connectLectureWithGuard = useCallback((classId: string, mode?: 'auto' | 'publisher' | 'viewer') => {
+    const conflict = resolveRoomSwitch('lecture', { lecture: Boolean(livekit.connection), voice: Boolean(voice.connection) });
+    if (conflict) { setPendingSwitch({ message: conflict.message, run: () => { void voice.leave(); void livekit.connect(classId, mode); } }); return; }
+    void livekit.connect(classId, mode);
+  }, [livekit.connection, livekit.connect, voice]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchView, setSearchView] = useState<{ query: string } | null>(null);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
@@ -1104,7 +1121,7 @@ export function AppShell() {
           connected={Boolean(voice.connection && voice.activeChannelId === channel.id)}
           isConnecting={voice.isConnecting}
           joinError={voice.joinError}
-          onJoin={() => voice.join(channel.id, channel.classId)}
+          onJoin={() => joinVoiceWithGuard(channel.id, channel.classId)}
         />
       ) : undefined}
     />
@@ -1269,7 +1286,7 @@ export function AppShell() {
                       channelName={selectedChannelName ?? selectedChannel.name}
                       isConnecting={voice.isConnecting}
                       error={voice.joinError}
-                      onJoin={() => voice.join(selectedChannel.id, selectedChannel.classId)}
+                      onJoin={() => joinVoiceWithGuard(selectedChannel.id, selectedChannel.classId)}
                     />
                   )
                 }
@@ -1293,7 +1310,7 @@ export function AppShell() {
               currentUserId={session?.user?.id ?? ''}
               currentClassRole={currentClassRole}
               isAdmin={session?.user?.role === 'ADMIN'}
-              onConnect={livekit.connect}
+              onConnect={connectLectureWithGuard}
               onDisconnect={livekit.disconnect}
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
               onNavigateDm={handleNavigateDm}
@@ -1324,6 +1341,14 @@ export function AppShell() {
               channelName={voice.connection.channelName}
             />
           </div>
+        )}
+        {pendingSwitch && (
+          <ConfirmDialog
+            message={pendingSwitch.message}
+            confirmLabel="나가고 참여"
+            onConfirm={() => { pendingSwitch.run(); setPendingSwitch(null); }}
+            onCancel={() => setPendingSwitch(null)}
+          />
         )}
         </div>
 
