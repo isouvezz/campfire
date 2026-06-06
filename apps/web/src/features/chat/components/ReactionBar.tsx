@@ -5,7 +5,7 @@ import type { ReactionGroup } from '@campfire/shared';
 import { useCustomEmojiCtx } from './CustomEmojiContext';
 import { hapticLight } from '@/lib/mobile-bridge';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { formatReactors } from '../lib/format-reactors';
+import { formatReactionTooltip } from '../lib/format-reactors';
 
 interface ReactionBarProps {
   messageId: string;
@@ -95,15 +95,15 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
       {reactions.map((r) => (
         // 슬랙식 — 칩 hover 시 누가 반응했는지(본인은 "나", 다수면 "외 N명") 표시.
         // 반응 칩은 스크롤 컨테이너 하단에 있어 placement="top"으로 잘림 방지(슬랙과 동일하게 위로).
-        <Tooltip key={r.emoji} text={formatReactors(r.users, currentUserName)} placement="top">
+        <Tooltip key={r.emoji} text={formatReactionTooltip(r.users, r.emoji, currentUserName)} placement="top">
           <button
             onClick={() => toggleReaction(r.emoji)}
             aria-pressed={r.reacted}
             aria-label={`${r.emoji} ${r.count}명, ${r.reacted ? '반응 취소' : '반응 추가'}`}
-            className={`flex items-center gap-1 rounded-full border px-2 py-1 text-xs transition-all duration-150 hover:scale-105 md:py-0.5 ${
+            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 transition-colors md:py-0.5 ${
               r.reacted
-                ? 'border-orange-500/50 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20'
-                : 'border-control bg-hover/50 text-muted-foreground hover:border-control-strong hover:bg-control/50'
+                ? 'border-orange-500/60 bg-orange-500/15 hover:bg-orange-500/20'
+                : 'border-control bg-hover/60 hover:border-control-strong hover:bg-control/60'
             }`}
           >
             {(() => {
@@ -111,10 +111,10 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
               const name = m?.[1];
               const entry = name ? customEmojiMap.get(name) : undefined;
               return entry
-                ? <img src={entry.url} alt={r.emoji} title={r.emoji} className="inline-block h-4 w-4 align-text-bottom" draggable={false} />
-                : <span>{r.emoji}</span>;
+                ? <img src={entry.url} alt={r.emoji} title={r.emoji} className="inline-block h-[1.25rem] w-[1.25rem] align-text-bottom" draggable={false} />
+                : <span className="text-[1.05rem] leading-none">{r.emoji}</span>;
             })()}
-            <span>{r.count}</span>
+            <span className={`text-xs font-semibold tabular-nums ${r.reacted ? 'text-orange-600 dark:text-orange-300' : 'text-muted-foreground'}`}>{r.count}</span>
           </button>
         </Tooltip>
       ))}

@@ -83,7 +83,7 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
   // 카드 전체 클릭 가능 (download 또는 preview). 우측 다운로드 아이콘은 호버 시 강조.
   const isText = attachment.mimeType === 'text/plain';
   const cardClass =
-    'group/att mt-1.5 flex max-w-md items-center gap-2.5 rounded-lg border border-border bg-surface-raised shadow-sm transition-colors hover:border-control-strong hover:bg-surface-hover dark:border-control/60 dark:bg-surface-panel dark:shadow-none';
+    'group/att mt-1.5 flex max-w-md items-center gap-2.5 rounded-lg border border-border bg-surface-raised px-3 py-2 shadow-sm transition-colors hover:border-control-strong hover:bg-surface-hover dark:border-control/60 dark:bg-surface-panel dark:shadow-none';
   const cardInner = (
     <>
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-control/40">

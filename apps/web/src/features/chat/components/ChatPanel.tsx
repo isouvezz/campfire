@@ -490,7 +490,7 @@ export function ChatPanel({
           </div>
         )}
         {/* 채널 헤더 — 모바일: 햄버거+채널명+액션 1단 통합 / 데스크톱: 채널명·설명+액션 기존 유지 */}
-        <div className="flex items-center gap-2 border-b border-border-strong px-3 sm:px-4 py-1.5 sm:py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] h-12">
+        <div className="flex items-center gap-2 border-b border-border dark:border-white/10 px-3 sm:px-4 py-1.5 sm:py-2 h-12 md:border-border-strong dark:md:border-border-strong md:shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
           {/* 모바일 전용: 햄버거 버튼 */}
           {onOpenSidebar && (
             <button
@@ -762,29 +762,6 @@ export function ChatPanel({
           canPin={canManagePins}
         />
 
-        {/* 타이핑 인디케이터 — 입력 중일 때만 렌더(평소 빈 24px 줄 예약 제거). 입력란 바로 위. */}
-        {typingText && (
-          <div className="h-6 px-4 flex items-center">
-            <div className="flex items-center gap-1.5 animate-fade-in">
-              <span className="flex gap-0.5">
-                <span
-                  className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70"
-                  style={{ animationDelay: '0ms' }}
-                />
-                <span
-                  className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70"
-                  style={{ animationDelay: '200ms' }}
-                />
-                <span
-                  className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70"
-                  style={{ animationDelay: '400ms' }}
-                />
-              </span>
-              <span className="text-xs text-subtle-foreground">{typingText}</span>
-            </div>
-          </div>
-        )}
-
         {/* 답장 대상 표시 */}
         {replyTo && (
           <div className="flex items-center gap-2 border-t border-border-strong bg-surface-panel/80 px-4 py-1.5">
@@ -811,6 +788,18 @@ export function ChatPanel({
 
         {/* 입력 영역 — 음성 컨트롤 바는 입력창 위에 떠서(floating) 채팅 높이를 줄이지 않는다 */}
         <div className="relative">
+          {/* 타이핑 인디케이터 — 입력창 바로 위 absolute 플로팅(레이아웃 비점유 → 표시/해제 시
+              스크롤 안 밀림, 가로 잘림 없음). 메시지 위에 살짝 겹쳐 bg-canvas로 가독성 확보. */}
+          {typingText && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 flex h-6 items-center gap-1.5 bg-canvas/95 px-4 animate-fade-in">
+              <span className="flex shrink-0 gap-0.5">
+                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '0ms' }} />
+                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '200ms' }} />
+                <span className="h-1.5 w-1.5 animate-dot-bounce rounded-full bg-orange-400/70" style={{ animationDelay: '400ms' }} />
+              </span>
+              <span className="min-w-0 truncate text-xs text-subtle-foreground">{typingText}</span>
+            </div>
+          )}
           {/* 음성 통화 컨트롤 바 슬롯 — VoiceControlBar가 portal로 채운다. 입력창 위 오버레이라
               레이아웃 높이를 차지하지 않음(이전엔 in-flow라 채팅이 잘렸음). 비어있으면 숨김. */}
           {showVoiceControlSlot && (
