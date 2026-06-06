@@ -5,7 +5,7 @@ import { env } from '@/lib/env';
 import { resolveExternalLogin, type ResolveDeps, type ResolvedUser } from '@/lib/sso/resolve-external-login';
 import { issueSessionCookie } from '@/lib/session-cookie';
 import { logAudit } from '@/lib/audit';
-import { OAUTH_STATE_COOKIE } from '@/lib/globauth-oauth';
+import { OAUTH_STATE_COOKIE, OAUTH_COURSE_COOKIE, isValidCourseId } from '@/lib/globauth-oauth';
 
 /** glob-auth provider 식별자 — ExternalIdentity.provider 값(AuthProvider enum). */
 const PROVIDER = 'SAAS' as const;
@@ -103,6 +103,55 @@ async function syncProfile(user: ResolvedUser, info: { email: string; name: stri
   return { ...user, ...data };
 }
 
+/** 페이지 응답 래퍼(배열 / {data:[]} / {data:{data:[]}})에서 항목 배열을 추출. */
+function extractList(json: unknown): unknown[] {
+  if (Array.isArray(json)) return json;
+  const d = (json as { data?: unknown } | null)?.data;
+  if (Array.isArray(d)) return d;
+  const dd = (d as { data?: unknown } | null)?.data;
+  if (Array.isArray(dd)) return dd;
+  return [];
+}
+
+/** glob 수강목록(`/my/permission/v3/simple-enrollments`)에서 이 유저의 course_id 집합을 가져온다. */
+async function fetchGlobCourseIds(apiEndpoint: string, accessToken: string): Promise<Set<string>> {
+  const url = new URL(`${apiEndpoint}/my/permission/v3/simple-enrollments`);
+  url.searchParams.set('per_page', '100');
+  const res = await fetch(url, { headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' } });
+  if (!res.ok) throw new Error(`enrollments fetch failed: ${res.status}`);
+  const ids = new Set<string>();
+  for (const it of extractList(await res.json())) {
+    const cid = (it as Record<string, unknown>)['course_id'];
+    if (typeof cid === 'string' && cid) ids.add(cid);
+  }
+  return ids;
+}
+
+/**
+ * 진입 course_id로 campfire 클래스 입장을 처리한다.
+ * 1) glob 수강목록에 실제로 있는지 검증 (URL 조작으로 미수강 코스 가입 차단)
+ * 2) Class.id = course_id 존재 확인 (없으면 입장 불가 — 자동 생성 안 함)
+ * 3) enrollment 없으면 생성(자동 가입)
+ * 입장할 클래스 chat 경로를 반환. 부적격이면 null(홈으로 폴백).
+ */
+async function resolveEntry(courseId: string, userId: string, enrolledCourseIds: Set<string>, origin: string): Promise<URL | null> {
+  if (!enrolledCourseIds.has(courseId)) {
+    console.warn(`[oauth:callback] 진입 course_id가 glob 수강목록에 없음 — 자동가입 스킵: ${courseId}`);
+    return null;
+  }
+  const cls = await prisma.class.findUnique({ where: { id: courseId }, select: { id: true } });
+  if (!cls) {
+    console.warn(`[oauth:callback] course '${courseId}' 해당 Class 없음 — 입장 불가(미개설)`);
+    return null;
+  }
+  await prisma.enrollment.upsert({
+    where: { userId_classId: { userId, classId: cls.id } },
+    create: { userId, classId: cls.id },
+    update: {},
+  });
+  return new URL(`/c/${cls.id}/chat`, origin);
+}
+
 /**
  * glob-auth OAuth 콜백.
  * state(CSRF) 검증 → code 교환 → /api/me 조회 → 사용자 수렴 → campfire 세션 발급.
@@ -148,10 +197,20 @@ export async function GET(req: NextRequest) {
     // glob-auth(원본) 기준으로 프로필 최신화 후 그 값으로 세션 발급.
     const user = await syncProfile(resolved, { email: info.email, name: info.name });
 
-    await issueSessionCookie(user);
-    await logAudit({ userId: user.id, action: 'SSO_LOGIN', target: PROVIDER });
+    // 진입 course_id가 있으면: glob 수강 검증 → Class 확인 → enrollment 자동가입 → 해당 클래스로.
+    let dest = new URL('/', req.nextUrl.origin);
+    const courseId = cookieStore.get(OAUTH_COURSE_COOKIE)?.value;
+    cookieStore.delete(OAUTH_COURSE_COOKIE);
+    if (isValidCourseId(courseId)) {
+      const enrolled = await fetchGlobCourseIds(apiEndpoint, accessToken);
+      const entry = await resolveEntry(courseId, user.id, enrolled, req.nextUrl.origin);
+      if (entry) dest = entry;
+    }
 
-    return NextResponse.redirect(new URL('/', req.nextUrl.origin));
+    await issueSessionCookie(user);
+    await logAudit({ userId: user.id, action: 'SSO_LOGIN', target: PROVIDER, details: isValidCourseId(courseId) ? { courseId } : undefined });
+
+    return NextResponse.redirect(dest);
   } catch (err) {
     console.error('[oauth:callback] 로그인 실패:', err instanceof Error ? err.message : err);
     return NextResponse.redirect(loginUrl);

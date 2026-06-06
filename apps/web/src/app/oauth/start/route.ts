@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { env } from '@/lib/env';
-import { OAUTH_STATE_COOKIE } from '@/lib/globauth-oauth';
+import { OAUTH_STATE_COOKIE, OAUTH_COURSE_COOKIE, isValidCourseId } from '@/lib/globauth-oauth';
 
-/** state 유효시간(초). 로그인 왕복에 충분하면서 짧게. */
+/** state/course 쿠키 유효시간(초). 로그인 왕복에 충분하면서 짧게. */
 const STATE_TTL_SEC = 600;
 
 /**
@@ -38,14 +38,27 @@ export async function GET(req: NextRequest) {
   authorizeUrl.searchParams.set('scope', scope);
   authorizeUrl.searchParams.set('state', state);
 
+  const secure = redirectUri.startsWith('https');
   const cookieStore = await cookies();
   cookieStore.set(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/oauth',
     maxAge: STATE_TTL_SEC,
-    secure: redirectUri.startsWith('https'),
+    secure,
   });
+
+  // 부트캠프 등에서 진입한 course_id를 콜백까지 전달(자동가입 대상). 형식 검증 후에만 저장.
+  const courseId = req.nextUrl.searchParams.get('course_id');
+  if (isValidCourseId(courseId)) {
+    cookieStore.set(OAUTH_COURSE_COOKIE, courseId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/oauth',
+      maxAge: STATE_TTL_SEC,
+      secure,
+    });
+  }
 
   return NextResponse.redirect(authorizeUrl);
 }
