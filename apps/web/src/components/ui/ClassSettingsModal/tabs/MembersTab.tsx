@@ -188,10 +188,10 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
 }
 
 const ROLE_BADGE_CLASS: Record<string, string> = {
-  INSTRUCTOR: 'bg-orange-500/15 text-orange-300',
-  ASSISTANT: 'bg-amber-500/15 text-amber-300',
-  MANAGER: 'bg-sky-500/15 text-sky-300',
-  MENTOR: 'bg-emerald-500/15 text-emerald-300',
+  INSTRUCTOR: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+  ASSISTANT: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  MANAGER: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  MENTOR: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   STUDENT: 'bg-control/60 text-hover-foreground',
 };
 

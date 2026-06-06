@@ -31,8 +31,8 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
   // 세션 미활성 → 생성 UI
   if (!state.isActive) {
     return (
-      <div className="flex flex-col gap-4 rounded-lg border border-zinc-700 bg-zinc-800/50 p-4">
-        <h3 className="text-sm font-semibold text-white">브레이크아웃 룸</h3>
+      <div className="flex flex-col gap-4 rounded-lg border border-control bg-surface-panel/50 p-4">
+        <h3 className="text-sm font-semibold text-foreground-strong">브레이크아웃 룸</h3>
 
         <div className="flex items-center gap-3">
           <label className="text-xs text-muted-foreground">룸 수</label>
@@ -42,20 +42,20 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
             onChange={(e) => setRoomCount(clampNumberInputToRange(e.target.value, BREAKOUT_ROOM_COUNT_MIN, BREAKOUT_ROOM_COUNT_MAX))}
             min={BREAKOUT_ROOM_COUNT_MIN}
             max={BREAKOUT_ROOM_COUNT_MAX}
-            className="w-16 rounded bg-[#232428] px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+            className="w-16 rounded bg-input-bg px-2 py-1 text-sm text-foreground-strong focus:outline-none focus:ring-1 focus:ring-orange-500"
           />
         </div>
 
         <div className="flex gap-2">
           <button
             onClick={() => setMode('self-select')}
-            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'self-select' ? 'bg-orange-600 text-white' : 'bg-[#232428] text-muted-foreground hover:bg-hover'}`}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'self-select' ? 'bg-orange-600 text-white' : 'bg-popover text-muted-foreground hover:bg-hover'}`}
           >
             학생 자유 선택
           </button>
           <button
             onClick={() => setMode('assigned')}
-            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'assigned' ? 'bg-orange-600 text-white' : 'bg-[#232428] text-muted-foreground hover:bg-hover'}`}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs ${mode === 'assigned' ? 'bg-orange-600 text-white' : 'bg-popover text-muted-foreground hover:bg-hover'}`}
           >
             강사 배정
           </button>
@@ -79,9 +79,9 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
                 onChange={(e) => setDuration(clampNumberInputToRange(e.target.value, BREAKOUT_DURATION_MIN_MIN, BREAKOUT_DURATION_MIN_MAX))}
                 min={BREAKOUT_DURATION_MIN_MIN}
                 max={BREAKOUT_DURATION_MIN_MAX}
-                className="w-14 rounded bg-[#232428] px-2 py-1 text-sm text-white focus:outline-none"
+                className="w-14 rounded bg-input-bg px-2 py-1 text-sm text-foreground-strong focus:outline-none"
               />
-              <span className="text-xs text-zinc-500">분</span>
+              <span className="text-xs text-subtle-foreground">분</span>
             </div>
           )}
         </div>
@@ -99,9 +99,9 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
 
   // 세션 활성 → 관리 UI
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-zinc-700 bg-zinc-800/50 p-4">
+    <div className="flex flex-col gap-3 rounded-lg border border-control bg-surface-panel/50 p-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-white">브레이크아웃 룸 진행 중</h3>
+        <h3 className="text-sm font-semibold text-foreground-strong">브레이크아웃 룸 진행 중</h3>
         <button
           onClick={onCloseBreakout}
           className="flex items-center gap-1 rounded bg-red-600/20 px-2 py-1 text-xs text-red-400 hover:bg-red-600/30"
@@ -119,11 +119,11 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
       {/* 룸 목록 */}
       <div className="space-y-1.5">
         {state.rooms.map((room) => (
-          <div key={room.id} className="flex items-center justify-between rounded bg-[#232428] px-3 py-2">
+          <div key={room.id} className="flex items-center justify-between rounded bg-popover px-3 py-2">
             <div className="flex items-center gap-2">
-              <Users size={12} className="text-zinc-500" />
-              <span className="text-xs text-zinc-300">{room.name}</span>
-              <span className="text-[10px] text-zinc-600">{room.participants.length}명</span>
+              <Users size={12} className="text-subtle-foreground" />
+              <span className="text-xs text-hover-foreground">{room.name}</span>
+              <span className="text-[10px] text-subtle-foreground">{room.participants.length}명</span>
             </div>
             {findHelpRequesterInRoom(room.participants, state.helpRequests) && (
               <button
@@ -154,7 +154,7 @@ export function BreakoutPanel({ state, onCreateBreakout, onCloseBreakout, onBroa
             }
           }}
           placeholder="전체 공지..."
-          className="flex-1 rounded bg-[#232428] px-2 py-1.5 text-xs text-white placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="flex-1 rounded bg-input-bg px-2 py-1.5 text-xs text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
         <button
           onClick={() => { if (broadcastMsg.trim()) { onBroadcast(broadcastMsg.trim()); setBroadcastMsg(''); } }}
@@ -181,7 +181,7 @@ function TimerBar({ endsAt }: { endsAt: number }) {
   const display = formatBreakoutTimerDisplay(remaining);
 
   return (
-    <div className={`rounded px-3 py-1.5 text-center text-xs font-mono ${display.isUrgent ? 'bg-red-600/20 text-red-400' : 'bg-[#232428] text-muted-foreground'}`}>
+    <div className={`rounded px-3 py-1.5 text-center text-xs font-mono ${display.isUrgent ? 'bg-red-600/20 text-red-400' : 'bg-popover text-muted-foreground'}`}>
       남은 시간: {display.label}
     </div>
   );

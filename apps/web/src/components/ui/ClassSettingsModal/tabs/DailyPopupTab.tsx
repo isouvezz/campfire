@@ -207,7 +207,7 @@ function ToolbarButton({
       aria-label={label}
       aria-pressed={active}
       className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
-        active ? 'bg-orange-500/20 text-orange-200' : 'text-muted-foreground hover:bg-control hover:text-foreground-strong'
+        active ? 'bg-orange-500/20 text-orange-700 dark:text-orange-200' : 'text-muted-foreground hover:bg-control hover:text-foreground-strong'
       }`}
     >
       {children}

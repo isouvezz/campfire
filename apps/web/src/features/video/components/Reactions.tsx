@@ -101,7 +101,7 @@ export function ReactionPicker() {
         onClick={() => setOpen((v) => !v)}
         aria-label="리액션"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-zinc-600 hover:text-white"
+        className="flex items-center gap-1.5 rounded-full bg-control/50 px-3.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-control-strong hover:text-foreground-strong"
       >
         <Smile size={15} />
         <span className="hidden sm:inline">리액션</span>
@@ -111,7 +111,7 @@ export function ReactionPicker() {
         onClose={() => setOpen(false)}
         anchorRef={btnRef}
         align="center"
-        panelClassName="flex gap-1 rounded-full border border-zinc-700 bg-zinc-800 px-2 py-1.5 shadow-xl"
+        panelClassName="flex gap-1 rounded-full border border-control bg-surface-raised px-2 py-1.5 shadow-xl"
       >
         {REACTION_EMOJIS.map((emoji) => (
           <button

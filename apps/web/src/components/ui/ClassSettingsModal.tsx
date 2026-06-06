@@ -65,7 +65,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
                 onClick={() => setTab(id)}
                 className={`rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                   tab === id
-                    ? 'bg-orange-600/15 text-orange-200'
+                    ? 'bg-orange-600/15 text-orange-700 dark:text-orange-200'
                     : 'text-muted-foreground hover:bg-control/50 hover:text-foreground-bright'
                 }`}
               >

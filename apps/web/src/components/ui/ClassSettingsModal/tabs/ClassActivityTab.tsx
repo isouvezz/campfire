@@ -141,7 +141,7 @@ export function ClassActivityTab({ classId }: Props) {
               <span className="h-2 w-2 rounded-full bg-yellow-500" aria-hidden /> {summary.idle}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-zinc-500" aria-hidden /> {summary.offline}
+              <span className="h-2 w-2 rounded-full bg-subtle-foreground" aria-hidden /> {summary.offline}
             </span>
           </div>
           <div className="relative">

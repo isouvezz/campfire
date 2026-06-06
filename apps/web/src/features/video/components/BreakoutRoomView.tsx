@@ -19,7 +19,7 @@ export function BreakoutRoomView({ roomName, token, serverUrl, broadcastMessage,
   return (
     <div className="flex h-full flex-col bg-zinc-950">
       {/* 헤더 */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
+      <div className="flex items-center justify-between border-b border-border bg-surface-panel px-4 py-2">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-orange-400">{roomName}</span>
           {timerEndsAt && <TimerDisplay endsAt={timerEndsAt} />}
@@ -34,7 +34,7 @@ export function BreakoutRoomView({ roomName, token, serverUrl, broadcastMessage,
           </button>
           <button
             onClick={onLeave}
-            className="flex items-center gap-1 rounded-lg bg-zinc-800 px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
+            className="flex items-center gap-1 rounded-lg bg-control px-3 py-1 text-xs text-hover-foreground hover:bg-control-strong"
           >
             <ArrowLeft size={14} />
             <span>메인으로 돌아가기</span>
@@ -83,7 +83,7 @@ function TimerDisplay({ endsAt }: { endsAt: number }) {
   const secs = Math.floor((remaining % 60000) / 1000);
 
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-mono ${remaining < 60000 ? 'bg-red-600/20 text-red-400' : 'bg-zinc-800 text-muted-foreground'}`}>
+    <span className={`rounded px-2 py-0.5 text-xs font-mono ${remaining < 60000 ? 'bg-red-600/20 text-red-400' : 'bg-control text-muted-foreground'}`}>
       {mins}:{secs.toString().padStart(2, '0')}
     </span>
   );

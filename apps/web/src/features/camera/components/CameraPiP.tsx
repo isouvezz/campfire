@@ -185,7 +185,7 @@ export function CameraPiP() {
         onClick={toggleMinimized}
         aria-label="카메라 펼치기"
         style={{ position: 'fixed' }}
-        className="z-[45] right-3 top-[calc(env(safe-area-inset-top,0px)+3.5rem)] overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl"
+        className="z-[45] right-3 top-[calc(env(safe-area-inset-top,0px)+3.5rem)] overflow-hidden rounded-xl border border-control bg-popover shadow-2xl"
       >
         <div className="relative h-[54px] w-24">
           {!isCamOff && localStream ? (
@@ -215,7 +215,7 @@ export function CameraPiP() {
         opacity: pos === null ? 0 : 1,
         pointerEvents: pos === null ? 'none' : undefined,
       }}
-      className={`z-[45] select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl ${
+      className={`z-[45] select-none overflow-hidden rounded-lg border border-zinc-700 bg-popover shadow-2xl ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >
@@ -283,7 +283,7 @@ export function CameraPiP() {
           <PipDeviceMenu />
           <button
             onClick={toggleMinimized}
-            className="rounded p-1.5 bg-zinc-700 text-zinc-300 hover:bg-zinc-600"
+            className="rounded p-1.5 bg-control text-hover-foreground hover:bg-control-strong"
             title={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
             aria-label={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
           >
@@ -293,8 +293,8 @@ export function CameraPiP() {
             onClick={() => setUserEnabled(!userEnabled)}
             className={`rounded p-1.5 ${
               isCamOff
-                ? 'bg-zinc-700 text-muted-foreground'
-                : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'
+                ? 'bg-control text-muted-foreground'
+                : 'bg-control text-hover-foreground hover:bg-control-strong'
             }`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
             aria-label={isCamOff ? '카메라 켜기' : '카메라 끄기'}

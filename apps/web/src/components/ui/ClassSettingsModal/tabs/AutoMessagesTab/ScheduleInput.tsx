@@ -34,7 +34,7 @@ export function ScheduleInput({ value, onChange }: Props) {
             onClick={() => onChange({ ...value, freq: f })}
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
               value.freq === f
-                ? 'border-orange-500/40 bg-orange-500/10 text-orange-200'
+                ? 'border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-200'
                 : 'border-control bg-hover text-muted-foreground hover:border-control-strong hover:text-foreground-bright'
             }`}
           >
@@ -54,7 +54,7 @@ export function ScheduleInput({ value, onChange }: Props) {
                 onClick={() => toggleDay(d.idx)}
                 className={`h-9 w-9 rounded-lg border text-xs font-medium transition-colors ${
                   active
-                    ? 'border-orange-500/40 bg-orange-500/10 text-orange-200'
+                    ? 'border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-200'
                     : 'border-control bg-hover text-muted-foreground hover:border-control-strong hover:text-foreground-bright'
                 }`}
               >

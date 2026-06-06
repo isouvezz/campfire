@@ -170,7 +170,7 @@ export function LoungeTab({ classId }: { classId: string }) {
         />
         <label
           htmlFor="lounge-map-upload"
-          className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-control-strong px-3 py-2 text-xs text-hover-foreground transition-colors hover:border-zinc-400 hover:text-foreground-strong ${uploading ? 'pointer-events-none opacity-50' : ''}`}
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-control-strong px-3 py-2 text-xs text-hover-foreground transition-colors hover:border-control-strong hover:text-foreground-strong ${uploading ? 'pointer-events-none opacity-50' : ''}`}
         >
           {uploading ? '업로드 중…' : '이미지 선택 및 업로드'}
         </label>

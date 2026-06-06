@@ -396,15 +396,15 @@ function RaisedHandsPanel() {
   if (raised.length === 0) return null;
 
   return (
-    <div className="absolute right-3 top-3 w-44 max-h-32 sm:left-auto sm:max-h-none sm:w-56 sm:max-w-[80vw] z-30 rounded-lg border border-amber-400/40 bg-[#232428]/95 shadow-xl backdrop-blur-sm overflow-hidden">
+    <div className="absolute right-3 top-3 w-44 max-h-32 sm:left-auto sm:max-h-none sm:w-56 sm:max-w-[80vw] z-30 rounded-lg border border-amber-400/40 bg-popover/95 shadow-xl backdrop-blur-sm overflow-hidden">
       <div className="flex items-center gap-1.5 border-b border-amber-400/20 px-3 py-2 text-[12px] font-semibold text-amber-300">
         <Hand size={13} className="animate-pulse" />
         손 든 참가자 ({raised.length})
       </div>
       <ol className="max-h-64 overflow-y-auto py-1">
         {raised.map((p, i) => (
-          <li key={p.identity} className="flex items-center gap-2 px-3 py-1.5 text-[12px] text-zinc-200">
-            <span className="w-4 text-center text-[10px] text-zinc-500">{i + 1}</span>
+          <li key={p.identity} className="flex items-center gap-2 px-3 py-1.5 text-[12px] text-foreground-bright">
+            <span className="w-4 text-center text-[10px] text-subtle-foreground">{i + 1}</span>
             <span className="truncate">{p.name || p.identity}</span>
           </li>
         ))}
@@ -436,7 +436,7 @@ function ViewerBanner({ onSwitchToPublisher }: { onSwitchToPublisher?: () => voi
           onCancel={() => setConfirmOpen(false)}
         />
       )}
-      <div className="flex items-center justify-between gap-3 border-b border-zinc-700/60 bg-zinc-800/80 px-4 py-2 text-[12px] text-zinc-300">
+      <div className="flex items-center justify-between gap-3 border-b border-control/60 bg-surface-panel/80 px-4 py-2 text-[12px] text-hover-foreground">
         <span className="flex items-center gap-1.5">
           <span aria-hidden>📱</span>
           <span>다른 디바이스에서 카메라 사용 중 · 시청 전용 모드</span>
@@ -800,7 +800,7 @@ function MoreActionsMenu({
         onClick={() => setOpen((v) => !v)}
         aria-label="더보기"
         aria-expanded={open}
-        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 sm:px-3.5 sm:py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-zinc-600 hover:text-white"
+        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-control/50 sm:px-3.5 sm:py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-control-strong hover:text-foreground-strong"
       >
         <MoreHorizontal size={15} />
         <span className="hidden lg:inline">더보기</span>
@@ -810,11 +810,11 @@ function MoreActionsMenu({
         onClose={() => setOpen(false)}
         anchorRef={btnRef}
         align="right"
-        panelClassName="max-h-[calc(100vh-5rem)] w-56 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+        panelClassName="max-h-[calc(100vh-5rem)] w-56 overflow-y-auto rounded-lg border border-control bg-surface-raised py-1 shadow-xl"
       >
             {/* 모바일 전용 리액션 이모지 행 */}
-            <div className="sm:hidden border-b border-zinc-700/60 px-2 py-1.5">
-              <p className="mb-1 px-1 text-[10px] text-zinc-500">리액션</p>
+            <div className="sm:hidden border-b border-control/60 px-2 py-1.5">
+              <p className="mb-1 px-1 text-[10px] text-subtle-foreground">리액션</p>
               <div className="flex gap-0.5">
                 {REACTION_EMOJIS.map((emoji) => (
                   <button
@@ -867,7 +867,7 @@ function MoreActionsMenu({
             <MenuItem icon={<Settings size={14} />} label="설정" onClick={handle(onOpenSettings)} />
             {onCallAbsent && (
               <>
-                <div className="my-1 border-t border-zinc-700/60" />
+                <div className="my-1 border-t border-control/60" />
                 <MenuItem
                   icon={<Bell size={14} className="text-blue-400" />}
                   label="수강생 호출"
@@ -878,7 +878,7 @@ function MoreActionsMenu({
             {isModerator && (
               <>
                 {/* call-absent 블록이 이미 구분선을 그렸으면 중복 방지 */}
-                {!onCallAbsent && <div className="my-1 border-t border-zinc-700/60" />}
+                {!onCallAbsent && <div className="my-1 border-t border-control/60" />}
                 <MenuItem
                   icon={<MicOff size={14} className="text-red-400" />}
                   label="전체 음소거"
@@ -898,7 +898,7 @@ function MoreActionsMenu({
             {/* 강의 종료하기 — 모더레이터 전용, 메뉴 최하단. deleteRoom으로 전원 연결 종료 */}
             {onCloseLecture && (
               <>
-                <div className="my-1 border-t border-zinc-700/60" />
+                <div className="my-1 border-t border-control/60" />
                 <MenuItem
                   icon={<Power size={14} className="text-red-400" />}
                   label="강의 종료하기"
@@ -934,7 +934,7 @@ function MenuItem({
       className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         danger
           ? 'text-red-400 hover:bg-red-500/10'
-          : active ? 'bg-orange-600/15 text-orange-300' : 'text-zinc-200 hover:bg-zinc-700'
+          : active ? 'bg-orange-600/15 text-orange-300' : 'text-foreground-bright hover:bg-control'
       }`}
     >
       {icon}
@@ -1174,32 +1174,32 @@ function VideoControlBar({
 
   return (
     <>
-    <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-1.5 overflow-x-auto border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
+    <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-1.5 overflow-x-auto border-t border-border-strong bg-surface-panel px-2 sm:px-4 min-h-[60px] pb-[env(safe-area-inset-bottom)]">
       {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
-      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
+      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-control' : 'bg-red-600/80'}`}>
         <button
           onClick={() => { void handleToggleMic(); }}
-          className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
+          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isMicOn ? 'text-foreground-strong' : 'text-white'}`}
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
           <span className="hidden lg:inline">{isMicOn ? '마이크' : '음소거'}</span>
         </button>
-        <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
+        <div className="hidden sm:block h-4 w-px bg-control-strong/40" />
         <div className="hidden sm:block"><DeviceDropdown kind="audioinput" /></div>
       </div>
 
       {/* 카메라 */}
-      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
+      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-control' : 'bg-control/50'}`}>
         <button
           onClick={() => { void handleToggleCam(); }}
-          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-muted-foreground'}`}
+          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-foreground-strong' : 'text-muted-foreground'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
           <span className="hidden lg:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
-        <div className="hidden sm:block h-4 w-px bg-zinc-600/40" />
+        <div className="hidden sm:block h-4 w-px bg-control-strong/40" />
         <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
       </div>
 
@@ -1209,7 +1209,7 @@ function VideoControlBar({
         className={`hidden sm:flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
-            : 'bg-zinc-700/50 text-muted-foreground hover:bg-zinc-600 hover:text-white'
+            : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
         }`}
         title={isScreenOn ? '공유 중지' : '화면 공유 (소리를 같이 송출하려면 "탭" + "탭 오디오 공유" 체크)'}
         aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
@@ -1218,7 +1218,7 @@ function VideoControlBar({
         <span className="hidden lg:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
 
-      <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
+      <div className="hidden sm:block mx-1 h-6 w-px bg-control" />
       {/* 리액션은 모바일에서 숨김 — 폭 우선순위 낮음 (MoreActionsMenu에서 향후 통합 가능) */}
       <div className="hidden sm:block shrink-0"><ReactionPicker /></div>
       <button
@@ -1227,7 +1227,7 @@ function VideoControlBar({
         className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
           handRaised
             ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
-            : 'bg-zinc-700/50 text-muted-foreground hover:bg-zinc-600 hover:text-white'
+            : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
         }`}
       >
         <Hand size={15} className={handRaised ? 'animate-pulse' : ''} />
@@ -1283,7 +1283,7 @@ function VideoControlBar({
       </div>
 
       {/* 퇴장 */}
-      <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
+      <div className="hidden sm:block mx-1 h-6 w-px bg-control" />
       <button
         onClick={() => setConfirmState({ message: '강의에서 나가시겠습니까?', onConfirm: () => { setConfirmState(null); onDisconnect(); }, confirmLabel: '나가기' })}
         className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-red-600 sm:px-4 sm:py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
@@ -1305,8 +1305,8 @@ function VideoControlBar({
     )}
     {callDialogOpen && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !callSending && setCallDialogOpen(false)}>
-        <div role="dialog" aria-modal="true" aria-labelledby="call-absent-title" className="w-full max-w-md rounded-xl border border-[#232428] bg-surface p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-          <h3 id="call-absent-title" className="text-sm font-semibold text-white">수강생 호출</h3>
+        <div role="dialog" aria-modal="true" aria-labelledby="call-absent-title" className="w-full max-w-md rounded-xl border border-border-strong bg-surface p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <h3 id="call-absent-title" className="text-sm font-semibold text-foreground-strong">수강생 호출</h3>
           <p className="mt-1 text-xs text-muted-foreground">강의에 아직 들어오지 않은 수강생에게 DM으로 호출 메시지를 보냅니다.</p>
           <textarea
             ref={callTextareaRef}
@@ -1314,10 +1314,10 @@ function VideoControlBar({
             onChange={(e) => setCallMessage(e.target.value)}
             rows={3}
             maxLength={500}
-            className="mt-3 w-full resize-none rounded-lg border border-[#232428] bg-[#1e1f22] p-2.5 text-sm text-zinc-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500"
+            className="mt-3 w-full resize-none rounded-lg border border-border-strong bg-input-bg p-2.5 text-sm text-foreground-bright focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500"
           />
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" onClick={() => setCallDialogOpen(false)} disabled={callSending} className="rounded-lg px-3 py-1.5 text-sm text-zinc-300 hover:bg-zinc-700 disabled:opacity-50">취소</button>
+            <button type="button" onClick={() => setCallDialogOpen(false)} disabled={callSending} className="rounded-lg px-3 py-1.5 text-sm text-hover-foreground hover:bg-control disabled:opacity-50">취소</button>
             <button type="button" onClick={sendLectureCall} disabled={callSending} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{callSending ? '발송 중…' : '발송'}</button>
           </div>
         </div>
@@ -1423,17 +1423,17 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
 
       {/* 페이지네이션 — 모바일은 ‹ n/N › 압축, sm+는 번호 나열 + 카운트 */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-1.5 border-t border-zinc-800 bg-[#232428]/60 px-4 py-2">
+        <div className="flex items-center justify-center gap-1.5 border-t border-border bg-popover/60 px-4 py-2">
           <button
             onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
             disabled={safeCurrentPage === 0}
-            className="flex min-h-[40px] items-center rounded px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex min-h-[40px] items-center rounded px-3 py-1 text-xs text-hover-foreground hover:bg-control hover:text-foreground-strong disabled:opacity-30 disabled:hover:bg-transparent"
             aria-label="이전 페이지"
           >
             ←<span className="hidden sm:inline ml-1">이전</span>
           </button>
           {/* 모바일: 현재/전체 압축 표기 */}
-          <span className="sm:hidden min-w-[3rem] text-center text-xs font-medium tabular-nums text-zinc-200">
+          <span className="sm:hidden min-w-[3rem] text-center text-xs font-medium tabular-nums text-foreground-bright">
             {safeCurrentPage + 1} / {totalPages}
           </span>
           {/* sm+: 페이지 번호 나열 */}
@@ -1445,7 +1445,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
                 className={`h-7 w-7 rounded text-xs font-medium transition-colors ${
                   i === safeCurrentPage
                     ? 'bg-orange-600 text-white'
-                    : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'
+                    : 'text-hover-foreground hover:bg-control hover:text-foreground-strong'
                 }`}
               >
                 {i + 1}
@@ -1455,7 +1455,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
             disabled={safeCurrentPage >= totalPages - 1}
-            className="flex min-h-[40px] items-center rounded px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex min-h-[40px] items-center rounded px-3 py-1 text-xs text-hover-foreground hover:bg-control hover:text-foreground-strong disabled:opacity-30 disabled:hover:bg-transparent"
             aria-label="다음 페이지"
           >
             <span className="hidden sm:inline mr-1">다음</span>→
@@ -1672,7 +1672,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   return (
     <div
       ref={containerRef}
-      className={`fixed z-[45] w-48 select-none overflow-hidden rounded-lg border border-orange-500/40 bg-[#232428] shadow-2xl sm:w-80 ${
+      className={`fixed z-[45] w-48 select-none overflow-hidden rounded-lg border border-orange-500/40 bg-popover shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
       style={width ? { ...positioned, width } : positioned}
@@ -1766,14 +1766,14 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
         <div className="flex gap-1">
           <button
             onClick={() => { void handlePipToggleMic(); }}
-            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
+            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
             onClick={() => { void handlePipToggleCam(); }}
-            className={`rounded p-1.5 ${isCamOff ? 'bg-zinc-700 text-muted-foreground' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
+            className={`rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
             {isCamOff ? <VideoOff size={14} /> : <VideoIcon size={14} />}

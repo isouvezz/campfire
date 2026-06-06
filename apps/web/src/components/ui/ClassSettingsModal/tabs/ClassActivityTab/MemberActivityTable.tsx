@@ -15,8 +15,8 @@ const STATUS_DOT_COLOR: Record<DerivedStatus, string> = {
   ONLINE: 'bg-green-500',
   IDLE: 'bg-yellow-500',
   DND: 'bg-red-500',
-  INVISIBLE: 'bg-zinc-500',
-  OFFLINE: 'bg-zinc-500',
+  INVISIBLE: 'bg-subtle-foreground',
+  OFFLINE: 'bg-subtle-foreground',
 };
 
 const STATUS_LABEL: Record<DerivedStatus, string> = {

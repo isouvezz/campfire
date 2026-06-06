@@ -218,7 +218,7 @@ export function VoicePiPView({ onMaximize, onClose }: { onMaximize: () => void; 
   return createPortal(
     <div
       ref={containerRef}
-      className={`fixed z-[45] w-48 select-none overflow-hidden rounded-lg border border-orange-500/40 bg-[#232428] shadow-2xl sm:w-80 ${
+      className={`fixed z-[45] w-48 select-none overflow-hidden rounded-lg border border-orange-500/40 bg-popover shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
       style={width ? { ...positioned, width } : positioned}
@@ -297,18 +297,18 @@ export function VoicePiPView({ onMaximize, onClose }: { onMaximize: () => void; 
       <div className="absolute bottom-0 left-0 z-20 h-3.5 w-3.5 cursor-nesw-resize" style={{ touchAction: 'none' }} aria-hidden onPointerDown={(e) => onResizeDown(e, true)} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
 
       <div className="flex items-center justify-between px-3 py-2">
-        <div className="min-w-0 truncate text-xs text-zinc-400"><span className="hidden sm:inline">음성 참여중 </span>{participants.length}명</div>
+        <div className="min-w-0 truncate text-xs text-muted-foreground"><span className="hidden sm:inline">음성 참여중 </span>{participants.length}명</div>
         <div className="flex gap-1">
           <button
             onClick={() => { void handlePipToggleMic(); }}
-            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
+            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
             onClick={() => { void handlePipToggleCam(); }}
-            className={`rounded p-1.5 ${isCamOff ? 'bg-zinc-700 text-zinc-400' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
+            className={`rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
             {isCamOff ? <VideoOff size={14} /> : <VideoIcon size={14} />}
