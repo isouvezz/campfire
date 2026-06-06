@@ -98,6 +98,15 @@ describe('useTypingIndicator — 수신 만료', () => {
     expect(result.current.typingText).toBeNull();
   });
 
+  it('해당 보낸이의 메시지 도착 → 입력 중 즉시 제거(전송 후 잔류 방지)', () => {
+    const m = createMockSocket();
+    const { result } = renderHook(() => useTypingIndicator('ch1', m.socket));
+    act(() => { m.trigger('chat:typing', { channelId: 'ch1', userId: 'u1', userName: 'Alice' }); });
+    expect(result.current.typingText).toBe('Alice님이 입력 중...');
+    act(() => { m.trigger('chat:message:received', { channelId: 'ch1', userId: 'u1' }); });
+    expect(result.current.typingText).toBeNull();
+  });
+
   it('재접속 직후 replay typing은 무시', () => {
     const m = createMockSocket();
     const { result } = renderHook(() => useTypingIndicator('ch1', m.socket));

@@ -562,6 +562,19 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     }, 10000));
   });
 
+  // 타이핑 종료 — 클라가 전송/blur/유휴 시 보내는 명시적 stop을 방에 중계(이 핸들러가 없어
+  // 수신자가 만료까지 대기하던 버그). 백스톱 타이머도 정리. start와 동일하게 volatile.
+  socket.on('chat:typing:stop', (channelId: string) => {
+    if (typeof channelId !== 'string' || channelId.length === 0) return;
+    const key = `${socket.user.id}:${channelId}`;
+    const prev = typingTimers.get(key);
+    if (prev) { clearTimeout(prev); typingTimers.delete(key); }
+    socket.volatile.to(`channel:${channelId}`).emit('chat:typing:stop', {
+      channelId,
+      userId: socket.user.id,
+    });
+  });
+
   // 연결 해제 시 모든 타이핑 타이머 정리
   socket.on('disconnect', () => {
     for (const timer of typingTimers.values()) clearTimeout(timer);

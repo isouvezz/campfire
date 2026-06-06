@@ -66,6 +66,14 @@ export function useTypingIndicator(channelId: string | null, socket: Socket | nu
       setTypingUsers((prev) => prev.filter((u) => u.userId !== payload.userId));
     }
 
+    // 메시지가 도착하면 그 보낸이의 입력 중 표시를 즉시 제거 — 전송=타이핑 종료(슬랙/디스코드 동일).
+    // 명시적 stop이 유실돼도 메시지 도착만으로 인디케이터가 바로 사라져 "전송 후 잔류"를 막는다.
+    function handleMessage(payload: { channelId: string; userId: string }) {
+      if (payload.channelId !== channelId || !payload.userId) return;
+      clearExpiry(payload.userId);
+      setTypingUsers((prev) => prev.filter((u) => u.userId !== payload.userId));
+    }
+
     // (재)접속 시 쌓여 있던 typing 표시를 비우고, 직후 replay분을 잠시 무시.
     function handleConnect() {
       ignoreUntilRef.current = Date.now() + RECONNECT_IGNORE_MS;
@@ -75,10 +83,12 @@ export function useTypingIndicator(channelId: string | null, socket: Socket | nu
 
     socket.on('chat:typing', handleTyping);
     socket.on('chat:typing:stop', handleTypingStop);
+    socket.on('chat:message:received', handleMessage);
     socket.on('connect', handleConnect);
     return () => {
       socket.off('chat:typing', handleTyping);
       socket.off('chat:typing:stop', handleTypingStop);
+      socket.off('chat:message:received', handleMessage);
       socket.off('connect', handleConnect);
       clearAllExpiry();
     };
