@@ -33,7 +33,7 @@ export function MentionToastStack({ toasts, onSelect, onDismiss }: MentionToastS
           tabIndex={0}
           onClick={() => onSelect(t)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(t); } }}
-          className={`flex w-80 max-w-[90vw] cursor-pointer items-start gap-2.5 rounded-lg border border-[#3f4147] bg-[#2c2e35]/95 p-3 shadow-xl backdrop-blur-sm transition-colors hover:bg-[#34363d] ${t.exiting ? 'animate-mention-toast-out' : 'animate-mention-toast-in'}`}
+          className={`flex w-80 max-w-[90vw] cursor-pointer items-start gap-2.5 rounded-lg border border-border-strong bg-surface-raised/95 dark:border-[#3f4147] dark:bg-surface-panel/95 p-3 shadow-xl backdrop-blur-sm transition-colors hover:bg-surface-hover ${t.exiting ? 'animate-mention-toast-out' : 'animate-mention-toast-in'}`}
         >
           <Avatar userId={t.senderId} name={t.sender} avatarUrl={t.avatarUrl} size="sm" />
           <div className="min-w-0 flex-1">
@@ -41,15 +41,15 @@ export function MentionToastStack({ toasts, onSelect, onDismiss }: MentionToastS
               {t.isDm
                 ? <Mail size={13} className="shrink-0 text-blue-400" aria-hidden />
                 : <AtSign size={13} className="shrink-0 text-orange-400" aria-hidden />}
-              <span className="truncate text-sm font-semibold text-white">{t.sender}</span>
-              <span className="shrink-0 text-[11px] text-zinc-400">{t.isDm ? 'DM' : t.channelLabel}</span>
+              <span className="truncate text-sm font-semibold text-foreground-strong">{t.sender}</span>
+              <span className="shrink-0 text-[11px] text-muted-foreground">{t.isDm ? 'DM' : t.channelLabel}</span>
             </div>
-            <p className="mt-0.5 line-clamp-2 break-words text-[13px] text-zinc-300">{t.preview}</p>
+            <p className="mt-0.5 line-clamp-2 break-words text-[13px] text-hover-foreground">{t.preview}</p>
           </div>
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onDismiss(t.id); }}
-            className="-mr-1 -mt-1 shrink-0 rounded p-1 text-zinc-500 opacity-70 transition-opacity hover:opacity-100"
+            className="-mr-1 -mt-1 shrink-0 rounded p-1 text-subtle-foreground opacity-70 transition-opacity hover:opacity-100"
             aria-label="알림 닫기"
           >
             <X size={14} />

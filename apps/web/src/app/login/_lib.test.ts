@@ -288,9 +288,9 @@ describe('PAGE_CONTAINER_CLASSNAME', () => {
     expect(PAGE_CONTAINER_CLASSNAME).toMatch(/justify-center/);
   });
 
-  it('locks the dark page background (#1e1f22) — brand surface contract', () => {
-    // 브랜드 토큰. 다크 surface가 카드(#2c2e35)와 분리되도록 잠근다.
-    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/bg-\[#1e1f22\]/);
+  it('locks the page background token — brand surface contract', () => {
+    // 페이지 surface가 카드와 분리되도록 잠근다. (테마 토큰화: bg-[#1e1f22] → bg-code-bg, 다크값 동일)
+    expect(PAGE_CONTAINER_CLASSNAME).toMatch(/bg-code-bg/);
   });
 
   it('reserves horizontal padding so card never touches viewport edge on narrow screens', () => {
@@ -311,10 +311,11 @@ describe('LOGIN_CARD_CLASSNAME', () => {
     expect(LOGIN_CARD_CLASSNAME).toMatch(/\bp-/);
   });
 
-  it('carries dark card background (#2c2e35) distinct from page bg (#1e1f22)', () => {
-    // 카드와 페이지 배경이 시각 계층(layer)을 만든다 — 같은 색이 되면 카드 경계 사라진다.
-    expect(LOGIN_CARD_CLASSNAME).toMatch(/bg-\[#2c2e35\]/);
-    expect(LOGIN_CARD_CLASSNAME).not.toMatch(/bg-\[#1e1f22\]/);
+  it('carries raised card surface distinct from page bg (layer contract)', () => {
+    // 카드와 페이지 배경이 시각 계층(layer)을 만든다 — 같은 토큰이 되면 카드 경계 사라진다.
+    // 카드=surface-raised(가장 밝은 표면), 페이지=code-bg → 라이트/다크 모두 대비 유지.
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/bg-surface-panel/);
+    expect(LOGIN_CARD_CLASSNAME).not.toMatch(/bg-code-bg\b/);
   });
 
   it('has a border + shadow combination — card lift contract', () => {
@@ -397,9 +398,9 @@ describe('BRAND_TITLE_CLASSNAME', () => {
     expect(BRAND_TITLE_CLASSNAME).toMatch(/tracking-tight/);
   });
 
-  it('locks white foreground for max contrast on dark page bg', () => {
-    // 다크 surface에서 가독성 최상단 — 회귀로 회색이 되면 contrast가 떨어진다.
-    expect(BRAND_TITLE_CLASSNAME).toMatch(/text-white/);
+  it('locks strong foreground for max contrast on page bg', () => {
+    // 가독성 최상단 — 회귀로 회색이 되면 contrast가 떨어진다. (테마 토큰화: text-white → text-foreground-strong)
+    expect(BRAND_TITLE_CLASSNAME).toMatch(/text-foreground-strong/);
   });
 });
 
@@ -419,10 +420,10 @@ describe('BRAND_TAGLINE_CLASSNAME', () => {
     expect(BRAND_TAGLINE_CLASSNAME).toMatch(/mt-1\.5/);
   });
 
-  it('uses muted zinc-500 — subordinate to brand title', () => {
-    // 흰색 제목과 대조해 시각 위계를 만드는 회색 — 회귀로 흰색이 되면 위계 무너진다.
-    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/text-zinc-500/);
-    expect(BRAND_TAGLINE_CLASSNAME).not.toMatch(/text-white/);
+  it('uses muted subtle-foreground — subordinate to brand title', () => {
+    // 강조 제목과 대조해 시각 위계를 만드는 회색 — 회귀로 강조색이 되면 위계 무너진다. (테마 토큰화: text-zinc-500 → text-subtle-foreground)
+    expect(BRAND_TAGLINE_CLASSNAME).toMatch(/text-subtle-foreground/);
+    expect(BRAND_TAGLINE_CLASSNAME).not.toMatch(/text-foreground-strong/);
   });
 });
 

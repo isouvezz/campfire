@@ -102,12 +102,12 @@ export function ProfileFooter({
 
   if (isLoading) {
     return (
-      <div className="border-t border-[#202225] bg-[#232428] p-3">
-        <div className="flex items-center gap-2 px-1 py-0.5">
-          <div className="h-7 w-7 animate-pulse rounded-full bg-zinc-700" />
+      <div className="border-t border-border-strong bg-popover px-3 h-[61px] dark:h-[59px] flex items-center">
+        <div className="flex w-full items-center gap-2 px-1 py-0.5">
+          <div className="h-7 w-7 animate-pulse rounded-full bg-control" />
           <div className="flex-1 min-w-0">
-            <div className="h-3.5 w-20 animate-pulse rounded bg-zinc-700" />
-            <div className="mt-1 h-2.5 w-14 animate-pulse rounded bg-zinc-800" />
+            <div className="h-3.5 w-20 animate-pulse rounded bg-control" />
+            <div className="mt-1 h-2.5 w-14 animate-pulse rounded bg-hover" />
           </div>
         </div>
       </div>
@@ -115,16 +115,16 @@ export function ProfileFooter({
   }
 
   return (
-    <div ref={panelRef} className="border-t border-[#202225] bg-[#232428] p-3">
-      <div className="flex items-center">
+    <div ref={panelRef} className="border-t border-border-strong bg-popover px-3 h-[61px] dark:h-[59px] flex items-center">
+      <div className="flex w-full items-center">
         <button
           onClick={handleTogglePopup}
-          className="flex flex-1 min-w-0 items-center gap-2 rounded-md px-1 py-0.5 hover:bg-[#35373c]"
+          className="flex flex-1 min-w-0 items-center gap-2 rounded-md px-1 py-0.5 hover:bg-surface-hover"
         >
           <AvatarWithStatus userId={userId || undefined} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />
           <div className="flex-1 min-w-0 text-left">
-            <div className="truncate text-[13px] font-medium text-zinc-200">{userName}</div>
-            <div className="truncate text-[10px] text-zinc-500">
+            <div className="truncate text-[13px] font-medium text-foreground-bright">{userName}</div>
+            <div className="truncate text-[10px] text-subtle-foreground">
               {statusMessage ? (
                 <>{statusEmoji && <span className="mr-0.5">{statusEmoji}</span>}{statusMessage}</>
               ) : (
@@ -139,7 +139,7 @@ export function ProfileFooter({
               href={`/c/${selectedClassId}/captures`}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              className="ml-1 rounded p-2 text-muted-foreground hover:bg-hover hover:text-foreground-strong"
               title="클래스 모니터링 (새 탭)"
               aria-label="클래스 모니터링 열기"
             >
@@ -147,7 +147,7 @@ export function ProfileFooter({
             </a>
             <button
               onClick={onOpenClassSettings}
-              className="ml-1 rounded p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              className="ml-1 rounded p-2 text-muted-foreground hover:bg-hover hover:text-foreground-strong"
               title="설정"
               aria-label="설정 열기"
             >

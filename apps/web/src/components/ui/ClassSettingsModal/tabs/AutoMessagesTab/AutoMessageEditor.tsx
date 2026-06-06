@@ -75,26 +75,26 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-fade-in" onClick={onClose}>
-      <div className="flex h-[640px] max-h-[90vh] w-[680px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}>
-        <header className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-          <h3 className="text-base font-semibold text-white">{existing ? '자동 메시지 편집' : '자동 메시지 추가'}</h3>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+      <div className="flex h-[640px] max-h-[90vh] w-[680px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}>
+        <header className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+          <h3 className="text-base font-semibold text-foreground-strong">{existing ? '자동 메시지 편집' : '자동 메시지 추가'}</h3>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
             <X size={18} />
           </button>
         </header>
 
         <main className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          <label className="flex items-center gap-2 text-sm text-zinc-300">
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-4 w-4 rounded border-zinc-600 bg-[#2c2e35] text-orange-500 focus:ring-1 focus:ring-orange-500" />
+          <label className="flex items-center gap-2 text-sm text-hover-foreground">
+            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-4 w-4 rounded border-control-strong bg-surface-panel text-orange-500 focus:ring-1 focus:ring-orange-500" />
             활성화
           </label>
 
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">채널</label>
+            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">채널</label>
             <select
               value={channelId}
               onChange={(e) => setChannelId(e.target.value)}
-              className="w-full rounded-lg bg-[#2c2e35] px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-full rounded-lg bg-surface-panel px-3 py-2 text-sm text-foreground-strong focus:outline-none focus:ring-1 focus:ring-orange-500"
             >
               <option value="" disabled>채널을 선택하세요</option>
               {channels.map((ch) => (
@@ -104,14 +104,14 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">스케줄</label>
+            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">스케줄</label>
             <ScheduleInput value={schedule} onChange={setSchedule} />
-            <p className="mt-2 text-xs text-zinc-500">→ {previewLabel} 발송</p>
+            <p className="mt-2 text-xs text-subtle-foreground">→ {previewLabel} 발송</p>
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">메시지</label>
-            <div className="rounded-lg bg-[#2c2e35] [&_.ProseMirror]:min-h-[120px] [&_.ProseMirror]:px-3 [&_.ProseMirror]:py-2">
+            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">메시지</label>
+            <div className="rounded-lg bg-surface-panel [&_.ProseMirror]:min-h-[120px] [&_.ProseMirror]:px-3 [&_.ProseMirror]:py-2">
               <ChatInput
                 ref={chatRef}
                 composeMode
@@ -125,8 +125,8 @@ export function AutoMessageEditor({ classId, existing, onClose, onSave }: Props)
           </div>
         </main>
 
-        <footer className="flex justify-end gap-2 border-t border-[#202225] px-5 py-3">
-          <button onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-zinc-400 hover:text-white">취소</button>
+        <footer className="flex justify-end gap-2 border-t border-border-strong px-5 py-3">
+          <button onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground-strong">취소</button>
           <button onClick={handleSubmit} disabled={saving} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:opacity-50">
             {saving ? '저장 중…' : '저장'}
           </button>

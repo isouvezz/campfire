@@ -45,21 +45,21 @@ export function ClassDropdown({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-12 w-full items-center justify-between gap-2 border-b border-[#2c2e35] px-3 text-sm font-semibold text-white hover:bg-white/[0.04]"
+        className="flex h-12 w-full items-center justify-between gap-2 border-b border-border-strong dark:border-surface-panel px-3 text-sm font-semibold text-foreground-strong hover:bg-foreground-strong/[0.04]"
         aria-haspopup="menu"
         aria-expanded={open}
       >
         <span className="truncate">{current?.className ?? '클래스 선택'}</span>
         <ChevronDown
           size={16}
-          className={`shrink-0 text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute left-2 right-2 top-[calc(100%+4px)] z-40 overflow-hidden rounded-xl border border-[#3f4147] bg-[#2c2e35] shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-black/20"
+          className="absolute left-2 right-2 top-[calc(100%+4px)] z-40 overflow-hidden rounded-xl border border-control bg-surface-panel shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-black/20"
         >
           <div className="max-h-80 overflow-y-auto py-1">
             {current && (
@@ -67,7 +67,7 @@ export function ClassDropdown({
                 type="button"
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-white"
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground-strong"
               >
                 <Check size={14} className="shrink-0 text-orange-400" />
                 <span className="truncate">{current.className}</span>
@@ -76,8 +76,8 @@ export function ClassDropdown({
 
             {others.length > 0 && (
               <>
-                <div className="my-1 mx-3 border-t border-[#3a3c43]" />
-                <div className="px-3 pt-1 pb-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                <div className="my-1 mx-3 border-t border-surface-active" />
+                <div className="px-3 pt-1 pb-0.5 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
                   다른 클래스
                 </div>
                 {others.map((c) => (
@@ -86,7 +86,7 @@ export function ClassDropdown({
                     type="button"
                     role="menuitem"
                     onClick={() => { setOpen(false); onSelectClass(c.classId); }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-200 hover:bg-white/[0.04]"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground-bright hover:bg-foreground-strong/[0.04]"
                   >
                     <span className="ml-[18px] truncate">{c.className}</span>
                   </button>

@@ -289,7 +289,7 @@ export const ChatSidebar = memo(function ChatSidebar({
         {/* 보이스 채널 섹션 */}
         {channels.some((ch) => ch.type === 'VOICE') && (
           <div className="px-2 py-2">
-            <div className="flex items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="flex items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
               <span>🔊</span>
               <span>화상 채널</span>
             </div>
@@ -307,7 +307,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                   <li key={ch.id} className="group/voice relative" data-unread-jump={vHasUnread ? '' : undefined}>
                     <div className="relative flex items-center">
                       {vHasUnread && !isActive && (
-                        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
+                        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-campfire-500 dark:bg-white transition-all duration-200" />
                       )}
                       <button
                         onClick={() => onChannelSelect(ch)}
@@ -316,10 +316,10 @@ export const ChatSidebar = memo(function ChatSidebar({
                           isActive
                             ? 'bg-green-900/30 text-green-400'
                             : isViewing
-                              ? 'bg-[#35373c] text-white'
+                              ? 'bg-campfire-500/10 text-foreground-strong dark:bg-surface-hover'
                               : vHasUnread
-                                ? 'font-semibold text-white hover:bg-[#35373c]'
-                                : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                                ? 'font-semibold text-foreground-strong hover:bg-surface-hover'
+                                : 'text-subtle-foreground hover:bg-surface-hover hover:text-hover-foreground'
                         } ${isActive ? 'pr-7' : ''}`}
                       >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 opacity-60"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
@@ -330,14 +330,14 @@ export const ChatSidebar = memo(function ChatSidebar({
                           </span>
                         )}
                         {pList.length > 0 && (
-                          <span className="text-[10px] text-zinc-600">{pList.length}</span>
+                          <span className="text-[10px] text-faint-foreground">{pList.length}</span>
                         )}
                       </button>
                       {isActive && (
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); onVoiceLeave?.(); }}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 transition-colors hover:bg-red-600/20 hover:text-red-400"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-subtle-foreground transition-colors hover:bg-red-600/20 hover:text-red-400"
                           title="연결 끊기"
                           aria-label="연결 끊기"
                         >
@@ -353,11 +353,11 @@ export const ChatSidebar = memo(function ChatSidebar({
                           const isSpeaking = audioState?.isSpeaking ?? false;
                           const isMuted = audioState?.isMuted ?? false;
                           return (
-                            <div key={p.userId} className="flex items-center gap-2 py-0.5 text-[11px] text-zinc-500">
+                            <div key={p.userId} className="flex items-center gap-2 py-0.5 text-[11px] text-subtle-foreground">
                               <div className={`shrink-0 rounded-full ${isSpeaking ? 'ring-2 ring-green-400/60' : ''}`}>
                                 <AvatarWithStatus userId={p.userId} name={p.userName} avatarUrl={p.avatarUrl} size="xs" showStatus={false} />
                               </div>
-                              <span className={`flex-1 truncate ${isSpeaking ? 'text-zinc-300' : ''}`}>{p.userName}</span>
+                              <span className={`flex-1 truncate ${isSpeaking ? 'text-hover-foreground' : ''}`}>{p.userName}</span>
                               {isMuted && (
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 text-red-400" aria-label="뮤트">
                                   <line x1="1" y1="1" x2="23" y2="23" />
@@ -384,10 +384,10 @@ export const ChatSidebar = memo(function ChatSidebar({
             <button
               type="button"
               onClick={() => setHiddenCollapsed((v) => !v)}
-              className="flex w-full items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-200"
+              className="flex w-full items-center gap-1 px-1 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground-bright"
             >
               <span className="flex-1 text-left">숨김 채널</span>
-              <span className="text-zinc-600">{hiddenChannels.length}</span>
+              <span className="text-faint-foreground">{hiddenChannels.length}</span>
             </button>
             {!hiddenCollapsed && (
               <ul className="mt-1 space-y-1">
@@ -416,13 +416,13 @@ export const ChatSidebar = memo(function ChatSidebar({
         {selectedClassId && (
           <div className="px-2 py-2">
             <div className="flex items-center gap-1 px-1 py-0.5">
-              <span className="flex-1 text-[12px] font-semibold uppercase tracking-wider text-zinc-400">
+              <span className="flex-1 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
                 다이렉트 메시지
               </span>
               <button
                 type="button"
                 onClick={() => setShowNewDmModal(true)}
-                className="rounded p-1 text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+                className="rounded p-1 text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
                 title="새 메시지"
                 aria-label="새 메시지"
               >
@@ -438,16 +438,16 @@ export const ChatSidebar = memo(function ChatSidebar({
                   return (
                   <li key={dm.channelId} className="group/dm relative" data-unread-jump={hasDmUnread ? '' : undefined}>
                     {hasDmUnread && (
-                      <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
+                      <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-campfire-500 dark:bg-white transition-all duration-200" />
                     )}
                     <button
                       onClick={() => onDmSelect?.(dm.channelId, dm.otherUser.name)}
                       className={`flex w-full items-center gap-2 rounded px-2 py-1 text-[13px] text-left transition-all duration-150 ${
                         selectedChannelId === dm.channelId
-                          ? 'bg-[#3a3c42] text-white'
+                          ? 'bg-campfire-500/10 text-foreground-strong font-medium dark:bg-surface-active dark:font-normal'
                           : hasDmUnread
-                            ? 'font-semibold text-white hover:bg-[#35373c]'
-                            : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                            ? 'font-semibold text-foreground-strong hover:bg-surface-hover'
+                            : 'text-subtle-foreground hover:bg-surface-hover hover:text-hover-foreground'
                       }`}
                     >
                       <AvatarWithStatus userId={dm.otherUser.id} name={dm.otherUser.name} avatarUrl={dm.otherUser.avatarUrl} status={getUserStatus?.(dm.otherUser.id)} size="xs" />
@@ -461,7 +461,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); void handleHideDm(dm.channelId); }}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/dm:opacity-100"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-control hover:text-foreground group-hover/dm:opacity-100"
                       title="대화 숨기기"
                       aria-label="대화 숨기기"
                     >
@@ -766,7 +766,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
             <button
               type="button"
               onClick={onOpenCreateChannelModal}
-              className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+              className="rounded p-1 text-subtle-foreground transition-colors hover:bg-hover hover:text-hover-foreground"
               title="채널 만들기"
               aria-label="채널 만들기"
             >
@@ -775,7 +775,7 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
             <button
               type="button"
               onClick={() => setCreatingCategory(true)}
-              className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
+              className="rounded p-1 text-subtle-foreground transition-colors hover:bg-hover hover:text-hover-foreground"
               title="새 카테고리 추가"
               aria-label="새 카테고리 추가"
             >
@@ -839,12 +839,12 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
 
       <DragOverlay>
         {activeChannel ? (
-          <div className="flex items-center gap-1.5 rounded bg-[#3a3c42] px-2 py-1.5 text-[13px] text-white shadow-lg ring-1 ring-orange-500/40">
+          <div className="flex items-center gap-1.5 rounded bg-surface-active px-2 py-1.5 text-[13px] text-foreground-strong shadow-lg ring-1 ring-orange-500/40">
             <Hash size={15} className="opacity-60" />
             <span className="truncate">{activeChannel.name}</span>
           </div>
         ) : activeDragId && categories.some((c) => c.id === activeDragId) ? (
-          <div className="flex items-center gap-1 rounded bg-zinc-900 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200 shadow-lg ring-1 ring-orange-500/40">
+          <div className="flex items-center gap-1 rounded bg-modal px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-foreground-bright shadow-lg ring-1 ring-orange-500/40">
             <span className="truncate">{categories.find((c) => c.id === activeDragId)?.name}</span>
           </div>
         ) : null}
@@ -899,30 +899,30 @@ const SortableChannelItem = memo(function SortableChannelItem({
   return (
     <li ref={setNodeRef} style={style} className="group/ch relative" data-unread-jump={!isActive && (hasUnread || threadReplyUnread > 0) ? '' : undefined} {...attributes} {...(isDraggable ? listeners : {})}>
       {isActive && (
-        <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
+        <div className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-campfire-500 dark:bg-white transition-all duration-200" />
       )}
       {showBold && (
-        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-white transition-all duration-200" />
+        <div className="absolute -left-1 top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-r bg-foreground-strong transition-all duration-200" />
       )}
       <div className="relative flex items-center">
         <button
           onClick={onSelect}
           className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-all duration-150 ${
             isActive
-              ? 'bg-[#3a3c42] text-white'
+              ? 'bg-campfire-500/10 text-foreground-strong font-medium dark:bg-surface-active dark:font-normal'
               : showBold
-                ? 'font-semibold text-white hover:bg-[#35373c]'
-                : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                ? 'font-semibold text-foreground-strong hover:bg-surface-hover'
+                : 'text-subtle-foreground hover:bg-surface-hover hover:text-hover-foreground'
           } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         >
-          <Icon size={15} className="flex-shrink-0 opacity-60" />
-          <span className={`flex-1 truncate text-left ${muted ? 'text-zinc-600' : ''}`}>{ch.name}</span>
-          {muted && <BellOff size={12} className="flex-shrink-0 text-zinc-600" />}
+          <Icon size={15} className={`flex-shrink-0 ${isActive ? 'text-campfire-500 opacity-100 dark:text-current dark:opacity-60' : 'opacity-60'}`} />
+          <span className={`flex-1 truncate text-left ${muted ? 'text-faint-foreground' : ''}`}>{ch.name}</span>
+          {muted && <BellOff size={12} className="flex-shrink-0 text-faint-foreground" />}
           {threadReplyUnread > 0 && !isActive && (
             <span className="h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0 group-hover/ch:invisible" title={`스레드 답글 ${threadReplyUnread}개`} />
           )}
           {showBadge && (
-            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full ${muted ? 'bg-zinc-600' : 'bg-[#f04747]'} px-1.5 text-[10px] font-bold leading-none text-white group-hover/ch:invisible`}>
+            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full ${muted ? 'bg-control-strong' : 'bg-[#f04747]'} px-1.5 text-[10px] font-bold leading-none text-white group-hover/ch:invisible`}>
               {unread > 99 ? '99+' : unread}
             </span>
           )}

@@ -116,24 +116,24 @@ export function ClassActivityTab({ classId }: Props) {
   }
   if (mergedMembers === null) {
     return (
-      <div className="flex items-center justify-center p-12 text-zinc-500">
+      <div className="flex items-center justify-center p-12 text-subtle-foreground">
         <Loader2 className="mr-2 animate-spin" size={16} /> 불러오는 중...
       </div>
     );
   }
   if (mergedMembers.length === 0) {
-    return <div className="p-4 text-sm text-zinc-400">수강생이 아직 없습니다.</div>;
+    return <div className="p-4 text-sm text-muted-foreground">수강생이 아직 없습니다.</div>;
   }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-white">수강생 현황</h3>
-          <p className="mt-0.5 text-xs text-zinc-400">오늘 (KST) 기준 활동 통계. 30초마다 자동 갱신됩니다.</p>
+          <h3 className="text-base font-semibold text-foreground-strong">수강생 현황</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">오늘 (KST) 기준 활동 통계. 30초마다 자동 갱신됩니다.</p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-xs text-zinc-400" aria-label="상태 요약">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-label="상태 요약">
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden /> {summary.online}
             </span>
@@ -145,14 +145,14 @@ export function ClassActivityTab({ classId }: Props) {
             </span>
           </div>
           <div className="relative">
-            <Search size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-zinc-500" aria-hidden />
+            <Search size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-subtle-foreground" aria-hidden />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="이름 검색"
               aria-label="수강생 이름 검색"
-              className="w-40 rounded-lg bg-[#2c2e35] py-1.5 pl-7 pr-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-40 rounded-lg bg-surface-panel py-1.5 pl-7 pr-2 text-xs text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
             />
           </div>
         </div>

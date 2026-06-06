@@ -122,21 +122,21 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
         <InviteLinksSection classId={classId} assignableRoles={inviteAssignable} />
       )}
       <div className="relative">
-        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle-foreground" />
         <input
           type="text"
           value={search}
           placeholder="이름 또는 이메일로 검색"
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg bg-[#2c2e35] py-2.5 pl-9 pr-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="w-full rounded-lg bg-surface-panel py-2.5 pl-9 pr-3 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
       </div>
 
-      <ul className="divide-y divide-[#202225] overflow-hidden rounded-lg bg-[#2c2e35]">
-        {loading && <li className="px-4 py-6 text-center text-sm text-zinc-500">로딩…</li>}
+      <ul className="divide-y divide-border-strong overflow-hidden rounded-lg bg-surface-panel">
+        {loading && <li className="px-4 py-6 text-center text-sm text-subtle-foreground">로딩…</li>}
 
         {!loading && members.length === 0 && (
-          <li className="px-4 py-8 text-center text-sm text-zinc-500">멤버가 없습니다</li>
+          <li className="px-4 py-8 text-center text-sm text-subtle-foreground">멤버가 없습니다</li>
         )}
 
         {members.map((m) => {
@@ -151,12 +151,12 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
           const pending = actionPendingUserId === m.userId;
           return (
             <li key={m.userId} className="flex items-center gap-3 px-4 py-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-sm font-semibold text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-control text-sm font-semibold text-foreground-strong">
                 {m.name.charAt(0)}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-zinc-100">{m.name}</div>
-                <div className="truncate text-[11px] text-zinc-500">{m.email}</div>
+                <div className="truncate text-sm font-medium text-foreground">{m.name}</div>
+                <div className="truncate text-[11px] text-subtle-foreground">{m.email}</div>
               </div>
               <RoleSelect
                 role={m.role}
@@ -177,7 +177,7 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
                   <UserMinus size={11} />
                 </button>
               ) : (
-                <span className="shrink-0 text-[10px] text-zinc-600">{isSelf ? '본인' : ''}</span>
+                <span className="shrink-0 text-[10px] text-faint-foreground">{isSelf ? '본인' : ''}</span>
               )}
             </li>
           );
@@ -192,7 +192,7 @@ const ROLE_BADGE_CLASS: Record<string, string> = {
   ASSISTANT: 'bg-amber-500/15 text-amber-300',
   MANAGER: 'bg-sky-500/15 text-sky-300',
   MENTOR: 'bg-emerald-500/15 text-emerald-300',
-  STUDENT: 'bg-zinc-700/60 text-zinc-300',
+  STUDENT: 'bg-control/60 text-hover-foreground',
 };
 
 function RoleSelect({
@@ -211,7 +211,7 @@ function RoleSelect({
   onSelect: (next: ClassRole) => void;
 }) {
   const btnRef = useRef<HTMLButtonElement>(null);
-  const badge = ROLE_BADGE_CLASS[role] ?? 'bg-zinc-700/60 text-zinc-300';
+  const badge = ROLE_BADGE_CLASS[role] ?? 'bg-control/60 text-hover-foreground';
   const canChange = assignable.length > 0;
   // 선택지: 부여 가능 역할 + 현재 역할(중복 제거, ClassRole 표시 순서 유지)
   const items = RoleSchema.options.filter((r) => assignable.includes(r) || r === role);
@@ -259,7 +259,7 @@ function RoleSelect({
         onClose={() => onOpenChange(false)}
         anchorRef={btnRef}
         align="right"
-        panelClassName="w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+        panelClassName="w-40 rounded-lg border border-border-strong bg-surface-raised dark:border-control dark:bg-hover py-1 shadow-xl"
       >
         <div role="menu">
           {items.map((r) => (
@@ -267,11 +267,11 @@ function RoleSelect({
               key={r}
               role="menuitem"
               onClick={() => { onOpenChange(false); onSelect(r); }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-200 hover:bg-zinc-700"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-foreground-bright hover:bg-control"
             >
               {getRoleIcon(r)}
               <span className="flex-1">{getRoleLabel(r)}</span>
-              {r === role && <Check size={12} className="text-zinc-400" />}
+              {r === role && <Check size={12} className="text-muted-foreground" />}
             </button>
           ))}
         </div>

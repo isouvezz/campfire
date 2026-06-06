@@ -123,17 +123,17 @@ export function LinkPreview({ url }: LinkPreviewProps) {
   if (!loaded) {
     return (
       <div
-        className="mt-1.5 flex max-w-md overflow-hidden rounded-lg border border-zinc-700/50 bg-zinc-800/30 animate-pulse"
+        className="mt-1.5 flex max-w-md overflow-hidden rounded-lg border border-control/50 bg-hover/30 animate-pulse"
         aria-hidden="true"
       >
-        <div className="w-1 shrink-0 bg-zinc-700/60" />
+        <div className="w-1 shrink-0 bg-control/60" />
         <div className="flex flex-1 gap-3 p-3 min-w-0">
           <div className="flex-1 min-w-0 space-y-2">
-            <div className="h-3 w-16 rounded bg-zinc-700/60" />
-            <div className="h-4 w-3/4 rounded bg-zinc-700/60" />
-            <div className="h-3 w-full rounded bg-zinc-700/60" />
+            <div className="h-3 w-16 rounded bg-control/60" />
+            <div className="h-4 w-3/4 rounded bg-control/60" />
+            <div className="h-3 w-full rounded bg-control/60" />
           </div>
-          <div className="h-16 w-16 shrink-0 rounded bg-zinc-700/60" />
+          <div className="h-16 w-16 shrink-0 rounded bg-control/60" />
         </div>
       </div>
     );
@@ -146,10 +146,10 @@ export function LinkPreview({ url }: LinkPreviewProps) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="mt-1.5 flex max-w-md overflow-hidden rounded-lg border border-zinc-700/50 bg-zinc-800/50 transition-colors hover:bg-zinc-800"
+      className="mt-1.5 flex max-w-md overflow-hidden rounded-lg border border-control/50 bg-hover/50 transition-colors hover:bg-hover"
     >
       {/* 왼쪽 색상 바 */}
-      <div className="w-1 shrink-0 bg-zinc-600" />
+      <div className="w-1 shrink-0 bg-control-strong" />
 
       <div className="flex flex-1 gap-3 p-3 min-w-0">
         <div className="flex-1 min-w-0">
@@ -164,7 +164,7 @@ export function LinkPreview({ url }: LinkPreviewProps) {
                   onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                 />
               )}
-              <span className="text-[11px] text-zinc-500">{data.siteName}</span>
+              <span className="text-[11px] text-subtle-foreground">{data.siteName}</span>
             </div>
           )}
 
@@ -175,7 +175,7 @@ export function LinkPreview({ url }: LinkPreviewProps) {
 
           {/* 설명 */}
           {data.description && (
-            <p className="mt-0.5 text-xs text-zinc-500 line-clamp-2">{data.description}</p>
+            <p className="mt-0.5 text-xs text-subtle-foreground line-clamp-2">{data.description}</p>
           )}
         </div>
 

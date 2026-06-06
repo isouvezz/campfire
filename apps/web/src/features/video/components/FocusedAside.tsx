@@ -188,7 +188,7 @@ const Tile = memo(function Tile({ participant }: { participant: LocalParticipant
 
   // skeleton — 카메라 OFF 또는 publication 없음
   return (
-    <div className="flex aspect-video shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg bg-zinc-900 text-xs text-zinc-400">
+    <div className="flex aspect-video shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg bg-zinc-900 text-xs text-muted-foreground">
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-700 text-base font-bold text-zinc-300">
         {initial}
       </div>

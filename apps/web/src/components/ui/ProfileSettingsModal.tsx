@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X, Check, Camera, Key, UserX } from 'lucide-react';
+import { X, Check, Camera, Key, UserX, Sun, Moon, Monitor } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { Avatar } from './Avatar';
 import { useEscClose } from '@/hooks/useEscClose';
@@ -30,6 +31,7 @@ export function ProfileSettingsModal({
   onClose,
   onUpdateProfile,
 }: ProfileSettingsModalProps) {
+  const { theme, setTheme } = useTheme();
   const [name, setName] = useState(userName);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(userAvatarUrl ?? null);
   const [isUploading, setIsUploading] = useState(false);
@@ -210,11 +212,11 @@ export function ProfileSettingsModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] bg-black/60 animate-fade-in" onClick={onClose} />
-      <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="프로필 설정" className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
+      <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="프로필 설정" className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-border-strong bg-surface shadow-2xl">
         {/* 헤더 */}
-        <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
-          <h2 className="text-lg font-semibold text-white">프로필 설정</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="닫기">
+        <div className="flex items-center justify-between border-b border-border-strong px-6 py-4">
+          <h2 className="text-lg font-semibold text-foreground-strong">프로필 설정</h2>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong" aria-label="닫기">
             <X size={18} />
           </button>
         </div>
@@ -249,21 +251,49 @@ export function ProfileSettingsModal({
           {avatarUrl && (
             <button
               onClick={() => setAvatarUrl(null)}
-              className="text-xs text-zinc-500 hover:text-zinc-300"
+              className="text-xs text-subtle-foreground hover:text-hover-foreground"
             >
               아바타 제거
             </button>
           )}
           <div className="text-center">
-            <div className="text-lg font-medium text-white">{name || userName}</div>
-            <div className="text-sm text-zinc-500">{userEmail}</div>
+            <div className="text-lg font-medium text-foreground-strong">{name || userName}</div>
+            <div className="text-sm text-subtle-foreground">{userEmail}</div>
           </div>
         </div>
 
         {/* 설정 폼 */}
-        <div className="space-y-4 border-t border-[#202225] px-6 py-4">
+        <div className="space-y-4 border-t border-border-strong px-6 py-4">
           <div>
-            <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+            <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">테마</label>
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-hover/60 p-1">
+              {([
+                { value: 'light', label: '라이트', Icon: Sun },
+                { value: 'dark', label: '다크', Icon: Moon },
+                { value: 'system', label: '시스템', Icon: Monitor },
+              ] as const).map((opt) => {
+                const active = theme === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setTheme(opt.value)}
+                    aria-pressed={active}
+                    className={`flex flex-col items-center gap-1.5 rounded-lg py-2.5 text-xs font-medium transition-all ${
+                      active
+                        ? 'bg-surface-raised text-campfire-500 shadow-sm ring-1 ring-border'
+                        : 'text-muted-foreground hover:text-foreground-strong'
+                    }`}
+                  >
+                    <opt.Icon size={18} strokeWidth={2} />
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
               표시 이름
             </label>
             <input
@@ -271,15 +301,15 @@ export function ProfileSettingsModal({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+              className="w-full rounded-lg border border-control/80 bg-hover/80 px-3.5 py-2.5 text-sm text-foreground-strong transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
               maxLength={30}
             />
-            <p className="mt-1 text-right text-[10px] text-zinc-600">{name.length}/30</p>
+            <p className="mt-1 text-right text-[10px] text-faint-foreground">{name.length}/30</p>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">역할</label>
-            <div className="rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-400">
+            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">역할</label>
+            <div className="rounded-lg border border-control/80 bg-hover/50 px-3.5 py-2.5 text-sm text-muted-foreground">
               {userRole === 'ADMIN' ? '관리자' : ROLE_LABELS[userRole as ClassRole] ?? '수강생'}
             </div>
           </div>
@@ -288,48 +318,48 @@ export function ProfileSettingsModal({
             <button
               type="button"
               onClick={() => setShowPasswordSection((v) => !v)}
-              className="flex w-full items-center justify-between rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:bg-zinc-800"
+              className="flex w-full items-center justify-between rounded-lg border border-control/80 bg-hover/50 px-3.5 py-2.5 text-sm text-hover-foreground transition-colors hover:border-control-strong hover:bg-hover"
             >
               <span className="flex items-center gap-2">
                 <Key size={14} />
                 비밀번호 변경
               </span>
-              <span className="text-xs text-zinc-500">{showPasswordSection ? '닫기' : '열기'}</span>
+              <span className="text-xs text-subtle-foreground">{showPasswordSection ? '닫기' : '열기'}</span>
             </button>
 
             {showPasswordSection && (
-              <div className="mt-3 space-y-2.5 rounded-lg border border-zinc-700/80 bg-zinc-900/30 p-3.5">
+              <div className="mt-3 space-y-2.5 rounded-lg border border-control/80 bg-modal/30 p-3.5">
                 <div>
-                  <label htmlFor="cur-pw" className="mb-1 block text-[11px] font-medium text-zinc-400">현재 비밀번호</label>
+                  <label htmlFor="cur-pw" className="mb-1 block text-[11px] font-medium text-muted-foreground">현재 비밀번호</label>
                   <input
                     id="cur-pw"
                     type="password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     autoComplete="current-password"
-                    className="w-full rounded-md border border-zinc-700/80 bg-zinc-800/80 px-3 py-2 text-sm text-white focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                    className="w-full rounded-md border border-control/80 bg-hover/80 px-3 py-2 text-sm text-foreground-strong focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
                   />
                 </div>
                 <div>
-                  <label htmlFor="new-pw" className="mb-1 block text-[11px] font-medium text-zinc-400">새 비밀번호 (8자 이상)</label>
+                  <label htmlFor="new-pw" className="mb-1 block text-[11px] font-medium text-muted-foreground">새 비밀번호 (8자 이상)</label>
                   <input
                     id="new-pw"
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     autoComplete="new-password"
-                    className="w-full rounded-md border border-zinc-700/80 bg-zinc-800/80 px-3 py-2 text-sm text-white focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                    className="w-full rounded-md border border-control/80 bg-hover/80 px-3 py-2 text-sm text-foreground-strong focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
                   />
                 </div>
                 <div>
-                  <label htmlFor="new-pw-confirm" className="mb-1 block text-[11px] font-medium text-zinc-400">새 비밀번호 확인</label>
+                  <label htmlFor="new-pw-confirm" className="mb-1 block text-[11px] font-medium text-muted-foreground">새 비밀번호 확인</label>
                   <input
                     id="new-pw-confirm"
                     type="password"
                     value={newPasswordConfirm}
                     onChange={(e) => setNewPasswordConfirm(e.target.value)}
                     autoComplete="new-password"
-                    className="w-full rounded-md border border-zinc-700/80 bg-zinc-800/80 px-3 py-2 text-sm text-white focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
+                    className="w-full rounded-md border border-control/80 bg-hover/80 px-3 py-2 text-sm text-foreground-strong focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40"
                   />
                 </div>
                 <button
@@ -346,12 +376,12 @@ export function ProfileSettingsModal({
 
           {/* 차단한 사용자 */}
           <div>
-            <label className="mb-1.5 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-400">
+            <label className="mb-1.5 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               <UserX size={14} />
               차단한 사용자
             </label>
             {blockedUserIds.length === 0 ? (
-              <div className="rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2.5 text-sm text-zinc-500">
+              <div className="rounded-lg border border-control/80 bg-hover/50 px-3.5 py-2.5 text-sm text-subtle-foreground">
                 차단한 사용자가 없습니다.
               </div>
             ) : (
@@ -359,13 +389,13 @@ export function ProfileSettingsModal({
                 {blockedUserIds.map((id) => (
                   <li
                     key={id}
-                    className="flex items-center justify-between rounded-lg border border-zinc-700/80 bg-zinc-800/50 px-3.5 py-2"
+                    className="flex items-center justify-between rounded-lg border border-control/80 bg-hover/50 px-3.5 py-2"
                   >
-                    <span className="truncate text-sm text-zinc-300">{blockedNames[id] ?? id}</span>
+                    <span className="truncate text-sm text-hover-foreground">{blockedNames[id] ?? id}</span>
                     <button
                       type="button"
                       onClick={() => handleUnblock(id)}
-                      className="ml-2 shrink-0 rounded-md bg-zinc-700 px-2.5 py-1 text-xs text-zinc-200 transition-colors hover:bg-zinc-600"
+                      className="ml-2 shrink-0 rounded-md bg-control px-2.5 py-1 text-xs text-foreground-bright transition-colors hover:bg-control-strong"
                     >
                       차단 해제
                     </button>
@@ -377,10 +407,10 @@ export function ProfileSettingsModal({
         </div>
 
         {/* 버튼 */}
-        <div className="flex justify-end gap-2 border-t border-[#202225] px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-border-strong px-6 py-4">
           <button
             onClick={onClose}
-            className="rounded-lg bg-zinc-800 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-700"
+            className="rounded-lg bg-hover px-4 py-2.5 text-sm text-hover-foreground transition-colors hover:bg-control"
           >
             취소
           </button>

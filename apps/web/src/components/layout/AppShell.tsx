@@ -1111,7 +1111,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-[#313338] text-white">
+    <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-surface text-foreground-strong">
       {/* 좌엣지 스와이프로 사이드바 열기(모바일) — 드로어 닫혀 있을 때만 활성 */}
       {!isSidebarOpen && <EdgeSwipeOpener onOpen={() => setIsSidebarOpen(true)} />}
       <SidebarShell
@@ -1174,18 +1174,18 @@ export function AppShell() {
         {/* 모바일 헤더 — ChatPanel이 실제로 보일 때(채널 선택됨)만 숨김. ChatPanel이 1단 헤더(햄버거 포함)를
             직접 렌더하기 때문. 단 search 결과뷰·채널 미선택 placeholder·video·captures 탭에서는 ChatPanel이
             없으므로 AppShell 헤더(=햄버거)를 유지해야 한다(미유지 시 사이드바 못 엶 — 회귀). */}
-        <div className={`flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35] px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
-          <button onClick={() => { hapticLight(); setIsSidebarOpen(true); }} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="메뉴 열기">
+        <div className={`flex items-center gap-2 border-b border-border-strong bg-surface-panel px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
+          <button onClick={() => { hapticLight(); setIsSidebarOpen(true); }} className="rounded-lg p-2.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
-          <span className="flex-1 truncate text-sm font-medium text-zinc-300">
+          <span className="flex-1 truncate text-sm font-medium text-hover-foreground">
             {selectedChannelName
               ? selectedChannel?.type === 'DM'
                 ? `@ ${selectedChannelName}`
                 : `# ${selectedChannelName}`
               : branding.loaded ? branding.text : ''}
           </span>
-          <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="검색">
+          <button onClick={() => setIsSearchOpen(true)} className="rounded-lg p-2.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong" aria-label="검색">
             <Search size={18} />
           </button>
         </div>
@@ -1193,7 +1193,7 @@ export function AppShell() {
         {/* 연결 상태 표시. 슬립→재개 직후 재연결 중엔 차분한 로딩('연결 중…'),
             grace를 넘긴 지속 미연결(진짜 장애)에만 빨간 끊김 배너. (connection-banner-state.ts) */}
         {bannerState === 'loading' && (
-          <div className="flex items-center justify-center gap-2 bg-zinc-800/80 px-4 py-1.5 text-xs text-zinc-300 animate-fade-in">
+          <div className="flex items-center justify-center gap-2 bg-hover/80 px-4 py-1.5 text-xs text-hover-foreground animate-fade-in">
             <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
               <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
@@ -1218,7 +1218,7 @@ export function AppShell() {
           {/* 화면공유 스테이지 슬롯 — VoiceRoom의 ScreenShareStage가 portal로 채운다.
               공유가 있으면 메인 상단을 분할(채팅은 하단), 없으면 숨김(채팅 풀). 음성 연결 시에만 DOM에 존재. */}
           {voice.connection && (
-            <div id="vc-share-slot" className={screenShareActive ? 'shrink-0 h-[55%] border-b border-[#202225]' : 'hidden'} />
+            <div id="vc-share-slot" className={screenShareActive ? 'shrink-0 h-[55%] border-b border-border-strong' : 'hidden'} />
           )}
           <div className="min-h-0 flex-1">
           <div className={activeTab === 'chat' && !capturesActive ? 'h-full' : 'hidden'}>
@@ -1260,9 +1260,9 @@ export function AppShell() {
               <VoiceChannelView
                 main={
                   voice.connection && voice.activeChannelId === selectedChannel.id ? (
-                    <div className="flex h-full flex-col bg-[#1e1f22]">
+                    <div className="flex h-full flex-col bg-code-bg">
                       <div id="vc-grid-slot" className="min-h-0 flex-1" />
-                      <div id="vc-controls-slot-main" className="flex shrink-0 justify-center border-t border-[#202225] p-2 empty:hidden" />
+                      <div id="vc-controls-slot-main" className="flex shrink-0 justify-center border-t border-border-strong p-2 empty:hidden" />
                     </div>
                   ) : (
                     <VoicePrejoinPanel

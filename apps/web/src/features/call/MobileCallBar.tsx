@@ -70,7 +70,7 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand, floatin
           {variant === 'voice' ? <Volume2 size={13} className="shrink-0 text-orange-400" /> : <VideoIcon size={13} className="shrink-0 text-orange-400" />}
           <span className="truncate">{channelName}</span>
         </span>
-        <span className="text-[11px] tabular-nums text-zinc-400">{formatCallDuration(elapsed)}</span>
+        <span className="text-[11px] tabular-nums text-muted-foreground">{formatCallDuration(elapsed)}</span>
       </button>
       <button
         type="button"
@@ -84,7 +84,7 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand, floatin
         type="button"
         onClick={() => { void localParticipant.setCameraEnabled(!isCamOn); }}
         aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
-        className={`flex h-9 w-9 items-center justify-center rounded-full ${isCamOn ? 'bg-zinc-700 text-white' : 'bg-zinc-700/50 text-zinc-400'}`}
+        className={`flex h-9 w-9 items-center justify-center rounded-full ${isCamOn ? 'bg-zinc-700 text-white' : 'bg-zinc-700/50 text-muted-foreground'}`}
       >
         {isCamOn ? <VideoIcon size={16} /> : <VideoOff size={16} />}
       </button>

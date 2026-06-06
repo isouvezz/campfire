@@ -85,7 +85,7 @@ export function RangeSelector({ preset, customStart, customEnd, onChange }: Rang
             className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               preset === p.value
                 ? 'bg-orange-600 text-white'
-                : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'
+                : 'bg-control text-hover-foreground hover:bg-control-strong'
             }`}
           >
             {p.label}
@@ -95,16 +95,16 @@ export function RangeSelector({ preset, customStart, customEnd, onChange }: Rang
 
       {preset === 'custom' && (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-zinc-400">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
               type="date"
               value={customStart}
               max={todayKst}
               onChange={(e) => handleStartChange(e.target.value)}
-              className={`rounded border px-2 py-1 text-white ${
+              className={`rounded border px-2 py-1 text-foreground-strong ${
                 rangeTooLarge
-                  ? 'border-red-500 bg-zinc-800'
-                  : 'border-zinc-600 bg-zinc-800'
+                  ? 'border-red-500 bg-hover'
+                  : 'border-control-strong bg-hover'
               }`}
               aria-invalid={rangeTooLarge}
             />
@@ -114,10 +114,10 @@ export function RangeSelector({ preset, customStart, customEnd, onChange }: Rang
               value={customEnd}
               max={todayKst}
               onChange={(e) => handleEndChange(e.target.value)}
-              className={`rounded border px-2 py-1 text-white ${
+              className={`rounded border px-2 py-1 text-foreground-strong ${
                 rangeTooLarge
-                  ? 'border-red-500 bg-zinc-800'
-                  : 'border-zinc-600 bg-zinc-800'
+                  ? 'border-red-500 bg-hover'
+                  : 'border-control-strong bg-hover'
               }`}
               aria-invalid={rangeTooLarge}
             />

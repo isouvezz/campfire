@@ -114,7 +114,7 @@ export function ReportsTab({ classId }: Props) {
 
   if (state === 'loading') {
     return (
-      <div className="flex items-center justify-center py-12 text-zinc-400">
+      <div className="flex items-center justify-center py-12 text-muted-foreground">
         <Loader2 className="animate-spin" size={20} />
       </div>
     );
@@ -123,11 +123,11 @@ export function ReportsTab({ classId }: Props) {
   if (state === 'error') {
     return (
       <div className="flex flex-col items-center gap-2 py-12 text-center">
-        <p className="text-sm text-zinc-400">신고 목록을 불러오지 못했습니다.</p>
+        <p className="text-sm text-muted-foreground">신고 목록을 불러오지 못했습니다.</p>
         <button
           type="button"
           onClick={() => void load()}
-          className="rounded bg-zinc-700 px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-600"
+          className="rounded bg-control px-3 py-1 text-xs text-hover-foreground hover:bg-control-strong"
         >
           다시 시도
         </button>
@@ -136,16 +136,16 @@ export function ReportsTab({ classId }: Props) {
   }
 
   if (state.length === 0) {
-    return <p className="py-12 text-center text-sm text-zinc-500">대기 중인 신고가 없습니다.</p>;
+    return <p className="py-12 text-center text-sm text-subtle-foreground">대기 중인 신고가 없습니다.</p>;
   }
 
   return (
     <div className="space-y-3">
       {state.map((r) => (
-        <div key={r.id} className="rounded-lg border border-[#202225] bg-[#2c2e35] p-4">
+        <div key={r.id} className="rounded-lg border border-border-strong bg-surface-panel p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <div className="text-sm text-white">
+              <div className="text-sm text-foreground-strong">
                 {r.targetType === 'USER' ? (
                   <span>사용자 신고 — <span className="font-medium">{r.targetUser.name}</span></span>
                 ) : (
@@ -153,7 +153,7 @@ export function ReportsTab({ classId }: Props) {
                 )}
               </div>
               {r.targetType === 'MESSAGE' && (
-                <div className="truncate rounded bg-[#202225] px-2 py-1 text-xs text-zinc-300">
+                <div className="truncate rounded bg-background px-2 py-1 text-xs text-hover-foreground">
                   {r.targetMessageContent == null
                     ? '(삭제된 메시지)'
                     : r.targetMessageContent.length > 140
@@ -161,11 +161,11 @@ export function ReportsTab({ classId }: Props) {
                       : r.targetMessageContent}
                 </div>
               )}
-              <div className="text-xs text-zinc-400">
+              <div className="text-xs text-muted-foreground">
                 사유: {REASON_LABELS[r.reason] ?? r.reason}
               </div>
-              {r.note && <div className="text-xs text-zinc-300">{r.note}</div>}
-              <div className="text-[11px] text-zinc-500">
+              {r.note && <div className="text-xs text-hover-foreground">{r.note}</div>}
+              <div className="text-[11px] text-subtle-foreground">
                 신고자: {r.reporter.name} · {new Date(r.createdAt).toLocaleString('ko-KR')}
               </div>
             </div>
@@ -200,7 +200,7 @@ export function ReportsTab({ classId }: Props) {
                 type="button"
                 disabled={busyId === r.id}
                 onClick={() => void resolve(r.id, 'DISMISSED')}
-                className="rounded bg-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-600 disabled:opacity-50"
+                className="rounded bg-control px-2.5 py-1 text-xs text-hover-foreground hover:bg-control-strong disabled:opacity-50"
               >
                 기각
               </button>

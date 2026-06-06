@@ -638,7 +638,7 @@ function LoungeRoomBody({
                 {mode === 'full' && joinLeaveNotifications.length > 0 && (
                   <div className="absolute top-3 left-4 z-20 space-y-1 pointer-events-none">
                     {joinLeaveNotifications.map((n) => (
-                      <div key={n.id} className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-xs text-zinc-100">
+                      <div key={n.id} className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-xs text-foreground">
                         <span>{n.type === 'join' ? '🟢' : '🔴'}</span>
                         <span>{n.name}{n.type === 'join' ? '(이)가 입장했습니다' : '(이)가 떠났습니다'}</span>
                       </div>

@@ -65,7 +65,7 @@ export const ROLE_COLORS: Record<ClassRole, string> = {
   ASSISTANT: 'text-cyan-400',
   MANAGER: 'text-blue-400',
   MENTOR: 'text-green-400',
-  STUDENT: 'text-zinc-200',
+  STUDENT: 'text-foreground-bright',
 };
 
 /** 발신자 옆 역할 뱃지 (배경+텍스트 disjoint) — STUDENT는 표시 안 함이 호출 측 정책이지만 키는 유지. */
@@ -74,10 +74,10 @@ export const ROLE_BADGE_COLORS: Record<ClassRole, string> = {
   ASSISTANT: 'bg-cyan-500/20 text-cyan-400',
   MANAGER: 'bg-blue-500/20 text-blue-400',
   MENTOR: 'bg-green-500/20 text-green-400',
-  STUDENT: 'bg-zinc-700/40 text-zinc-300',
+  STUDENT: 'bg-control/40 text-hover-foreground',
 };
 
-const DEFAULT_ROLE_COLOR = 'text-white';
+const DEFAULT_ROLE_COLOR = 'text-foreground-strong';
 
 /**
  * 역할 → 이름 텍스트 컬러. 알 수 없는 역할(빈 문자열/타 시스템 enum)은 흰색 — STUDENT의 zinc-200과
@@ -427,7 +427,7 @@ export function formatThreadLastReply(iso: string): string {
 /**
  * MessageItem 외곽 컨테이너 className — 5개 boolean state 조합으로 결정.
  *
- * - 항상 적용: `group relative rounded px-2 transition-colors hover:bg-[#2e3035]`
+ * - 항상 적용: `group relative rounded px-2 transition-colors hover:bg-foreground/[0.03]`
  * - isGroupStart: 그룹 시작이면 위 마진 + 약간의 상단 padding(`mt-3 pt-1`),
  *   그룹 내부면 1px(`pt-px`)만 — 동일 발신자 연속 메시지 빈틈 차단
  * - hasAttachments: 첨부 있으면 하단 padding 6px(`pb-1.5`)로 첨부 카드와 hover bg 시각 정렬
@@ -448,7 +448,7 @@ export function getMessageItemContainerClassName(opts: {
     'group relative',
     opts.isGroupStart ? 'mt-3 pt-1' : 'pt-px',
     opts.hasAttachments ? 'pb-1.5' : 'pb-px',
-    'rounded px-2 transition-colors hover:bg-[#2e3035]',
+    'rounded px-2 transition-colors hover:bg-foreground/[0.03]',
   ];
   if (opts.isOptimistic) parts.push('opacity-50');
   if (opts.isFailed) parts.push('border-l-2 border-red-500/50 bg-red-950/10');
@@ -626,11 +626,11 @@ export const MEMBER_ROLE_NAME_COLORS: Record<ClassRole, string> = {
   ASSISTANT: 'text-cyan-400',
   MANAGER: 'text-blue-400',
   MENTOR: 'text-green-400',
-  STUDENT: 'text-zinc-300',
+  STUDENT: 'text-hover-foreground',
 };
 
-const MEMBER_ROLE_NAME_DIMMED = 'text-zinc-600';
-const MEMBER_ROLE_NAME_FALLBACK = 'text-zinc-300';
+const MEMBER_ROLE_NAME_DIMMED = 'text-faint-foreground';
+const MEMBER_ROLE_NAME_FALLBACK = 'text-hover-foreground';
 
 /**
  * 멤버 패널 이름 색 — `dimmed`(오프라인 멤버)이면 회색, 아니면 역할별 색,

@@ -253,7 +253,7 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
             className={`flex-1 py-2 text-xs font-medium transition-colors ${
               view === t
                 ? 'border-b-2 border-orange-500 text-white'
-                : 'border-b-2 border-transparent text-zinc-400 hover:text-zinc-200'
+                : 'border-b-2 border-transparent text-muted-foreground hover:text-zinc-200'
             }`}
           >
             {t === 'nearby' ? '근접' : '전체'}
@@ -330,7 +330,7 @@ export function NearbyVideoPanel({ myPosition, remotePositions, isMobile, megaph
                   type="button"
                   key={participant.identity}
                   onClick={handleClick}
-                  className="flex aspect-video w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg bg-zinc-900 text-xs text-zinc-400"
+                  className="flex aspect-video w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg bg-zinc-900 text-xs text-muted-foreground"
                 >
                   <AvatarWithStatus
                     userId={participant.identity}

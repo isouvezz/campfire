@@ -22,28 +22,28 @@ export function ScheduleRulesEditor({ rules, onChange }: Props) {
   return (
     <>
       {rules.map((rule, i) => (
-        <div key={i} className="space-y-2 rounded-md bg-zinc-900/50 p-2.5">
+        <div key={i} className="space-y-2 rounded-md bg-modal/50 p-2.5">
           <div className="flex flex-wrap gap-1">
             {DAY_LABELS.map((label, d) => (
               <button key={d} type="button" onClick={() => toggleDay(i, d)}
-                className={`h-7 w-7 rounded text-xs ${rule.days.includes(d) ? 'bg-orange-600 text-white' : 'bg-zinc-700 text-zinc-400'}`}>
+                className={`h-7 w-7 rounded text-xs ${rule.days.includes(d) ? 'bg-orange-600 text-white' : 'bg-control text-muted-foreground'}`}>
                 {label}
               </button>
             ))}
           </div>
           <div className="flex items-center gap-2">
             <input type="time" value={rule.start} onChange={(e) => updateRule(i, { start: e.target.value })}
-              className="rounded bg-zinc-800 px-2 py-1 text-sm text-white" />
-            <span className="text-zinc-500">~</span>
+              className="rounded bg-hover px-2 py-1 text-sm text-foreground-strong" />
+            <span className="text-subtle-foreground">~</span>
             <input type="time" value={rule.end} onChange={(e) => updateRule(i, { end: e.target.value })}
-              className="rounded bg-zinc-800 px-2 py-1 text-sm text-white" />
+              className="rounded bg-hover px-2 py-1 text-sm text-foreground-strong" />
             <button type="button" onClick={() => onChange(rules.filter((_, idx) => idx !== i))}
-              className="ml-auto rounded px-2 py-1 text-xs text-zinc-400 hover:text-red-300">삭제</button>
+              className="ml-auto rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-300">삭제</button>
           </div>
         </div>
       ))}
       <button type="button" onClick={() => onChange([...rules, { ...STARTER_RULE }])}
-        className="rounded-md bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-600">+ 시간대 추가</button>
+        className="rounded-md bg-control px-3 py-1.5 text-xs font-medium text-foreground-strong hover:bg-control-strong">+ 시간대 추가</button>
     </>
   );
 }

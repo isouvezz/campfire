@@ -113,21 +113,21 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
         zIndex: 60,
         ...(position ? {} : { transform: 'translate(-50%, -50%)' }),
       }}
-      className="w-72 max-h-[80vh] overflow-y-auto rounded-lg border border-zinc-700 bg-[#2c2e35] shadow-2xl"
+      className="w-72 max-h-[80vh] overflow-y-auto rounded-lg border border-border-strong bg-surface-raised dark:border-control dark:bg-surface-panel shadow-2xl"
     >
       {/* 헤더 */}
-      <div className="flex items-center gap-2 border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-3">
+      <div className="flex items-center gap-2 border-b border-border-strong bg-surface-panel/50 px-4 py-3">
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-700/40 text-xs font-bold text-orange-300">@@</div>
         <div className="min-w-0 flex-1">
           {isLoading ? (
-            <div className="h-3 w-32 animate-pulse rounded bg-zinc-700" />
+            <div className="h-3 w-32 animate-pulse rounded bg-control" />
           ) : detail ? (
             <>
-              <div className="truncate text-sm font-semibold text-white">{detail.name}</div>
+              <div className="truncate text-sm font-semibold text-foreground-strong">{detail.name}</div>
               <div className="truncate font-mono text-[10px] text-orange-400">@@{detail.slug}</div>
             </>
           ) : (
-            <div className="text-sm text-zinc-500">그룹을 찾을 수 없습니다</div>
+            <div className="text-sm text-subtle-foreground">그룹을 찾을 수 없습니다</div>
           )}
         </div>
       </div>
@@ -138,46 +138,46 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
           <div className="space-y-2 px-4 py-3">
             {[1, 2, 3].map((i) => (
               <div key={i} className="flex items-center gap-2">
-                <div className="h-6 w-6 animate-pulse rounded-full bg-zinc-700" />
-                <div className="h-3 w-24 animate-pulse rounded bg-zinc-700" />
+                <div className="h-6 w-6 animate-pulse rounded-full bg-control" />
+                <div className="h-3 w-24 animate-pulse rounded bg-control" />
               </div>
             ))}
           </div>
         )}
 
         {!isLoading && notFound && (
-          <div className="px-4 py-6 text-center text-xs text-zinc-500">
+          <div className="px-4 py-6 text-center text-xs text-subtle-foreground">
             <p>이 채널의 그룹 목록에서 <span className="font-mono text-orange-400">@@{slug}</span> 를 찾을 수 없습니다.</p>
-            <p className="mt-1 text-zinc-600">삭제됐거나 다른 클래스 그룹일 수 있습니다.</p>
+            <p className="mt-1 text-faint-foreground">삭제됐거나 다른 클래스 그룹일 수 있습니다.</p>
           </div>
         )}
 
         {!isLoading && detail && (
           <>
             {detail.description && (
-              <div className="border-b border-[#202225]/50 px-4 py-2 text-[11px] text-zinc-400">
+              <div className="border-b border-border-strong/50 px-4 py-2 text-[11px] text-muted-foreground">
                 {detail.description}
               </div>
             )}
             <div className="px-3 py-2">
-              <div className="mb-1.5 flex items-center gap-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              <div className="mb-1.5 flex items-center gap-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground">
                 <Users size={10} />
                 <span>멤버 {detail.members.length}명</span>
               </div>
               {detail.members.length === 0 ? (
-                <p className="px-1 py-2 text-[11px] text-zinc-500">아직 멤버가 없습니다</p>
+                <p className="px-1 py-2 text-[11px] text-subtle-foreground">아직 멤버가 없습니다</p>
               ) : (
                 detail.members.slice(0, 8).map((m) => (
-                  <div key={m.userId} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-zinc-800/60">
+                  <div key={m.userId} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-hover/60">
                     <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700 text-[10px] font-bold text-white">
                       {m.userName.charAt(0)}
                     </div>
-                    <span className="min-w-0 flex-1 truncate text-xs text-zinc-300">{m.userName}</span>
+                    <span className="min-w-0 flex-1 truncate text-xs text-hover-foreground">{m.userName}</span>
                   </div>
                 ))
               )}
               {detail.members.length > 8 && (
-                <p className="px-1 pt-1 text-[10px] text-zinc-600">외 {detail.members.length - 8}명…</p>
+                <p className="px-1 pt-1 text-[10px] text-faint-foreground">외 {detail.members.length - 8}명…</p>
               )}
             </div>
           </>
@@ -189,7 +189,7 @@ export function GroupMentionPopup({ classId, slug, position, onClose }: GroupMen
         <Link
           href={`/c/${classId}/chat?settings=groups`}
           onClick={onClose}
-          className="flex items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35]/50 px-4 py-2 text-[11px] text-zinc-400 transition-colors hover:bg-zinc-800/60 hover:text-white"
+          className="flex items-center justify-center gap-1.5 border-t border-border-strong bg-surface-panel/50 px-4 py-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover/60 hover:text-foreground-strong"
         >
           <Hash size={11} />
           <span>그룹 관리에서 보기</span>

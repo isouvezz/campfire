@@ -299,7 +299,7 @@ function ParticipantStatusOverlay({ participant, compact }: { participant: Parti
         <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/75 backdrop-blur-sm">
           <WifiOff size={28} className="text-amber-400" />
           <div className="text-xs font-medium text-amber-200">연결 상태 불량</div>
-          <div className="text-[10px] text-zinc-400">영상이 일시적으로 수신되지 않습니다</div>
+          <div className="text-[10px] text-muted-foreground">영상이 일시적으로 수신되지 않습니다</div>
         </div>
       )}
 
@@ -310,12 +310,12 @@ function ParticipantStatusOverlay({ participant, compact }: { participant: Parti
         }`}
       >
         {micOn ? (
-          <Mic size={compact ? 10 : 16} className="text-zinc-100" aria-label="마이크 켜짐" />
+          <Mic size={compact ? 10 : 16} className="text-foreground" aria-label="마이크 켜짐" />
         ) : (
           <MicOff size={compact ? 10 : 16} className="text-red-400" aria-label="음소거" />
         )}
         {camOn ? (
-          <VideoIcon size={compact ? 10 : 16} className="text-zinc-100" aria-label="카메라 켜짐" />
+          <VideoIcon size={compact ? 10 : 16} className="text-foreground" aria-label="카메라 켜짐" />
         ) : (
           <VideoOff size={compact ? 10 : 16} className="text-zinc-500" aria-label="카메라 꺼짐" />
         )}
@@ -600,7 +600,7 @@ function FullRoomBody({
       {closedByHost && (
         <div className="absolute inset-0 z-[300] flex flex-col items-center justify-center gap-2 bg-black/80 text-white">
           <p className="text-base font-semibold">강의가 종료되었습니다</p>
-          <p className="text-sm text-zinc-400">잠시 후 이동합니다…</p>
+          <p className="text-sm text-muted-foreground">잠시 후 이동합니다…</p>
         </div>
       )}
       {/* 그리드 row — 참가자 패널은 이 영역만 침범, 컨트롤바는 아래에서 전체 폭 유지 */}
@@ -791,7 +791,7 @@ function MoreActionsMenu({
         onClick={() => setOpen((v) => !v)}
         aria-label="더보기"
         aria-expanded={open}
-        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 sm:px-3.5 sm:py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white"
+        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-zinc-700/50 sm:px-3.5 sm:py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-zinc-600 hover:text-white"
       >
         <MoreHorizontal size={15} />
         <span className="hidden lg:inline">더보기</span>
@@ -1180,7 +1180,7 @@ function VideoControlBar({
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
         <button
           onClick={() => { void handleToggleCam(); }}
-          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-muted-foreground'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
@@ -1196,7 +1196,7 @@ function VideoControlBar({
         className={`hidden sm:flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
-            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+            : 'bg-zinc-700/50 text-muted-foreground hover:bg-zinc-600 hover:text-white'
         }`}
         title={isScreenOn ? '공유 중지' : '화면 공유 (소리를 같이 송출하려면 "탭" + "탭 오디오 공유" 체크)'}
         aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
@@ -1214,7 +1214,7 @@ function VideoControlBar({
         className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
           handRaised
             ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
-            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+            : 'bg-zinc-700/50 text-muted-foreground hover:bg-zinc-600 hover:text-white'
         }`}
       >
         <Hand size={15} className={handRaised ? 'animate-pulse' : ''} />
@@ -1279,9 +1279,9 @@ function VideoControlBar({
     )}
     {callDialogOpen && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !callSending && setCallDialogOpen(false)}>
-        <div role="dialog" aria-modal="true" aria-labelledby="call-absent-title" className="w-full max-w-md rounded-xl border border-[#232428] bg-[#313338] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-labelledby="call-absent-title" className="w-full max-w-md rounded-xl border border-[#232428] bg-surface p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <h3 id="call-absent-title" className="text-sm font-semibold text-white">수강생 호출</h3>
-          <p className="mt-1 text-xs text-zinc-400">강의에 아직 들어오지 않은 수강생에게 DM으로 호출 메시지를 보냅니다.</p>
+          <p className="mt-1 text-xs text-muted-foreground">강의에 아직 들어오지 않은 수강생에게 DM으로 호출 메시지를 보냅니다.</p>
           <textarea
             ref={callTextareaRef}
             value={callMessage}
@@ -1370,7 +1370,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
     <div className="relative flex flex-1 flex-col overflow-hidden">
       {participants.length === 1 && (
         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center">
-          <span className="rounded-full bg-zinc-800/70 px-4 py-1.5 text-xs text-zinc-400 backdrop-blur-sm">
+          <span className="rounded-full bg-zinc-800/70 px-4 py-1.5 text-xs text-muted-foreground backdrop-blur-sm">
             다른 참가자를 기다리는 중…
           </span>
         </div>
@@ -1434,7 +1434,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
           >
             <span className="hidden sm:inline mr-1">다음</span>→
           </button>
-          <span className="hidden sm:inline ml-2 text-[11px] text-zinc-400">
+          <span className="hidden sm:inline ml-2 text-[11px] text-muted-foreground">
             {orderedTracks.length}명 중 {safeCurrentPage * ITEMS_PER_PAGE + 1}-{Math.min((safeCurrentPage + 1) * ITEMS_PER_PAGE, orderedTracks.length)}
           </span>
         </div>
@@ -1736,7 +1736,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
 
       <div className="flex items-center justify-between px-3 py-2">
         {/* 모바일(192px)에선 텍스트+버튼4개가 넘쳐 접두어 숨김, 데스크톱(320px)에선 전체 표기. */}
-        <div className="min-w-0 truncate text-xs text-zinc-400"><span className="hidden sm:inline">강의 참여중 </span>{participants.length}명</div>
+        <div className="min-w-0 truncate text-xs text-muted-foreground"><span className="hidden sm:inline">강의 참여중 </span>{participants.length}명</div>
         <div className="flex gap-1">
           <button
             onClick={() => { void handlePipToggleMic(); }}
@@ -1747,7 +1747,7 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
           </button>
           <button
             onClick={() => { void handlePipToggleCam(); }}
-            className={`rounded p-1.5 ${isCamOff ? 'bg-zinc-700 text-zinc-400' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
+            className={`rounded p-1.5 ${isCamOff ? 'bg-zinc-700 text-muted-foreground' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
             {isCamOff ? <VideoOff size={14} /> : <VideoIcon size={14} />}

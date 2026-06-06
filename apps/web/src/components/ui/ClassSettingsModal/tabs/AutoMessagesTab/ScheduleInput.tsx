@@ -35,7 +35,7 @@ export function ScheduleInput({ value, onChange }: Props) {
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
               value.freq === f
                 ? 'border-orange-500/40 bg-orange-500/10 text-orange-200'
-                : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                : 'border-control bg-hover text-muted-foreground hover:border-control-strong hover:text-foreground-bright'
             }`}
           >
             {f === 'daily' ? '매일' : '특정 요일'}
@@ -55,7 +55,7 @@ export function ScheduleInput({ value, onChange }: Props) {
                 className={`h-9 w-9 rounded-lg border text-xs font-medium transition-colors ${
                   active
                     ? 'border-orange-500/40 bg-orange-500/10 text-orange-200'
-                    : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                    : 'border-control bg-hover text-muted-foreground hover:border-control-strong hover:text-foreground-bright'
                 }`}
               >
                 {d.label}
@@ -66,7 +66,7 @@ export function ScheduleInput({ value, onChange }: Props) {
       )}
 
       <div className="flex items-center gap-2">
-        <span className="text-xs text-zinc-400">시간</span>
+        <span className="text-xs text-muted-foreground">시간</span>
         <input
           type="time"
           value={`${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}`}
@@ -76,9 +76,9 @@ export function ScheduleInput({ value, onChange }: Props) {
             const minute = Math.max(0, Math.min(59, Number(mStr ?? '0')));
             onChange({ ...value, hour, minute });
           }}
-          className="rounded-lg bg-zinc-800 px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="rounded-lg bg-hover px-3 py-1.5 text-sm text-foreground-strong focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
-        <span className="text-[10px] text-zinc-600">(KST)</span>
+        <span className="text-[10px] text-faint-foreground">(KST)</span>
       </div>
     </div>
   );

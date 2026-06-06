@@ -317,9 +317,9 @@ const MessageItem = memo(function MessageItem({
     <>
       {showDateSep && (
         <div className="my-4 flex items-center gap-3">
-          <div className="flex-1 border-t border-zinc-800" />
-          <span className="text-[11px] font-medium text-zinc-500">{formatDate(msg.createdAt)}</span>
-          <div className="flex-1 border-t border-zinc-800" />
+          <div className="flex-1 border-t border-border dark:border-hover" />
+          <span className="text-[11px] font-medium text-subtle-foreground">{formatDate(msg.createdAt)}</span>
+          <div className="flex-1 border-t border-border dark:border-hover" />
         </div>
       )}
       <div
@@ -337,21 +337,21 @@ const MessageItem = memo(function MessageItem({
       >
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
-          <div className={`absolute -top-3.5 right-2 items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl z-10 animate-fade-in ${showMore ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
+          <div className={`absolute -top-3.5 right-2 items-center gap-0.5 rounded-lg border border-control/80 bg-popover p-1 shadow-xl z-10 animate-fade-in ${showMore ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
             {/* 인라인: 자주 쓰는 액션(반응/답장/스레드). 저빈도 액션은 ⋯ 더보기로. */}
             <EmojiPickerButton onSelect={(emoji) => {
               window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
             }} />
-            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="답장" aria-label="답장">
+            <button onClick={() => onReply?.(msg)} className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong" title="답장" aria-label="답장">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
             </button>
-            <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white" title="스레드" aria-label="스레드">
+            <button onClick={() => onOpenThread?.(msg)} className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong" title="스레드" aria-label="스레드">
               <MessageSquare size={16} />
             </button>
             <button
               ref={moreBtnRef}
               onClick={() => setShowMore((v) => !v)}
-              className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong"
               title="더보기"
               aria-label="더보기"
               aria-haspopup="menu"
@@ -367,14 +367,14 @@ const MessageItem = memo(function MessageItem({
               placement="auto"
               autoFocus
               gap={4}
-              panelClassName="w-44 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl"
+              panelClassName="w-44 rounded-lg border border-border-strong bg-surface-raised py-1 shadow-xl"
             >
               <div role="menu">
                 {isOwner && (
                   <button
                     role="menuitem"
                     onClick={() => { setShowMore(false); setEditContent(msg.content); setIsEditing(true); }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-hover-foreground hover:bg-surface-hover"
                   >
                     <Pencil size={15} /> 수정
                   </button>
@@ -382,7 +382,7 @@ const MessageItem = memo(function MessageItem({
                 <button
                   role="menuitem"
                   onClick={() => { setShowMore(false); navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-hover-foreground hover:bg-surface-hover"
                 >
                   <Copy size={15} /> 텍스트 복사
                 </button>
@@ -394,7 +394,7 @@ const MessageItem = memo(function MessageItem({
                     navigator.clipboard.writeText(link);
                     toast('메시지 링크 복사됨', 'success');
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-hover-foreground hover:bg-surface-hover"
                 >
                   <Link2 size={15} /> 링크 복사
                 </button>
@@ -418,7 +418,7 @@ const MessageItem = memo(function MessageItem({
                         setIsPinning(false);
                       }
                     }}
-                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[#35373c] disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-300'}`}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-400' : 'text-hover-foreground'}`}
                   >
                     <Pin size={15} /> {msg.pinnedAt ? '고정 해제' : '고정'}
                   </button>
@@ -427,7 +427,7 @@ const MessageItem = memo(function MessageItem({
                   <button
                     role="menuitem"
                     onClick={() => { setShowMore(false); void handleToggleBlock(); }}
-                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[#35373c] ${isUserBlocked ? 'text-orange-400' : 'text-zinc-300'}`}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-hover ${isUserBlocked ? 'text-orange-400' : 'text-hover-foreground'}`}
                   >
                     <UserX size={15} /> {isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
                   </button>
@@ -436,14 +436,14 @@ const MessageItem = memo(function MessageItem({
                   <button
                     role="menuitem"
                     onClick={() => { setShowMore(false); setShowReport(true); }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-hover-foreground hover:bg-surface-hover"
                   >
                     <Flag size={15} /> 신고
                   </button>
                 )}
                 {canDelete && (
                   <>
-                    <div className="my-1 border-t border-[#202225]" />
+                    <div className="my-1 border-t border-border-strong" />
                     <button
                       role="menuitem"
                       onClick={() => { setShowMore(false); onDelete(msg.id); }}
@@ -464,13 +464,13 @@ const MessageItem = memo(function MessageItem({
             {/* 반투명 전체화면 배경 — 탭하면 닫힘 */}
             <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setShowMobileMenu(false)} />
             {/* 바텀 시트 */}
-            <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-[#2c2e35] shadow-2xl pb-[env(safe-area-inset-bottom)] animate-slide-up-sheet">
+            <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-surface-panel shadow-2xl pb-[env(safe-area-inset-bottom)] animate-slide-up-sheet">
               {/* 상단 그래버 바 */}
               <div className="flex justify-center pt-3 pb-1">
-                <div className="h-1 w-10 rounded-full bg-zinc-600" />
+                <div className="h-1 w-10 rounded-full bg-control-strong" />
               </div>
               {/* 퀵 리액션 행 */}
-              <div className="flex items-center justify-between gap-1 px-3 py-2 border-b border-zinc-700/50">
+              <div className="flex items-center justify-between gap-1 px-3 py-2 border-b border-control/50">
                 {QUICK_REACTIONS.map((emoji) => (
                   <button
                     key={emoji}
@@ -478,7 +478,7 @@ const MessageItem = memo(function MessageItem({
                       window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
                       setShowMobileMenu(false);
                     }}
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-2xl active:bg-zinc-700/50"
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-2xl active:bg-control/50"
                     aria-label={`${emoji} 리액션`}
                   >
                     {emoji}
@@ -490,7 +490,7 @@ const MessageItem = memo(function MessageItem({
                     window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
                     setShowMobileMenu(false);
                   }}
-                  className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-300 active:bg-zinc-700/50"
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-hover-foreground active:bg-control/50"
                   title="이모지 더보기"
                 >
                   <SmilePlus size={22} />
@@ -500,7 +500,7 @@ const MessageItem = memo(function MessageItem({
               <div className="flex flex-col py-2">
                 <button
                   onClick={() => { onReply?.(msg); setShowMobileMenu(false); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
                   답장
@@ -508,14 +508,14 @@ const MessageItem = memo(function MessageItem({
                 {isOwner && (
                   <button
                     onClick={() => { setEditContent(msg.content); setIsEditing(true); setShowMobileMenu(false); }}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
                   >
                     <Pencil size={18} /> 수정
                   </button>
                 )}
                 <button
                   onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
                 >
                   <Copy size={18} /> 텍스트 복사
                 </button>
@@ -524,7 +524,7 @@ const MessageItem = memo(function MessageItem({
                     const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
                     navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
                   }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
                 >
                   <Link2 size={18} /> 링크 복사
                 </button>
@@ -547,21 +547,21 @@ const MessageItem = memo(function MessageItem({
                       }
                       setShowMobileMenu(false);
                     }}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-zinc-700/50 disabled:opacity-50 ${msg.pinnedAt ? 'text-orange-400' : 'text-zinc-200'}`}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-control/50 disabled:opacity-50 ${msg.pinnedAt ? 'text-orange-400' : 'text-foreground-bright'}`}
                   >
                     <Pin size={18} /> {msg.pinnedAt ? '고정 해제' : '고정'}
                   </button>
                 )}
                 <button
                   onClick={() => { onOpenThread?.(msg); setShowMobileMenu(false); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
                 >
                   <MessageSquare size={18} /> 스레드
                 </button>
                 {!isOwner && (
                   <button
                     onClick={() => { void handleToggleBlock(); setShowMobileMenu(false); }}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-zinc-700/50 ${isUserBlocked ? 'text-orange-400' : 'text-zinc-200'}`}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-control/50 ${isUserBlocked ? 'text-orange-400' : 'text-foreground-bright'}`}
                   >
                     <UserX size={18} /> {isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
                   </button>
@@ -569,17 +569,17 @@ const MessageItem = memo(function MessageItem({
                 {!isOwner && classId && (
                   <button
                     onClick={() => { setShowReport(true); setShowMobileMenu(false); }}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-zinc-200 active:bg-zinc-700/50"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
                   >
                     <Flag size={18} /> 신고
                   </button>
                 )}
                 {canDelete && (
                   <>
-                    <div className="mx-4 my-1 border-t border-zinc-700/50" />
+                    <div className="mx-4 my-1 border-t border-control/50" />
                     <button
                       onClick={() => { setShowMobileMenu(false); setConfirmingDelete(true); }}
-                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-400 active:bg-zinc-700/50"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-400 active:bg-control/50"
                     >
                       <Trash2 size={18} /> 삭제
                     </button>
@@ -635,7 +635,7 @@ const MessageItem = memo(function MessageItem({
               </ClickableUser>
             ) : (
               <div className="flex h-full items-center justify-center">
-                <span className="hidden whitespace-nowrap text-[10px] text-zinc-600 group-hover:block" title={formatTime(msg.createdAt)}>{formatTimeShort(msg.createdAt)}</span>
+                <span className="hidden whitespace-nowrap text-[10px] text-faint-foreground group-hover:block" title={formatTime(msg.createdAt)}>{formatTimeShort(msg.createdAt)}</span>
               </div>
             )}
           </div>
@@ -657,25 +657,25 @@ const MessageItem = memo(function MessageItem({
                 {shouldShowRoleBadge(msg.userRole) && (
                   <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
                 )}
-                <span className="text-[11px] text-zinc-400 cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
-                {isEdited && !isOptimistic && <span className="text-[10px] text-zinc-500 shrink-0">(수정됨)</span>}
+                <span className="text-[11px] text-muted-foreground cursor-default shrink-0" title={formatFullDateTime(msg.createdAt)}>{formatRelativeTime(msg.createdAt)}</span>
+                {isEdited && !isOptimistic && <span className="text-[10px] text-subtle-foreground shrink-0">(수정됨)</span>}
               </div>
             )}
 
             {isEditing ? (
               <div className="mt-1">
                 <textarea ref={editRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} onKeyDown={handleEditKeyDown}
-                  className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className="w-full resize-none rounded bg-hover px-2 py-1 text-sm text-foreground-strong focus:outline-none focus:ring-1 focus:ring-orange-500"
                   rows={getEditTextareaRows(editContent)}
                   aria-label="메시지 수정" />
                 {/* 데스크톱: 키보드 힌트 유지 */}
-                <div className="mt-1 hidden md:flex items-center gap-2 text-[11px] text-zinc-500">
+                <div className="mt-1 hidden md:flex items-center gap-2 text-[11px] text-subtle-foreground">
                   <span>Enter 저장</span><span>·</span><span>Escape 취소</span>
                 </div>
                 {/* 모바일: 탭 가능한 저장/취소 — 소프트 키보드엔 Escape 없음·Enter 모호 */}
                 <div className="mt-1.5 flex md:hidden items-center justify-end gap-2">
                   <button type="button" onClick={() => { setEditContent(msg.content); setIsEditing(false); }}
-                    className="rounded-md px-3 py-1.5 text-xs text-zinc-300 active:bg-zinc-700">취소</button>
+                    className="rounded-md px-3 py-1.5 text-xs text-hover-foreground active:bg-control">취소</button>
                   <button type="button" onClick={handleEditSubmit}
                     className="rounded-md bg-orange-600 px-3 py-1.5 text-xs font-medium text-white active:bg-orange-500">저장</button>
                 </div>
@@ -690,7 +690,7 @@ const MessageItem = memo(function MessageItem({
                     onChannelMentionClick={onChannelMentionClick}
                   />
                   {!isGroupStart && isEdited && !isOptimistic && (
-                    <span className="ml-1 text-[10px] text-zinc-500">(수정됨)</span>
+                    <span className="ml-1 text-[10px] text-subtle-foreground">(수정됨)</span>
                   )}
                 </div>
                 {firstUrl && <LinkPreview url={firstUrl} />}
@@ -712,12 +712,12 @@ const MessageItem = memo(function MessageItem({
                 <span className="text-red-400">전송 실패</span>
                 <button onClick={() => onRetry?.(msg.id)} className="text-orange-400 hover:text-orange-300 hover:underline">재시도</button>
                 <span className="text-zinc-700">·</span>
-                <button onClick={() => onDismissFailed?.(msg.id)} className="text-zinc-500 hover:text-zinc-300 hover:underline">삭제</button>
+                <button onClick={() => onDismissFailed?.(msg.id)} className="text-subtle-foreground hover:text-hover-foreground hover:underline">삭제</button>
               </div>
             )}
 
             {(msg.replyCount ?? 0) > 0 && (
-              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-2 rounded-md border border-transparent px-1.5 py-1 hover:border-zinc-700 hover:bg-[#2b2d31]">
+              <button onClick={() => onOpenThread?.(msg)} className="mt-1 flex items-center gap-2 rounded-md border border-transparent px-1.5 py-1 hover:border-control hover:bg-surface-raised">
                 <div className="flex -space-x-1.5">
                   {(msg.threadParticipants ?? []).map((p) => (
                     <Avatar key={p.id} userId={p.id} name={p.name} avatarUrl={p.avatarUrl} size="xs" />
@@ -725,7 +725,7 @@ const MessageItem = memo(function MessageItem({
                 </div>
                 <span className="text-xs font-medium text-orange-400 hover:underline">{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
                 {msg.threadLastReplyAt && (
-                  <span className="text-[11px] text-zinc-500">마지막 답글 {formatThreadLastReply(msg.threadLastReplyAt)}</span>
+                  <span className="text-[11px] text-subtle-foreground">마지막 답글 {formatThreadLastReply(msg.threadLastReplyAt)}</span>
                 )}
               </button>
             )}
@@ -739,14 +739,14 @@ const MessageItem = memo(function MessageItem({
 function MessageSkeleton() {
   return (
     <div className="flex gap-3 px-2 py-3">
-      <div className="h-10 w-10 animate-pulse rounded-full bg-zinc-800" />
+      <div className="h-10 w-10 animate-pulse rounded-full bg-hover" />
       <div className="flex-1 space-y-2">
         <div className="flex gap-2">
-          <div className="h-3 w-24 animate-pulse rounded bg-zinc-800" />
-          <div className="h-3 w-12 animate-pulse rounded bg-zinc-800" />
+          <div className="h-3 w-24 animate-pulse rounded bg-hover" />
+          <div className="h-3 w-12 animate-pulse rounded bg-hover" />
         </div>
-        <div className="h-3 w-3/4 animate-pulse rounded bg-zinc-800" />
-        <div className="h-3 w-1/2 animate-pulse rounded bg-zinc-800" />
+        <div className="h-3 w-3/4 animate-pulse rounded bg-hover" />
+        <div className="h-3 w-1/2 animate-pulse rounded bg-hover" />
       </div>
     </div>
   );
@@ -998,14 +998,14 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
 
   if (messages.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center text-zinc-500 animate-fade-in">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-800/50 border border-zinc-700/30">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-zinc-600">
+      <div className="flex flex-1 flex-col items-center justify-center text-subtle-foreground animate-fade-in">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-hover/50 border border-control/30">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-faint-foreground">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
         </div>
-        <p className="text-sm font-medium text-zinc-400">아직 메시지가 없습니다</p>
-        <p className="mt-1 text-xs text-zinc-600">첫 메시지를 보내 대화를 시작해보세요</p>
+        <p className="text-sm font-medium text-muted-foreground">아직 메시지가 없습니다</p>
+        <p className="mt-1 text-xs text-faint-foreground">첫 메시지를 보내 대화를 시작해보세요</p>
       </div>
     );
   }

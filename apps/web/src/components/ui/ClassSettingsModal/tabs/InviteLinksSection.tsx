@@ -65,15 +65,15 @@ export function InviteLinksSection({
   const roleLabel = (v: string) => ROLE_LABELS[v as ClassRole] ?? v;
 
   return (
-    <div className="mb-6 rounded-lg border border-zinc-700/50 p-4">
-      <h3 className="mb-3 text-sm font-semibold text-zinc-200">초대 링크</h3>
+    <div className="mb-6 rounded-lg border border-control/50 p-4">
+      <h3 className="mb-3 text-sm font-semibold text-foreground-bright">초대 링크</h3>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-xs text-zinc-400">
+        <label className="text-xs text-muted-foreground">
           역할
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as ClassRole)}
-            className="mt-1 block rounded bg-[#2c2e35] px-2 py-1.5 text-sm text-white"
+            className="mt-1 block rounded bg-surface-panel px-2 py-1.5 text-sm text-foreground-strong"
           >
             {RoleSchema.options
               .filter((r) => assignableRoles.includes(r))
@@ -84,14 +84,14 @@ export function InviteLinksSection({
               ))}
           </select>
         </label>
-        <label className="text-xs text-zinc-400">
+        <label className="text-xs text-muted-foreground">
           만료일
           <input
             type="date"
             value={expiry}
             min={new Date(Date.now() + 86400_000).toISOString().slice(0, 10)}
             onChange={(e) => setExpiry(e.target.value)}
-            className="mt-1 block rounded bg-[#2c2e35] px-2 py-1.5 text-sm text-white"
+            className="mt-1 block rounded bg-surface-panel px-2 py-1.5 text-sm text-foreground-strong"
           />
         </label>
         <button
@@ -106,29 +106,29 @@ export function InviteLinksSection({
         {list.map((inv) => (
           <li
             key={inv.id}
-            className="flex items-center gap-2 rounded bg-[#2c2e35] px-3 py-2 text-xs"
+            className="flex items-center gap-2 rounded bg-surface-panel px-3 py-2 text-xs"
           >
-            <span className="rounded bg-zinc-700 px-1.5 py-0.5 text-zinc-200">
+            <span className="rounded bg-control px-1.5 py-0.5 text-foreground-bright">
               {roleLabel(inv.role)}
             </span>
-            <span className="flex-1 truncate text-zinc-400">{inv.url}</span>
-            <span className="text-zinc-600">~{inv.expiresAt.slice(0, 10)}</span>
+            <span className="flex-1 truncate text-muted-foreground">{inv.url}</span>
+            <span className="text-faint-foreground">~{inv.expiresAt.slice(0, 10)}</span>
             <button
               onClick={() => copy(inv.url, inv.id)}
-              className="rounded bg-zinc-700 px-2 py-1 text-zinc-200 hover:bg-zinc-600"
+              className="rounded bg-control px-2 py-1 text-foreground-bright hover:bg-control-strong"
             >
               {copied === inv.id ? '복사됨' : '복사'}
             </button>
             <button
               onClick={() => void revoke(inv.id)}
-              className="rounded px-2 py-1 text-zinc-500 hover:text-red-400"
+              className="rounded px-2 py-1 text-subtle-foreground hover:text-red-400"
             >
               폐기
             </button>
           </li>
         ))}
         {list.length === 0 && (
-          <li className="text-xs text-zinc-600">활성 초대 링크가 없습니다.</li>
+          <li className="text-xs text-faint-foreground">활성 초대 링크가 없습니다.</li>
         )}
       </ul>
     </div>

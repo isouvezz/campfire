@@ -39,7 +39,7 @@ export default function JoinPage() {
 
   const errors = validateJoinForm({ name, email, password, passwordConfirm });
   const fieldCls = (invalid: boolean) =>
-    `w-full rounded-lg border ${invalid ? 'border-red-500/70' : 'border-zinc-700'} bg-zinc-800/80 px-3 py-2 text-sm text-white placeholder-zinc-600`;
+    `w-full rounded-lg border ${invalid ? 'border-red-500/70' : 'border-control'} bg-hover/80 px-3 py-2 text-sm text-foreground placeholder-faint-foreground`;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,14 +48,14 @@ export default function JoinPage() {
     accept({ name, email, password, termsAgreed: true });
   }
 
-  if (status === 'loading') return <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] text-zinc-400">불러오는 중…</div>;
-  if (status === 'invalid') return <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4 text-center text-zinc-300">만료되었거나 유효하지 않은 초대 링크입니다.</div>;
+  if (status === 'loading') return <div className="flex min-h-screen items-center justify-center bg-code-bg text-muted-foreground">불러오는 중…</div>;
+  if (status === 'invalid') return <div className="flex min-h-screen items-center justify-center bg-code-bg px-4 text-center text-hover-foreground">만료되었거나 유효하지 않은 초대 링크입니다.</div>;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4">
-      <div className="w-full max-w-sm rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl">
-        <h1 className="text-lg font-bold text-white">{info!.className}</h1>
-        <p className="mt-1 text-sm text-zinc-400"><span className="text-orange-400">{ROLE_LABELS[info!.role as ClassRole] ?? info!.role}</span>(으)로 초대되었습니다.</p>
+    <div className="flex min-h-screen items-center justify-center bg-code-bg px-4">
+      <div className="w-full max-w-sm rounded-xl border border-border-strong bg-surface-panel/90 p-6 shadow-xl">
+        <h1 className="text-lg font-bold text-foreground-strong">{info!.className}</h1>
+        <p className="mt-1 text-sm text-muted-foreground"><span className="text-orange-400">{ROLE_LABELS[info!.role as ClassRole] ?? info!.role}</span>(으)로 초대되었습니다.</p>
         {error && <div role="alert" className="mt-4 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-400">{error}</div>}
         {loggedIn === true ? (
           <button onClick={() => accept()} disabled={busy} className="mt-5 w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">
@@ -83,8 +83,8 @@ export default function JoinPage() {
                   : <p className="mt-1 text-xs text-emerald-400">{JOIN_MESSAGES.passwordMatch}</p>
               )}
             </div>
-            <label className="flex items-start gap-2 text-xs text-zinc-400">
-              <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-700 bg-zinc-800 accent-orange-600" />
+            <label className="flex items-start gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-control bg-hover accent-orange-600" />
               <span>
                 <a href="https://likelion.notion.site/LIKELION-89ba1354b98d4825af14109aebdd3af9" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>,{' '}
                 <a href="https://likelion.notion.site/LIKELION-4d3c7ce22a724b3c99950e853dc7589b" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">개인정보처리방침</a>,{' '}
@@ -92,7 +92,7 @@ export default function JoinPage() {
               </span>
             </label>
             <button type="submit" disabled={busy || !termsAgreed} className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{busy ? '가입 중…' : '가입하고 참여'}</button>
-            <a href={`/login?callbackUrl=${encodeURIComponent(`/join/${token}`)}`} className="block text-center text-xs text-zinc-500 hover:text-zinc-300">이미 계정이 있나요? 로그인 후 참여</a>
+            <a href={`/login?callbackUrl=${encodeURIComponent(`/join/${token}`)}`} className="block text-center text-xs text-subtle-foreground hover:text-hover-foreground">이미 계정이 있나요? 로그인 후 참여</a>
           </form>
         )}
       </div>

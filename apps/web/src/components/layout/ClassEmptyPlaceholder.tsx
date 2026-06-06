@@ -64,27 +64,27 @@ export function ClassEmptyPlaceholder({ classId, className, classDescription, ch
   const showPopup = popupEnabled && popupHTML.length > 0;
 
   return (
-    <div className="h-full overflow-y-auto bg-[#313338]">
+    <div className="h-full overflow-y-auto bg-surface">
       <div className="flex min-h-full items-center justify-center px-6 py-12">
         <div className="w-full max-w-2xl">
           <header className="text-center">
-            <h2 className="text-2xl font-semibold text-white">{className ?? ''}</h2>
-            {classDescription && <p className="mt-2 text-sm text-zinc-400">{classDescription}</p>}
+            <h2 className="text-2xl font-semibold text-foreground-strong">{className ?? ''}</h2>
+            {classDescription && <p className="mt-2 text-sm text-muted-foreground">{classDescription}</p>}
           </header>
 
           {!loading && showPopup && (
             <article
-              className="daily-popup-viewer mt-8 rounded-xl border border-[#202225] bg-[#2c2e35] p-6 text-left text-sm leading-relaxed text-zinc-100"
+              className="daily-popup-viewer mt-8 rounded-xl border border-border-strong bg-surface-panel p-6 text-left text-sm leading-relaxed text-foreground"
               dangerouslySetInnerHTML={{ __html: popupHTML }}
             />
           )}
 
           {!loading && channelCount === 0 && (
-            <div className="mt-8 flex flex-col items-center gap-3 rounded-xl border border-[#202225] bg-[#2c2e35] p-6">
-              <div className="rounded-full bg-zinc-800 p-3">
-                <Hash size={24} className="text-zinc-500" />
+            <div className="mt-8 flex flex-col items-center gap-3 rounded-xl border border-border-strong bg-surface-panel p-6">
+              <div className="rounded-full bg-hover p-3">
+                <Hash size={24} className="text-subtle-foreground" />
               </div>
-              <p className="text-sm text-zinc-400">아직 채널이 없습니다.</p>
+              <p className="text-sm text-muted-foreground">아직 채널이 없습니다.</p>
               {canManage && (
                 <button
                   type="button"

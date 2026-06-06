@@ -109,7 +109,7 @@ export function PipDeviceMenu() {
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded p-1.5 bg-zinc-700 text-zinc-300 hover:bg-zinc-600"
+        className="rounded p-1.5 bg-control text-hover-foreground hover:bg-control-strong"
         aria-label="카메라·마이크 변경"
         title="카메라·마이크 변경"
       >
@@ -120,18 +120,18 @@ export function PipDeviceMenu() {
         onClose={() => setOpen(false)}
         anchorRef={btnRef}
         align="right"
-        panelClassName="!z-[100] min-w-[220px] rounded-lg border border-zinc-700 bg-zinc-900 p-1 text-sm text-zinc-100 shadow-xl"
+        panelClassName="!z-[100] min-w-[220px] rounded-lg border border-control bg-modal p-1 text-sm text-foreground shadow-xl"
       >
-        <div className="px-3 py-1 text-xs font-semibold text-zinc-500">카메라</div>
+        <div className="px-3 py-1 text-xs font-semibold text-subtle-foreground">카메라</div>
         {cams.length === 0 ? (
-          <div className="px-3 py-1.5 text-zinc-500">카메라 없음</div>
+          <div className="px-3 py-1.5 text-subtle-foreground">카메라 없음</div>
         ) : (
           cams.map((d) => (
             <button
               key={d.deviceId}
               type="button"
               onClick={() => selectCamera(d.deviceId)}
-              className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-zinc-800 ${
+              className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-hover ${
                 d.deviceId === camId ? 'text-orange-400' : ''
               }`}
             >
@@ -139,16 +139,16 @@ export function PipDeviceMenu() {
             </button>
           ))
         )}
-        <div className="mt-1 px-3 py-1 text-xs font-semibold text-zinc-500">마이크</div>
+        <div className="mt-1 px-3 py-1 text-xs font-semibold text-subtle-foreground">마이크</div>
         {mics.length === 0 ? (
-          <div className="px-3 py-1.5 text-zinc-500">마이크 없음</div>
+          <div className="px-3 py-1.5 text-subtle-foreground">마이크 없음</div>
         ) : (
           mics.map((d) => (
             <button
               key={d.deviceId}
               type="button"
               onClick={() => selectMic(d.deviceId)}
-              className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-zinc-800 ${
+              className={`flex w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-hover ${
                 d.deviceId === micId ? 'text-orange-400' : ''
               }`}
             >

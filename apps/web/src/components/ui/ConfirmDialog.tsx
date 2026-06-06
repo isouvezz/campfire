@@ -47,7 +47,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-msg"
-        className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
+        className="w-full max-w-sm rounded-lg bg-modal p-6 text-foreground-bright shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <p id="confirm-dialog-msg" className="text-sm leading-relaxed">{message}</p>
@@ -55,7 +55,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+            className="rounded px-3 py-1.5 text-sm text-muted-foreground hover:bg-hover hover:text-foreground-bright"
           >
             {cancelLabel}
           </button>
@@ -63,7 +63,7 @@ export function ConfirmDialog({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-500"
+            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-foreground-strong hover:bg-red-500"
           >
             {confirmLabel}
           </button>

@@ -61,13 +61,13 @@ function SortHeader({ label, sortable, align = 'left', sortKey, sortDir, onSort 
     <th
       scope="col"
       aria-sort={sortable ? ariaSort : undefined}
-      className={`whitespace-nowrap px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500 ${align === 'right' ? 'text-right' : 'text-left'}`}
+      className={`whitespace-nowrap px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground ${align === 'right' ? 'text-right' : 'text-left'}`}
     >
       {sortable ? (
         <button
           type="button"
           onClick={() => onSort(sortable)}
-          className={`inline-flex items-center gap-1 hover:text-zinc-300 ${align === 'right' ? 'flex-row-reverse' : ''} ${active ? 'text-zinc-200' : ''}`}
+          className={`inline-flex items-center gap-1 hover:text-hover-foreground ${align === 'right' ? 'flex-row-reverse' : ''} ${active ? 'text-foreground-bright' : ''}`}
         >
           <span>{label}</span>
           {active &&
@@ -85,7 +85,7 @@ function MemberRow({ member, now }: { member: ActivityMemberDto; now: Date }) {
   const hasActiveLocation = loc.type !== null && loc.type !== 'DM' && loc.startedAt !== null;
 
   return (
-    <tr className="border-t border-[#202225] hover:bg-white/[0.03]">
+    <tr className="border-t border-border-strong hover:bg-white/[0.03]">
       {/* 상태 */}
       <td className="whitespace-nowrap px-2 py-1.5">
         <span className="inline-flex items-center gap-1.5">
@@ -94,7 +94,7 @@ function MemberRow({ member, now }: { member: ActivityMemberDto; now: Date }) {
             className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT_COLOR[member.derivedStatus]}`}
             aria-label={STATUS_LABEL[member.derivedStatus]}
           />
-          <span className="text-xs text-zinc-400">{STATUS_LABEL[member.derivedStatus]}</span>
+          <span className="text-xs text-muted-foreground">{STATUS_LABEL[member.derivedStatus]}</span>
         </span>
       </td>
 
@@ -102,8 +102,8 @@ function MemberRow({ member, now }: { member: ActivityMemberDto; now: Date }) {
       <td className="px-2 py-1.5">
         <span className="flex items-center gap-2">
           <Avatar userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} size="xs" />
-          <span className="truncate text-sm text-white">{member.name}</span>
-          <span className="shrink-0 rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-300">
+          <span className="truncate text-sm text-foreground-strong">{member.name}</span>
+          <span className="shrink-0 rounded bg-control px-1.5 py-0.5 text-[10px] text-hover-foreground">
             {ROLE_LABEL[member.role]}
           </span>
         </span>
@@ -112,23 +112,23 @@ function MemberRow({ member, now }: { member: ActivityMemberDto; now: Date }) {
       {/* 현재 위치 */}
       <td className="px-2 py-1.5 text-xs">
         {hasActiveLocation ? (
-          <span className="text-zinc-200">
+          <span className="text-foreground-bright">
             <span aria-hidden="true">📍 </span>
             <span className="font-medium">{loc.targetLabel ?? ''}</span>
-            <span className="ml-1 text-zinc-400">({formatDwellElapsed(loc.startedAt as string, now)})</span>
+            <span className="ml-1 text-muted-foreground">({formatDwellElapsed(loc.startedAt as string, now)})</span>
           </span>
         ) : (
-          <span className="text-zinc-500">활동 없음</span>
+          <span className="text-subtle-foreground">활동 없음</span>
         )}
       </td>
 
       {/* 오늘 누적 */}
-      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs text-zinc-200">
+      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs text-foreground-bright">
         {formatKoreanDuration(member.activeMs)}
       </td>
 
       {/* 마지막 활동 */}
-      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs text-zinc-400">
+      <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs text-muted-foreground">
         {formatRelativeTimeKr(member.lastActivityAt, now)}
       </td>
     </tr>
@@ -141,7 +141,7 @@ function MemberRow({ member, now }: { member: ActivityMemberDto; now: Date }) {
  */
 export function MemberActivityTable({ members, sortKey, sortDir, onSort, now }: MemberActivityTableProps) {
   if (members.length === 0) {
-    return <div className="p-4 text-sm text-zinc-400">조건에 맞는 수강생이 없습니다.</div>;
+    return <div className="p-4 text-sm text-muted-foreground">조건에 맞는 수강생이 없습니다.</div>;
   }
 
   return (

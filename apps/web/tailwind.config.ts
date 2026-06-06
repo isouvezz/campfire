@@ -2,6 +2,7 @@ import type { Config } from 'tailwindcss';
 import defaultTheme from 'tailwindcss/defaultTheme';
 
 const config: Config = {
+  darkMode: 'class',
   content: [
     './src/**/*.{ts,tsx}',
     '../../packages/ui/src/**/*.{ts,tsx}',
@@ -24,6 +25,30 @@ const config: Config = {
           800: '#9a3412',
           900: '#7c2d12',
         },
+        background: 'rgb(var(--background) / <alpha-value>)',
+        surface: 'rgb(var(--surface) / <alpha-value>)',
+        'surface-raised': 'rgb(var(--surface-raised) / <alpha-value>)',
+        border: 'rgb(var(--border) / <alpha-value>)',
+        foreground: 'rgb(var(--foreground) / <alpha-value>)',
+        'muted-foreground': 'rgb(var(--muted-foreground) / <alpha-value>)',
+        hover: 'rgb(var(--hover) / <alpha-value>)',
+        'surface-hover': 'rgb(var(--surface-hover) / <alpha-value>)',
+        'surface-active': 'rgb(var(--surface-active) / <alpha-value>)',
+        'surface-panel': 'rgb(var(--surface-panel) / <alpha-value>)',
+        'border-strong': 'rgb(var(--border-strong) / <alpha-value>)',
+        'foreground-strong': 'rgb(var(--foreground-strong) / <alpha-value>)',
+        'subtle-foreground': 'rgb(var(--subtle-foreground) / <alpha-value>)',
+        'faint-foreground': 'rgb(var(--faint-foreground) / <alpha-value>)',
+        'hover-foreground': 'rgb(var(--hover-foreground) / <alpha-value>)',
+        'foreground-bright': 'rgb(var(--foreground-bright) / <alpha-value>)',
+        control: 'rgb(var(--control) / <alpha-value>)',
+        'control-strong': 'rgb(var(--control-strong) / <alpha-value>)',
+        'input-bg': 'rgb(var(--input-bg) / <alpha-value>)',
+        popover: 'rgb(var(--popover) / <alpha-value>)',
+        'code-bg': 'rgb(var(--code-bg) / <alpha-value>)',
+        'code-fg': 'rgb(var(--code-fg) / <alpha-value>)',
+        modal: 'rgb(var(--modal) / <alpha-value>)',
+        'modal-deep': 'rgb(var(--modal-deep) / <alpha-value>)',
       },
       fontSize: {
         '2xs': ['0.625rem', { lineHeight: '0.875rem' }],  // 10px

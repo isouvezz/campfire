@@ -21,7 +21,7 @@ export function ClassHomeButton({ url, loaded }: ClassHomeButtonProps) {
     <button
       type="button"
       onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
-      className="flex h-12 w-12 shrink-0 items-center justify-center border-b border-[#2c2e35] text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white"
+      className="flex h-12 w-12 shrink-0 items-center justify-center border-b border-border-strong dark:border-surface-panel text-muted-foreground transition-colors hover:bg-foreground-strong/[0.04] hover:text-foreground-strong"
       aria-label="클래스 홈페이지 열기"
       title="클래스 홈페이지"
     >

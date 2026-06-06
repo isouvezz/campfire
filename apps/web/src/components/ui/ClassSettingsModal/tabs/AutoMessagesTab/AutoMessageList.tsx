@@ -50,7 +50,7 @@ export function AutoMessageList({ classId }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">자동 메시지</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">자동 메시지</h3>
         <button
           onClick={() => setEditing('new')}
           disabled={!canAdd}
@@ -60,15 +60,15 @@ export function AutoMessageList({ classId }: Props) {
         </button>
       </div>
       {!canAdd && (
-        <p className="text-[11px] text-zinc-500">최대 {AUTO_MESSAGE_MAX_PER_CLASS}개까지 등록 가능합니다.</p>
+        <p className="text-[11px] text-subtle-foreground">최대 {AUTO_MESSAGE_MAX_PER_CLASS}개까지 등록 가능합니다.</p>
       )}
 
-      {loading && <p className="text-sm text-zinc-500">로딩…</p>}
+      {loading && <p className="text-sm text-subtle-foreground">로딩…</p>}
 
       {!loading && data.length === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-lg bg-[#2c2e35] py-10 text-center">
-          <Bot size={28} className="text-zinc-600" />
-          <p className="text-sm text-zinc-500">아직 등록된 자동 메시지가 없습니다.</p>
+        <div className="flex flex-col items-center gap-2 rounded-lg bg-surface-panel py-10 text-center">
+          <Bot size={28} className="text-faint-foreground" />
+          <p className="text-sm text-subtle-foreground">아직 등록된 자동 메시지가 없습니다.</p>
         </div>
       )}
 
@@ -77,28 +77,28 @@ export function AutoMessageList({ classId }: Props) {
           const sched = fromCron(msg.cron);
           const schedLabel = sched ? formatSchedule(sched) : msg.cron;
           return (
-            <li key={msg.id} className="rounded-lg bg-[#2c2e35] p-3">
+            <li key={msg.id} className="rounded-lg bg-surface-panel p-3">
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <input
                     type="checkbox"
                     checked={msg.enabled}
                     onChange={() => void onToggle(msg)}
-                    className="h-3.5 w-3.5 rounded border-zinc-600 bg-zinc-900 text-orange-500 focus:ring-1 focus:ring-orange-500"
+                    className="h-3.5 w-3.5 rounded border-control-strong bg-modal text-orange-500 focus:ring-1 focus:ring-orange-500"
                   />
                   활성
                 </label>
-                <span className="text-xs font-medium text-zinc-200">#{msg.channelName}</span>
-                <span className="text-[11px] text-zinc-500">·</span>
-                <span className="text-[11px] text-zinc-400">{schedLabel}</span>
+                <span className="text-xs font-medium text-foreground-bright">#{msg.channelName}</span>
+                <span className="text-[11px] text-subtle-foreground">·</span>
+                <span className="text-[11px] text-muted-foreground">{schedLabel}</span>
                 <div className="ml-auto flex gap-1">
-                  <button onClick={() => setEditing(msg)} title="편집" className="rounded p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white"><Pencil size={13} /></button>
-                  <button onClick={() => onDelete(msg)} title="삭제" className="rounded p-1.5 text-zinc-400 hover:bg-red-600/20 hover:text-red-400"><Trash2 size={13} /></button>
+                  <button onClick={() => setEditing(msg)} title="편집" className="rounded p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong"><Pencil size={13} /></button>
+                  <button onClick={() => onDelete(msg)} title="삭제" className="rounded p-1.5 text-muted-foreground hover:bg-red-600/20 hover:text-red-400"><Trash2 size={13} /></button>
                 </div>
               </div>
-              <p className="mt-2 line-clamp-2 text-xs text-zinc-300">{msg.content}</p>
+              <p className="mt-2 line-clamp-2 text-xs text-hover-foreground">{msg.content}</p>
               {msg.nextRunAt && (
-                <p className="mt-1.5 text-[10px] text-zinc-600">다음 발송: {new Date(msg.nextRunAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}</p>
+                <p className="mt-1.5 text-[10px] text-faint-foreground">다음 발송: {new Date(msg.nextRunAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}</p>
               )}
             </li>
           );

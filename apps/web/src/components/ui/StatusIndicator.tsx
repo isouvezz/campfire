@@ -26,7 +26,7 @@ export function StatusIndicator({ status, size = 'sm', showBorder = true }: Stat
   const s = status.toLowerCase() as StatusKey;
   const color = statusColors[s] ?? statusColors['offline'];
   const dim = size === 'sm' ? 'h-2.5 w-2.5' : 'h-3 w-3';
-  const border = showBorder ? 'border-2 border-zinc-900' : '';
+  const border = showBorder ? 'border-2 border-modal' : '';
 
   return (
     <div className={`rounded-full ${dim} ${color} ${border}`} title={statusLabels[s] ?? '오프라인'} />

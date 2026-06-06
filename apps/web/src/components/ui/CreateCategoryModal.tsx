@@ -50,20 +50,20 @@ export function CreateCategoryModal({ isOpen, onClose, onCreate, isPending = fal
           role="dialog"
           aria-modal="true"
           aria-label="카테고리 만들기"
-          className="w-full max-w-sm rounded-xl bg-[#313338] shadow-2xl"
+          className="w-full max-w-sm rounded-xl bg-surface shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           {/* 헤더 */}
-          <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-            <h2 className="text-lg font-semibold text-white">카테고리 만들기</h2>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+          <div className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+            <h2 className="text-lg font-semibold text-foreground-strong">카테고리 만들기</h2>
+            <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
               <X size={18} />
             </button>
           </div>
 
           <div className="px-5 py-4 space-y-4">
             <div>
-              <label htmlFor="newCategoryName" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label htmlFor="newCategoryName" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 카테고리 이름
               </label>
               <input
@@ -75,7 +75,7 @@ export function CreateCategoryModal({ isOpen, onClose, onCreate, isPending = fal
                 onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
                 maxLength={50}
                 placeholder="예: 공지, 스터디"
-                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
               />
             </div>
 

@@ -84,20 +84,20 @@ export function ChannelSettingsModal({
     <>
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label={canEdit ? '채널 설정' : '채널 정보'} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label={canEdit ? '채널 설정' : '채널 정보'} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
           {/* 헤더 */}
-          <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-            <h2 className="text-lg font-semibold text-white">{canEdit ? '채널 설정' : '채널 정보'}</h2>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+          <div className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+            <h2 className="text-lg font-semibold text-foreground-strong">{canEdit ? '채널 설정' : '채널 정보'}</h2>
+            <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
               <X size={18} />
             </button>
           </div>
 
           <div className="px-5 py-4 space-y-5">
             {/* 채널 정보 */}
-            <div className="flex items-center gap-3 rounded-lg bg-[#2c2e35] px-4 py-3">
-              <div className="text-xs text-zinc-500">
-                <div>유형: <span className="text-zinc-300">{typeLabel}</span></div>
+            <div className="flex items-center gap-3 rounded-lg bg-surface-panel px-4 py-3">
+              <div className="text-xs text-subtle-foreground">
+                <div>유형: <span className="text-hover-foreground">{typeLabel}</span></div>
                 {isPrivate && <div className="mt-0.5">공개: <span className="text-orange-400">비공개</span></div>}
               </div>
             </div>
@@ -109,7 +109,7 @@ export function ChannelSettingsModal({
                 <button
                   type="button"
                   onClick={onToggleFavorite}
-                  className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
+                  className="flex items-center gap-1.5 rounded-lg border border-control px-3 py-2 text-sm text-hover-foreground hover:bg-control"
                 >
                   <Star size={14} className={isFavorited ? 'fill-yellow-400 text-yellow-400' : ''} />
                   {isFavorited ? '즐겨찾기 해제' : '즐겨찾기'}
@@ -117,13 +117,13 @@ export function ChannelSettingsModal({
               )}
               {isHidden ? (
                 onUnhide && (
-                  <button type="button" onClick={onUnhide} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700">
+                  <button type="button" onClick={onUnhide} className="flex items-center gap-1.5 rounded-lg border border-control px-3 py-2 text-sm text-hover-foreground hover:bg-control">
                     <Eye size={14} /> 숨김 해제
                   </button>
                 )
               ) : (
                 onHide && (
-                  <button type="button" onClick={onHide} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700">
+                  <button type="button" onClick={onHide} className="flex items-center gap-1.5 rounded-lg border border-control px-3 py-2 text-sm text-hover-foreground hover:bg-control">
                     <EyeOff size={14} /> 숨기기
                   </button>
                 )
@@ -133,7 +133,7 @@ export function ChannelSettingsModal({
 
             {/* 채널명 변경 */}
             <div>
-              <label htmlFor="channelNameEdit" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label htmlFor="channelNameEdit" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 채널 이름
               </label>
               <input
@@ -145,13 +145,13 @@ export function ChannelSettingsModal({
                 onKeyDown={(e) => { if (e.key === 'Enter') { if (!name.trim() || !hasChanges) return; handleSave(); } }}
                 maxLength={50}
                 disabled={!canEdit}
-                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed"
               />
             </div>
 
             {/* 채널 토픽 */}
             <div>
-              <label htmlFor="channelDescEdit" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label htmlFor="channelDescEdit" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 채널 토픽
               </label>
               <input
@@ -163,9 +163,9 @@ export function ChannelSettingsModal({
                 maxLength={200}
                 placeholder="이 채널의 주제를 설명하세요"
                 disabled={!canEdit}
-                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-70 disabled:cursor-not-allowed"
               />
-              <p className="mt-1 text-[10px] text-zinc-600">{description.length}/200</p>
+              <p className="mt-1 text-[10px] text-faint-foreground">{description.length}/200</p>
             </div>
 
             {/* 저장 */}
@@ -189,9 +189,9 @@ export function ChannelSettingsModal({
 
             {/* 삭제는 DM 외 모든 채널(텍스트·화상·공지)에서 관리권한자가 가능 — API와 일관 */}
             {canEdit && (
-              <div className="border-t border-zinc-700 pt-4">
+              <div className="border-t border-control pt-4">
                 <h3 className="text-sm font-medium text-red-400">위험 영역</h3>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-subtle-foreground">
                   채널을 삭제하면 모든 메시지와 데이터가 영구적으로 삭제됩니다.
                 </p>
                 {!showDeleteConfirm ? (
@@ -213,7 +213,7 @@ export function ChannelSettingsModal({
                     </button>
                     <button
                       onClick={() => setShowDeleteConfirm(false)}
-                      className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
+                      className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground-strong"
                     >
                       취소
                     </button>

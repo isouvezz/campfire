@@ -58,12 +58,12 @@ export function LoungeControlBar({
   const isCamOn = isCameraEnabled;
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#202225] bg-[#2c2e35] px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
+    <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-border-strong bg-surface-panel px-2 sm:px-4 py-2.5 pb-[max(0.625rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
       {/* 마이크 */}
-      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-zinc-700' : 'bg-red-600/80'}`}>
+      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-control' : 'bg-red-600/80'}`}>
         <button
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicOn)}
-          className="flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium text-white"
+          className={`flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isMicOn ? 'text-foreground-strong' : 'text-white'}`}
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
@@ -74,10 +74,10 @@ export function LoungeControlBar({
       </div>
 
       {/* 카메라 */}
-      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
+      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-control' : 'bg-zinc-700/50'}`}>
         <button
           onClick={() => localParticipant.setCameraEnabled(!isCamOn)}
-          className={`flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`}
+          className={`flex items-center gap-1.5 py-2 pl-3 pr-3 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-foreground-strong' : 'text-muted-foreground'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
@@ -90,7 +90,7 @@ export function LoungeControlBar({
       {/* 캐릭터 변경 */}
       <button
         onClick={() => setPickerOpen(true)}
-        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3 sm:px-3.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-zinc-600 hover:text-white shrink-0"
+        className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3 sm:px-3.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-control-strong hover:text-foreground-strong shrink-0"
         aria-label="캐릭터 변경"
         title="캐릭터 변경"
       >
@@ -99,7 +99,7 @@ export function LoungeControlBar({
       </button>
 
       {/* 구분선 — power user 버튼이 있을 때만 */}
-      {isPowerUser && <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />}
+      {isPowerUser && <div className="hidden sm:block mx-1 h-6 w-px bg-control" />}
 
       {/* 메가폰 (power user only) */}
       {isPowerUser && (
@@ -108,7 +108,7 @@ export function LoungeControlBar({
           className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
             megaphone
               ? 'bg-amber-500 text-zinc-900'
-              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+              : 'bg-zinc-700/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
           }`}
           aria-label={megaphone ? '메가폰 끄기' : '메가폰 켜기'}
           title={megaphone ? '메가폰 끄기' : '메가폰 켜기'}
@@ -125,7 +125,7 @@ export function LoungeControlBar({
           className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
             birdseye
               ? 'bg-blue-600 text-white'
-              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+              : 'bg-zinc-700/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
           }`}
           aria-label={birdseye ? '조감 모드 끄기' : '조감 모드 켜기'}
           title={birdseye ? '조감 모드 끄기' : '조감 모드 켜기'}
@@ -141,7 +141,7 @@ export function LoungeControlBar({
         className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
           zoomedOut
             ? 'bg-blue-600 text-white'
-            : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+            : 'bg-zinc-700/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
         }`}
         aria-label={zoomedOut ? '줌아웃 끄기' : '맵 전체 보기'}
         title={zoomedOut ? '줌아웃 끄기' : '맵 전체 보기'}
@@ -157,7 +157,7 @@ export function LoungeControlBar({
           className={`flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
             areaListenMode
               ? 'bg-blue-600 text-white'
-              : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'
+              : 'bg-zinc-700/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
           }`}
           aria-label={areaListenMode ? '영역 청취 끄기' : '영역 청취 (드래그로 영역 선택)'}
           title={areaListenMode ? '영역 청취 끄기' : '영역 청취 (드래그로 영역 선택)'}
@@ -168,7 +168,7 @@ export function LoungeControlBar({
       )}
 
       {/* 퇴장 구분선 */}
-      <div className="hidden sm:block mx-1 h-6 w-px bg-zinc-700" />
+      <div className="hidden sm:block mx-1 h-6 w-px bg-control" />
 
       {/* 퇴장 */}
       <button

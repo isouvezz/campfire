@@ -155,27 +155,27 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
   }
 
   return (
-    <div className="flex h-full flex-col bg-[#313338]">
+    <div className="flex h-full flex-col bg-surface">
       {/* 헤더 */}
-      <div className="flex items-center gap-2 border-b border-[#202225] px-4 py-3">
-        <Search size={18} className="shrink-0 text-zinc-400" />
+      <div className="flex items-center gap-2 border-b border-border-strong px-4 py-3">
+        <Search size={18} className="shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <span className="text-sm font-semibold text-white">&ldquo;{query}&rdquo;</span>
-          <span className="ml-2 text-xs text-zinc-500">
+          <span className="text-sm font-semibold text-foreground-strong">&ldquo;{query}&rdquo;</span>
+          <span className="ml-2 text-xs text-subtle-foreground">
             검색 결과 {results.length}건{hasMore ? '+' : ''}
           </span>
         </div>
-        <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="검색 닫기">
+        <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="검색 닫기">
           <X size={18} />
         </button>
       </div>
 
       {/* 필터 바 */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#202225]/60 px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border-strong/60 px-4 py-2">
         <select
           value={filters.channel}
           onChange={(e) => updateFilter('channel', e.target.value)}
-          className="rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 focus:outline-none"
+          className="rounded bg-hover px-2 py-1 text-[12px] text-hover-foreground focus:outline-none"
         >
           <option value="">전체 채널</option>
           {channels?.map((ch) => <option key={ch.id} value={ch.id}>{ch.name}</option>)}
@@ -184,24 +184,24 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
           type="date"
           value={filters.from}
           onChange={(e) => updateFilter('from', e.target.value)}
-          className="rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 focus:outline-none"
+          className="rounded bg-hover px-2 py-1 text-[12px] text-hover-foreground focus:outline-none"
           aria-label="시작일"
         />
-        <span className="text-[12px] text-zinc-600">~</span>
+        <span className="text-[12px] text-faint-foreground">~</span>
         <input
           type="date"
           value={filters.to}
           onChange={(e) => updateFilter('to', e.target.value)}
-          className="rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 focus:outline-none"
+          className="rounded bg-hover px-2 py-1 text-[12px] text-hover-foreground focus:outline-none"
           aria-label="종료일"
         />
         {/* 작성자 필터 */}
         {classId && (
           <div className="relative">
             {selectedAuthorName ? (
-              <div className="flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300">
+              <div className="flex items-center gap-1 rounded bg-hover px-2 py-1 text-[12px] text-hover-foreground">
                 <span>작성자: {selectedAuthorName}</span>
-                <button type="button" onClick={clearAuthor} className="text-zinc-500 hover:text-zinc-200" aria-label="작성자 필터 해제">
+                <button type="button" onClick={clearAuthor} className="text-subtle-foreground hover:text-foreground-bright" aria-label="작성자 필터 해제">
                   <X size={12} />
                 </button>
               </div>
@@ -212,17 +212,17 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
                 onChange={(e) => handleAuthorQueryChange(e.target.value)}
                 onBlur={() => setTimeout(() => setShowAuthorDropdown(false), 150)}
                 placeholder="작성자..."
-                className="w-28 rounded bg-zinc-800 px-2 py-1 text-[12px] text-zinc-300 placeholder-zinc-600 focus:outline-none"
+                className="w-28 rounded bg-hover px-2 py-1 text-[12px] text-hover-foreground placeholder-faint-foreground focus:outline-none"
               />
             )}
             {showAuthorDropdown && (
-              <div className="absolute left-0 top-full z-10 mt-0.5 min-w-[140px] rounded border border-[#202225] bg-[#2b2d31] shadow-lg">
+              <div className="absolute left-0 top-full z-10 mt-0.5 min-w-[140px] rounded border border-border-strong bg-surface-raised shadow-lg">
                 {authorSuggestions.map((u) => (
                   <button
                     key={u.id}
                     type="button"
                     onMouseDown={() => selectAuthor(u)}
-                    className="block w-full px-3 py-1.5 text-left text-[12px] text-zinc-300 hover:bg-zinc-700"
+                    className="block w-full px-3 py-1.5 text-left text-[12px] text-hover-foreground hover:bg-control"
                   >
                     {u.name}
                   </button>
@@ -231,12 +231,12 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
             )}
           </div>
         )}
-        <label className="flex items-center gap-1.5 text-[12px] text-zinc-300">
+        <label className="flex items-center gap-1.5 text-[12px] text-hover-foreground">
           <input
             type="checkbox"
             checked={filters.hasAttachments}
             onChange={(e) => updateFilter('hasAttachments', e.target.checked)}
-            className="rounded border-zinc-600 bg-zinc-800"
+            className="rounded border-control-strong bg-hover"
           />
           <span>첨부만</span>
         </label>
@@ -245,15 +245,15 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
       {/* 결과 리스트 */}
       <div ref={scrollRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
         {error && (
-          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+          <div className="flex flex-col items-center justify-center py-16 text-subtle-foreground">
             <p className="text-sm font-medium text-red-400">검색에 실패했습니다. 다시 시도해 주세요.</p>
           </div>
         )}
         {!error && results.length === 0 && !isLoading && (
-          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+          <div className="flex flex-col items-center justify-center py-16 text-subtle-foreground">
             <Search size={32} className="mb-3 opacity-30" />
             <p className="text-sm font-medium">검색 결과가 없습니다</p>
-            <p className="mt-1 text-xs text-zinc-600">다른 키워드나 필터로 검색해 보세요</p>
+            <p className="mt-1 text-xs text-faint-foreground">다른 키워드나 필터로 검색해 보세요</p>
           </div>
         )}
         {results.length > 0 && (
@@ -262,27 +262,27 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
             <button
               key={r.id}
               onClick={() => onNavigate({ channelId: r.channelId, messageId: r.id, classId: r.classId, isDirectMessage: r.channelType === 'DM' })}
-              className="flex w-full gap-2.5 rounded-xl border border-[#232428] bg-[#2b2d31] px-3.5 py-3 text-left transition-colors hover:border-zinc-600 hover:bg-[#313338] focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500"
+              className="flex w-full gap-2.5 rounded-xl border border-border bg-surface-raised dark:border-popover px-3.5 py-3 text-left transition-colors hover:border-control-strong hover:bg-surface focus:outline-none focus-visible:ring-1 focus-visible:ring-subtle-foreground"
             >
               <div className="mt-0.5 shrink-0">
                 <AvatarWithStatus userId={r.userId} name={r.userName} avatarUrl={r.userAvatar} size="sm" showStatus={false} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-2 text-[11px]">
-                  <span className="shrink-0 font-semibold text-zinc-200">{r.userName}</span>
-                  <span className="min-w-0 truncate text-zinc-400">
+                  <span className="shrink-0 font-semibold text-foreground-bright">{r.userName}</span>
+                  <span className="min-w-0 truncate text-muted-foreground">
                     {r.channelType === 'DM' ? `@${r.channelName}` : `#${r.channelName}`}
                   </span>
-                  <span className="ml-auto shrink-0 text-zinc-500">{formatSearchResultDateTime(r.createdAt)}</span>
+                  <span className="ml-auto shrink-0 text-subtle-foreground">{formatSearchResultDateTime(r.createdAt)}</span>
                 </div>
-                <div className="mt-0.5 line-clamp-2 text-sm text-zinc-300">{highlightTerms(mentionLinksToPlainText(r.content), highlightPattern)}</div>
+                <div className="mt-0.5 line-clamp-2 text-sm text-hover-foreground">{highlightTerms(mentionLinksToPlainText(r.content), highlightPattern)}</div>
               </div>
             </button>
           ))}
         </div>
         )}
         {isLoading && (
-          <div className="flex items-center justify-center gap-2 py-6 text-sm text-zinc-500">
+          <div className="flex items-center justify-center gap-2 py-6 text-sm text-subtle-foreground">
             <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
               <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />

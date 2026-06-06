@@ -53,10 +53,10 @@ export function VoiceTile({ participant }: { participant: Participant }) {
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 top-6 z-50 w-44 rounded-lg border border-zinc-700 bg-zinc-800 p-2 shadow-xl">
-                <div className="mb-1 text-[10px] uppercase tracking-wider text-zinc-500">볼륨</div>
+              <div className="absolute right-0 top-6 z-50 w-44 rounded-lg border border-control bg-hover p-2 shadow-xl">
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-subtle-foreground">볼륨</div>
                 <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => changeVolume(Number(e.target.value))} className="w-full" />
-                <button onClick={() => changeVolume(volume === 0 ? 1 : 0)} className="mt-1 w-full rounded px-2 py-1 text-left text-xs text-zinc-300 hover:bg-zinc-700">
+                <button onClick={() => changeVolume(volume === 0 ? 1 : 0)} className="mt-1 w-full rounded px-2 py-1 text-left text-xs text-hover-foreground hover:bg-control">
                   {volume === 0 ? '음소거 해제' : '음소거'}
                 </button>
               </div>

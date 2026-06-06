@@ -21,5 +21,5 @@ export function LogoRenderer({ branding, className }: LogoRendererProps) {
       />
     );
   }
-  return <h1 className={`text-sm font-bold text-white ${className ?? ''}`}>{branding.text}</h1>;
+  return <h1 className={`text-sm font-bold text-foreground-strong ${className ?? ''}`}>{branding.text}</h1>;
 }

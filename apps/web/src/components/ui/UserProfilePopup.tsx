@@ -34,7 +34,7 @@ function roleColor(role?: string): string {
     case 'MANAGER': return 'text-blue-400 bg-blue-400/10';
     case 'MENTOR': return 'text-green-400 bg-green-400/10';
     case 'ADMIN': return 'text-red-400 bg-red-400/10';
-    default: return 'text-zinc-400 bg-zinc-400/10';
+    default: return 'text-muted-foreground bg-zinc-400/10';
   }
 }
 
@@ -52,7 +52,7 @@ const BANNER_GRADIENT: Record<string, string> = {
   'bg-pink-600':    'from-pink-700 to-pink-500',
   'bg-rose-600':    'from-rose-700 to-rose-500',
   'bg-indigo-600':  'from-indigo-700 to-indigo-500',
-  'bg-zinc-600':    'from-zinc-700 to-zinc-500',
+  'bg-control-strong':    'from-zinc-700 to-zinc-500',
 };
 
 function getBannerGradient(userId: string): string {
@@ -136,7 +136,7 @@ export function UserProfilePopup({
       <div className="fixed inset-0 z-50" onClick={onClose} />
       <div
         ref={popupRef}
-        className="fixed z-50 w-72 max-w-[90vw] max-h-[85vh] overflow-y-auto rounded-xl border border-[#202225] bg-[#232428] shadow-2xl"
+        className="fixed z-50 w-72 max-w-[90vw] max-h-[85vh] overflow-y-auto rounded-xl border border-border-strong bg-popover shadow-2xl"
         style={{
           left: coords.left,
           top: coords.top,
@@ -149,7 +149,7 @@ export function UserProfilePopup({
         {/* 아바타 + 상태 점 */}
         <div className="relative px-4">
           <div className="absolute -top-7">
-            <div className="rounded-full border-[3px] border-zinc-900">
+            <div className="rounded-full border-[3px] border-modal">
               <AvatarWithStatus userId={userId} name={userName} avatarUrl={userAvatarUrl} status={userStatus} size="lg" />
             </div>
           </div>
@@ -158,7 +158,7 @@ export function UserProfilePopup({
         {/* 정보 */}
         <div className="px-4 pb-4 pt-12">
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-white">{userName}</h3>
+            <h3 className="text-lg font-semibold text-foreground-strong">{userName}</h3>
             {userRole && (
               <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${roleColor(userRole)}`}>
                 {roleLabel(userRole)}
@@ -167,20 +167,20 @@ export function UserProfilePopup({
           </div>
 
           {!isBot && resolvedEmail && (
-            <p className="mt-0.5 truncate text-xs text-zinc-500 select-all" title={resolvedEmail}>
+            <p className="mt-0.5 truncate text-xs text-subtle-foreground select-all" title={resolvedEmail}>
               {resolvedEmail}
             </p>
           )}
 
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-subtle-foreground">
             {getStatusLabel(userStatus)}
             {isSelf && ' · 내 프로필'}
           </p>
 
           {/* 소속 그룹 — 요청자와 공유하는 클래스의 그룹만 노출 (api에서 필터링) */}
           {groups.length > 0 && (
-            <div className="mt-3 border-t border-[#202225] pt-3">
-              <p className="mb-1.5 text-[10px] uppercase tracking-wide text-zinc-500">소속 그룹</p>
+            <div className="mt-3 border-t border-border-strong pt-3">
+              <p className="mb-1.5 text-[10px] uppercase tracking-wide text-subtle-foreground">소속 그룹</p>
               <div className="flex flex-wrap gap-1">
                 {groups.map((g) => (
                   <span
@@ -195,14 +195,14 @@ export function UserProfilePopup({
             </div>
           )}
 
-          <div className="mt-3 border-t border-[#202225] pt-3">
+          <div className="mt-3 border-t border-border-strong pt-3">
             {userRole === 'BOT' ? (
-              <div className="text-center text-xs text-zinc-500">이 사용자는 봇입니다</div>
+              <div className="text-center text-xs text-subtle-foreground">이 사용자는 봇입니다</div>
             ) : isSelf ? (
               /* 본인: 프로필 설정 */
               <button
                 onClick={() => setShowSettings(true)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-md bg-zinc-800 px-3 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+                className="flex w-full items-center justify-center gap-1.5 rounded-md bg-hover px-3 py-2 text-sm text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
               >
                 <Settings size={14} />
                 <span>프로필 설정</span>
@@ -219,7 +219,7 @@ export function UserProfilePopup({
                 </button>
                 <button
                   onClick={() => { onMention(userName); onClose(); }}
-                  className="flex items-center justify-center rounded-md bg-zinc-800 px-3 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+                  className="flex items-center justify-center rounded-md bg-hover px-3 py-2 text-sm text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
                   title="멘션"
                 >
                   <AtSign size={14} />

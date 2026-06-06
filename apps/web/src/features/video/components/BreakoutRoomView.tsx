@@ -83,7 +83,7 @@ function TimerDisplay({ endsAt }: { endsAt: number }) {
   const secs = Math.floor((remaining % 60000) / 1000);
 
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-mono ${remaining < 60000 ? 'bg-red-600/20 text-red-400' : 'bg-zinc-800 text-zinc-400'}`}>
+    <span className={`rounded px-2 py-0.5 text-xs font-mono ${remaining < 60000 ? 'bg-red-600/20 text-red-400' : 'bg-zinc-800 text-muted-foreground'}`}>
       {mins}:{secs.toString().padStart(2, '0')}
     </span>
   );

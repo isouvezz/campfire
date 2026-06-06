@@ -102,20 +102,20 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
     <>
       {/* 모바일 backdrop — md+에서는 비활성 */}
       <div className="md:hidden fixed inset-0 z-[80] bg-black/50" onClick={onClose} aria-hidden="true" />
-      <aside className="flex flex-col bg-[#232428] border-l border-[#202225] h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-xs pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-72 md:shrink-0 md:z-auto md:inset-auto">
-      <header className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
-        <h3 className="text-sm font-semibold text-white">
+      <aside className="flex flex-col bg-surface-panel border-l border-border-strong h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-xs pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-72 md:shrink-0 md:z-auto md:inset-auto">
+      <header className="flex items-center justify-between border-b border-border-strong px-4 py-3">
+        <h3 className="text-sm font-semibold text-foreground-strong">
           참가자 ({publishers.length})
           {viewers.length > 0 && (
-            <span className="ml-1 text-[11px] font-normal text-zinc-500">· 시청 {viewers.length}</span>
+            <span className="ml-1 text-[11px] font-normal text-subtle-foreground">· 시청 {viewers.length}</span>
           )}
         </h3>
-        <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="패널 닫기">
+        <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground-strong" aria-label="패널 닫기">
           <X size={16} />
         </button>
       </header>
       <div className="flex-1 overflow-y-auto">
-        <ul className="divide-y divide-[#202225]/60">
+        <ul className="divide-y divide-border-strong/60">
           {sorted.map((p) => (
             <ParticipantRow
               key={p.identity}
@@ -130,10 +130,10 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
         </ul>
         {absentMembers.length > 0 && (
           <>
-            <div className="border-t border-[#202225] bg-[#1e1f22] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="border-t border-border-strong bg-code-bg px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
               미참가 ({absentMembers.length})
             </div>
-            <ul className="divide-y divide-[#202225]/60">
+            <ul className="divide-y divide-border-strong/60">
               {absentMembers.map((m) => (
                 <AbsentMemberRow key={m.userId} member={m} onProfileClick={(e) => openAbsentProfile(m, e)} />
               ))}
@@ -193,7 +193,7 @@ function ParticipantRow({
   const showActions = !!canModerate && !participant.isLocal;
 
   return (
-    <li className={`relative flex items-center gap-2.5 px-3 py-2 transition-colors ${speaking ? 'bg-emerald-500/10' : 'hover:bg-zinc-800/40'}`}>
+    <li className={`relative flex items-center gap-2.5 px-3 py-2 transition-colors ${speaking ? 'bg-emerald-500/10' : 'hover:bg-hover'}`}>
       {/* 아바타 + 이름 영역 클릭 시 프로필 팝업 */}
       <button
         type="button"
@@ -204,15 +204,15 @@ function ParticipantRow({
         <Avatar userId={participant.identity} name={participant.name ?? participant.identity} avatarUrl={avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-[13px] text-zinc-100 hover:underline">
+            <span className="truncate text-[13px] text-foreground hover:underline">
               {participant.name ?? participant.identity}
-              {participant.isLocal && <span className="ml-1 text-[10px] text-zinc-500">(나)</span>}
+              {participant.isLocal && <span className="ml-1 text-[10px] text-subtle-foreground">(나)</span>}
             </span>
             {handRaised && <Hand size={11} className="shrink-0 animate-pulse text-amber-400" />}
           </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
+          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-subtle-foreground">
             {micOn ? <Mic size={10} className={speaking ? 'text-emerald-400' : ''} /> : <MicOff size={10} className="text-red-400" />}
-            {camOn ? <VideoIcon size={10} /> : <VideoOff size={10} className="text-zinc-600" />}
+            {camOn ? <VideoIcon size={10} /> : <VideoOff size={10} className="text-faint-foreground" />}
             <ConnectionDot quality={quality} />
           </div>
         </div>
@@ -222,7 +222,7 @@ function ParticipantRow({
           <button
             ref={triggerRef}
             onClick={() => setMenuOpen((v) => !v)}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-700 hover:text-white"
+            className="rounded p-1 text-subtle-foreground hover:bg-control hover:text-foreground-strong"
             aria-label="참가자 메뉴"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
@@ -255,7 +255,7 @@ function AbsentMemberRow({
   onProfileClick: (e: React.MouseEvent) => void;
 }) {
   return (
-    <li className="flex items-center gap-2.5 px-3 py-1.5 opacity-60 hover:bg-zinc-800/40 hover:opacity-100 transition-opacity">
+    <li className="flex items-center gap-2.5 px-3 py-1.5 opacity-60 hover:bg-hover hover:opacity-100 transition-opacity">
       <button
         type="button"
         onClick={onProfileClick}
@@ -263,7 +263,7 @@ function AbsentMemberRow({
       >
         <Avatar userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
-          <span className="truncate text-[13px] text-zinc-400 hover:text-zinc-200 hover:underline">
+          <span className="truncate text-[13px] text-muted-foreground hover:text-foreground-bright hover:underline">
             {member.name}
           </span>
         </div>
@@ -276,7 +276,7 @@ function ConnectionDot({ quality }: { quality: ConnectionQuality }) {
   // 색상 외 텍스트로도 상태 전달 — colorblind/screen reader 사용자 접근성.
   if (quality === ConnectionQuality.Excellent || quality === ConnectionQuality.Good) {
     const label = quality === ConnectionQuality.Excellent ? '연결 양호' : '연결 보통';
-    return <Wifi size={10} aria-label={label} role="img" className={quality === ConnectionQuality.Excellent ? 'text-emerald-400' : 'text-zinc-400'} />;
+    return <Wifi size={10} aria-label={label} role="img" className={quality === ConnectionQuality.Excellent ? 'text-emerald-400' : 'text-muted-foreground'} />;
   }
   if (quality === ConnectionQuality.Poor) return <Wifi size={10} aria-label="연결 불안정" role="img" className="text-amber-400" />;
   if (quality === ConnectionQuality.Lost) return <WifiOff size={10} aria-label="연결 끊김" role="img" className="text-red-400" />;
@@ -351,14 +351,14 @@ function ParticipantMenu({
       <div
         role="menu"
         aria-label="참가자 관리"
-        className="absolute right-0 top-7 z-50 w-44 overflow-hidden rounded-md border border-zinc-700 bg-zinc-800 shadow-xl"
+        className="absolute right-0 top-7 z-50 w-44 overflow-hidden rounded-md border border-control bg-hover shadow-xl"
         onKeyDown={handleKeyDown}
       >
         <button
           role="menuitem"
           disabled={!canMute || busy}
           onClick={() => call('mute', '마이크 끄기', { source: 'microphone' })}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground-bright hover:bg-control disabled:cursor-not-allowed disabled:opacity-40"
         >
           <MicOffMenu size={12} /> 마이크 끄기
         </button>
@@ -366,7 +366,7 @@ function ParticipantMenu({
           role="menuitem"
           disabled={!canDisableCam || busy}
           onClick={() => call('mute', '카메라 끄기', { source: 'camera' })}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground-bright hover:bg-control disabled:cursor-not-allowed disabled:opacity-40"
         >
           <VideoOff size={12} /> 카메라 끄기
         </button>
@@ -376,7 +376,7 @@ function ParticipantMenu({
             type="button"
             disabled={busy}
             onClick={() => call('mute', '화면공유 끄기', { source: 'screen_share' })}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground-bright hover:bg-control disabled:cursor-not-allowed disabled:opacity-40"
           >
             <MonitorOff size={12} /> 화면공유 끄기
           </button>
@@ -385,11 +385,11 @@ function ParticipantMenu({
           role="menuitem"
           disabled={!canLowerHand || busy}
           onClick={() => call('lower-hand', '손 내리기')}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground-bright hover:bg-control disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Hand size={12} /> 손 내리기
         </button>
-        <div className="border-t border-zinc-700" />
+        <div className="border-t border-control" />
         <button
           role="menuitem"
           disabled={busy}

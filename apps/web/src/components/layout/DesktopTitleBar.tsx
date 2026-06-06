@@ -27,10 +27,10 @@ export function DesktopTitleBar() {
   return (
     <div
       style={dragRegion}
-      className="fixed inset-x-0 top-0 z-[100] flex h-[var(--titlebar-h)] select-none items-center justify-center bg-[#1e1f22]"
+      className="fixed inset-x-0 top-0 z-[100] flex h-[var(--titlebar-h)] select-none items-center justify-center bg-code-bg"
       aria-hidden
     >
-      <span className="text-xs font-medium tracking-wide text-zinc-500">Campfire</span>
+      <span className="text-xs font-medium tracking-wide text-subtle-foreground">Campfire</span>
     </div>
   );
 }

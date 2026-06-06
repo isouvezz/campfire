@@ -129,7 +129,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
           <button
             onClick={() => void handleMarkAll()}
             disabled={markingAll}
-            className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-50"
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong disabled:opacity-50"
             title="모두 읽음 처리"
             aria-label="모두 읽음 처리"
           >
@@ -141,26 +141,26 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
         {isLoading && (
           <div className="space-y-0">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="animate-pulse border-b border-[#202225]/50 px-4 py-3">
+              <div key={i} className="animate-pulse border-b border-border-strong/50 px-4 py-3">
                 <div className="flex items-center gap-2">
-                  <div className="h-6 w-6 rounded-full bg-zinc-700/50" />
-                  <div className="h-3 w-20 rounded bg-zinc-700/50" />
-                  <div className="ml-auto h-2.5 w-10 rounded bg-zinc-800/50" />
+                  <div className="h-6 w-6 rounded-full bg-control/50" />
+                  <div className="h-3 w-20 rounded bg-control/50" />
+                  <div className="ml-auto h-2.5 w-10 rounded bg-hover/50" />
                 </div>
-                <div className="mt-2 h-2.5 w-16 rounded bg-zinc-800/40" />
-                <div className="mt-1.5 h-3 w-full rounded bg-zinc-700/30" />
+                <div className="mt-2 h-2.5 w-16 rounded bg-hover/40" />
+                <div className="mt-1.5 h-3 w-full rounded bg-control/30" />
               </div>
             ))}
           </div>
         )}
 
         {!isLoading && error && (
-          <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+          <div className="flex flex-col items-center justify-center py-12 text-subtle-foreground">
             <Inbox size={32} className="mb-2 opacity-50" />
             <p className="text-sm">알림을 불러오지 못했습니다</p>
             <button
               onClick={() => void fetchMentions()}
-              className="mt-3 rounded-md bg-zinc-700 px-3 py-1.5 text-xs text-zinc-200 transition-colors hover:bg-zinc-600"
+              className="mt-3 rounded-md bg-control px-3 py-1.5 text-xs text-foreground-bright transition-colors hover:bg-control-strong"
             >
               다시 시도
             </button>
@@ -168,7 +168,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
         )}
 
         {!isLoading && !error && allItems.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+          <div className="flex flex-col items-center justify-center py-12 text-subtle-foreground">
             <Inbox size={32} className="mb-2 opacity-50" />
             <p className="text-sm">새 알림이 없습니다</p>
           </div>
@@ -188,7 +188,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                   onNavigate?.({ channelId: m.channelId, messageId: m.id, parentMessageId: m.threadId ?? undefined, classId: m.classId, isDirectMessage: m.channelType === 'DM' });
                   onClose();
                 }}
-                className={`relative w-full border-b border-[#202225]/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
+                className={`relative w-full border-b border-border-strong/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-surface-hover ${isUnread ? 'bg-orange-500/5' : ''}`}
               >
                 {isUnread && (
                   <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-orange-500" />
@@ -196,15 +196,15 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar userId={m.userId} name={m.userName} avatarUrl={m.userAvatarUrl} size="sm" />
-                    <span className={`truncate text-sm font-medium ${isUnread ? 'text-white' : 'text-zinc-200'}`}>{m.userName}</span>
+                    <span className={`truncate text-sm font-medium ${isUnread ? 'text-foreground-strong' : 'text-foreground-bright'}`}>{m.userName}</span>
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
                       {isGroup ? <Users size={8} /> : null}
                       <span>멘션</span>
                     </span>
                   </div>
-                  <span className="shrink-0 text-[10px] text-zinc-600">{formatRelative(m.createdAt)}</span>
+                  <span className="shrink-0 text-[10px] text-faint-foreground">{formatRelative(m.createdAt)}</span>
                 </div>
-                <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
+                <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-subtle-foreground">
                   <span>#</span>
                   <span>{m.channelName}</span>
                   {isGroup && m.groupSlugs && m.groupSlugs.length > 0 && (
@@ -213,7 +213,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                     </span>
                   )}
                 </div>
-                <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{mentionLinksToPlainText(m.content)}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{mentionLinksToPlainText(m.content)}</p>
               </button>
             );
           }
@@ -228,7 +228,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                 onNavigate?.({ channelId: n.channelId, messageId: n.messageId, parentMessageId: n.parentMessageId, classId: n.classId, isDirectMessage: n.channelType === 'DM' });
                 onClose();
               }}
-              className={`relative w-full border-b border-[#202225]/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-[#35373c] ${isUnread ? 'bg-orange-500/5' : ''}`}
+              className={`relative w-full border-b border-border-strong/50 py-3 pl-5 pr-4 text-left transition-all duration-150 hover:bg-surface-hover ${isUnread ? 'bg-orange-500/5' : ''}`}
             >
               {isUnread && (
                 <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-orange-500" />
@@ -236,15 +236,15 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Avatar userId={n.replyAuthor.id} name={n.replyAuthor.name} avatarUrl={n.replyAuthor.avatarUrl} size="sm" />
-                  <span className={`text-sm font-medium ${isUnread ? 'text-white' : 'text-zinc-200'}`}>{n.replyAuthor.name}</span>
+                  <span className={`text-sm font-medium ${isUnread ? 'text-foreground-strong' : 'text-foreground-bright'}`}>{n.replyAuthor.name}</span>
                   <div className="flex items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
                     <MessageSquare size={8} />
                     <span>답글</span>
                   </div>
                 </div>
-                <span className="text-[10px] text-zinc-600">{formatRelative(n.createdAt)}</span>
+                <span className="text-[10px] text-faint-foreground">{formatRelative(n.createdAt)}</span>
               </div>
-              <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{n.replyPreview}</p>
+              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{n.replyPreview}</p>
             </button>
           );
         })}

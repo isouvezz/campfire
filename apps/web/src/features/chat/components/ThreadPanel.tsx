@@ -71,8 +71,8 @@ function ThreadMessageRow({
             <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userRole={msg.userRole ?? undefined} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId ?? ''} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
               <span className={`text-sm font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{getMessageDisplayName(msg.userName)}</span>
             </ClickableUser>
-            <span className="text-[10px] text-zinc-600">{formatRelativeTime(msg.createdAt)}</span>
-            {isEdited && <span className="text-[10px] text-zinc-600">(수정됨)</span>}
+            <span className="text-[10px] text-faint-foreground">{formatRelativeTime(msg.createdAt)}</span>
+            {isEdited && <span className="text-[10px] text-faint-foreground">(수정됨)</span>}
           </div>
         )}
 
@@ -87,9 +87,9 @@ function ThreadMessageRow({
                 if (e.key === 'Escape') { setEditContent(msg.content); setIsEditing(false); }
               }}
               rows={getEditTextareaRows(editContent)}
-              className="w-full resize-none rounded bg-zinc-800 px-2 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-full resize-none rounded bg-hover px-2 py-1 text-sm text-foreground-strong focus:outline-none focus:ring-1 focus:ring-orange-500"
             />
-            <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+            <div className="mt-1 flex items-center gap-2 text-[11px] text-subtle-foreground">
               <span>Enter 저장</span><span>·</span><span>Shift+Enter 줄바꿈</span><span>·</span><span>Escape 취소</span>
             </div>
           </div>
@@ -105,14 +105,14 @@ function ThreadMessageRow({
       </div>
 
       {!isEditing && (
-        <div className="absolute -top-3 right-1 hidden items-center gap-0.5 rounded-lg border border-zinc-700/80 bg-[#232428] p-1 shadow-xl group-hover/reply:flex group-focus-within/reply:flex">
+        <div className="absolute -top-3 right-1 hidden items-center gap-0.5 rounded-lg border border-control/80 bg-popover p-1 shadow-xl group-hover/reply:flex group-focus-within/reply:flex">
           <EmojiPickerButton onSelect={(emoji) => {
             window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
           }} />
           {isOwn && (
             <>
-              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" title="수정" aria-label="수정"><Pencil size={14} /></button>
-              <button onClick={() => onDelete?.(msg.id)} className="rounded-md p-1.5 text-zinc-400 hover:bg-red-900/50 hover:text-red-400" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
+              <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" title="수정" aria-label="수정"><Pencil size={14} /></button>
+              <button onClick={() => onDelete?.(msg.id)} className="rounded-md p-1.5 text-muted-foreground hover:bg-red-900/50 hover:text-red-400" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
             </>
           )}
         </div>
@@ -274,7 +274,7 @@ export function ThreadPanel({
       dropOverlay={
         drop.isDragOver ? (
           <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-orange-500/10 backdrop-blur-sm">
-            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-[#2c2e35]/90 px-6 py-5 text-orange-300">
+            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-surface-panel/90 px-6 py-5 text-orange-300">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
               </svg>
@@ -297,7 +297,7 @@ export function ThreadPanel({
         />
       }
     >
-      <div className="border-b border-[#202225] px-3 py-3">
+      <div className="border-b border-border-strong px-3 py-3">
         {headerParent ? (
           <ThreadMessageRow
             msg={headerParent}
@@ -311,7 +311,7 @@ export function ThreadPanel({
             onMention={onMention}
           />
         ) : (
-          <div className="h-8 rounded bg-zinc-800/50 animate-pulse" />
+          <div className="h-8 rounded bg-hover/50 animate-pulse" />
         )}
       </div>
 
@@ -321,17 +321,17 @@ export function ThreadPanel({
             <button
               onClick={loadMore}
               disabled={isLoadingMore}
-              className="text-xs text-zinc-400 hover:text-white disabled:opacity-50"
+              className="text-xs text-muted-foreground hover:text-foreground-strong disabled:opacity-50"
             >
               {isLoadingMore ? '불러오는 중…' : '이전 답글 더 보기'}
             </button>
           </div>
         )}
         {!isLoading && replies.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-10 text-zinc-500">
+          <div className="flex flex-col items-center justify-center py-10 text-subtle-foreground">
             <MessageSquare size={32} className="mb-3 opacity-40" />
             <p className="text-sm font-medium">아직 답글이 없습니다</p>
-            <p className="mt-1 text-xs text-zinc-600">대화를 시작해 보세요</p>
+            <p className="mt-1 text-xs text-faint-foreground">대화를 시작해 보세요</p>
           </div>
         )}
         {replies.map((reply, i) => {

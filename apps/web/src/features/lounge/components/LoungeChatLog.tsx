@@ -84,7 +84,7 @@ export function LoungeChatLog({ messages, currentUserId, loungeRole, onDelete }:
               <span className={`shrink-0 font-medium ${getMemberRoleNameColorClass(m.userRole)}`}>
                 {m.userName}
               </span>
-              <span className="flex-1 break-words text-zinc-100">{m.text}</span>
+              <span className="flex-1 break-words text-foreground">{m.text}</span>
               <span className="hidden group-hover:inline shrink-0 text-zinc-300 ml-1 mt-px">{formatHHmm(m.createdAt)}</span>
               {canDel && !m.id.startsWith('temp-') && (
                 <button

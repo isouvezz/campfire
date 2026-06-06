@@ -40,17 +40,17 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
     >
       <div
         ref={focusTrapRef}
-        className="flex h-[640px] max-h-[90vh] w-[860px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-[#313338] shadow-2xl"
+        className="flex h-[640px] max-h-[90vh] w-[860px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="설정"
       >
-        <header className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-          <h2 className="text-lg font-semibold text-white">설정</h2>
+        <header className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+          <h2 className="text-lg font-semibold text-foreground-strong">설정</h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong"
             aria-label="닫기"
           >
             <X size={18} />
@@ -58,7 +58,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
         </header>
 
         <div className="flex flex-1 overflow-hidden">
-          <nav className="flex w-44 flex-col gap-0.5 border-r border-[#202225] bg-[#2c2e35] p-2">
+          <nav className="flex w-44 flex-col gap-0.5 border-r border-border-strong bg-surface-panel p-2">
             {visibleTabIds.map((id) => (
               <button
                 key={id}
@@ -66,7 +66,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
                 className={`rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                   tab === id
                     ? 'bg-orange-600/15 text-orange-200'
-                    : 'text-zinc-400 hover:bg-zinc-700/50 hover:text-zinc-200'
+                    : 'text-muted-foreground hover:bg-control/50 hover:text-foreground-bright'
                 }`}
               >
                 {TAB_LABELS[id]}

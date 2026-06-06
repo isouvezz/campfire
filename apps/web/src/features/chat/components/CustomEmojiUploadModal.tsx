@@ -126,14 +126,14 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
         aria-modal="true"
         aria-label="커스텀 이모지 관리"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[90vh] flex flex-col rounded-xl border border-[#202225] bg-[#313338] shadow-2xl"
+        className="w-full max-w-md max-h-[90vh] flex flex-col rounded-xl border border-border-strong bg-surface shadow-2xl"
       >
         {/* 헤더 */}
-        <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-          <h2 className="text-lg font-semibold text-white">커스텀 이모지</h2>
+        <div className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+          <h2 className="text-lg font-semibold text-foreground-strong">커스텀 이모지</h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong"
             aria-label="닫기"
           >
             <X size={18} />
@@ -141,15 +141,15 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
         </div>
 
         {/* 탭 */}
-        <div className="flex border-b border-[#202225]">
+        <div className="flex border-b border-border-strong">
           {(['upload', 'list'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
               className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
                 tab === t
-                  ? 'border-b-2 border-orange-500 text-white'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'border-b-2 border-orange-500 text-foreground-strong'
+                  : 'text-muted-foreground hover:text-foreground-bright'
               }`}
             >
               {t === 'upload' ? '이모지 등록' : `목록 (${items.length})`}
@@ -162,7 +162,7 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
             <div className="space-y-4">
               {/* 파일 선택 + 미리보기 */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   이미지 파일
                 </label>
                 <div className="flex items-center gap-3">
@@ -170,13 +170,13 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
                     <img
                       src={previewUrl}
                       alt="미리보기"
-                      className="h-12 w-12 rounded object-contain bg-zinc-700"
+                      className="h-12 w-12 rounded object-contain bg-control"
                     />
                   )}
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="rounded-lg border border-dashed border-zinc-600 px-4 py-2 text-sm text-zinc-400 hover:border-zinc-400 hover:text-zinc-200 transition-colors"
+                    className="rounded-lg border border-dashed border-control-strong px-4 py-2 text-sm text-muted-foreground hover:border-muted-foreground hover:text-foreground-bright transition-colors"
                   >
                     {file ? file.name : '파일 선택'}
                   </button>
@@ -188,14 +188,14 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
                   className="hidden"
                   onChange={handleFileChange}
                 />
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-subtle-foreground">
                   PNG, WebP, JPEG, GIF · 최대 {(CUSTOM_EMOJI_MAX_BYTES / 1024).toFixed(0)}KB
                 </p>
               </div>
 
               {/* 이모지 이름 */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   이모지 이름
                 </label>
                 <input
@@ -204,11 +204,11 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="예: campfire_logo"
                   maxLength={31}
-                  className={`w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 ${
+                  className={`w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 ${
                     name && !nameValid ? 'focus:ring-red-500 ring-1 ring-red-500/50' : 'focus:ring-orange-500'
                   }`}
                 />
-                <p className={`mt-1 text-xs ${name && !nameValid ? 'text-red-400' : 'text-zinc-500'}`}>
+                <p className={`mt-1 text-xs ${name && !nameValid ? 'text-red-400' : 'text-subtle-foreground'}`}>
                   소문자/숫자/_ /- 2~31자, 숫자·소문자로 시작
                 </p>
               </div>
@@ -217,7 +217,7 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
                 <button
                   onClick={() => void handleSubmit()}
                   disabled={!canSubmit}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-foreground-strong hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? '등록 중…' : '등록'}
                 </button>
@@ -228,19 +228,19 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
           {tab === 'list' && (
             <div className="space-y-2">
               {items.length === 0 ? (
-                <p className="py-8 text-center text-sm text-zinc-500">등록된 커스텀 이모지가 없습니다</p>
+                <p className="py-8 text-center text-sm text-subtle-foreground">등록된 커스텀 이모지가 없습니다</p>
               ) : (
                 items.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center gap-3 rounded-lg bg-[#2c2e35] px-3 py-2.5"
+                    className="flex items-center gap-3 rounded-lg bg-surface-panel px-3 py-2.5"
                   >
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="h-8 w-8 rounded object-contain bg-zinc-700 flex-shrink-0"
+                      className="h-8 w-8 rounded object-contain bg-control flex-shrink-0"
                     />
-                    <span className="flex-1 text-sm text-zinc-200 font-mono">:{item.name}:</span>
+                    <span className="flex-1 text-sm text-foreground-bright font-mono">:{item.name}:</span>
                     <button
                       onClick={() => void handleDelete(item.id)}
                       disabled={deletingIds.has(item.id)}

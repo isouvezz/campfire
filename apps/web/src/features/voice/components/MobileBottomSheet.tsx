@@ -55,11 +55,11 @@ export function MobileBottomSheet({ open, onClose, title, heightClass = 'h-[70vh
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`fixed inset-x-0 bottom-0 z-[81] ${heightClass} rounded-t-2xl border-t border-[#202225] bg-[#1e1f22] pb-[env(safe-area-inset-bottom)] md:hidden`}
+        className={`fixed inset-x-0 bottom-0 z-[81] ${heightClass} rounded-t-2xl border-t border-border bg-surface dark:border-border-strong dark:bg-code-bg pb-[env(safe-area-inset-bottom)] md:hidden`}
       >
         <div className="flex h-10 items-center justify-between px-4">
-          <span className="text-xs text-zinc-400">{title}</span>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="닫기" className="-m-2 p-2"><X size={18} className="text-zinc-400" /></button>
+          <span className="text-xs text-muted-foreground">{title}</span>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="닫기" className="-m-2 p-2"><X size={18} className="text-muted-foreground" /></button>
         </div>
         <div className="h-[calc(100%-2.5rem)] overflow-y-auto">{children}</div>
       </div>

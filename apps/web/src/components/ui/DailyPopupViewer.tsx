@@ -41,15 +41,15 @@ export function DailyPopupViewer({ classId }: { classId: string | null }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="daily-popup-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in">
-      <div className="flex max-h-[85vh] w-[640px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-[#313338] shadow-2xl">
-        <header className="border-b border-[#202225] px-5 py-4">
-          <h2 id="daily-popup-title" className="text-lg font-semibold text-white">오늘의 공지</h2>
+      <div className="flex max-h-[85vh] w-[640px] max-w-[95vw] flex-col overflow-hidden rounded-xl bg-surface shadow-2xl">
+        <header className="border-b border-border-strong px-5 py-4">
+          <h2 id="daily-popup-title" className="text-lg font-semibold text-foreground-strong">오늘의 공지</h2>
         </header>
         <div
-          className="daily-popup-viewer flex-1 overflow-y-auto px-5 py-4 text-sm text-zinc-100"
+          className="daily-popup-viewer flex-1 overflow-y-auto px-5 py-4 text-sm text-foreground"
           dangerouslySetInnerHTML={{ __html: html }}
         />
-        <footer className="flex justify-end gap-2 border-t border-[#202225] px-5 py-3">
+        <footer className="flex justify-end gap-2 border-t border-border-strong px-5 py-3">
           <button
             onClick={() => void dismiss()}
             disabled={marking}

@@ -24,8 +24,8 @@ function getFileIcon(mimeType: string, size = 18) {
   if (mimeType.includes('sheet') || mimeType === 'text/csv') return <FileSpreadsheet size={size} className="text-emerald-300/80" />;
   if (mimeType.includes('presentation')) return <Presentation size={size} className="text-orange-300/80" />;
   if (mimeType.includes('word') || mimeType.includes('document')) return <FileText size={size} className="text-blue-300/80" />;
-  if (mimeType.startsWith('image/')) return <FileImage size={size} className="text-zinc-300" />;
-  return <FileText size={size} className="text-zinc-300" />;
+  if (mimeType.startsWith('image/')) return <FileImage size={size} className="text-hover-foreground" />;
+  return <FileText size={size} className="text-hover-foreground" />;
 }
 
 export function FileAttachment({ attachment }: FileAttachmentProps) {
@@ -44,7 +44,7 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
         <div className="mt-1.5 max-w-[280px] sm:max-w-[350px] md:max-w-[400px]">
           <button onClick={() => setLightboxOpen(true)} className="block w-full">
             <div
-              className="relative overflow-hidden rounded-lg border border-zinc-700/60 bg-zinc-800/40"
+              className="relative overflow-hidden rounded-lg border border-control/60 bg-hover/40"
               style={containerStyle}
             >
               <img
@@ -64,7 +64,7 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
               />
             </div>
           </button>
-          <div className="mt-1 text-[10px] text-zinc-500">
+          <div className="mt-1 text-[10px] text-subtle-foreground">
             {attachment.fileName} · {formatFileSize(attachment.fileSize)}
           </div>
         </div>
@@ -83,19 +83,19 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
   // 카드 전체 클릭 가능 (download 또는 preview). 우측 다운로드 아이콘은 호버 시 강조.
   const isText = attachment.mimeType === 'text/plain';
   const cardClass =
-    'group/att mt-1.5 flex max-w-md items-center gap-2.5 rounded-lg border border-zinc-700/60 bg-[#2c2e35] px-3 py-2 transition-colors hover:border-zinc-600 hover:bg-[#34363c]';
+    'group/att mt-1.5 flex max-w-md items-center gap-2.5 rounded-lg border border-control/60 bg-surface-panel px-3 py-2 transition-colors hover:border-control-strong hover:bg-surface-hover';
   const cardInner = (
     <>
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-zinc-700/40">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-control/40">
         {getFileIcon(attachment.mimeType)}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-zinc-200 group-hover/att:text-white">
+        <div className="truncate text-[13px] font-medium text-foreground-bright group-hover/att:text-foreground-strong">
           {attachment.fileName}
         </div>
-        <div className="text-[11px] text-zinc-500">{formatFileSize(attachment.fileSize)}</div>
+        <div className="text-[11px] text-subtle-foreground">{formatFileSize(attachment.fileSize)}</div>
       </div>
-      <Download size={14} className="shrink-0 text-zinc-500 transition-colors group-hover/att:text-zinc-200" />
+      <Download size={14} className="shrink-0 text-subtle-foreground transition-colors group-hover/att:text-foreground-bright" />
     </>
   );
 

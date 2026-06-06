@@ -102,7 +102,7 @@ export function LoungeTab({ classId }: { classId: string }) {
   }
 
   if (loading) {
-    return <div className="py-12 text-center text-sm text-zinc-500">로딩 중…</div>;
+    return <div className="py-12 text-center text-sm text-subtle-foreground">로딩 중…</div>;
   }
 
   return (
@@ -111,11 +111,11 @@ export function LoungeTab({ classId }: { classId: string }) {
       <div>
         <label
           htmlFor="loungeMapPreset"
-          className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400"
+          className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
         >
           라운지 맵 프리셋
         </label>
-        <p className="mb-3 text-xs text-zinc-500">
+        <p className="mb-3 text-xs text-subtle-foreground">
           학생들이 라운지에 입장할 때 표시되는 맵 배경을 선택합니다.
           {mapCustom && ' (현재 커스텀 맵이 적용 중 — 커스텀 맵 제거 시 이 프리셋이 사용됩니다.)'}
         </p>
@@ -123,7 +123,7 @@ export function LoungeTab({ classId }: { classId: string }) {
           id="loungeMapPreset"
           value={mapPreset}
           onChange={(e) => setMapPreset(e.target.value)}
-          className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong focus:outline-none focus:ring-1 focus:ring-orange-500"
         >
           {MAP_PRESETS.map((preset) => (
             <option key={preset.id} value={preset.id}>
@@ -135,10 +135,10 @@ export function LoungeTab({ classId }: { classId: string }) {
 
       {/* Custom map upload — Phase 2 (spec §8.1.5, §11) */}
       <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           맵 커스텀 이미지 (선택)
         </label>
-        <p className="mb-3 text-xs text-zinc-500">
+        <p className="mb-3 text-xs text-subtle-foreground">
           PNG/JPG/WEBP, 최대 5MB. 업로드 시 프리셋보다 우선 적용됩니다.
         </p>
 
@@ -147,13 +147,13 @@ export function LoungeTab({ classId }: { classId: string }) {
             <img
               src={mapCustom}
               alt="현재 커스텀 맵"
-              className="h-20 w-36 rounded-lg object-cover ring-1 ring-zinc-600"
+              className="h-20 w-36 rounded-lg object-cover ring-1 ring-control-strong"
             />
             <button
               type="button"
               onClick={onClearCustomMap}
               disabled={saving}
-              className="rounded-lg bg-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-600 disabled:opacity-50"
+              className="rounded-lg bg-control px-3 py-1.5 text-xs text-hover-foreground hover:bg-control-strong disabled:opacity-50"
             >
               커스텀 맵 제거
             </button>
@@ -170,13 +170,13 @@ export function LoungeTab({ classId }: { classId: string }) {
         />
         <label
           htmlFor="lounge-map-upload"
-          className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-600 px-3 py-2 text-xs text-zinc-300 transition-colors hover:border-zinc-400 hover:text-white ${uploading ? 'pointer-events-none opacity-50' : ''}`}
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-control-strong px-3 py-2 text-xs text-hover-foreground transition-colors hover:border-zinc-400 hover:text-foreground-strong ${uploading ? 'pointer-events-none opacity-50' : ''}`}
         >
           {uploading ? '업로드 중…' : '이미지 선택 및 업로드'}
         </label>
       </div>
 
-      <div className="flex justify-end border-t border-zinc-700/50 pt-4">
+      <div className="flex justify-end border-t border-control/50 pt-4">
         <button
           onClick={onSave}
           disabled={saving || uploading}

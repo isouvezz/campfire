@@ -106,10 +106,10 @@ export function UserStatusPopup({
     <div
       ref={popupRef}
       style={popupStyle}
-      className="w-[232px] rounded-lg border border-zinc-700 bg-zinc-800 shadow-2xl z-[60]"
+      className="w-[232px] rounded-lg border border-border-strong bg-surface-raised dark:border-control dark:bg-hover shadow-2xl z-[60]"
     >
       {/* 유저 정보 */}
-      <div className="flex items-center gap-2.5 border-b border-zinc-700 px-3 py-3">
+      <div className="flex items-center gap-2.5 border-b border-border-strong dark:border-control px-3 py-3">
         <div className="relative flex-shrink-0">
           <Avatar userId={userId} name={userName} avatarUrl={userAvatarUrl} size="md" />
           <div className="absolute -bottom-0.5 -right-0.5">
@@ -117,30 +117,30 @@ export function UserStatusPopup({
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-white">{userName}</div>
+          <div className="truncate text-sm font-medium text-foreground-strong">{userName}</div>
           {statusMessage && (
-            <div className="truncate text-[11px] text-zinc-400">
+            <div className="truncate text-[11px] text-muted-foreground">
               {statusEmoji && <span className="mr-1">{statusEmoji}</span>}
               {statusMessage}
             </div>
           )}
           {!statusMessage && (
-            <div className="text-[11px] text-zinc-500">{getStatusLabel(currentStatus)}</div>
+            <div className="text-[11px] text-subtle-foreground">{getStatusLabel(currentStatus)}</div>
           )}
         </div>
       </div>
 
       {/* 커스텀 상태 입력 */}
       {showCustomForm ? (
-        <div className="border-b border-zinc-700 p-3 space-y-2.5">
-          <div className="flex items-center gap-2 rounded-md bg-[#2c2e35] pr-2 focus-within:ring-1 focus-within:ring-orange-500">
+        <div className="border-b border-border-strong dark:border-control p-3 space-y-2.5">
+          <div className="flex items-center gap-2 rounded-md bg-surface-panel pr-2 focus-within:ring-1 focus-within:ring-orange-500">
             <EmojiPickerButton
               onSelect={(e) => setCustomEmoji(e)}
               onOpenChange={setEmojiPickerOpen}
               title="이모지 선택"
-              className="flex h-9 w-10 shrink-0 items-center justify-center rounded-l-md text-lg hover:bg-[#34373e]"
+              className="flex h-9 w-10 shrink-0 items-center justify-center rounded-l-md text-lg hover:bg-surface-hover"
             >
-              {customEmoji ? <span>{customEmoji}</span> : <Smile size={16} className="text-zinc-500" />}
+              {customEmoji ? <span>{customEmoji}</span> : <Smile size={16} className="text-subtle-foreground" />}
             </EmojiPickerButton>
             <input
               type="text"
@@ -149,13 +149,13 @@ export function UserStatusPopup({
               placeholder="상태 메시지..."
               maxLength={50}
               autoFocus
-              className="flex-1 bg-transparent py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none"
+              className="flex-1 bg-transparent py-1.5 text-xs text-foreground-strong placeholder-faint-foreground focus:outline-none"
             />
             {(customEmoji || customMsg) && (
               <button
                 type="button"
                 onClick={() => { setCustomEmoji(''); setCustomMsg(''); }}
-                className="shrink-0 text-zinc-500 hover:text-zinc-300"
+                className="shrink-0 text-subtle-foreground hover:text-hover-foreground"
                 title="지우기"
                 aria-label="이모지·메시지 지우기"
               >
@@ -165,7 +165,7 @@ export function UserStatusPopup({
           </div>
 
           <div>
-            <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500">자동 해제</div>
+            <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-subtle-foreground">자동 해제</div>
             <div className="flex flex-wrap gap-1">
               {EXPIRY_OPTIONS.map((opt) => {
                 const active = expiryMinutes === opt.value;
@@ -175,7 +175,7 @@ export function UserStatusPopup({
                     type="button"
                     onClick={() => setExpiryMinutes(opt.value)}
                     className={`rounded-full px-2.5 py-1 text-[11px] transition-colors ${
-                      active ? 'bg-orange-600 text-white' : 'bg-[#2c2e35] text-zinc-400 hover:bg-[#34373e]'
+                      active ? 'bg-orange-600 text-white' : 'bg-surface-panel text-muted-foreground hover:bg-surface-hover'
                     }`}
                   >
                     {opt.label}
@@ -194,7 +194,7 @@ export function UserStatusPopup({
             </button>
             <button
               onClick={() => setShowCustomForm(false)}
-              className="rounded px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
+              className="rounded px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground-strong"
             >
               취소
             </button>
@@ -203,42 +203,42 @@ export function UserStatusPopup({
       ) : (
         <>
           {/* 상태 선택 */}
-          <div className="border-b border-zinc-700 py-1">
+          <div className="border-b border-border-strong dark:border-control py-1">
             {STATUS_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 onClick={() => { onStatusChange(opt.value.toUpperCase()); onClose(); }}
-                className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-zinc-700/50 ${
-                  currentStatus.toLowerCase() === opt.value ? 'text-white' : 'text-zinc-300'
+                className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-control/50 ${
+                  currentStatus.toLowerCase() === opt.value ? 'text-foreground-strong' : 'text-hover-foreground'
                 }`}
               >
                 <div className={`h-2.5 w-2.5 rounded-full ${opt.color}`} />
                 <span>{opt.label}</span>
                 {currentStatus.toLowerCase() === opt.value && (
-                  <span className="ml-auto text-[10px] text-zinc-500">현재</span>
+                  <span className="ml-auto text-[10px] text-subtle-foreground">현재</span>
                 )}
               </button>
             ))}
           </div>
 
           {/* 커스텀 상태 */}
-          <div className="border-b border-zinc-700 py-1">
+          <div className="border-b border-border-strong dark:border-control py-1">
             {statusMessage ? (
               <div className="flex items-center gap-2 px-3 py-1.5">
-                <div className="flex-1 truncate text-xs text-zinc-400">
+                <div className="flex-1 truncate text-xs text-muted-foreground">
                   {statusEmoji && <span className="mr-1">{statusEmoji}</span>}
                   {statusMessage}
                 </div>
-                <button onClick={handleClearCustomStatus} className="text-zinc-500 hover:text-zinc-300">
+                <button onClick={handleClearCustomStatus} className="text-subtle-foreground hover:text-hover-foreground">
                   <X size={12} />
                 </button>
               </div>
             ) : null}
             <button
               onClick={() => setShowCustomForm(true)}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700/50"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-hover-foreground hover:bg-control/50"
             >
-              <Smile size={14} className="text-zinc-500" />
+              <Smile size={14} className="text-subtle-foreground" />
               <span>상태 설정하기</span>
             </button>
           </div>
@@ -249,14 +249,14 @@ export function UserStatusPopup({
       <div className="py-1">
         <button
           onClick={() => { onOpenProfileSettings(); onClose(); }}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700/50"
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-hover-foreground hover:bg-control/50"
         >
-          <Settings size={14} className="text-zinc-500" />
+          <Settings size={14} className="text-subtle-foreground" />
           <span>프로필 설정</span>
         </button>
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700/50"
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-red-400 hover:bg-control/50"
         >
           <LogOut size={14} />
           <span>로그아웃</span>

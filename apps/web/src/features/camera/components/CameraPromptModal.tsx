@@ -25,10 +25,10 @@ export function CameraPromptModal() {
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="mx-4 max-w-sm rounded-xl bg-[#2c2e35] p-6 text-center shadow-2xl">
+      <div className="mx-4 max-w-sm rounded-xl bg-surface-panel p-6 text-center shadow-2xl">
         <div className="mb-2 text-4xl">📷</div>
-        <h2 className="text-lg font-bold text-white">카메라를 켜 주세요</h2>
-        <p className="mt-2 text-sm text-zinc-400">
+        <h2 className="text-lg font-bold text-foreground-strong">카메라를 켜 주세요</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           수업 참여 확인을 위해 카메라가 필요합니다.
           <br />
           아래 &lsquo;카메라 켜기&rsquo;를 눌러 주세요.
@@ -42,7 +42,7 @@ export function CameraPromptModal() {
           </button>
           <button
             onClick={skip}
-            className="flex-1 rounded-lg bg-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-600"
+            className="flex-1 rounded-lg bg-control px-4 py-2 text-sm font-semibold text-foreground-bright hover:bg-control-strong"
           >
             넘어가기
           </button>

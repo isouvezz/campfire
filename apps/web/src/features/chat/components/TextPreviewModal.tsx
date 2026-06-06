@@ -82,20 +82,20 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
       onClick={onClose}
     >
       <div
-        className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-lg bg-[#2c2e35] shadow-xl"
+        className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-lg bg-surface-panel shadow-xl"
         role="dialog"
         aria-modal="true"
         aria-label={fileName}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#202225] px-4 py-3">
-          <span className="truncate text-sm font-medium text-zinc-200">{fileName}</span>
+        <div className="flex items-center justify-between border-b border-border-strong px-4 py-3">
+          <span className="truncate text-sm font-medium text-foreground-bright">{fileName}</span>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={handleCopy}
               disabled={content === null}
-              className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="본문 전체 복사"
             >
               {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
@@ -104,7 +104,7 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
               type="button"
               onClick={handleDownload}
               disabled={content === null}
-              className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="다운로드"
             >
               <Download size={16} />
@@ -113,7 +113,7 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
               ref={closeRef}
               type="button"
               onClick={onClose}
-              className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong"
               aria-label="닫기"
             >
               <X size={16} />
@@ -122,11 +122,11 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
         </div>
         <div className="overflow-auto px-4 py-3">
           {error ? (
-            <p className="py-8 text-center text-sm text-zinc-500">불러오지 못했습니다. 다운로드로 확인해 주세요.</p>
+            <p className="py-8 text-center text-sm text-subtle-foreground">불러오지 못했습니다. 다운로드로 확인해 주세요.</p>
           ) : content === null ? (
-            <p className="py-8 text-center text-sm text-zinc-500">불러오는 중…</p>
+            <p className="py-8 text-center text-sm text-subtle-foreground">불러오는 중…</p>
           ) : (
-            <pre className="whitespace-pre-wrap break-words text-sm text-zinc-200">{content}</pre>
+            <pre className="whitespace-pre-wrap break-words text-sm text-foreground-bright">{content}</pre>
           )}
         </div>
       </div>

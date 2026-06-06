@@ -39,7 +39,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             const btnRef = { current: null as HTMLButtonElement | null };
             return (
               <div className="group/code relative my-1.5">
-                <pre ref={(el) => { preRef.current = el; }} className="overflow-x-auto rounded-lg bg-[#1e1f22] p-3 text-xs">{children}</pre>
+                <pre ref={(el) => { preRef.current = el; }} className="overflow-x-auto rounded-lg bg-code-bg p-3 text-xs">{children}</pre>
                 <button
                   ref={(el) => { btnRef.current = el; }}
                   onClick={() => {
@@ -51,7 +51,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                       }
                     }
                   }}
-                  className="absolute right-2 top-2 hidden rounded-md bg-zinc-700/80 px-2 py-1 text-[10px] text-zinc-300 backdrop-blur-sm transition-colors hover:bg-zinc-600 group-hover/code:block"
+                  className="absolute right-2 top-2 hidden rounded-md bg-control/80 px-2 py-1 text-[10px] text-hover-foreground backdrop-blur-sm transition-colors hover:bg-control-strong group-hover/code:block"
                 >
                   복사
                 </button>
@@ -64,7 +64,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             const isInline = !className;
             if (isInline) {
               return (
-                <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-orange-300">
+                <code className="rounded bg-hover px-1 py-0.5 text-xs text-orange-300">
                   {children}
                 </code>
               );
@@ -132,7 +132,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
           },
           blockquote({ children }) {
             return (
-              <blockquote className="border-l-2 border-zinc-600 pl-3 text-zinc-400">
+              <blockquote className="border-l-2 border-control-strong pl-3 text-muted-foreground">
                 {children}
               </blockquote>
             );
@@ -150,10 +150,10 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             return <h4 className="mb-0.5 mt-1.5 text-base font-semibold leading-snug">{children}</h4>;
           },
           h5({ children }) {
-            return <h5 className="mb-0.5 mt-1 text-sm font-semibold leading-snug text-zinc-300">{children}</h5>;
+            return <h5 className="mb-0.5 mt-1 text-sm font-semibold leading-snug text-hover-foreground">{children}</h5>;
           },
           h6({ children }) {
-            return <h6 className="mb-0.5 mt-1 text-xs font-semibold uppercase leading-snug tracking-wide text-zinc-400">{children}</h6>;
+            return <h6 className="mb-0.5 mt-1 text-xs font-semibold uppercase leading-snug tracking-wide text-muted-foreground">{children}</h6>;
           },
         }}
       >
@@ -163,7 +163,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
     [content, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, map],
   );
 
-  return <div className="prose-sm max-w-none break-words text-sm text-zinc-300">{rendered}</div>;
+  return <div className="prose-sm max-w-none break-words text-sm text-hover-foreground">{rendered}</div>;
 });
 
 function highlightMentions(

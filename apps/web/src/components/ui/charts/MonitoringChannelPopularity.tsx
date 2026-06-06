@@ -140,7 +140,7 @@ export function MonitoringChannelPopularity({
       style={{ width: '100%' }}
     >
       <section data-testid="popularity-type-section">
-        <h4 className="mb-1 text-xs font-medium text-zinc-300">유형별 누적 시간</h4>
+        <h4 className="mb-1 text-xs font-medium text-muted-foreground dark:text-hover-foreground">유형별 누적 시간</h4>
         <div style={{ width: '100%', height: typeHeight }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -188,7 +188,7 @@ export function MonitoringChannelPopularity({
       </section>
 
       <section data-testid="popularity-channel-section" className="mt-4">
-        <h4 className="mb-1 text-xs font-medium text-zinc-300">인기 채널 Top {topChannelLimit}</h4>
+        <h4 className="mb-1 text-xs font-medium text-muted-foreground dark:text-hover-foreground">인기 채널 Top {topChannelLimit}</h4>
         {channelRows.length === 0 ? (
           <EmptyChart message="채널 활동 없음" />
         ) : (

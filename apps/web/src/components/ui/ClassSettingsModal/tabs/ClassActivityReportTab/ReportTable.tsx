@@ -81,38 +81,38 @@ export function ReportTable({ members, totalDays, detailMap, expandedUserId, onR
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-[#202225]">
+    <div className="overflow-x-auto rounded-lg border border-border-strong">
       <table className="w-full text-xs">
-        <thead className="bg-[#2c2e35] text-zinc-400">
+        <thead className="bg-surface-panel text-muted-foreground">
           <tr>
             <th
-              className="cursor-pointer px-2 py-2 text-left font-semibold hover:text-white"
+              className="cursor-pointer px-2 py-2 text-left font-semibold hover:text-foreground-strong"
               onClick={() => handleSort('role')}
             >
               이름 <SortIcon active={sortKey === 'role'} dir={sortDir} />
             </th>
             <th
-              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-foreground-strong"
               onClick={() => handleSort('activity')}
               title="채팅 채널에 머문 시간 (비디오 강의 참여는 별도 컬럼)"
             >
               채팅 <SortIcon active={sortKey === 'activity'} dir={sortDir} />
             </th>
             <th
-              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-foreground-strong"
               onClick={() => handleSort('message')}
             >
               메시지 <SortIcon active={sortKey === 'message'} dir={sortDir} />
             </th>
             <th
-              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-foreground-strong"
               onClick={() => handleSort('video')}
             >
               비디오 <SortIcon active={sortKey === 'video'} dir={sortDir} />
             </th>
             <th className="px-2 py-2 text-left font-semibold">주요 채널</th>
             <th
-              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-white"
+              className="cursor-pointer px-2 py-2 text-right font-semibold hover:text-foreground-strong"
               onClick={() => handleSort('attendance')}
             >
               출석 <SortIcon active={sortKey === 'attendance'} dir={sortDir} />
@@ -125,31 +125,31 @@ export function ReportTable({ members, totalDays, detailMap, expandedUserId, onR
             return (
               <Fragment key={m.userId}>
                 <tr
-                  className="cursor-pointer border-t border-[#202225] hover:bg-[#2c2e35]/50"
+                  className="cursor-pointer border-t border-border-strong hover:bg-surface-panel/50"
                   onClick={() => onRowClick(m.userId)}
                   aria-expanded={isExpanded}
                 >
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-2">
                       <Avatar userId={m.userId} name={m.name} avatarUrl={m.avatarUrl} size="xs" />
-                      <span className="truncate text-white">{m.name}</span>
-                      <span className="rounded bg-zinc-700 px-1 py-0.5 text-[9px] text-zinc-400">
+                      <span className="truncate text-foreground-strong">{m.name}</span>
+                      <span className="rounded bg-control px-1 py-0.5 text-[9px] text-muted-foreground">
                         {ROLE_LABEL[m.role]}
                       </span>
                     </div>
                   </td>
-                  <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.activityMs)}</td>
-                  <td className="px-2 py-2 text-right text-zinc-300">{m.messageCount}</td>
-                  <td className="px-2 py-2 text-right text-zinc-300">{formatMinutes(m.videoMs)}</td>
-                  <td className="px-2 py-2 text-zinc-400">
+                  <td className="px-2 py-2 text-right text-hover-foreground">{formatMinutes(m.activityMs)}</td>
+                  <td className="px-2 py-2 text-right text-hover-foreground">{m.messageCount}</td>
+                  <td className="px-2 py-2 text-right text-hover-foreground">{formatMinutes(m.videoMs)}</td>
+                  <td className="px-2 py-2 text-muted-foreground">
                     {m.topChannels.length === 0 ? (
-                      <span className="text-zinc-600">-</span>
+                      <span className="text-faint-foreground">-</span>
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {m.topChannels.map((c) => (
                           <span
                             key={c.channelId}
-                            className="rounded bg-zinc-700/50 px-1 text-[10px]"
+                            className="rounded bg-control/50 px-1 text-[10px]"
                           >
                             #{c.channelName} {formatMinutes(c.dwellMs)}
                           </span>
@@ -157,9 +157,9 @@ export function ReportTable({ members, totalDays, detailMap, expandedUserId, onR
                       </div>
                     )}
                   </td>
-                  <td className="px-2 py-2 text-right text-zinc-300">
+                  <td className="px-2 py-2 text-right text-hover-foreground">
                     {m.attendedDays}/{totalDays}
-                    <span className="ml-1 text-[10px] text-zinc-500">
+                    <span className="ml-1 text-[10px] text-subtle-foreground">
                       ({computeAttendanceRate(m.attendedDays, totalDays)})
                     </span>
                   </td>

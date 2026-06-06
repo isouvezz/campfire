@@ -23,10 +23,10 @@ export function LectureEntry({ classId, canOpen = false }: LectureEntryProps) {
         type="button"
         onClick={() => { if (clickable) router.push(`/c/${classId}/video`); }}
         disabled={!clickable}
-        className="flex w-full items-center gap-2 bg-gradient-to-r from-[#2b2d31] to-[#26282d] px-3 py-2.5 text-sm font-semibold text-white transition-colors enabled:hover:from-[#33363c] enabled:hover:to-[#2c2e35] rounded-lg disabled:cursor-default disabled:opacity-60"
+        className="flex w-full items-center gap-2 rounded-lg border border-[#ff60008c] bg-surface-raised px-3 py-2.5 text-sm font-semibold text-foreground-strong shadow-sm transition-colors enabled:hover:bg-hover disabled:cursor-default disabled:opacity-60 dark:border-0 dark:bg-gradient-to-r dark:from-[#2b2d31] dark:to-[#26282d] dark:shadow-none enabled:dark:hover:from-[#33363c] enabled:dark:hover:to-[#2c2e35]"
         aria-label={open ? '강의 입장' : canOpen ? '강의 열기' : '강의 준비 중'}
       >
-        <Video size={16} className="shrink-0 text-orange-400" aria-hidden />
+        <Video size={16} className="shrink-0 text-campfire-500 dark:text-orange-400" aria-hidden />
         <span className="flex-1 text-left">강의</span>
         {open ? (
           <span className="flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
@@ -38,7 +38,7 @@ export function LectureEntry({ classId, canOpen = false }: LectureEntryProps) {
             열기
           </span>
         ) : (
-          <span className="rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
+          <span className="rounded bg-control px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
             준비 중
           </span>
         )}

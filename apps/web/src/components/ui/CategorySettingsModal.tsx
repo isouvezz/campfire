@@ -72,12 +72,12 @@ export function CategorySettingsModal({ isOpen, classId, categoryId, categoryNam
         aria-modal="true"
         aria-label="카테고리 설정"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl border border-[#202225] bg-[#313338] shadow-2xl"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl border border-border-strong bg-surface shadow-2xl"
       >
         {/* 헤더 */}
-        <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-          <h2 className="text-lg font-semibold text-white">카테고리 설정</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+        <div className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+          <h2 className="text-lg font-semibold text-foreground-strong">카테고리 설정</h2>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
             <X size={18} />
           </button>
         </div>
@@ -85,7 +85,7 @@ export function CategorySettingsModal({ isOpen, classId, categoryId, categoryNam
         <div className="px-5 py-4 space-y-5">
           {/* 이름 변경 */}
           <div>
-            <label htmlFor="categoryNameEdit" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <label htmlFor="categoryNameEdit" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               카테고리 이름
             </label>
             <input
@@ -97,7 +97,7 @@ export function CategorySettingsModal({ isOpen, classId, categoryId, categoryNam
               onKeyDown={(e) => { if (e.key === 'Enter' && hasNameChange && !saving) handleSave(); }}
               maxLength={50}
               disabled={saving}
-              className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-60"
+              className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-60"
             />
           </div>
 
@@ -113,9 +113,9 @@ export function CategorySettingsModal({ isOpen, classId, categoryId, categoryNam
           </div>
 
           {/* 위험 영역 */}
-          <div className="border-t border-zinc-700 pt-4">
+          <div className="border-t border-control pt-4">
             <h3 className="text-sm font-medium text-red-400">위험 영역</h3>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-subtle-foreground">
               카테고리를 삭제해도 채널은 삭제되지 않고 기본 섹션으로 이동합니다.
             </p>
             {!showDeleteConfirm ? (
@@ -139,7 +139,7 @@ export function CategorySettingsModal({ isOpen, classId, categoryId, categoryNam
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
                   disabled={deleting}
-                  className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground-strong disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   취소
                 </button>

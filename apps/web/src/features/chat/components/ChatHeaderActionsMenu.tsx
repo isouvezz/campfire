@@ -90,7 +90,7 @@ export function ChatHeaderActionsMenu({
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-lg p-2.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+        className="rounded-lg p-2.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
         aria-label="채널 메뉴"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -100,7 +100,7 @@ export function ChatHeaderActionsMenu({
       {open && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed z-50 w-56 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
+          <div className="fixed z-50 w-56 rounded-lg border border-border-strong bg-surface-raised py-1 shadow-xl" style={style} role="menu">
             {onSearch && <MenuRow icon={<Search size={16} />} label="검색" onClick={() => run(onSearch)} />}
             <MenuRow icon={<AtSign size={16} />} label="내 멘션" active={active.mention} onClick={() => run(onToggleMention)} />
             <MenuRow icon={<Pin size={16} />} label="고정된 메시지" active={active.pin} onClick={() => run(onTogglePin)} />
@@ -108,8 +108,8 @@ export function ChatHeaderActionsMenu({
             {showMembers && (
               <MenuRow icon={<Users size={16} />} label="멤버 목록" active={active.members} onClick={() => run(onToggleMembers)} />
             )}
-            <div className="my-1 border-t border-[#202225]" />
-            <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">알림</div>
+            <div className="my-1 border-t border-border-strong" />
+            <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground">알림</div>
             <NotifLevelMenuItems
               level={level}
               variant={isDm ? 'dm' : 'channel'}
@@ -129,7 +129,7 @@ function MenuRow({ icon, label, active, onClick }: { icon: React.ReactNode; labe
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-zinc-700/60 ${active ? 'text-orange-400' : 'text-zinc-200'}`}
+      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-control/60 ${active ? 'text-orange-400' : 'text-foreground-bright'}`}
     >
       <span className="shrink-0">{icon}</span>
       <span className="flex-1 truncate">{label}</span>

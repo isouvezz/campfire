@@ -43,12 +43,12 @@ export function WebhookBotsCard({ classId }: { classId: string }) {
   }
 
   return (
-    <div className="space-y-3 rounded-lg bg-[#2c2e35] p-3">
+    <div className="space-y-3 rounded-lg bg-surface-panel p-3">
       <div>
-        <label className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+        <label className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           <KeyRound size={12} /> 연동 봇 (웹훅)
         </label>
-        <p className="mt-1 text-[11px] text-zinc-500">
+        <p className="mt-1 text-[11px] text-subtle-foreground">
           외부 연동이 <span className="font-mono">/api/v1/bot/send</span>로 메시지를 게시할 때 쓰는 봇입니다. 봇마다 이름·API 키를 따로 둡니다. (자동 메시지 봇과 별개)
         </p>
       </div>
@@ -65,16 +65,16 @@ export function WebhookBotsCard({ classId }: { classId: string }) {
             onDeleted={(id) => { setBots((p) => p.filter((x) => x.id !== id)); setIssued((p) => { const n = { ...p }; delete n[id]; return n; }); }}
           />
         ))}
-        {bots.length === 0 && <p className="text-[11px] text-zinc-600">아직 연동 봇이 없습니다.</p>}
+        {bots.length === 0 && <p className="text-[11px] text-faint-foreground">아직 연동 봇이 없습니다.</p>}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-zinc-700/50 pt-3">
+      <div className="flex items-center gap-2 border-t border-control/50 pt-3">
         <input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           maxLength={40}
           placeholder="새 연동 봇 이름 (예: ALEX)"
-          className="flex-1 rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="flex-1 rounded-lg bg-modal px-3 py-2 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
         <button
           onClick={addBot}
@@ -159,28 +159,28 @@ function WebhookBotRow({
   }
 
   return (
-    <div className="space-y-2 rounded-md bg-zinc-800/50 p-2">
+    <div className="space-y-2 rounded-md bg-hover/50 p-2">
       <div className="flex items-center gap-2">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={40}
-          className="min-w-0 flex-1 rounded bg-zinc-900 px-2 py-1 text-sm text-white"
+          className="min-w-0 flex-1 rounded bg-modal px-2 py-1 text-sm text-foreground-strong"
         />
-        <button onClick={saveName} disabled={savingName || !name.trim() || name.trim() === bot.name} className="shrink-0 rounded px-2 py-1 text-xs text-zinc-300 hover:text-white disabled:opacity-40">저장</button>
-        <button onClick={rotate} disabled={rotating} className="shrink-0 rounded bg-zinc-700 px-2 py-1 text-xs text-white hover:bg-zinc-600 disabled:opacity-50">{rotating ? '…' : bot.hasApiKey ? '키 재발급' : '키 발급'}</button>
-        <button onClick={del} disabled={deleting} className="shrink-0 rounded px-2 py-1 text-xs text-zinc-400 hover:text-red-300 disabled:opacity-50" aria-label="삭제"><Trash2 size={14} /></button>
+        <button onClick={saveName} disabled={savingName || !name.trim() || name.trim() === bot.name} className="shrink-0 rounded px-2 py-1 text-xs text-hover-foreground hover:text-foreground-strong disabled:opacity-40">저장</button>
+        <button onClick={rotate} disabled={rotating} className="shrink-0 rounded bg-control px-2 py-1 text-xs text-foreground-strong hover:bg-control-strong disabled:opacity-50">{rotating ? '…' : bot.hasApiKey ? '키 재발급' : '키 발급'}</button>
+        <button onClick={del} disabled={deleting} className="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-300 disabled:opacity-50" aria-label="삭제"><Trash2 size={14} /></button>
       </div>
       {issuedKey ? (
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <input readOnly value={issuedKey} onFocus={(e) => e.currentTarget.select()} className="w-full rounded bg-zinc-900 px-2 py-1.5 font-mono text-xs text-emerald-300" />
-            <button onClick={copy} className="flex shrink-0 items-center gap-1 rounded-md bg-zinc-700 px-2 py-1.5 text-xs text-white hover:bg-zinc-600"><Copy size={12} /> 복사</button>
+            <input readOnly value={issuedKey} onFocus={(e) => e.currentTarget.select()} className="w-full rounded bg-modal px-2 py-1.5 font-mono text-xs text-emerald-300" />
+            <button onClick={copy} className="flex shrink-0 items-center gap-1 rounded-md bg-control px-2 py-1.5 text-xs text-foreground-strong hover:bg-control-strong"><Copy size={12} /> 복사</button>
           </div>
           <p className="text-[11px] text-amber-400">이 키는 다시 표시되지 않습니다. 지금 복사해 보관하세요.</p>
         </div>
       ) : (
-        <p className="text-[11px] text-zinc-500">{bot.hasApiKey ? '키 발급됨 (보안상 값 미표시)' : '키 미발급'} · <span className="font-mono">x-api-key</span>로 사용</p>
+        <p className="text-[11px] text-subtle-foreground">{bot.hasApiKey ? '키 발급됨 (보안상 값 미표시)' : '키 미발급'} · <span className="font-mono">x-api-key</span>로 사용</p>
       )}
     </div>
   );

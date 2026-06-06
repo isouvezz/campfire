@@ -156,7 +156,7 @@ export function VideoPanel({
   // 비모더레이터 + 닫힘 → 안내만
   if (!isLectureMod && !lectureOpen) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-400">
+      <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
         <p className="text-sm">강의가 아직 시작되지 않았습니다</p>
         <p className="text-xs text-zinc-600">모더레이터가 강의를 열면 입장할 수 있습니다.</p>
       </div>

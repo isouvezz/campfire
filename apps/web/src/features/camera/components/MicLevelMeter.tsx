@@ -34,14 +34,14 @@ export function MicLevelMeter({ stream }: { stream: MediaStream | null }) {
   const segments = 16;
   const filled = Math.round(level * segments);
   return (
-    <div className="flex h-3 w-full gap-0.5 rounded-md bg-zinc-900 p-1">
+    <div className="flex h-3 w-full gap-0.5 rounded-md bg-modal p-1">
       {Array.from({ length: segments }).map((_, i) => (
         <div
           key={i}
           className={`flex-1 rounded-sm transition-colors ${
             i < filled
               ? i < segments * 0.7 ? 'bg-emerald-500' : i < segments * 0.9 ? 'bg-amber-400' : 'bg-red-500'
-              : 'bg-zinc-800'
+              : 'bg-hover'
           }`}
         />
       ))}

@@ -191,9 +191,9 @@ describe('ROLE_COLORS / ROLE_BADGE_COLORS', () => {
   });
 
   it('STUDENT is the only zinc/neutral text color (others are accent hues)', () => {
-    expect(ROLE_COLORS.STUDENT).toMatch(/zinc/);
+    expect(ROLE_COLORS.STUDENT).toBe('text-foreground-bright');
     for (const role of ['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR'] as const) {
-      expect(ROLE_COLORS[role]).not.toMatch(/zinc/);
+      expect(ROLE_COLORS[role]).not.toMatch(/foreground/);
     }
   });
 });
@@ -205,13 +205,13 @@ describe('getRoleColorClass', () => {
   });
 
   it('returns text-white for unknown role (mapping miss is visually distinct from STUDENT zinc)', () => {
-    expect(getRoleColorClass('GHOST')).toBe('text-white');
+    expect(getRoleColorClass('GHOST')).toBe('text-foreground-strong');
   });
 
   it('returns text-white for nullish/empty role', () => {
-    expect(getRoleColorClass(undefined)).toBe('text-white');
-    expect(getRoleColorClass(null)).toBe('text-white');
-    expect(getRoleColorClass('')).toBe('text-white');
+    expect(getRoleColorClass(undefined)).toBe('text-foreground-strong');
+    expect(getRoleColorClass(null)).toBe('text-foreground-strong');
+    expect(getRoleColorClass('')).toBe('text-foreground-strong');
   });
 });
 
@@ -855,7 +855,7 @@ describe('getMessageItemContainerClassName', () => {
     const cls = build();
     expect(cls).toContain('group');
     expect(cls).toContain('relative');
-    expect(cls).toContain('hover:bg-[#2e3035]');
+    expect(cls).toContain('hover:bg-foreground/[0.03]');
     expect(cls).toContain('rounded');
     expect(cls).toContain('px-2');
     expect(cls).toContain('transition-colors');
@@ -1143,7 +1143,7 @@ describe('MEMBER_ROLE_NAME_COLORS', () => {
   });
 
   it('STUDENT는 zinc-300 (메시지 본문 ROLE_COLORS와 다른 톤)', () => {
-    expect(MEMBER_ROLE_NAME_COLORS.STUDENT).toBe('text-zinc-300');
+    expect(MEMBER_ROLE_NAME_COLORS.STUDENT).toBe('text-hover-foreground');
   });
 
   it('역할별 액센트 색이 모두 disjoint', () => {
@@ -1154,8 +1154,8 @@ describe('MEMBER_ROLE_NAME_COLORS', () => {
 
 describe('getMemberRoleNameColorClass', () => {
   it('dimmed=true면 회색 톤(text-zinc-600)', () => {
-    expect(getMemberRoleNameColorClass('INSTRUCTOR', { dimmed: true })).toBe('text-zinc-600');
-    expect(getMemberRoleNameColorClass(null, { dimmed: true })).toBe('text-zinc-600');
+    expect(getMemberRoleNameColorClass('INSTRUCTOR', { dimmed: true })).toBe('text-faint-foreground');
+    expect(getMemberRoleNameColorClass(null, { dimmed: true })).toBe('text-faint-foreground');
   });
 
   it('알려진 role은 그 role의 색', () => {
@@ -1164,17 +1164,17 @@ describe('getMemberRoleNameColorClass', () => {
   });
 
   it('null/undefined/빈 문자열은 STUDENT 톤(zinc-300)', () => {
-    expect(getMemberRoleNameColorClass(null)).toBe('text-zinc-300');
-    expect(getMemberRoleNameColorClass(undefined)).toBe('text-zinc-300');
-    expect(getMemberRoleNameColorClass('')).toBe('text-zinc-300');
+    expect(getMemberRoleNameColorClass(null)).toBe('text-hover-foreground');
+    expect(getMemberRoleNameColorClass(undefined)).toBe('text-hover-foreground');
+    expect(getMemberRoleNameColorClass('')).toBe('text-hover-foreground');
   });
 
   it('알 수 없는 role도 STUDENT 톤으로 fallback', () => {
-    expect(getMemberRoleNameColorClass('UNKNOWN')).toBe('text-zinc-300');
+    expect(getMemberRoleNameColorClass('UNKNOWN')).toBe('text-hover-foreground');
   });
 
   it('dimmed가 role보다 우선', () => {
-    expect(getMemberRoleNameColorClass('INSTRUCTOR', { dimmed: true })).toBe('text-zinc-600');
+    expect(getMemberRoleNameColorClass('INSTRUCTOR', { dimmed: true })).toBe('text-faint-foreground');
   });
 });
 

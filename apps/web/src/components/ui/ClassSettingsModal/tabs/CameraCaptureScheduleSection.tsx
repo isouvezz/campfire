@@ -36,31 +36,31 @@ export function CameraCaptureScheduleSection({
 
   return (
     <div>
-      <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">카메라 자동 캡쳐</label>
-      <label className="flex cursor-pointer items-center gap-3 rounded-lg bg-[#2c2e35] p-3">
+      <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">카메라 자동 캡쳐</label>
+      <label className="flex cursor-pointer items-center gap-3 rounded-lg bg-surface-panel p-3">
         <input type="checkbox" checked={enabled} onChange={(e) => toggleEnabled(e.target.checked)} className="h-4 w-4 accent-orange-500" />
-        <span className="text-sm text-zinc-200">이 클래스에서 카메라 자동 시작·출석 캡쳐 사용</span>
+        <span className="text-sm text-foreground-bright">이 클래스에서 카메라 자동 시작·출석 캡쳐 사용</span>
       </label>
 
       {enabled && (
-        <div className="mt-3 space-y-3 rounded-lg bg-[#2c2e35] p-3">
-          <p className="text-[11px] text-zinc-500">규칙이 없으면 캡쳐하지 않습니다. 각 규칙의 요일·시간대에만 캡쳐합니다.</p>
+        <div className="mt-3 space-y-3 rounded-lg bg-surface-panel p-3">
+          <p className="text-[11px] text-subtle-foreground">규칙이 없으면 캡쳐하지 않습니다. 각 규칙의 요일·시간대에만 캡쳐합니다.</p>
 
           <ScheduleRulesEditor rules={schedule} onChange={onScheduleChange} />
 
-          <div className="flex items-center gap-1.5 border-t border-zinc-700/50 pt-3">
+          <div className="flex items-center gap-1.5 border-t border-control/50 pt-3">
             <label className="flex cursor-pointer items-center gap-2">
               <input type="checkbox" checked={excludeHolidays} onChange={(e) => onExcludeHolidaysChange(e.target.checked)} className="h-4 w-4 accent-orange-500" />
-              <span className="text-sm text-zinc-200">공휴일 제외(한국 공휴일 자동)</span>
+              <span className="text-sm text-foreground-bright">공휴일 제외(한국 공휴일 자동)</span>
             </label>
-            <span tabIndex={0} className="group relative inline-flex cursor-help text-zinc-500 hover:text-zinc-300 focus:text-zinc-300 focus:outline-none" aria-label={`자동 제외되는 ${holidayYear}년 한국 공휴일 보기`}>
+            <span tabIndex={0} className="group relative inline-flex cursor-help text-subtle-foreground hover:text-hover-foreground focus:text-hover-foreground focus:outline-none" aria-label={`자동 제외되는 ${holidayYear}년 한국 공휴일 보기`}>
               <Info size={14} aria-hidden="true" />
-              <div role="tooltip" className="invisible absolute bottom-full left-1/2 z-50 mb-1.5 max-h-64 w-52 -translate-x-1/2 overflow-auto rounded-md border border-zinc-700 bg-zinc-900 p-2.5 text-[11px] text-zinc-300 opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                <p className="mb-1.5 font-medium text-zinc-200">{holidayYear}년 자동 제외 공휴일</p>
+              <div role="tooltip" className="invisible absolute bottom-full left-1/2 z-50 mb-1.5 max-h-64 w-52 -translate-x-1/2 overflow-auto rounded-md border border-control bg-modal p-2.5 text-[11px] text-hover-foreground opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                <p className="mb-1.5 font-medium text-foreground-bright">{holidayYear}년 자동 제외 공휴일</p>
                 <ul className="space-y-1">
                   {holidaysForYear(holidayYear).map((h) => (
                     <li key={h.date} className="flex gap-2">
-                      <span className="w-9 shrink-0 tabular-nums text-zinc-500">{ymdToMd(h.date)}</span>
+                      <span className="w-9 shrink-0 tabular-nums text-subtle-foreground">{ymdToMd(h.date)}</span>
                       <span>{h.name}</span>
                     </li>
                   ))}
@@ -70,21 +70,21 @@ export function CameraCaptureScheduleSection({
           </div>
 
           {/* 제외일 — 공휴일 체크와 무관하게 항상 적용. 종일 또는 그 날 특정 시간대만 제외. */}
-          <div className="space-y-2 border-t border-zinc-700/50 pt-3">
-            <p className="text-[11px] text-zinc-500">캡쳐 제외일 (개강일·휴강일 등). 종일 또는 특정 시간대만 제외할 수 있어요.</p>
+          <div className="space-y-2 border-t border-control/50 pt-3">
+            <p className="text-[11px] text-subtle-foreground">캡쳐 제외일 (개강일·휴강일 등). 종일 또는 특정 시간대만 제외할 수 있어요.</p>
             {exclusions.map((ex, i) => {
               const isTimed = ex.start != null;
               const invalidRange = isTimed && !!ex.start && !!ex.end && ex.start >= ex.end;
               return (
-                <div key={i} className="space-y-2 rounded-md bg-zinc-800/50 p-2">
+                <div key={i} className="space-y-2 rounded-md bg-hover/50 p-2">
                   <div className="flex items-center gap-2">
                     <input type="date" value={ex.date}
                       onChange={(e) => updateExclusion(i, { ...ex, date: e.target.value })}
-                      className="rounded bg-zinc-800 px-2 py-1 text-sm text-white" />
+                      className="rounded bg-hover px-2 py-1 text-sm text-foreground-strong" />
                     <button type="button" onClick={() => removeExclusion(i)}
-                      className="ml-auto rounded px-2 py-1 text-xs text-zinc-400 hover:text-red-300">삭제</button>
+                      className="ml-auto rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-300">삭제</button>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-zinc-300">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-hover-foreground">
                     <label className="flex cursor-pointer items-center gap-1.5">
                       <input type="radio" name={`excl-mode-${i}`} checked={!isTimed}
                         onChange={() => updateExclusion(i, { date: ex.date })} className="accent-orange-500" />
@@ -99,11 +99,11 @@ export function CameraCaptureScheduleSection({
                       <span className="flex items-center gap-1">
                         <input type="time" value={ex.start ?? ''}
                           onChange={(e) => updateExclusion(i, { ...ex, start: e.target.value })}
-                          className="rounded bg-zinc-800 px-1.5 py-1 text-white" />
-                        <span className="text-zinc-500">~</span>
+                          className="rounded bg-hover px-1.5 py-1 text-foreground-strong" />
+                        <span className="text-subtle-foreground">~</span>
                         <input type="time" value={ex.end ?? ''}
                           onChange={(e) => updateExclusion(i, { ...ex, end: e.target.value })}
-                          className="rounded bg-zinc-800 px-1.5 py-1 text-white" />
+                          className="rounded bg-hover px-1.5 py-1 text-foreground-strong" />
                       </span>
                     )}
                   </div>
@@ -112,7 +112,7 @@ export function CameraCaptureScheduleSection({
               );
             })}
             <button type="button" onClick={() => onExclusionsChange([...exclusions, { date: todayKst() }])}
-              className="rounded-md bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-600">+ 제외일 추가</button>
+              className="rounded-md bg-control px-3 py-1.5 text-xs font-medium text-foreground-strong hover:bg-control-strong">+ 제외일 추가</button>
           </div>
         </div>
       )}

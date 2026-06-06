@@ -7,7 +7,7 @@ export const ROLE_ICONS: Record<ClassRole, ReactNode> = {
   ASSISTANT: <BookMarked size={12} className="text-cyan-400" />,
   MANAGER: <Briefcase size={12} className="text-blue-400" />,
   MENTOR: <Compass size={12} className="text-green-400" />,
-  STUDENT: <GraduationCap size={12} className="text-zinc-500" />,
+  STUDENT: <GraduationCap size={12} className="text-subtle-foreground" />,
 };
 
 export function getRoleIcon(role: string | undefined | null): ReactNode {

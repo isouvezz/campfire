@@ -53,7 +53,7 @@ export function DeviceDropdown({ kind }: { kind: MediaDeviceKind }) {
       <button
         ref={btnRef}
         onClick={() => setOpen((v) => !v)}
-        className="rounded-r-full p-2 text-zinc-400 hover:text-white transition-colors"
+        className="rounded-r-full p-2 text-muted-foreground hover:text-foreground-strong transition-colors"
       >
         <ChevronDown size={14} />
       </button>
@@ -62,19 +62,19 @@ export function DeviceDropdown({ kind }: { kind: MediaDeviceKind }) {
         onClose={() => setOpen(false)}
         anchorRef={btnRef}
         align="right"
-        panelClassName="w-64 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+        panelClassName="w-64 rounded-lg border border-border-strong bg-surface-raised dark:border-control dark:bg-hover py-1 shadow-xl"
       >
-        <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+        <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground">
           {kind === 'audioinput' ? '마이크 선택' : '카메라 선택'}
         </div>
         {devices.length === 0 && (
-          <div className="px-3 py-2 text-xs text-zinc-500">장비를 찾을 수 없습니다</div>
+          <div className="px-3 py-2 text-xs text-subtle-foreground">장비를 찾을 수 없습니다</div>
         )}
         {devices.map((d) => (
           <button
             key={d.deviceId}
             onClick={() => selectDevice(d.deviceId)}
-            className="w-full truncate px-3 py-2 text-left text-xs text-zinc-300 hover:bg-zinc-700"
+            className="w-full truncate px-3 py-2 text-left text-xs text-hover-foreground hover:bg-control"
           >
             {d.label || `${kind === 'audioinput' ? '마이크' : '카메라'} ${d.deviceId.slice(0, 8)}`}
           </button>

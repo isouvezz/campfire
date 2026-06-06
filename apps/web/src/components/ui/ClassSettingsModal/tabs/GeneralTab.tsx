@@ -91,13 +91,13 @@ export function GeneralTab({ classId }: { classId: string }) {
   }
 
   if (loading || !data) {
-    return <div className="py-12 text-center text-sm text-zinc-500">로딩 중…</div>;
+    return <div className="py-12 text-center text-sm text-subtle-foreground">로딩 중…</div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <label htmlFor="classNameInput" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <label htmlFor="classNameInput" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           클래스 이름
         </label>
         <input
@@ -106,12 +106,12 @@ export function GeneralTab({ classId }: { classId: string }) {
           maxLength={50}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
       </div>
 
       <div>
-        <label htmlFor="classDescInput" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <label htmlFor="classDescInput" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           설명 (선택)
         </label>
         <textarea
@@ -121,13 +121,13 @@ export function GeneralTab({ classId }: { classId: string }) {
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="클래스에 대한 간단한 설명"
-          className="w-full resize-none rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="w-full resize-none rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
-        <p className="mt-1 text-[10px] text-zinc-600">{description.length}/500</p>
+        <p className="mt-1 text-[10px] text-faint-foreground">{description.length}/500</p>
       </div>
 
       <div>
-        <label htmlFor="classHomeUrlInput" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <label htmlFor="classHomeUrlInput" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           홈페이지 URL (선택)
         </label>
         <input
@@ -138,24 +138,24 @@ export function GeneralTab({ classId }: { classId: string }) {
           value={homepageUrl}
           onChange={(e) => setHomepageUrl(e.target.value)}
           placeholder="https://..."
-          className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
         />
-        <p className="mt-1 text-[10px] text-zinc-600">사이드바 집 아이콘 버튼이 이 주소를 새 창으로 엽니다.</p>
+        <p className="mt-1 text-[10px] text-faint-foreground">사이드바 집 아이콘 버튼이 이 주소를 새 창으로 엽니다.</p>
       </div>
 
       <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">로고</label>
-        <div className="flex items-center gap-3 rounded-lg bg-[#2c2e35] p-3">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-zinc-700">
+        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">로고</label>
+        <div className="flex items-center gap-3 rounded-lg bg-surface-panel p-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-modal ring-1 ring-control">
             {brandingImage ? (
               <img src={brandingImage} alt="현재 로고" className="h-full w-full object-contain" />
             ) : (
-              <ImagePlus size={20} className="text-zinc-600" />
+              <ImagePlus size={20} className="text-faint-foreground" />
             )}
           </div>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-600">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-control px-3 py-1.5 text-xs font-medium text-foreground-strong transition-colors hover:bg-control-strong">
                 <span>{uploading ? '업로드 중…' : brandingImage ? '이미지 교체' : '이미지 업로드'}</span>
                 <input
                   type="file"
@@ -174,13 +174,13 @@ export function GeneralTab({ classId }: { classId: string }) {
                   type="button"
                   onClick={() => setBrandingImage(null)}
                   disabled={uploading}
-                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-red-300 disabled:opacity-50"
+                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-red-300 disabled:opacity-50"
                 >
                   제거
                 </button>
               )}
             </div>
-            <p className="text-[10px] text-zinc-500">JPG, PNG, WEBP · 최대 2MB</p>
+            <p className="text-[10px] text-subtle-foreground">JPG, PNG, WEBP · 최대 2MB</p>
           </div>
         </div>
       </div>
@@ -196,7 +196,7 @@ export function GeneralTab({ classId }: { classId: string }) {
         onExclusionsChange={setCameraCaptureManualHolidays}
       />
 
-      <div className="flex justify-end border-t border-zinc-700/50 pt-4">
+      <div className="flex justify-end border-t border-control/50 pt-4">
         <button
           onClick={onSave}
           disabled={saving || uploading || !name.trim()}

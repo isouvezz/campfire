@@ -40,11 +40,11 @@ export function AlertDialog({
         aria-modal="true"
         aria-labelledby="alert-dialog-title"
         aria-describedby="alert-dialog-msg"
-        className="w-full max-w-sm rounded-lg bg-zinc-900 p-6 text-zinc-200 shadow-xl"
+        className="w-full max-w-sm rounded-lg bg-modal p-6 text-foreground-bright shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="alert-dialog-title" className="text-base font-semibold text-white">{title}</h2>
-        <p id="alert-dialog-msg" className="mt-2 text-sm leading-relaxed text-zinc-400">{message}</p>
+        <h2 id="alert-dialog-title" className="text-base font-semibold text-foreground-strong">{title}</h2>
+        <p id="alert-dialog-msg" className="mt-2 text-sm leading-relaxed text-muted-foreground">{message}</p>
         <div className="mt-5 flex justify-end">
           <button
             ref={confirmRef}

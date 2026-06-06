@@ -41,8 +41,8 @@ export function ScreenShareSelector({ viewingSid, onSelect }: { viewingSid: stri
   const shareTracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: true });
   if (shareTracks.length === 0) return null;
   return (
-    <div className="shrink-0 border-b border-[#202225] p-2">
-      <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">화면 공유 중</div>
+    <div className="shrink-0 border-b border-border-strong p-2">
+      <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground">화면 공유 중</div>
       <div className="flex flex-col gap-0.5">
         {shareTracks.map((tr) => {
           const sid = tr.publication?.trackSid ?? tr.participant.identity;
@@ -53,7 +53,7 @@ export function ScreenShareSelector({ viewingSid, onSelect }: { viewingSid: stri
               key={sid}
               type="button"
               onClick={() => onSelect(sid)}
-              className={`flex items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${active ? 'bg-green-600/20 text-green-300' : 'text-zinc-300 hover:bg-zinc-700/50'}`}
+              className={`flex items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${active ? 'bg-green-600/20 text-green-300' : 'text-hover-foreground hover:bg-zinc-700/50'}`}
             >
               <MonitorUp size={12} className="shrink-0" />
               <span className="truncate">{name}님의 화면</span>

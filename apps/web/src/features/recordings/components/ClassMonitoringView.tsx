@@ -26,13 +26,13 @@ export function ClassMonitoringView({ classId }: ClassMonitoringViewProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b border-[#202225] bg-[#2b2d31] px-3">
+      <div className="flex shrink-0 items-center gap-1 border-b border-border-strong bg-surface-raised px-3">
         {([['captures', '캡쳐 모니터링'], ['recordings', '녹화']] as const).map(([id, label]) => (
           <button
             key={id}
             onClick={() => selectTab(id)}
             className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
-              tab === id ? 'border-orange-500 text-white' : 'border-transparent text-zinc-400 hover:text-zinc-200'
+              tab === id ? 'border-orange-500 text-foreground-strong' : 'border-transparent text-muted-foreground hover:text-foreground-bright'
             }`}
           >
             {label}

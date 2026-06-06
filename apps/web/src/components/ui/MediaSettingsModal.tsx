@@ -51,12 +51,12 @@ export function MediaSettingsModal({ isOpen, onClose, cameraOptional }: MediaSet
   return createPortal(
     <>
       <div className="fixed inset-0 z-[120] bg-black/60 animate-fade-in" onClick={onClose} />
-      <div ref={focusTrapRef} className="fixed left-1/2 top-1/2 z-[120] w-[calc(100vw-2rem)] max-w-3xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-hidden rounded-xl border border-[#202225] bg-[#313338] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#202225] px-6 py-4">
-          <h2 className="text-lg font-semibold text-white">설정</h2>
+      <div ref={focusTrapRef} className="fixed left-1/2 top-1/2 z-[120] w-[calc(100vw-2rem)] max-w-3xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border-strong px-6 py-4">
+          <h2 className="text-lg font-semibold text-foreground-strong">설정</h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong"
             aria-label="닫기"
           >
             <X size={18} />
@@ -64,7 +64,7 @@ export function MediaSettingsModal({ isOpen, onClose, cameraOptional }: MediaSet
         </div>
 
         <div className="flex h-[600px] max-h-[calc(90vh-65px)] flex-col sm:flex-row">
-          <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#202225] p-2 sm:w-48 sm:flex-col sm:gap-0.5 sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3">
+          <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border-strong p-2 sm:w-48 sm:flex-col sm:gap-0.5 sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3">
             <TabButton icon={<Camera size={15} />} label="카메라" active={tab === 'camera'} onClick={() => setTab('camera')} />
             <TabButton icon={<Sparkles size={15} />} label="배경 효과" active={tab === 'background'} onClick={() => setTab('background')} />
             <TabButton icon={<Mic size={15} />} label="마이크" active={tab === 'microphone'} onClick={() => setTab('microphone')} />
@@ -91,7 +91,7 @@ function TabButton({ icon, label, active, onClick }: { icon: React.ReactNode; la
       className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium transition-colors ${
         active
           ? 'bg-orange-600/15 text-orange-300'
-          : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+          : 'text-muted-foreground hover:bg-hover hover:text-foreground-strong'
       }`}
     >
       {icon}
@@ -200,14 +200,14 @@ function CameraTab({
     <div className="space-y-4">
       <div className="aspect-video w-full overflow-hidden rounded-lg border border-zinc-800 bg-black">
         {error ? (
-          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-zinc-500">{error}</div>
+          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-subtle-foreground">{error}</div>
         ) : (
           <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
         )}
       </div>
 
       {cameraOptional && !isCamOn && !camTrack && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-subtle-foreground">
           현재 카메라가 꺼져 있습니다. 미리보기는 임시 스트림을 사용 중이며, 실제 사용 시에는 컨트롤바에서 카메라를 켜 주세요.
         </p>
       )}
@@ -347,7 +347,7 @@ function BackgroundTab({
         {isCamOn && camTrack ? (
           <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center text-xs text-zinc-500">
+          <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center text-xs text-subtle-foreground">
             <span>카메라가 꺼져 있어 미리보기를 볼 수 없습니다.</span>
             <span>컨트롤바에서 카메라를 켜면 효과가 즉시 반영됩니다.</span>
           </div>
@@ -360,7 +360,7 @@ function BackgroundTab({
           onClick={() => applyEffect({ mode: 'none' })}
           disabled={busy}
         >
-          <div className="flex h-full items-center justify-center text-xs text-zinc-400">없음</div>
+          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">없음</div>
         </EffectCard>
 
         <EffectCard
@@ -370,7 +370,7 @@ function BackgroundTab({
         >
           <div className="relative h-full w-full overflow-hidden rounded-md bg-gradient-to-br from-zinc-700 to-zinc-900">
             <div className="absolute inset-0 backdrop-blur-sm" />
-            <div className="absolute inset-x-0 bottom-0 bg-black/40 px-2 py-1 text-center text-[11px] text-white">약한 블러</div>
+            <div className="absolute inset-x-0 bottom-0 bg-black/40 px-2 py-1 text-center text-[11px] text-foreground-strong">약한 블러</div>
           </div>
         </EffectCard>
 
@@ -381,7 +381,7 @@ function BackgroundTab({
         >
           <div className="relative h-full w-full overflow-hidden rounded-md bg-gradient-to-br from-zinc-700 to-zinc-900">
             <div className="absolute inset-0 backdrop-blur-md" />
-            <div className="absolute inset-x-0 bottom-0 bg-black/40 px-2 py-1 text-center text-[11px] text-white">강한 블러</div>
+            <div className="absolute inset-x-0 bottom-0 bg-black/40 px-2 py-1 text-center text-[11px] text-foreground-strong">강한 블러</div>
           </div>
         </EffectCard>
 
@@ -393,7 +393,7 @@ function BackgroundTab({
             disabled={busy || !supports}
           >
             <img src={preset.url} alt={preset.label} className="h-full w-full object-cover" />
-            <div className="absolute inset-x-0 bottom-0 bg-black/45 px-2 py-1 text-center text-[11px] text-white">
+            <div className="absolute inset-x-0 bottom-0 bg-black/45 px-2 py-1 text-center text-[11px] text-foreground-strong">
               {preset.label}
             </div>
           </EffectCard>
@@ -410,7 +410,7 @@ function BackgroundTab({
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); removeImage(url); }}
-              className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-zinc-300 opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100"
+              className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-hover-foreground opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100"
               aria-label="배경 삭제"
             >
               <Trash2 size={12} />
@@ -422,7 +422,7 @@ function BackgroundTab({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading || !supports}
-          className="group flex aspect-video flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-zinc-700 bg-zinc-900/40 text-xs text-zinc-400 transition-colors hover:border-orange-500/60 hover:text-orange-300 disabled:opacity-50"
+          className="group flex aspect-video flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-control bg-modal/40 text-xs text-muted-foreground transition-colors hover:border-orange-500/60 hover:text-orange-300 disabled:opacity-50"
         >
           <Upload size={16} />
           {uploading ? '업로드 중…' : '이미지 추가'}
@@ -439,8 +439,8 @@ function BackgroundTab({
       {current.mode === 'blur' && (
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <label htmlFor="blur-slider" className="text-xs font-medium uppercase tracking-wider text-zinc-400">블러 강도</label>
-            <span className="text-xs text-zinc-500">{blurRadius}px</span>
+            <label htmlFor="blur-slider" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">블러 강도</label>
+            <span className="text-xs text-subtle-foreground">{blurRadius}px</span>
           </div>
           <input
             id="blur-slider"
@@ -476,7 +476,7 @@ function EffectCard({
       onClick={onClick}
       disabled={disabled}
       className={`group relative aspect-video overflow-hidden rounded-lg border-2 transition-colors disabled:opacity-50 ${
-        active ? 'border-orange-500' : 'border-zinc-700/60 hover:border-zinc-500'
+        active ? 'border-orange-500' : 'border-control/60 hover:border-zinc-500'
       }`}
     >
       {children}
@@ -569,9 +569,9 @@ function MicrophoneTab({
       />
 
       <div>
-        <div className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-400">입력 레벨</div>
+        <div className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">입력 레벨</div>
         <MicLevelMeter stream={micStream} />
-        <p className="mt-2 text-[11px] text-zinc-500">평소 말할 때 녹색 영역까지 들어오면 적정합니다.</p>
+        <p className="mt-2 text-[11px] text-subtle-foreground">평소 말할 때 녹색 영역까지 들어오면 적정합니다.</p>
       </div>
     </div>
   );
@@ -637,12 +637,12 @@ function SpeakerTab({
       />
 
       <div>
-        <div className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-400">출력 테스트</div>
+        <div className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">출력 테스트</div>
         <button
           type="button"
           onClick={playTest}
           disabled={testing}
-          className="flex items-center gap-2 rounded-md bg-zinc-800 px-3.5 py-2 text-sm text-zinc-200 transition-colors hover:bg-zinc-700 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-md bg-hover px-3.5 py-2 text-sm text-foreground-bright transition-colors hover:bg-control disabled:opacity-50"
         >
           <Play size={14} />
           {testing ? '재생 중…' : '테스트 사운드 재생'}
@@ -670,12 +670,12 @@ function ToggleRow({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-900/40 px-3.5 py-2.5">
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-zinc-800 bg-modal/40 px-3.5 py-2.5">
       <span className="flex flex-col">
-        <span className="text-sm font-medium text-zinc-200">{label}</span>
-        {description && <span className="text-[11px] text-zinc-500">{description}</span>}
+        <span className="text-sm font-medium text-foreground-bright">{label}</span>
+        {description && <span className="text-[11px] text-subtle-foreground">{description}</span>}
       </span>
-      <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${checked ? 'bg-orange-500' : 'bg-zinc-700'}`}>
+      <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${checked ? 'bg-orange-500' : 'bg-control'}`}>
         <input
           type="checkbox"
           className="absolute inset-0 cursor-pointer opacity-0"
@@ -706,20 +706,20 @@ function DeviceSelect({
   if (devices.length === 0) {
     return (
       <div>
-        <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-zinc-400">{label}</div>
-        <div className="rounded-md border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-500">{emptyLabel}</div>
+        <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
+        <div className="rounded-md border border-zinc-800 bg-modal/50 px-3 py-2 text-xs text-subtle-foreground">{emptyLabel}</div>
       </div>
     );
   }
 
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400">{label}</label>
+      <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</label>
       <select
         value={value ?? devices[0]?.deviceId}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="w-full rounded-md border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+        className="w-full rounded-md border border-control bg-hover px-3 py-2 text-sm text-foreground focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {devices.map((d) => (
           <option key={d.deviceId} value={d.deviceId}>

@@ -43,7 +43,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
           type="button"
           {...sortable.attributes}
           {...sortable.listeners}
-          className="hidden shrink-0 cursor-grab text-zinc-600 group-hover:inline-flex active:cursor-grabbing"
+          className="hidden shrink-0 cursor-grab text-faint-foreground group-hover:inline-flex active:cursor-grabbing"
           aria-label="카테고리 위치 이동"
           title="드래그로 위치 이동"
         >
@@ -53,13 +53,13 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
       <button
         type="button"
         onClick={onToggle}
-        className="flex min-w-0 flex-1 items-center gap-1 text-[12px] text-zinc-400 hover:text-zinc-200"
+        className="flex min-w-0 flex-1 items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground-bright"
         aria-label={collapsed ? '펼치기' : '접기'}
       >
         <span className="min-w-0 truncate text-left">{name}</span>
         {collapsed ? <ChevronRight size={11} className="shrink-0" /> : <ChevronDown size={11} className="shrink-0" />}
         {collapsed && collapsedUnread != null && collapsedUnread > 0 && (
-          <span className="ml-auto inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#f04747] px-1 text-[9px] font-bold leading-none text-white">
+          <span className="ml-auto inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#f04747] px-1 text-[9px] font-bold leading-none text-foreground-strong">
             {collapsedUnread > 99 ? '99+' : collapsedUnread}
           </span>
         )}
@@ -68,7 +68,7 @@ export function ChannelCategoryHeader({ classId, categoryId, name, collapsed, ca
         <button
           type="button"
           onClick={() => setShowSettings(true)}
-          className="shrink-0 rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 focus-visible:bg-zinc-800 focus-visible:text-zinc-300 invisible group-hover:visible focus-within:visible [@media(hover:none)]:!visible"
+          className="shrink-0 rounded p-1 text-subtle-foreground hover:bg-hover hover:text-hover-foreground focus-visible:bg-hover focus-visible:text-hover-foreground invisible group-hover:visible focus-within:visible [@media(hover:none)]:!visible"
           title="카테고리 설정"
           aria-label="카테고리 설정"
         >

@@ -73,7 +73,7 @@ export function EmojiMartPicker({ onSelect }: { onSelect: (value: string) => voi
   return (
     // Picker와 '이모지 추가' 바를 하나의 라운드 패널로 묶는다(emoji-picker-flush + globals.css).
     <div ref={panelRef} className={`overflow-hidden rounded-lg shadow-xl ${classId !== null ? 'emoji-picker-flush' : ''}`}>
-      <Suspense fallback={<div className="bg-[rgb(21,22,23)] p-4 text-xs text-zinc-500">로딩...</div>}>
+      <Suspense fallback={<div className="bg-[rgb(21,22,23)] p-4 text-xs text-subtle-foreground">로딩...</div>}>
         <Picker
           onEmojiSelect={(emoji: { native?: string; id?: string; src?: string }) => {
             const value = emoji.native ? emoji.native : (emoji.id ? `:${emoji.id}:` : '');
@@ -98,7 +98,7 @@ export function EmojiMartPicker({ onSelect }: { onSelect: (value: string) => voi
         <div className="flex justify-end border-t border-white/10 bg-[rgb(21,22,23)] px-2 py-1.5">
           <button
             onClick={(e) => { e.stopPropagation(); setUploadModalOpen(true); }}
-            className="rounded px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white"
+            className="rounded px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong"
           >
             ➕ 이모지 추가
           </button>
@@ -166,7 +166,7 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
       <button
         ref={buttonRef}
         onClick={() => setOpen(!isOpen)}
-        className={className ?? 'rounded-md p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors'}
+        className={className ?? 'rounded-md p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong transition-colors'}
         title={title ?? '반응 추가'}
         aria-label={title ?? '반응 추가'}
       >

@@ -65,27 +65,27 @@ export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, o
       {isLoading && (
         <div className="space-y-0">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="animate-pulse border-b border-[#202225]/50 px-4 py-3">
+            <div key={i} className="animate-pulse border-b border-border-strong/50 px-4 py-3">
               <div className="flex items-center gap-2">
-                <div className="h-6 w-6 rounded-full bg-zinc-700/50" />
-                <div className="h-3 w-20 rounded bg-zinc-700/50" />
+                <div className="h-6 w-6 rounded-full bg-control/50" />
+                <div className="h-3 w-20 rounded bg-control/50" />
               </div>
-              <div className="mt-2 h-3 w-full rounded bg-zinc-700/30" />
+              <div className="mt-2 h-3 w-full rounded bg-control/30" />
             </div>
           ))}
         </div>
       )}
       {!isLoading && error && (
-        <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+        <div className="flex flex-col items-center justify-center py-12 text-subtle-foreground">
           <p className="text-sm">스레드를 불러오지 못했습니다</p>
-          <button onClick={() => void fetchThreads()} className="mt-3 rounded-md bg-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-600">다시 시도</button>
+          <button onClick={() => void fetchThreads()} className="mt-3 rounded-md bg-control px-3 py-1.5 text-xs text-foreground-bright hover:bg-control-strong">다시 시도</button>
         </div>
       )}
       {!isLoading && !error && threads.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-12 text-zinc-500">
+        <div className="flex flex-col items-center justify-center py-12 text-subtle-foreground">
           <MessagesSquare size={32} className="mb-3 opacity-30" />
           <p className="text-sm font-medium">아직 스레드가 없습니다</p>
-          <p className="mt-1 text-xs text-zinc-600">메시지에 답글을 달면 스레드가 생깁니다</p>
+          <p className="mt-1 text-xs text-faint-foreground">메시지에 답글을 달면 스레드가 생깁니다</p>
         </div>
       )}
       {threads.map((t) => {
@@ -95,17 +95,17 @@ export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, o
             key={t.id}
             type="button"
             onClick={() => onOpenThread(t.id)}
-            className="block w-full border-b border-[#202225]/50 px-4 py-3 text-left transition-colors duration-150 hover:bg-[#35373c]"
+            className="block w-full border-b border-border-strong/50 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-hover"
           >
             <div className="flex items-center gap-2">
               <Avatar userId={t.author.id} name={t.author.name} avatarUrl={t.author.avatarUrl} size="sm" />
               <span className="truncate text-sm font-medium text-orange-400">{t.author.name}</span>
-              <span className="ml-auto shrink-0 text-[10px] text-zinc-600">{formatRelativeTime(t.lastReplyAt)}</span>
+              <span className="ml-auto shrink-0 text-[10px] text-faint-foreground">{formatRelativeTime(t.lastReplyAt)}</span>
             </div>
-            <div className="mt-1.5 line-clamp-2 text-sm text-zinc-300">
+            <div className="mt-1.5 line-clamp-2 text-sm text-hover-foreground">
               <MarkdownContent content={t.content} onUserMentionClick={onUserMentionClick} onGroupMentionClick={onGroupMentionClick} onChannelMentionClick={onChannelMentionClick} />
             </div>
-            <div className="mt-1.5 flex items-center gap-2 text-[11px] text-zinc-500">
+            <div className="mt-1.5 flex items-center gap-2 text-[11px] text-subtle-foreground">
               {unread && <span className="h-1.5 w-1.5 rounded-full bg-orange-500" aria-label="새 답글" />}
               <span>답글 {t.replyCount}</span>
             </div>

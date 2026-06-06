@@ -72,19 +72,19 @@ export function ReportModal({ open, onClose, targetType, targetUserId, targetMes
         aria-modal="true"
         aria-label="신고하기"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-xl border border-[#202225] bg-[#313338] shadow-2xl"
+        className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-xl border border-border-strong bg-surface shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-          <h2 className="text-lg font-semibold text-white">{targetType === 'USER' ? '사용자 신고' : '메시지 신고'}</h2>
-          <button onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white">
+        <div className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+          <h2 className="text-lg font-semibold text-foreground-strong">{targetType === 'USER' ? '사용자 신고' : '메시지 신고'}</h2>
+          <button onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong">
             <X size={18} />
           </button>
         </div>
         <div className="px-5 py-4 space-y-4">
           <fieldset className="space-y-2">
-            <legend className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">사유</legend>
+            <legend className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">사유</legend>
             {REASONS.map((r) => (
-              <label key={r.value} className="flex cursor-pointer items-center gap-2 text-sm text-zinc-200">
+              <label key={r.value} className="flex cursor-pointer items-center gap-2 text-sm text-foreground-bright">
                 <input
                   type="radio"
                   name="report-reason"
@@ -98,7 +98,7 @@ export function ReportModal({ open, onClose, targetType, targetUserId, targetMes
             ))}
           </fieldset>
           <div>
-            <label htmlFor="report-note" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <label htmlFor="report-note" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               상세 내용 (선택)
             </label>
             <textarea
@@ -108,14 +108,14 @@ export function ReportModal({ open, onClose, targetType, targetUserId, targetMes
               rows={3}
               onChange={(e) => setNote(e.target.value)}
               placeholder="추가로 전달할 내용을 입력하세요"
-              className="w-full resize-none rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-full resize-none rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
             />
           </div>
           <div className="flex justify-end">
             <button
               onClick={() => void submit()}
               disabled={submitting}
-              className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-foreground-strong hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? '접수 중…' : '신고하기'}
             </button>

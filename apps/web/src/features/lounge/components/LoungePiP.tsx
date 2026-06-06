@@ -153,7 +153,7 @@ export function LoungePiP({
   return (
     <div
       ref={containerRef}
-      className={`fixed z-[45] w-48 select-none overflow-hidden rounded-lg border border-zinc-700 bg-[#232428] shadow-2xl sm:w-80 ${
+      className={`fixed z-[45] w-48 select-none overflow-hidden rounded-lg border border-control bg-popover shadow-2xl sm:w-80 ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
       style={positioned}
@@ -218,23 +218,23 @@ export function LoungePiP({
 
       {/* 컨트롤바 — 강의 PIP와 동일 (마이크/카메라/전체화면/퇴장) */}
       <div className="flex items-center justify-between px-3 py-2">
-        <div className="text-xs text-zinc-400">{participants.length}명</div>
+        <div className="text-xs text-muted-foreground">{participants.length}명</div>
         <div className="flex gap-1">
           <button
             onClick={() => localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)}
-            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
+            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
             onClick={() => localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled)}
-            className={`rounded p-1.5 ${isCamOff ? 'bg-zinc-700 text-zinc-400' : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'}`}
+            className={`rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
             {isCamOff ? <VideoOff size={14} /> : <VideoIcon size={14} />}
           </button>
-          <button onClick={onExpand} className="rounded bg-zinc-700 p-1.5 text-zinc-300 hover:bg-zinc-600" title="라운지로 이동">
+          <button onClick={onExpand} className="rounded bg-control p-1.5 text-hover-foreground hover:bg-control-strong" title="라운지로 이동">
             <Maximize2 size={14} />
           </button>
           <button onClick={onLeave} className="rounded bg-red-600 p-1.5 text-white hover:bg-red-500" title="퇴장">

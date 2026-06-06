@@ -197,28 +197,28 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
             onChange={(e) => setQuery(e.target.value)}
             placeholder="멤버 검색…"
             aria-label="멤버 검색"
-            className="w-full rounded bg-zinc-800 px-2 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            className="w-full rounded bg-hover px-2 py-1.5 text-xs text-foreground-strong placeholder-subtle-foreground focus:outline-none focus:ring-1 focus:ring-orange-500"
           />
         </div>
         {channelMode && canManageChannel && onManageClick && (
           <button
             type="button"
             onClick={onManageClick}
-            className="mx-3 mb-2 flex items-center justify-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition-colors"
+            className="mx-3 mb-2 flex items-center justify-center gap-1.5 rounded-md border border-control bg-hover px-3 py-1.5 text-xs font-medium text-foreground-bright hover:bg-control transition-colors"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
             멤버 초대 · 관리
           </button>
         )}
         {!isLoading && q && sortedRoles.length === 0 && (
-          <p className="px-2 py-4 text-center text-xs text-zinc-500">검색 결과 없음</p>
+          <p className="px-2 py-4 text-center text-xs text-subtle-foreground">검색 결과 없음</p>
         )}
         {isLoading && (
           <div className="space-y-3 px-1">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex items-center gap-2">
-                <div className="h-8 w-8 animate-pulse rounded-full bg-zinc-800" />
-                <div className="h-3 w-20 animate-pulse rounded bg-zinc-800" />
+                <div className="h-8 w-8 animate-pulse rounded-full bg-hover" />
+                <div className="h-3 w-20 animate-pulse rounded bg-hover" />
               </div>
             ))}
           </div>
@@ -226,11 +226,11 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
 
         {!isLoading && fetchError && members.length === 0 && (
           <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">
-            <p className="text-xs text-zinc-400">멤버 목록을 불러오지 못했습니다.</p>
+            <p className="text-xs text-muted-foreground">멤버 목록을 불러오지 못했습니다.</p>
             <button
               type="button"
               onClick={() => loadMembers(false)}
-              className="rounded bg-zinc-700 px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-600"
+              className="rounded bg-control px-3 py-1 text-xs text-hover-foreground hover:bg-control-strong"
             >
               다시 시도
             </button>
@@ -243,7 +243,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
 
           return (
             <div key={role} className="mb-3">
-              <div className="flex items-center gap-1 px-1 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              <div className="flex items-center gap-1 px-1 py-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground">
                 {ROLE_ICONS[role as ClassRole]}
                 <span>{ROLE_LABELS[role as ClassRole] ?? role} — {roleMembers.length}</span>
               </div>
@@ -288,7 +288,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
           <div
             role="menu"
             aria-label="멤버 관리"
-            className="fixed z-50 w-40 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+            className="fixed z-50 w-40 rounded-lg border border-control bg-hover py-1 shadow-xl"
             style={clampMenuPosition({
               x: actionMenu.x,
               y: actionMenu.y,
@@ -299,50 +299,50 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
           >
             {canManageRows && (
               <>
-                <div className="px-2 py-1 text-[10px] font-semibold text-zinc-500">역할 변경</div>
+                <div className="px-2 py-1 text-[10px] font-semibold text-subtle-foreground">역할 변경</div>
                 {(['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR', 'STUDENT'] as const).map((role) => (
                   <button
                     key={role}
                     role="menuitem"
                     onClick={() => handleChangeRole(actionMenu.userId, role)}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-hover-foreground hover:bg-control"
                   >
                     {ROLE_ICONS[role]}
                     <span>{ROLE_LABELS[role]}</span>
                   </button>
                 ))}
-                <div className="my-1 border-t border-zinc-700" />
+                <div className="my-1 border-t border-control" />
                 {kickConfirm === actionMenu.userId ? (
                   <div className="px-3 py-1.5">
                     <p className="text-[10px] text-red-400 mb-1">정말 퇴장시키겠습니까?</p>
                     <div className="flex gap-1">
                       <button onClick={() => { handleKick(actionMenu.userId); setKickConfirm(null); }} className="rounded bg-red-600 px-2 py-0.5 text-[10px] text-white hover:bg-red-500">확인</button>
-                      <button onClick={() => setKickConfirm(null)} className="rounded bg-zinc-700 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-zinc-600">취소</button>
+                      <button onClick={() => setKickConfirm(null)} className="rounded bg-control px-2 py-0.5 text-[10px] text-hover-foreground hover:bg-control-strong">취소</button>
                     </div>
                   </div>
                 ) : (
                   <button
                     role="menuitem"
                     onClick={() => setKickConfirm(actionMenu.userId)}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-zinc-700"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-control"
                   >
                     퇴장시키기
                   </button>
                 )}
-                <div className="my-1 border-t border-zinc-700" />
+                <div className="my-1 border-t border-control" />
               </>
             )}
             <button
               role="menuitem"
               onClick={() => handleToggleBlock(actionMenu.userId)}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-hover-foreground hover:bg-control"
             >
               {blockedUserIds.includes(actionMenu.userId) ? '차단 해제' : '차단'}
             </button>
             <button
               role="menuitem"
               onClick={() => { setReportUserId(actionMenu.userId); closeActionMenu(); }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-hover-foreground hover:bg-control"
             >
               신고
             </button>
@@ -376,17 +376,17 @@ function MemberItem({
   return (
     <button
       type="button"
-      className={`group flex w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-zinc-800/60 ${dimmed ? 'opacity-40' : ''}`}
+      className={`group flex w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-hover/60 ${dimmed ? 'opacity-40' : ''}`}
       onClick={onClick}
     >
       <AvatarWithStatus userId={member.userId} name={member.name} avatarUrl={member.avatarUrl} status={status} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
           <span className={`truncate text-[13px] ${getMemberRoleNameColorClass(member.role, { dimmed })}`}>{member.name}</span>
-          {isSelf && <span className="text-[9px] text-zinc-600">(나)</span>}
+          {isSelf && <span className="text-[9px] text-faint-foreground">(나)</span>}
         </div>
         {member.statusMessage && !dimmed && (
-          <div className="truncate text-[10px] text-zinc-600">
+          <div className="truncate text-[10px] text-faint-foreground">
             {member.statusEmoji && <span className="mr-0.5">{member.statusEmoji}</span>}
             {member.statusMessage}
           </div>
@@ -396,7 +396,7 @@ function MemberItem({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onAction(e, e.currentTarget); }}
-          className="hidden rounded p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white group-hover:block [@media(hover:none)]:!block md:p-0.5"
+          className="hidden rounded p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong group-hover:block [@media(hover:none)]:!block md:p-0.5"
         >
           <MoreVertical size={16} className="md:h-3 md:w-3" />
         </button>

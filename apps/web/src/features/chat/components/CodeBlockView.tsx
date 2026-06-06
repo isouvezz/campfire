@@ -14,11 +14,11 @@ export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
         contentEditable={false}
         value={language}
         onChange={(e) => updateAttributes({ language: e.target.value })}
-        className="absolute right-1 top-1 z-10 rounded bg-zinc-700 px-1 py-0.5 text-[10px] text-zinc-300 focus:outline-none"
+        className="absolute right-1 top-1 z-10 rounded bg-control px-1 py-0.5 text-[10px] text-hover-foreground focus:outline-none"
       >
         {options.map((l) => <option key={l} value={l}>{l}</option>)}
       </select>
-      <pre className="overflow-x-auto rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300">
+      <pre className="overflow-x-auto rounded bg-code-bg p-2 font-mono text-xs text-hover-foreground">
         <NodeViewContent<'code'> as="code" />
       </pre>
     </NodeViewWrapper>

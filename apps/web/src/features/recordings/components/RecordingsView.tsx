@@ -43,29 +43,29 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
   }
 
   return (
-    <div className="flex h-full flex-col bg-[#313338]">
+    <div className="flex h-full flex-col bg-surface">
       {actionError && (
         <div className="bg-red-900/40 px-4 py-2 text-xs text-red-300">재생 URL을 가져오지 못했습니다. 다시 시도해 주세요.</div>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && (
-          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+          <div className="flex flex-col items-center justify-center py-16 text-subtle-foreground">
             <p className="text-sm font-medium text-red-400">녹화 목록을 불러오지 못했습니다.</p>
-            <button onClick={reload} className="mt-3 rounded bg-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-600">다시 시도</button>
+            <button onClick={reload} className="mt-3 rounded bg-control px-3 py-1.5 text-xs text-foreground-bright hover:bg-control-strong">다시 시도</button>
           </div>
         )}
 
         {!error && !isLoading && recordings.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
+          <div className="flex flex-col items-center justify-center py-16 text-subtle-foreground">
             <Film size={32} className="mb-3 opacity-30" />
             <p className="text-sm font-medium">녹화가 없습니다</p>
           </div>
         )}
 
         {recordings.length > 0 && (
-          <table className="w-full text-left text-sm text-zinc-300">
-            <thead className="sticky top-0 bg-[#2b2d31] text-[11px] uppercase text-zinc-500">
+          <table className="w-full text-left text-sm text-hover-foreground">
+            <thead className="sticky top-0 bg-surface-raised text-[11px] uppercase text-subtle-foreground">
               <tr>
                 <th className="px-4 py-2 font-medium">시작 시각</th>
                 <th className="px-4 py-2 font-medium">상태</th>
@@ -79,7 +79,7 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
               {recordings.map((r) => {
                 const meta = getStatusMeta(r.status);
                 return (
-                  <tr key={r.id} className="border-b border-[#202225]/50">
+                  <tr key={r.id} className="border-b border-border-strong/50">
                     <td className="px-4 py-2.5">{formatStartedAt(r.startedAt)}</td>
                     <td className="px-4 py-2.5">
                       <span className={`rounded px-2 py-0.5 text-[11px] ${meta.className}`}>{meta.text}</span>
@@ -90,22 +90,22 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
                       {r.aiSummaryEnabled ? (
                         <span className="rounded bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">AI 요약</span>
                       ) : (
-                        <span className="rounded bg-zinc-700/40 px-2 py-0.5 text-[11px] text-zinc-400">요약 안 함</span>
+                        <span className="rounded bg-control/40 px-2 py-0.5 text-[11px] text-muted-foreground">요약 안 함</span>
                       )}
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1.5">
                         {r.playable ? (
                           <>
-                            <button onClick={() => { void handlePlay(r.id); }} className="rounded bg-zinc-700 p-1.5 text-zinc-200 hover:bg-zinc-600" title="재생" aria-label="재생">
+                            <button onClick={() => { void handlePlay(r.id); }} className="rounded bg-control p-1.5 text-foreground-bright hover:bg-control-strong" title="재생" aria-label="재생">
                               <Play size={14} />
                             </button>
-                            <button onClick={() => { void handleDownload(r.id); }} className="rounded bg-zinc-700 p-1.5 text-zinc-200 hover:bg-zinc-600" title="다운로드" aria-label="다운로드">
+                            <button onClick={() => { void handleDownload(r.id); }} className="rounded bg-control p-1.5 text-foreground-bright hover:bg-control-strong" title="다운로드" aria-label="다운로드">
                               <Download size={14} />
                             </button>
                           </>
                         ) : (
-                          <span className="text-[11px] text-zinc-600">{r.status === 'FAILED' ? '실패' : '준비 중'}</span>
+                          <span className="text-[11px] text-faint-foreground">{r.status === 'FAILED' ? '실패' : '준비 중'}</span>
                         )}
                       </div>
                     </td>
@@ -117,7 +117,7 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
         )}
 
         {isLoading && (
-          <div className="flex items-center justify-center gap-2 py-6 text-sm text-zinc-500">불러오는 중...</div>
+          <div className="flex items-center justify-center gap-2 py-6 text-sm text-subtle-foreground">불러오는 중...</div>
         )}
       </div>
 

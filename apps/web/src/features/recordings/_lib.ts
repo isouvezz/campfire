@@ -28,9 +28,9 @@ export interface RecordingListItem {
 }
 
 export const STATUS_LABEL: Record<RecordingStatus, RecordingStatusMeta> = {
-  STARTING: { text: '시작 중', className: 'bg-zinc-700/40 text-zinc-300' },
+  STARTING: { text: '시작 중', className: 'bg-control/40 text-hover-foreground' },
   ACTIVE: { text: '녹화 중', className: 'bg-red-900/40 text-red-300 animate-pulse' },
-  ENDING: { text: '종료 중', className: 'bg-zinc-700/40 text-zinc-300' },
+  ENDING: { text: '종료 중', className: 'bg-control/40 text-hover-foreground' },
   COMPLETED: { text: '완료', className: 'bg-emerald-900/40 text-emerald-300' },
   FAILED: { text: '실패', className: 'bg-amber-900/40 text-amber-300' },
   ABORTED: { text: '응급 정지', className: 'bg-orange-900/40 text-orange-300' },

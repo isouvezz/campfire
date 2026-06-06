@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { SessionProvider } from '@/components/providers/SessionProvider';
+import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ClientDiagnostics } from '@/components/ClientDiagnostics';
 import { DesktopTitleBar } from '@/components/layout/DesktopTitleBar';
@@ -54,7 +55,7 @@ export default async function RootLayout({
   // 이렇게 하면 client useSession()이 hydration 시점부터 정상 status로 시작 (race 없음).
   const session = await auth();
   return (
-    <html lang="ko" className={pretendard.variable}>
+    <html lang="ko" className={pretendard.variable} suppressHydrationWarning>
       <body className="font-sans">
         {/* 데스크톱(Electron) 셸 전용 커스텀 타이틀바 — 브라우저에선 null */}
         <DesktopTitleBar />
@@ -63,8 +64,10 @@ export default async function RootLayout({
           본문으로 건너뛰기
         </a>
         <SessionProvider session={session}>
-          <ClientDiagnostics />
-          <ToastProvider>{children}</ToastProvider>
+          <ThemeProvider>
+            <ClientDiagnostics />
+            <ToastProvider>{children}</ToastProvider>
+          </ThemeProvider>
         </SessionProvider>
       </body>
     </html>

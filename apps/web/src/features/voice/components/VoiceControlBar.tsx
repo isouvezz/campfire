@@ -130,21 +130,21 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
         <DeviceDropdown kind="audioinput" participant={localParticipant} />
       </div>
       <div className={`flex items-center rounded-full ${isCamOn ? 'bg-zinc-700' : 'bg-zinc-700/50'}`}>
-        <button onClick={() => { void handleToggleCam(); }} className={`flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-zinc-400'}`} aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}>
+        <button onClick={() => { void handleToggleCam(); }} className={`flex items-center gap-1.5 py-2 pl-3.5 pr-1 text-[13px] font-medium ${isCamOn ? 'text-white' : 'text-muted-foreground'}`} aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}>
           {isCamOn ? <Video size={15} /> : <VideoOff size={15} />}<span className="hidden lg:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
         </button>
         <div className="h-4 w-px bg-zinc-600/40" />
         <DeviceDropdown kind="videoinput" participant={localParticipant} />
       </div>
       <button onClick={() => { void handleToggleScreen(); }} aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유 시작'}
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${isScreenOn ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'}`}>
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${isScreenOn ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-zinc-700/50 text-muted-foreground hover:bg-zinc-600 hover:text-white'}`}>
         {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}<span className="hidden lg:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
       </button>
       <button onClick={toggleDeafen} aria-label={deafened ? '소리 켜기' : '소리 끄기'} title={deafened ? '소리 켜기' : '소리 끄기(Deafen)'}
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${deafened ? 'bg-red-600/80 text-white' : 'bg-zinc-700/50 text-zinc-400 hover:bg-zinc-600 hover:text-white'}`}>
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${deafened ? 'bg-red-600/80 text-white' : 'bg-zinc-700/50 text-muted-foreground hover:bg-zinc-600 hover:text-white'}`}>
         {deafened ? <HeadphoneOff size={15} /> : <Headphones size={15} />}<span className="hidden lg:inline">{deafened ? '소리 꺼짐' : '소리'}</span>
       </button>
-      <button onClick={() => setSettingsOpen(true)} aria-label="설정" className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-zinc-400 hover:bg-zinc-600 hover:text-white">
+      <button onClick={() => setSettingsOpen(true)} aria-label="설정" className="flex items-center gap-1.5 rounded-full bg-zinc-700/50 px-3.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-zinc-600 hover:text-white">
         <Settings size={15} /><span className="hidden lg:inline">설정</span>
       </button>
       <button onClick={() => setConfirmLeave(true)} aria-label="퇴장" className="flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-[13px] font-medium text-white hover:bg-red-500">

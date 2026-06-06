@@ -39,7 +39,7 @@ export function Tooltip({ text, children, delayMs = 200, placement = 'bottom' }:
       {shown && (
         <span
           role="tooltip"
-          className={`pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200 shadow-lg ring-1 ring-zinc-700 ${
+          className={`pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded bg-modal px-2 py-1 text-[11px] text-foreground-bright shadow-lg ring-1 ring-control ${
             placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'
           }`}
         >

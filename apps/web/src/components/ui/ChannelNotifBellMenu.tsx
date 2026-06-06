@@ -73,7 +73,7 @@ export function ChannelNotifBellMenu({ channelId, isDm = false }: { channelId: s
           type="button"
           onClick={() => setOpen((v) => !v)}
           disabled={!channelId}
-          className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${muted ? 'text-red-400' : all ? 'text-indigo-400' : 'text-zinc-500 hover:text-zinc-300'} disabled:opacity-40`}
+          className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${muted ? 'text-red-400' : all ? 'text-indigo-400' : 'text-subtle-foreground hover:text-hover-foreground'} disabled:opacity-40`}
           aria-label="알림 설정"
           aria-haspopup="menu"
           aria-expanded={open}
@@ -84,8 +84,8 @@ export function ChannelNotifBellMenu({ channelId, isDm = false }: { channelId: s
       {open && channelId && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed z-50 w-56 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
-            <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">알림</div>
+          <div className="fixed z-50 w-56 rounded-lg border border-border-strong bg-surface-raised py-1 shadow-xl" style={style} role="menu">
+            <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground">알림</div>
             <NotifLevelMenuItems
               level={level}
               variant={isDm ? 'dm' : 'channel'}

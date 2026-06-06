@@ -36,9 +36,9 @@ interface RightSidebarShellProps {
  * 닫기 버튼 색상이 제각각이라 사용자가 패널 간 전환 시 시각적 jitter를 느꼈음.
  *
  * 통일 규칙:
- * - container: `bg-[#2c2e35]` body, `border-l border-[#202225]`, full height flex column
- * - header: `border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2`, icon(14) + title + count + close
- * - close 버튼: `rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white`
+ * - container: `bg-surface-panel` body, `border-l border-border-strong`, full height flex column
+ * - header: `border-b border-border-strong bg-surface-panel/50 px-4 py-2`, icon(14) + title + count + close
+ * - close 버튼: `rounded-lg p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong`
  */
 export function RightSidebarShell({
   icon,
@@ -58,23 +58,23 @@ export function RightSidebarShell({
       {/* 모바일 backdrop — md+에서는 비활성 */}
       <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
       <div
-        className={`flex flex-col border-l border-[#202225] bg-[#2c2e35] h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
+        className={`flex flex-col border-l border-border-strong bg-surface-panel h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
         {...dropHandlers}
       >
         {dropOverlay}
-        <div className="flex h-12 items-center justify-between border-b border-[#202225] bg-[#2c2e35]/50 px-4 py-2">
+        <div className="flex h-12 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4 py-2">
           <div className="flex min-w-0 items-center gap-2">
-            {icon && <span className="text-zinc-400">{icon}</span>}
-            <h3 className="truncate text-sm font-semibold text-white">{title}</h3>
+            {icon && <span className="text-muted-foreground">{icon}</span>}
+            <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>
             {count !== undefined && (
-              <span className="rounded-full bg-zinc-700/50 px-1.5 text-[10px] font-bold text-zinc-400">{count}</span>
+              <span className="rounded-full bg-control/50 px-1.5 text-[10px] font-bold text-muted-foreground">{count}</span>
             )}
           </div>
           <div className="flex items-center gap-1">
             {headerActions}
             <button
               onClick={onClose}
-              className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
               aria-label={closeLabel ?? '패널 닫기'}
             >
               <X size={16} />

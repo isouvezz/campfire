@@ -25,7 +25,7 @@ export function SidebarShell({ top, children, bottom, isOpen = true, onClose }: 
       )}
       <aside
         className={
-          `flex h-full w-60 shrink-0 flex-col border-r border-[#202225] bg-[#202225] ` +
+          `flex h-full w-60 shrink-0 flex-col border-r border-border-strong bg-background ` +
           `md:relative md:translate-x-0 ` +
           (isOpen ? 'fixed inset-y-0 left-0 z-40 translate-x-0' : 'fixed inset-y-0 left-0 z-40 -translate-x-full md:translate-x-0') +
           ' transition-transform'
@@ -37,7 +37,7 @@ export function SidebarShell({ top, children, bottom, isOpen = true, onClose }: 
         <div className="shrink-0 pt-[env(safe-area-inset-top)] md:pt-0">{top}</div>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         {/* 하단 프로필도 fixed 드로어라 홈 인디케이터에 겹침 → safe-area-bottom 적용(데스크톱 md:pb-0). */}
-        <div className="shrink-0 border-t border-[#2c2e35] pb-[env(safe-area-inset-bottom)] md:pb-0">{bottom}</div>
+        <div className="shrink-0 border-t border-surface-panel pb-[env(safe-area-inset-bottom)] md:pb-0">{bottom}</div>
       </aside>
     </>
   );

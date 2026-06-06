@@ -39,7 +39,7 @@ export function AvatarWithStatus({ userId, name, avatarUrl, status, size = 'sm',
     <div className="relative flex-shrink-0">
       <Avatar userId={userId} name={name} avatarUrl={avatarUrl} size={size} />
       {showStatus && (
-        <div className={`absolute -bottom-0.5 -right-0.5 rounded-full border-zinc-900 ${dotSize} ${dotColor}`} />
+        <div className={`absolute -bottom-0.5 -right-0.5 rounded-full border-modal ${dotSize} ${dotColor}`} />
       )}
     </div>
   );

@@ -115,12 +115,12 @@ export function DailyPopupTab({ classId }: { classId: string }) {
 
   return (
     <div className="flex h-full flex-col gap-4">
-      <label className="flex items-center gap-2 text-sm text-zinc-300">
+      <label className="flex items-center gap-2 text-sm text-hover-foreground">
         <input
           type="checkbox"
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
-          className="h-4 w-4 rounded border-zinc-600 bg-[#2c2e35] text-orange-500 focus:ring-1 focus:ring-orange-500 focus:ring-offset-0"
+          className="h-4 w-4 rounded border-control-strong bg-surface-panel text-orange-500 focus:ring-1 focus:ring-orange-500 focus:ring-offset-0"
         />
         활성화 (해제 시 학생에게 노출되지 않음)
       </label>
@@ -129,7 +129,7 @@ export function DailyPopupTab({ classId }: { classId: string }) {
 
       <EditorContent editor={editor} />
 
-      <div className="flex justify-end border-t border-zinc-700/50 pt-4">
+      <div className="flex justify-end border-t border-control/50 pt-4">
         <button
           onClick={onSave}
           disabled={saving || loadError || isImageUploading}
@@ -145,7 +145,7 @@ export function DailyPopupTab({ classId }: { classId: string }) {
 
 function Toolbar({ editor, onPickImage, imageUploading }: { editor: Editor; onPickImage: (file: File) => void; imageUploading: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-0.5 rounded-lg bg-[#2c2e35] p-1">
+    <div className="flex flex-wrap items-center gap-0.5 rounded-lg bg-surface-panel p-1">
       <ToolbarButton active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} label="굵게">
         <Bold size={15} />
       </ToolbarButton>
@@ -155,7 +155,7 @@ function Toolbar({ editor, onPickImage, imageUploading }: { editor: Editor; onPi
       <ToolbarButton active={editor.isActive('heading', { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} label="제목 2">
         <Heading2 size={15} />
       </ToolbarButton>
-      <span className="mx-1 h-5 w-px bg-zinc-700/60" />
+      <span className="mx-1 h-5 w-px bg-control/60" />
       <ToolbarButton active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} label="글머리 기호">
         <List size={15} />
       </ToolbarButton>
@@ -165,9 +165,9 @@ function Toolbar({ editor, onPickImage, imageUploading }: { editor: Editor; onPi
       <ToolbarButton active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()} label="인용">
         <Quote size={15} />
       </ToolbarButton>
-      <span className="mx-1 h-5 w-px bg-zinc-700/60" />
+      <span className="mx-1 h-5 w-px bg-control/60" />
       <label
-        className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors ${imageUploading ? 'cursor-not-allowed opacity-50' : 'hover:bg-zinc-700 hover:text-white'}`}
+        className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors ${imageUploading ? 'cursor-not-allowed opacity-50' : 'hover:bg-control hover:text-foreground-strong'}`}
         title="이미지"
         aria-label="이미지 추가"
       >
@@ -207,7 +207,7 @@ function ToolbarButton({
       aria-label={label}
       aria-pressed={active}
       className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
-        active ? 'bg-orange-500/20 text-orange-200' : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'
+        active ? 'bg-orange-500/20 text-orange-200' : 'text-muted-foreground hover:bg-control hover:text-foreground-strong'
       }`}
     >
       {children}

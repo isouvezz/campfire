@@ -49,14 +49,14 @@ export function VoiceMobileBar({ channelName, connected, isConnecting, joinError
       <button
         type="button"
         onClick={() => setSheet(connected ? 'grid' : 'prejoin')}
-        className={`flex w-full items-center gap-2 border-b border-[#202225] px-4 py-2 text-sm ${connected ? 'bg-green-900/20 text-green-300' : 'bg-[#232428] text-zinc-200'}`}
+        className={`flex w-full items-center gap-2 border-b border-border px-4 py-2 text-sm dark:border-border-strong ${connected ? 'bg-green-900/20 text-green-300' : 'bg-surface text-foreground dark:bg-popover dark:text-foreground-bright'}`}
       >
         {connected ? (
           <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /> 통화 중 · 카메라 보기</>
         ) : (
           <><Video size={16} className="shrink-0" /> 🔊 {channelName} 화상 입장</>
         )}
-        <ChevronRight size={16} className="ml-auto shrink-0 text-zinc-500" />
+        <ChevronRight size={16} className="ml-auto shrink-0 text-subtle-foreground" />
       </button>
 
       <MobileBottomSheet open={sheet === 'prejoin'} onClose={() => setSheet(null)} title="화상 입장" heightClass="h-[80vh]">

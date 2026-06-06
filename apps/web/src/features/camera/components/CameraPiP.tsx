@@ -277,7 +277,7 @@ export function CameraPiP() {
             </div>
           )}
           {/* 최소화 시엔 썸네일이 '내 카메라'를 나타내므로 좁은 모바일 폭에선 라벨 숨김(컨트롤바 넘침 방지). 데스크톱·확장 시엔 유지. */}
-          <div className={`min-w-0 truncate text-xs text-zinc-400 ${minimized ? 'hidden sm:block' : 'whitespace-nowrap'}`}>내 카메라</div>
+          <div className={`min-w-0 truncate text-xs text-muted-foreground ${minimized ? 'hidden sm:block' : 'whitespace-nowrap'}`}>내 카메라</div>
         </div>
         <div className="flex gap-1">
           <PipDeviceMenu />
@@ -293,7 +293,7 @@ export function CameraPiP() {
             onClick={() => setUserEnabled(!userEnabled)}
             className={`rounded p-1.5 ${
               isCamOff
-                ? 'bg-zinc-700 text-zinc-400'
+                ? 'bg-zinc-700 text-muted-foreground'
                 : 'bg-zinc-700 text-zinc-300 hover:bg-zinc-600'
             }`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}

@@ -98,57 +98,57 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
     <>
       <div className="fixed inset-0 z-[90] bg-black/60" onClick={onClose} aria-hidden />
       <div className="fixed inset-0 z-[91] flex items-center justify-center p-4 pointer-events-none">
-        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="강의 출입 기록" className="pointer-events-auto flex h-[80vh] max-h-[640px] w-full max-w-md flex-col overflow-hidden rounded-lg border border-[#3f4147] bg-[#2c2e35] shadow-xl">
-          <header className="flex items-center justify-between border-b border-[#3f4147] px-4 py-3">
-            <h3 className="text-sm font-semibold text-white">강의 출입 기록</h3>
-            <button onClick={onClose} className="rounded p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="강의 출입 기록" className="pointer-events-auto flex h-[80vh] max-h-[640px] w-full max-w-md flex-col overflow-hidden rounded-lg border border-control bg-surface-panel shadow-xl">
+          <header className="flex items-center justify-between border-b border-control px-4 py-3">
+            <h3 className="text-sm font-semibold text-foreground-strong">강의 출입 기록</h3>
+            <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
               <X size={16} />
             </button>
           </header>
-          <div className="flex items-center gap-2 border-b border-[#3f4147] px-4 py-2.5 text-[12px]">
-            <label className="flex items-center gap-1.5 text-zinc-400">
+          <div className="flex items-center gap-2 border-b border-control px-4 py-2.5 text-[12px]">
+            <label className="flex items-center gap-1.5 text-muted-foreground">
               <span className="text-[11px]">기간</span>
               <input
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 max={toDate || undefined}
-                className="rounded bg-zinc-800 px-1.5 py-0.5 text-[12px] text-zinc-200 outline-none ring-1 ring-zinc-700 focus:ring-orange-500"
+                className="rounded bg-hover px-1.5 py-0.5 text-[12px] text-foreground-bright outline-none ring-1 ring-control focus:ring-orange-500"
               />
             </label>
-            <span className="text-zinc-600">~</span>
+            <span className="text-faint-foreground">~</span>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
               min={fromDate || undefined}
-              className="rounded bg-zinc-800 px-1.5 py-0.5 text-[12px] text-zinc-200 outline-none ring-1 ring-zinc-700 focus:ring-orange-500"
+              className="rounded bg-hover px-1.5 py-0.5 text-[12px] text-foreground-bright outline-none ring-1 ring-control focus:ring-orange-500"
             />
             <button
               type="button"
               onClick={() => { const t = todayKstDateStr(); setFromDate(t); setToDate(t); }}
-              className="ml-auto rounded px-2 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
+              className="ml-auto rounded px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-control hover:text-foreground-bright"
               title="오늘로 재설정"
             >
               오늘
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
-            {loading && <div className="p-8 text-center text-sm text-zinc-500">불러오는 중…</div>}
+            {loading && <div className="p-8 text-center text-sm text-subtle-foreground">불러오는 중…</div>}
             {error && <div className="p-8 text-center text-sm text-red-400">{error}</div>}
             {!loading && !error && items.length === 0 && (
-              <div className="p-8 text-center text-sm text-zinc-500">기록 없음</div>
+              <div className="p-8 text-center text-sm text-subtle-foreground">기록 없음</div>
             )}
             {!loading && !error && items.length > 0 && (
-              <ul className="divide-y divide-[#202225]/60">
+              <ul className="divide-y divide-border-strong/60">
                 {items.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
                     <Avatar userId={item.userId} name={item.userName} avatarUrl={item.userAvatarUrl} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[13px] text-zinc-100">{item.userName}</span>
+                        <span className="truncate text-[13px] text-foreground">{item.userName}</span>
                         {item.mode === 'viewer' ? (
-                          <span className="flex items-center gap-0.5 rounded bg-zinc-700 px-1 text-[9px] font-semibold text-zinc-400" title="시청 입장">
+                          <span className="flex items-center gap-0.5 rounded bg-control px-1 text-[9px] font-semibold text-muted-foreground" title="시청 입장">
                             <Eye size={9} aria-hidden /> 시청
                           </span>
                         ) : (
@@ -157,11 +157,11 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-subtle-foreground">
                         <span>{formatKST(item.startedAt)}</span>
                         {item.endedAt ? (
                           <>
-                            <span className="text-zinc-600">→</span>
+                            <span className="text-faint-foreground">→</span>
                             <span>{formatKST(item.endedAt)}</span>
                           </>
                         ) : (
@@ -169,7 +169,7 @@ export function LectureAttendanceModal({ classId, onClose }: Props) {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 text-[11px] tabular-nums text-zinc-400">
+                    <div className="flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
                       <Clock size={10} aria-hidden />
                       <span>{formatDuration(item.durationSec)}</span>
                     </div>

@@ -22,7 +22,7 @@ export function CaptureThumb({ index, entry, onOpen, compact }: { index: number;
   // 작게(compact) + 캡쳐 이미지일 때는 오버레이가 작은 타일을 다 가리므로 hover 시에만 노출.
   const overlayHover = compact && captured ? 'opacity-0 transition-opacity group-hover:opacity-100' : '';
   return (
-    <div className={`group relative aspect-[16/10] overflow-hidden rounded-md bg-zinc-800 ${unrecognized ? 'ring-2 ring-red-500' : ''}`}>
+    <div className={`group relative aspect-[16/10] overflow-hidden rounded-md bg-hover ${unrecognized ? 'ring-2 ring-red-500' : ''}`}>
       {captured && entry.captureId ? (
         <img
           src={`/api/v1/camera-captures/${entry.captureId}/image`}
@@ -31,7 +31,7 @@ export function CaptureThumb({ index, entry, onOpen, compact }: { index: number;
           onClick={() => onOpen?.(entry)}
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center px-1 text-center text-[11px] leading-tight text-zinc-400">
+        <div className="flex h-full w-full items-center justify-center px-1 text-center text-[11px] leading-tight text-muted-foreground">
           {entry.status === 'skipped' ? REASON_LABEL[entry.reason ?? ''] : '무응답'}
         </div>
       )}

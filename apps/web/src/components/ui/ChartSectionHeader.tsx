@@ -48,13 +48,13 @@ export function ChartSectionHeader({ title, subtitle, detail }: ChartSectionHead
     <div className="mb-2 flex items-start gap-2">
       <div className="flex-1">
         <div className="flex items-center gap-1.5">
-          <h4 className="text-sm font-semibold text-white">{title}</h4>
+          <h4 className="text-sm font-semibold text-foreground-strong">{title}</h4>
           <div className="relative">
             <button
               ref={buttonRef}
               type="button"
               onClick={() => setOpen((v) => !v)}
-              className="flex h-4 w-4 items-center justify-center rounded text-zinc-500 transition-colors hover:text-zinc-200"
+              className="flex h-4 w-4 items-center justify-center rounded text-subtle-foreground transition-colors hover:text-foreground-bright"
               aria-label={`${title} 도움말`}
               aria-expanded={open}
             >
@@ -65,14 +65,14 @@ export function ChartSectionHeader({ title, subtitle, detail }: ChartSectionHead
                 ref={popoverRef}
                 role="dialog"
                 aria-label={`${title} 상세 설명`}
-                className="absolute left-0 top-6 z-20 w-80 rounded-lg border border-zinc-700 bg-[#27272a] p-3 text-xs leading-relaxed text-zinc-200 shadow-xl"
+                className="absolute left-0 top-6 z-20 w-80 rounded-lg border border-border-strong bg-surface-raised dark:border-control dark:bg-hover p-3 text-xs leading-relaxed text-foreground-bright shadow-xl"
               >
                 {detail}
               </div>
             )}
           </div>
         </div>
-        <p className="mt-0.5 text-xs text-zinc-400">{subtitle}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
       </div>
     </div>
   );

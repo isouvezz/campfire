@@ -31,15 +31,15 @@ export function PermissionErrorOverlay({ error, onClose }: Props) {
       aria-label="카메라·마이크 권한 오류"
       className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm"
     >
-      <div className="max-w-md rounded-lg bg-zinc-900 p-6 text-zinc-100 shadow-xl">
+      <div className="max-w-md rounded-lg bg-modal p-6 text-foreground shadow-xl">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/20">
           <MicOff size={24} className="text-red-400" />
         </div>
-        <h3 className="mb-1 text-center text-base font-semibold text-white">
+        <h3 className="mb-1 text-center text-base font-semibold text-foreground-strong">
           카메라·마이크 권한 필요
         </h3>
-        <p className="mb-3 text-center text-sm text-zinc-300">{error}</p>
-        <p className="mb-5 text-center text-xs text-zinc-400">
+        <p className="mb-3 text-center text-sm text-hover-foreground">{error}</p>
+        <p className="mb-5 text-center text-xs text-muted-foreground">
           브라우저 주소창 좌측의 자물쇠 아이콘 → 권한에서 카메라·마이크를 허용해 주세요.
         </p>
         <div className="flex justify-center">

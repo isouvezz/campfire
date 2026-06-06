@@ -67,11 +67,11 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
         role="dialog"
         aria-modal="true"
         aria-label="키보드 단축키"
-        className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-[#202225] bg-[#313338] shadow-2xl"
+        className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-border-strong bg-surface shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-[#202225] px-5 py-3">
-          <h2 className="text-sm font-semibold text-white">키보드 단축키</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+        <div className="flex items-center justify-between border-b border-border-strong px-5 py-3">
+          <h2 className="text-sm font-semibold text-foreground-strong">키보드 단축키</h2>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
             <X size={16} />
           </button>
         </div>
@@ -79,16 +79,16 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
         <div className="max-h-[60vh] overflow-y-auto px-5 py-4 space-y-5">
           {SHORTCUT_GROUPS.map((group) => (
             <div key={group.title}>
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{group.title}</h3>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">{group.title}</h3>
               <div className="space-y-1.5">
                 {group.shortcuts.map((shortcut) => (
                   <div key={shortcut.description} className="flex items-center justify-between py-1">
-                    <span className="text-sm text-zinc-300">{shortcut.description}</span>
+                    <span className="text-sm text-hover-foreground">{shortcut.description}</span>
                     <div className="flex items-center gap-1">
                       {shortcut.keys.map((key, i) => (
                         <span key={i}>
-                          {i > 0 && <span className="mx-0.5 text-[10px] text-zinc-600">+</span>}
-                          <kbd className="inline-block min-w-[1.5rem] rounded bg-[#1e1f22] px-1.5 py-0.5 text-center text-[11px] text-zinc-400 border border-zinc-700/50">
+                          {i > 0 && <span className="mx-0.5 text-[10px] text-faint-foreground">+</span>}
+                          <kbd className="inline-block min-w-[1.5rem] rounded bg-code-bg px-1.5 py-0.5 text-center text-[11px] text-muted-foreground border border-control/50">
                             {key}
                           </kbd>
                         </span>
@@ -101,7 +101,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
           ))}
         </div>
 
-        <div className="border-t border-[#202225] px-5 py-2.5 text-center text-[10px] text-zinc-600">
+        <div className="border-t border-border-strong px-5 py-2.5 text-center text-[10px] text-faint-foreground">
           ? 키를 눌러 이 도움말을 다시 볼 수 있습니다
         </div>
       </div>

@@ -78,7 +78,7 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
         type="button"
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-zinc-100 group-hover/ch:opacity-100"
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-control hover:text-foreground group-hover/ch:opacity-100"
         title="채널 메뉴"
         aria-label="채널 메뉴"
         aria-haspopup="menu"
@@ -89,11 +89,11 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
       {open && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div ref={panelRef} className="fixed z-50 w-56 rounded-lg border border-[#202225] bg-[#2b2d31] py-1 shadow-xl" style={style} role="menu">
+          <div ref={panelRef} className="fixed z-50 w-56 rounded-lg border border-border-strong bg-surface-raised py-1 shadow-xl" style={style} role="menu">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); run(onToggleFavorite); }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-hover-foreground hover:bg-surface-hover"
             >
               <Star size={14} className={isFavorited ? 'fill-yellow-400 text-yellow-400' : ''} />
               {isFavorited ? '즐겨찾기 해제' : '즐겨찾기 등록'}
@@ -102,7 +102,7 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); run(onUnhide); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-hover-foreground hover:bg-surface-hover"
               >
                 <Eye size={14} /> 숨김 해제
               </button>
@@ -110,13 +110,13 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); run(onHide); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-zinc-300 hover:bg-[#35373c]"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-hover-foreground hover:bg-surface-hover"
               >
                 <EyeOff size={14} /> 숨기기
               </button>
             )}
-            <div className="my-1 border-t border-[#202225]" />
-            <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">알림</div>
+            <div className="my-1 border-t border-border-strong" />
+            <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground">알림</div>
             <NotifLevelMenuItems level={notifLevel} onSelect={(lvl) => run(() => onSetNotifLevel(lvl))} />
           </div>
         </>,

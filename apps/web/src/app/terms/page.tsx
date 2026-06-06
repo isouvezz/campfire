@@ -6,12 +6,12 @@ const PRIVACY_URL = 'https://likelion.notion.site/LIKELION-4d3c7ce22a724b3c99950
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-zinc-950 px-6 py-12 text-zinc-300">
+    <main className="min-h-screen bg-modal-deep px-6 py-12 text-hover-foreground">
       <div className="mx-auto max-w-2xl">
-        <h1 className="text-2xl font-bold text-white">커뮤니티 가이드라인</h1>
+        <h1 className="text-2xl font-bold text-foreground-strong">커뮤니티 가이드라인</h1>
 
         <section className="mt-6">
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-muted-foreground">
             본 서비스는 (주)멋쟁이사자처럼의{' '}
             <a href={COMPANY_TERMS_URL} target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>
             {' '}및{' '}
@@ -21,8 +21,8 @@ export default function TermsPage() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-lg font-semibold text-white">금지 행위</h2>
-          <p className="mt-2 text-sm text-zinc-400">
+          <h2 className="text-lg font-semibold text-foreground-strong">금지 행위</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
             모든 사용자는 안전하고 존중받는 학습 환경을 위해 다음 행위를 해서는 안 됩니다.
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
@@ -36,24 +36,24 @@ export default function TermsPage() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-lg font-semibold text-white">무관용 정책</h2>
-          <p className="mt-2 text-sm text-zinc-400">
+          <h2 className="text-lg font-semibold text-foreground-strong">무관용 정책</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
             위반 콘텐츠 및 사용자는 신고 검토 후 24시간 이내에 콘텐츠 삭제 또는 계정 제재
             (일시 정지·영구 차단 등) 조치를 받을 수 있습니다.
           </p>
         </section>
 
         <section className="mt-8">
-          <h2 className="text-lg font-semibold text-white">신고 및 차단 안내</h2>
-          <p className="mt-2 text-sm text-zinc-400">
+          <h2 className="text-lg font-semibold text-foreground-strong">신고 및 차단 안내</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
             메시지 또는 사용자 메뉴에서 위반 행위를 신고할 수 있으며, 원치 않는 사용자를
             직접 차단할 수 있습니다. 신고된 내용은 운영팀이 검토합니다.
           </p>
         </section>
 
         <section className="mt-8">
-          <h2 className="text-lg font-semibold text-white">문의</h2>
-          <p className="mt-2 text-sm text-zinc-400">
+          <h2 className="text-lg font-semibold text-foreground-strong">문의</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
             약관 및 신고 관련 문의는{' '}
             <a href={`mailto:${SUPPORT_EMAIL}`} className="text-orange-400 hover:underline">
               {SUPPORT_EMAIL}

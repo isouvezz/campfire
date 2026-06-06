@@ -85,12 +85,12 @@ export function getSubmitAriaProps(isLoading: boolean): {
 // 입력 필드(email/password) 공유 className. page.tsx의 두 input(email, password)이
 // 동일한 시각 스타일을 가져 중복 인라인 노출되던 것을 단일 source로 통합한다.
 export const INPUT_CLASSNAME =
-  'w-full rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40';
+  'w-full rounded-lg border border-control/80 bg-hover/80 px-3.5 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40';
 
 // 입력 라벨(이메일/비밀번호) 공유 className. 두 label이 동일 typography를 갖던
 // 중복을 제거하고 디자인 시스템 변경 시 한 곳만 수정하면 되도록 한다.
 export const LABEL_CLASSNAME =
-  'mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400';
+  'mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground';
 
 // 에러 alert 영역의 시각 token. role=alert 배너의 배경/패딩/타이포그래피를
 // page.tsx의 인라인 className 대신 단일 source로 통합한다. 색상(red-950/red-400)은
@@ -102,13 +102,13 @@ export const ERROR_ALERT_CLASSNAME =
 // 뷰포트 정중앙에 배치하고 다크 배경(#1e1f22)을 page level에서 잠근다. page.tsx에
 // 인라인으로 흩어져 있던 viewport 정렬 계약을 단일 source로 통합한다.
 export const PAGE_CONTAINER_CLASSNAME =
-  'flex min-h-screen items-center justify-center bg-[#1e1f22] px-4';
+  'flex min-h-screen items-center justify-center bg-code-bg px-4';
 
 // 로그인 카드(input/error/submit를 감싸는 panel) 시각 디자인-토큰.
 // rounded + border + dark bg + shadow는 카드가 배경과 분리된 surface로 읽히게 하는
 // 디자인 계약의 일부. backdrop-blur는 레이어 깊이를 만든다. 회귀 방지 위해 잠근다.
 export const LOGIN_CARD_CLASSNAME =
-  'rounded-xl border border-[#202225] bg-[#2c2e35]/90 p-6 shadow-xl backdrop-blur-sm';
+  'rounded-xl border border-border-strong bg-surface-panel/90 p-6 shadow-xl backdrop-blur-sm';
 
 // 브랜딩 헤더(로고 + 제목 + 태그라인을 감싸는 영역) className. mb-8로 카드와 간격을 두고
 // text-center로 모든 자식을 가로 정렬한다. web/admin 로그인 페이지 모두 동일 invariant.
@@ -121,11 +121,11 @@ export const LOGO_BADGE_CLASSNAME =
 
 // 브랜드 제목(h1) className. 2xl + bold + tracking-tight가 시각 위계의 최상단.
 // web "Campfire" / admin "Campfire Admin" 둘 다 동일 typography 사용.
-export const BRAND_TITLE_CLASSNAME = 'text-2xl font-bold tracking-tight text-white';
+export const BRAND_TITLE_CLASSNAME = 'text-2xl font-bold tracking-tight text-foreground-strong';
 
 // 브랜드 태그라인(제목 아래 부제) className. 작은 회색 텍스트로 제목과 시각 대조를 만든다.
 // web "멋쟁이사자처럼 교육 플랫폼" / admin "관리자 전용 로그인" 둘 다 동일 typography.
-export const BRAND_TAGLINE_CLASSNAME = 'mt-1.5 text-sm text-zinc-500';
+export const BRAND_TAGLINE_CLASSNAME = 'mt-1.5 text-sm text-subtle-foreground';
 
 // form className. 자식(input group/error/submit)들 사이 수직 간격을 균일하게 잠근다.
 // space-y-4가 contract — 더 빡빡해지면 폼이 답답하고 더 넓어지면 카드가 길어진다.

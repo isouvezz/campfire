@@ -205,23 +205,23 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
     <>
       <div className="fixed inset-0 z-50 bg-black/60 animate-fade-in" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="채널 멤버 관리" className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-            <h2 className="text-base font-semibold text-white">
+        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="채널 멤버 관리" className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+            <h2 className="text-base font-semibold text-foreground-strong">
               {canEdit ? '채널 멤버 관리' : '채널 멤버'}
             </h2>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+            <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
               <X size={18} />
             </button>
           </div>
 
           <div className="px-5 py-4 space-y-4">
             {/* 자동 우회 토글 */}
-            <div className="rounded-lg bg-[#2c2e35] px-3 py-2.5">
+            <div className="rounded-lg bg-surface-panel px-3 py-2.5">
               <div className="flex items-start justify-between">
                 <div className="flex-1 pr-3">
-                  <div className="text-sm text-zinc-200">관리자 자동 접근 허용</div>
-                  <div className="mt-0.5 text-[11px] text-zinc-500">
+                  <div className="text-sm text-foreground-bright">관리자 자동 접근 허용</div>
+                  <div className="mt-0.5 text-[11px] text-subtle-foreground">
                     강사·조교·매니저가 멤버 추가 없이 이 채널을 볼 수 있습니다
                   </div>
                 </div>
@@ -230,7 +230,7 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                   onClick={() => canEdit && void toggleBypass(!allowManagerBypass)}
                   disabled={!canEdit}
                   className={`relative mt-1 inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                    allowManagerBypass ? 'bg-orange-500' : 'bg-zinc-600'
+                    allowManagerBypass ? 'bg-orange-500' : 'bg-control-strong'
                   } ${!canEdit ? 'opacity-50 cursor-not-allowed' : ''}`}
                   aria-label="관리자 자동 접근 허용"
                 >
@@ -249,10 +249,10 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
             {/* 멤버·그룹 리스트 */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   접근 가능한 사용자·그룹
                 </label>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-subtle-foreground">
                   현재 {currentGroupIds.size + currentMemberIds.size}개 선택
                 </div>
               </div>
@@ -261,20 +261,20 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="이름으로 좁히기 (선택)"
-                className="w-full rounded-md bg-zinc-800 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full rounded-md bg-hover px-3 py-1.5 text-xs text-foreground-strong placeholder:text-subtle-foreground outline-none focus:ring-1 focus:ring-orange-500"
               />
-              <div className="max-h-80 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800">
+              <div className="max-h-80 overflow-y-auto rounded-md border border-control bg-hover">
                 {loading && (
-                  <div className="px-3 py-4 text-center text-xs text-zinc-500">불러오는 중...</div>
+                  <div className="px-3 py-4 text-center text-xs text-subtle-foreground">불러오는 중...</div>
                 )}
                 {!loading && filteredGroups.length === 0 && filteredUsers.length === 0 && (
-                  <div className="px-3 py-4 text-center text-xs text-zinc-500">
+                  <div className="px-3 py-4 text-center text-xs text-subtle-foreground">
                     {filter ? '검색 결과 없음' : '클래스에 사용자·그룹 없음'}
                   </div>
                 )}
                 {filteredGroups.length > 0 && (
                   <>
-                    <div className="sticky top-0 z-10 bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-700">
+                    <div className="sticky top-0 z-10 bg-hover px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground border-b border-control">
                       그룹 {filteredGroups.length}
                     </div>
                     {filteredGroups.map((g) => {
@@ -283,8 +283,8 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                       return (
                         <label
                           key={`group-${g.id}`}
-                          className={`flex items-center gap-2 px-3 py-2 text-sm text-zinc-300 ${
-                            canEdit && !pending ? 'cursor-pointer hover:bg-zinc-700' : 'cursor-default'
+                          className={`flex items-center gap-2 px-3 py-2 text-sm text-hover-foreground ${
+                            canEdit && !pending ? 'cursor-pointer hover:bg-control' : 'cursor-default'
                           } ${checked ? 'bg-orange-500/10' : ''} ${pending ? 'opacity-60' : ''}`}
                         >
                           <input
@@ -292,12 +292,12 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                             checked={checked}
                             disabled={!canEdit || pending}
                             onChange={() => void toggleGroupMembership(g.id)}
-                            className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-orange-500 focus:ring-orange-500 focus:ring-offset-0 disabled:opacity-50"
+                            className="h-4 w-4 rounded border-control-strong bg-modal text-orange-500 focus:ring-orange-500 focus:ring-offset-0 disabled:opacity-50"
                           />
                           <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white bg-orange-700/60">@@</span>
                           <div className="min-w-0 flex-1">
                             <div className="truncate">{g.name}</div>
-                            <div className="truncate text-[10px] text-zinc-500">@@{g.slug} · 멤버 {g.memberCount}명</div>
+                            <div className="truncate text-[10px] text-subtle-foreground">@@{g.slug} · 멤버 {g.memberCount}명</div>
                           </div>
                         </label>
                       );
@@ -306,7 +306,7 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                 )}
                 {filteredUsers.length > 0 && (
                   <>
-                    <div className="sticky top-0 z-10 bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-t border-zinc-700">
+                    <div className="sticky top-0 z-10 bg-hover px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground border-b border-t border-control">
                       사용자 {filteredUsers.length}
                     </div>
                     {filteredUsers.map((u) => {
@@ -315,8 +315,8 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                       return (
                         <label
                           key={`user-${u.id}`}
-                          className={`flex items-center gap-2 px-3 py-2 text-sm text-zinc-300 ${
-                            canEdit && !pending ? 'cursor-pointer hover:bg-zinc-700' : 'cursor-default'
+                          className={`flex items-center gap-2 px-3 py-2 text-sm text-hover-foreground ${
+                            canEdit && !pending ? 'cursor-pointer hover:bg-control' : 'cursor-default'
                           } ${checked ? 'bg-blue-500/10' : ''} ${pending ? 'opacity-60' : ''}`}
                         >
                           <input
@@ -324,17 +324,17 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                             checked={checked}
                             disabled={!canEdit || pending}
                             onChange={() => void toggleUserMembership(u.id)}
-                            className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 disabled:opacity-50"
+                            className="h-4 w-4 rounded border-control-strong bg-modal text-blue-500 focus:ring-blue-500 focus:ring-offset-0 disabled:opacity-50"
                           />
-                          <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white bg-zinc-600">{u.name.charAt(0)}</span>
+                          <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-foreground-strong bg-control-strong">{u.name.charAt(0)}</span>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1 truncate">
                               <span className="truncate">{u.name}</span>
                               {u.emailPrefix && (
-                                <span className="truncate font-mono text-[10px] text-zinc-500">{u.emailPrefix}</span>
+                                <span className="truncate font-mono text-[10px] text-subtle-foreground">{u.emailPrefix}</span>
                               )}
                             </div>
-                            <div className="text-[10px] text-zinc-500">{u.role}</div>
+                            <div className="text-[10px] text-subtle-foreground">{u.role}</div>
                           </div>
                         </label>
                       );
@@ -343,7 +343,7 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                 )}
               </div>
               {!canEdit && (
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-subtle-foreground">
                   체크된 항목이 이 채널에 접근 가능한 사용자·그룹입니다. 편집 권한이 없어 변경할 수 없습니다.
                 </div>
               )}

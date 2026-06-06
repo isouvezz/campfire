@@ -54,7 +54,7 @@ export function LoungeChatInput({ onSend, onClose }: Props) {
         type="text"
         maxLength={100}
         placeholder="메시지 입력 (Enter 전송, Esc 취소)"
-        className="flex-1 bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 outline-none"
+        className="flex-1 bg-transparent text-sm text-foreground placeholder:text-zinc-500 outline-none"
         onKeyDown={handleKeyDown}
       />
     </div>

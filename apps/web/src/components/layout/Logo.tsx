@@ -19,7 +19,7 @@ interface LogoProps {
 export function Logo({ image, className, loaded }: LogoProps) {
   if (!loaded || !image) return null;
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center border-b border-[#2c2e35] p-2">
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center border-b border-border-strong dark:border-surface-panel p-2">
       <img
         src={image}
         alt={className ? `${className} 로고` : '클래스 로고'}

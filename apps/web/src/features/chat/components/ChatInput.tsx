@@ -153,20 +153,20 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       StarterKit.configure({
         hardBreak: false, // Shift+Enter를 splitBlock으로 대체
         codeBlock: false,
-        code: { HTMLAttributes: { class: 'rounded bg-zinc-700/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
+        code: { HTMLAttributes: { class: 'rounded bg-control/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
         bulletList: { HTMLAttributes: { class: 'ml-4 list-disc' } },
         orderedList: { HTMLAttributes: { class: 'ml-4 list-decimal' } },
-        blockquote: { HTMLAttributes: { class: 'border-l-2 border-zinc-600 pl-3 text-zinc-400' } },
-        bold: { HTMLAttributes: { class: 'font-bold text-white' } },
+        blockquote: { HTMLAttributes: { class: 'border-l-2 border-control-strong pl-3 text-muted-foreground' } },
+        bold: { HTMLAttributes: { class: 'font-bold text-foreground-strong' } },
         italic: { HTMLAttributes: { class: 'italic' } },
-        strike: { HTMLAttributes: { class: 'line-through text-zinc-500' } },
+        strike: { HTMLAttributes: { class: 'line-through text-subtle-foreground' } },
       }),
       CodeBlockLowlight.extend({
         addNodeView() { return ReactNodeViewRenderer(CodeBlockView); },
       }).configure({
         lowlight,
         defaultLanguage: 'plaintext',
-        HTMLAttributes: { class: 'rounded bg-[#1e1f22] p-2 font-mono text-xs text-zinc-300 my-1 overflow-x-auto max-w-full' },
+        HTMLAttributes: { class: 'rounded bg-code-bg p-2 font-mono text-xs text-hover-foreground my-1 overflow-x-auto max-w-full' },
       }),
       Link.configure({ openOnClick: false, autolink: true }),
       Placeholder.configure({
@@ -384,7 +384,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
     content: composeMode && initialContent ? markdownToTiptap(initialContent) : undefined,
     editorProps: {
       attributes: {
-        class: 'prose-sm max-w-none text-sm text-white focus:outline-none min-h-[20px] max-h-[40vh] overflow-y-auto px-1',
+        class: 'prose-sm max-w-none text-sm text-foreground-strong focus:outline-none min-h-[20px] max-h-[40vh] overflow-y-auto px-1',
         'aria-label': '메시지 입력',
         role: 'textbox',
       },
@@ -743,7 +743,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       ref={formRef}
       id="chat-input-form"
       onSubmit={handleSubmit}
-      className="relative border-t border-[#202225] px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+      className="relative border-t border-border-strong px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
     >
       {/* 멘션 팝업 — 사용자. 프리로드된 멤버를 클라에서 즉시 필터(서버 왕복 X). */}
       {mentionPopup && (
@@ -798,7 +798,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       {files.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2 max-h-[60px] sm:max-h-[100px] overflow-y-auto">
           {files.map((pf, i) => (
-            <div key={pf.file.name + pf.file.size} className="relative flex items-center gap-1.5 overflow-hidden rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs">
+            <div key={pf.file.name + pf.file.size} className="relative flex items-center gap-1.5 overflow-hidden rounded-lg bg-hover px-2.5 py-1.5 text-xs">
               {pf.uploading && pf.progress !== undefined && (
                 <div
                   className="absolute inset-y-0 left-0 bg-orange-500/15 transition-all"
@@ -806,25 +806,25 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                   aria-hidden="true"
                 />
               )}
-              <span className={`relative truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-zinc-300'}`}>{pf.file.name}</span>
-              <span className="relative text-zinc-600">{formatFileSize(pf.file.size)}</span>
+              <span className={`relative truncate max-w-[150px] ${pf.error ? 'text-red-400' : 'text-hover-foreground'}`}>{pf.file.name}</span>
+              <span className="relative text-faint-foreground">{formatFileSize(pf.file.size)}</span>
               {pf.uploading && (
-                <span className="relative tabular-nums text-zinc-400">{pf.progress ?? 0}%</span>
+                <span className="relative tabular-nums text-muted-foreground">{pf.progress ?? 0}%</span>
               )}
               {pf.error && <span className="relative text-red-400 text-[10px] leading-tight max-w-[120px] truncate">{pf.error}</span>}
-              <button type="button" onClick={() => removeFile(i)} className="text-zinc-500 hover:text-white"><X size={12} /></button>
+              <button type="button" onClick={() => removeFile(i)} className="text-subtle-foreground hover:text-foreground-strong"><X size={12} /></button>
             </div>
           ))}
         </div>
       )}
 
-      <div className="rounded-lg bg-[#40444b]">
+      <div className="rounded-lg border border-border bg-input-bg shadow-sm dark:border-0 dark:shadow-none">
         {editor && (
-          <BubbleMenu editor={editor} updateDelay={0} getReferencedVirtualElement={bubbleReference} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-zinc-700 bg-[#232428] px-1 py-0.5 shadow-xl">
+          <BubbleMenu editor={editor} updateDelay={0} getReferencedVirtualElement={bubbleReference} options={{ placement: 'top-start' }} className="flex items-center gap-0.5 rounded-lg border border-control bg-popover px-1 py-0.5 shadow-xl">
             {bs.touchesCodeBlock ? (
               // 코드블록에 걸친 선택: 인라인 서식 불가 → 코드블록 해제(줄 단위 단락 환원)만 노출(활성 표시).
               <button type="button" title="코드블록 해제" onMouseDown={(e) => { e.preventDefault(); releaseCodeBlock(editor); }}
-                className="rounded px-1.5 py-0.5 text-xs bg-zinc-600 text-white">{'{ }'}</button>
+                className="rounded px-1.5 py-0.5 text-xs bg-control-strong text-foreground-strong">{'{ }'}</button>
             ) : (
               <>
                 {([
@@ -833,7 +833,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                   ['isStrike', '취소선', () => editor.chain().focus().toggleStrike().run(), 'S'],
                 ] as const).map(([key, title, cmd, label]) => (
                   <button key={key} type="button" onMouseDown={(e) => { e.preventDefault(); cmd(); }} title={title}
-                    className={`rounded px-1.5 py-0.5 text-xs ${bs[key] ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>
+                    className={`rounded px-1.5 py-0.5 text-xs ${bs[key] ? 'bg-control-strong text-foreground-strong' : 'text-hover-foreground hover:bg-control hover:text-foreground-strong'}`}>
                     {label}
                   </button>
                 ))}
@@ -844,7 +844,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                   const multiline = editor.state.doc.textBetween(from, to, '\n').includes('\n');
                   if (multiline) insertCodeBlockFromSelection(editor);
                   else editor.chain().focus().toggleCode().run();
-                }} className={`rounded px-1.5 py-0.5 text-xs ${bs.isCode ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>{'<>'}</button>
+                }} className={`rounded px-1.5 py-0.5 text-xs ${bs.isCode ? 'bg-control-strong text-foreground-strong' : 'text-hover-foreground hover:bg-control hover:text-foreground-strong'}`}>{'<>'}</button>
                 <span className="relative">
                   <button type="button" onMouseDown={(e) => {
                     e.preventDefault();
@@ -852,9 +852,9 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                     setShowLinkPopover((v) => !v);
                     setTimeout(() => linkInputRef.current?.focus(), 0);
                   }} title="링크"
-                    className={`rounded px-1.5 py-0.5 text-xs ${bs.isLink ? 'bg-zinc-600 text-white' : 'text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}>🔗</button>
+                    className={`rounded px-1.5 py-0.5 text-xs ${bs.isLink ? 'bg-control-strong text-foreground-strong' : 'text-hover-foreground hover:bg-control hover:text-foreground-strong'}`}>🔗</button>
                   {showLinkPopover && (
-                    <span className="absolute left-0 top-full mt-1 flex items-center gap-1 rounded border border-zinc-600 bg-[#232428] p-1 shadow-xl z-50" style={{ minWidth: '200px' }}>
+                    <span className="absolute left-0 top-full mt-1 flex items-center gap-1 rounded border border-control-strong bg-popover p-1 shadow-xl z-50" style={{ minWidth: '200px' }}>
                       <input
                         ref={linkInputRef}
                         type="url"
@@ -872,7 +872,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                           }
                         }}
                         placeholder="https://..."
-                        className="flex-1 min-w-0 rounded bg-zinc-700 px-1.5 py-0.5 text-xs text-white placeholder-zinc-500 outline-none"
+                        className="flex-1 min-w-0 rounded bg-control px-1.5 py-0.5 text-xs text-foreground-strong placeholder-subtle-foreground outline-none"
                       />
                       <button
                         type="button"
@@ -888,7 +888,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                   )}
                 </span>
                 <button type="button" onMouseDown={(e) => { e.preventDefault(); if (selectionTouchesCodeBlock(editor)) releaseCodeBlock(editor); else insertCodeBlockFromSelection(editor); }} title="코드블록"
-                  className="rounded px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white">{'{ }'}</button>
+                  className="rounded px-1.5 py-0.5 text-xs text-hover-foreground hover:bg-control hover:text-foreground-strong">{'{ }'}</button>
               </>
             )}
           </BubbleMenu>
@@ -900,7 +900,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={disabled}
-                className="rounded-md p-2 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+                className="rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 shrink-0 transition-colors"
                 title="파일 첨부"
                 aria-label="파일 첨부"
               >
@@ -922,7 +922,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               type="button"
               onClick={() => setShowEmoji((v) => !v)}
               disabled={disabled}
-              className="rounded-md p-2 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 transition-colors"
+              className="rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 transition-colors"
               title="이모지"
               aria-label="이모지"
             >
@@ -950,7 +950,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
               type="button"
               onClick={() => setShowPoll(true)}
               disabled={disabled}
-              className="rounded-md p-2 md:p-1 text-zinc-400 hover:text-zinc-200 disabled:opacity-30 shrink-0 transition-colors"
+              className="rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 shrink-0 transition-colors"
               title="투표 만들기"
               aria-label="투표 만들기"
             >
@@ -966,7 +966,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             // 다시 열려 키보드가 깜빡인다. 툴바 버튼들과 동일 패턴.
             onMouseDown={(e) => e.preventDefault()}
             disabled={(isEmpty && uploadedFileCount === 0) || disabled || isSending || hasUploading}
-            className={`rounded-md p-2 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-zinc-400 hover:text-zinc-300'}`}
+            className={`rounded-md p-2 md:p-1 shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${(!isEmpty || uploadedFileCount > 0) ? 'text-orange-400 hover:text-orange-300' : 'text-muted-foreground hover:text-hover-foreground'}`}
             aria-label="전송"
           >
             {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
@@ -979,7 +979,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       {/* 서버 하드캡 2000자 (messages route). 초과 시 .txt 첨부로 전환 — lib/long-message.ts */}
       {charCount > 1700 && (
         <div className="mt-1 px-1 text-right text-[10px]">
-          <span className={charCount > MAX_MESSAGE_LENGTH ? 'text-red-400 font-medium' : 'text-zinc-500'}>
+          <span className={charCount > MAX_MESSAGE_LENGTH ? 'text-red-400 font-medium' : 'text-subtle-foreground'}>
             {charCount}/{MAX_MESSAGE_LENGTH}
           </span>
         </div>
@@ -1062,8 +1062,8 @@ const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
   if (filtered.length === 0) return null;
 
   return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
-      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">그룹 멘션</div>
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
+      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">그룹 멘션</div>
       {filtered.map((group, i) => (
         <button
           key={group.id}
@@ -1072,7 +1072,7 @@ const GroupMentionPopupWrapper = forwardRef<GroupMentionPopupHandle, {
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(group)}
           className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
-            i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
+            i === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
           }`}
         >
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@@</div>
@@ -1102,8 +1102,8 @@ const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
   const listRef = useScrollSelectedIntoView(selectedIndex);
   if (filtered.length === 0) return null;
   return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
-      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">채널</div>
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
+      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">채널</div>
       {filtered.map((ch, i) => (
         <button
           key={ch.id}
@@ -1112,7 +1112,7 @@ const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(ch)}
           className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
-            i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
+            i === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
           }`}
         >
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-700/40 text-[13px] font-bold text-indigo-300">#</div>
@@ -1136,8 +1136,8 @@ function EmojiPopupList({
   const listRef = useScrollSelectedIntoView(selectedIndex);
   if (items.length === 0) return null;
   return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
-      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-zinc-500">이모지</div>
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
+      <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">이모지</div>
       {items.map((item, i) => (
         <button
           key={item.key}
@@ -1146,7 +1146,7 @@ function EmojiPopupList({
           onMouseEnter={() => onHover(i)}
           onClick={() => onSelect(item)}
           className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
-            i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
+            i === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
           }`}
         >
           {item.type === 'custom' ? (
@@ -1192,7 +1192,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   if (items.length === 0) return null;
 
   return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-xl z-50">
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
       {items.map((item, i) => (
         <button
           key={item.id}
@@ -1201,7 +1201,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
           onMouseEnter={() => setSelectedIndex(i)}
           onClick={() => onSelect(item)}
           className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm ${
-            i === selectedIndex ? 'bg-zinc-700 text-white' : 'text-zinc-300 hover:bg-zinc-700/50'
+            i === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
           }`}
         >
           {item.isAll ? (
@@ -1209,7 +1209,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
           ) : item.avatarUrl ? (
             <img src={item.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
           ) : (
-            <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarColor(item.id)}`}>
+            <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-foreground-strong ${getAvatarColor(item.id)}`}>
               {item.name.charAt(0)}
             </div>
           )}
@@ -1219,10 +1219,10 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
                 {item.isAll ? '@all' : <HighlightedName name={item.name} query={query} />}
               </span>
               {item.emailPrefix && (
-                <span className="truncate font-mono text-[10px] text-zinc-500" title={`${item.emailPrefix}@…`}>{item.emailPrefix}</span>
+                <span className="truncate font-mono text-[10px] text-subtle-foreground" title={`${item.emailPrefix}@…`}>{item.emailPrefix}</span>
               )}
             </div>
-            <div className="truncate text-[10px] text-zinc-500">{item.isAll ? item.role : getRoleLabel(item.role)}</div>
+            <div className="truncate text-[10px] text-subtle-foreground">{item.isAll ? item.role : getRoleLabel(item.role)}</div>
           </div>
         </button>
       ))}

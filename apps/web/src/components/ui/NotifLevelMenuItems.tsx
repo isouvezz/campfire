@@ -42,12 +42,12 @@ export function NotifLevelMenuItems({
             type="button"
             role="menuitem"
             onClick={(e) => { e.stopPropagation(); onSelect(opt.value); }}
-            className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-[#35373c]"
+            className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-surface-hover"
           >
-            <Icon size={14} className="mt-0.5 flex-shrink-0 text-zinc-400" />
+            <Icon size={14} className="mt-0.5 flex-shrink-0 text-muted-foreground" />
             <span className="flex-1">
-              <span className="block text-[13px] text-zinc-200">{opt.label}</span>
-              <span className="block text-[11px] text-zinc-500">{opt.desc}</span>
+              <span className="block text-[13px] text-foreground-bright">{opt.label}</span>
+              <span className="block text-[11px] text-subtle-foreground">{opt.desc}</span>
             </span>
             <Check size={14} className={`mt-0.5 flex-shrink-0 text-indigo-400 ${active ? '' : 'invisible'}`} />
           </button>

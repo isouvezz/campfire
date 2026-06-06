@@ -188,11 +188,11 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
 
       {/* 모달 */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="채널 만들기" className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-[#313338] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="채널 만들기" className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
           {/* 헤더 */}
-          <div className="flex items-center justify-between border-b border-[#202225] px-5 py-4">
-            <h2 className="text-lg font-semibold text-white">채널 만들기</h2>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-700 hover:text-white" aria-label="닫기">
+          <div className="flex items-center justify-between border-b border-border-strong px-5 py-4">
+            <h2 className="text-lg font-semibold text-foreground-strong">채널 만들기</h2>
+            <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" aria-label="닫기">
               <X size={18} />
             </button>
           </div>
@@ -200,7 +200,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
           <form onSubmit={handleSubmit} className="px-5 py-4 space-y-5">
             {/* 채널 유형 */}
             <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 채널 유형
               </label>
               <div className="space-y-2">
@@ -208,7 +208,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
                     type === 'TEXT'
                       ? 'border-orange-500 bg-orange-500/10'
-                      : 'border-zinc-700 hover:border-zinc-600 hover:bg-zinc-700/30'
+                      : 'border-control hover:border-control-strong hover:bg-control/30'
                   }`}
                 >
                   <input
@@ -220,15 +220,15 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     className="sr-only"
                   />
                   <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    type === 'TEXT' ? 'bg-orange-500/20 text-orange-400' : 'bg-zinc-700 text-zinc-400'
+                    type === 'TEXT' ? 'bg-orange-500/20 text-orange-400' : 'bg-control text-muted-foreground'
                   }`}>
                     <Hash size={18} />
                   </div>
                   <div>
-                    <div className={`text-sm font-medium ${type === 'TEXT' ? 'text-white' : 'text-zinc-300'}`}>
+                    <div className={`text-sm font-medium ${type === 'TEXT' ? 'text-foreground-strong' : 'text-hover-foreground'}`}>
                       텍스트
                     </div>
-                    <div className="text-xs text-zinc-500">메시지, 이미지, 파일을 공유할 수 있습니다</div>
+                    <div className="text-xs text-subtle-foreground">메시지, 이미지, 파일을 공유할 수 있습니다</div>
                   </div>
                 </label>
 
@@ -236,7 +236,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
                     type === 'ANNOUNCEMENT'
                       ? 'border-orange-500 bg-orange-500/10'
-                      : 'border-zinc-700 hover:border-zinc-600 hover:bg-zinc-700/30'
+                      : 'border-control hover:border-control-strong hover:bg-control/30'
                   }`}
                 >
                   <input
@@ -248,15 +248,15 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     className="sr-only"
                   />
                   <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    type === 'ANNOUNCEMENT' ? 'bg-orange-500/20 text-orange-400' : 'bg-zinc-700 text-zinc-400'
+                    type === 'ANNOUNCEMENT' ? 'bg-orange-500/20 text-orange-400' : 'bg-control text-muted-foreground'
                   }`}>
                     <Megaphone size={18} />
                   </div>
                   <div>
-                    <div className={`text-sm font-medium ${type === 'ANNOUNCEMENT' ? 'text-white' : 'text-zinc-300'}`}>
+                    <div className={`text-sm font-medium ${type === 'ANNOUNCEMENT' ? 'text-foreground-strong' : 'text-hover-foreground'}`}>
                       공지
                     </div>
-                    <div className="text-xs text-zinc-500">강사·조교·매니저만 게시할 수 있는 공지 채널</div>
+                    <div className="text-xs text-subtle-foreground">강사·조교·매니저만 게시할 수 있는 공지 채널</div>
                   </div>
                 </label>
 
@@ -264,7 +264,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
                     type === 'VOICE'
                       ? 'border-orange-500 bg-orange-500/10'
-                      : 'border-zinc-700 hover:border-zinc-600 hover:bg-zinc-700/30'
+                      : 'border-control hover:border-control-strong hover:bg-control/30'
                   }`}
                 >
                   <input
@@ -276,15 +276,15 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     className="sr-only"
                   />
                   <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    type === 'VOICE' ? 'bg-orange-500/20 text-orange-400' : 'bg-zinc-700 text-zinc-400'
+                    type === 'VOICE' ? 'bg-orange-500/20 text-orange-400' : 'bg-control text-muted-foreground'
                   }`}>
                     <Mic size={18} />
                   </div>
                   <div>
-                    <div className={`text-sm font-medium ${type === 'VOICE' ? 'text-white' : 'text-zinc-300'}`}>
+                    <div className={`text-sm font-medium ${type === 'VOICE' ? 'text-foreground-strong' : 'text-hover-foreground'}`}>
                       화상
                     </div>
-                    <div className="text-xs text-zinc-500">화상, 음성, 화면 공유로 대화할 수 있습니다</div>
+                    <div className="text-xs text-subtle-foreground">화상, 음성, 화면 공유로 대화할 수 있습니다</div>
                   </div>
                 </label>
               </div>
@@ -292,14 +292,14 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
 
             {/* 채널 이름 */}
             <div>
-              <label htmlFor="channelName" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label htmlFor="channelName" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 채널 이름
               </label>
-              <div className="flex items-center gap-2 rounded-lg bg-[#2c2e35] px-3 py-2.5">
+              <div className="flex items-center gap-2 rounded-lg bg-surface-panel px-3 py-2.5">
                 {type === 'TEXT' ? (
-                  <Hash size={16} className="flex-shrink-0 text-zinc-500" />
+                  <Hash size={16} className="flex-shrink-0 text-subtle-foreground" />
                 ) : (
-                  <Mic size={16} className="flex-shrink-0 text-zinc-500" />
+                  <Mic size={16} className="flex-shrink-0 text-subtle-foreground" />
                 )}
                 <input
                   ref={inputRef}
@@ -310,7 +310,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   onChange={(e) => setName(e.target.value)}
                   placeholder="새 채널"
                   maxLength={50}
-                  className="flex-1 bg-transparent text-sm text-white placeholder-zinc-600 focus:outline-none"
+                  className="flex-1 bg-transparent text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none"
                 />
               </div>
             </div>
@@ -318,7 +318,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
             {/* 카테고리 — 음성 채널은 카테고리 그룹핑 대상이 아니므로(사이드바 별도 섹션) 숨김 */}
             {type !== 'VOICE' && (
             <div>
-              <label htmlFor="channelCategory" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label htmlFor="channelCategory" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 카테고리
               </label>
               <select
@@ -326,7 +326,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                 name="channelCategory"
                 value={categorySelect}
                 onChange={(e) => setCategorySelect(e.target.value)}
-                className="w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong outline-none focus:ring-1 focus:ring-orange-500"
               >
                 <option value="">채널 (기본)</option>
                 {categories.map((cat) => (
@@ -343,18 +343,18 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   onChange={(e) => setNewCategoryName(e.target.value)}
                   placeholder="새 카테고리 이름"
                   maxLength={50}
-                  className="mt-2 w-full rounded-lg bg-[#2c2e35] px-3 py-2.5 text-sm text-white placeholder-zinc-600 outline-none focus:ring-1 focus:ring-orange-500"
+                  className="mt-2 w-full rounded-lg bg-surface-panel px-3 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground outline-none focus:ring-1 focus:ring-orange-500"
                 />
               )}
             </div>
             )}
 
             {/* 비공개 토글 */}
-            <div className="rounded-lg bg-[#2c2e35] px-4 py-3">
+            <div className="rounded-lg bg-surface-panel px-4 py-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-medium text-zinc-200">비공개 채널</div>
-                  <div className="text-xs text-zinc-500">선택된 멤버만 이 채널을 볼 수 있습니다</div>
+                  <div className="text-sm font-medium text-foreground-bright">비공개 채널</div>
+                  <div className="text-xs text-subtle-foreground">선택된 멤버만 이 채널을 볼 수 있습니다</div>
                 </div>
                 <button
                   type="button"
@@ -362,7 +362,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   aria-checked={isPrivate}
                   onClick={() => setIsPrivate((v) => !v)}
                   className={`relative h-6 w-11 rounded-full transition-colors ${
-                    isPrivate ? 'bg-orange-500' : 'bg-zinc-600'
+                    isPrivate ? 'bg-orange-500' : 'bg-control-strong'
                   }`}
                 >
                   <span
@@ -376,11 +376,11 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
 
             {/* 비공개일 때만 노출 — 비공개 토글과 같은 뎁스로 분리해 가독성 ↑ */}
             {isPrivate && (
-              <div className="rounded-lg bg-[#2c2e35] px-4 py-3">
+              <div className="rounded-lg bg-surface-panel px-4 py-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-medium text-zinc-200">관리자 자동 접근 허용</div>
-                    <div className="text-xs text-zinc-500">강사·조교·매니저가 멤버 추가 없이 이 채널을 볼 수 있습니다</div>
+                    <div className="text-sm font-medium text-foreground-bright">관리자 자동 접근 허용</div>
+                    <div className="text-xs text-subtle-foreground">강사·조교·매니저가 멤버 추가 없이 이 채널을 볼 수 있습니다</div>
                   </div>
                   <button
                     type="button"
@@ -388,7 +388,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     aria-checked={allowManagerBypass}
                     onClick={() => setAllowManagerBypass((v) => !v)}
                     className={`relative h-6 w-11 rounded-full transition-colors ${
-                      allowManagerBypass ? 'bg-orange-500' : 'bg-zinc-600'
+                      allowManagerBypass ? 'bg-orange-500' : 'bg-control-strong'
                     }`}
                   >
                     <span
@@ -402,10 +402,10 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
             )}
 
             {isPrivate && (
-              <div className="rounded-lg bg-[#2c2e35] px-4 py-3">
+              <div className="rounded-lg bg-surface-panel px-4 py-3">
                 <div className="flex items-center justify-between mb-2">
-                  <div className="text-sm font-medium text-zinc-200">멤버·그룹 초대</div>
-                  <div className="text-xs text-zinc-500">
+                  <div className="text-sm font-medium text-foreground-bright">멤버·그룹 초대</div>
+                  <div className="text-xs text-subtle-foreground">
                     선택 {selectedGroupIds.size + selectedMemberIds.size}개
                   </div>
                 </div>
@@ -414,20 +414,20 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="이름으로 좁히기 (선택)"
-                  className="w-full rounded-md bg-zinc-800 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:ring-1 focus:ring-orange-500 mb-2"
+                  className="w-full rounded-md bg-hover px-3 py-1.5 text-xs text-foreground-strong placeholder:text-subtle-foreground outline-none focus:ring-1 focus:ring-orange-500 mb-2"
                 />
-                <div className="max-h-72 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800">
+                <div className="max-h-72 overflow-y-auto rounded-md border border-control bg-hover">
                       {loading && (
-                        <div className="px-3 py-4 text-center text-xs text-zinc-500">불러오는 중...</div>
+                        <div className="px-3 py-4 text-center text-xs text-subtle-foreground">불러오는 중...</div>
                       )}
                       {!loading && filteredGroups.length === 0 && filteredUsers.length === 0 && (
-                        <div className="px-3 py-4 text-center text-xs text-zinc-500">
+                        <div className="px-3 py-4 text-center text-xs text-subtle-foreground">
                           {filter ? '검색 결과 없음' : '클래스에 사용자·그룹 없음'}
                         </div>
                       )}
                       {filteredGroups.length > 0 && (
                         <>
-                          <div className="sticky top-0 bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-700">
+                          <div className="sticky top-0 bg-hover px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground border-b border-control">
                             그룹 {filteredGroups.length}
                           </div>
                           {filteredGroups.map((g) => {
@@ -435,7 +435,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                             return (
                               <label
                                 key={`group-${g.id}`}
-                                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700 ${
+                                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm text-hover-foreground hover:bg-control ${
                                   checked ? 'bg-orange-500/10' : ''
                                 }`}
                               >
@@ -443,12 +443,12 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                                   type="checkbox"
                                   checked={checked}
                                   onChange={() => toggleGroup(g.id)}
-                                  className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-orange-500 focus:ring-orange-500 focus:ring-offset-0"
+                                  className="h-4 w-4 rounded border-control-strong bg-modal text-orange-500 focus:ring-orange-500 focus:ring-offset-0"
                                 />
                                 <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white bg-orange-700/60">@@</span>
                                 <div className="min-w-0 flex-1">
                                   <div className="truncate">{g.name}</div>
-                                  <div className="truncate text-[10px] text-zinc-500">@@{g.slug} · 멤버 {g.memberCount}명</div>
+                                  <div className="truncate text-[10px] text-subtle-foreground">@@{g.slug} · 멤버 {g.memberCount}명</div>
                                 </div>
                               </label>
                             );
@@ -460,7 +460,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                           <button
                             type="button"
                             onClick={() => setUsersExpanded((v) => !v)}
-                            className="sticky top-0 z-10 flex w-full items-center justify-between bg-zinc-800 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-t border-zinc-700 hover:text-zinc-300"
+                            className="sticky top-0 z-10 flex w-full items-center justify-between bg-hover px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground border-b border-t border-control hover:text-hover-foreground"
                           >
                             <span>사용자 {filteredUsers.length} {filter && '(filtered)'}</span>
                             <span>{(usersExpanded || filter.trim()) ? '▾' : '▸'}</span>
@@ -470,7 +470,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                             return (
                               <label
                                 key={`user-${u.id}`}
-                                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700 ${
+                                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-sm text-hover-foreground hover:bg-control ${
                                   checked ? 'bg-blue-500/10' : ''
                                 }`}
                               >
@@ -478,17 +478,17 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                                   type="checkbox"
                                   checked={checked}
                                   onChange={() => toggleUser(u.id)}
-                                  className="h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
+                                  className="h-4 w-4 rounded border-control-strong bg-modal text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
                                 />
-                                <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white bg-zinc-600">{u.name.charAt(0)}</span>
+                                <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-foreground-strong bg-control-strong">{u.name.charAt(0)}</span>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1 truncate">
                                     <span className="truncate">{u.name}</span>
                                     {u.emailPrefix && (
-                                      <span className="truncate font-mono text-[10px] text-zinc-500">{u.emailPrefix}</span>
+                                      <span className="truncate font-mono text-[10px] text-subtle-foreground">{u.emailPrefix}</span>
                                     )}
                                   </div>
-                                  <div className="text-[10px] text-zinc-500">{u.role}</div>
+                                  <div className="text-[10px] text-subtle-foreground">{u.role}</div>
                                 </div>
                               </label>
                             );
@@ -504,7 +504,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg px-4 py-2 text-sm text-zinc-400 hover:text-white"
+                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:text-foreground-strong"
               >
                 취소
               </button>

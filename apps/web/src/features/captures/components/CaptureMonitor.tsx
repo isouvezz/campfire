@@ -65,20 +65,20 @@ function SlotFilter({ value, onChange }: { value: Set<string>; onChange: (v: Set
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1 rounded bg-[#2c2e35] px-2 py-1 text-sm text-white"
+        className="flex items-center gap-1 rounded bg-surface-panel dark:bg-[#26282d] px-2 py-1 text-sm text-foreground-strong"
         aria-haspopup="true" aria-expanded={open}
       >
         {label} <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="absolute left-0 z-30 mt-1 max-h-72 w-40 overflow-y-auto rounded-md border border-zinc-700 bg-[#26282d] p-1 shadow-xl">
-          <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-zinc-200 hover:bg-zinc-700/50">
+        <div className="absolute left-0 z-30 mt-1 max-h-72 w-40 overflow-y-auto rounded-md border border-border-strong bg-surface-raised dark:border-control dark:bg-[#26282d] p-1 shadow-xl">
+          <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-foreground-bright hover:bg-control/50">
             <input type="checkbox" checked={value.size === 0} onChange={() => onChange(new Set())} className="accent-orange-500" />
             전체 시간
           </label>
-          <div className="my-1 border-t border-zinc-700/60" />
+          <div className="my-1 border-t border-control/60" />
           {SLOT_OPTIONS.map((o) => (
-            <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-zinc-200 hover:bg-zinc-700/50">
+            <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-foreground-bright hover:bg-control/50">
               <input type="checkbox" checked={value.has(o.value)} onChange={() => toggle(o.value)} className="accent-orange-500" />
               {o.label}
             </label>
@@ -124,54 +124,54 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#202225] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border-strong px-4 py-3">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-          className="rounded bg-[#2c2e35] px-2 py-1 text-sm text-white [&::-webkit-calendar-picker-indicator]:invert" />
+          className="rounded bg-surface-panel dark:bg-[#26282d] px-2 py-1 text-sm text-foreground-strong" />
         <SlotFilter value={selectedSlots} onChange={setSelectedSlots} />
         <div className="flex gap-1">
-          <button onClick={() => setTab('slot')} className={`rounded px-3 py-1 text-sm ${tab === 'slot' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>시간대</button>
-          <button onClick={() => setTab('user')} className={`rounded px-3 py-1 text-sm ${tab === 'user' ? 'bg-orange-600/20 text-orange-200' : 'text-zinc-400'}`}>학생</button>
+          <button onClick={() => setTab('slot')} className={`rounded px-3 py-1 text-sm ${tab === 'slot' ? 'bg-orange-600/20 text-orange-200' : 'text-muted-foreground'}`}>시간대</button>
+          <button onClick={() => setTab('user')} className={`rounded px-3 py-1 text-sm ${tab === 'user' ? 'bg-orange-600/20 text-orange-200' : 'text-muted-foreground'}`}>학생</button>
         </div>
-        <label className="flex items-center gap-1.5 text-[12px] text-zinc-300">
-          <input type="checkbox" checked={faceOnly} onChange={(e) => setFaceOnly(e.target.checked)} className="rounded border-zinc-600 bg-zinc-800" />
+        <label className="flex items-center gap-1.5 text-[12px] text-hover-foreground">
+          <input type="checkbox" checked={faceOnly} onChange={(e) => setFaceOnly(e.target.checked)} className="rounded border-control-strong bg-hover" />
           <span>얼굴 미인식만</span>
         </label>
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-0.5 rounded-md border border-zinc-700 bg-[#2c2e35] px-1.5 py-0.5" role="group" aria-label="이미지 크기">
-            <span className="px-1 text-xs text-zinc-500">이미지 크기</span>
+          <div className="flex items-center gap-0.5 rounded-md border border-border-strong bg-surface-raised dark:border-control dark:bg-[#26282d] px-1.5 py-0.5" role="group" aria-label="이미지 크기">
+            <span className="px-1 text-xs text-subtle-foreground">이미지 크기</span>
             {SIZE_LABEL.map((s) => (
               <button key={s.value} onClick={() => setSize(s.value)}
-                className={`rounded px-2 py-0.5 text-xs ${size === s.value ? 'bg-orange-600/30 text-orange-100' : 'text-zinc-400 hover:text-zinc-200'}`}>
+                className={`rounded px-2 py-0.5 text-xs ${size === s.value ? 'bg-orange-600/30 text-orange-100' : 'text-muted-foreground hover:text-foreground-bright'}`}>
                 {s.label}
               </button>
             ))}
           </div>
           <input value={exclude} onChange={(e) => setExclude(e.target.value)} placeholder="제외할 사용자명 (스페이스 구분)"
-            className="w-64 rounded bg-[#2c2e35] px-2 py-1 text-sm text-white placeholder-zinc-600" />
+            className="w-64 rounded bg-surface-panel dark:bg-[#26282d] px-2 py-1 text-sm text-foreground-strong placeholder-faint-foreground" />
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
-        {loading && <p className="text-sm text-zinc-400">불러오는 중…</p>}
+        {loading && <p className="text-sm text-muted-foreground">불러오는 중…</p>}
         {error && <p className="text-sm text-red-400">불러오지 못했습니다.</p>}
         {data && tab === 'slot' && visibleJobs.length === 0 && (
-          <p className="text-sm text-zinc-500">해당 시간대에 기록이 없습니다.</p>
+          <p className="text-sm text-subtle-foreground">해당 시간대에 기록이 없습니다.</p>
         )}
         {data && tab === 'slot' && visibleJobs.length > 0 && (
-          <div className="mb-2 flex gap-3 text-xs text-zinc-400">
-            <button onClick={expandAll} className="hover:text-zinc-200">모두 펴기</button>
-            <button onClick={collapseAll} className="hover:text-zinc-200">모두 접기</button>
+          <div className="mb-2 flex gap-3 text-xs text-muted-foreground">
+            <button onClick={expandAll} className="hover:text-foreground-bright">모두 펴기</button>
+            <button onClick={collapseAll} className="hover:text-foreground-bright">모두 접기</button>
           </div>
         )}
         {data && tab === 'slot' && visibleJobs.map((job) => {
           const isCollapsed = collapsed.has(job.jobId);
           return (
-          <div key={job.jobId} className="mb-4 rounded-lg bg-[#26282d] p-3">
-            <div className="mb-2 flex items-center justify-between text-sm font-semibold text-white">
+          <div key={job.jobId} className="mb-4 rounded-lg bg-surface-panel dark:bg-[#26282d] p-3">
+            <div className="mb-2 flex items-center justify-between text-sm font-semibold text-foreground-strong">
               <button onClick={() => toggleCollapse(job.jobId)} className="flex items-baseline gap-1.5 hover:text-orange-200">
                 {isCollapsed ? <ChevronRight size={16} className="self-center" /> : <ChevronDown size={16} className="self-center" />}
                 <span>{job.jobId.slice(-4, -2)}:{job.jobId.slice(-2)}</span>
-                <span className="text-xs font-normal text-zinc-400">캡쳐 {job.summary.captured} / 스킵 {job.summary.skipped} / 무응답 {job.summary.noResponse}</span>
+                <span className="text-xs font-normal text-muted-foreground">캡쳐 {job.summary.captured} / 스킵 {job.summary.skipped} / 무응답 {job.summary.noResponse}</span>
               </button>
               {downloadUrl && (
                 <a href={`${downloadUrl}?jobId=${job.jobId}`} className="rounded bg-orange-600/80 px-2 py-1 text-xs text-white">파일로 다운로드</a>
@@ -192,7 +192,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
         })}
         {data && tab === 'user' && data.roster.filter((m) => !excludeSet.has(m.name)).map((m) => (
           <div key={m.userId} className="mb-3">
-            <div className="mb-1 text-sm font-medium text-zinc-200">{m.name}</div>
+            <div className="mb-1 text-sm font-medium text-foreground-bright">{m.name}</div>
             <div className="flex gap-1 overflow-x-auto">
               {visibleJobs.map((job) => {
                 const e = job.entries.find((x) => x.userId === m.userId);
