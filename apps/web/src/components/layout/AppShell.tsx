@@ -16,6 +16,7 @@ import { ProfileFooter } from './ProfileFooter';
 import { ClassEmptyPlaceholder } from './ClassEmptyPlaceholder';
 import { tabFromPathname } from './tab-from-pathname';
 import { writeLastActiveClassIdToCookie } from '@/lib/last-active-class';
+import { buildDocumentTitle } from '@/lib/document-title';
 import { resolveRoomSwitch } from '@/lib/room-switch';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
@@ -541,13 +542,20 @@ export function AppShell() {
     return total;
   }, [mentionCounts]);
 
-  // 문서 타이틀에 총 안읽은 수 표시 (브랜딩 텍스트 기반). branding loaded 전엔 default Campfire.
-  // unreadLoaded 전엔 base만 — 0→N flash로 title이 깜빡이는 것 방지.
+  // 문서 타이틀 — 슬랙식 "채널 - 클래스" + 안읽음 (N). buildDocumentTitle(lib)로 포맷.
+  // 클래스명은 실제 이름(classes) 우선, 없으면 브랜딩 텍스트 폴백(브랜딩이 플랫폼명으로 폴백돼
+  // "CAMPFIRE" 고정으로 보이던 것 해소). unreadLoaded 전엔 (N) 생략 — 0→N flash 방지.
   useEffect(() => {
-    const base = branding.text || 'Campfire';
-    if (!unreadLoaded) { document.title = base; return; }
-    document.title = totalUnreadCount > 0 ? `(${totalUnreadCount > 99 ? '99+' : totalUnreadCount}) ${base}` : base;
-  }, [totalUnreadCount, branding.text, unreadLoaded]);
+    const currentClassName = classes.find((c) => c.classId === selectedClassId)?.className || branding.text || null;
+    document.title = buildDocumentTitle({
+      className: currentClassName,
+      channelName: selectedChannelName,
+      channelType: selectedChannel?.type ?? null,
+      activeTab,
+      unreadCount: totalUnreadCount,
+      unreadLoaded,
+    });
+  }, [classes, selectedClassId, branding.text, selectedChannelName, selectedChannel?.type, activeTab, totalUnreadCount, unreadLoaded]);
 
   // 데스크톱 셸 연동(가산) — 웹에선 isDesktop()=false라 전부 no-op.
   // 딥링크/알림 클릭 → 라우팅.
