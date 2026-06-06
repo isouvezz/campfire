@@ -140,25 +140,45 @@ export function AppShell() {
   useCameraCapture();
   // 화상(VOICE) 채널을 보는 중이면(프리조인 포함) room-active로 취급 — 프리조인이 카메라를 단독
   // 점유하도록 채팅모드 카메라/PiP를 내린다(이중 self-view·단일카메라 NotReadableError 방지).
-  const isAnyRoomActive = Boolean(livekit.connection || voice.connection) || selectedChannel?.type === 'VOICE';
+  // 단일 LiveKit 컨텍스트 정책 — 강의·화상 채널 동시 참여 차단(카메라/마이크 경합·출석 캡쳐 오귀속·
+  // 오디오 중첩 방지). 다른 컨텍스트가 활성이면 확인 후 기존을 떠나고 전환한다. resolveRoomSwitch(lib)로 판정.
+  // (핸들러는 아래에서 정의하나 isAnyRoomActive가 isSwitchingRoom을 참조하므로 state는 먼저 선언.)
+  const [pendingSwitch, setPendingSwitch] = useState<{ message: string; run: () => Promise<void> } | null>(null);
+  // 전환 중(기존 leave ↔ 새 connect 사이) 양쪽 connection이 잠깐 null이 되는 구간에 isInRoom이 false로
+  // 떨어져 채팅모드 카메라가 단일 장치를 재점유(전환 중 경합)하는 것을 막는 플래그.
+  const [isSwitchingRoom, setIsSwitchingRoom] = useState(false);
+  const isAnyRoomActive = Boolean(livekit.connection || voice.connection) || selectedChannel?.type === 'VOICE' || isSwitchingRoom;
   useEffect(() => {
     useCameraStore.getState().setIsInRoom(isAnyRoomActive);
   }, [isAnyRoomActive]);
 
-  // 단일 LiveKit 컨텍스트 정책 — 강의·화상 채널 동시 참여 차단(카메라/마이크 경합·출석 캡쳐 오귀속·
-  // 오디오 중첩 방지). 다른 컨텍스트가 활성이면 확인 후 기존을 떠나고 전환한다. resolveRoomSwitch(lib)로 판정.
-  const [pendingSwitch, setPendingSwitch] = useState<{ message: string; run: () => void } | null>(null);
+  // 전환 run은 기존을 먼저 떠난 뒤(await) 새로 입장 — 장치 해제·서버 참가자 정리를 직렬화(전환 중 경합·유령 참가자 방지).
   const joinVoiceWithGuard = useCallback((channelId: string, classId: string) => {
+    if (pendingSwitch) return; // 확인 다이얼로그가 이미 떠 있으면 중복 트리거 무시
     const conflict = resolveRoomSwitch('voice', { lecture: Boolean(livekit.connection), voice: Boolean(voice.connection) });
-    const run = (): void => { livekit.disconnect(); void voice.join(channelId, classId); };
-    if (conflict) { setPendingSwitch({ message: conflict.message, run }); return; }
+    if (conflict) {
+      setPendingSwitch({ message: conflict.message, run: async () => {
+        setIsSwitchingRoom(true);
+        try { livekit.disconnect(); await voice.join(channelId, classId); }
+        finally { setIsSwitchingRoom(false); }
+      } });
+      return;
+    }
     void voice.join(channelId, classId);
-  }, [livekit.connection, livekit.disconnect, voice]);
+  }, [pendingSwitch, livekit.connection, livekit.disconnect, voice]);
   const connectLectureWithGuard = useCallback((classId: string, mode?: 'auto' | 'publisher' | 'viewer') => {
+    if (pendingSwitch) return;
     const conflict = resolveRoomSwitch('lecture', { lecture: Boolean(livekit.connection), voice: Boolean(voice.connection) });
-    if (conflict) { setPendingSwitch({ message: conflict.message, run: () => { void voice.leave(); void livekit.connect(classId, mode); } }); return; }
+    if (conflict) {
+      setPendingSwitch({ message: conflict.message, run: async () => {
+        setIsSwitchingRoom(true);
+        try { await voice.leave(); await livekit.connect(classId, mode); }
+        finally { setIsSwitchingRoom(false); }
+      } });
+      return;
+    }
     void livekit.connect(classId, mode);
-  }, [livekit.connection, livekit.connect, voice]);
+  }, [pendingSwitch, livekit.connection, livekit.connect, voice]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchView, setSearchView] = useState<{ query: string } | null>(null);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
@@ -1346,7 +1366,7 @@ export function AppShell() {
           <ConfirmDialog
             message={pendingSwitch.message}
             confirmLabel="나가고 참여"
-            onConfirm={() => { pendingSwitch.run(); setPendingSwitch(null); }}
+            onConfirm={() => { void pendingSwitch.run(); setPendingSwitch(null); }}
             onCancel={() => setPendingSwitch(null)}
           />
         )}

@@ -4,6 +4,10 @@
  * 두 LiveKit 방을 동시에 띄우면 카메라/마이크 단일 장치 경합, 출석 캡쳐 오귀속(공유 captureStream),
  * 양쪽 오디오 중첩·에코가 발생한다(슬랙/디스코드도 통화는 한 번에 하나). 입장 시 다른 컨텍스트가
  * 활성이면 사용자 확인 후 기존을 떠나고 전환한다.
+ *
+ * NOTE: 현재 라운지(redirect로 비활성)와 브레이크아웃룸(VideoPanel showBreakout=false로 비활성)도
+ * 또 다른 LiveKit 방이지만 진입 경로가 막혀 제외돼 있다. 둘 중 하나라도 다시 활성화하면 그 입장
+ * 경로도 이 가드를 거치도록 RoomContext/분기를 확장해야 동시 참여가 재발하지 않는다.
  */
 export type RoomContext = 'lecture' | 'voice';
 
