@@ -119,6 +119,7 @@ async function fetchGlobCourseIds(apiEndpoint: string, accessToken: string): Pro
   url.searchParams.set('per_page', '100');
   const res = await fetch(url, { headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' } });
   if (!res.ok) throw new Error(`enrollments fetch failed: ${res.status}`);
+  // 주의: page 1(per_page=100)만 조회. 수강 100개 초과 유저는 그 이후 코스가 누락될 수 있음(현재 미페이지네이션).
   const ids = new Set<string>();
   for (const it of extractList(await res.json())) {
     const cid = (it as Record<string, unknown>)['course_id'];
@@ -167,7 +168,7 @@ export async function GET(req: NextRequest) {
   // state 대조 — 위조 요청 차단. 쿠키는 1회용이므로 즉시 폐기.
   const cookieStore = await cookies();
   const expected = cookieStore.get(OAUTH_STATE_COOKIE)?.value;
-  cookieStore.delete(OAUTH_STATE_COOKIE);
+  cookieStore.delete({ name: OAUTH_STATE_COOKIE, path: '/oauth' });
   if (!expected || expected !== state) {
     console.warn('[oauth:callback] state mismatch — 위조 의심, 로그인으로');
     return NextResponse.redirect(loginUrl);
@@ -198,13 +199,18 @@ export async function GET(req: NextRequest) {
     const user = await syncProfile(resolved, { email: info.email, name: info.name });
 
     // 진입 course_id가 있으면: glob 수강 검증 → Class 확인 → enrollment 자동가입 → 해당 클래스로.
+    // ★ 자동가입 처리 실패(수강 API 장애 등)가 로그인 자체를 막지 않도록 격리 — 실패 시 홈으로만 폴백.
     let dest = new URL('/', req.nextUrl.origin);
     const courseId = cookieStore.get(OAUTH_COURSE_COOKIE)?.value;
-    cookieStore.delete(OAUTH_COURSE_COOKIE);
+    cookieStore.delete({ name: OAUTH_COURSE_COOKIE, path: '/oauth' });
     if (isValidCourseId(courseId)) {
-      const enrolled = await fetchGlobCourseIds(apiEndpoint, accessToken);
-      const entry = await resolveEntry(courseId, user.id, enrolled, req.nextUrl.origin);
-      if (entry) dest = entry;
+      try {
+        const enrolled = await fetchGlobCourseIds(apiEndpoint, accessToken);
+        const entry = await resolveEntry(courseId, user.id, enrolled, req.nextUrl.origin);
+        if (entry) dest = entry;
+      } catch (e) {
+        console.warn('[oauth:callback] 자동가입 처리 실패(로그인은 계속):', e instanceof Error ? e.message : e);
+      }
     }
 
     await issueSessionCookie(user);
