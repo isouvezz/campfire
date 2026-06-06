@@ -3,10 +3,10 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { SendMessageSchema, isManagementRole, parseContentMentions, serializePoll } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
-import { getEmitter } from '@/lib/socket-emitter';
+import { getEmitter, emitMentionPush } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
-import { isDmParticipant } from '@/app/api/v1/dm/_lib';
+import { isDmParticipant, parseDmOtherUserId } from '@/app/api/v1/dm/_lib';
 import { buildClassRoleMap, serializeMessageAuthor } from '@/lib/message-author';
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
@@ -268,6 +268,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   // 브로드캐스트 mentionedUserIds = 그룹+@user 수신자(가시 필터됨). @all은 flag로 전달.
   let groupMentionedIds: string[] = [];
   let userMentionedIds: string[] = [];
+  let allMentionedIds: string[] = [];
   const fanoutCtx = {
     messageId: message.id,
     channelId,
@@ -280,11 +281,29 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       fanoutGroupMentions(fanoutCtx, validGroupIds),
       fanoutUserMentions(fanoutCtx, mentionedUserIds),
     ]);
-    if (mentionsEveryone) await fanoutAllMentions(fanoutCtx);
+    if (mentionsEveryone) allMentionedIds = await fanoutAllMentions(fanoutCtx);
   } catch (err) {
     console.error('[messages POST] mention fanout failed:', err);
   }
   const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
+
+  // 네이티브 푸시 — web은 푸시 SDK(FCM/APNS)가 없어 apps/api에 위임(소켓 경로와 동일 dispatchMentionPush).
+  // 멘션 없는 메시지도 채널 ALL-구독자 푸시를 위해 항상 위임. fire-and-forget — 실패해도 메시지/응답은 정상.
+  const dmRecipientIds = channel.type === 'DM'
+    ? [parseDmOtherUserId(channel.name, session.user.id)].filter((id): id is string => id !== null)
+    : [];
+  const mentionRecipientIds = Array.from(
+    new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
+  );
+  void emitMentionPush({
+    channelId,
+    senderId: session.user.id,
+    senderName: message.user.name,
+    content: message.content,
+    classId: channel.classId,
+    isDirectMessage: channel.type === 'DM',
+    mentionRecipientIds,
+  }).catch((err) => console.error('[messages POST] push delegate failed:', err));
 
   // 다른 사용자에게 실시간 broadcast (REST 경로 = 첨부파일 메시지가 주 케이스)
   // 본인은 REST 응답으로 직접 메시지를 받으므로 본인 제외 위해 socket-handler 본인 emit 제외 패턴과 일관되게

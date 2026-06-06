@@ -66,3 +66,28 @@ export async function emitVoiceParticipantChanged(channelId: string): Promise<vo
   const emitter = await getEmitter();
   emitter.to(`channel:${channelId}`).emit('voice:participant:changed', { channelId });
 }
+
+/** REST 메시지 경로의 멘션/DM 푸시 요청. web→api 푸시 위임 계약(api dispatch-mention-push와 동일 필드). */
+export interface MentionPushRequest {
+  channelId: string;
+  senderId: string;
+  senderName: string;
+  content: string;
+  classId: string | null;
+  isDirectMessage: boolean;
+  /** 멘션/@all/DM 수신자 (발신자 제외, 가시 필터됨). 멘션이 없어도 채널 ALL-구독자 푸시를 위해 항상 위임. */
+  mentionRecipientIds: string[];
+}
+
+/**
+ * 네이티브 푸시 발송을 apps/api에 위임.
+ *
+ * 푸시 SDK(FCM/APNS)·자격증명은 apps/api에만 있고 web은 별도 프로세스라 직접 발송 불가.
+ * socket.io serverSideEmit으로 redis 어댑터를 통해 api 노드에 'push:request'를 전달하면
+ * api가 dispatchMentionPush로 발송한다(ALL-구독·차단·끄기·뱃지 처리 포함).
+ * 멘션 없는 메시지도 ALL-구독자가 있을 수 있어 항상 위임한다(api 측에서 수신자 0이면 무발송).
+ */
+export async function emitMentionPush(req: MentionPushRequest): Promise<void> {
+  const emitter = await getEmitter();
+  emitter.serverSideEmit('push:request', req);
+}

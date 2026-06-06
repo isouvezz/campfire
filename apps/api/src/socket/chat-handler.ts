@@ -11,10 +11,7 @@ import { openDwellSession } from '../lib/dwell-session.js';
 import { emitDwellUpdate } from './dwell-emitter.js';
 import { isDmParticipant, getDmParticipants } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
-import { buildPushPayload } from '../lib/push/payload.js';
-import { sendPushToUsers } from '../lib/push/index.js';
-import { excludeMutedRecipients } from '../lib/push/mute-filter.js';
-import { mergeAllSubscribers } from '../lib/push/all-fanout.js';
+import { dispatchMentionPush } from '../lib/push/dispatch-mention-push.js';
 import { isBlockedBy } from '../lib/blocks.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
@@ -365,64 +362,19 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         channel.type === 'DM'
           ? getDmParticipants(channel.name).filter((id) => id !== socket.user.id)
           : [];
-      // 이 채널을 '전체(ALL)'로 설정한 구독자 — 멘션 없어도 푸시(발신자 제외). @전체 fanout과 동일 패턴.
-      const allSubRows = await prisma.channelNotificationSetting.findMany({
-        where: { channelId: parsed.data.channelId, level: 'ALL', userId: { not: socket.user.id } },
-        select: { userId: true },
-      });
+      // ALL-구독·차단·끄기·뱃지 계산은 REST 경로와 공유하는 dispatchMentionPush로 일원화(경로 분기 방지).
       const mentionRecipientIds = Array.from(
         new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
       );
-      const pushRecipientIds = mergeAllSubscribers(mentionRecipientIds, allSubRows.map((r) => r.userId));
-      // 발신자를 차단한 수신자는 멘션/푸시 대상에서 제외 (단일 쿼리 — @all 대량 멘션 N+1 회피)
-      const blockedRows = pushRecipientIds.length
-        ? await prisma.userBlock.findMany({
-            where: { blockedId: socket.user.id, blockerId: { in: pushRecipientIds } },
-            select: { blockerId: true },
-          })
-        : [];
-      const blockedBySet = new Set(blockedRows.map((r) => r.blockerId));
-      const finalPushIds = pushRecipientIds.filter((uid) => !blockedBySet.has(uid));
-      // 이 채널을 '끄기(NONE)'로 설정한 수신자는 푸시 제외 (차단 필터와 동일하게 단일 쿼리)
-      const mutedRows = finalPushIds.length
-        ? await prisma.channelNotificationSetting.findMany({
-            where: { channelId: parsed.data.channelId, userId: { in: finalPushIds }, level: 'NONE' },
-            select: { userId: true },
-          })
-        : [];
-      const notifyPushIds = excludeMutedRecipients(finalPushIds, new Set(mutedRows.map((r) => r.userId)));
-      if (notifyPushIds.length > 0) {
-        // 멘션/DM 수신자와 'ALL' 전용 구독자를 분리 — 제목("멘션했습니다" vs 일반)과 뱃지를 다르게.
-        const mentionSet = new Set(mentionRecipientIds);
-        const mentionPushIds = notifyPushIds.filter((id) => mentionSet.has(id));
-        const allOnlyPushIds = notifyPushIds.filter((id) => !mentionSet.has(id));
-        // 전체 fire-and-forget(푸시가 메시지 fanout을 막지 않도록). 토큰 조회는 sendPushToUsers가 1회 배치.
-        void (async () => {
-          // 뱃지 = 수신자별 미읽음 멘션 수(groupBy 1회).
-          const unread = await prisma.notification.groupBy({
-            by: ['userId'],
-            where: { userId: { in: notifyPushIds }, isRead: false },
-            _count: { _all: true },
-          });
-          const realUnread = new Map(unread.map((u) => [u.userId, u._count._all]));
-          const base = {
-            userName: socket.user.name,
-            content: message.content,
-            channelId: parsed.data.channelId,
-            classId: channel.classId,
-            isDirectMessage: channel.type === 'DM',
-          };
-          // 멘션/DM 그룹 — fanout이 notification 이미 생성, 없으면 기본 1(기존 동작).
-          if (mentionPushIds.length > 0) {
-            await sendPushToUsers(mentionPushIds, buildPushPayload({ ...base, mentioned: true }), realUnread);
-          }
-          // ALL 전용 그룹 — 일반 제목, 뱃지는 실제 미읽음(없으면 0 — 기존 뱃지를 1로 덮지 않음).
-          if (allOnlyPushIds.length > 0) {
-            const allBadge = new Map(allOnlyPushIds.map((id) => [id, realUnread.get(id) ?? 0]));
-            await sendPushToUsers(allOnlyPushIds, buildPushPayload({ ...base, mentioned: false }), allBadge);
-          }
-        })().catch((e) => console.error('[push] send 실패', e));
-      }
+      void dispatchMentionPush({
+        channelId: parsed.data.channelId,
+        senderId: socket.user.id,
+        senderName: socket.user.name,
+        content: message.content,
+        classId: channel.classId,
+        isDirectMessage: channel.type === 'DM',
+        mentionRecipientIds,
+      }).catch((e) => console.error('[push] send 실패', e));
 
       const broadcastPayload = {
         id: message.id,

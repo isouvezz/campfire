@@ -13,6 +13,7 @@ import { registerVideoHandlers } from './socket/video-handler.js';
 import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
 import { registerLectureCallHandler } from './socket/lecture-call-handler.js';
+import { handleMentionPushRequest } from './lib/push/dispatch-mention-push.js';
 import { registry, socketConnectionsGauge } from './lib/metrics.js';
 import { initAutoMessageScheduler, syncJob } from './scheduler/auto-messages.js';
 import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.js';
@@ -129,6 +130,13 @@ async function start(): Promise<void> {
   } catch (err) {
     console.error('[api] redis connection failed, running without adapter:', err);
   }
+
+  // 크로스 프로세스 푸시 — web(REST 메시지 경로)은 별도 프로세스라 FCM/APNS를 직접 못 보낸다.
+  // serverSideEmit('push:request')을 redis 어댑터로 받아 여기(api)서 발송. (api는 스케줄러
+  // 싱글톤 제약으로 단일 노드라 중복 발송 없음.) 어댑터 미연결 시엔 전달 자체가 안 와 무해.
+  io.on('push:request', (payload: unknown) => {
+    void handleMentionPushRequest(payload).catch((e) => console.error('[push:request] failed', e));
+  });
 
   // Socket.io 인증
   io.use(socketAuthMiddleware);

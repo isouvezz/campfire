@@ -89,8 +89,8 @@ export async function fanoutUserMentions(ctx: FanoutCtx, userIds: string[]): Pro
   return finalIds;
 }
 
-/** @all 멘션 — 채널 가시 사용자 전원(본인 제외)에게 GROUP_MENTION 생성. */
-export async function fanoutAllMentions(ctx: FanoutCtx): Promise<void> {
+/** @all 멘션 — 채널 가시 사용자 전원(본인 제외)에게 GROUP_MENTION 생성. 수신자 id 반환(푸시용). */
+export async function fanoutAllMentions(ctx: FanoutCtx): Promise<string[]> {
   const { channelId, classId, isPrivateChannel, senderId, messageId } = ctx;
   let visibleIds: Set<string>;
   if (isPrivateChannel) {
@@ -115,9 +115,11 @@ export async function fanoutAllMentions(ctx: FanoutCtx): Promise<void> {
     visibleIds = new Set([...enrolled.map((e) => e.userId), ...admins.map((u) => u.id)]);
   }
   visibleIds.delete(senderId);
-  if (visibleIds.size === 0) return;
+  if (visibleIds.size === 0) return [];
+  const finalIds = [...visibleIds];
   await prisma.notification.createMany({
-    data: [...visibleIds].map((userId) => ({ userId, type: 'GROUP_MENTION' as const, messageId, channelId, isRead: false })),
+    data: finalIds.map((userId) => ({ userId, type: 'GROUP_MENTION' as const, messageId, channelId, isRead: false })),
     skipDuplicates: true,
   });
+  return finalIds;
 }
