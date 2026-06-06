@@ -19,7 +19,7 @@ export function LectureEntry({ classId, canOpen = false }: LectureEntryProps) {
       <button
         type="button"
         onClick={() => router.push(`/c/${classId}/video`)}
-        className="flex w-full items-center gap-2 rounded-lg border border-[#ff60008c] bg-surface-raised px-3 py-2.5 text-sm font-semibold text-foreground-strong shadow-sm transition-colors hover:bg-hover dark:border-0 dark:bg-gradient-to-r dark:from-[#2b2d31] dark:to-[#26282d] dark:shadow-none dark:hover:from-[#33363c] dark:hover:to-[#2c2e35]"
+        className="flex w-full items-center gap-2 rounded-lg border border-[#ff60008c] bg-surface-raised px-3 py-2.5 text-sm font-semibold text-foreground-strong shadow-sm transition-colors hover:bg-campfire-50 dark:border-0 dark:bg-gradient-to-r dark:from-[#2b2d31] dark:to-[#26282d] dark:shadow-none dark:hover:from-[#33363c] dark:hover:to-[#2c2e35]"
         aria-label={open ? '강의 입장' : '강의 (채팅 가능)'}
       >
         <Video size={16} className="shrink-0 text-campfire-500 dark:text-orange-400" aria-hidden />
