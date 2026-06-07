@@ -39,7 +39,7 @@ import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { ClassSettingsModal } from '@/components/ui/ClassSettingsModal';
-import { TAB_IDS, type TabId as ClassSettingsTabId } from '@/components/ui/ClassSettingsModal/_lib';
+import { TAB_IDS, canEditClassSettings, type TabId as ClassSettingsTabId } from '@/components/ui/ClassSettingsModal/_lib';
 import { DailyPopupViewer } from '@/components/ui/DailyPopupViewer';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { useSession } from 'next-auth/react';
@@ -509,16 +509,23 @@ export function AppShell() {
 
   // `?settings=<tab>` 딥링크 → 클래스 설정 모달 자동 오픈 (선택된 클래스가 있어야 함).
   // 캡처 후 URL에서 query param 제거 — 새로고침해도 다시 안 열림. Sidebar에서 hoist (Task 10).
+  // 클래스 설정 모달은 관리자 전용(ProfileFooter 버튼과 동일 게이트) — 그룹멘션 팝업 링크 등으로
+  // 권한 없는 사용자가 딥링크로 모달을 여는 것을 차단. 권한 없으면 열지 않고 param만 제거.
   useEffect(() => {
     const tab = searchParams?.get('settings');
-    if (tab && (TAB_IDS as readonly string[]).includes(tab) && selectedClassId) {
+    if (!tab || !(TAB_IDS as readonly string[]).includes(tab) || !selectedClassId) return;
+    const isAdmin = session?.user?.role === 'ADMIN';
+    const cls = classes.find((c) => c.classId === selectedClassId);
+    // 비-admin은 enrollment(클래스 목록) 로드 전이면 판정 보류 — param 보존하고 다음 렌더에서 재시도.
+    if (!isAdmin && !cls) return;
+    if (canEditClassSettings(cls?.role, isAdmin)) {
       setClassSettingsInitialTab(tab as ClassSettingsTabId);
       setIsClassSettingsOpen(true);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('settings');
-      window.history.replaceState({}, '', url.pathname + url.search);
     }
-  }, [searchParams, selectedClassId]);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('settings');
+    window.history.replaceState({}, '', url.pathname + url.search);
+  }, [searchParams, selectedClassId, classes, session?.user?.role]);
 
   // `?msg=<id>` 딥링크(메시지 링크 복사·외부 진입) → 해당 메시지로 스크롤·하이라이트.
   // in-app 네비(검색/멘션/스레드)는 onNavigate로 targetMessageId를 직접 세팅하지만, 붙여넣어 진입한

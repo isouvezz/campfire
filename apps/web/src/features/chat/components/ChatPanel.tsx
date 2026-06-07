@@ -972,6 +972,7 @@ export function ChatPanel({
           token={groupPopup.token}
           position={groupPopup.position}
           onClose={() => setGroupPopup(null)}
+          canManage={canManage}
         />
       )}
 

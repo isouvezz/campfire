@@ -33,6 +33,10 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
   useEscClose(onClose);
   const focusTrapRef = useFocusTrap<HTMLDivElement>();
 
+  // 방어선 — 클래스 설정 모달은 관리자 전용. 진입점(ProfileFooter 버튼·딥링크)이 이미 게이팅하지만
+  // 권한 없는 사용자에게는 어떤 경로로도 렌더되지 않도록 모달 자체에서도 차단(이중 방어).
+  if (!canModerate) return null;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in"

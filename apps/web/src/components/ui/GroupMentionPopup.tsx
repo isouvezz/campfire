@@ -10,6 +10,8 @@ interface GroupMentionPopupProps {
   token: string;
   position?: { x: number; y: number };
   onClose: () => void;
+  /** 그룹 관리 권한(관리역할/ADMIN). 클래스 설정 모달은 관리자 전용이라, 권한 있을 때만 '그룹 관리에서 보기' 노출. */
+  canManage?: boolean;
 }
 
 interface GroupDetail {
@@ -29,7 +31,7 @@ interface GroupDetail {
  * - position 기준으로 클릭 좌표 옆에 띄움 (UserProfilePopup과 동일 패턴)
  * - 외부 클릭/Esc로 닫힘
  */
-export function GroupMentionPopup({ classId, token, position, onClose }: GroupMentionPopupProps) {
+export function GroupMentionPopup({ classId, token, position, onClose, canManage = false }: GroupMentionPopupProps) {
   const [detail, setDetail] = useState<GroupDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -183,8 +185,8 @@ export function GroupMentionPopup({ classId, token, position, onClose }: GroupMe
         )}
       </div>
 
-      {/* 푸터 — 그룹 관리 페이지 링크 */}
-      {detail && (
+      {/* 푸터 — 그룹 관리 페이지 링크. 클래스 설정 모달은 관리자 전용이라 권한 있을 때만 노출. */}
+      {detail && canManage && (
         <Link
           href={`/c/${classId}/chat?settings=groups`}
           onClick={onClose}
