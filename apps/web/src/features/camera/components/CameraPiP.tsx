@@ -283,7 +283,7 @@ export function CameraPiP() {
           <PipDeviceMenu />
           <button
             onClick={toggleMinimized}
-            className="rounded p-2 bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground"
+            className="rounded p-1.5 bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground"
             title={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
             aria-label={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
           >
@@ -291,7 +291,7 @@ export function CameraPiP() {
           </button>
           <button
             onClick={() => setUserEnabled(!userEnabled)}
-            className={`rounded p-2 ${
+            className={`rounded p-1.5 ${
               isCamOff
                 ? 'bg-control text-muted-foreground'
                 : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'
