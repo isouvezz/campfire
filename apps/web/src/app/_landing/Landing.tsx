@@ -94,20 +94,29 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
           />
         ))}
       </div>
-      {/* 별자리 연결선 — 운영 배포 버전 그대로(4개, slice) */}
+      {/* 별자리 연결선 — 위쪽 2개만 아래로(translate Y) 내려 와이드 화면에서 잘 보이게. 아래 2개는 운영 그대로. */}
       <svg className={styles['constellation']} viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden>
-        <g stroke="rgba(120,150,220,0.25)" strokeWidth="1" fill="none">
-          <path d="M60 90 L220 160 L130 290 L60 90 M220 160 L380 100 M380 100 L490 200" />
-          <path d="M800 70 L920 160 L830 280 L800 70 M920 160 L770 190" />
-          <path d="M150 760 L300 700 L260 560 M300 700 L470 740" />
-          <path d="M720 820 L850 720 L930 840 M850 720 L760 620" />
-        </g>
-        <g fill="rgba(150,180,240,0.8)">
-          <circle cx="60" cy="90" r="3" /><circle cx="220" cy="160" r="3" /><circle cx="130" cy="290" r="2.5" />
-          <circle cx="380" cy="100" r="2.5" /><circle cx="490" cy="200" r="2" />
-          <circle cx="800" cy="70" r="3" /><circle cx="920" cy="160" r="3" /><circle cx="830" cy="280" r="2.5" /><circle cx="770" cy="190" r="2" />
-          <circle cx="150" cy="760" r="2.5" /><circle cx="300" cy="700" r="3" /><circle cx="260" cy="560" r="2" /><circle cx="470" cy="740" r="2.5" />
-          <circle cx="720" cy="820" r="2.5" /><circle cx="850" cy="720" r="3" /><circle cx="930" cy="840" r="2.5" /><circle cx="760" cy="620" r="2" />
+        <g stroke="rgba(120,150,220,0.25)" strokeWidth="1" fill="rgba(150,180,240,0.8)">
+          {/* 좌상단 — 아래로 */}
+          <g transform="translate(0, 110)">
+            <path fill="none" d="M60 90 L220 160 L130 290 L60 90 M220 160 L380 100 M380 100 L490 200" />
+            <circle cx="60" cy="90" r="3" /><circle cx="220" cy="160" r="3" /><circle cx="130" cy="290" r="2.5" /><circle cx="380" cy="100" r="2.5" /><circle cx="490" cy="200" r="2" />
+          </g>
+          {/* 우상단 — 아래로 */}
+          <g transform="translate(0, 110)">
+            <path fill="none" d="M800 70 L920 160 L830 280 L800 70 M920 160 L770 190" />
+            <circle cx="800" cy="70" r="3" /><circle cx="920" cy="160" r="3" /><circle cx="830" cy="280" r="2.5" /><circle cx="770" cy="190" r="2" />
+          </g>
+          {/* 좌하단 — 운영 그대로 */}
+          <g>
+            <path fill="none" d="M150 760 L300 700 L260 560 M300 700 L470 740" />
+            <circle cx="150" cy="760" r="2.5" /><circle cx="300" cy="700" r="3" /><circle cx="260" cy="560" r="2" /><circle cx="470" cy="740" r="2.5" />
+          </g>
+          {/* 우하단 — 운영 그대로 */}
+          <g>
+            <path fill="none" d="M720 820 L850 720 L930 840 M850 720 L760 620" />
+            <circle cx="720" cy="820" r="2.5" /><circle cx="850" cy="720" r="3" /><circle cx="930" cy="840" r="2.5" /><circle cx="760" cy="620" r="2" />
+          </g>
         </g>
       </svg>
 
