@@ -1,6 +1,10 @@
 'use client';
 
 let audioContext: AudioContext | null = null;
+// 중복 방지 — 같은 알림이 여러 경로(전역 멘션 핸들러 + 열린 채널 useMessages)에서
+// 동시에 울리지 않도록 최소 간격을 둔다.
+let lastPlayedAt = 0;
+const MIN_INTERVAL_MS = 250;
 
 /**
  * 디스코드 스타일 2음 알림 사운드
@@ -8,6 +12,10 @@ let audioContext: AudioContext | null = null;
  */
 export function playNotificationSound() {
   try {
+    const nowMs = Date.now();
+    if (nowMs - lastPlayedAt < MIN_INTERVAL_MS) return;
+    lastPlayedAt = nowMs;
+
     if (!audioContext) {
       audioContext = new AudioContext();
     }

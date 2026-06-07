@@ -58,7 +58,8 @@ import { useFacePresence } from '@/features/camera/hooks/useFacePresence';
 import { CameraPiP } from '@/features/camera/components/CameraPiP';
 import { CameraPromptModal } from '@/features/camera/components/CameraPromptModal';
 import { setSelfStatus, isSelfDnd } from '@/lib/self-status';
-import { getChannelLevel, hydrateMutedChannels, hydrateLevels } from '@/lib/notification-settings';
+import { getChannelLevel, hydrateMutedChannels, hydrateLevels, isSoundEnabled } from '@/lib/notification-settings';
+import { playNotificationSound } from '@/lib/notification-sound';
 import { isDesktop, onDesktopNavigate, pushBadge, requestFocusNavigate } from '@/lib/desktop-bridge';
 import { isNativeMobile, initMobilePush, hideSplash, initStatusBar, initBackButton, pushBackHandler, hapticLight, onAppResume } from '@/lib/mobile-bridge';
 import { connectionBannerState } from './connection-banner-state';
@@ -380,6 +381,9 @@ export function AppShell() {
         level: getChannelLevel(payload.channelId),
       });
       if (notify) {
+        // 멘션/DM 알림 시 알림음 — 보고 있든(토스트) 아니든(OS 알림) 공통. DND·활성채널 억제는
+        // shouldNotifyMention이 이미 처리. 전역 소리 토글만 추가로 확인(중복 방지는 사운드 측 가드).
+        if (isSoundEnabled()) playNotificationSound();
         const ch = channelsRef.current.find((c) => c.id === payload.channelId);
         // 메시지의 실제 classId를 권위로 사용 — 다른 클래스 채널 알림이 활성 클래스로 잘못 열리던 버그 방지.
         const { url, isDm } = notificationTarget({
