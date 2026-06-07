@@ -163,7 +163,8 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
   );
 
   return (
-    <div className="flex h-full min-h-0 overflow-y-auto flex-col items-center justify-start gap-4 p-4">
+    <div className="h-full overflow-y-auto">
+      <div className="flex min-h-full flex-col items-center justify-center gap-4 p-4">
       {lastDisconnectReason === 'lost' && (
         <div className="w-full max-w-sm rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-center text-sm text-amber-600 dark:text-amber-300">
           연결이 끊겼습니다. 다시 참여하려면 아래 버튼을 누르세요.
@@ -266,6 +267,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
             <MessagesSquare size={18} />
           </button>
         )}
+      </div>
       </div>
     </div>
   );
