@@ -312,9 +312,9 @@ describe('LOGIN_CARD_CLASSNAME', () => {
   });
 
   it('carries raised card surface distinct from page bg (layer contract)', () => {
-    // 카드와 페이지 배경이 시각 계층(layer)을 만든다 — 같은 토큰이 되면 카드 경계 사라진다.
-    // 카드=surface-raised(가장 밝은 표면), 페이지=code-bg → 라이트/다크 모두 대비 유지.
-    expect(LOGIN_CARD_CLASSNAME).toMatch(/bg-surface-panel/);
+    // 우주 배경 위 글래스 카드 — 반투명 흰 표면 + 블러로 배경과 시각 계층(layer)을 만든다.
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/bg-white\//);
+    expect(LOGIN_CARD_CLASSNAME).toMatch(/backdrop-blur/);
     expect(LOGIN_CARD_CLASSNAME).not.toMatch(/bg-code-bg\b/);
   });
 

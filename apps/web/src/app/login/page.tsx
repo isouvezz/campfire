@@ -3,9 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  BRANDING_HEADER_CLASSNAME,
-  BRAND_TAGLINE_CLASSNAME,
-  BRAND_TITLE_CLASSNAME,
   CARD_OUTER_WRAPPER_CLASSNAME,
   ERROR_ALERT_CLASSNAME,
   ERROR_ALERT_PROPS,
@@ -14,16 +11,15 @@ import {
   LABEL_CLASSNAME,
   LOGIN_API_ENDPOINT,
   LOGIN_CARD_CLASSNAME,
-  LOGO_BADGE_CLASSNAME,
-  LOGO_EMOJI_CLASSNAME,
   NETWORK_ERROR,
-  PAGE_CONTAINER_CLASSNAME,
   buildLoginRequestInit,
   getSubmitAriaProps,
   parseLoginErrorMessage,
   resolveSafeCallbackUrl,
   validateLoginInput,
 } from './_lib';
+import { SpaceBackground } from '../_landing/SpaceBackground';
+import { AuthHeader } from '../_landing/AuthHeader';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -71,18 +67,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className={PAGE_CONTAINER_CLASSNAME}>
+    <SpaceBackground className="flex min-h-[100dvh] flex-col text-white">
+      <AuthHeader />
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4">
       <div className={CARD_OUTER_WRAPPER_CLASSNAME}>
-        {/* 로고 + 브랜딩 */}
-        <div className={BRANDING_HEADER_CLASSNAME}>
-          <div className={LOGO_BADGE_CLASSNAME}>
-            <span className={LOGO_EMOJI_CLASSNAME}>🔥</span>
-          </div>
-          <h1 className={BRAND_TITLE_CLASSNAME}>Campfire</h1>
-          <p className={BRAND_TAGLINE_CLASSNAME}>멋쟁이사자처럼 교육 플랫폼</p>
-        </div>
-
-        {/* 로그인 카드 */}
+        {/* 로그인 카드(글래스) — 별도 로고/브랜딩 없이 폼만 */}
         <div className={LOGIN_CARD_CLASSNAME}>
           <form onSubmit={handleSubmit} className={FORM_CLASSNAME}>
             <div>
@@ -153,10 +142,11 @@ export default function LoginPage() {
         </div>
 
         {/* 하단 정보 */}
-        <p className="mt-6 text-center text-xs text-faint-foreground">
+        <p className="mt-6 text-center text-xs text-white/40">
           © 2026 멋쟁이사자처럼. All rights reserved.
         </p>
       </div>
-    </div>
+      </main>
+    </SpaceBackground>
   );
 }

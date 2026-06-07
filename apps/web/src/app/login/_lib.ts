@@ -85,19 +85,20 @@ export function getSubmitAriaProps(isLoading: boolean): {
 
 // 입력 필드(email/password) 공유 className. page.tsx의 두 input(email, password)이
 // 동일한 시각 스타일을 가져 중복 인라인 노출되던 것을 단일 source로 통합한다.
+// 우주 배경 글래스 카드용 — 반투명 입력 + 흰 텍스트.
 export const INPUT_CLASSNAME =
-  'w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40 dark:border-control/80 dark:bg-hover/80';
+  'w-full rounded-lg border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder-white/40 transition-colors focus:border-orange-400/60 focus:outline-none focus:ring-1 focus:ring-orange-400/40';
 
 // 입력 라벨(이메일/비밀번호) 공유 className. 두 label이 동일 typography를 갖던
 // 중복을 제거하고 디자인 시스템 변경 시 한 곳만 수정하면 되도록 한다.
 export const LABEL_CLASSNAME =
-  'mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground';
+  'mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400';
 
 // 에러 alert 영역의 시각 token. role=alert 배너의 배경/패딩/타이포그래피를
 // page.tsx의 인라인 className 대신 단일 source로 통합한다. 색상(red-950/red-400)은
 // 위험 상태 시각 신호로 디자인 토큰 계약의 일부이므로 회귀 방지를 위해 잠근다.
 export const ERROR_ALERT_CLASSNAME =
-  'flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400';
+  'flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/15 px-3 py-2.5 text-sm text-red-300';
 
 // 로그인 페이지 outer container className. min-h-screen + flex centering으로 카드를
 // 뷰포트 정중앙에 배치하고 다크 배경(#1e1f22)을 page level에서 잠근다. page.tsx에
@@ -108,8 +109,9 @@ export const PAGE_CONTAINER_CLASSNAME =
 // 로그인 카드(input/error/submit를 감싸는 panel) 시각 디자인-토큰.
 // rounded + border + dark bg + shadow는 카드가 배경과 분리된 surface로 읽히게 하는
 // 디자인 계약의 일부. backdrop-blur는 레이어 깊이를 만든다. 회귀 방지 위해 잠근다.
+// 우주 배경 위 글래스 카드 — 반투명 + 블러 + 옅은 흰 보더로 '떠있는' 유리 느낌.
 export const LOGIN_CARD_CLASSNAME =
-  'rounded-xl border border-border-strong bg-surface-panel/90 p-6 shadow-xl backdrop-blur-sm';
+  'rounded-2xl border border-white/10 bg-white/5 p-6 shadow-2xl backdrop-blur-md';
 
 // 브랜딩 헤더(로고 + 제목 + 태그라인을 감싸는 영역) className. mb-8로 카드와 간격을 두고
 // text-center로 모든 자식을 가로 정렬한다. web/admin 로그인 페이지 모두 동일 invariant.
@@ -136,7 +138,7 @@ export const FORM_CLASSNAME = 'space-y-4';
 // max-w-sm으로 폭을 잠궈 모바일/데스크탑 모두 카드 폭이 일정하게 보이게 한다.
 // animate-fade-in은 페이지 진입 시 부드럽게 등장하는 시각 contract — 회귀로 사라지면
 // 카드가 갑자기 튀어나와 사용자에게 거친 인상을 남긴다. web/admin 동일 invariant.
-export const CARD_OUTER_WRAPPER_CLASSNAME = 'w-full max-w-sm animate-fade-in';
+export const CARD_OUTER_WRAPPER_CLASSNAME = 'relative z-10 w-full max-w-sm animate-fade-in';
 
 // 로고 뱃지 안의 emoji span className. text-3xl이 emoji 크기 contract —
 // 너무 작으면 brand 가독성 손실, 너무 크면 16x16 박스 밖으로 넘친다.
