@@ -1,5 +1,13 @@
 // Campfire — Phase 1 초기 스키마
 // Review Gate 영역: 변경 시 프로젝트 오너 승인 필요
+//
+// ⚠️ Prisma 밖에서 raw SQL 마이그레이션으로 생성된 스키마 객체(이 파일에 없음 → drift detection 미감지).
+//    `prisma migrate dev`는 안전(diff라 안 건드림)하나, `prisma migrate reset`은 전체 재실행으로 모두 재생성됨.
+//    ⚠️ migrate reset 후 아래 객체 누락 시 런타임 불변식 깨짐 — 신규 환경/리셋 시 적용 여부 확인할 것:
+//    1. GIN FTS 인덱스 `idx_messages_content_fts` (messages.content) — 검색. 없으면 ILIKE 폴백(조용히 저하).
+//    2. BEFORE DELETE 트리거 `enrollment_delete_cleanup_groups` (+함수) — enrollment 삭제 시 그룹멤버십 정리. 없으면 orphan.
+//    3. 부분 유니크 인덱스 `channels_class_id_lecture_key` (channels WHERE type='LECTURE') — 클래스당 LECTURE 채널 1개. 없으면 중복 생성 가능.
+//    (각 정의: prisma/migrations/{20260423_add_fts_index, 20260507200000_enrollment_delete_trigger_groups, 20260606214225_lecture_channel_unique})
 
 generator client {
   provider = "prisma-client-js"

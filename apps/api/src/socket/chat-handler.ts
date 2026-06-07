@@ -406,9 +406,6 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       });
 
       // 본인 제외 브로드캐스트 (본인은 ack에서 낙관적 메시지를 확정)
-      // [임시 진단] 그 채널 room의 구독 소켓 수 — 수신자 구독 여부 확정용.
-      const subRoom = io.sockets.adapter.rooms.get(`channel:${parsed.data.channelId}`);
-      console.log(`[msg-debug] ch=${parsed.data.channelId} subscribers=${subRoom?.size ?? 0} from=${socket.user.id}`);
       socket.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', broadcastPayload);
     } catch (err) {
       chatMessagesCounter.inc({ status: 'error' });
