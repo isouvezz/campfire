@@ -973,6 +973,7 @@ export function ChatPanel({
           position={groupPopup.position}
           onClose={() => setGroupPopup(null)}
           canManage={canManage}
+          onMemberClick={handleUserMentionClick}
         />
       )}
 

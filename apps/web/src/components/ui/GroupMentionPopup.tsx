@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Users, Hash, ExternalLink } from 'lucide-react';
+import { Hash, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
+import { Avatar } from './Avatar';
 
 interface GroupMentionPopupProps {
   classId: string;
@@ -12,6 +13,8 @@ interface GroupMentionPopupProps {
   onClose: () => void;
   /** 그룹 관리 권한(관리역할/ADMIN). 클래스 설정 모달은 관리자 전용이라, 권한 있을 때만 '그룹 관리에서 보기' 노출. */
   canManage?: boolean;
+  /** 멤버 클릭 시 — 해당 사용자 프로필 팝업 노출(ChatPanel의 @멘션 클릭 핸들러 재사용). */
+  onMemberClick?: (userName: string, e: React.MouseEvent) => void;
 }
 
 interface GroupDetail {
@@ -31,7 +34,7 @@ interface GroupDetail {
  * - position 기준으로 클릭 좌표 옆에 띄움 (UserProfilePopup과 동일 패턴)
  * - 외부 클릭/Esc로 닫힘
  */
-export function GroupMentionPopup({ classId, token, position, onClose, canManage = false }: GroupMentionPopupProps) {
+export function GroupMentionPopup({ classId, token, position, onClose, canManage = false, onMemberClick }: GroupMentionPopupProps) {
   const [detail, setDetail] = useState<GroupDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -117,29 +120,39 @@ export function GroupMentionPopup({ classId, token, position, onClose, canManage
         zIndex: 60,
         ...(position ? {} : { transform: 'translate(-50%, -50%)' }),
       }}
-      className="w-72 max-h-[80vh] overflow-y-auto rounded-lg border border-border-strong bg-surface-raised dark:border-control dark:bg-surface-panel shadow-2xl"
+      className="flex w-72 max-h-[80vh] flex-col overflow-hidden rounded-lg border border-border-strong bg-surface-raised dark:border-control dark:bg-surface-panel shadow-2xl"
     >
-      {/* 헤더 */}
-      <div className="flex items-center gap-2 border-b border-border-strong bg-surface-panel/50 px-4 py-3">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-700/40 text-xs font-bold text-orange-700 dark:text-orange-300">@</div>
+      {/* 헤더 — 고정. 그룹명 + 멤버 수. */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border-strong bg-surface-panel/50 px-4 py-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-xs font-bold text-orange-700 dark:text-orange-300">@</div>
         <div className="min-w-0 flex-1">
           {isLoading ? (
             <div className="h-3 w-32 animate-pulse rounded bg-control" />
           ) : detail ? (
-            <div className="truncate text-sm font-semibold text-foreground-strong">{detail.name}</div>
+            <>
+              <div className="truncate text-sm font-semibold text-foreground-strong">{detail.name}</div>
+              <div className="text-[11px] text-subtle-foreground">멤버 {detail.members.length}명</div>
+            </>
           ) : (
             <div className="text-sm text-subtle-foreground">그룹을 찾을 수 없습니다</div>
           )}
         </div>
       </div>
 
-      {/* 본문 */}
-      <div className="max-h-72 overflow-y-auto">
+      {/* 설명 — 고정(있을 때). */}
+      {!isLoading && detail?.description && (
+        <div className="shrink-0 border-b border-border-strong/50 px-4 py-2 text-[11px] text-muted-foreground">
+          {detail.description}
+        </div>
+      )}
+
+      {/* 멤버 목록 — 스크롤 영역(많아도 깨지지 않게). 멤버 클릭 시 프로필 팝업. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {isLoading && (
-          <div className="space-y-2 px-4 py-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-2">
-                <div className="h-6 w-6 animate-pulse rounded-full bg-control" />
+          <div className="space-y-1 px-1">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-center gap-2 px-1 py-1.5">
+                <div className="h-7 w-7 animate-pulse rounded-full bg-control" />
                 <div className="h-3 w-24 animate-pulse rounded bg-control" />
               </div>
             ))}
@@ -147,41 +160,28 @@ export function GroupMentionPopup({ classId, token, position, onClose, canManage
         )}
 
         {!isLoading && notFound && (
-          <div className="px-4 py-6 text-center text-xs text-subtle-foreground">
+          <div className="px-3 py-6 text-center text-xs text-subtle-foreground">
             <p>이 채널의 그룹 목록에서 해당 그룹을 찾을 수 없습니다.</p>
             <p className="mt-1 text-faint-foreground">삭제됐거나 다른 클래스 그룹일 수 있습니다.</p>
           </div>
         )}
 
         {!isLoading && detail && (
-          <>
-            {detail.description && (
-              <div className="border-b border-border-strong/50 px-4 py-2 text-[11px] text-muted-foreground">
-                {detail.description}
-              </div>
-            )}
-            <div className="px-3 py-2">
-              <div className="mb-1.5 flex items-center gap-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-subtle-foreground">
-                <Users size={10} />
-                <span>멤버 {detail.members.length}명</span>
-              </div>
-              {detail.members.length === 0 ? (
-                <p className="px-1 py-2 text-[11px] text-subtle-foreground">아직 멤버가 없습니다</p>
-              ) : (
-                detail.members.slice(0, 8).map((m) => (
-                  <div key={m.userId} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-hover/60">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-700 text-[10px] font-bold text-white">
-                      {m.userName.charAt(0)}
-                    </div>
-                    <span className="min-w-0 flex-1 truncate text-xs text-hover-foreground">{m.userName}</span>
-                  </div>
-                ))
-              )}
-              {detail.members.length > 8 && (
-                <p className="px-1 pt-1 text-[10px] text-faint-foreground">외 {detail.members.length - 8}명…</p>
-              )}
-            </div>
-          </>
+          detail.members.length === 0 ? (
+            <p className="px-2 py-3 text-[11px] text-subtle-foreground">아직 멤버가 없습니다</p>
+          ) : (
+            detail.members.map((m) => (
+              <button
+                key={m.userId}
+                type="button"
+                onClick={(e) => onMemberClick?.(m.userName, e)}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-hover/60"
+              >
+                <Avatar userId={m.userId} name={m.userName} size="sm" />
+                <span className="min-w-0 flex-1 truncate text-sm text-hover-foreground">{m.userName}</span>
+              </button>
+            ))
+          )
         )}
       </div>
 
@@ -190,7 +190,7 @@ export function GroupMentionPopup({ classId, token, position, onClose, canManage
         <Link
           href={`/c/${classId}/chat?settings=groups`}
           onClick={onClose}
-          className="flex items-center justify-center gap-1.5 border-t border-border-strong bg-surface-panel/50 px-4 py-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover/60 hover:text-foreground-strong"
+          className="flex shrink-0 items-center justify-center gap-1.5 border-t border-border-strong bg-surface-panel/50 px-4 py-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover/60 hover:text-foreground-strong"
         >
           <Hash size={11} />
           <span>그룹 관리에서 보기</span>
