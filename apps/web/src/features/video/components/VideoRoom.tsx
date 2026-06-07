@@ -25,7 +25,6 @@ import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, DisconnectReason
 import type { DisconnectReason as UseLiveKitDisconnectReason } from '../hooks/useLiveKit';
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell, Power, MessageSquare } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
-import { MobileCallBar } from '@/features/call/MobileCallBar';
 import type { LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import { clientLog } from '@/lib/client-logger';
@@ -1892,7 +1891,7 @@ function ConnectionBanner() {
   );
 }
 
-export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, channelName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator, aiSummaryEnabled, chatOpen, onToggleChat, onCloseChat }: VideoRoomProps) {
+export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, showRecording, canViewAttendance, canCallAbsent, classId, roomName, lectureMode = 'publisher', onSwitchToPublisher, onNavigateDm, recordingActive, isModerator, aiSummaryEnabled, chatOpen, onToggleChat, onCloseChat }: VideoRoomProps) {
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   function handleError(err: Error) {
@@ -1983,22 +1982,11 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
         />
       )}
       {mode === 'pip' && (
-        <>
-          <div className="hidden md:block">
-            <PiPView
-              onMaximize={() => onToggleMode?.()}
-              onClose={onDisconnect}
-            />
-          </div>
-          <div className="md:hidden">
-            <MobileCallBar
-              channelName={channelName ?? ''}
-              variant="video"
-              onLeave={onDisconnect}
-              onExpand={() => onToggleMode?.()}
-            />
-          </div>
-        </>
+        // 모바일·데스크톱 모두 플로팅 PiP(카메라 PiP와 동일). 이전 모바일 통화 바(MobileCallBar)는 제거.
+        <PiPView
+          onMaximize={() => onToggleMode?.()}
+          onClose={onDisconnect}
+        />
       )}
     </LiveKitRoom>
   );

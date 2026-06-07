@@ -16,8 +16,6 @@ import { ScreenShareStage, ScreenShareSelector } from './ScreenShareStage';
 import { VoiceTile } from './VoiceTile';
 import { VoiceControlBar } from './VoiceControlBar';
 import { VoicePiPView } from './VoicePiPView';
-import { MobileCallBar } from '@/features/call/MobileCallBar';
-import { useIsDesktop } from '@/lib/use-media-query';
 
 export type { VoiceParticipantState } from './_lib';
 
@@ -85,26 +83,14 @@ function VoiceParticipants() {
 
 /**
  * 활성 음성 채널이 아닌 화면을 볼 때의 PiP 호스트.
- * 데스크톱은 드래그·리사이즈 미니 영상(VoicePiPView, document.body로 portal),
- * 모바일은 채팅 헤더 아래 통화 바(MobileCallBar, #mobile-callbar-slot로 portal).
- * 두 컴포넌트 모두 portal로 부모(hidden 호스트)를 벗어나므로 CSS hidden 대신 JS 미디어쿼리로 분기한다.
+ * 모바일·데스크톱 모두 드래그·리사이즈 플로팅 미니 영상(VoicePiPView, document.body로 portal) — 카메라 PiP와 동일.
+ * (이전엔 모바일에서 통화 바(MobileCallBar)로 분기했으나, 플로팅 PiP로 통일.)
  */
-function VoicePipHost({ channelName, onMaximize, onLeave }: { channelName: string; onMaximize?: () => void; onLeave?: () => void }) {
-  const isDesktop = useIsDesktop();
-  return isDesktop ? (
-    <VoicePiPView onMaximize={() => onMaximize?.()} onClose={() => onLeave?.()} />
-  ) : (
-    <MobileCallBar
-      channelName={channelName}
-      variant="voice"
-      onLeave={() => onLeave?.()}
-      onExpand={() => onMaximize?.()}
-      floating
-    />
-  );
+function VoicePipHost({ onMaximize, onLeave }: { onMaximize?: () => void; onLeave?: () => void }) {
+  return <VoicePiPView onMaximize={() => onMaximize?.()} onClose={() => onLeave?.()} />;
 }
 
-export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, onPipLeave, channelName, captureClassId }: VoiceRoomProps) {
+export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, onPipLeave, captureClassId }: VoiceRoomProps) {
   // showRecording / classId는 자동 녹화 도입(spec 2026-05-06-auto-recording) 이후
   // 음성 채널 미녹화 정책이라 내부에서 사용하지 않는다. 시그너처는 호출 site
   // 호환성을 위해 VoiceRoomProps에 그대로 유지.
@@ -145,7 +131,7 @@ export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, o
       <VoiceParticipants />
       <VoiceControlBar onLeave={onLeave} />
       <ScreenShareStage viewingSid={viewingSid} onSelect={selectShare} onClose={closeShare} userClosedRef={userClosedRef} />
-      {showPip && <VoicePipHost channelName={channelName ?? ''} onMaximize={onPipMaximize} onLeave={onPipLeave} />}
+      {showPip && <VoicePipHost onMaximize={onPipMaximize} onLeave={onPipLeave} />}
       <RoomAudioRenderer />
       <ParticipantPresenceMonitor />
       <ParticipantStateMonitor />

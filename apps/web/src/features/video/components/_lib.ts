@@ -103,15 +103,21 @@ export function clampPipPosition(
  * margin은 clamp의 기본 8px와 별개로, 첫 진입에서는 16px로 살짝 떨어뜨려 다른 UI 칩과의
  * 시각적 간격을 확보한다(기존 인라인 코드의 의도 그대로). 호출 측에서 override 가능.
  */
+/** 모바일 기본 PiP를 상단에서 띄울 오프셋(px) — 헤더 아래, 하단 채팅 입력창 회피. */
+export const PIP_MOBILE_TOP_OFFSET = 64;
+
 export function getPipDefaultPosition(
   elementWidth: number,
   elementHeight: number,
   viewport: Viewport,
   margin = 16,
 ): PipPosition {
+  // 모바일(<640): 우상단 — 하단 채팅 입력창(전송 버튼)을 가리지 않도록(카메라 PiP와 동일 방향).
+  // 데스크톱: 우하단(기존 동작 유지).
+  const isMobile = viewport.width < 640;
   return {
     x: viewport.width - elementWidth - margin,
-    y: viewport.height - elementHeight - margin,
+    y: isMobile ? PIP_MOBILE_TOP_OFFSET : viewport.height - elementHeight - margin,
   };
 }
 

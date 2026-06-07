@@ -143,9 +143,13 @@ export function VoicePiPView({ onMaximize, onClose }: { onMaximize: () => void; 
       setPosition(clampPipPosition(saved, w, h, viewport));
       return;
     }
-    // 기본 위치를 강의 PiP(우하단 기본값)보다 한 칸 위로 오프셋 — 강의+음성 동시 시 겹침 방지.
+    // 데스크톱(우하단 기본): 강의 PiP보다 한 칸 위로 오프셋 — 강의+음성 동시 시 겹침 방지.
+    // 모바일(우상단 기본 y=64): 추가 오프셋 시 헤더/상태바에 가려지므로 def 그대로(강의 PiP와 동일 위치).
+    //   (강의+음성 동시는 단일 LiveKit 컨텍스트 정책상 불가하므로 모바일 겹침 회피 불필요.)
     const def = getPipDefaultPosition(w, h, viewport);
-    setPosition(clampPipPosition({ x: def.x, y: def.y - h - 16 }, w, h, viewport));
+    const isMobile = viewport.width < 640;
+    const pos = isMobile ? def : { x: def.x, y: def.y - h - 16 };
+    setPosition(clampPipPosition(pos, w, h, viewport));
   }, []);
 
   // 창 리사이즈 시 viewport 밖으로 안 나가게 보정.

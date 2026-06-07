@@ -196,11 +196,18 @@ describe('getPipDefaultPosition', () => {
     });
   });
 
-  it('viewport보다 element가 크면 음수 좌표가 그대로 — 호출 측에서 clamp 필요', () => {
-    // 의도된 동작: default placement는 corner 고정이고, 좁은 viewport는 clampPipPosition이 처리
+  it('모바일(<640): 우상단 — y는 상단 오프셋(하단 입력창 회피), x는 음수 가능(clamp가 처리)', () => {
+    // 좁은 viewport(<640)는 모바일로 간주 → y는 상단 고정(PIP_MOBILE_TOP_OFFSET), x는 corner(음수면 clamp).
     expect(getPipDefaultPosition(320, 180, { width: 200, height: 150 })).toEqual({
       x: 200 - 320 - 16,
-      y: 150 - 180 - 16,
+      y: 64,
+    });
+  });
+
+  it('모바일 일반 viewport(390): 우상단', () => {
+    expect(getPipDefaultPosition(192, 108, { width: 390, height: 844 })).toEqual({
+      x: 390 - 192 - 16,
+      y: 64,
     });
   });
 });
