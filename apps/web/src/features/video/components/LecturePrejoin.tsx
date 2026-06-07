@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Video } from 'lucide-react';
+import { Video, MessagesSquare } from 'lucide-react';
 import { getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 import { MicLevelMeter } from '@/features/camera/components/MicLevelMeter';
 import { getPermissionUnblockGuide } from '@/features/camera/lib/permission-guide';
@@ -229,8 +229,19 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
           {isConnecting ? '연결 중...' : joinLabel ?? (mode === 'open' ? '강의 열기 및 참여' : '강의 참여')}
         </button>
         {onToggleChat && (
-          <button type="button" onClick={onToggleChat} className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground-strong hover:bg-hover dark:border-0 dark:bg-hover">
-            {chatOpen ? '채팅 닫기' : '채팅 열기'}
+          <button
+            type="button"
+            onClick={onToggleChat}
+            aria-label={chatOpen ? '채팅 닫기' : '채팅 열기'}
+            aria-pressed={chatOpen}
+            title={chatOpen ? '채팅 닫기' : '채팅 열기'}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+              chatOpen
+                ? 'border-orange-500/60 bg-orange-500/15 text-orange-600 dark:text-orange-300'
+                : 'border-border bg-surface text-foreground-strong hover:bg-hover dark:border-0 dark:bg-hover'
+            }`}
+          >
+            <MessagesSquare size={18} />
           </button>
         )}
       </div>
