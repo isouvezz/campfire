@@ -37,3 +37,11 @@ export { isOutsideRecordingWindow } from './recording-schedule';
 export * from './custom-emoji';
 export * from './file-types';
 export { resolveMentionedGroupIds } from './group-mentions';
+export {
+  scanProfanity,
+  maskProfanity,
+  formatProfanitySlackPayload,
+  PROFANITY_WORDS,
+  type ScanResult,
+  type ProfanitySlackInfo,
+} from './profanity-filter';

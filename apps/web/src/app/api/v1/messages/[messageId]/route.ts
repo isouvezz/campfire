@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { EditMessageSchema, isManagementRole } from '@campfire/shared';
+import { EditMessageSchema, isManagementRole, scanProfanity } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
+import { notifyProfanity } from '@/lib/moderation/notify-profanity';
 
 export const PATCH = withErrorHandler(async (req: Request, { params }: { params: Promise<{ messageId: string }> }) => {
   const session = await auth();
@@ -20,7 +21,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
 
   const message = await prisma.message.findUnique({
     where: { id: messageId, deletedAt: null },
-    include: { channel: { select: { classId: true } } },
+    include: { channel: { select: { classId: true, type: true, name: true } } },
   });
   if (!message) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
@@ -32,11 +33,27 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not authorized' } }, { status: 403 });
   }
 
+  const { masked, matches } = scanProfanity(parsed.data.content);
+
   const updated = await prisma.message.update({
     where: { id: messageId },
-    data: { content: parsed.data.content },
+    data: { content: masked },
     include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
+
+  if (matches.length > 0) {
+    notifyProfanity({
+      userId: session.user.id,
+      authorName: updated.user.name,
+      channelName: message.channel.name,
+      classId: message.channel.classId,
+      channelId: updated.channelId,
+      channelType: message.channel.type,
+      messageId: updated.id,
+      original: parsed.data.content,
+      matches,
+    });
+  }
 
   return NextResponse.json({
     data: {

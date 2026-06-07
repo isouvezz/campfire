@@ -64,6 +64,11 @@ export const env = {
   /** 클라이언트 번들에 inline되는 앱 버전. 빌드 타임 미주입 시 undefined. */
   appVersion: process.env['NEXT_PUBLIC_APP_VERSION'] || undefined,
 
+  /** 비속어 감지 알림 Slack 인커밍 웹훅 URL. 미설정 시 알림 no-op. server-only. */
+  slackModerationWebhookUrl: optionalNullable('SLACK_MODERATION_WEBHOOK_URL'),
+  /** 앱 공개 베이스 URL. Slack 알림 링크 생성에 사용. server-only. */
+  appBaseUrl: optional('APP_BASE_URL', 'https://campfire.likelion.net'),
+
   /** web → api 내부 호출 (AutoMessage 스케줄러 동기화) */
   internalScheduler: {
     url: optional('INTERNAL_SCHEDULER_URL', 'http://localhost:3001'),

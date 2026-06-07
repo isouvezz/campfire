@@ -39,4 +39,8 @@ export const config = {
   },
   /** orphan cleanup cron — true이면 삭제 안 하고 count만 로그. 운영 검증 후 false로 전환. */
   uploadOrphanCleanupDryRun: optional('UPLOAD_ORPHAN_CLEANUP_DRY_RUN', 'true').toLowerCase() !== 'false',
+  /** 비속어 감지 알림 Slack 인커밍 웹훅 URL. 미설정 시 알림 no-op. */
+  slackModerationWebhookUrl: optional('SLACK_MODERATION_WEBHOOK_URL', ''),
+  /** 앱 공개 베이스 URL. Slack 알림 링크 생성에 사용. */
+  appBaseUrl: optional('APP_BASE_URL', 'https://campfire.likelion.net'),
 } as const;

@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions, resolveMentionedGroupIds } from '@campfire/shared';
+import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions, resolveMentionedGroupIds, scanProfanity } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
@@ -13,6 +13,7 @@ import { isDmParticipant, getDmParticipants } from '../lib/dm-name.js';
 import { rateLimit } from './rate-limit.js';
 import { dispatchMentionPush } from '../lib/push/dispatch-mention-push.js';
 import { isBlockedBy } from '../lib/blocks.js';
+import { notifyProfanity } from '../lib/moderation/notify-profanity.js';
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -272,15 +273,31 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         ...mentionedUserIds.map((userId) => ({ type: 'user' as const, userId })),
       ];
 
+      const { masked, matches } = scanProfanity(parsed.data.content);
+
       const message = await prisma.message.create({
         data: {
           channelId: parsed.data.channelId,
           userId: socket.user.id,
-          content: parsed.data.content,
+          content: masked,
           mentions: mentionsData.length > 0 ? mentionsData : undefined,
         },
         include: { user: { select: { avatarUrl: true } } },
       });
+
+      if (matches.length > 0) {
+        notifyProfanity({
+          userId: socket.user.id,
+          authorName: socket.user.name,
+          channelName: channel.name,
+          classId: channel.classId,
+          channelId: parsed.data.channelId,
+          channelType: channel.type,
+          messageId: message.id,
+          original: parsed.data.content,
+          matches,
+        });
+      }
 
       // 그룹 mention 알림 fanout — 그룹 멤버 ∩ 채널 가시 사용자.
       // private 채널은 ChannelMember 또는 관리역할(INSTRUCTOR/ASSISTANT/MANAGER)/ADMIN만 가시. public 채널은 enrollment.
@@ -431,6 +448,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
     try {
       const message = await prisma.message.findUnique({
         where: { id: input.messageId, deletedAt: null },
+        include: { channel: { select: { classId: true, type: true, name: true } } },
       });
 
       if (!message) {
@@ -444,10 +462,26 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         return;
       }
 
+      const { masked, matches } = scanProfanity(parsed.data.content);
+
       const updated = await prisma.message.update({
         where: { id: input.messageId },
-        data: { content: parsed.data.content },
+        data: { content: masked },
       });
+
+      if (matches.length > 0) {
+        notifyProfanity({
+          userId: socket.user.id,
+          authorName: socket.user.name,
+          channelName: message.channel.name,
+          classId: message.channel.classId,
+          channelId: message.channelId,
+          channelType: message.channel.type,
+          messageId: updated.id,
+          original: parsed.data.content,
+          matches,
+        });
+      }
 
       socket.to(`channel:${message.channelId}`).emit('chat:message:edited', {
         id: updated.id,

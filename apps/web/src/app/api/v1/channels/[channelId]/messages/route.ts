@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { SendMessageSchema, isManagementRole, parseContentMentions, resolveMentionedGroupIds, serializePoll } from '@campfire/shared';
+import { SendMessageSchema, isManagementRole, parseContentMentions, resolveMentionedGroupIds, serializePoll, scanProfanity } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter, emitMentionPush } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
@@ -11,6 +11,7 @@ import { buildClassRoleMap, serializeMessageAuthor } from '@/lib/message-author'
 import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
 import { getBlockedUserIds } from '@/lib/blocks';
+import { notifyProfanity } from '@/lib/moderation/notify-profanity';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -241,11 +242,13 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     ...mentionedUserIds.map((userId) => ({ type: 'user' as const, userId })),
   ];
 
+  const { masked, matches } = scanProfanity(parsed.data.content);
+
   const message = await prisma.message.create({
     data: {
       channelId,
       userId: session.user.id,
-      content: parsed.data.content,
+      content: masked,
       mentions: mentionsData.length > 0 ? mentionsData : undefined,
       ...(attachmentData && attachmentData.length > 0 ? {
         attachments: {
@@ -263,6 +266,20 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
     },
   });
+
+  if (matches.length > 0) {
+    notifyProfanity({
+      userId: session.user.id,
+      authorName: message.user.name,
+      channelName: channel.name,
+      classId: channel.classId,
+      channelId,
+      channelType: channel.type,
+      messageId: message.id,
+      original: parsed.data.content,
+      matches,
+    });
+  }
 
   // 멘션 알림 fanout — 소켓 경로와 동일 규칙. 알림 실패해도 메시지는 성공.
   // 브로드캐스트 mentionedUserIds = 그룹+@user 수신자(가시 필터됨). @all은 flag로 전달.
