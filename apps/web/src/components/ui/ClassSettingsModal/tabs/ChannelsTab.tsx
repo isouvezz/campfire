@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
-import { Hash, Volume2, Megaphone } from 'lucide-react';
+import { Hash, Volume2, Megaphone, Settings } from 'lucide-react';
+import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 
 interface ChannelItem {
   id: string;
   name: string;
+  description: string | null;
   type: string;
   isPrivate: boolean;
   isArchived: boolean;
@@ -25,6 +27,7 @@ export function ChannelsTab({ classId }: { classId: string }) {
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const [settingsChannelId, setSettingsChannelId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -67,6 +70,48 @@ export function ChannelsTab({ classId }: { classId: string }) {
     }
   }, [toast]);
 
+  // 설정 모달용 핸들러 — 이름/설명 수정, 삭제, 비활성/활성 토글(모달이 confirm·에러토스트·onClose 처리)
+  const updateChannel = useCallback(async (channelId: string, name: string, description?: string | null) => {
+    const body: { name: string; description?: string | null } = { name };
+    if (description !== undefined) body.description = description;
+    const res = await fetch(`/api/v1/channels/${channelId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      const json = await res.json() as { data: { name: string; description: string | null } };
+      setChannels((prev) => prev.map((ch) => ch.id === channelId ? { ...ch, name: json.data.name, description: json.data.description } : ch));
+      toast('채널이 수정되었습니다', 'success');
+    } else {
+      toast('채널 수정 실패', 'error');
+    }
+  }, [toast]);
+
+  const deleteChannel = useCallback(async (channelId: string) => {
+    const res = await fetch(`/api/v1/channels/${channelId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setChannels((prev) => prev.filter((ch) => ch.id !== channelId));
+      toast('채널이 삭제되었습니다', 'success');
+    } else {
+      toast('채널 삭제 실패', 'error');
+    }
+  }, [toast]);
+
+  const archiveViaModal = useCallback(async (channelId: string, archive: boolean) => {
+    const res = await fetch(`/api/v1/channels/${channelId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isArchived: archive }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      throw new Error(err?.error?.message ?? '처리 중 오류가 발생했습니다');
+    }
+    setChannels((prev) => prev.map((ch) => ch.id === channelId ? { ...ch, isArchived: archive } : ch));
+    toast(archive ? '채널이 비활성화되었습니다' : '채널이 활성화되었습니다', 'success');
+  }, [toast]);
+
   if (loading) {
     return (
       <div className="space-y-2">
@@ -87,6 +132,7 @@ export function ChannelsTab({ classId }: { classId: string }) {
 
   const active = channels.filter((ch) => !ch.isArchived);
   const archived = channels.filter((ch) => ch.isArchived);
+  const settingsChannel = settingsChannelId ? channels.find((ch) => ch.id === settingsChannelId) ?? null : null;
 
   function ChannelRow({ channel }: { channel: ChannelItem }) {
     const isPending = pendingIds.has(channel.id);
@@ -108,14 +154,24 @@ export function ChannelsTab({ classId }: { classId: string }) {
             <span className="shrink-0 rounded bg-control px-1 py-0.5 text-[10px] text-muted-foreground">비활성</span>
           )}
         </div>
-        <button
-          disabled={isPending}
-          onClick={() => toggleArchive(channel)}
-          className="ml-3 shrink-0 rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50
-            border border-control text-hover-foreground hover:bg-control"
-        >
-          {channel.isArchived ? '활성화' : '비활성화'}
-        </button>
+        <div className="ml-3 flex shrink-0 items-center gap-1.5">
+          <button
+            onClick={() => setSettingsChannelId(channel.id)}
+            className="flex items-center gap-1 rounded border border-control px-2.5 py-1 text-xs font-medium text-hover-foreground transition-colors hover:bg-control"
+            aria-label={`${channel.name} 채널 설정`}
+          >
+            <Settings size={12} />
+            설정
+          </button>
+          <button
+            disabled={isPending}
+            onClick={() => toggleArchive(channel)}
+            className="rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50
+              border border-control text-hover-foreground hover:bg-control"
+          >
+            {channel.isArchived ? '활성화' : '비활성화'}
+          </button>
+        </div>
       </div>
     );
   }
@@ -142,6 +198,23 @@ export function ChannelsTab({ classId }: { classId: string }) {
             {archived.map((ch) => <ChannelRow key={ch.id} channel={ch} />)}
           </div>
         </div>
+      )}
+
+      {settingsChannel && (
+        <ChannelSettingsModal
+          isOpen
+          channelId={settingsChannel.id}
+          channelName={settingsChannel.name}
+          channelDescription={settingsChannel.description}
+          channelType={settingsChannel.type}
+          isPrivate={settingsChannel.isPrivate}
+          canEdit
+          isArchived={settingsChannel.isArchived}
+          onArchiveToggle={archiveViaModal}
+          onClose={() => setSettingsChannelId(null)}
+          onUpdate={updateChannel}
+          onDelete={deleteChannel}
+        />
       )}
     </div>
   );
