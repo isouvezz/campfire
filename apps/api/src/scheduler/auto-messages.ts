@@ -2,7 +2,7 @@ import cron, { type ScheduledTask } from 'node-cron';
 import cronParser from 'cron-parser';
 import type { Server } from 'socket.io';
 import { prisma } from '../lib/prisma.js';
-import { parseContentMentions, extractUserMentionIds } from '@campfire/shared';
+import { parseContentMentions, extractUserMentionIds, resolveMentionedGroupIds } from '@campfire/shared';
 import { fanoutUserMentionNotifications } from '../socket/fanout-user-mention.js';
 import { fanoutGroupMentionNotifications } from '../socket/group-mention-fanout.js';
 import { fanoutAllMentionNotifications } from '../socket/fanout-all-mention.js';
@@ -85,19 +85,10 @@ async function execute(autoMessageId: string, io: Server): Promise<void> {
     // 그룹은 레거시 @@slug + 신규 id 임베드(`[@@이름](group:id)`) 둘 다 해석 (chat-handler/messages-route 파리티).
     const userMentionIds = extractUserMentionIds(msg.content);
     const { groupSlugs, groupIds: idsFromContent, mentionsEveryone } = parseContentMentions(msg.content);
-    const resolvedGroups = (groupSlugs.length || idsFromContent.length)
-      ? await prisma.group.findMany({
-          where: {
-            classId: channel.classId,
-            OR: [
-              ...(groupSlugs.length ? [{ slug: { in: groupSlugs } }] : []),
-              ...(idsFromContent.length ? [{ id: { in: idsFromContent } }] : []),
-            ],
-          },
-          select: { id: true },
-        })
-      : [];
-    const groupIds = [...new Set(resolvedGroups.map((g) => g.id))];
+    const groupIds = await resolveMentionedGroupIds(prisma, channel.classId, {
+      slugs: groupSlugs,
+      ids: idsFromContent,
+    });
 
     const fanoutBase = {
       messageId: message.id,

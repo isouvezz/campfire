@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { SendMessageSchema, isManagementRole, parseContentMentions, serializePoll } from '@campfire/shared';
+import { SendMessageSchema, isManagementRole, parseContentMentions, resolveMentionedGroupIds, serializePoll } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter, emitMentionPush } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
@@ -231,24 +231,10 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
 
   // 멘션 — 소켓 경로(chat-handler)와 동일하게 본문 @@slug(레거시)+id 임베드(신규) 파싱 + 클라 @user id. 본인 제외.
   const { groupSlugs, groupIds: idsFromContent, mentionsEveryone } = parseContentMentions(parsed.data.content);
-  const allGroupIds = [...idsFromContent, ...(parsed.data.mentionedGroupIds ?? [])];
-  const validGroups = (groupSlugs.length > 0 || allGroupIds.length > 0)
-    ? await prisma.group.findMany({
-        where: {
-          classId: channel.classId,
-          OR: [
-            ...(groupSlugs.length > 0 ? [{ slug: { in: groupSlugs } }] : []),
-            ...(allGroupIds.length > 0 ? [{ id: { in: allGroupIds } }] : []),
-          ],
-        },
-        select: { id: true },
-      })
-    : [];
-  const seen = new Set<string>();
-  const validGroupIds: string[] = [];
-  for (const g of validGroups) {
-    if (!seen.has(g.id)) { seen.add(g.id); validGroupIds.push(g.id); }
-  }
+  const validGroupIds = await resolveMentionedGroupIds(prisma, channel.classId, {
+    slugs: groupSlugs,
+    ids: [...idsFromContent, ...(parsed.data.mentionedGroupIds ?? [])],
+  });
   const mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter((id) => id !== session.user.id);
   const mentionsData = [
     ...validGroupIds.map((groupId) => ({ type: 'group' as const, groupId })),

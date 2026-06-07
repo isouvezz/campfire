@@ -245,13 +245,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           // 단일 `@` 트리거로 통합됐으므로 표시도 단일 `@`(유저 멘션과 일관). 저장은 `@@`/group:id 유지.
           return ['span', options.HTMLAttributes, `@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
         },
-        suggestion: {
-          char: '@@',
-          pluginKey: new PluginKey('groupMention'),
-          allow: () => false,
-          items: () => [],
-          render: () => ({ onStart: () => {}, onUpdate: () => {}, onKeyDown: () => false, onExit: () => {} }),
-        },
+        suggestion: { char: '@@', allow: () => false },
       }),
       // 채널 멘션 — `#` trigger. 별 instance + 별 pluginKey + 별 node name.
       // `#채널명` 칩으로 렌더. 공백 입력 시 suggestion 종료 → StarterKit 제목 입력룰(`# `)이 처리.

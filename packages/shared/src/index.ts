@@ -35,3 +35,4 @@ export {
 export { isOutsideRecordingWindow } from './recording-schedule';
 export * from './custom-emoji';
 export * from './file-types';
+export { resolveMentionedGroupIds } from './group-mentions';

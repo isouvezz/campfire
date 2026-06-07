@@ -111,16 +111,11 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
               // 표시는 단일 `@`(유저 멘션과 일관). 저장 링크 텍스트는 `@@이름`이므로 선행 `@@`→`@`로 정규화.
               const rawText = typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : '';
               const display = rawText.replace(/^@@/, '@');
-              return onGroupMentionClick ? (
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); onGroupMentionClick(groupId, e); }}
-                  className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-800 dark:hover:text-orange-200"
-                >
-                  {display}
-                </button>
-              ) : (
-                <span className="rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300">{display}</span>
+              return (
+                <GroupChip
+                  display={display}
+                  onClick={onGroupMentionClick ? (e) => { e.stopPropagation(); onGroupMentionClick(groupId, e); } : undefined}
+                />
               );
             }
             return (
@@ -186,6 +181,18 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
   return <div className="prose-sm max-w-none break-words text-sm text-hover-foreground">{rendered}</div>;
 });
 
+function GroupChip({ display, onClick }: { display: string; onClick?: (e: React.MouseEvent) => void }) {
+  // 라이트=orange-700 / 다크=orange-300 (#257 라이트모드 색상 반영).
+  const cls = 'rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300';
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`cursor-pointer ${cls} transition-colors hover:bg-orange-500/30 hover:text-orange-800 dark:hover:text-orange-200`}>
+      {display}
+    </button>
+  ) : (
+    <span className={cls}>{display}</span>
+  );
+}
+
 function highlightMentions(
   children: React.ReactNode,
   onUserClick?: (name: string, e: React.MouseEvent) => void,
@@ -205,19 +212,12 @@ function highlightMentions(
         // 레거시 평문 그룹 mention(@@slug) — 클릭 시 그룹 멤버 popup. slug는 @@ 제거 후.
         // 표시는 단일 `@`로 통일(유저 멘션·신규 칩과 일관).
         const slug = part.slice(2);
-        const display = `@${slug}`;
-        const handler = onGroupClick;
-        return handler ? (
-          <button
+        return (
+          <GroupChip
             key={i}
-            type="button"
-            onClick={(e) => { e.stopPropagation(); handler(slug, e); }}
-            className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-800 dark:hover:text-orange-200"
-          >
-            {display}
-          </button>
-        ) : (
-          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300">{display}</span>
+            display={`@${slug}`}
+            onClick={onGroupClick ? (e) => { e.stopPropagation(); onGroupClick(slug, e); } : undefined}
+          />
         );
       }
       if (part.startsWith('@')) {

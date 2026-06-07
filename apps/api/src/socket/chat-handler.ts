@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions } from '@campfire/shared';
+import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions, resolveMentionedGroupIds } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
@@ -256,24 +256,10 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 클라이언트가 명시적 mentionedGroupIds 보내면 합집합. 같은 클래스 그룹만 허용.
       const { groupSlugs: slugsFromContent, groupIds: idsFromContent } = parseContentMentions(parsed.data.content);
       const explicitGroupIds = parsed.data.mentionedGroupIds ?? [];
-      const allGroupIds = [...idsFromContent, ...explicitGroupIds];
-      const validGroupIds: string[] = [];
-      if (slugsFromContent.length > 0 || allGroupIds.length > 0) {
-        const groups = await prisma.group.findMany({
-          where: {
-            classId: channel.classId,
-            OR: [
-              ...(slugsFromContent.length > 0 ? [{ slug: { in: slugsFromContent } }] : []),
-              ...(allGroupIds.length > 0 ? [{ id: { in: allGroupIds } }] : []),
-            ],
-          },
-          select: { id: true },
-        });
-        const seen = new Set<string>();
-        for (const g of groups) {
-          if (!seen.has(g.id)) { seen.add(g.id); validGroupIds.push(g.id); }
-        }
-      }
+      const validGroupIds = await resolveMentionedGroupIds(prisma, channel.classId, {
+        slugs: slugsFromContent,
+        ids: [...idsFromContent, ...explicitGroupIds],
+      });
 
       // 사용자(@) mention — 에디터 멘션 노드 id. 본문엔 @이름만 직렬화되므로 id로 별도 전달받음.
       // 본인(보낸이)은 멘션 대상에서 제외. 가시성 검증은 fanout에서.
