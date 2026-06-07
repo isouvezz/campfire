@@ -72,7 +72,7 @@ interface MessageListProps {
   /** @사용자 멘션 클릭 시 — 프로필 팝업 노출용 */
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   /** @@그룹 멘션 클릭 시 — 그룹 팝업 노출용 */
-  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   /** #채널 멘션 클릭 시 — 해당 채널로 이동 */
   onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
@@ -131,7 +131,7 @@ const MessageItem = memo(function MessageItem({
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
-  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onReply?: (message: MessageDto) => void;

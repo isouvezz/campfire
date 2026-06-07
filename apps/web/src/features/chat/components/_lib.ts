@@ -182,7 +182,7 @@ export function formatFileSize(bytes: number): string {
  * TipTap 에디터 JSON에서 사용자 멘션(`@`, node type `mention`)의 userId(`attrs.id`)를 수집.
  *
  * 직렬화 마크다운은 `@이름`(label)만 남기므로 — 알림·카운트의 **권위 있는 멘션 신호는 id**로
- * 별도 전달한다(`mentionedUserIds`). 그룹 멘션(`groupMention`)은 슬러그로 별도 처리하므로 제외.
+ * 별도 전달한다(`mentionedUserIds`). 그룹 멘션(`groupMention`)은 본문 `group:id` 임베드(+레거시 `@@slug`)로 서버가 파싱하므로 여기서 제외.
  * 중복 제거 + 순서 보존, 문자열이 아닌 id는 무시.
  */
 export function collectMentionUserIds(doc: EditorNode | null | undefined): string[] {

@@ -18,7 +18,7 @@ const SANITIZE_SCHEMA = {
 interface MarkdownContentProps {
   content: string;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
-  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   onChannelMentionClick?: (channelId: string) => void;
 }
 
@@ -189,13 +189,13 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
 function highlightMentions(
   children: React.ReactNode,
   onUserClick?: (name: string, e: React.MouseEvent) => void,
-  onGroupClick?: (slug: string, e: React.MouseEvent) => void,
+  onGroupClick?: (token: string, e: React.MouseEvent) => void,
   map: Map<string, CustomEmojiEntry> = new Map(),
 ): React.ReactNode {
   if (typeof children === 'string') {
     // @@슬러그(그룹) 또는 @사용자(유저) 모두 캡처. 그룹은 더 긴 prefix(@@)부터 match되도록
     // regex 우선순위: @@슬러그 → @사용자.
-    const parts = children.split(/(@@[a-z0-9][a-z0-9-]*[a-z0-9]|@@[a-z0-9]|@[\S]+)/g);
+    const parts = children.split(/(@@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|@[\S]+)/g);
     if (parts.length === 1) {
       // 멘션 없는 순수 텍스트 — 커스텀 이모지 처리.
       return <span>{renderWithCustomEmoji(children, map)}</span>;

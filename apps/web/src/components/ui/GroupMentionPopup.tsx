@@ -24,7 +24,7 @@ interface GroupDetail {
 }
 
 /**
- * 채팅 메시지의 `@@그룹슬러그`를 클릭했을 때 표시되는 팝업.
+ * 그룹 멘션 칩(`@이름`) 클릭 시 표시되는 팝업.
  * - 그룹명, 설명, 멤버 리스트를 보여주고 그룹 관리 페이지 링크 제공
  * - position 기준으로 클릭 좌표 옆에 띄움 (UserProfilePopup과 동일 패턴)
  * - 외부 클릭/Esc로 닫힘
@@ -124,10 +124,7 @@ export function GroupMentionPopup({ classId, token, position, onClose }: GroupMe
           {isLoading ? (
             <div className="h-3 w-32 animate-pulse rounded bg-control" />
           ) : detail ? (
-            <>
-              <div className="truncate text-sm font-semibold text-foreground-strong">{detail.name}</div>
-              <div className="truncate font-mono text-[10px] text-orange-400">@{detail.slug}</div>
-            </>
+            <div className="truncate text-sm font-semibold text-foreground-strong">{detail.name}</div>
           ) : (
             <div className="text-sm text-subtle-foreground">그룹을 찾을 수 없습니다</div>
           )}

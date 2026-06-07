@@ -110,7 +110,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   filesRef.current = files;
 
   const [charCount, setCharCount] = useState(0);
-  // 멘션 팝업 state — 사용자(@) / 그룹(@@) 별도. query만 보관, 선택은 imperative ref로.
+  // 멘션 팝업 state — 사용자+그룹 통합 `@` 팝업 / 채널(`#`)만 별도. query만 보관, 선택은 imperative ref로.
   // command는 항상 LATEST 것을 ref로 호출해야 한다 — onUpdate가 다시 fire될 때마다 갱신되며,
   // React state로 capture하면 stale closure로 인해 부분 교체 버그 발생 ("@김강"+Tab → "@김강사 강").
   const [mentionPopup, setMentionPopup] = useState<{ query: string } | null>(null);
@@ -546,9 +546,8 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       if (range && editor) {
         editor.chain().focus().insertContentAt(range, [
           // id + label(이름) — 직렬화 시 `[@@이름](group:id)` 임베드로 변환됨.
-          // mentionSuggestionChar: '@@' — 기존 @@ command 경로와 동일하게 세팅.
-          // 누락 시 base Mention attr 기본값('@')이 적용돼 칩 백스페이스 시 트리거가 '@'로 복원됨.
-          { type: 'groupMention', attrs: { id: item.id, label: item.name, mentionSuggestionChar: '@@' } },
+          // 단일 `@` 트리거로 통합됐으므로 칩 백스페이스 시 복원 문자도 `@`.
+          { type: 'groupMention', attrs: { id: item.id, label: item.name, mentionSuggestionChar: '@' } },
           { type: 'text', text: ' ' },
         ]).run();
       }

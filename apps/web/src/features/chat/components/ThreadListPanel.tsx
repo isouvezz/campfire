@@ -15,7 +15,7 @@ interface ThreadListPanelProps {
   unreadParentIds: Set<string>;
   onOpenThread: (parentId: string) => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
-  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   onChannelMentionClick?: (channelId: string) => void;
 }
 

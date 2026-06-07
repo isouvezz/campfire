@@ -22,7 +22,7 @@ interface PinPanelProps {
   isOpen: boolean;
   onClose: () => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
-  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   onChannelMentionClick?: (channelId: string) => void;
   canManage?: boolean;
   onJump?: (messageId: string) => void;

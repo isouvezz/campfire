@@ -27,7 +27,7 @@ interface ThreadPanelProps {
   channelType?: string;
   onClose: () => void;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
-  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onSendDM?: (userId: string) => void;
@@ -43,7 +43,7 @@ function ThreadMessageRow({
   isGroupStart: boolean;
   currentUserId?: string;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
-  onGroupMentionClick?: (slug: string, e: React.MouseEvent) => void;
+  onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onSendDM?: (userId: string) => void;
