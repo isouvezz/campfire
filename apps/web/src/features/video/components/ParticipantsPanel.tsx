@@ -17,6 +17,7 @@ import {
 } from './_lib';
 import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
 import { useParticipantEvents } from '../hooks/useParticipantEvents';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 import { isLectureModerator, ROLE_LABELS, type ClassRole } from '@campfire/shared';
 
 interface MemberInfo {
@@ -43,6 +44,20 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
   const { localParticipant } = useLocalParticipant();
   const [members, setMembers] = useState<Record<string, MemberInfo>>({});
   const [popup, setPopup] = useState<{ member: MemberInfo; x: number; y: number } | null>(null);
+
+  // Android 하드웨어 백버튼: 패널이 열려 있으면(=마운트 시) 앱 종료 대신 패널을 닫는다.
+  // 이 컴포넌트는 participantsOpen일 때만 마운트되므로 마운트=열림. onClose는 ref로 안정화.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    return pushBackHandler(() => {
+      // md+ 에선 패널이 인라인(오버레이 아님)이라 back을 소비하지 않고 앱 기본 동작에 맡긴다.
+      if (window.matchMedia('(min-width: 768px)').matches) return false;
+      onCloseRef.current();
+      return true;
+    });
+  }, []);
 
   // 모든 participant의 attributes/mute/speaking 변화에 re-render — registry 패턴으로
   // 동일 instance 중복 attach를 방어해 listener 누수 차단(perf audit #3).

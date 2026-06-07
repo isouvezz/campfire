@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { X } from 'lucide-react';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface Props {
   classId: string;
@@ -37,6 +38,21 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
       cancelled = true;
     };
   }, [classId]);
+
+  // Android 하드웨어 백버튼: 채팅이 열려 있으면 앱 종료 대신 채팅을 먼저 닫는다.
+  // (ChatPanel 내부 서브 오버레이(스레드·멘션함 등)는 더 나중에 등록돼 스택 상위에서 먼저 소비됨.)
+  // onClose는 매 렌더 새 참조이므로 ref로 안정화 — open 동안 한 번만 등록해 스택 순서 churn 방지.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open || !isNativeMobile()) return;
+    return pushBackHandler(() => {
+      // md+ 에선 dock이 인라인(오버레이 아님)이라 back을 소비하지 않고 앱 기본 동작에 맡긴다.
+      if (window.matchMedia('(min-width: 768px)').matches) return false;
+      onCloseRef.current();
+      return true;
+    });
+  }, [open]);
 
   // 닫혀 있고 아직 channelId도 없으면 렌더 비용 0 (열기 전까지 빈 슬롯조차 불필요).
   if (!open && !channelId) return null;
