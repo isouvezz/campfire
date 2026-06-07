@@ -2,23 +2,22 @@
 .bg {
   position: relative;
   background-color: #0e1a3a;
-  /* 좌상단 짙은 청록-네이비 → 우하단 보라. 중앙 웜 글로우는 어두운 배경에서 뿌연 안개처럼 보여 제거. */
+  /* 좌상단 짙은 청록-네이비 → 우하단 보라(운영 배포 기준). 중앙 웜 글로우는 뿌연 안개라 제거. */
   background-image: linear-gradient(135deg, #0a1626 0%, #0e1a3a 38%, #181138 68%, #241546 100%);
   overflow: hidden;
 }
 
-/* 흩뿌려진 별 — 여러 radial-gradient 레이어를 점처럼(파랑/주황/보라 혼합) */
+/* 흩뿌려진 별 — 시드 랜덤 위치의 개별 점(규칙적 그리드 제거). 전체가 은은히 트윙클. */
 .stars {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image:
-    radial-gradient(circle, rgba(150, 180, 240, 0.9) 1px, transparent 1.5px),
-    radial-gradient(circle, rgba(255, 200, 140, 0.7) 1px, transparent 1.5px),
-    radial-gradient(circle, rgba(200, 160, 255, 0.6) 1px, transparent 1.5px);
-  background-size: 160px 160px, 230px 230px, 290px 290px;
-  background-position: 0 0, 70px 110px, 130px 40px;
-  animation: twinkle 4s ease-in-out infinite alternate;
+  animation: twinkle 4.5s ease-in-out infinite alternate;
+}
+
+.star {
+  position: absolute;
+  border-radius: 9999px;
 }
 
 @keyframes twinkle {

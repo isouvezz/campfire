@@ -13,6 +13,32 @@ function isDesktopShell(): boolean {
   return typeof window !== 'undefined' && !!(globalThis as { campfireDesktop?: unknown }).campfireDesktop;
 }
 
+// 시드 기반 결정적 PRNG(mulberry32) — 서버/클라 동일 별 배치(하이드레이션 일치).
+function mulberry32(seed: number): () => number {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 불규칙하게 흩뿌려진 별 — 그리드 타일 반복 없이 랜덤 좌표. 한 번만 생성.
+const STARS = (() => {
+  const rand = mulberry32(20260608);
+  return Array.from({ length: 54 }, (_, id) => {
+    const hue = rand();
+    const rgb = hue < 0.72 ? '190,205,240' : hue < 0.87 ? '255,200,140' : '200,160,255';
+    return {
+      id,
+      left: rand() * 100,
+      top: rand() * 100,
+      size: rand() < 0.25 ? 2 : 1.3,
+      color: `rgba(${rgb}, ${(0.4 + rand() * 0.5).toFixed(2)})`,
+    };
+  });
+})();
+
 /**
  * 루트 `/` 공개 랜딩(히어로 1뷰). 기능 소개·스크롤 없음.
  * 네이티브 앱(모바일 Capacitor / 데스크톱 Electron)은 랜딩 대신 앱(`/c`)으로 즉시 이동 —
@@ -25,8 +51,10 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
     if (isNativeMobile() || isDesktopShell()) router.replace('/c');
   }, [router]);
 
-  // "앱 열기" — 데스크톱 OS면 설치된 Electron 앱을 campfire:// 딥링크로 띄우고,
-  // 안 열리면(미설치) 1.5초 후 웹(/c)으로 폴백. 데스크톱 외(모바일/리눅스)는 기본 링크(/c)에 맡김.
+  // "앱 열기" — 데스크톱 OS면 설치된 Electron 앱을 campfire:// 딥링크로 띄움.
+  // 브라우저는 다이얼로그의 '취소' 클릭을 JS에 알려주지 않으므로 자동 빠른 이동은 쓰지 않고
+  // 휴리스틱: ① 앱 실행(탭 숨김) → 웹 이동 안 함 ② 다이얼로그 떴다(blur) 곧 닫히며 포커스
+  // 복귀(<2.5s)+앱 미실행 = '취소'로 간주 → 그때만 웹(/c). 신호 없으면 랜딩에 머무름.
   function handleOpenApp(e: React.MouseEvent) {
     const ua = navigator.userAgent;
     const isDesktopOS =
@@ -34,26 +62,39 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
     if (!isDesktopOS) return; // 기본 <a href="/c"> 동작에 위임
 
     e.preventDefault();
-    let settled = false;
-    const goWeb = () => {
-      if (settled) return;
-      settled = true;
-      window.location.href = '/c';
+    let resolved = false;
+    let blurAt = 0;
+    const cleanup = () => {
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVis);
     };
-    const onHide = () => {
-      // 앱이 떠서 탭이 백그라운드로 가면 폴백 취소(앱이 열린 것으로 간주).
-      if (document.hidden) { settled = true; clearTimeout(timer); }
+    const onBlur = () => { blurAt = Date.now(); };
+    const onVis = () => { if (document.hidden && !resolved) { resolved = true; cleanup(); } };
+    const onFocus = () => {
+      if (!resolved && blurAt && Date.now() - blurAt < 2500 && !document.hidden) {
+        resolved = true; cleanup(); window.location.href = '/c';
+      }
     };
-    const timer = setTimeout(goWeb, 1500);
-    document.addEventListener('visibilitychange', onHide, { once: true });
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
     window.location.href = 'campfire://c';
   }
 
   return (
     <div className={`${styles['bg']} flex min-h-[100dvh] flex-col text-white`}>
-      {/* 별 점(트윙클) */}
-      <div className={styles['stars']} aria-hidden />
-      {/* 별자리 연결선 */}
+      {/* 불규칙 랜덤 별(트윙클) — 그리드 패턴 없음 */}
+      <div className={styles['stars']} aria-hidden>
+        {STARS.map((s) => (
+          <span
+            key={s.id}
+            className={styles['star']}
+            style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, background: s.color }}
+          />
+        ))}
+      </div>
+      {/* 별자리 연결선 — 운영 배포 버전 그대로(4개, slice) */}
       <svg className={styles['constellation']} viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden>
         <g stroke="rgba(120,150,220,0.25)" strokeWidth="1" fill="none">
           <path d="M60 90 L220 160 L130 290 L60 90 M220 160 L380 100 M380 100 L490 200" />
