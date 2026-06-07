@@ -126,6 +126,8 @@ export function FileAttachment({ attachment }: FileAttachmentProps) {
     <a
       href={attachment.url}
       download={attachment.fileName}
+      target="_blank"
+      rel="noopener noreferrer"
       className={cardClass}
       aria-label={`${attachment.fileName} 다운로드`}
     >

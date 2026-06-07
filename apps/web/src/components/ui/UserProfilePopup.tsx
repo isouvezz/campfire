@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { MessageSquare, AtSign, Settings } from 'lucide-react';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { AvatarWithStatus, getStatusLabel } from './AvatarWithStatus';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
 import { getAvatarColor } from '@/lib/avatar-color';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface UserProfilePopupProps {
   userId: string;
@@ -81,15 +82,16 @@ export function UserProfilePopup({
   const [groups, setGroups] = useState<Array<{ id: string; classId: string; className: string; name: string; slug: string }>>([]);
   // viewport 클램프 — popup 실제 height 측정 후 안 넘치게 조정.
   // 초기 렌더 시엔 position.x/y 사용 (CSS-only fallback), useLayoutEffect로 실측 후 보정.
-  const popupRef = useRef<HTMLDivElement>(null);
+  // focusTrapRef와 popupRef 를 하나로 합침 — 동일 요소에 viewport 클램프 + 포커스 트랩 모두 적용
+  const focusTrapRef = useFocusTrap<HTMLDivElement>();
   const [coords, setCoords] = useState<{ left: number | string; top: number | string }>({
     left: position ? Math.max(8, Math.min(position.x, (typeof window !== 'undefined' ? window.innerWidth : 1280) - 296)) : '50%',
     top: position ? Math.max(8, position.y) : '50%',
   });
 
   useLayoutEffect(() => {
-    if (!position || !popupRef.current || typeof window === 'undefined') return;
-    const rect = popupRef.current.getBoundingClientRect();
+    if (!position || !focusTrapRef.current || typeof window === 'undefined') return;
+    const rect = focusTrapRef.current.getBoundingClientRect();
     const margin = 8;
     const maxLeft = window.innerWidth - rect.width - margin;
     const maxTop = window.innerHeight - rect.height - margin;
@@ -97,6 +99,15 @@ export function UserProfilePopup({
     const top = Math.max(margin, Math.min(position.y, maxTop));
     setCoords({ left, top });
   }, [position, groups.length, resolvedEmail]);
+
+  // Escape 키로 팝업 닫기
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   // 사용자 정보 lazy fetch — email + groups 한 번에. 봇은 skip.
   useEffect(() => {
@@ -133,9 +144,12 @@ export function UserProfilePopup({
 
   return (
     <>
-      <div className="fixed inset-0 z-50" onClick={onClose} />
+      <div className="fixed inset-0 z-50" onClick={onClose} aria-hidden />
       <div
-        ref={popupRef}
+        ref={focusTrapRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="사용자 프로필"
         className="fixed z-50 w-72 max-w-[90vw] max-h-[85vh] overflow-y-auto rounded-xl border border-border-strong bg-popover shadow-2xl"
         style={{
           left: coords.left,

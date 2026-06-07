@@ -87,6 +87,8 @@ export function AppShell() {
   const capturesActive = /^\/c\/[^/]+\/captures(\/|$)/.test(pathname);
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
+  const [channelFetchError, setChannelFetchError] = useState(false);
+  const [channelFetchNonce, setChannelFetchNonce] = useState(0);
 
   // URL 기반 선택 — 라우트 파라미터에서 파생 (재마운트 없음)
   const selectedClassId = routeClassId ?? null;
@@ -801,18 +803,21 @@ export function AppShell() {
 
   // 클래스 전환 시 채널 목록 로드. init useEffect가 prevClassIdRef에 첫 클래스 id를 채워두므로
   // 같은 클래스면 skip되고, 다른 클래스 클릭 시에는 새 채널 목록을 fetch.
-  // deps는 selectedClassId만 — voice/toast/routeChannelId가 매 렌더마다 새 reference라
-  // 같이 두면 effect가 cleanup → 진행 중 fetch abort 되는 회귀가 발생.
+  // channelFetchNonce는 재시도 버튼용(retryChannelFetch)으로 dep에 포함해 effect를 재트리거.
+  // voice/toast/routeChannelId는 매 렌더마다 새 reference라 같이 두면 effect가 cleanup →
+  // 진행 중 fetch abort 되는 회귀가 발생하므로 ref로 참조.
   useEffect(() => {
     if (!selectedClassId) return;
     if (prevClassIdRef.current === selectedClassId) return;
     prevClassIdRef.current = selectedClassId;
+    setChannelFetchError(false);
 
     const controller = new AbortController();
     fetch(`/api/v1/classes/${selectedClassId}/channels`, { signal: controller.signal })
       .then((r) => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then((json: { data: ChannelDto[] }) => {
         if (controller.signal.aborted) return;
+        setChannelFetchError(false);
         setChannels(json.data);
         if (routeChannelIdRef.current === '_' && json.data.length > 0) {
           routerRef.current.replace(`/c/${selectedClassId}/chat/${json.data[0]!.id}`);
@@ -823,10 +828,21 @@ export function AppShell() {
         const channelIds = json.data.map((c: ChannelDto) => c.id);
         window.dispatchEvent(new CustomEvent('socket-join-channels', { detail: channelIds }));
       })
-      .catch((e) => { if (e instanceof Error && e.name !== 'AbortError') toastRef.current('채널 목록 로드 실패', 'error'); });
+      .catch((e) => {
+        if (e instanceof Error && e.name !== 'AbortError') {
+          setChannelFetchError(true);
+        }
+      });
 
     return () => controller.abort();
-  }, [selectedClassId]);
+  }, [selectedClassId, channelFetchNonce]);
+
+  // 채널 목록 로드 실패 시 재시도 — prevClassIdRef 리셋 + nonce 증가로 fetch effect를 재트리거
+  const retryChannelFetch = useCallback(() => {
+    prevClassIdRef.current = null;
+    setChannelFetchError(false);
+    setChannelFetchNonce((n) => n + 1);
+  }, []);
 
   // 음성 채널 목록이 바뀌면(세션 중 신규 생성 등) 폴링 대상 동기화.
   // init·클래스전환 시에만 fetchParticipants를 호출하면, 그 이후 만들어진 음성 채널은
@@ -1219,6 +1235,8 @@ export function AppShell() {
             voiceParticipants: voice.participants,
             voiceParticipantStates: voice.participantStates,
             getUserStatus,
+            channelFetchError,
+            onRetryChannelFetch: retryChannelFetch,
           }}
         /></SidebarShell>
 
@@ -1312,7 +1330,8 @@ export function AppShell() {
               <VoiceChannelView
                 main={
                   voice.connection && voice.activeChannelId === selectedChannel.id ? (
-                    <div className="flex h-full flex-col bg-[#1e1f22]">
+                    // 화상 스테이지는 다크 배경이 의도적(강의·라운지와 동일). 라이트 모드에서도 어두운 배경 유지.
+                    <div className="flex h-full flex-col bg-zinc-900">
                       <div id="vc-grid-slot" className="min-h-0 flex-1" />
                       <div id="vc-controls-slot-main" className="flex shrink-0 justify-center border-t border-border-strong p-2 empty:hidden" />
                     </div>
@@ -1340,6 +1359,7 @@ export function AppShell() {
               connection={livekit.connection}
               isConnecting={livekit.isConnecting}
               error={livekit.error}
+              lastDisconnectReason={livekit.lastDisconnectReason}
               isActiveTab={activeTab === 'video'}
               socket={socket}
               currentUserId={session?.user?.id ?? ''}
@@ -1441,7 +1461,7 @@ export function AppShell() {
       <CameraPromptModal />
       {showForbiddenChannelDialog && (
         <AlertDialog
-          title="이 채널은 열람 할 수 없어요."
+          title="이 채널은 열람할 수 없어요."
           message="이 채널을 열람하려면, 담당 매니저님께 요청해주세요."
           onConfirm={() => { setShowForbiddenChannelDialog(false); router.replace('/c'); }}
         />

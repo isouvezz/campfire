@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface Props {
   classId: string;
@@ -33,6 +34,7 @@ export function ReportsTab({ classId }: Props) {
   const { toast } = useToast();
   const [state, setState] = useState<State>('loading');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
   const load = useCallback(async () => {
     setState('loading');
@@ -77,39 +79,45 @@ export function ReportsTab({ classId }: Props) {
   }
 
   // 모더레이터 조치: 메시지 삭제 또는 사용자 강퇴 후 신고를 처리완료(RESOLVED)로 표시.
-  async function actAndResolve(report: ReportItem, action: 'deleteMessage' | 'kick') {
+  function actAndResolve(report: ReportItem, action: 'deleteMessage' | 'kick') {
     if (busyId) return;
     if (action === 'deleteMessage' && !report.targetMessageId) return;
     const confirmMsg =
       action === 'deleteMessage' ? '신고된 메시지를 삭제하시겠습니까?' : `${report.targetUser.name} 님을 클래스에서 강퇴하시겠습니까?`;
-    if (!window.confirm(confirmMsg)) return;
-    setBusyId(report.id);
-    try {
-      const actionRes =
-        action === 'deleteMessage'
-          ? await fetch(`/api/v1/messages/${report.targetMessageId}`, { method: 'DELETE' })
-          : await fetch(`/api/v1/classes/${classId}/members`, {
-              method: 'DELETE',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ userId: report.targetUser.id }),
-            });
-      if (!actionRes.ok) {
-        toast(action === 'deleteMessage' ? '메시지 삭제에 실패했습니다' : '강퇴에 실패했습니다', 'error');
-        return;
-      }
-      // 조치 후 신고 처리완료
-      await fetch(`/api/v1/reports/${report.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'RESOLVED', resolutionNote: action === 'deleteMessage' ? '메시지 삭제' : '사용자 강퇴' }),
-      });
-      setState((prev) => (Array.isArray(prev) ? prev.filter((r) => r.id !== report.id) : prev));
-      toast(action === 'deleteMessage' ? '메시지를 삭제하고 처리했습니다' : '강퇴하고 처리했습니다', 'success');
-    } catch {
-      toast('네트워크 오류', 'error');
-    } finally {
-      setBusyId(null);
-    }
+    setConfirmState({
+      message: confirmMsg,
+      confirmLabel: action === 'deleteMessage' ? '삭제' : '강퇴',
+      onConfirm: async () => {
+        setConfirmState(null);
+        setBusyId(report.id);
+        try {
+          const actionRes =
+            action === 'deleteMessage'
+              ? await fetch(`/api/v1/messages/${report.targetMessageId}`, { method: 'DELETE' })
+              : await fetch(`/api/v1/classes/${classId}/members`, {
+                  method: 'DELETE',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ userId: report.targetUser.id }),
+                });
+          if (!actionRes.ok) {
+            toast(action === 'deleteMessage' ? '메시지 삭제에 실패했습니다' : '강퇴에 실패했습니다', 'error');
+            return;
+          }
+          // 조치 후 신고 처리완료
+          await fetch(`/api/v1/reports/${report.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'RESOLVED', resolutionNote: action === 'deleteMessage' ? '메시지 삭제' : '사용자 강퇴' }),
+          });
+          setState((prev) => (Array.isArray(prev) ? prev.filter((r) => r.id !== report.id) : prev));
+          toast(action === 'deleteMessage' ? '메시지를 삭제하고 처리했습니다' : '강퇴하고 처리했습니다', 'success');
+        } catch {
+          toast('네트워크 오류', 'error');
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   }
 
   if (state === 'loading') {
@@ -140,6 +148,15 @@ export function ReportsTab({ classId }: Props) {
   }
 
   return (
+    <>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
     <div className="space-y-3">
       {state.map((r) => (
         <div key={r.id} className="rounded-lg border border-border-strong bg-surface-panel p-4">
@@ -209,5 +226,6 @@ export function ReportsTab({ classId }: Props) {
         </div>
       ))}
     </div>
+    </>
   );
 }

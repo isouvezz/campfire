@@ -153,7 +153,7 @@ export function CaptureMonitor({ baseUrl, downloadUrl }: { baseUrl: string; down
 
       <div className="flex-1 overflow-y-auto p-4">
         {loading && <p className="text-sm text-muted-foreground">불러오는 중…</p>}
-        {error && <p className="text-sm text-red-400">불러오지 못했습니다.</p>}
+        {error && <p className="text-sm text-red-600 dark:text-red-400">불러오지 못했습니다.</p>}
         {data && tab === 'slot' && visibleJobs.length === 0 && (
           <p className="text-sm text-subtle-foreground">해당 시간대에 기록이 없습니다.</p>
         )}

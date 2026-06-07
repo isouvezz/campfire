@@ -8,6 +8,8 @@ import { LectureChatDock } from './LectureChatDock';
 import { useBreakoutRooms } from '../hooks/useBreakoutRooms';
 import { useLectureStatus } from '../hooks/useLectureStatus';
 import { isLectureModerator, isManagementRole } from '@campfire/shared';
+import { useToast } from '@/components/ui/Toast';
+import type { DisconnectReason } from '../hooks/useLiveKit';
 import type { ReactNode } from 'react';
 import type { Socket } from 'socket.io-client';
 
@@ -18,6 +20,8 @@ interface VideoPanelProps {
   connection: { token: string; livekitUrl: string; roomName: string; recordingEnabled: boolean; mode: 'publisher' | 'viewer'; aiSummaryEnabled: boolean } | null;
   isConnecting: boolean;
   error: string | null;
+  /** 마지막 연결 끊김 사유 — 프리조인 배너용. */
+  lastDisconnectReason?: DisconnectReason | null;
   isActiveTab: boolean;
   socket: Socket | null;
   currentUserId: string;
@@ -25,16 +29,17 @@ interface VideoPanelProps {
   /** 글로벌 ADMIN — 클래스 enrollment 역할과 무관하게 모더레이터 권한 부여(다른 게이트와 일관). */
   isAdmin?: boolean;
   onConnect: (classId: string, mode?: 'auto' | 'publisher' | 'viewer') => void;
-  onDisconnect: () => void;
+  onDisconnect: (reason?: DisconnectReason) => void;
   onSwitchToVideoTab: () => void;
   /** 참가자 패널 DM 보내기 — 채팅과 동일한 DM 이동(AppShell 주입). */
   onNavigateDm?: (targetUserId: string) => void;
 }
 
 export function VideoPanel({
-  classId, channelName, connection, isConnecting, error, isActiveTab, socket,
+  classId, channelName, connection, isConnecting, error, lastDisconnectReason, isActiveTab, socket,
   currentUserId, currentClassRole, isAdmin = false, onConnect, onDisconnect, onSwitchToVideoTab, onNavigateDm,
 }: VideoPanelProps) {
+  const { toast } = useToast();
   // 브레이크아웃룸 — 의도적으로 비활성화 (Phase 1).
   // 조별 활동은 사이드바 음성 채널로 대체되어 이 UI는 숨김 처리.
   // 활성화 시: showBreakout = true 로 변경하면 하단 조건부 렌더링이 복구됨.
@@ -170,12 +175,19 @@ export function VideoPanel({
         onJoin={(opts) => {
           void (async () => {
             try {
-              await fetch(`/api/v1/classes/${classId}/lecture/open`, {
+              const res = await fetch(`/api/v1/classes/${classId}/lecture/open`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ aiSummaryEnabled: opts?.aiSummaryEnabled ?? true }),
               });
-            } catch { /* 열기 실패해도 입장 시도 — 토큰 라우트가 모더레이터는 허용 */ }
+              if (!res.ok) {
+                toast('강의 열기에 실패했습니다. 다시 시도해주세요.', 'error');
+                return;
+              }
+            } catch {
+              toast('강의 열기에 실패했습니다. 다시 시도해주세요.', 'error');
+              return;
+            }
             onConnect(classId);
           })();
         }}
@@ -191,6 +203,7 @@ export function VideoPanel({
         error={error}
         canJoin={false}
         disabledReason="모더레이터가 강의를 열면 입장할 수 있습니다."
+        lastDisconnectReason={lastDisconnectReason}
         chatOpen={chatOpen}
         onToggleChat={() => setChatOpen((v) => !v)}
         onJoin={() => onConnect(classId)}
@@ -203,6 +216,7 @@ export function VideoPanel({
     <LecturePrejoin
       isConnecting={isConnecting}
       error={error}
+      lastDisconnectReason={lastDisconnectReason}
       chatOpen={chatOpen}
       onToggleChat={() => setChatOpen((v) => !v)}
       onJoin={() => onConnect(classId)}

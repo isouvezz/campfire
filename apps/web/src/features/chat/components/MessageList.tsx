@@ -86,6 +86,10 @@ interface MessageListProps {
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
   canPin?: boolean;
+  /** 초기 fetch 실패 시 true — 빈 채널과 구분된 에러 상태 렌더 */
+  fetchError?: boolean;
+  /** fetchError 상태에서 재시도 버튼 클릭 시 호출 */
+  onRetryLoad?: () => void;
 }
 
 const noop = () => {};
@@ -457,7 +461,7 @@ const MessageItem = memo(function MessageItem({
                     <div className="my-1 border-t border-border-strong" />
                     <button
                       role="menuitem"
-                      onClick={() => { setShowMore(false); onDelete(msg.id); }}
+                      onClick={() => { setShowMore(false); setConfirmingDelete(true); }}
                       className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
                     >
                       <Trash2 size={15} /> 삭제
@@ -508,7 +512,7 @@ const MessageItem = memo(function MessageItem({
                 </EmojiPickerButton>
               </div>
               {/* 액션 목록 */}
-              <div className="flex flex-col py-2">
+              <div className="flex flex-col py-2 max-h-[85dvh] overflow-y-auto">
                 <button
                   onClick={() => { onReply?.(msg); setShowMobileMenu(false); }}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
@@ -601,7 +605,7 @@ const MessageItem = memo(function MessageItem({
           </>
         )}
 
-        {/* 모바일 삭제 확인 — 바텀시트는 오탭으로 영구삭제 위험이 커서 확인 추가. 데스크톱 호버메뉴 삭제는 기존대로(무중단). */}
+        {/* 삭제 확인 — 모바일(바텀시트 오탭 방지) 및 데스크톱 공통. */}
         {confirmingDelete && (
           <ConfirmDialog
             message="이 메시지를 삭제할까요?"
@@ -763,7 +767,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, scrollNonce = 0, bottomInsetPx = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, fetchError = false, onRetryLoad, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, scrollNonce = 0, bottomInsetPx = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   // 본인이 속한 그룹 slug — @@그룹 멘션 강조 판정용. useMentionData는 클래스별 프리로드 캐시(ChatInput과 공유 → 추가 fetch 없음).
   const { groups: mentionGroups } = useMentionData(classId ?? null);
   const myGroupSlugs = useMemo(
@@ -1014,6 +1018,29 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
     return (
       <div className="flex-1 overflow-y-auto px-2 py-2">
         {Array.from({ length: INITIAL_SKELETON_COUNT }).map((_, i) => <MessageSkeleton key={i} />)}
+      </div>
+    );
+  }
+
+  // 초기 로드 실패 — 빈 채널과 구분된 에러 UI
+  if (fetchError && messages.length === 0) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-subtle-foreground animate-fade-in">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-900/20">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-red-500">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
+        <p className="text-sm font-medium text-muted-foreground">메시지를 불러오지 못했습니다</p>
+        <button
+          type="button"
+          onClick={onRetryLoad}
+          className="rounded-lg bg-control px-4 py-1.5 text-sm text-foreground-bright hover:bg-control-strong"
+        >
+          다시 시도
+        </button>
       </div>
     );
   }

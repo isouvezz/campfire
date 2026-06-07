@@ -22,6 +22,7 @@ import {
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { Track, ConnectionQuality, ParticipantEvent, RoomEvent, DisconnectReason, type Participant } from 'livekit-client';
+import type { DisconnectReason as UseLiveKitDisconnectReason } from '../hooks/useLiveKit';
 import { Maximize2, X, Mic, MicOff, Video as VideoIcon, VideoOff, MonitorUp, MonitorOff, PhoneOff, Hand, History, Settings, Users, UserX, LayoutGrid, Focus, Wifi, WifiOff, MoreHorizontal, Bell, Power, MessageSquare } from 'lucide-react';
 import { DeviceDropdown } from '@/features/livekit/components/DeviceDropdown';
 import { MobileCallBar } from '@/features/call/MobileCallBar';
@@ -85,7 +86,7 @@ interface VideoRoomProps {
   token: string;
   serverUrl: string;
   mode: 'full' | 'pip';
-  onDisconnect: () => void;
+  onDisconnect: (reason?: UseLiveKitDisconnectReason) => void;
   onToggleMode?: () => void;
   showRecording?: boolean;
   canViewAttendance?: boolean;
@@ -471,7 +472,7 @@ function FullRoomBody({
   onToggleChat,
   onCloseChat,
 }: {
-  onDisconnect: () => void;
+  onDisconnect: (reason?: UseLiveKitDisconnectReason) => void;
   showRecording?: boolean;
   canViewAttendance?: boolean;
   canCallAbsent?: boolean;
@@ -499,10 +500,15 @@ function FullRoomBody({
   useEffect(() => {
     const onDisconnected = (reason?: DisconnectReason) => {
       clientLog.error('video', 'room disconnected', { reason: String(reason ?? 'unknown'), roomName: room.name });
-      // 서버 deleteRoom(강의 닫힘) → 안내 오버레이 후 이동.
       if (reason === DisconnectReason.ROOM_DELETED) {
+        // 서버 deleteRoom(강의 닫힘) → 안내 오버레이 후 이동.
         setClosedByHost(true);
-        setTimeout(() => onDisconnect(), 2500);
+        setTimeout(() => onDisconnect('ended'), 2500);
+      } else {
+        // 네트워크·서버·토큰 오류 — 즉시 이동하되 reason 전달해 프리조인 배너 표시.
+        // CLIENT_INITIATED(나가기 버튼)는 정상 퇴장이므로 'lost' 배너 미표시.
+        const lost = reason != null && reason !== DisconnectReason.CLIENT_INITIATED;
+        onDisconnect(lost ? 'lost' : undefined);
       }
     };
     room.on(RoomEvent.Disconnected, onDisconnected);
@@ -849,6 +855,7 @@ function MoreActionsMenu({
               <MenuItem
                 icon={<LayoutGrid size={14} />}
                 label={birdsEye ? '조감 모드 끄기' : '조감 모드 (7×7)'}
+                description={birdsEye ? undefined : '최대 49명을 한 화면에'}
                 active={birdsEye}
                 onClick={handle(onToggleBirdsEye)}
               />
@@ -915,6 +922,7 @@ function MoreActionsMenu({
 function MenuItem({
   icon,
   label,
+  description,
   onClick,
   active,
   disabled,
@@ -922,6 +930,7 @@ function MenuItem({
 }: {
   icon: React.ReactNode;
   label: string;
+  description?: string;
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
@@ -938,7 +947,10 @@ function MenuItem({
       }`}
     >
       {icon}
-      {label}
+      <span className="flex flex-col">
+        <span>{label}</span>
+        {description && <span className="text-[10px] text-subtle-foreground">{description}</span>}
+      </span>
     </button>
   );
 }
@@ -960,7 +972,7 @@ function VideoControlBar({
   chatOpen,
   onToggleChat,
 }: {
-  onDisconnect: () => void;
+  onDisconnect: (reason?: UseLiveKitDisconnectReason) => void;
   showRecording?: boolean;
   canCallAbsent?: boolean;
   classId?: string;
@@ -981,6 +993,16 @@ function VideoControlBar({
   const isMicOn = localParticipant.isMicrophoneEnabled;
   const isCamOn = localParticipant.isCameraEnabled;
   const isScreenOn = localParticipant.isScreenShareEnabled;
+
+  // 강의 모더레이터(canCallAbsent 또는 showRecording)가 유일 강사인지 감지 — 퇴장 경고용.
+  const allParticipants = useParticipants();
+  const isCurrentUserModerator = !!(showRecording || canCallAbsent);
+  // publisher 권한이 있는 참가자 = 강사로 판별. 본인 포함.
+  const moderatorCount = allParticipants.filter((p) => p.permissions?.canPublish).length;
+  // 입장 직후 permissions가 아직 로드되지 않은 참가자가 있으면 과소집계로 "유일 강사"를 잘못
+  // 띄울 수 있다 → 미로딩 참가자가 하나라도 있으면 경고를 보수적으로 보류(완만한 메시지).
+  const allPermissionsLoaded = allParticipants.every((p) => p.permissions != null);
+  const isSoleModerator = isCurrentUserModerator && moderatorCount <= 1 && allPermissionsLoaded;
 
   const [handRaised, setHandRaised] = useState(false);
   const [muteAllLoading, setMuteAllLoading] = useState(false);
@@ -1008,16 +1030,15 @@ function VideoControlBar({
     return () => { localParticipant.off(ParticipantEvent.AttributesChanged, sync); };
   }, [localParticipant]);
 
-  // 입장 시 마이크 default OFF — 사용자가 못 들리는 거 모르고 발언하는 케이스 방지용 1회 hint.
-  // mount 1회만 의도 — toast는 useToast의 안정된 함수 reference.
+  // 입장 시 마이크 default OFF — 사용자가 못 들리는 거 모르고 발언하는 케이스 방지용 join당 1회 hint.
+  // ref를 플래그로 사용해 재입장(disconnect 후 mount)마다 다시 노출. toast는 안정 ref.
   const toastRef = useRef(toast);
   toastRef.current = toast;
+  const micOffHintShownRef = useRef(false);
   useEffect(() => {
-    try {
-      if (safeSessionStorage.getItem('campfire:mic-off-hint')) return;
-      toastRef.current('마이크가 꺼진 채로 입장했습니다. 발언하려면 마이크 버튼을 켜주세요.', 'info');
-      safeSessionStorage.setItem('campfire:mic-off-hint', '1');
-    } catch { /* private mode */ }
+    if (micOffHintShownRef.current) return;
+    micOffHintShownRef.current = true;
+    toastRef.current('마이크가 꺼진 채로 입장했습니다. 발언하려면 마이크 버튼을 켜주세요.', 'info');
   }, []);
 
   // 마이크 트랙이 publish되면 저장된 노이즈 캔슬레이션 설정을 자동 적용 (실패 시 영속 OFF)
@@ -1189,11 +1210,11 @@ function VideoControlBar({
         <div className="hidden sm:block"><DeviceDropdown kind="audioinput" /></div>
       </div>
 
-      {/* 카메라 */}
-      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-control' : 'bg-control/50'}`}>
+      {/* 카메라 — OFF 시 bg-zinc-700으로 mic-off처럼 뚜렷하게 구분 */}
+      <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-control' : 'bg-zinc-700'}`}>
         <button
           onClick={() => { void handleToggleCam(); }}
-          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-foreground-strong' : 'text-muted-foreground'}`}
+          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-foreground-strong' : 'text-zinc-400'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
@@ -1203,10 +1224,10 @@ function VideoControlBar({
         <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
       </div>
 
-      {/* 화면 공유 — audio: true로 시스템/탭 오디오 함께 캡처 (Chrome/Edge 탭 공유 시 사용자가 "탭 오디오 공유" 체크 필요). */}
+      {/* 화면 공유 — 모바일도 아이콘 버튼으로 노출(mic/cam과 동일 패턴). 데스크톱에선 텍스트 추가. */}
       <button
         onClick={toggleScreenShare}
-        className={`hidden sm:flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
+        className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 justify-center ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
             : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
@@ -1285,7 +1306,9 @@ function VideoControlBar({
       {/* 퇴장 */}
       <div className="hidden sm:block mx-1 h-6 w-px bg-control" />
       <button
-        onClick={() => setConfirmState({ message: '강의에서 나가시겠습니까?', onConfirm: () => { setConfirmState(null); onDisconnect(); }, confirmLabel: '나가기' })}
+        onClick={() => setConfirmState(isSoleModerator
+          ? { message: '현재 참여 중인 유일한 강사입니다. 나가면 강의가 자동 종료됩니다. 계속할까요?', onConfirm: () => { setConfirmState(null); onDisconnect(); }, confirmLabel: '강의 종료' }
+          : { message: '강의에서 나가시겠습니까?', onConfirm: () => { setConfirmState(null); onDisconnect(); }, confirmLabel: '나가기' })}
         className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-red-600 sm:px-4 sm:py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
         aria-label="퇴장"
       >
@@ -1766,22 +1789,22 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
         <div className="flex gap-1">
           <button
             onClick={() => { void handlePipToggleMic(); }}
-            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
+            className={`rounded p-2 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
             onClick={() => { void handlePipToggleCam(); }}
-            className={`rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
+            className={`rounded p-2 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
             {isCamOff ? <VideoOff size={14} /> : <VideoIcon size={14} />}
           </button>
-          <button onClick={onMaximize} className="rounded bg-control p-1.5 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground" title="전체화면">
+          <button onClick={onMaximize} className="rounded bg-control p-2 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground" title="전체화면">
             <Maximize2 size={14} />
           </button>
-          <button onClick={() => setConfirmLeave(true)} className="rounded bg-red-600 p-1.5 text-white hover:bg-red-500" title="퇴장">
+          <button onClick={() => setConfirmLeave(true)} className="rounded bg-red-600 p-2 text-white hover:bg-red-500" title="퇴장">
             <X size={14} />
           </button>
         </div>
@@ -1837,9 +1860,16 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       serverUrl={serverUrl}
       connect={true}
       onConnected={() => { if (isDesktop()) setCallActive(true); }}
-      onDisconnected={() => {
+      onDisconnected={(reason?: DisconnectReason) => {
         if (isDesktop()) setCallActive(false);
-        onDisconnect();
+        // ROOM_DELETED(강의 종료)는 FullRoomBody의 RoomEvent.Disconnected 핸들러가 단독 처리:
+        // "강의가 종료되었습니다" 오버레이를 2.5초 보여준 뒤 onDisconnect('ended')를 호출한다.
+        // 여기서 즉시 onDisconnect를 부르면 VideoRoom이 언마운트돼 그 오버레이가 렌더되지 않으므로
+        // ROOM_DELETED는 early return(오버레이 선점 방지).
+        // CLIENT_INITIATED(나가기 버튼)는 정상 퇴장 — 'lost' 배너 미표시.
+        if (reason === DisconnectReason.ROOM_DELETED) return;
+        const lost = reason != null && reason !== DisconnectReason.CLIENT_INITIATED;
+        onDisconnect(lost ? 'lost' : undefined);
       }}
       onError={handleError}
       onMediaDeviceFailure={(failure) => {

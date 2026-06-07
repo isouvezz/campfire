@@ -35,3 +35,32 @@ describe('MarkdownContent 사용자 멘션', () => {
     expect(onUserMentionClick).toHaveBeenCalledWith('오서아3 (이준영테스트중)', expect.anything());
   });
 });
+
+describe('MarkdownContent @멘션 이메일 false-positive', () => {
+  it('이메일 주소는 멘션 칩이 아닌 평문으로 렌더', () => {
+    const onUserMentionClick = vi.fn();
+    const { container } = render(
+      <MarkdownContent
+        content="문의: foo@example.com 으로 연락"
+        onUserMentionClick={onUserMentionClick}
+      />,
+    );
+    // 멘션 칩(button)이 없어야 함 — 이메일 토큰은 span 평문
+    const mentionButtons = container.querySelectorAll('button[class*="bg-blue"]');
+    expect(mentionButtons).toHaveLength(0);
+    expect(onUserMentionClick).not.toHaveBeenCalled();
+  });
+
+  it('단순 @이름(점 없음)은 여전히 멘션 칩으로 렌더', () => {
+    const onUserMentionClick = vi.fn();
+    render(
+      <MarkdownContent
+        content="안녕 @홍길동"
+        onUserMentionClick={onUserMentionClick}
+      />,
+    );
+    const chip = screen.getByText('@홍길동');
+    fireEvent.click(chip);
+    expect(onUserMentionClick).toHaveBeenCalledWith('홍길동', expect.anything());
+  });
+});

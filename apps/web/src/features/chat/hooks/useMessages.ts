@@ -22,8 +22,10 @@ import {
 interface UseMessagesResult {
   messages: MessageDto[];
   isLoading: boolean;
+  fetchError: boolean;
   hasMore: boolean;
   loadMore: () => void;
+  retryLoad: () => void;
   sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean; mentionedUserIds?: string[] }) => Promise<void>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
@@ -65,6 +67,9 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     if (!channelId) return false;
     return messageCache.get(channelId)?.hasMore ?? false;
   });
+  // 초기 로드 실패 시 true — 빈 채널처럼 보이는 문제 방지.
+  // pagination(loadMore) 실패나 소켓 경로 실패는 추적하지 않음(재시도 흐름 없음).
+  const [fetchError, setFetchError] = useState(false);
   const cursorRef = useRef<string | null>(
     channelId ? messageCache.get(channelId)?.cursor ?? null : null,
   );
@@ -88,9 +93,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       setMessages([]);
       setHasMore(false);
       setIsLoading(false);
+      setFetchError(false);
       return;
     }
 
+    setFetchError(false);
     const cached = messageCache.get(channelId);
     if (cached) {
       setMessages(cached.messages);
@@ -110,7 +117,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       try {
         const res = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`, { signal: controller.signal });
         if (controller.signal.aborted) return;
-        if (!res.ok) { setIsLoading(false); return; }
+        if (!res.ok) { setFetchError(true); setIsLoading(false); return; }
         const json = await res.json() as {
           data: MessageDto[];
           meta: { pagination: { nextCursor: string | null; hasMore: boolean } };
@@ -123,11 +130,13 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
           const keptPending = pending.filter((m) => !serverIds.has(m.id));
           return [...json.data, ...keptPending];
         });
+        setFetchError(false);
         cursorRef.current = json.meta.pagination.nextCursor;
         setHasMore(json.meta.pagination.hasMore);
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
-        // network error — non-critical
+        // network error — 초기 로드 실패 표시
+        setFetchError(true);
       } finally {
         if (!controller.signal.aborted) setIsLoading(false);
       }
@@ -666,6 +675,42 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     setMessages((prev) => prev.filter((m) => m.id !== failedId));
   }, []);
 
+  // 초기 fetch 실패 시 사용자가 수동 재시도 — fetchError를 지우고 채널 로드를 재트리거.
+  // 채널 전환 경쟁 가드: 재시도 중 채널이 바뀌면 결과를 무시(stale 데이터 오염 방지).
+  const retryLoad = useCallback(() => {
+    const ch = lastLoadedChannelRef.current;
+    if (!ch) return;
+    setFetchError(false);
+    setIsLoading(true);
+    const controller = new AbortController();
+    fetch(`/api/v1/channels/${ch}/messages?limit=50`, { signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        if (lastLoadedChannelRef.current !== ch) return;
+        if (!res.ok) { setFetchError(true); setIsLoading(false); return; }
+        return res.json() as Promise<{ data: MessageDto[]; meta: { pagination: { nextCursor: string | null; hasMore: boolean } } }>;
+      })
+      .then((json) => {
+        if (!json || controller.signal.aborted) return;
+        if (lastLoadedChannelRef.current !== ch) return;
+        setMessages((prev) => {
+          const pending = prev.filter((m) => isOptimisticMessageId(m.id) || isFailedMessageId(m.id));
+          const serverIds = new Set(json.data.map((m) => m.id));
+          const keptPending = pending.filter((m) => !serverIds.has(m.id));
+          return [...json.data, ...keptPending];
+        });
+        setFetchError(false);
+        cursorRef.current = json.meta.pagination.nextCursor;
+        setHasMore(json.meta.pagination.hasMore);
+        setIsLoading(false);
+      })
+      .catch((e) => {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+        setFetchError(true);
+        setIsLoading(false);
+      });
+  }, []);
+
   // 소켓 재연결 시 실패한 메시지 자동 재전송 (오프라인 큐)
   // socket을 dep에 포함해 소켓 인스턴스 교체 시 새 인스턴스에도 리스너 등록.
   useEffect(() => {
@@ -686,5 +731,5 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     return () => { s.off('connect', handleReconnect); };
   }, [socket, sendMessage]);
 
-  return { messages, isLoading, hasMore, loadMore, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage };
+  return { messages, isLoading, fetchError, hasMore, loadMore, retryLoad, sendMessage, editMessage, deleteMessage, retryMessage, dismissFailedMessage };
 }

@@ -69,6 +69,10 @@ interface ChatSidebarProps {
   voiceParticipants?: Map<string, { userId: string; userName: string; avatarUrl?: string | null }[]>;
   voiceParticipantStates?: Map<string, { isMuted: boolean; isSpeaking: boolean }>;
   getUserStatus?: (userId: string) => string;
+  /** 채널 목록 초기 로드 실패 여부 */
+  channelFetchError?: boolean;
+  /** 채널 목록 재시도 콜백 */
+  onRetryChannelFetch?: () => void;
 }
 
 export const ChatSidebar = memo(function ChatSidebar({
@@ -93,6 +97,8 @@ export const ChatSidebar = memo(function ChatSidebar({
   voiceParticipants,
   voiceParticipantStates,
   getUserStatus,
+  channelFetchError,
+  onRetryChannelFetch,
 }: ChatSidebarProps) {
   const [dmList, setDmList] = useState<DmConversation[]>([]);
   // notificationsLoaded 전엔 empty Map 취급 — badge 미렌더로 0→N flash 차단.
@@ -266,6 +272,20 @@ export const ChatSidebar = memo(function ChatSidebar({
           />
         )}
 
+        {/* 채널 목록 로드 실패 인-플레이스 재시도 */}
+        {channelFetchError && (
+          <div className="mx-2 my-2 flex items-center justify-between rounded-lg border border-red-300 bg-red-50 px-3 py-2 dark:border-red-700/50 dark:bg-red-900/20">
+            <span className="text-xs text-red-700 dark:text-red-300">채널을 불러오지 못했습니다</span>
+            <button
+              type="button"
+              onClick={onRetryChannelFetch}
+              className="ml-2 shrink-0 rounded px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 dark:text-red-300 dark:hover:bg-red-800/30"
+            >
+              재시도
+            </button>
+          </div>
+        )}
+
         {/* 채널 섹션 — ChannelSectionBody가 상단 [+ 채널] [+ 카테고리] 액션을 통합 렌더 */}
         <div className="px-2 py-2">
           <ChannelSectionBody
@@ -429,6 +449,10 @@ export const ChatSidebar = memo(function ChatSidebar({
                 <Plus size={13} />
               </button>
             </div>
+
+            {dmList.length === 0 && (
+              <p className="mt-1 px-2 py-1 text-[11px] text-faint-foreground">첫 DM을 시작해 보세요</p>
+            )}
 
             {dmList.length > 0 && (
               <ul className="mt-1 space-y-1.5">

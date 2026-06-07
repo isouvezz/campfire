@@ -6,6 +6,7 @@ import { useLocalParticipant, useTracks, VideoTrack } from '@livekit/components-
 import { Track } from 'livekit-client';
 import { Mic, MicOff, Video as VideoIcon, VideoOff, Maximize2, PhoneOff, Volume2 } from 'lucide-react';
 import { formatCallDuration } from './format-call-duration';
+import { useCameraStore } from '@/features/camera/store';
 
 interface MobileCallBarProps {
   channelName: string;
@@ -76,15 +77,19 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand, floatin
         type="button"
         onClick={() => { void localParticipant.setMicrophoneEnabled(!isMicOn); }}
         aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
-        className={`flex h-9 w-9 items-center justify-center rounded-full ${isMicOn ? 'bg-zinc-700 text-white' : 'bg-red-600/80 text-white'}`}
+        className={`flex h-10 w-10 items-center justify-center rounded-full ${isMicOn ? 'bg-zinc-700 text-white' : 'bg-red-600/80 text-white'}`}
       >
         {isMicOn ? <Mic size={16} /> : <MicOff size={16} />}
       </button>
       <button
         type="button"
-        onClick={() => { void localParticipant.setCameraEnabled(!isCamOn); }}
+        onClick={() => {
+          const next = !isCamOn;
+          void localParticipant.setCameraEnabled(next);
+          useCameraStore.getState().setUserEnabled(next);
+        }}
         aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
-        className={`flex h-9 w-9 items-center justify-center rounded-full ${isCamOn ? 'bg-zinc-700 text-white' : 'bg-zinc-700/50 text-muted-foreground'}`}
+        className={`flex h-10 w-10 items-center justify-center rounded-full ${isCamOn ? 'bg-zinc-700 text-white' : 'bg-zinc-700/50 text-muted-foreground'}`}
       >
         {isCamOn ? <VideoIcon size={16} /> : <VideoOff size={16} />}
       </button>
@@ -92,7 +97,7 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand, floatin
         type="button"
         onClick={onExpand}
         aria-label="통화 확장"
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-700/50 text-zinc-300"
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-700/50 text-zinc-300"
       >
         <Maximize2 size={15} />
       </button>
@@ -100,7 +105,7 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand, floatin
         type="button"
         onClick={onLeave}
         aria-label="통화 나가기"
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-red-600 text-white"
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-red-600 text-white"
       >
         <PhoneOff size={16} />
       </button>

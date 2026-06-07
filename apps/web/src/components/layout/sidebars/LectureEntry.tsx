@@ -35,7 +35,7 @@ export function LectureEntry({ classId, canOpen = false }: LectureEntryProps) {
           </span>
         ) : (
           <span className="rounded bg-control px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-            준비 중
+            강의 전
           </span>
         )}
       </button>

@@ -1,19 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pencil, Trash2, MessageSquare } from 'lucide-react';
+import { Pencil, Trash2, MessageSquare, Copy, Link2, Pin, Flag, SmilePlus } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
 import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
 import { EmojiPickerButton } from './EmojiPicker';
 import { ChatInput, type ChatInputHandle } from './ChatInput';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useFileDropZone } from '../hooks/useFileDropZone';
 import { Avatar } from '@/components/ui/Avatar';
 import { ClickableUser } from '@/components/ui/UserProfilePopup';
-import { getRoleColorClass, getMessageDisplayName, formatRelativeTime, getEditTextareaRows } from './_lib';
+import { getRoleColorClass, getMessageDisplayName, formatRelativeTime, getEditTextareaRows, buildMessageLink, MOBILE_LONG_PRESS_DURATION_MS } from './_lib';
 import type { MessageDto } from '@campfire/shared';
 import { RightSidebarShell } from './RightSidebarShell';
 import { useToast } from '@/components/ui/Toast';
+import { ReportModal } from './ReportModal';
+import { hapticLight, pushBackHandler } from '@/lib/mobile-bridge';
 
 interface ThreadPanelProps {
   parentMessage?: MessageDto;
@@ -23,6 +26,8 @@ interface ThreadPanelProps {
   highlightReplyId?: string;
   currentUserId?: string;
   classId?: string | null;
+  /** 핀 권한 — 스레드 답글에서도 핀/해제 허용 여부 */
+  canPin?: boolean;
   channelName?: string | null;
   channelType?: string;
   onClose: () => void;
@@ -36,12 +41,16 @@ interface ThreadPanelProps {
 
 const noop = () => {};
 
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢'] as const;
+
 function ThreadMessageRow({
-  msg, isGroupStart, currentUserId, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onSendDM, onMention, onEdit, onDelete,
+  msg, isGroupStart, currentUserId, classId, canPin, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onSendDM, onMention, onEdit, onDelete,
 }: {
   msg: MessageDto;
   isGroupStart: boolean;
   currentUserId?: string;
+  classId?: string | null;
+  canPin?: boolean;
   onUserMentionClick?: (name: string, e: React.MouseEvent) => void;
   onGroupMentionClick?: (token: string, e: React.MouseEvent) => void;
   onChannelMentionClick?: (channelId: string) => void;
@@ -55,9 +64,34 @@ function ThreadMessageRow({
   const isEdited = msg.createdAt !== msg.updatedAt;
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(msg.content);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isPinning, setIsPinning] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { toast } = useToast();
+
+  // 네이티브 Android 백버튼 — 액션시트가 열려 있으면 닫는다.
+  useEffect(() => {
+    if (!showMobileMenu) return;
+    return pushBackHandler(() => { setShowMobileMenu(false); return true; });
+  }, [showMobileMenu]);
+
+  function handleTouchStart() {
+    longPressRef.current = setTimeout(() => { hapticLight(); setShowMobileMenu(true); }, MOBILE_LONG_PRESS_DURATION_MS);
+  }
+
+  function handleTouchEnd() {
+    if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; }
+  }
 
   return (
-    <div className="group/reply relative flex gap-3 px-1 py-1">
+    <div
+      className="group/reply relative flex gap-3 px-1 py-1"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchMove={handleTouchEnd}
+    >
       <div className="w-7 flex-shrink-0">
         {isGroupStart ? (
           <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userRole={msg.userRole ?? undefined} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId ?? ''} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
@@ -89,8 +123,16 @@ function ThreadMessageRow({
               rows={getEditTextareaRows(editContent)}
               className="w-full resize-none rounded bg-hover px-2 py-1 text-sm text-foreground-strong focus:outline-none focus:ring-1 focus:ring-orange-500"
             />
-            <div className="mt-1 flex items-center gap-2 text-[11px] text-subtle-foreground">
+            {/* 데스크톱: 키보드 힌트 */}
+            <div className="mt-1 hidden md:flex items-center gap-2 text-[11px] text-subtle-foreground">
               <span>Enter 저장</span><span>·</span><span>Shift+Enter 줄바꿈</span><span>·</span><span>Escape 취소</span>
+            </div>
+            {/* 모바일: 탭 가능한 저장/취소 */}
+            <div className="mt-1.5 flex md:hidden items-center justify-end gap-2">
+              <button type="button" onClick={() => { setEditContent(msg.content); setIsEditing(false); }}
+                className="rounded-md px-3 py-1.5 text-xs text-hover-foreground active:bg-control">취소</button>
+              <button type="button" onClick={() => { onEdit?.(msg.id, editContent.trim()); setIsEditing(false); }}
+                className="rounded-md bg-orange-600 px-3 py-1.5 text-xs font-medium text-white active:bg-orange-500">저장</button>
             </div>
           </div>
         ) : (
@@ -104,6 +146,7 @@ function ThreadMessageRow({
         )}
       </div>
 
+      {/* 데스크톱: hover 툴바 — 변경 없음 */}
       {!isEditing && (
         <div className="absolute -top-3 right-1 hidden items-center gap-0.5 rounded-lg border border-control/80 bg-popover p-1 shadow-xl group-hover/reply:flex group-focus-within/reply:flex">
           <EmojiPickerButton onSelect={(emoji) => {
@@ -117,12 +160,140 @@ function ThreadMessageRow({
           )}
         </div>
       )}
+
+      {/* 모바일: 롱프레스 바텀 시트 */}
+      {showMobileMenu && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setShowMobileMenu(false)} />
+          <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-surface-panel shadow-2xl pb-[env(safe-area-inset-bottom)] animate-slide-up-sheet">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="h-1 w-10 rounded-full bg-control-strong" />
+            </div>
+            {/* 퀵 리액션 행 */}
+            <div className="flex items-center justify-between gap-1 px-3 py-2 border-b border-control/50">
+              {QUICK_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
+                    setShowMobileMenu(false);
+                  }}
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-2xl active:bg-control/50"
+                  aria-label={`${emoji} 리액션`}
+                >
+                  {emoji}
+                </button>
+              ))}
+              <EmojiPickerButton
+                onSelect={(emoji) => {
+                  window.dispatchEvent(new CustomEvent('reaction-toggle-request', { detail: { messageId: msg.id, emoji } }));
+                  setShowMobileMenu(false);
+                }}
+                className="flex h-11 w-11 items-center justify-center rounded-full text-hover-foreground active:bg-control/50"
+                title="이모지 더보기"
+              >
+                <SmilePlus size={22} />
+              </EmojiPickerButton>
+            </div>
+            {/* 액션 목록 */}
+            <div className="flex flex-col py-2 max-h-[85dvh] overflow-y-auto">
+              {isOwn && (
+                <button
+                  onClick={() => { setEditContent(msg.content); setIsEditing(true); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
+                >
+                  <Pencil size={18} /> 수정
+                </button>
+              )}
+              <button
+                onClick={() => { navigator.clipboard.writeText(msg.content); toast('복사됨', 'success'); setShowMobileMenu(false); }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
+              >
+                <Copy size={18} /> 텍스트 복사
+              </button>
+              <button
+                onClick={() => {
+                  const link = buildMessageLink(window.location.origin, window.location.pathname, msg.id);
+                  navigator.clipboard.writeText(link); toast('링크 복사됨', 'success'); setShowMobileMenu(false);
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
+              >
+                <Link2 size={18} /> 링크 복사
+              </button>
+              {canPin && (
+                <button
+                  disabled={isPinning}
+                  onClick={async () => {
+                    setIsPinning(true);
+                    try {
+                      const res = await fetch(`/api/v1/messages/${msg.id}/pin`, { method: 'POST' });
+                      if (res.ok) {
+                        const json = await res.json() as { data: { action: 'pinned' | 'unpinned' } };
+                        toast(json.data.action === 'pinned' ? '메시지를 고정했습니다' : '고정을 해제했습니다', 'success');
+                      } else {
+                        toast('핀을 변경할 수 없습니다', 'error');
+                      }
+                      window.dispatchEvent(new CustomEvent('pin-toggle-request', { detail: { channelId: msg.channelId } }));
+                    } finally {
+                      setIsPinning(false);
+                    }
+                    setShowMobileMenu(false);
+                  }}
+                  className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-control/50 disabled:opacity-50 ${msg.pinnedAt ? 'text-orange-600 dark:text-orange-400' : 'text-foreground-bright'}`}
+                >
+                  <Pin size={18} /> {msg.pinnedAt ? '고정 해제' : '고정'}
+                </button>
+              )}
+              {!isOwn && classId && (
+                <button
+                  onClick={() => { setShowReport(true); setShowMobileMenu(false); }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground-bright active:bg-control/50"
+                >
+                  <Flag size={18} /> 신고
+                </button>
+              )}
+              {isOwn && onDelete && (
+                <>
+                  <div className="mx-4 my-1 border-t border-control/50" />
+                  <button
+                    onClick={() => { setShowMobileMenu(false); setConfirmingDelete(true); }}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-600 dark:text-red-400 active:bg-control/50"
+                  >
+                    <Trash2 size={18} /> 삭제
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          message="이 답글을 삭제할까요?"
+          confirmLabel="삭제"
+          cancelLabel="취소"
+          onConfirm={() => { hapticLight(); onDelete?.(msg.id); setConfirmingDelete(false); }}
+          onCancel={() => setConfirmingDelete(false)}
+        />
+      )}
+
+      {showReport && classId && (
+        <ReportModal
+          open
+          onClose={() => setShowReport(false)}
+          targetType="MESSAGE"
+          targetUserId={msg.userId}
+          targetMessageId={msg.id}
+          classId={classId}
+        />
+      )}
     </div>
   );
 }
 
 export function ThreadPanel({
-  parentMessage, parentMessageId, highlightReplyId, currentUserId, classId, channelName, channelType,
+  parentMessage, parentMessageId, highlightReplyId, currentUserId, classId, canPin = false, channelName, channelType,
   onClose, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onSendDM, onMention,
 }: ThreadPanelProps) {
   const { toast } = useToast();
@@ -348,6 +519,8 @@ export function ThreadPanel({
                 msg={reply}
                 isGroupStart={isGroupStart}
                 currentUserId={currentUserId}
+                classId={classId}
+                canPin={canPin}
                 onUserMentionClick={onUserMentionClick}
                 onGroupMentionClick={onGroupMentionClick}
                 onChannelMentionClick={onChannelMentionClick}

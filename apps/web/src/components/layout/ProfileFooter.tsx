@@ -119,6 +119,7 @@ export function ProfileFooter({
       <div className="flex w-full items-center">
         <button
           onClick={handleTogglePopup}
+          aria-label="내 프로필 설정"
           className="flex flex-1 min-w-0 items-center gap-2 rounded-md px-1 py-0.5 hover:bg-surface-hover"
         >
           <AvatarWithStatus userId={userId || undefined} name={userName} avatarUrl={resolvedAvatarUrl} status={userStatus} size="sm" showStatus={userStatus !== 'offline'} />

@@ -6,6 +6,7 @@ import type { AutoMessageDto } from '@campfire/shared';
 import { AUTO_MESSAGE_MAX_PER_CLASS } from '@campfire/shared';
 import { useAutoMessages } from '@/hooks/useAutoMessages';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { AutoMessageEditor } from './AutoMessageEditor';
 import { fromCron, formatSchedule } from './_lib';
 
@@ -15,6 +16,7 @@ export function AutoMessageList({ classId }: Props) {
   const { data, loading, create, update, remove } = useAutoMessages(classId);
   const { toast } = useToast();
   const [editing, setEditing] = useState<AutoMessageDto | null | 'new'>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
   async function handleSave(body: { channelId: string; cron: string; content: string; enabled: boolean }) {
     if (editing === 'new') {
@@ -35,19 +37,26 @@ export function AutoMessageList({ classId }: Props) {
     }
   }
 
-  async function onDelete(msg: AutoMessageDto) {
-    if (!confirm(`이 자동 메시지를 삭제하시겠습니까?\n#${msg.channelName} — ${msg.content.slice(0, 40)}`)) return;
-    try {
-      await remove(msg.id);
-      toast('삭제되었습니다', 'success');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : '삭제 실패', 'error');
-    }
+  function onDelete(msg: AutoMessageDto) {
+    setConfirmState({
+      message: `이 자동 메시지를 삭제하시겠습니까? #${msg.channelName} — ${msg.content.slice(0, 40)}`,
+      confirmLabel: '삭제',
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await remove(msg.id);
+          toast('삭제되었습니다', 'success');
+        } catch (e) {
+          toast(e instanceof Error ? e.message : '삭제 실패', 'error');
+        }
+      },
+    });
   }
 
   const canAdd = data.length < AUTO_MESSAGE_MAX_PER_CLASS;
 
   return (
+    <>
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">자동 메시지</h3>
@@ -114,5 +123,14 @@ export function AutoMessageList({ classId }: Props) {
         />
       )}
     </div>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
+    </>
   );
 }

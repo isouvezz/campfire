@@ -6,6 +6,7 @@ import { Search, UserMinus, ChevronDown, Check } from 'lucide-react';
 import { getRoleLabel, getAssignableRoles, RoleSchema, type ClassRole } from '@campfire/shared';
 import { getRoleIcon } from '@/lib/role-presentation';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PortalPopover } from '@/components/ui/PortalPopover';
 import { InviteLinksSection } from './InviteLinksSection';
 
@@ -27,6 +28,7 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
   const [search, setSearch] = useState('');
   const [actionPendingUserId, setActionPendingUserId] = useState<string | null>(null);
   const [openRoleUserId, setOpenRoleUserId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -92,21 +94,27 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
     }
   }
 
-  async function kick(userId: string, name: string) {
-    if (!confirm(`${name}님을 클래스에서 제외하시겠습니까?\n메시지는 유지되지만 클래스 접근이 즉시 차단됩니다.`)) return;
-    setActionPendingUserId(userId);
-    try {
-      const res = await fetch(`/api/v1/classes/${classId}/members/${userId}`, { method: 'DELETE' });
-      if (!res.ok && res.status !== 204) {
-        const j = await res.json().catch(() => null);
-        toast(j?.error?.message ?? '강퇴 실패', 'error');
-        return;
-      }
-      toast(`${name}님이 제외되었습니다`, 'success');
-      void reload(new AbortController().signal);
-    } finally {
-      setActionPendingUserId(null);
-    }
+  function kick(userId: string, name: string) {
+    setConfirmState({
+      message: `${name}님을 클래스에서 제외하시겠습니까? 메시지는 유지되지만 클래스 접근이 즉시 차단됩니다.`,
+      confirmLabel: '제외',
+      onConfirm: async () => {
+        setConfirmState(null);
+        setActionPendingUserId(userId);
+        try {
+          const res = await fetch(`/api/v1/classes/${classId}/members/${userId}`, { method: 'DELETE' });
+          if (!res.ok && res.status !== 204) {
+            const j = await res.json().catch(() => null);
+            toast(j?.error?.message ?? '강퇴 실패', 'error');
+            return;
+          }
+          toast(`${name}님이 제외되었습니다`, 'success');
+          void reload(new AbortController().signal);
+        } finally {
+          setActionPendingUserId(null);
+        }
+      },
+    });
   }
 
   const inviteAssignable = getAssignableRoles({
@@ -117,6 +125,15 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
   });
 
   return (
+    <>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
     <div className="space-y-4">
       {inviteAssignable.length > 0 && (
         <InviteLinksSection classId={classId} assignableRoles={inviteAssignable} />
@@ -133,7 +150,15 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
       </div>
 
       <ul className="divide-y divide-border-strong overflow-hidden rounded-lg bg-surface-panel">
-        {loading && <li className="px-4 py-6 text-center text-sm text-subtle-foreground">로딩…</li>}
+        {loading && Array.from({ length: 5 }).map((_, i) => (
+          <li key={i} className="flex items-center gap-3 px-4 py-3">
+            <div className="h-8 w-8 animate-pulse rounded-full bg-hover" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3 w-28 animate-pulse rounded bg-hover" />
+              <div className="h-2.5 w-40 animate-pulse rounded bg-hover/60" />
+            </div>
+          </li>
+        ))}
 
         {!loading && members.length === 0 && (
           <li className="px-4 py-8 text-center text-sm text-subtle-foreground">멤버가 없습니다</li>
@@ -184,6 +209,7 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
         })}
       </ul>
     </div>
+    </>
   );
 }
 

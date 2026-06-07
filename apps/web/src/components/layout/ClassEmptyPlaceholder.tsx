@@ -85,7 +85,7 @@ export function ClassEmptyPlaceholder({ classId, className, classDescription, ch
                 <Hash size={24} className="text-subtle-foreground" />
               </div>
               <p className="text-sm text-muted-foreground">아직 채널이 없습니다.</p>
-              {canManage && (
+              {canManage ? (
                 <button
                   type="button"
                   onClick={onCreateChannel}
@@ -93,6 +93,8 @@ export function ClassEmptyPlaceholder({ classId, className, classDescription, ch
                 >
                   <Plus size={14} /> 채널 만들기
                 </button>
+              ) : (
+                <p className="text-xs text-subtle-foreground">채널이 생성되면 알려드릴게요. 강사에게 문의하세요.</p>
               )}
             </div>
           )}

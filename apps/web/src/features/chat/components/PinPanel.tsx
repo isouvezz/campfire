@@ -140,7 +140,7 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
                 type="button"
                 onClick={() => handleUnpin(pin.id)}
                 aria-label="고정 해제"
-                className="absolute right-2 top-2 hidden rounded-md p-1 text-subtle-foreground transition-colors hover:bg-control hover:text-orange-600 dark:hover:text-orange-400 group-hover/pin:block"
+                className="absolute right-2 top-2 rounded-md p-1 text-subtle-foreground transition-colors hover:bg-control hover:text-orange-600 dark:hover:text-orange-400 [@media(pointer:fine)]:hidden [@media(pointer:fine)]:group-hover/pin:block"
                 title="고정 해제"
               >
                 <Pin size={14} />

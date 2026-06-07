@@ -222,7 +222,11 @@ function highlightMentions(
       }
       if (part.startsWith('@')) {
         // 사용자 mention — 클릭 시 프로필 popup. name은 @ 제거 후.
+        // 이메일형(@word.tld) 또는 다른 @ 포함 토큰(foo@host)은 멘션이 아니므로 그냥 텍스트로.
         const name = part.slice(1);
+        if (name.includes('.') || name.includes('@')) {
+          return <span key={i}>{part}</span>;
+        }
         const handler = onUserClick;
         return handler ? (
           <button

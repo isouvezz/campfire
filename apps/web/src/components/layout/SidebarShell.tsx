@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface SidebarShellProps {
   /** 상단(고정): 클래스 드롭다운 등 */
@@ -14,6 +15,11 @@ interface SidebarShellProps {
 }
 
 export function SidebarShell({ top, children, bottom, isOpen = true, onClose }: SidebarShellProps) {
+  // 모바일에서 드로어가 열린 경우 Tab이 배경으로 빠져나가지 않도록 포커스 트랩 적용.
+  // 데스크톱(isOpen=true, onClose=undefined)은 트랩 없이 일반 탭 동작 유지.
+  const isMobileOpen = Boolean(onClose && isOpen);
+  // active=isMobileOpen — 드로어가 열릴 때 트랩을 활성화, 닫힐 때 해제 (상시 마운트 aside 대응)
+  const focusTrapRef = useFocusTrap<HTMLElement>(isMobileOpen);
   return (
     <>
       {onClose && isOpen && (
@@ -24,6 +30,7 @@ export function SidebarShell({ top, children, bottom, isOpen = true, onClose }: 
         />
       )}
       <aside
+        ref={focusTrapRef}
         className={
           `flex h-full w-60 shrink-0 flex-col border-r border-border-strong bg-background ` +
           `md:relative md:translate-x-0 ` +

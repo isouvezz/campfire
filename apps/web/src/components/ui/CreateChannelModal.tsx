@@ -7,6 +7,7 @@ import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories
 import { useCreateChannelCategory } from '@/features/chat/hooks/useCreateChannelCategory';
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface CreateChannelModalProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
   // 사용자 섹션은 default collapse — 클래스에 50~100명일 때 그룹 영역이 가려지는 문제 방지.
   // filter 입력 시 자동 expand로 검색 결과 노출.
   const [usersExpanded, setUsersExpanded] = useState(false);
@@ -118,16 +120,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
 
   if (!isOpen) return null;
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (submitting) return;
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    // 비공개 채널인데 멤버·그룹 0개면 본인만 보이는 고립 채널이 됨 — 사용자 실수 방지 confirm.
-    if (isPrivate && selectedMemberIds.size === 0 && selectedGroupIds.size === 0) {
-      if (!confirm('선택된 멤버·그룹이 없습니다. 본인만 접근 가능한 채널이 생성됩니다. 계속하시겠습니까?')) return;
-    }
-
+  async function doCreate(trimmed: string) {
     setSubmitting(true);
     try {
       // 카테고리 결정: '' = 기본(null), '__new__' = 신규 생성 후 그 id, 그 외 = 기존 id
@@ -163,6 +156,23 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (submitting) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    // 비공개 채널인데 멤버·그룹 0개면 본인만 보이는 고립 채널이 됨 — 사용자 실수 방지 confirm.
+    if (isPrivate && selectedMemberIds.size === 0 && selectedGroupIds.size === 0) {
+      setConfirmState({
+        message: '선택된 멤버·그룹이 없습니다. 본인만 접근 가능한 채널이 생성됩니다. 계속하시겠습니까?',
+        confirmLabel: '생성',
+        onConfirm: () => { setConfirmState(null); void doCreate(trimmed); },
+      });
+      return;
+    }
+    void doCreate(trimmed);
   }
 
   function toggleUser(id: string) {
@@ -519,6 +529,14 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
           </form>
         </div>
       </div>
+      {confirmState && (
+        <ConfirmDialog
+          message={confirmState.message}
+          confirmLabel={confirmState.confirmLabel}
+          onConfirm={confirmState.onConfirm}
+          onCancel={() => setConfirmState(null)}
+        />
+      )}
     </>,
     document.body,
   );

@@ -88,7 +88,7 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
     }));
   }
 
-  if (reactions.length === 0) return null;
+  if (reactions.length === 0) return <></>;
 
   return (
     <div className="mt-0.5 flex flex-wrap gap-1">

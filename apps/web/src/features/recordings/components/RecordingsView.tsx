@@ -117,7 +117,13 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
         )}
 
         {isLoading && (
-          <div className="flex items-center justify-center gap-2 py-6 text-sm text-subtle-foreground">불러오는 중...</div>
+          <div className="flex items-center justify-center gap-2 py-6 text-sm text-subtle-foreground">
+            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
+              <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
+            </svg>
+            불러오는 중
+          </div>
         )}
       </div>
 

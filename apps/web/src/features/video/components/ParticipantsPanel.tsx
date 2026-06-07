@@ -7,6 +7,7 @@ import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX
 import { Avatar } from '@/components/ui/Avatar';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   getDefaultMemberInfo,
   getParticipantPopupPosition,
@@ -16,6 +17,7 @@ import {
 } from './_lib';
 import { parseUserId, isViewerIdentity } from '@/lib/livekit-identity';
 import { useParticipantEvents } from '../hooks/useParticipantEvents';
+import { isLectureModerator, ROLE_LABELS, type ClassRole } from '@campfire/shared';
 
 interface MemberInfo {
   userId: string;
@@ -124,6 +126,7 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
               classId={classId}
               roomName={roomName}
               avatarUrl={members[p.identity]?.avatarUrl}
+              memberRole={members[p.identity]?.role}
               onProfileClick={(e) => openProfile(p, e)}
             />
           ))}
@@ -167,6 +170,7 @@ function ParticipantRow({
   classId,
   roomName,
   avatarUrl,
+  memberRole,
   onProfileClick,
 }: {
   participant: Participant;
@@ -174,6 +178,7 @@ function ParticipantRow({
   classId?: string;
   roomName?: string;
   avatarUrl?: string | null;
+  memberRole?: string;
   onProfileClick: (e: React.MouseEvent) => void;
 }) {
   const { quality } = useConnectionQualityIndicator({ participant });
@@ -208,6 +213,11 @@ function ParticipantRow({
               {participant.name ?? participant.identity}
               {participant.isLocal && <span className="ml-1 text-[10px] text-subtle-foreground">(나)</span>}
             </span>
+            {memberRole && isLectureModerator(memberRole) && (
+              <span className="shrink-0 rounded bg-orange-600/20 px-1 py-px text-[10px] font-medium text-orange-400">
+                {ROLE_LABELS[memberRole as ClassRole] ?? memberRole}
+              </span>
+            )}
             {handRaised && <Hand size={11} className="shrink-0 animate-pulse text-amber-400" />}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-subtle-foreground">
@@ -304,14 +314,14 @@ function ParticipantMenu({
 }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
-  async function call(
+  async function doCall(
     endpoint: string,
     label: string,
-    options?: { confirmMessage?: string; source?: 'microphone' | 'camera' | 'screen_share' },
+    options?: { source?: 'microphone' | 'camera' | 'screen_share' },
   ) {
     if (!classId || !roomName) return;
-    if (options?.confirmMessage && !confirm(options.confirmMessage)) return;
     setBusy(true);
     try {
       const payload: Record<string, string> = { classId, roomName, identity: participant.identity };
@@ -334,6 +344,22 @@ function ParticipantMenu({
     setBusy(false);
   }
 
+  function call(
+    endpoint: string,
+    label: string,
+    options?: { confirmMessage?: string; source?: 'microphone' | 'camera' | 'screen_share' },
+  ) {
+    if (options?.confirmMessage) {
+      setConfirmState({
+        message: options.confirmMessage,
+        confirmLabel: label,
+        onConfirm: () => { setConfirmState(null); void doCall(endpoint, label, options); },
+      });
+    } else {
+      void doCall(endpoint, label, options);
+    }
+  }
+
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') {
       e.stopPropagation();
@@ -343,6 +369,14 @@ function ParticipantMenu({
 
   return (
     <>
+      {confirmState && (
+        <ConfirmDialog
+          message={confirmState.message}
+          confirmLabel={confirmState.confirmLabel}
+          onConfirm={confirmState.onConfirm}
+          onCancel={() => setConfirmState(null)}
+        />
+      )}
       <div
         className="fixed inset-0 z-40"
         onClick={onClose}

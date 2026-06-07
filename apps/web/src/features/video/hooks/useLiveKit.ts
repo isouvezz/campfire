@@ -6,6 +6,9 @@ import { getDeviceId } from '@/lib/device-id';
 
 type LectureMode = 'publisher' | 'viewer';
 
+/** 연결 끊김 사유 — 'ended': 강의 종료(ROOM_DELETED), 'lost': 네트워크·서버 오류 */
+export type DisconnectReason = 'ended' | 'lost';
+
 interface LiveKitConnection {
   token: string;
   livekitUrl: string;
@@ -22,6 +25,8 @@ interface UseLiveKitResult {
   connection: LiveKitConnection | null;
   isConnecting: boolean;
   error: string | null;
+  /** 마지막 연결 끊김 사유. 재입장 성공 시 null로 리셋됨. */
+  lastDisconnectReason: DisconnectReason | null;
   /**
    * 강의 LiveKit 연결.
    * @param classId 클래스 ID
@@ -30,17 +35,19 @@ interface UseLiveKitResult {
    *   'viewer' 명시 시 항상 viewer 발급.
    */
   connect: (classId: string, requestedMode?: 'auto' | LectureMode) => Promise<void>;
-  disconnect: () => void;
+  disconnect: (reason?: DisconnectReason) => void;
 }
 
 export function useLiveKit(): UseLiveKitResult {
   const [connection, setConnection] = useState<LiveKitConnection | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastDisconnectReason, setLastDisconnectReason] = useState<DisconnectReason | null>(null);
 
   const connect = useCallback(async (classId: string, requestedMode: 'auto' | LectureMode = 'auto') => {
     setIsConnecting(true);
     setError(null);
+    setLastDisconnectReason(null);
 
     try {
       const res = await fetch('/api/livekit/token', {
@@ -63,9 +70,10 @@ export function useLiveKit(): UseLiveKitResult {
     }
   }, []);
 
-  const disconnect = useCallback(() => {
+  const disconnect = useCallback((reason?: DisconnectReason) => {
+    if (reason) setLastDisconnectReason(reason);
     setConnection(null);
   }, []);
 
-  return { connection, isConnecting, error, connect, disconnect };
+  return { connection, isConnecting, error, lastDisconnectReason, connect, disconnect };
 }

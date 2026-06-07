@@ -20,6 +20,8 @@ interface Props {
   canJoin?: boolean;
   /** canJoin=false일 때 버튼 위에 표시할 안내 문구. */
   disabledReason?: string;
+  /** 마지막 연결 끊김 사유 — 배너 표시용. */
+  lastDisconnectReason?: 'ended' | 'lost' | null;
   onJoin: (opts?: { aiSummaryEnabled: boolean }) => void;
   /** VideoPanel에서 관리하는 채팅 패널 열림 상태. */
   chatOpen?: boolean;
@@ -29,7 +31,7 @@ interface Props {
 
 type PermState = 'denied' | 'nodevice' | 'other' | null;
 
-export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, canJoin = true, disabledReason, onJoin, chatOpen, onToggleChat }: Props) {
+export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, canJoin = true, disabledReason, lastDisconnectReason, onJoin, chatOpen, onToggleChat }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -37,6 +39,8 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [permState, setPermState] = useState<PermState>(null);
   const [mediaError, setMediaError] = useState<{ name: string; message: string } | null>(null);
+  // 기기 취득 중 — mount 후 첫 getUserMedia가 완료(성공·실패)될 때까지 true
+  const [acquiring, setAcquiring] = useState(true);
   const [videoInputId, setVideoInputId] = useState<string | undefined>(() => getMediaSettings().videoInputId);
   const [audioInputId, setAudioInputId] = useState<string | undefined>(() => getMediaSettings().audioInputId);
   const [aiSummaryEnabled, setAiSummaryEnabled] = useState(true);
@@ -55,6 +59,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
     streamRef.current = null;
     setPermState(null);
     setMediaError(null);
+    setAcquiring(true);
 
     // 1차: 저장된 기기(있으면 exact)·facingMode. 실패 시 제약을 완전히 풀어 1회 재시도.
     // OverconstrainedError(저장된 deviceId가 이 기기에 없음 — 데스크톱 앱은 브라우저와 저장소 분리)나
@@ -89,12 +94,14 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
       if (gen !== acquireGenRef.current) return;
       setCameras(devs.filter((d) => d.kind === 'videoinput'));
       setMics(devs.filter((d) => d.kind === 'audioinput'));
+      setAcquiring(false);
     } catch (err) {
       if (gen !== acquireGenRef.current) return;
       const e = err as Error;
       clientLog.error('media', 'prejoin getUserMedia 실패', { name: e.name, message: e.message });
       setMediaError({ name: e.name, message: e.message });
       setPermState(e.name === 'NotAllowedError' ? 'denied' : e.name === 'NotFoundError' ? 'nodevice' : 'other');
+      setAcquiring(false);
     }
   }, []);
 
@@ -128,7 +135,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
 
   useEffect(() => {
     if (videoRef.current && stream) videoRef.current.srcObject = stream;
-  }, [stream]);
+  }, [stream, acquiring]);
 
   function onCameraChange(id: string) {
     setVideoInputId(id);
@@ -156,7 +163,12 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
   );
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
+    <div className="flex h-full min-h-0 overflow-y-auto flex-col items-center justify-start gap-4 p-4">
+      {lastDisconnectReason === 'lost' && (
+        <div className="w-full max-w-sm rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-center text-sm text-amber-600 dark:text-amber-300">
+          연결이 끊겼습니다. 다시 참여하려면 아래 버튼을 누르세요.
+        </div>
+      )}
       <p className="text-hover-foreground">{prompt ?? (mode === 'open' ? '강의를 열고 참여합니다.' : '강의 세션에 참여하시겠습니까?')}</p>
 
       {permState === 'denied' ? (
@@ -190,6 +202,16 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
           )}
           {retryButton}
         </div>
+      ) : acquiring ? (
+        <div className="flex w-full max-w-sm flex-col items-center gap-3">
+          <div className="flex aspect-video w-full items-center justify-center rounded-lg bg-black">
+            <span className="text-sm text-zinc-400">카메라·마이크 확인 중…</span>
+          </div>
+          <div className="flex w-full flex-col gap-2 opacity-50">
+            <div className="h-8 rounded bg-surface dark:bg-hover" />
+            <div className="h-8 rounded bg-surface dark:bg-hover" />
+          </div>
+        </div>
       ) : (
         <div className="flex w-full max-w-sm flex-col items-center gap-3">
           <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full -scale-x-100 rounded-lg bg-black object-cover" />
@@ -216,7 +238,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
             className="h-4 w-4 accent-orange-500"
           />
           <span>AI 요약 활성화</span>
-          <span className="ml-auto text-[11px] text-subtle-foreground">끄면 녹화만 저장</span>
+          <span className="ml-auto text-[11px] text-subtle-foreground">끄면 AI 요약·STT 없이 영상만 저장</span>
         </label>
       )}
 

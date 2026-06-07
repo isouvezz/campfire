@@ -31,6 +31,7 @@ import { ChannelLockedPlate } from './ChannelLockedPlate';
 import { ChatHeaderActionsMenu } from './ChatHeaderActionsMenu';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 import { CustomEmojiProvider } from './CustomEmojiContext';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface ChatPanelProps {
   channelId: string | null;
@@ -123,8 +124,10 @@ export function ChatPanel({
   const {
     messages,
     isLoading,
+    fetchError,
     hasMore,
     loadMore,
+    retryLoad,
     sendMessage,
     editMessage,
     deleteMessage,
@@ -151,6 +154,7 @@ export function ChatPanel({
   );
 
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
   // 네이티브 안드로이드 백버튼 — 열린 우측 패널/모달을 앱 종료 대신 닫는다(가장 최근에 연 것부터).
   useEffect(() => {
@@ -459,15 +463,21 @@ export function ChatPanel({
           <ChannelLockedPlate
             canManage={canManage}
             onOpenSettings={() => setIsMemberModalOpen(true)}
-            onDelete={async () => {
-              if (!confirm('정말 삭제하시겠습니까?')) return;
-              const res = await fetch(`/api/v1/channels/${channelId}`, { method: 'DELETE' });
-              if (res.ok) {
-                window.dispatchEvent(new Event('campfire:channels:refetch'));
-                router.push('/c');
-              } else {
-                toast('채널 삭제 실패', 'error');
-              }
+            onDelete={() => {
+              setConfirmState({
+                message: '정말 삭제하시겠습니까?',
+                confirmLabel: '삭제',
+                onConfirm: async () => {
+                  setConfirmState(null);
+                  const res = await fetch(`/api/v1/channels/${channelId}`, { method: 'DELETE' });
+                  if (res.ok) {
+                    window.dispatchEvent(new Event('campfire:channels:refetch'));
+                    router.push('/c');
+                  } else {
+                    toast('채널 삭제 실패', 'error');
+                  }
+                },
+              });
             }}
           />
         </div>
@@ -759,6 +769,8 @@ export function ChatPanel({
           classId={classId}
           messages={messages}
           isLoading={isLoading}
+          fetchError={fetchError}
+          onRetryLoad={retryLoad}
           currentUserId={userId}
           currentUserName={userName}
           currentUserRole={userRole}
@@ -869,6 +881,7 @@ export function ChatPanel({
           classId={classId}
           channelName={channelName}
           channelType={channelType}
+          canPin={canManagePins}
           onClose={() => {
             setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null);
             if (threadReturnToList) setIsThreadListOpen(true);
@@ -987,6 +1000,14 @@ export function ChatPanel({
         />
       )}
     </div>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
     </CustomEmojiProvider>
   );
 }

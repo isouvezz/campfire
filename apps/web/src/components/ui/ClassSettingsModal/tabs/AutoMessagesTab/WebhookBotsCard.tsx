@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, Copy, Trash2, Plus } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface WebhookBot { id: string; userId: string; name: string; avatarUrl: string | null; hasApiKey: boolean; isActive: boolean; }
 
@@ -103,6 +104,7 @@ function WebhookBotRow({
   const [savingName, setSavingName] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
   async function saveName() {
     if (!name.trim() || name.trim() === bot.name) return;
@@ -122,8 +124,7 @@ function WebhookBotRow({
     }
   }
 
-  async function rotate() {
-    if (bot.hasApiKey && !window.confirm('기존 키가 즉시 무효화됩니다. 재발급할까요?')) return;
+  async function doRotate() {
     setRotating(true);
     try {
       const res = await fetch(`/api/v1/classes/${classId}/webhook-bots/${bot.id}/api-key`, { method: 'POST' });
@@ -138,8 +139,16 @@ function WebhookBotRow({
     }
   }
 
-  async function del() {
-    if (!window.confirm(`'${bot.name}' 연동 봇을 삭제할까요? 키가 폐기됩니다.`)) return;
+  function rotate() {
+    if (!bot.hasApiKey) { void doRotate(); return; }
+    setConfirmState({
+      message: '기존 키가 즉시 무효화됩니다. 재발급할까요?',
+      confirmLabel: '재발급',
+      onConfirm: () => { setConfirmState(null); void doRotate(); },
+    });
+  }
+
+  async function doDel() {
     setDeleting(true);
     try {
       const res = await fetch(`/api/v1/classes/${classId}/webhook-bots/${bot.id}`, { method: 'DELETE' });
@@ -152,6 +161,14 @@ function WebhookBotRow({
     }
   }
 
+  function del() {
+    setConfirmState({
+      message: `'${bot.name}' 연동 봇을 삭제할까요? 키가 폐기됩니다.`,
+      confirmLabel: '삭제',
+      onConfirm: () => { setConfirmState(null); void doDel(); },
+    });
+  }
+
   async function copy() {
     if (!issuedKey) return;
     try { await navigator.clipboard.writeText(issuedKey); toast('복사되었습니다', 'success'); }
@@ -159,6 +176,15 @@ function WebhookBotRow({
   }
 
   return (
+    <>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
     <div className="space-y-2 rounded-md bg-hover/50 p-2">
       <div className="flex items-center gap-2">
         <input
@@ -183,5 +209,6 @@ function WebhookBotRow({
         <p className="text-[11px] text-subtle-foreground">{bot.hasApiKey ? '키 발급됨 (보안상 값 미표시)' : '키 미발급'} · <span className="font-mono">x-api-key</span>로 사용</p>
       )}
     </div>
+    </>
   );
 }

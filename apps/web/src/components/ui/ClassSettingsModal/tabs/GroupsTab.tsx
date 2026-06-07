@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Plus, Trash2, Users, Edit2, X, UserPlus, UserMinus } from 'lucide-react';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 
@@ -42,6 +43,7 @@ export function GroupsTab({ classId }: { classId: string }) {
   const [groupMembers, setGroupMembers] = useState<GroupMemberItem[]>([]);
   const [memberSearch, setMemberSearch] = useState('');
   const [savingMembers, setSavingMembers] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
 
   // Esc closes only the innermost nested overlay, not the parent ClassSettingsModal
   useEffect(() => {
@@ -153,14 +155,20 @@ export function GroupsTab({ classId }: { classId: string }) {
     setSaving(false);
   };
 
-  const handleDelete = async (group: GroupItem) => {
-    if (!confirm(`"${group.name}" 그룹을 삭제하시겠습니까? 멤버 매핑은 함께 삭제되며 기존 메시지의 그룹 멘션은 "삭제된 그룹"으로 표시됩니다.`)) return;
-    try {
-      const res = await fetch(`/api/v1/classes/${classId}/groups/${group.id}`, { method: 'DELETE' });
-      if (res.ok) toast('삭제되었습니다', 'success');
-      else toast('삭제 실패', 'error');
-    } catch { toast('삭제 실패', 'error'); }
-    await loadGroups();
+  const handleDelete = (group: GroupItem) => {
+    setConfirmState({
+      message: `"${group.name}" 그룹을 삭제하시겠습니까? 멤버 매핑은 함께 삭제되며 기존 메시지의 그룹 멘션은 "삭제된 그룹"으로 표시됩니다.`,
+      confirmLabel: '삭제',
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          const res = await fetch(`/api/v1/classes/${classId}/groups/${group.id}`, { method: 'DELETE' });
+          if (res.ok) toast('삭제되었습니다', 'success');
+          else toast('삭제 실패', 'error');
+        } catch { toast('삭제 실패', 'error'); }
+        await loadGroups();
+      },
+    });
   };
 
   const handleAddMember = async (userId: string) => {
@@ -214,6 +222,7 @@ export function GroupsTab({ classId }: { classId: string }) {
     });
 
   return (
+    <>
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
@@ -379,5 +388,14 @@ export function GroupsTab({ classId }: { classId: string }) {
         </div>
       )}
     </div>
+    {confirmState && (
+      <ConfirmDialog
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
+    </>
   );
 }
