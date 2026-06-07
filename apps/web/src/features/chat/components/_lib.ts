@@ -451,13 +451,16 @@ export function getMessageItemContainerClassName(opts: {
     'group relative',
     opts.isGroupStart ? 'mt-3 pt-1' : 'pt-px',
     opts.hasAttachments ? 'pb-1.5' : 'pb-1',
-    'rounded px-2 transition-colors hover:bg-foreground/[0.03]',
+    'px-2 transition-colors hover:bg-foreground/[0.03]',
   ];
   if (opts.isOptimistic) parts.push('opacity-50');
+  // 좌측 보더 강조(멘션·실패)가 있을 땐 rounded를 빼서 보더가 모서리와 어긋나지 않게(디스코드식 flush).
+  // 일반 메시지는 hover 라운드 유지.
   if (opts.isFailed) parts.push('border-l-2 border-red-500/50 bg-red-50 dark:bg-red-950/10');
   // 본인 멘션 강조 — orange-500 좌측 보더 + 10% 주황 틴트(라이트/다크 모두 자연스러움).
   // 실패(빨강) 상태가 우선이라 else로 둔다.
   else if (opts.mentionsMe) parts.push('border-l-2 border-orange-500 bg-orange-500/10');
+  else parts.push('rounded');
   if (opts.isHighlighted) parts.push('animate-highlight-flash');
   return parts.join(' ');
 }
