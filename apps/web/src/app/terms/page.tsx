@@ -13,9 +13,9 @@ export default function TermsPage() {
         <section className="mt-6">
           <p className="text-sm text-muted-foreground">
             본 서비스는 (주)멋쟁이사자처럼의{' '}
-            <a href={COMPANY_TERMS_URL} target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>
+            <a href={COMPANY_TERMS_URL} target="_blank" rel="noreferrer" className="text-orange-600 dark:text-orange-400 hover:underline">이용약관</a>
             {' '}및{' '}
-            <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">개인정보처리방침</a>
+            <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="text-orange-600 dark:text-orange-400 hover:underline">개인정보처리방침</a>
             을 따르며, 안전한 학습 환경을 위해 아래 커뮤니티 가이드라인을 적용합니다.
           </p>
         </section>
@@ -55,7 +55,7 @@ export default function TermsPage() {
           <h2 className="text-lg font-semibold text-foreground-strong">문의</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             약관 및 신고 관련 문의는{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-orange-400 hover:underline">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-orange-600 dark:text-orange-400 hover:underline">
               {SUPPORT_EMAIL}
             </a>
             {' '}로 연락해 주세요.

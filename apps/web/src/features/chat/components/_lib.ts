@@ -62,19 +62,19 @@ export function formatRelativeTime(iso: string, now: number = Date.now()): strin
 
 /** 발신자 이름 텍스트 컬러 — STUDENT는 zinc(중립), 그 외 역할별 액센트. */
 export const ROLE_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'text-yellow-400',
-  ASSISTANT: 'text-cyan-400',
-  MANAGER: 'text-blue-400',
-  MENTOR: 'text-green-400',
-  STUDENT: 'text-foreground-bright',
+  INSTRUCTOR: 'text-yellow-700 dark:text-yellow-400',
+  ASSISTANT: 'text-cyan-700 dark:text-cyan-400',
+  MANAGER: 'text-blue-700 dark:text-blue-400',
+  MENTOR: 'text-green-700 dark:text-green-400',
+  STUDENT: 'text-foreground-strong dark:text-foreground-bright',
 };
 
 /** 발신자 옆 역할 뱃지 (배경+텍스트 disjoint) — STUDENT는 표시 안 함이 호출 측 정책이지만 키는 유지. */
 export const ROLE_BADGE_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'bg-yellow-500/20 text-yellow-400',
-  ASSISTANT: 'bg-cyan-500/20 text-cyan-400',
-  MANAGER: 'bg-blue-500/20 text-blue-400',
-  MENTOR: 'bg-green-500/20 text-green-400',
+  INSTRUCTOR: 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400',
+  ASSISTANT: 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-400',
+  MANAGER: 'bg-blue-500/20 text-blue-700 dark:text-blue-400',
+  MENTOR: 'bg-green-500/20 text-green-700 dark:text-green-400',
   STUDENT: 'bg-control/40 text-hover-foreground',
 };
 
@@ -454,7 +454,7 @@ export function getMessageItemContainerClassName(opts: {
     'rounded px-2 transition-colors hover:bg-foreground/[0.03]',
   ];
   if (opts.isOptimistic) parts.push('opacity-50');
-  if (opts.isFailed) parts.push('border-l-2 border-red-500/50 bg-red-950/10');
+  if (opts.isFailed) parts.push('border-l-2 border-red-500/50 bg-red-50 dark:bg-red-950/10');
   // 본인 멘션 강조 — orange-500 좌측 보더 + 10% 주황 틴트(라이트/다크 모두 자연스러움).
   // 실패(빨강) 상태가 우선이라 else로 둔다.
   else if (opts.mentionsMe) parts.push('border-l-2 border-orange-500 bg-orange-500/10');
@@ -652,10 +652,10 @@ export function mergeSearchResults(prev: SearchResult[], next: SearchResult[]): 
 
 /** 멤버 패널 이름 텍스트 컬러 — STUDENT는 zinc-300(중립), 그 외 역할별 액센트. */
 export const MEMBER_ROLE_NAME_COLORS: Record<ClassRole, string> = {
-  INSTRUCTOR: 'text-yellow-400',
-  ASSISTANT: 'text-cyan-400',
-  MANAGER: 'text-blue-400',
-  MENTOR: 'text-green-400',
+  INSTRUCTOR: 'text-yellow-700 dark:text-yellow-400',
+  ASSISTANT: 'text-cyan-700 dark:text-cyan-400',
+  MANAGER: 'text-blue-700 dark:text-blue-400',
+  MENTOR: 'text-green-700 dark:text-green-400',
   STUDENT: 'text-hover-foreground',
 };
 

@@ -231,7 +231,7 @@ html.is-native-mobile [role="button"] {
   height: 0;
 }
 
-/* 멘션 태그 — 인라인 하이라이트 */
+/* 멘션 태그 — 인라인 하이라이트 (다크: blue, 라이트: campfire 오렌지) */
 .tiptap .mention {
   background-color: rgba(59, 130, 246, 0.2);
   color: rgb(96, 165, 250); /* blue-400 */
@@ -239,6 +239,10 @@ html.is-native-mobile [role="button"] {
   padding: 0 2px;
   font-weight: 500;
   box-decoration-break: clone;
+}
+html:not(.dark) .tiptap .mention {
+  background-color: rgba(251, 146, 60, 0.15); /* campfire orange tint */
+  color: rgb(194, 65, 12); /* orange-700 */
 }
 
 /* 코드 블록 */
@@ -252,14 +256,18 @@ html.is-native-mobile [role="button"] {
   color: rgb(var(--code-fg)); /* 다크 zinc-300 */
 }
 
-/* 인라인 코드 */
+/* 인라인 코드 — 다크는 원본(zinc-700/50 + orange-300) 그대로, 라이트만 토큰화 */
 .tiptap code:not(pre code) {
-  background-color: rgba(63, 63, 70, 0.5); /* zinc-700/50 */
-  color: rgb(253, 186, 116); /* orange-300 */
+  background-color: rgba(63, 63, 70, 0.5);
+  color: rgb(253, 186, 116);
   border-radius: 3px;
   padding: 1px 4px;
   font-family: ui-monospace, monospace;
   font-size: 12px;
+}
+html:not(.dark) .tiptap code:not(pre code) {
+  background-color: rgb(var(--code-bg));
+  color: rgb(var(--code-fg));
 }
 
 /* 리스트 */
@@ -320,6 +328,9 @@ html.is-native-mobile [role="button"] {
   background-color: rgba(63, 63, 70, 0.3);
   border-radius: 0 4px 4px 0;
 }
+html:not(.dark) .daily-popup-editor.tiptap blockquote {
+  background-color: rgba(0, 0, 0, 0.04);
+}
 .daily-popup-editor.tiptap pre {
   background-color: rgb(var(--code-bg)); /* 다크 #1e1f22 */
   border-radius: 6px;
@@ -357,6 +368,9 @@ html.is-native-mobile [role="button"] {
   color: rgb(var(--code-fg)); /* 다크 zinc-300 */
   background-color: rgba(63, 63, 70, 0.3);
   border-radius: 0 4px 4px 0;
+}
+html:not(.dark) .daily-popup-viewer blockquote {
+  background-color: rgba(0, 0, 0, 0.04);
 }
 .daily-popup-viewer pre {
   background-color: rgb(var(--code-bg)); /* 다크 #1e1f22 */
@@ -418,3 +432,45 @@ html.is-native-mobile [role="button"] {
 .ProseMirror h4 { font-size: 1rem;     line-height: 1.5rem;  font-weight: 600; }
 .ProseMirror h5 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
 .ProseMirror h6 { font-size: 0.75rem;  line-height: 1rem;    font-weight: 600; text-transform: uppercase; letter-spacing: 0.025em; }
+
+/* 라이트 테마 코드 신택스 오버라이드 — github-dark.css(line 1)가 다크 고정이라 흰 배경에서
+   저대비. 라이트에선 github-light 계열 색으로 핵심 토큰만 덮는다(다크는 원본 github-dark 유지). */
+html:not(.dark) .hljs {
+  color: rgb(var(--code-fg));
+  background: transparent;
+}
+html:not(.dark) .hljs-keyword,
+html:not(.dark) .hljs-built_in,
+html:not(.dark) .hljs-type,
+html:not(.dark) .hljs-literal,
+html:not(.dark) .hljs-doctag,
+html:not(.dark) .hljs-name,
+html:not(.dark) .hljs-tag {
+  color: #cf222e; /* github-light keyword red */
+}
+html:not(.dark) .hljs-string,
+html:not(.dark) .hljs-regexp,
+html:not(.dark) .hljs-meta .hljs-string {
+  color: #0a3069; /* github-light string */
+}
+html:not(.dark) .hljs-comment,
+html:not(.dark) .hljs-quote {
+  color: #6e7781; /* github-light comment */
+}
+html:not(.dark) .hljs-number,
+html:not(.dark) .hljs-symbol,
+html:not(.dark) .hljs-bullet {
+  color: #0550ae; /* github-light number/constant blue */
+}
+html:not(.dark) .hljs-title,
+html:not(.dark) .hljs-section,
+html:not(.dark) .hljs-function .hljs-title,
+html:not(.dark) .hljs-title.function_ {
+  color: #8250df; /* github-light function purple */
+}
+html:not(.dark) .hljs-attr,
+html:not(.dark) .hljs-attribute,
+html:not(.dark) .hljs-variable,
+html:not(.dark) .hljs-template-variable {
+  color: #953800; /* github-light attr orange */
+}

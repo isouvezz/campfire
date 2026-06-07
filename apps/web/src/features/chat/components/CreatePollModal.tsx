@@ -64,7 +64,7 @@ export function CreatePollModal({ open, channelId, onClose }: Props) {
                   placeholder={`옵션 ${i + 1}`}
                   className="w-full rounded-lg bg-surface-panel px-3 py-2 text-sm text-foreground-strong placeholder-faint-foreground focus:outline-none focus:ring-1 focus:ring-orange-500" />
                 {options.length > 2 && (
-                  <button onClick={() => setOptions((p) => p.filter((_, j) => j !== i))} aria-label={`옵션 ${i + 1} 삭제`} className="shrink-0 rounded p-1.5 text-subtle-foreground hover:text-red-400"><Trash2 size={14} /></button>
+                  <button onClick={() => setOptions((p) => p.filter((_, j) => j !== i))} aria-label={`옵션 ${i + 1} 삭제`} className="shrink-0 rounded p-1.5 text-subtle-foreground hover:text-red-600 dark:hover:text-red-400"><Trash2 size={14} /></button>
                 )}
               </div>
             ))}

@@ -155,7 +155,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       StarterKit.configure({
         hardBreak: false, // Shift+Enter를 splitBlock으로 대체
         codeBlock: false,
-        code: { HTMLAttributes: { class: 'rounded bg-control/50 px-1 py-0.5 text-xs text-orange-300 font-mono' } },
+        code: { HTMLAttributes: { class: 'rounded bg-control/50 px-1 py-0.5 text-xs text-orange-700 dark:text-orange-300 font-mono' } },
         bulletList: { HTMLAttributes: { class: 'ml-4 list-disc' } },
         orderedList: { HTMLAttributes: { class: 'ml-4 list-decimal' } },
         blockquote: { HTMLAttributes: { class: 'border-l-2 border-control-strong pl-3 text-muted-foreground' } },
@@ -183,7 +183,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       }),
       // 사용자+그룹 통합 멘션 — `@` 단일 트리거. @@ guard 제거.
       Mention.extend({ name: 'mention' }).configure({
-        HTMLAttributes: { class: 'rounded bg-blue-500/20 px-0.5 text-blue-400 font-medium' },
+        HTMLAttributes: { class: 'rounded bg-blue-500/20 px-0.5 text-blue-700 dark:text-blue-400 font-medium' },
         renderHTML({ options, node }) {
           return ['span', options.HTMLAttributes, `@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
         },
@@ -240,7 +240,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       // 그룹 멘션 노드 — 트리거는 비활성(통합 `@` 팝업에서 insertContentAt으로 삽입).
       // 노드 스키마는 보존 — 기존 메시지의 groupMention 노드가 계속 렌더·직렬화돼야 함.
       Mention.extend({ name: 'groupMention' }).configure({
-        HTMLAttributes: { class: 'rounded bg-orange-500/20 px-1 text-orange-300 font-medium' },
+        HTMLAttributes: { class: 'rounded bg-orange-500/20 px-1 text-orange-700 dark:text-orange-300 font-medium' },
         renderHTML({ options, node }) {
           // 단일 `@` 트리거로 통합됐으므로 표시도 단일 `@`(유저 멘션과 일관). 저장은 `@@`/group:id 유지.
           return ['span', options.HTMLAttributes, `@${(node.attrs as Record<string, string>)['label'] ?? ''}`];
@@ -256,7 +256,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
       // 채널 멘션 — `#` trigger. 별 instance + 별 pluginKey + 별 node name.
       // `#채널명` 칩으로 렌더. 공백 입력 시 suggestion 종료 → StarterKit 제목 입력룰(`# `)이 처리.
       Mention.extend({ name: 'channelMention' }).configure({
-        HTMLAttributes: { class: 'rounded bg-indigo-500/20 px-0.5 text-indigo-300 font-medium' },
+        HTMLAttributes: { class: 'rounded bg-indigo-500/20 px-0.5 text-indigo-700 dark:text-indigo-300 font-medium' },
         renderHTML({ options, node }) {
           return ['span', options.HTMLAttributes, `#${(node.attrs as Record<string, string>)['label'] ?? ''}`];
         },
@@ -990,7 +990,7 @@ function HighlightedName({ name, query }: { name: string; query: string }) {
   return (
     <>
       {highlightParts(name, query).map((p, idx) => (
-        <span key={idx} className={p.match ? 'font-semibold text-orange-300' : ''}>{p.text}</span>
+        <span key={idx} className={p.match ? 'font-semibold text-orange-700 dark:text-orange-300' : ''}>{p.text}</span>
       ))}
     </>
   );
@@ -1023,7 +1023,7 @@ const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
   const listRef = useScrollSelectedIntoView(selectedIndex);
   if (filtered.length === 0) return null;
   return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-border-strong bg-popover dark:border-control dark:bg-hover py-1 shadow-xl z-50">
       <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">채널</div>
       {filtered.map((ch, i) => (
         <button
@@ -1036,7 +1036,7 @@ const ChannelMentionPopupWrapper = forwardRef<ChannelMentionPopupHandle, {
             i === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
           }`}
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-700/40 text-[13px] font-bold text-indigo-300">#</div>
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-[13px] font-bold text-indigo-700 dark:bg-indigo-700/40 dark:text-indigo-300">#</div>
           <div className="min-w-0 flex-1 truncate text-sm"><HighlightedName name={ch.name} query={query} /></div>
         </button>
       ))}
@@ -1057,7 +1057,7 @@ function EmojiPopupList({
   const listRef = useScrollSelectedIntoView(selectedIndex);
   if (items.length === 0) return null;
   return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-border-strong bg-popover dark:border-control dark:bg-hover py-1 shadow-xl z-50">
       <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-subtle-foreground">이모지</div>
       {items.map((item, i) => (
         <button
@@ -1077,7 +1077,7 @@ function EmojiPopupList({
           )}
           <span className="min-w-0 flex-1 truncate">:{item.label}:</span>
           {item.type === 'custom' && (
-            <span className="shrink-0 rounded bg-indigo-500/20 px-1 text-[9px] text-indigo-300">커스텀</span>
+            <span className="shrink-0 rounded bg-indigo-500/20 px-1 text-[9px] text-indigo-700 dark:text-indigo-300">커스텀</span>
           )}
         </button>
       ))}
@@ -1119,7 +1119,7 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
   const allOffset = showAll ? 1 : 0;
 
   return (
-    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-control bg-hover py-1 shadow-xl z-50">
+    <div ref={listRef} className="absolute bottom-full left-0 right-0 mb-1 w-auto sm:w-72 sm:right-auto max-h-64 overflow-y-auto rounded-lg border border-border-strong bg-popover dark:border-control dark:bg-hover py-1 shadow-xl z-50">
       {/* @all 행 (헤더 없음 — 상단 단독) */}
       {showAll && (() => {
         const flatIdx = 0;
@@ -1199,10 +1199,10 @@ const MentionPopupWrapper = forwardRef<MentionPopupHandle, {
                   flatIdx === selectedIndex ? 'bg-control text-foreground-strong' : 'text-hover-foreground hover:bg-control/50'
                 }`}
               >
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-700/40 text-[11px] font-bold text-orange-300">@</div>
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500/15 text-[11px] font-bold text-orange-700 dark:bg-orange-700/40 dark:text-orange-300">@</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm"><HighlightedName name={group.name} query={query} /></div>
-                  <div className="truncate text-[10px] text-orange-400">멤버 {group.memberCount}명</div>
+                  <div className="truncate text-[10px] text-orange-700 dark:text-orange-400">멤버 {group.memberCount}명</div>
                 </div>
               </button>
             );

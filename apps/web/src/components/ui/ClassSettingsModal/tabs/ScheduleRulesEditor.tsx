@@ -38,7 +38,7 @@ export function ScheduleRulesEditor({ rules, onChange }: Props) {
             <input type="time" value={rule.end} onChange={(e) => updateRule(i, { end: e.target.value })}
               className="rounded bg-hover px-2 py-1 text-sm text-foreground-strong" />
             <button type="button" onClick={() => onChange(rules.filter((_, idx) => idx !== i))}
-              className="ml-auto rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-300">삭제</button>
+              className="ml-auto rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-300">삭제</button>
           </div>
         </div>
       ))}

@@ -98,7 +98,7 @@ export function ChannelSettingsModal({
             <div className="flex items-center gap-3 rounded-lg bg-surface-panel px-4 py-3">
               <div className="text-xs text-subtle-foreground">
                 <div>유형: <span className="text-hover-foreground">{typeLabel}</span></div>
-                {isPrivate && <div className="mt-0.5">공개: <span className="text-orange-400">비공개</span></div>}
+                {isPrivate && <div className="mt-0.5">공개: <span className="text-orange-600 dark:text-orange-400">비공개</span></div>}
               </div>
             </div>
 
@@ -182,7 +182,7 @@ export function ChannelSettingsModal({
             )}
 
             {canEdit && channelType === 'ANNOUNCEMENT' && (
-              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300/80">
+              <div className="rounded-lg border border-amber-500/20 bg-amber-50 p-3 text-xs text-amber-700 dark:bg-amber-500/5 dark:text-amber-300/80">
                 📢 공지 채널은 강사·매니저만 메시지를 작성할 수 있습니다.
               </div>
             )}
@@ -190,21 +190,21 @@ export function ChannelSettingsModal({
             {/* 삭제는 DM 외 모든 채널(텍스트·화상·공지)에서 관리권한자가 가능 — API와 일관 */}
             {canEdit && (
               <div className="border-t border-control pt-4">
-                <h3 className="text-sm font-medium text-red-400">위험 영역</h3>
+                <h3 className="text-sm font-medium text-red-600 dark:text-red-400">위험 영역</h3>
                 <p className="mt-1 text-xs text-subtle-foreground">
                   채널을 삭제하면 모든 메시지와 데이터가 영구적으로 삭제됩니다.
                 </p>
                 {!showDeleteConfirm ? (
                   <button
                     onClick={() => setShowDeleteConfirm(true)}
-                    className="mt-3 flex items-center gap-1.5 rounded-lg border border-red-600/30 px-4 py-2 text-sm text-red-400 hover:bg-red-600/10"
+                    className="mt-3 flex items-center gap-1.5 rounded-lg border border-red-600/30 px-4 py-2 text-sm text-red-600 hover:bg-red-600/10 dark:text-red-400"
                   >
                     <Trash2 size={14} />
                     <span>채널 삭제</span>
                   </button>
                 ) : (
                   <div className="mt-3 flex items-center gap-2">
-                    <span className="text-xs text-red-400">정말 삭제하시겠습니까?</span>
+                    <span className="text-xs text-red-600 dark:text-red-400">정말 삭제하시겠습니까?</span>
                     <button
                       onClick={handleDelete}
                       className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"

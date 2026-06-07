@@ -169,15 +169,15 @@ function WebhookBotRow({
         />
         <button onClick={saveName} disabled={savingName || !name.trim() || name.trim() === bot.name} className="shrink-0 rounded px-2 py-1 text-xs text-hover-foreground hover:text-foreground-strong disabled:opacity-40">저장</button>
         <button onClick={rotate} disabled={rotating} className="shrink-0 rounded bg-control px-2 py-1 text-xs text-foreground-strong hover:bg-control-strong disabled:opacity-50">{rotating ? '…' : bot.hasApiKey ? '키 재발급' : '키 발급'}</button>
-        <button onClick={del} disabled={deleting} className="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-300 disabled:opacity-50" aria-label="삭제"><Trash2 size={14} /></button>
+        <button onClick={del} disabled={deleting} className="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-300 disabled:opacity-50" aria-label="삭제"><Trash2 size={14} /></button>
       </div>
       {issuedKey ? (
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <input readOnly value={issuedKey} onFocus={(e) => e.currentTarget.select()} className="w-full rounded bg-modal px-2 py-1.5 font-mono text-xs text-emerald-300" />
+            <input readOnly value={issuedKey} onFocus={(e) => e.currentTarget.select()} className="w-full rounded bg-modal px-2 py-1.5 font-mono text-xs text-emerald-700 dark:text-emerald-300" />
             <button onClick={copy} className="flex shrink-0 items-center gap-1 rounded-md bg-control px-2 py-1.5 text-xs text-foreground-strong hover:bg-control-strong"><Copy size={12} /> 복사</button>
           </div>
-          <p className="text-[11px] text-amber-400">이 키는 다시 표시되지 않습니다. 지금 복사해 보관하세요.</p>
+          <p className="text-[11px] text-amber-700 dark:text-amber-400">이 키는 다시 표시되지 않습니다. 지금 복사해 보관하세요.</p>
         </div>
       ) : (
         <p className="text-[11px] text-subtle-foreground">{bot.hasApiKey ? '키 발급됨 (보안상 값 미표시)' : '키 미발급'} · <span className="font-mono">x-api-key</span>로 사용</p>

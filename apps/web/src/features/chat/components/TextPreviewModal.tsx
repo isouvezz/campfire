@@ -98,7 +98,7 @@ export function TextPreviewModal({ fileName, url, onClose }: TextPreviewModalPro
               className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-control hover:text-foreground-strong disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="본문 전체 복사"
             >
-              {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
+              {copied ? <Check size={16} className="text-emerald-600 dark:text-emerald-400" /> : <Copy size={16} />}
             </button>
             <button
               type="button"

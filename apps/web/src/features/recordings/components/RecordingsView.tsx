@@ -45,13 +45,13 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
   return (
     <div className="flex h-full flex-col bg-canvas">
       {actionError && (
-        <div className="bg-red-900/40 px-4 py-2 text-xs text-red-300">재생 URL을 가져오지 못했습니다. 다시 시도해 주세요.</div>
+        <div className="bg-red-100 px-4 py-2 text-xs text-red-700 dark:bg-red-900/40 dark:text-red-300">재생 URL을 가져오지 못했습니다. 다시 시도해 주세요.</div>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && (
           <div className="flex flex-col items-center justify-center py-16 text-subtle-foreground">
-            <p className="text-sm font-medium text-red-400">녹화 목록을 불러오지 못했습니다.</p>
+            <p className="text-sm font-medium text-red-600 dark:text-red-400">녹화 목록을 불러오지 못했습니다.</p>
             <button onClick={reload} className="mt-3 rounded bg-control px-3 py-1.5 text-xs text-foreground-bright hover:bg-control-strong">다시 시도</button>
           </div>
         )}
@@ -88,7 +88,7 @@ export function RecordingsView({ classId }: RecordingsViewProps) {
                     <td className="px-4 py-2.5 tabular-nums">{formatFileSize(r.fileSize)}</td>
                     <td className="px-4 py-2.5">
                       {r.aiSummaryEnabled ? (
-                        <span className="rounded bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">AI 요약</span>
+                        <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">AI 요약</span>
                       ) : (
                         <span className="rounded bg-control/40 px-2 py-0.5 text-[11px] text-muted-foreground">요약 안 함</span>
                       )}

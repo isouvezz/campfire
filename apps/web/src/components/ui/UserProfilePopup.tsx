@@ -29,11 +29,11 @@ function roleLabel(role?: string): string {
 
 function roleColor(role?: string): string {
   switch (role) {
-    case 'INSTRUCTOR': return 'text-yellow-400 bg-yellow-400/10';
-    case 'ASSISTANT': return 'text-cyan-400 bg-cyan-400/10';
-    case 'MANAGER': return 'text-blue-400 bg-blue-400/10';
-    case 'MENTOR': return 'text-green-400 bg-green-400/10';
-    case 'ADMIN': return 'text-red-400 bg-red-400/10';
+    case 'INSTRUCTOR': return 'text-yellow-700 dark:text-yellow-400 bg-yellow-400/10';
+    case 'ASSISTANT': return 'text-cyan-700 dark:text-cyan-400 bg-cyan-400/10';
+    case 'MANAGER': return 'text-blue-700 dark:text-blue-400 bg-blue-400/10';
+    case 'MENTOR': return 'text-green-700 dark:text-green-400 bg-green-400/10';
+    case 'ADMIN': return 'text-red-600 dark:text-red-400 bg-red-400/10';
     default: return 'text-muted-foreground bg-zinc-400/10';
   }
 }
@@ -185,7 +185,7 @@ export function UserProfilePopup({
                 {groups.map((g) => (
                   <span
                     key={g.id}
-                    className="rounded bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300"
+                    className="rounded bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-700 dark:text-orange-300"
                     title={`@@${g.slug} · ${g.className}`}
                   >
                     {g.name}

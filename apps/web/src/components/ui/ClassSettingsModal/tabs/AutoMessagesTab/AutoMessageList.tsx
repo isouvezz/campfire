@@ -93,7 +93,7 @@ export function AutoMessageList({ classId }: Props) {
                 <span className="text-[11px] text-muted-foreground">{schedLabel}</span>
                 <div className="ml-auto flex gap-1">
                   <button onClick={() => setEditing(msg)} title="편집" className="rounded p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong"><Pencil size={13} /></button>
-                  <button onClick={() => onDelete(msg)} title="삭제" className="rounded p-1.5 text-muted-foreground hover:bg-red-600/20 hover:text-red-400"><Trash2 size={13} /></button>
+                  <button onClick={() => onDelete(msg)} title="삭제" className="rounded p-1.5 text-muted-foreground hover:bg-red-600/20 hover:text-red-600 dark:hover:text-red-400"><Trash2 size={13} /></button>
                 </div>
               </div>
               <p className="mt-2 line-clamp-2 text-xs text-hover-foreground">{msg.content}</p>

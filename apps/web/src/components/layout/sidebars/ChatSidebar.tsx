@@ -314,7 +314,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                         disabled={voiceIsConnecting}
                         className={`flex flex-1 items-center gap-1.5 rounded px-2 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
                           isActive
-                            ? 'bg-green-900/30 text-green-400'
+                            ? 'bg-green-600/15 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                             : isViewing
                               ? 'bg-campfire-500/10 text-foreground-strong dark:bg-surface-hover'
                               : vHasUnread
@@ -337,7 +337,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); onVoiceLeave?.(); }}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-subtle-foreground transition-colors hover:bg-red-600/20 hover:text-red-400"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-subtle-foreground transition-colors hover:bg-red-600/20 hover:text-red-600 dark:hover:text-red-400"
                           title="연결 끊기"
                           aria-label="연결 끊기"
                         >
@@ -422,7 +422,7 @@ export const ChatSidebar = memo(function ChatSidebar({
               <button
                 type="button"
                 onClick={() => setShowNewDmModal(true)}
-                className="rounded p-1 text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
+                className="rounded p-1 text-subtle-foreground dark:text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
                 title="새 메시지"
                 aria-label="새 메시지"
               >

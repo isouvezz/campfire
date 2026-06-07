@@ -45,7 +45,7 @@ export function FavoritesSection({ favorites, renderChannel, onReorder }: Favori
         onClick={() => setCollapsed((v) => !v)}
         className="flex w-full items-center gap-1.5 px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground-bright"
       >
-        <Star size={12} className="text-orange-400" fill="currentColor" />
+        <Star size={12} className="text-orange-600 dark:text-orange-400" fill="currentColor" />
         <span>즐겨찾기</span>
         <span className="ml-auto">
           {collapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}

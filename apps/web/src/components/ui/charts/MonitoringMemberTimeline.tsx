@@ -1,7 +1,8 @@
 'use client';
 
+import { useTheme } from 'next-themes';
 import type { TimelineMemberDto, TimelineSessionDto, DwellType } from '@campfire/shared';
-import { CHART_COLORS } from './recharts-theme';
+import { getChartTheme } from './recharts-theme';
 import { EmptyChart } from './EmptyChart';
 
 export interface MonitoringMemberTimelineProps {
@@ -163,6 +164,8 @@ export function MonitoringMemberTimeline({
   maxVisibleRows = 10,
   className,
 }: MonitoringMemberTimelineProps) {
+  const { resolvedTheme } = useTheme();
+  const { CHART_COLORS } = getChartTheme(resolvedTheme === 'dark');
   if (!sessions || sessions.length === 0) {
     return <EmptyChart message="해당 기간 활동 세션 없음" />;
   }

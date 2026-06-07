@@ -12,8 +12,8 @@ export default function ChatError({ error, reset }: { error: Error & { digest?: 
   return (
     <div className="flex h-screen items-center justify-center bg-code-bg text-foreground-strong">
       <div className="animate-fade-in text-center space-y-5 max-w-sm px-4">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-950/50 border border-red-900/50">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-400">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 border border-red-200 dark:bg-red-950/50 dark:border-red-900/50">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-600 dark:text-red-400">
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
             <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>

@@ -1226,7 +1226,7 @@ export function AppShell() {
         {/* 모바일 헤더 — ChatPanel이 실제로 보일 때(채널 선택됨)만 숨김. ChatPanel이 1단 헤더(햄버거 포함)를
             직접 렌더하기 때문. 단 search 결과뷰·채널 미선택 placeholder·video·captures 탭에서는 ChatPanel이
             없으므로 AppShell 헤더(=햄버거)를 유지해야 한다(미유지 시 사이드바 못 엶 — 회귀). */}
-        <div className={`flex items-center gap-2 border-b border-border-strong bg-surface-panel px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
+        <div className={`flex items-center gap-2 border-b border-border-strong bg-surface-panel px-3 py-2 dark:shadow-[0_1px_3px_rgba(0,0,0,0.2)] md:hidden${activeTab === 'chat' && !capturesActive && !searchView && !(selectedClassId && !selectedChannel && (params.channelId === '_' || params.channelId === undefined)) ? ' hidden' : ''}`}>
           <button onClick={() => { hapticLight(); setIsSidebarOpen(true); }} className="rounded-lg p-2.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong" aria-label="메뉴 열기">
             <Menu size={20} />
           </button>
@@ -1312,7 +1312,7 @@ export function AppShell() {
               <VoiceChannelView
                 main={
                   voice.connection && voice.activeChannelId === selectedChannel.id ? (
-                    <div className="flex h-full flex-col bg-code-bg">
+                    <div className="flex h-full flex-col bg-[#1e1f22]">
                       <div id="vc-grid-slot" className="min-h-0 flex-1" />
                       <div id="vc-controls-slot-main" className="flex shrink-0 justify-center border-t border-border-strong p-2 empty:hidden" />
                     </div>

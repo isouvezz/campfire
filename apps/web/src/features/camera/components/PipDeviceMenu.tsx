@@ -109,7 +109,7 @@ export function PipDeviceMenu() {
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded p-1.5 bg-control text-hover-foreground hover:bg-control-strong"
+        className="rounded p-1.5 bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground"
         aria-label="카메라·마이크 변경"
         title="카메라·마이크 변경"
       >

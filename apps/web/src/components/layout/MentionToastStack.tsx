@@ -39,8 +39,8 @@ export function MentionToastStack({ toasts, onSelect, onDismiss }: MentionToastS
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               {t.isDm
-                ? <Mail size={13} className="shrink-0 text-blue-400" aria-hidden />
-                : <AtSign size={13} className="shrink-0 text-orange-400" aria-hidden />}
+                ? <Mail size={13} className="shrink-0 text-blue-600 dark:text-blue-400" aria-hidden />
+                : <AtSign size={13} className="shrink-0 text-orange-600 dark:text-orange-400" aria-hidden />}
               <span className="truncate text-sm font-semibold text-foreground-strong">{t.sender}</span>
               <span className="shrink-0 text-[11px] text-muted-foreground">{t.isDm ? 'DM' : t.channelLabel}</span>
             </div>

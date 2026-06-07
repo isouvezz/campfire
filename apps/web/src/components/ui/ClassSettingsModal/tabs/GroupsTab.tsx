@@ -248,7 +248,7 @@ export function GroupsTab({ classId }: { classId: string }) {
                 <div className="flex shrink-0 items-center gap-0.5">
                   <button
                     onClick={() => { setMemberTarget(g); void loadGroupMembers(g); }}
-                    className="rounded p-1 text-subtle-foreground hover:bg-control hover:text-blue-400"
+                    className="rounded p-1 text-subtle-foreground hover:bg-control hover:text-blue-600 dark:hover:text-blue-400"
                     title="멤버 관리"
                   >
                     <Users size={13} />
@@ -262,7 +262,7 @@ export function GroupsTab({ classId }: { classId: string }) {
                   </button>
                   <button
                     onClick={() => handleDelete(g)}
-                    className="rounded p-1 text-subtle-foreground hover:bg-control hover:text-red-400"
+                    className="rounded p-1 text-subtle-foreground hover:bg-control hover:text-red-600 dark:hover:text-red-400"
                     title="삭제"
                   >
                     <Trash2 size={13} />
@@ -331,7 +331,7 @@ export function GroupsTab({ classId }: { classId: string }) {
                           <div className="truncate text-sm text-foreground-strong">{m.name}</div>
                           <div className="truncate text-[10px] text-subtle-foreground">{m.email}</div>
                         </div>
-                        <button onClick={() => handleRemoveMember(m.userId)} disabled={savingMembers} className="rounded p-1 text-subtle-foreground hover:bg-hover hover:text-red-400 disabled:opacity-40" title="제거">
+                        <button onClick={() => handleRemoveMember(m.userId)} disabled={savingMembers} className="rounded p-1 text-subtle-foreground hover:bg-hover hover:text-red-600 dark:hover:text-red-400 disabled:opacity-40" title="제거">
                           <UserMinus size={13} />
                         </button>
                       </div>
@@ -364,7 +364,7 @@ export function GroupsTab({ classId }: { classId: string }) {
                         <button
                           onClick={() => void handleAddMember(cm.userId)}
                           disabled={savingMembers}
-                          className="rounded p-1 text-subtle-foreground hover:bg-hover hover:text-green-400 disabled:opacity-40"
+                          className="rounded p-1 text-subtle-foreground hover:bg-hover hover:text-green-600 dark:hover:text-green-400 disabled:opacity-40"
                           title="추가"
                         >
                           <UserPlus size={13} />

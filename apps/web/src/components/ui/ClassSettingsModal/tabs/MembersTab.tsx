@@ -172,7 +172,7 @@ export function MembersTab({ classId, viewerRole }: { classId: string; viewerRol
                   disabled={pending}
                   title="강퇴"
                   aria-label={`${m.name} 강퇴`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-600/30 px-2 py-1 text-[11px] text-red-400 transition-colors hover:bg-red-600/10 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-600/30 px-2 py-1 text-[11px] text-red-600 transition-colors hover:bg-red-600/10 disabled:opacity-50 dark:text-red-400"
                 >
                   <UserMinus size={11} />
                 </button>

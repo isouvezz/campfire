@@ -170,7 +170,7 @@ export function LinkPreview({ url }: LinkPreviewProps) {
 
           {/* 제목 */}
           {data.title && (
-            <h4 className="text-sm font-medium text-blue-400 line-clamp-1">{data.title}</h4>
+            <h4 className="text-sm font-medium text-blue-700 dark:text-blue-400 line-clamp-1">{data.title}</h4>
           )}
 
           {/* 설명 */}

@@ -20,7 +20,7 @@ export function MemberDetailPanel({ state }: Props) {
   }
   if (state === 'error') {
     return (
-      <div className="border-t border-border-strong bg-background px-3 py-2 text-xs text-red-400">
+      <div className="border-t border-border-strong bg-background px-3 py-2 text-xs text-red-600 dark:text-red-400">
         상세 정보 로드 실패
       </div>
     );

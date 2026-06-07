@@ -55,8 +55,8 @@ export default function JoinPage() {
     <div className="flex min-h-screen items-center justify-center bg-code-bg px-4">
       <div className="w-full max-w-sm rounded-xl border border-border-strong bg-surface-panel/90 p-6 shadow-xl">
         <h1 className="text-lg font-bold text-foreground-strong">{info!.className}</h1>
-        <p className="mt-1 text-sm text-muted-foreground"><span className="text-orange-400">{ROLE_LABELS[info!.role as ClassRole] ?? info!.role}</span>(으)로 초대되었습니다.</p>
-        {error && <div role="alert" className="mt-4 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-400">{error}</div>}
+        <p className="mt-1 text-sm text-muted-foreground"><span className="text-orange-600 dark:text-orange-400">{ROLE_LABELS[info!.role as ClassRole] ?? info!.role}</span>(으)로 초대되었습니다.</p>
+        {error && <div role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400">{error}</div>}
         {loggedIn === true ? (
           <button onClick={() => accept()} disabled={busy} className="mt-5 w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">
             {busy ? '참여 중…' : '이 클래스에 참여'}
@@ -65,30 +65,30 @@ export default function JoinPage() {
           <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3">
             <div>
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="이름" className={fieldCls(submitted && !!errors.name)} />
-              {submitted && errors.name && <p className="mt-1 text-xs text-red-400">{errors.name}</p>}
+              {submitted && errors.name && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.name}</p>}
             </div>
             <div>
               <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" placeholder="이메일" className={fieldCls(submitted && !!errors.email)} />
-              {submitted && errors.email && <p className="mt-1 text-xs text-red-400">{errors.email}</p>}
+              {submitted && errors.email && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.email}</p>}
             </div>
             <div>
               <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 (8자 이상)" className={fieldCls((submitted || password.length > 0) && !!errors.password)} />
-              {(submitted || password.length > 0) && errors.password && <p className="mt-1 text-xs text-red-400">{errors.password}</p>}
+              {(submitted || password.length > 0) && errors.password && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.password}</p>}
             </div>
             <div>
               <input value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 확인" className={fieldCls(passwordConfirm.length > 0 && !!errors.passwordConfirm)} />
               {passwordConfirm.length > 0 && (
                 errors.passwordConfirm
-                  ? <p className="mt-1 text-xs text-red-400">{JOIN_MESSAGES.passwordMismatch}</p>
-                  : <p className="mt-1 text-xs text-emerald-400">{JOIN_MESSAGES.passwordMatch}</p>
+                  ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{JOIN_MESSAGES.passwordMismatch}</p>
+                  : <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">{JOIN_MESSAGES.passwordMatch}</p>
               )}
             </div>
             <label className="flex items-start gap-2 text-xs text-muted-foreground">
               <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-control bg-hover accent-orange-600" />
               <span>
-                <a href="https://likelion.notion.site/LIKELION-89ba1354b98d4825af14109aebdd3af9" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">이용약관</a>,{' '}
-                <a href="https://likelion.notion.site/LIKELION-4d3c7ce22a724b3c99950e853dc7589b" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">개인정보처리방침</a>,{' '}
-                <a href="/terms" target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">커뮤니티 가이드라인</a>에 동의합니다
+                <a href="https://likelion.notion.site/LIKELION-89ba1354b98d4825af14109aebdd3af9" target="_blank" rel="noreferrer" className="text-orange-600 dark:text-orange-400 hover:underline">이용약관</a>,{' '}
+                <a href="https://likelion.notion.site/LIKELION-4d3c7ce22a724b3c99950e853dc7589b" target="_blank" rel="noreferrer" className="text-orange-600 dark:text-orange-400 hover:underline">개인정보처리방침</a>,{' '}
+                <a href="/terms" target="_blank" rel="noreferrer" className="text-orange-600 dark:text-orange-400 hover:underline">커뮤니티 가이드라인</a>에 동의합니다
               </span>
             </label>
             <button type="submit" disabled={busy || !termsAgreed} className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{busy ? '가입 중…' : '가입하고 참여'}</button>

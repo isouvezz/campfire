@@ -34,7 +34,7 @@ function highlightTerms(content: string, pattern: RegExp | null): ReactNode {
   const parts = content.split(pattern);
   return parts.map((part, i) =>
     i % 2 === 1
-      ? <mark key={i} className="rounded bg-orange-500/30 px-0.5 text-orange-100">{part}</mark>
+      ? <mark key={i} className="rounded bg-orange-500/30 px-0.5 text-orange-900 dark:text-orange-100">{part}</mark>
       : <span key={i}>{part}</span>,
   );
 }
@@ -246,7 +246,7 @@ export function SearchResultsView({ query, classId, channels, onNavigate, onClos
       <div ref={scrollRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
         {error && (
           <div className="flex flex-col items-center justify-center py-16 text-subtle-foreground">
-            <p className="text-sm font-medium text-red-400">검색에 실패했습니다. 다시 시도해 주세요.</p>
+            <p className="text-sm font-medium text-red-600 dark:text-red-400">검색에 실패했습니다. 다시 시도해 주세요.</p>
           </div>
         )}
         {!error && results.length === 0 && !isLoading && (

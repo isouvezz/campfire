@@ -208,7 +208,7 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
                     name && !nameValid ? 'focus:ring-red-500 ring-1 ring-red-500/50' : 'focus:ring-orange-500'
                   }`}
                 />
-                <p className={`mt-1 text-xs ${name && !nameValid ? 'text-red-400' : 'text-subtle-foreground'}`}>
+                <p className={`mt-1 text-xs ${name && !nameValid ? 'text-red-600 dark:text-red-400' : 'text-subtle-foreground'}`}>
                   소문자/숫자/_ /- 2~31자, 숫자·소문자로 시작
                 </p>
               </div>
@@ -244,7 +244,7 @@ export function CustomEmojiUploadModal({ isOpen, onClose }: Props) {
                     <button
                       onClick={() => void handleDelete(item.id)}
                       disabled={deletingIds.has(item.id)}
-                      className="text-xs text-red-400 hover:text-red-300 disabled:opacity-50 disabled:cursor-not-allowed px-2 py-1 rounded hover:bg-red-900/20 transition-colors"
+                      className="text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 disabled:opacity-50 disabled:cursor-not-allowed px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                     >
                       {deletingIds.has(item.id) ? '삭제 중…' : '삭제'}
                     </button>

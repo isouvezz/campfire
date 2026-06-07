@@ -99,7 +99,7 @@ export function ThreadListPanel({ channelId, isOpen, onClose, unreadParentIds, o
           >
             <div className="flex items-center gap-2">
               <Avatar userId={t.author.id} name={t.author.name} avatarUrl={t.author.avatarUrl} size="sm" />
-              <span className="truncate text-sm font-medium text-orange-400">{t.author.name}</span>
+              <span className="truncate text-sm font-medium text-orange-600 dark:text-orange-400">{t.author.name}</span>
               <span className="ml-auto shrink-0 text-[10px] text-faint-foreground">{formatRelativeTime(t.lastReplyAt)}</span>
             </div>
             <div className="mt-1.5 line-clamp-2 text-sm text-hover-foreground">

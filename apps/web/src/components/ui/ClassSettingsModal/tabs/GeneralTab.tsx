@@ -174,7 +174,7 @@ export function GeneralTab({ classId }: { classId: string }) {
                   type="button"
                   onClick={() => setBrandingImage(null)}
                   disabled={uploading}
-                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-red-300 disabled:opacity-50"
+                  className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-red-600 dark:hover:text-red-300 disabled:opacity-50"
                 >
                   제거
                 </button>

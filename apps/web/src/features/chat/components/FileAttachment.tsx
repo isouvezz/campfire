@@ -19,11 +19,11 @@ function formatFileSize(bytes: number): string {
 
 /** 파일 아이콘 — Campfire 톤(zinc base)에서 type만 살짝 액센트로 구분 */
 function getFileIcon(mimeType: string, size = 18) {
-  if (mimeType === 'application/pdf') return <FileText size={size} className="text-red-500 dark:text-red-300/80" />;
-  if (mimeType.includes('zip') || mimeType.includes('gzip') || mimeType.includes('compress')) return <FileArchive size={size} className="text-amber-500 dark:text-amber-300/80" />;
-  if (mimeType.includes('sheet') || mimeType === 'text/csv') return <FileSpreadsheet size={size} className="text-emerald-500 dark:text-emerald-300/80" />;
-  if (mimeType.includes('presentation')) return <Presentation size={size} className="text-orange-500 dark:text-orange-300/80" />;
-  if (mimeType.includes('word') || mimeType.includes('document')) return <FileText size={size} className="text-blue-500 dark:text-blue-300/80" />;
+  if (mimeType === 'application/pdf') return <FileText size={size} className="text-red-600 dark:text-red-300/80" />;
+  if (mimeType.includes('zip') || mimeType.includes('gzip') || mimeType.includes('compress')) return <FileArchive size={size} className="text-amber-600 dark:text-amber-300/80" />;
+  if (mimeType.includes('sheet') || mimeType === 'text/csv') return <FileSpreadsheet size={size} className="text-emerald-600 dark:text-emerald-300/80" />;
+  if (mimeType.includes('presentation')) return <Presentation size={size} className="text-orange-600 dark:text-orange-300/80" />;
+  if (mimeType.includes('word') || mimeType.includes('document')) return <FileText size={size} className="text-blue-600 dark:text-blue-300/80" />;
   if (mimeType.startsWith('image/')) return <FileImage size={size} className="text-hover-foreground" />;
   return <FileText size={size} className="text-hover-foreground" />;
 }

@@ -256,7 +256,7 @@ export function UserStatusPopup({
         </button>
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-red-400 hover:bg-control/50"
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-control/50"
         >
           <LogOut size={14} />
           <span>로그아웃</span>

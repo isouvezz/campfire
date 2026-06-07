@@ -135,12 +135,12 @@ function MenuRow({ icon, label, active, onClick, trailing }: { icon: React.React
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-control/60 ${active ? 'text-orange-400' : 'text-foreground-bright'}`}
+      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-control/60 ${active ? 'text-orange-600 dark:text-orange-400' : 'text-foreground-bright'}`}
     >
       <span className="shrink-0">{icon}</span>
       <span className="flex-1 truncate">{label}</span>
       {trailing && <span className="shrink-0">{trailing}</span>}
-      {active && <Check size={14} className="shrink-0 text-orange-400" />}
+      {active && <Check size={14} className="shrink-0 text-orange-600 dark:text-orange-400" />}
     </button>
   );
 }

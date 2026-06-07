@@ -90,7 +90,7 @@ function TabButton({ icon, label, active, onClick }: { icon: React.ReactNode; la
       onClick={onClick}
       className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium transition-colors ${
         active
-          ? 'bg-orange-600/15 text-orange-300'
+          ? 'bg-orange-600/15 text-orange-700 dark:text-orange-300'
           : 'text-muted-foreground hover:bg-hover hover:text-foreground-strong'
       }`}
     >
@@ -338,7 +338,7 @@ function BackgroundTab({
   return (
     <div className="space-y-4">
       {!supports && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+        <div className="rounded-md border border-amber-500/30 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
           이 브라우저는 배경 효과를 지원하지 않습니다. 최신 Chrome/Edge에서 사용해 주세요.
         </div>
       )}
@@ -622,7 +622,7 @@ function SpeakerTab({
   return (
     <div className="space-y-5">
       {!supportsSinkId && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+        <div className="rounded-md border border-amber-500/30 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
           이 브라우저는 출력 장치 선택을 지원하지 않습니다 (Safari 등). 시스템 기본 출력이 사용됩니다.
         </div>
       )}
@@ -670,7 +670,7 @@ function ToggleRow({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-zinc-800 bg-modal/40 px-3.5 py-2.5">
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-control bg-modal/40 px-3.5 py-2.5 dark:border-zinc-800">
       <span className="flex flex-col">
         <span className="text-sm font-medium text-foreground-bright">{label}</span>
         {description && <span className="text-[11px] text-subtle-foreground">{description}</span>}
@@ -707,7 +707,7 @@ function DeviceSelect({
     return (
       <div>
         <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
-        <div className="rounded-md border border-zinc-800 bg-modal/50 px-3 py-2 text-xs text-subtle-foreground">{emptyLabel}</div>
+        <div className="rounded-md border border-control bg-modal/50 px-3 py-2 text-xs text-subtle-foreground dark:border-zinc-800">{emptyLabel}</div>
       </div>
     );
   }

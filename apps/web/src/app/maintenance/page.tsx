@@ -14,7 +14,7 @@ export default function MaintenancePage() {
         </p>
         <div className="mt-8 text-xs text-faint-foreground">
           관리자는{' '}
-          <Link href="/admin" className="text-orange-400 hover:underline">
+          <Link href="/admin" className="text-orange-600 dark:text-orange-400 hover:underline">
             /admin
           </Link>
           {' '}에서 정상 접근 가능합니다.

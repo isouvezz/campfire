@@ -49,7 +49,7 @@ export function VoiceMobileBar({ channelName, connected, isConnecting, joinError
       <button
         type="button"
         onClick={() => setSheet(connected ? 'grid' : 'prejoin')}
-        className={`flex w-full items-center gap-2 border-b border-border px-4 py-3.5 text-sm dark:border-border-strong ${connected ? 'bg-green-900/20 text-green-300' : 'bg-surface text-foreground dark:bg-popover dark:text-foreground-bright'}`}
+        className={`flex w-full items-center gap-2 border-b border-border px-4 py-3.5 text-sm dark:border-border-strong ${connected ? 'bg-green-600/15 text-green-700 dark:bg-green-900/20 dark:text-green-300' : 'bg-surface text-foreground dark:bg-popover dark:text-foreground-bright'}`}
       >
         {connected ? (
           <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /> 통화 중 · 카메라 보기</>

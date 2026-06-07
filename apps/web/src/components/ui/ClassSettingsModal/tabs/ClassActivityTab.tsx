@@ -112,7 +112,7 @@ export function ClassActivityTab({ classId }: Props) {
   }, []);
 
   if (error) {
-    return <div className="p-4 text-sm text-red-400">{error}</div>;
+    return <div className="p-4 text-sm text-red-600 dark:text-red-400">{error}</div>;
   }
   if (mergedMembers === null) {
     return (

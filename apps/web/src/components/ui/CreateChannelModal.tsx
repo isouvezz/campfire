@@ -220,7 +220,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     className="sr-only"
                   />
                   <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    type === 'TEXT' ? 'bg-orange-500/20 text-orange-400' : 'bg-control text-muted-foreground'
+                    type === 'TEXT' ? 'bg-orange-500/20 text-orange-600 dark:text-orange-400' : 'bg-control text-muted-foreground'
                   }`}>
                     <Hash size={18} />
                   </div>
@@ -248,7 +248,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     className="sr-only"
                   />
                   <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    type === 'ANNOUNCEMENT' ? 'bg-orange-500/20 text-orange-400' : 'bg-control text-muted-foreground'
+                    type === 'ANNOUNCEMENT' ? 'bg-orange-500/20 text-orange-600 dark:text-orange-400' : 'bg-control text-muted-foreground'
                   }`}>
                     <Megaphone size={18} />
                   </div>
@@ -276,7 +276,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     className="sr-only"
                   />
                   <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    type === 'VOICE' ? 'bg-orange-500/20 text-orange-400' : 'bg-control text-muted-foreground'
+                    type === 'VOICE' ? 'bg-orange-500/20 text-orange-600 dark:text-orange-400' : 'bg-control text-muted-foreground'
                   }`}>
                     <Mic size={18} />
                   </div>

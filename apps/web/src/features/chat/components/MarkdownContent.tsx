@@ -64,7 +64,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
             const isInline = !className;
             if (isInline) {
               return (
-                <code className="rounded bg-hover px-1 py-0.5 text-xs text-orange-300">
+                <code className="rounded bg-hover px-1 py-0.5 text-xs text-orange-700 dark:text-orange-300">
                   {children}
                 </code>
               );
@@ -82,7 +82,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onChannelMentionClick?.(channelId); }}
-                  className="cursor-pointer rounded bg-indigo-500/20 px-1 font-medium text-indigo-300 transition-colors hover:bg-indigo-500/30 hover:text-indigo-200"
+                  className="cursor-pointer rounded bg-indigo-500/20 px-1 font-medium text-indigo-700 dark:text-indigo-300 transition-colors hover:bg-indigo-500/30 hover:text-indigo-800 dark:hover:text-indigo-200"
                 >
                   {children}
                 </button>
@@ -97,7 +97,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onUserMentionClick?.(name, e); }}
-                  className="cursor-pointer rounded bg-blue-500/20 px-0.5 text-blue-400 transition-colors hover:bg-blue-500/30 hover:text-blue-300"
+                  className="cursor-pointer rounded bg-blue-500/20 px-0.5 text-blue-700 dark:text-blue-400 transition-colors hover:bg-blue-500/30 hover:text-blue-800 dark:hover:text-blue-300"
                 >
                   {children}
                 </button>
@@ -115,12 +115,12 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onGroupMentionClick(groupId, e); }}
-                  className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-200"
+                  className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-800 dark:hover:text-orange-200"
                 >
                   {display}
                 </button>
               ) : (
-                <span className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{display}</span>
+                <span className="rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300">{display}</span>
               );
             }
             return (
@@ -129,7 +129,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 target="_blank"
                 rel="noopener noreferrer"
                 // 긴 URL(공백 없는 토큰)이 모바일에서 줄바꿈 안 돼 가로로 뻗던 문제 → break-words로 폭 안에서 줄바꿈.
-                className="break-words text-blue-400 underline hover:text-blue-300"
+                className="break-words text-blue-700 dark:text-blue-400 underline hover:text-blue-800 dark:hover:text-blue-300"
               >
                 {children}
               </a>
@@ -212,12 +212,12 @@ function highlightMentions(
             key={i}
             type="button"
             onClick={(e) => { e.stopPropagation(); handler(slug, e); }}
-            className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-200"
+            className="cursor-pointer rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300 transition-colors hover:bg-orange-500/30 hover:text-orange-800 dark:hover:text-orange-200"
           >
             {display}
           </button>
         ) : (
-          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-300">{display}</span>
+          <span key={i} className="rounded bg-orange-500/20 px-1 font-medium text-orange-700 dark:text-orange-300">{display}</span>
         );
       }
       if (part.startsWith('@')) {
@@ -229,12 +229,12 @@ function highlightMentions(
             key={i}
             type="button"
             onClick={(e) => { e.stopPropagation(); handler(name, e); }}
-            className="cursor-pointer rounded bg-blue-500/20 px-0.5 text-blue-400 transition-colors hover:bg-blue-500/30 hover:text-blue-300"
+            className="cursor-pointer rounded bg-blue-500/20 px-0.5 text-blue-700 dark:text-blue-400 transition-colors hover:bg-blue-500/30 hover:text-blue-800 dark:hover:text-blue-300"
           >
             {part}
           </button>
         ) : (
-          <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-400">{part}</span>
+          <span key={i} className="rounded bg-blue-500/20 px-0.5 text-blue-700 dark:text-blue-400">{part}</span>
         );
       }
       // 멘션이 아닌 텍스트 조각 — 커스텀 이모지 처리.

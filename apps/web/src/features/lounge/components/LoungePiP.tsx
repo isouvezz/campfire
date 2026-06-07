@@ -222,14 +222,14 @@ export function LoungePiP({
         <div className="flex gap-1">
           <button
             onClick={() => localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)}
-            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
+            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
             onClick={() => localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled)}
-            className={`rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-hover-foreground hover:bg-control-strong'}`}
+            className={`rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
             {isCamOff ? <VideoOff size={14} /> : <VideoIcon size={14} />}

@@ -114,21 +114,21 @@ export function CategorySettingsModal({ isOpen, classId, categoryId, categoryNam
 
           {/* 위험 영역 */}
           <div className="border-t border-control pt-4">
-            <h3 className="text-sm font-medium text-red-400">위험 영역</h3>
+            <h3 className="text-sm font-medium text-red-600 dark:text-red-400">위험 영역</h3>
             <p className="mt-1 text-xs text-subtle-foreground">
               카테고리를 삭제해도 채널은 삭제되지 않고 기본 섹션으로 이동합니다.
             </p>
             {!showDeleteConfirm ? (
               <button
                 onClick={() => setShowDeleteConfirm(true)}
-                className="mt-3 flex items-center gap-1.5 rounded-lg border border-red-600/30 px-4 py-2 text-sm text-red-400 hover:bg-red-600/10"
+                className="mt-3 flex items-center gap-1.5 rounded-lg border border-red-600/30 px-4 py-2 text-sm text-red-600 hover:bg-red-600/10 dark:text-red-400"
               >
                 <Trash2 size={14} />
                 <span>카테고리 삭제</span>
               </button>
             ) : (
               <div className="mt-3 flex items-center gap-2">
-                <span className="text-xs text-red-400">정말 삭제하시겠습니까?</span>
+                <span className="text-xs text-red-600 dark:text-red-400">정말 삭제하시겠습니까?</span>
                 <button
                   onClick={handleDelete}
                   disabled={deleting}

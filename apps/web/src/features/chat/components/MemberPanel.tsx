@@ -314,7 +314,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                 <div className="my-1 border-t border-control" />
                 {kickConfirm === actionMenu.userId ? (
                   <div className="px-3 py-1.5">
-                    <p className="text-[10px] text-red-400 mb-1">정말 퇴장시키겠습니까?</p>
+                    <p className="text-[10px] text-red-600 dark:text-red-400 mb-1">정말 퇴장시키겠습니까?</p>
                     <div className="flex gap-1">
                       <button onClick={() => { handleKick(actionMenu.userId); setKickConfirm(null); }} className="rounded bg-red-600 px-2 py-0.5 text-[10px] text-white hover:bg-red-500">확인</button>
                       <button onClick={() => setKickConfirm(null)} className="rounded bg-control px-2 py-0.5 text-[10px] text-hover-foreground hover:bg-control-strong">취소</button>
@@ -324,7 +324,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
                   <button
                     role="menuitem"
                     onClick={() => setKickConfirm(actionMenu.userId)}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-control"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-control"
                   >
                     퇴장시키기
                   </button>

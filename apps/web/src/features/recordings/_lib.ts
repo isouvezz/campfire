@@ -29,11 +29,11 @@ export interface RecordingListItem {
 
 export const STATUS_LABEL: Record<RecordingStatus, RecordingStatusMeta> = {
   STARTING: { text: '시작 중', className: 'bg-control/40 text-hover-foreground' },
-  ACTIVE: { text: '녹화 중', className: 'bg-red-900/40 text-red-300 animate-pulse' },
+  ACTIVE: { text: '녹화 중', className: 'bg-red-100 text-red-700 animate-pulse dark:bg-red-900/40 dark:text-red-300' },
   ENDING: { text: '종료 중', className: 'bg-control/40 text-hover-foreground' },
-  COMPLETED: { text: '완료', className: 'bg-emerald-900/40 text-emerald-300' },
-  FAILED: { text: '실패', className: 'bg-amber-900/40 text-amber-300' },
-  ABORTED: { text: '응급 정지', className: 'bg-orange-900/40 text-orange-300' },
+  COMPLETED: { text: '완료', className: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
+  FAILED: { text: '실패', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
+  ABORTED: { text: '응급 정지', className: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' },
 };
 
 export function getStatusMeta(status: RecordingStatus): RecordingStatusMeta {

@@ -209,7 +209,7 @@ export function ClassActivityReportTab({ classId }: Props) {
       )}
 
       {!isLoading && report === 'error' && (
-        <div className="p-4 text-sm text-red-400">리포트 로드 실패</div>
+        <div className="p-4 text-sm text-red-600 dark:text-red-400">리포트 로드 실패</div>
       )}
 
       {!isLoading && reportReady && (
@@ -220,12 +220,12 @@ export function ClassActivityReportTab({ classId }: Props) {
 
           {/* 차트 영역 */}
           {dashboard === 'range-too-large' && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
               최대 30일까지 조회 가능합니다. 기간을 줄여주세요.
             </div>
           )}
           {dashboard === 'error' && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
               차트 데이터 로드 실패
             </div>
           )}

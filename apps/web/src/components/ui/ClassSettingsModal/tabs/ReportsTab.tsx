@@ -175,7 +175,7 @@ export function ReportsTab({ classId }: Props) {
                   type="button"
                   disabled={busyId === r.id}
                   onClick={() => void actAndResolve(r, 'deleteMessage')}
-                  className="rounded bg-red-900/60 px-2.5 py-1 text-xs text-red-200 hover:bg-red-800 disabled:opacity-50"
+                  className="rounded bg-red-100 px-2.5 py-1 text-xs text-red-700 hover:bg-red-200 dark:bg-red-900/60 dark:text-red-200 dark:hover:bg-red-800 disabled:opacity-50"
                 >
                   메시지 삭제
                 </button>

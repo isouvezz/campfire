@@ -240,7 +240,7 @@ export function ChannelMembersModal({ isOpen, channelId, classId, canEdit, onClo
                 </button>
               </div>
               {!allowManagerBypass && (
-                <div className="mt-2 rounded border border-orange-700/30 bg-orange-900/20 px-2 py-1.5 text-[11px] text-orange-300">
+                <div className="mt-2 rounded border border-orange-200 bg-orange-50 px-2 py-1.5 text-[11px] text-orange-800 dark:border-orange-700/30 dark:bg-orange-900/20 dark:text-orange-300">
                   이 채널의 메시지는 다른 관리자도 볼 수 없습니다. 다만 채널 자체는 다른 관리자가 삭제·통제하거나 자동 접근을 다시 켤 수 있습니다.
                 </div>
               )}

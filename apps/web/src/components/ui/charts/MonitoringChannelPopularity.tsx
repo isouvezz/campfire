@@ -12,7 +12,8 @@ import {
   Cell,
   LabelList,
 } from 'recharts';
-import { CHART_COLORS, COMMON_AXIS_PROPS } from './recharts-theme';
+import { useTheme } from 'next-themes';
+import { CHART_COLORS, getChartTheme, type ChartColors } from './recharts-theme';
 import { EmptyChart } from './EmptyChart';
 
 export interface MonitoringChannelPopularityProps {
@@ -106,11 +107,11 @@ export function buildChannelRows(
     .slice(0, limit);
 }
 
-function tooltipStyle() {
+function tooltipStyle(colors: ChartColors) {
   return {
-    backgroundColor: CHART_COLORS.tooltipBg,
-    border: `1px solid ${CHART_COLORS.tooltipBorder}`,
-    color: CHART_COLORS.text,
+    backgroundColor: colors.tooltipBg,
+    border: `1px solid ${colors.tooltipBorder}`,
+    color: colors.text,
     fontSize: 12,
   } as const;
 }
@@ -121,6 +122,8 @@ export function MonitoringChannelPopularity({
   topChannelLimit = 8,
   className,
 }: MonitoringChannelPopularityProps) {
+  const { resolvedTheme } = useTheme();
+  const { CHART_COLORS, COMMON_AXIS_PROPS } = getChartTheme(resolvedTheme === 'dark');
   const typeRows = buildTypeRows(members);
   const channelRows = buildChannelRows(channelPopularity, topChannelLimit);
 
@@ -161,7 +164,7 @@ export function MonitoringChannelPopularity({
                 {...COMMON_AXIS_PROPS}
               />
               <Tooltip
-                contentStyle={tooltipStyle()}
+                contentStyle={tooltipStyle(CHART_COLORS)}
                 labelStyle={{ color: CHART_COLORS.text }}
                 itemStyle={{ color: CHART_COLORS.text }}
                 formatter={(value: number) => [formatPopularityDuration(value), '체류']}
@@ -216,7 +219,7 @@ export function MonitoringChannelPopularity({
                   {...COMMON_AXIS_PROPS}
                 />
                 <Tooltip
-                  contentStyle={tooltipStyle()}
+                  contentStyle={tooltipStyle(CHART_COLORS)}
                   labelStyle={{ color: CHART_COLORS.text }}
                   itemStyle={{ color: CHART_COLORS.text }}
                   formatter={(value: number) => [formatPopularityDuration(value), '체류']}

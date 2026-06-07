@@ -101,7 +101,7 @@ export function InviteLinksSection({
           링크 만들기
         </button>
       </div>
-      {err && <p className="mt-2 text-xs text-red-400">{err}</p>}
+      {err && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{err}</p>}
       <ul className="mt-3 space-y-2">
         {list.map((inv) => (
           <li
@@ -121,7 +121,7 @@ export function InviteLinksSection({
             </button>
             <button
               onClick={() => void revoke(inv.id)}
-              className="rounded px-2 py-1 text-subtle-foreground hover:text-red-400"
+              className="rounded px-2 py-1 text-subtle-foreground hover:text-red-600 dark:hover:text-red-400"
             >
               폐기
             </button>

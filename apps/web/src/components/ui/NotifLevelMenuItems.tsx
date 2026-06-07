@@ -49,7 +49,7 @@ export function NotifLevelMenuItems({
               <span className="block text-[13px] text-foreground-bright">{opt.label}</span>
               <span className="block text-[11px] text-subtle-foreground">{opt.desc}</span>
             </span>
-            <Check size={14} className={`mt-0.5 flex-shrink-0 text-indigo-400 ${active ? '' : 'invisible'}`} />
+            <Check size={14} className={`mt-0.5 flex-shrink-0 text-indigo-600 dark:text-indigo-400 ${active ? '' : 'invisible'}`} />
           </button>
         );
       })}

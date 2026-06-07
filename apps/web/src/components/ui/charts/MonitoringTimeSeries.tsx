@@ -11,7 +11,8 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
-import { CHART_COLORS, COMMON_AXIS_PROPS } from './recharts-theme';
+import { useTheme } from 'next-themes';
+import { getChartTheme } from './recharts-theme';
 import { EmptyChart } from './EmptyChart';
 
 export interface MonitoringTimeSeriesProps {
@@ -88,6 +89,8 @@ export function MonitoringTimeSeries({
   rangeEnd,
   className,
 }: MonitoringTimeSeriesProps) {
+  const { resolvedTheme } = useTheme();
+  const { CHART_COLORS, COMMON_AXIS_PROPS } = getChartTheme(resolvedTheme === 'dark');
   const filled = fillTimeSeriesRange(points, rangeStart, rangeEnd);
   const allZero = filled.every((p) => p.durationSec === 0 && p.uniqueUsers === 0);
   if (filled.length === 0 || allZero) {

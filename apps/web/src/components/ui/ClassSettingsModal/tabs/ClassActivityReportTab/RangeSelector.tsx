@@ -123,7 +123,7 @@ export function RangeSelector({ preset, customStart, customEnd, onChange }: Rang
             />
           </div>
           {rangeTooLarge && (
-            <p className="text-xs text-red-400" role="alert">
+            <p className="text-xs text-red-600 dark:text-red-400" role="alert">
               최대 {DASHBOARD_RANGE_MAX_DAYS}일까지 선택 가능 (현재 {customDays}일)
             </p>
           )}

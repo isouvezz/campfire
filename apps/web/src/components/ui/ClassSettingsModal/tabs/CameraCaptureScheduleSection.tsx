@@ -82,7 +82,7 @@ export function CameraCaptureScheduleSection({
                       onChange={(e) => updateExclusion(i, { ...ex, date: e.target.value })}
                       className="rounded bg-hover px-2 py-1 text-sm text-foreground-strong" />
                     <button type="button" onClick={() => removeExclusion(i)}
-                      className="ml-auto rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-300">삭제</button>
+                      className="ml-auto rounded px-2 py-1 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-300">삭제</button>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-hover-foreground">
                     <label className="flex cursor-pointer items-center gap-1.5">
@@ -107,7 +107,7 @@ export function CameraCaptureScheduleSection({
                       </span>
                     )}
                   </div>
-                  {invalidRange && <p className="text-[11px] text-red-400">시작 시간이 종료 시간보다 빨라야 해요.</p>}
+                  {invalidRange && <p className="text-[11px] text-red-600 dark:text-red-400">시작 시간이 종료 시간보다 빨라야 해요.</p>}
                 </div>
               );
             })}

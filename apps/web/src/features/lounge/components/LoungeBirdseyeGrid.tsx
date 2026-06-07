@@ -93,7 +93,7 @@ export function LoungeBirdseyeGrid() {
           <button
             onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
             disabled={safePage === 0}
-            className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
           >
             ← 이전
           </button>
@@ -102,7 +102,7 @@ export function LoungeBirdseyeGrid() {
               key={i}
               onClick={() => setCurrentPage(i)}
               className={`h-7 w-7 rounded text-xs font-medium transition-colors ${
-                i === safePage ? 'bg-orange-600 text-white' : 'text-muted-foreground hover:bg-zinc-700 hover:text-white'
+                i === safePage ? 'bg-orange-600 text-white' : 'text-zinc-400 hover:bg-zinc-700 hover:text-white'
               }`}
             >
               {i + 1}
@@ -111,7 +111,7 @@ export function LoungeBirdseyeGrid() {
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
             disabled={safePage >= totalPages - 1}
-            className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
           >
             다음 →
           </button>

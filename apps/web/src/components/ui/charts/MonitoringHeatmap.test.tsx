@@ -7,9 +7,13 @@ import {
   formatHeatmapDuration,
   pickHeatmapColorIndex,
 } from './MonitoringHeatmap';
-import { HEATMAP_SCALE } from './recharts-theme';
+import { getChartTheme } from './recharts-theme';
 
 afterEach(() => cleanup());
+
+// 테스트는 ThemeProvider 밖에서 렌더 → useTheme().resolvedTheme=undefined → 라이트 스케일로 그려짐.
+// 인덱스→색 매핑(로직)을 검증하므로 실제 렌더 테마(라이트) 스케일과 비교한다.
+const { HEATMAP_SCALE } = getChartTheme(false);
 
 describe('MonitoringHeatmap', () => {
   it('renders 7×24 cell grid (168 rects)', () => {

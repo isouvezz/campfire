@@ -1,7 +1,8 @@
 'use client';
 
+import { useTheme } from 'next-themes';
 import type { HeatmapBucketDto } from '@campfire/shared';
-import { HEATMAP_SCALE, CHART_COLORS } from './recharts-theme';
+import { getChartTheme } from './recharts-theme';
 import { EmptyChart } from './EmptyChart';
 
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
@@ -56,6 +57,9 @@ export function pickHeatmapColorIndex(durationSec: number, maxSec: number): numb
 }
 
 export function MonitoringHeatmap({ buckets, className }: MonitoringHeatmapProps) {
+  const { resolvedTheme } = useTheme();
+  const { HEATMAP_SCALE, CHART_COLORS } = getChartTheme(resolvedTheme === 'dark');
+
   if (!buckets || buckets.length === 0) {
     return <EmptyChart message="해당 기간 활동 없음" />;
   }

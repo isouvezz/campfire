@@ -192,7 +192,7 @@ describe('ROLE_COLORS / ROLE_BADGE_COLORS', () => {
   });
 
   it('STUDENT is the only zinc/neutral text color (others are accent hues)', () => {
-    expect(ROLE_COLORS.STUDENT).toBe('text-foreground-bright');
+    expect(ROLE_COLORS.STUDENT).toBe('text-foreground-strong dark:text-foreground-bright');
     for (const role of ['INSTRUCTOR', 'ASSISTANT', 'MANAGER', 'MENTOR'] as const) {
       expect(ROLE_COLORS[role]).not.toMatch(/foreground/);
     }
@@ -1161,8 +1161,8 @@ describe('getMemberRoleNameColorClass', () => {
   });
 
   it('알려진 role은 그 role의 색', () => {
-    expect(getMemberRoleNameColorClass('INSTRUCTOR')).toBe('text-yellow-400');
-    expect(getMemberRoleNameColorClass('MENTOR')).toBe('text-green-400');
+    expect(getMemberRoleNameColorClass('INSTRUCTOR')).toBe('text-yellow-700 dark:text-yellow-400');
+    expect(getMemberRoleNameColorClass('MENTOR')).toBe('text-green-700 dark:text-green-400');
   });
 
   it('null/undefined/빈 문자열은 STUDENT 톤(zinc-300)', () => {

@@ -37,7 +37,7 @@ export function CameraToggleButton() {
     ? 'rounded-lg p-2.5 text-red-400 hover:bg-hover hover:text-red-300'
     : userEnabled
       ? 'rounded-lg p-2.5 text-muted-foreground hover:bg-hover hover:text-foreground dark:text-hover-foreground dark:hover:text-foreground-strong'
-      : 'rounded-lg p-2.5 text-zinc-500 hover:bg-hover hover:text-zinc-300';
+      : 'rounded-lg p-2.5 text-muted-foreground hover:bg-hover hover:text-foreground dark:text-zinc-500 dark:hover:text-zinc-300';
   const label = isBlocked
     ? '카메라 권한이 차단됨 — 클릭으로 안내 보기'
     : userEnabled

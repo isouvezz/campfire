@@ -73,7 +73,7 @@ export function ChannelNotifBellMenu({ channelId, isDm = false }: { channelId: s
           type="button"
           onClick={() => setOpen((v) => !v)}
           disabled={!channelId}
-          className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${muted ? 'text-red-400' : all ? 'text-indigo-400' : 'text-subtle-foreground hover:text-hover-foreground'} disabled:opacity-40`}
+          className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${muted ? 'text-red-600 dark:text-red-400' : all ? 'text-indigo-600 dark:text-indigo-400' : 'text-subtle-foreground hover:text-hover-foreground'} disabled:opacity-40`}
           aria-label="알림 설정"
           aria-haspopup="menu"
           aria-expanded={open}

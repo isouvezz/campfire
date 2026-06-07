@@ -85,7 +85,7 @@ export function getSubmitAriaProps(isLoading: boolean): {
 // 입력 필드(email/password) 공유 className. page.tsx의 두 input(email, password)이
 // 동일한 시각 스타일을 가져 중복 인라인 노출되던 것을 단일 source로 통합한다.
 export const INPUT_CLASSNAME =
-  'w-full rounded-lg border border-control/80 bg-hover/80 px-3.5 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40';
+  'w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-foreground-strong placeholder-faint-foreground transition-colors focus:border-orange-500/60 focus:outline-none focus:ring-1 focus:ring-orange-500/40 dark:border-control/80 dark:bg-hover/80';
 
 // 입력 라벨(이메일/비밀번호) 공유 className. 두 label이 동일 typography를 갖던
 // 중복을 제거하고 디자인 시스템 변경 시 한 곳만 수정하면 되도록 한다.
@@ -96,7 +96,7 @@ export const LABEL_CLASSNAME =
 // page.tsx의 인라인 className 대신 단일 source로 통합한다. 색상(red-950/red-400)은
 // 위험 상태 시각 신호로 디자인 토큰 계약의 일부이므로 회귀 방지를 위해 잠근다.
 export const ERROR_ALERT_CLASSNAME =
-  'flex items-center gap-2 rounded-lg bg-red-950/50 px-3 py-2.5 text-sm text-red-400';
+  'flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400';
 
 // 로그인 페이지 outer container className. min-h-screen + flex centering으로 카드를
 // 뷰포트 정중앙에 배치하고 다크 배경(#1e1f22)을 page level에서 잠근다. page.tsx에

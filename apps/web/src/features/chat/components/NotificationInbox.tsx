@@ -197,7 +197,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar userId={m.userId} name={m.userName} avatarUrl={m.userAvatarUrl} size="sm" />
                     <span className={`truncate text-sm font-medium ${isUnread ? 'text-foreground-strong' : 'text-foreground-bright'}`}>{m.userName}</span>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-700 dark:text-orange-400">
                       {isGroup ? <Users size={8} /> : null}
                       <span>멘션</span>
                     </span>
@@ -208,7 +208,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                   <span>#</span>
                   <span>{m.channelName}</span>
                   {isGroup && m.groupSlugs && m.groupSlugs.length > 0 && (
-                    <span className="ml-1 truncate font-mono text-orange-400/80">
+                    <span className="ml-1 truncate font-mono text-orange-700/80 dark:text-orange-400/80">
                       {m.groupSlugs.map((s) => `@@${s}`).join(' ')}
                     </span>
                   )}
@@ -237,7 +237,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
                 <div className="flex items-center gap-2">
                   <Avatar userId={n.replyAuthor.id} name={n.replyAuthor.name} avatarUrl={n.replyAuthor.avatarUrl} size="sm" />
                   <span className={`text-sm font-medium ${isUnread ? 'text-foreground-strong' : 'text-foreground-bright'}`}>{n.replyAuthor.name}</span>
-                  <div className="flex items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-400">
+                  <div className="flex items-center gap-0.5 rounded bg-orange-600/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-orange-700 dark:text-orange-400">
                     <MessageSquare size={8} />
                     <span>답글</span>
                   </div>

@@ -59,7 +59,7 @@ export function ClassDropdown({
       {open && (
         <div
           role="menu"
-          className="absolute left-2 right-2 top-[calc(100%+4px)] z-40 overflow-hidden rounded-xl border border-control bg-surface-panel shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-black/20"
+          className="absolute left-2 right-2 top-[calc(100%+4px)] z-40 overflow-hidden rounded-xl border border-control bg-surface-panel shadow-lg ring-1 ring-border dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] dark:ring-black/20"
         >
           <div className="max-h-80 overflow-y-auto py-1">
             {current && (
@@ -69,7 +69,7 @@ export function ClassDropdown({
                 onClick={() => setOpen(false)}
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground-strong"
               >
-                <Check size={14} className="shrink-0 text-orange-400" />
+                <Check size={14} className="shrink-0 text-orange-600 dark:text-orange-400" />
                 <span className="truncate">{current.className}</span>
               </button>
             )}

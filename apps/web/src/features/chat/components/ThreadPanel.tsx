@@ -112,7 +112,7 @@ function ThreadMessageRow({
           {isOwn && (
             <>
               <button onClick={() => { setEditContent(msg.content); setIsEditing(true); }} className="rounded-md p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong" title="수정" aria-label="수정"><Pencil size={14} /></button>
-              <button onClick={() => onDelete?.(msg.id)} className="rounded-md p-1.5 text-muted-foreground hover:bg-red-900/50 hover:text-red-400" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
+              <button onClick={() => onDelete?.(msg.id)} className="rounded-md p-1.5 text-muted-foreground hover:bg-red-600/10 dark:hover:bg-red-900/50 hover:text-red-600 dark:hover:text-red-400" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
             </>
           )}
         </div>
@@ -274,7 +274,7 @@ export function ThreadPanel({
       dropOverlay={
         drop.isDragOver ? (
           <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-orange-500/10 backdrop-blur-sm">
-            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-surface-panel/90 px-6 py-5 text-orange-300">
+            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-surface-panel/90 px-6 py-5 text-orange-700 dark:text-orange-300">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
               </svg>

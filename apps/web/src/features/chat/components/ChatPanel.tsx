@@ -437,7 +437,7 @@ export function ChatPanel({
       <div className="flex h-full">
         <div className="flex flex-1 flex-col min-w-0">
           {/* 채널 헤더 — plate 모드에서도 헤더 유지 */}
-          <div className="hidden md:flex items-center justify-between border-b border-border-strong px-4 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
+          <div className="hidden md:flex items-center justify-between border-b border-border-strong px-4 py-2 dark:shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex items-center gap-1.5 text-base font-bold text-foreground-strong shrink-0">
                 <svg
@@ -494,7 +494,7 @@ export function ChatPanel({
         {/* 파일 드래그 시 채팅 영역 전체 드롭존 오버레이 — 어디에 놓아도 안정적으로 업로드 */}
         {mainDrop.isDragOver && (
           <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-orange-500/10 backdrop-blur-sm">
-            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-surface-panel/90 px-8 py-6 text-orange-300">
+            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-orange-500/60 bg-surface-panel/90 px-8 py-6 text-orange-700 dark:text-orange-300">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
               </svg>
@@ -505,7 +505,7 @@ export function ChatPanel({
         {/* 채널 헤더 — 모바일: 햄버거+채널명+액션 1단 통합 / 데스크톱: 채널명·설명+액션 기존 유지 */}
         {/* embedded(강의 옆 임베드)면 헤더 chrome 전체 숨김 */}
         {!embedded && (
-        <div className="flex items-center gap-2 border-b border-border dark:border-white/10 px-3 sm:px-4 py-1.5 sm:py-2 h-12 md:border-border-strong dark:md:border-border-strong md:shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
+        <div className="flex items-center gap-2 border-b border-border dark:border-white/10 px-3 sm:px-4 py-1.5 sm:py-2 h-12 md:border-border-strong dark:md:border-border-strong dark:md:shadow-[0_1px_3px_rgba(0,0,0,0.2)]">
           {/* 모바일 전용: 햄버거 버튼 */}
           {onOpenSidebar && (
             <button
@@ -551,7 +551,7 @@ export function ChatPanel({
                       userRole: '',
                       position: { x: e.clientX, y: e.clientY },
                     })}
-                    className="rounded px-1 -mx-1 hover:bg-white/10 hover:underline"
+                    className="rounded px-1 -mx-1 hover:bg-foreground-strong/[0.06] dark:hover:bg-white/10 hover:underline"
                     title="프로필 보기"
                   >
                     @ {channelName}
@@ -568,19 +568,19 @@ export function ChatPanel({
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="2"
-                    className="text-amber-400"
+                    className="text-amber-700 dark:text-amber-400"
                   >
                     <path d="M3 11l18-5v12L3 14v-3z" />
                     <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
                   </svg>
                   {onOpenChannelDetail ? (
-                    <button type="button" onClick={onOpenChannelDetail} className="rounded px-1 -mx-1 text-amber-300 hover:bg-white/10 truncate" title="채널 정보">
+                    <button type="button" onClick={onOpenChannelDetail} className="rounded px-1 -mx-1 text-amber-700 dark:text-amber-300 hover:bg-foreground-strong/[0.06] dark:hover:bg-white/10 truncate" title="채널 정보">
                       {channelName}
                     </button>
                   ) : (
-                    <span className="text-amber-300">{channelName}</span>
+                    <span className="text-amber-700 dark:text-amber-300">{channelName}</span>
                   )}
-                  <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                  <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                     공지
                   </span>
                 </>
@@ -604,7 +604,7 @@ export function ChatPanel({
                     <button
                       type="button"
                       onClick={onOpenChannelDetail}
-                      className="rounded px-1 -mx-1 hover:bg-white/10 truncate"
+                      className="rounded px-1 -mx-1 hover:bg-foreground-strong/[0.06] dark:hover:bg-white/10 truncate"
                       title="채널 정보"
                     >
                       {channelName ? `# ${channelName}` : '#'}
@@ -663,12 +663,12 @@ export function ChatPanel({
               <Tooltip text="내 멘션">
                 <button
                   onClick={toggleMentionInbox}
-                  className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
+                  className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                   aria-label={hasUnreadNotifications ? '내 멘션 (새 알림 있음)' : '내 멘션'}
                 >
                   <AtSign size={16} />
                   {hasUnreadNotifications && (
-                    <span className="absolute right-1 top-1 md:right-0.5 md:top-0.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-canvas" aria-hidden />
+                    <span className="absolute right-1 top-1 md:right-0.5 md:top-0.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-surface-panel dark:ring-canvas" aria-hidden />
                   )}
                 </button>
               </Tooltip>
@@ -676,7 +676,7 @@ export function ChatPanel({
               <Tooltip text="고정된 메시지">
                 <button
                   onClick={togglePinPanel}
-                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
+                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isPinPanelOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                   aria-label="고정된 메시지"
                 >
                   <svg
@@ -697,7 +697,7 @@ export function ChatPanel({
               <Tooltip text="스레드">
                 <button
                   onClick={toggleThreadListPanel}
-                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
+                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                   aria-label="스레드"
                 >
                   <MessagesSquare size={16} />
@@ -707,7 +707,7 @@ export function ChatPanel({
                 <Tooltip text="멤버 목록">
                   <button
                     onClick={toggleMemberPanel}
-                    className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
+                    className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isMemberPanelOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                     aria-label="멤버 목록"
                   >
                     <svg
@@ -787,7 +787,7 @@ export function ChatPanel({
           <div className="flex items-center gap-2 border-t border-border-strong bg-surface-panel/80 px-4 py-1.5">
             <div className="h-0.5 w-4 rounded bg-orange-500" />
             <span className="text-xs text-muted-foreground">
-              <span className="font-medium text-orange-400">{replyTo.userName}</span>
+              <span className="font-medium text-orange-600 dark:text-orange-400">{replyTo.userName}</span>
               <span className="ml-1 text-subtle-foreground">에게 답장 중</span>
             </span>
             <span className="flex-1 truncate text-xs text-faint-foreground">{mentionLinksToPlainText(replyTo.content)}</span>

@@ -215,7 +215,7 @@ export function CameraPiP() {
         opacity: pos === null ? 0 : 1,
         pointerEvents: pos === null ? 'none' : undefined,
       }}
-      className={`z-[45] select-none overflow-hidden rounded-lg border border-zinc-700 bg-popover shadow-2xl ${
+      className={`z-[45] select-none overflow-hidden rounded-lg border border-border dark:border-control bg-popover shadow-2xl ${
         isDragging ? 'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] ring-2 ring-orange-500/40' : ''
       }`}
     >
@@ -283,7 +283,7 @@ export function CameraPiP() {
           <PipDeviceMenu />
           <button
             onClick={toggleMinimized}
-            className="rounded p-1.5 bg-control text-hover-foreground hover:bg-control-strong"
+            className="rounded p-1.5 bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground"
             title={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
             aria-label={minimized ? '카메라 영역 복원' : '카메라 영역 최소화'}
           >
@@ -294,7 +294,7 @@ export function CameraPiP() {
             className={`rounded p-1.5 ${
               isCamOff
                 ? 'bg-control text-muted-foreground'
-                : 'bg-control text-hover-foreground hover:bg-control-strong'
+                : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'
             }`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
             aria-label={isCamOff ? '카메라 켜기' : '카메라 끄기'}

@@ -121,7 +121,7 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
             >
               <div className="flex items-center gap-2">
                 <Avatar userId={pin.userId} name={pin.userName} avatarUrl={pin.userAvatarUrl} size="sm" />
-                <span className="truncate text-sm font-medium text-orange-400">{pin.userName}</span>
+                <span className="truncate text-sm font-medium text-orange-600 dark:text-orange-400">{pin.userName}</span>
                 <span className="ml-auto shrink-0 text-[10px] text-faint-foreground">
                   {new Date(pin.createdAt).toLocaleDateString('ko-KR')}
                 </span>
@@ -140,7 +140,7 @@ export function PinPanel({ channelId, isOpen, onClose, onUserMentionClick, onGro
                 type="button"
                 onClick={() => handleUnpin(pin.id)}
                 aria-label="고정 해제"
-                className="absolute right-2 top-2 hidden rounded-md p-1 text-subtle-foreground transition-colors hover:bg-control hover:text-orange-400 group-hover/pin:block"
+                className="absolute right-2 top-2 hidden rounded-md p-1 text-subtle-foreground transition-colors hover:bg-control hover:text-orange-600 dark:hover:text-orange-400 group-hover/pin:block"
                 title="고정 해제"
               >
                 <Pin size={14} />

@@ -429,7 +429,7 @@ const MessageItem = memo(function MessageItem({
                         setIsPinning(false);
                       }
                     }}
-                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-400' : 'text-hover-foreground'}`}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed ${msg.pinnedAt ? 'text-orange-600 dark:text-orange-400' : 'text-hover-foreground'}`}
                   >
                     <Pin size={15} /> {msg.pinnedAt ? '고정 해제' : '고정'}
                   </button>
@@ -438,7 +438,7 @@ const MessageItem = memo(function MessageItem({
                   <button
                     role="menuitem"
                     onClick={() => { setShowMore(false); void handleToggleBlock(); }}
-                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-hover ${isUserBlocked ? 'text-orange-400' : 'text-hover-foreground'}`}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-hover ${isUserBlocked ? 'text-orange-600 dark:text-orange-400' : 'text-hover-foreground'}`}
                   >
                     <UserX size={15} /> {isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
                   </button>
@@ -458,7 +458,7 @@ const MessageItem = memo(function MessageItem({
                     <button
                       role="menuitem"
                       onClick={() => { setShowMore(false); onDelete(msg.id); }}
-                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-red-400 hover:bg-red-900/30"
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
                     >
                       <Trash2 size={15} /> 삭제
                     </button>
@@ -558,7 +558,7 @@ const MessageItem = memo(function MessageItem({
                       }
                       setShowMobileMenu(false);
                     }}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-control/50 disabled:opacity-50 ${msg.pinnedAt ? 'text-orange-400' : 'text-foreground-bright'}`}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-control/50 disabled:opacity-50 ${msg.pinnedAt ? 'text-orange-600 dark:text-orange-400' : 'text-foreground-bright'}`}
                   >
                     <Pin size={18} /> {msg.pinnedAt ? '고정 해제' : '고정'}
                   </button>
@@ -572,7 +572,7 @@ const MessageItem = memo(function MessageItem({
                 {!isOwner && (
                   <button
                     onClick={() => { void handleToggleBlock(); setShowMobileMenu(false); }}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-control/50 ${isUserBlocked ? 'text-orange-400' : 'text-foreground-bright'}`}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-control/50 ${isUserBlocked ? 'text-orange-600 dark:text-orange-400' : 'text-foreground-bright'}`}
                   >
                     <UserX size={18} /> {isUserBlocked ? '이 사용자 차단 해제' : '이 사용자 차단'}
                   </button>
@@ -590,7 +590,7 @@ const MessageItem = memo(function MessageItem({
                     <div className="mx-4 my-1 border-t border-control/50" />
                     <button
                       onClick={() => { setShowMobileMenu(false); setConfirmingDelete(true); }}
-                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-400 active:bg-control/50"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-600 dark:text-red-400 active:bg-control/50"
                     >
                       <Trash2 size={18} /> 삭제
                     </button>
@@ -626,7 +626,7 @@ const MessageItem = memo(function MessageItem({
         {/* Swipe-to-reply: reply arrow revealed as user pulls right */}
         {swipeTranslateX > 0 && (
           <div
-            className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-orange-400 pointer-events-none"
+            className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-orange-600 dark:text-orange-400 pointer-events-none"
             style={{ opacity: Math.min(swipeTranslateX / SWIPE_TRIGGER_PX, 1), width: 32 }}
             aria-hidden
           >
@@ -653,7 +653,7 @@ const MessageItem = memo(function MessageItem({
 
           <div className="min-w-0 flex-1">
             {msg.pinnedAt && (
-              <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium text-orange-400/80">
+              <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium text-orange-600/80 dark:text-orange-400/80">
                 <Pin size={10} className="fill-current" /> 고정된 메시지
               </div>
             )}
@@ -663,7 +663,7 @@ const MessageItem = memo(function MessageItem({
                   <span className={`text-[15px] font-bold hover:underline ${getRoleColorClass(msg.userRole)}`}>{getMessageDisplayName(msg.userName)}</span>
                 </ClickableUser>
                 {msg.isBot && (
-                  <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold text-blue-400">BOT</span>
+                  <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-400">BOT</span>
                 )}
                 {shouldShowRoleBadge(msg.userRole) && (
                   <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${getRoleBadgeClass(msg.userRole)}`}>{ROLE_LABELS[msg.userRole as ClassRole]}</span>
@@ -717,12 +717,12 @@ const MessageItem = memo(function MessageItem({
 
             {isFailed && (
               <div className="mt-1 flex items-center gap-2 text-xs">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-400">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-600 dark:text-red-400">
                   <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
-                <span className="text-red-400">전송 실패</span>
-                <button onClick={() => onRetry?.(msg.id)} className="text-orange-400 hover:text-orange-300 hover:underline">재시도</button>
-                <span className="text-zinc-700">·</span>
+                <span className="text-red-600 dark:text-red-400">전송 실패</span>
+                <button onClick={() => onRetry?.(msg.id)} className="text-orange-700 dark:text-orange-400 hover:text-orange-800 dark:hover:text-orange-300 hover:underline">재시도</button>
+                <span className="text-subtle-foreground dark:text-zinc-700">·</span>
                 <button onClick={() => onDismissFailed?.(msg.id)} className="text-subtle-foreground hover:text-hover-foreground hover:underline">삭제</button>
               </div>
             )}
@@ -734,7 +734,7 @@ const MessageItem = memo(function MessageItem({
                     <Avatar key={p.id} userId={p.id} name={p.name} avatarUrl={p.avatarUrl} size="xs" />
                   ))}
                 </div>
-                <span className="text-xs font-medium text-orange-400 hover:underline">{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
+                <span className="text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline">{formatReplyCountLabel(msg.replyCount ?? 0)}</span>
                 {msg.threadLastReplyAt && (
                   <span className="text-[11px] text-subtle-foreground">마지막 답글 {formatThreadLastReply(msg.threadLastReplyAt)}</span>
                 )}
@@ -1054,7 +1054,7 @@ export function MessageList({ messages, isLoading, currentUserId, currentUserNam
               {showNewLine && (
                 <div className="my-2 flex items-center gap-2">
                   <div className="flex-1 border-t border-orange-500/60" />
-                  <span className="text-[10px] font-bold text-orange-400">NEW</span>
+                  <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400">NEW</span>
                   <div className="flex-1 border-t border-orange-500/60" />
                 </div>
               )}

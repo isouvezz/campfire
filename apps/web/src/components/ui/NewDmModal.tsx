@@ -104,7 +104,7 @@ export function NewDmModal({ open, classId, onClose, onStarted }: NewDmModalProp
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-border-strong px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <MessageSquarePlus size={16} className="text-orange-400" />
+            <MessageSquarePlus size={16} className="text-orange-600 dark:text-orange-400" />
             <h2 className="text-[15px] font-semibold text-foreground-strong">새 메시지</h2>
           </div>
           <button
