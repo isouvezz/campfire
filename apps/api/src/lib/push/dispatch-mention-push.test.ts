@@ -64,6 +64,21 @@ describe('dispatchMentionPush', () => {
     expect(allCall[1].title).toBe('홍길동님의 메시지');
   });
 
+  it('extraRecipientIds(공지 브로드캐스트 일반 수신자)는 mentioned:false 제목으로 발송', async () => {
+    await dispatchMentionPush({ ...base, mentionRecipientIds: [], extraRecipientIds: ['m1', 'm2'] });
+    expect(sendPushToUsersMock).toHaveBeenCalledTimes(1);
+    const [ids, payload] = sendPushToUsersMock.mock.calls[0]!;
+    expect(ids.sort()).toEqual(['m1', 'm2']);
+    expect(payload.title).toBe('홍길동님의 메시지'); // 멘션 아님 → 일반 제목
+  });
+
+  it('extraRecipientIds도 차단/발신자 제외 필터 적용', async () => {
+    prismaMock.userBlock.findMany.mockResolvedValue([{ blockerId: 'm2' }]);
+    await dispatchMentionPush({ ...base, mentionRecipientIds: [], extraRecipientIds: ['m1', 'm2', 's1'] });
+    expect(sendPushToUsersMock).toHaveBeenCalledTimes(1);
+    expect(sendPushToUsersMock.mock.calls[0]![0]).toEqual(['m1']); // m2 차단, s1=발신자 제외
+  });
+
   it('발신자를 차단한 수신자는 제외', async () => {
     prismaMock.userBlock.findMany.mockResolvedValue([{ blockerId: 'u2' }]);
     await dispatchMentionPush({ ...base, mentionRecipientIds: ['u1', 'u2'] });

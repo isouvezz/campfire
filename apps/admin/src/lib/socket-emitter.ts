@@ -48,3 +48,26 @@ export async function getEmitter(): Promise<Emitter> {
   }
   return cached;
 }
+
+/** 네이티브 푸시 위임 계약 — apps/api dispatch-mention-push.ts / apps/web socket-emitter.ts와 동일 필드. */
+export interface MentionPushRequest {
+  channelId: string;
+  senderId: string;
+  senderName: string;
+  content: string;
+  classId: string | null;
+  isDirectMessage: boolean;
+  mentionRecipientIds: string[];
+  /** 멘션 아닌 일반 수신자(공지 브로드캐스트의 채널 전원 등). 일반 제목으로 발송, 차단/끄기/DND 필터 적용. */
+  extraRecipientIds?: string[];
+}
+
+/**
+ * 네이티브 푸시(FCM/APNS) 발송을 apps/api에 위임. 푸시 SDK는 api에만 있고 admin은 별도 프로세스라
+ * serverSideEmit('push:request')으로 redis 어댑터를 통해 api의 io.on('push:request')에 전달한다.
+ * (apps/web emitMentionPush와 동일 메커니즘.)
+ */
+export async function emitMentionPush(req: MentionPushRequest): Promise<void> {
+  const emitter = await getEmitter();
+  emitter.serverSideEmit('push:request', req);
+}

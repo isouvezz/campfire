@@ -2,11 +2,11 @@
 // broadcast (일괄 공지) page. Extracted from page.tsx so view code stays
 // declarative and the request/response/canSend logic is unit-testable in
 // isolation.
+import { buildAcceptAttribute } from '@campfire/shared';
 
-// 업로드 input의 accept 속성 — 운영팀 노션 문서 "공지 첨부 정책"과 동기화.
-// 신규 확장 추가는 양쪽을 함께 변경.
-export const ALLOWED_FILE_ACCEPT =
-  'image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.csv,.json,.zip,.gz,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
+// 업로드 input의 accept 속성 — 허용 확장자 단일 소스(@campfire/shared/file-types)에서 파생.
+// 웹 채팅 첨부와 동일 목록을 써서 admin 공지 첨부가 일반 사용자보다 좁아지지 않게 한다.
+export const ALLOWED_FILE_ACCEPT = buildAcceptAttribute();
 
 export interface UploadResult {
   fileName: string;

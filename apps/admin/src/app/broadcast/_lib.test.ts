@@ -31,23 +31,27 @@ const sampleResult = (name = 'a.png'): UploadResult => ({
 });
 
 describe('ALLOWED_FILE_ACCEPT', () => {
-  it('contains image, document, and archive types', () => {
-    // 운영 노션 "공지 첨부 정책"과 키 항목 일치 보장.
-    expect(ALLOWED_FILE_ACCEPT).toContain('image/jpeg');
-    expect(ALLOWED_FILE_ACCEPT).toContain('image/png');
-    expect(ALLOWED_FILE_ACCEPT).toContain('image/gif');
-    expect(ALLOWED_FILE_ACCEPT).toContain('image/webp');
-    expect(ALLOWED_FILE_ACCEPT).toContain('.pdf');
-    expect(ALLOWED_FILE_ACCEPT).toContain('.docx');
-    expect(ALLOWED_FILE_ACCEPT).toContain('.xlsx');
-    expect(ALLOWED_FILE_ACCEPT).toContain('.pptx');
-    expect(ALLOWED_FILE_ACCEPT).toContain('.zip');
+  // 공유 file-types(@campfire/shared) buildAcceptAttribute()에서 파생 — 확장자(.ext) 콤마 목록.
+  // 토큰 단위로 검증(substring 오탐 방지 — 예: '.json'이 '.js'를 포함).
+  const exts = ALLOWED_FILE_ACCEPT.split(',');
+  it('contains image, document, and archive extensions', () => {
+    expect(exts).toContain('.png');
+    expect(exts).toContain('.jpg');
+    expect(exts).toContain('.pdf');
+    expect(exts).toContain('.docx');
+    expect(exts).toContain('.zip');
   });
 
-  it('does not include arbitrary executables', () => {
-    expect(ALLOWED_FILE_ACCEPT).not.toContain('.exe');
-    expect(ALLOWED_FILE_ACCEPT).not.toContain('.sh');
-    expect(ALLOWED_FILE_ACCEPT).not.toContain('.app');
+  it('includes the expanded types web supports (hwp/svg)', () => {
+    expect(exts).toContain('.hwp');
+    expect(exts).toContain('.svg');
+  });
+
+  it('does not include arbitrary executables/scripts', () => {
+    expect(exts).not.toContain('.exe');
+    expect(exts).not.toContain('.bat');
+    expect(exts).not.toContain('.js');
+    expect(exts).not.toContain('.sh');
   });
 });
 

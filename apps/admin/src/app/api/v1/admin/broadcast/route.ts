@@ -3,8 +3,9 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
-import { getEmitter } from '@/lib/socket-emitter';
+import { getEmitter, emitMentionPush } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes, getAllowedMimeTypes } from '@/lib/system-settings';
+import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 
 /**
  * 일괄 공지 — 선택된 클래스의 ANNOUNCEMENT 채널에 메시지를 한 번에 게시.
@@ -65,7 +66,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     const allowedMime = await getAllowedMimeTypes();
     const maxSizeMB = Math.round(maxSizeBytes / (1024 * 1024));
     for (const a of incoming) {
-      try { new URL(a.url); } catch {
+      // 신뢰 스토리지(OCI 버킷/로컬 uploads) URL만 허용 — 외부 URL 주입 차단(web 메시지 경로와 동일).
+      if (!isAllowedAttachmentUrl(String(a.url ?? ''))) {
         return NextResponse.json(
           { error: { code: 'BAD_REQUEST', message: `첨부 URL이 유효하지 않습니다: ${a.fileName ?? '(이름 없음)'}` } },
           { status: 400 },
@@ -166,6 +168,38 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   } catch (err) {
     // 실패해도 DB에는 메시지 적재됐으니 다음 새로고침에서 보임 — 치명적이지 않음
     console.error('[broadcast] socket emit failed', err);
+  }
+
+  // 네이티브 푸시 — 공지 채널 클래스 전원에게 위임(차단/끄기(NONE)/DND는 api dispatchMentionPush가 필터).
+  // web과 달리 admin은 푸시 SDK가 없어 serverSideEmit('push:request')로 api에 위임. 멘션이 아니라
+  // 일반 공지이므로 extraRecipientIds(일반 제목)로 보낸다. 실패해도 메시지/응답엔 영향 없음(fire-and-forget).
+  try {
+    const enrollments = await prisma.enrollment.findMany({
+      where: { classId: { in: classIds } },
+      select: { userId: true, classId: true },
+    });
+    const membersByClass = new Map<string, string[]>();
+    for (const e of enrollments) {
+      const arr = membersByClass.get(e.classId) ?? [];
+      arr.push(e.userId);
+      membersByClass.set(e.classId, arr);
+    }
+    for (const c of channels) {
+      const recipients = (membersByClass.get(c.classId) ?? []).filter((id) => id !== session.user.id);
+      if (recipients.length === 0) continue;
+      void emitMentionPush({
+        channelId: c.id,
+        senderId: session.user.id,
+        senderName: sender?.name ?? '관리자',
+        content: message,
+        classId: c.classId,
+        isDirectMessage: false,
+        mentionRecipientIds: [],
+        extraRecipientIds: recipients,
+      }).catch((e) => console.error('[broadcast] push delegate failed', e));
+    }
+  } catch (err) {
+    console.error('[broadcast] push fanout failed', err);
   }
 
   await logAudit({

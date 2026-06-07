@@ -18,8 +18,13 @@ export interface MentionPushRequest {
   content: string;
   classId: string | null;
   isDirectMessage: boolean;
-  /** 멘션/@all/DM 수신자 (발신자 제외, 채널 가시성으로 이미 필터됨). */
+  /** 멘션/@all/DM 수신자 (발신자 제외, 채널 가시성으로 이미 필터됨). 멘션 제목으로 발송. */
   mentionRecipientIds: string[];
+  /**
+   * 멘션이 아닌 일반 수신자(예: 어드민 공지 브로드캐스트의 채널 전원). ALL-구독자와 동일하게
+   * '일반 메시지' 제목(mentioned:false)으로 발송되며, 차단·끄기(NONE)·DND 필터는 동일 적용.
+   */
+  extraRecipientIds?: string[];
 }
 
 /**
@@ -28,13 +33,18 @@ export interface MentionPushRequest {
  */
 export async function dispatchMentionPush(input: MentionPushRequest): Promise<void> {
   const { channelId, senderId, senderName, content, classId, isDirectMessage, mentionRecipientIds } = input;
+  const extraRecipientIds = (input.extraRecipientIds ?? []).filter((id) => id !== senderId);
 
   // 이 채널을 '전체(ALL)'로 설정한 구독자 — 멘션 없어도 푸시(발신자 제외).
   const allSubRows = await prisma.channelNotificationSetting.findMany({
     where: { channelId, level: 'ALL', userId: { not: senderId } },
     select: { userId: true },
   });
-  const pushRecipientIds = mergeAllSubscribers(mentionRecipientIds, allSubRows.map((r) => r.userId));
+  // 멘션 + ALL-구독자 + 일반(extra) 수신자 합집합. extra는 멘션셋에 없으므로 ALL-전용 그룹(일반 제목)으로 발송.
+  const pushRecipientIds = Array.from(new Set([
+    ...mergeAllSubscribers(mentionRecipientIds, allSubRows.map((r) => r.userId)),
+    ...extraRecipientIds,
+  ]));
   if (pushRecipientIds.length === 0) return;
 
   // 발신자를 차단한 수신자는 푸시 대상에서 제외 (단일 쿼리 — @all 대량 멘션 N+1 회피).
@@ -101,13 +111,15 @@ export async function handleMentionPushRequest(raw: unknown): Promise<void> {
     typeof r['content'] !== 'string' ||
     (typeof r['classId'] !== 'string' && r['classId'] !== null) ||
     typeof r['isDirectMessage'] !== 'boolean' ||
-    !isStringArray(r['mentionRecipientIds'])
+    !isStringArray(r['mentionRecipientIds']) ||
+    (r['extraRecipientIds'] !== undefined && !isStringArray(r['extraRecipientIds']))
   ) {
     console.error('[push:request] invalid payload shape');
     return;
   }
-  if (r['mentionRecipientIds'].length > MAX_PUSH_RECIPIENTS) {
-    console.error(`[push:request] recipients over cap (${r['mentionRecipientIds'].length})`);
+  const extraRecipientIds = (r['extraRecipientIds'] as string[] | undefined) ?? [];
+  if (r['mentionRecipientIds'].length + extraRecipientIds.length > MAX_PUSH_RECIPIENTS) {
+    console.error(`[push:request] recipients over cap (${r['mentionRecipientIds'].length + extraRecipientIds.length})`);
     return;
   }
   await dispatchMentionPush({
@@ -118,5 +130,6 @@ export async function handleMentionPushRequest(raw: unknown): Promise<void> {
     classId: r['classId'] as string | null,
     isDirectMessage: r['isDirectMessage'],
     mentionRecipientIds: r['mentionRecipientIds'],
+    extraRecipientIds,
   });
 }
