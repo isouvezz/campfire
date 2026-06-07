@@ -46,8 +46,9 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
       {open && (
         <div className="md:hidden fixed inset-0 z-[80] bg-black/50" onClick={onClose} aria-hidden="true" />
       )}
+      {/* 하단 safe-area는 ChatInput이 단독 처리 — 래퍼에 pb-[env(safe-area-inset-bottom)]를 또 주면 이중 적용(간격 2배)되므로 제외 */}
       <aside
-        className={`flex flex-col bg-surface-panel border-l border-border-strong h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-[360px] md:shrink-0 md:z-auto md:inset-auto${!open ? ' hidden' : ''}`}
+        className={`flex flex-col bg-surface-panel border-l border-border-strong h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 md:relative md:w-[360px] md:shrink-0 md:z-auto md:inset-auto${!open ? ' hidden' : ''}`}
       >
         <header className="flex items-center justify-between border-b border-border-strong px-4 py-3">
           <h3 className="text-sm font-semibold text-foreground-strong">강의 채팅</h3>
