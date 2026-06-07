@@ -1,0 +1,40 @@
+/* 랜딩 우주/별자리 배경 — ① 대각선 그라데이션 ② 별 점 ③ 별자리 연결선(SVG) ④ 가운데 웜 글로우 */
+.bg {
+  position: relative;
+  background-color: #0e1a3a;
+  /* 좌상단 짙은 청록-네이비 → 우하단 보라. 중앙 웜 글로우는 어두운 배경에서 뿌연 안개처럼 보여 제거. */
+  background-image: linear-gradient(135deg, #0a1626 0%, #0e1a3a 38%, #181138 68%, #241546 100%);
+  overflow: hidden;
+}
+
+/* 흩뿌려진 별 — 여러 radial-gradient 레이어를 점처럼(파랑/주황/보라 혼합) */
+.stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(150, 180, 240, 0.9) 1px, transparent 1.5px),
+    radial-gradient(circle, rgba(255, 200, 140, 0.7) 1px, transparent 1.5px),
+    radial-gradient(circle, rgba(200, 160, 255, 0.6) 1px, transparent 1.5px);
+  background-size: 160px 160px, 230px 230px, 290px 290px;
+  background-position: 0 0, 70px 110px, 130px 40px;
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
+}
+
+/* 별자리 연결선 SVG 오버레이 */
+.constellation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stars { animation: none; opacity: 0.85; }
+}
