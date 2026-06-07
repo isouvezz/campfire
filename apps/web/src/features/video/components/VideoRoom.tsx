@@ -242,9 +242,7 @@ function ParticipantTileWithBadge(props: {
     <ParticipantContextIfNeeded participant={trackRef?.participant}>
       <div
         ref={tileRef}
-        className={`group/tile relative h-full w-full rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${
-          isPinned ? 'ring-2 ring-orange-500/70' : ''
-        } ${dblClickEnabled ? 'cursor-pointer' : ''} ${
+        className={`group/tile relative h-full w-full rounded-md transition-shadow ${compact ? 'lk-tile-compact' : ''} ${dblClickEnabled ? 'cursor-pointer' : ''} ${
           isScreenShareTile ? '[&_.lk-participant-metadata]:hidden' : ''
         } ${
           // 본인 카메라 타일만 셀카처럼 좌우반전(표시용). 상대·화면공유는 미러 안 함.
@@ -254,6 +252,11 @@ function ParticipantTileWithBadge(props: {
         title={tooltip}
       >
         <ParticipantTile {...tileProps} className="!h-full !w-full overflow-hidden rounded-md" />
+        {isPinned && (
+          // 핀/포커스 하이라이트 — ring을 박스 바깥이 아닌 안쪽(inset) 오버레이로 그려
+          // 상위 overflow-hidden 컨테이너에 좌우가 잘리지 않게 한다(전 뷰 4면 온전히 표시).
+          <div className="pointer-events-none absolute inset-0 z-30 rounded-md ring-2 ring-inset ring-orange-500/70" />
+        )}
         {isCameraTile && trackRef?.participant && (
           <>
             <HandRaisedBadge compact={compact} />
