@@ -107,6 +107,8 @@ services:
       NEXTAUTH_URL: ${APP_URL:?APP_URL 필수}
       # likelion SSO 핸드오프 토큰 HS256 검증 시크릿. 미설정 시 /sso/likelion은 dormant.
       LIKELION_SSO_SECRET: ${LIKELION_SSO_SECRET:-}
+      # 비속어 감지 시 관리자 Slack 알림 webhook. 미설정 시 알림 no-op. 값은 서버 .env에 주입.
+      SLACK_MODERATION_WEBHOOK_URL: ${SLACK_MODERATION_WEBHOOK_URL:-}
       NEXT_PUBLIC_API_URL: ${APP_URL}
       NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL 필수}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
@@ -177,6 +179,8 @@ services:
       APNS_KEY_P8: ${APNS_KEY_P8:-}
       APNS_KEY_ID: ${APNS_KEY_ID:-}
       APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      # 비속어 감지 시 관리자 Slack 알림 webhook. 미설정 시 알림 no-op. 값은 서버 .env에 주입.
+      SLACK_MODERATION_WEBHOOK_URL: ${SLACK_MODERATION_WEBHOOK_URL:-}
     depends_on:
       pgbouncer:
         condition: service_healthy
