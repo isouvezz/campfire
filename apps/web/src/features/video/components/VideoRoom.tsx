@@ -1239,7 +1239,7 @@ function VideoControlBar({
           onClick={onToggleChat}
           aria-label={chatOpen ? '채팅 닫기' : '채팅 열기'}
           className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
-            chatOpen ? 'bg-orange-600 text-white hover:bg-orange-500' : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:hover:text-white'
+            chatOpen ? 'bg-orange-500/20 text-orange-700 dark:text-orange-300 hover:bg-orange-500/30' : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:hover:text-white'
           }`}
         >
           <MessageSquare size={15} />
