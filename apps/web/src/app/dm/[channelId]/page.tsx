@@ -26,7 +26,7 @@ export default async function DmGlobalRedirect({
     targetClassId = enrollment?.classId;
   }
 
-  if (!targetClassId) redirect('/');
+  if (!targetClassId) redirect('/c');
   // 일반 redirect — 308 아닌 이유: 쿠키 값에 따라 결과가 바뀔 수 있어 캐시되면 안 됨
   redirect(`/c/${targetClassId}/dm/${channelId}`);
 }

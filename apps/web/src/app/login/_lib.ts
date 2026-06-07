@@ -7,7 +7,8 @@ export const INVALID_CREDENTIAL_ERROR = '이메일 또는 비밀번호가 올바
 export const NETWORK_ERROR = '서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.';
 
 export const LOGIN_API_ENDPOINT = '/api/login';
-export const LOGIN_REDIRECT_PATH = '/';
+// 로그인 후 기본 복귀 경로 — 앱 진입점(/c). 루트 /는 공개 랜딩이 됨.
+export const LOGIN_REDIRECT_PATH = '/c';
 
 // 로그인 후 복귀 경로 검증 — 오픈 리다이렉트 방지.
 // 같은 출처 상대경로(단일 '/'로 시작)만 허용하고, 프로토콜-상대(//)·백슬래시 트릭·

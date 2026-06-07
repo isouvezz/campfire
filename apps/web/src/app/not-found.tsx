@@ -11,7 +11,7 @@ export default function NotFound() {
         <h2 className="text-lg font-semibold">페이지를 찾을 수 없습니다</h2>
         <p className="text-sm text-subtle-foreground">요청하신 페이지가 존재하지 않습니다.</p>
         <Link
-          href="/"
+          href="/c"
           className="inline-block rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-500"
         >
           홈으로 돌아가기

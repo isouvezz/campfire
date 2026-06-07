@@ -28,7 +28,7 @@ export default function ChatError({ error, reset }: { error: Error & { digest?: 
             다시 시도
           </button>
           <button
-            onClick={() => window.location.href = '/'}
+            onClick={() => window.location.href = '/c'}
             className="rounded-lg border border-control px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
           >
             홈으로

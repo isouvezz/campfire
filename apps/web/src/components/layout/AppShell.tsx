@@ -1443,7 +1443,7 @@ export function AppShell() {
         <AlertDialog
           title="이 채널은 열람 할 수 없어요."
           message="이 채널을 열람하려면, 담당 매니저님께 요청해주세요."
-          onConfirm={() => { setShowForbiddenChannelDialog(false); router.replace('/'); }}
+          onConfirm={() => { setShowForbiddenChannelDialog(false); router.replace('/c'); }}
         />
       )}
       <MentionToastStack toasts={mentionToasts} onSelect={selectMentionToast} onDismiss={beginDismissMentionToast} />

@@ -54,7 +54,8 @@ const nextAuth = NextAuth({
       const isOnLogin = nextUrl.pathname === '/login';
 
       if (isOnLogin) {
-        if (isLoggedIn) return Response.redirect(new URL('/', nextUrl));
+        // 이미 로그인 상태로 /login 진입 시 앱 진입점(/c)으로. (루트 /는 공개 랜딩이 됨)
+        if (isLoggedIn) return Response.redirect(new URL('/c', nextUrl));
         return true;
       }
       if (!isLoggedIn) return false; // NextAuth redirects to pages.signIn

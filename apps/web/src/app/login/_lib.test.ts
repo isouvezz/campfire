@@ -32,23 +32,23 @@ describe('resolveSafeCallbackUrl', () => {
     expect(resolveSafeCallbackUrl('/admin/recordings?x=1')).toBe('/admin/recordings?x=1');
   });
 
-  it('falls back to "/" for empty/null', () => {
-    expect(resolveSafeCallbackUrl(null)).toBe('/');
-    expect(resolveSafeCallbackUrl(undefined)).toBe('/');
-    expect(resolveSafeCallbackUrl('')).toBe('/');
+  it('falls back to "/c" (app entry) for empty/null', () => {
+    expect(resolveSafeCallbackUrl(null)).toBe('/c');
+    expect(resolveSafeCallbackUrl(undefined)).toBe('/c');
+    expect(resolveSafeCallbackUrl('')).toBe('/c');
   });
 
   it('rejects open-redirect vectors (absolute, protocol-relative, backslash)', () => {
-    expect(resolveSafeCallbackUrl('https://evil.com')).toBe('/');
-    expect(resolveSafeCallbackUrl('//evil.com')).toBe('/');
-    expect(resolveSafeCallbackUrl('/\\evil.com')).toBe('/');
-    expect(resolveSafeCallbackUrl('javascript:alert(1)')).toBe('/');
+    expect(resolveSafeCallbackUrl('https://evil.com')).toBe('/c');
+    expect(resolveSafeCallbackUrl('//evil.com')).toBe('/c');
+    expect(resolveSafeCallbackUrl('/\\evil.com')).toBe('/c');
+    expect(resolveSafeCallbackUrl('javascript:alert(1)')).toBe('/c');
   });
 
   it('rejects /login self-reference to avoid redirect loops', () => {
-    expect(resolveSafeCallbackUrl('/login')).toBe('/');
-    expect(resolveSafeCallbackUrl('/login?callbackUrl=/x')).toBe('/');
-    expect(resolveSafeCallbackUrl('/login/')).toBe('/');
+    expect(resolveSafeCallbackUrl('/login')).toBe('/c');
+    expect(resolveSafeCallbackUrl('/login?callbackUrl=/x')).toBe('/c');
+    expect(resolveSafeCallbackUrl('/login/')).toBe('/c');
   });
 });
 
@@ -105,8 +105,8 @@ describe('endpoint constants', () => {
     expect(LOGIN_API_ENDPOINT).toBe('/api/login');
   });
 
-  it('LOGIN_REDIRECT_PATH points at root /', () => {
-    expect(LOGIN_REDIRECT_PATH).toBe('/');
+  it('LOGIN_REDIRECT_PATH points at app entry /c', () => {
+    expect(LOGIN_REDIRECT_PATH).toBe('/c');
   });
 });
 

@@ -8,13 +8,14 @@ export default auth(async (req) => {
   const { nextUrl } = req;
   const session = req.auth;
 
-  // /maintenance, /login, /api, /sso, /join, /terms 은 항상 접근 허용
-  // (/sso/*는 외부 SSO 핸드오프 진입점, /join/*은 초대 링크 랜딩 — 미인증 사용자가
+  // /, /maintenance, /login, /api, /sso, /join, /terms 은 항상 접근 허용
+  // (/ 는 공개 소개/랜딩 페이지 — 미인증 노출. 앱 진입은 /c가 담당하며 (app)/layout이 가드.
+  //  /sso/*는 외부 SSO 핸드오프 진입점, /join/*은 초대 링크 랜딩 — 미인증 사용자가
   //  계정 없이 들어와 가입·합류하는 진입점이므로 auth 가드에서 제외. 토큰으로 자체 게이트됨.
   //  /terms는 초대 가입(미인증) 전 약관 열람 + 스토어 심사용이라 공개.)
   const path = nextUrl.pathname;
-  if (path === '/maintenance' || path === '/login' || path === '/terms' || path.startsWith('/api') || path.startsWith('/sso') || path.startsWith('/join')) {
-    return; // NextAuth의 기본 처리에 위임
+  if (path === '/' || path === '/maintenance' || path === '/login' || path === '/terms' || path.startsWith('/opengraph-image') || path.startsWith('/api') || path.startsWith('/sso') || path.startsWith('/join')) {
+    return; // NextAuth의 기본 처리에 위임 (/opengraph-image: 공개 OG 이미지 — 크롤러 접근 허용)
   }
 
   // 비인증 → /login 리다이렉트 (원래 경로를 callbackUrl로 보존해 로그인 후 복귀)

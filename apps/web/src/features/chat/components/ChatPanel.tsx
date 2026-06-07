@@ -464,7 +464,7 @@ export function ChatPanel({
               const res = await fetch(`/api/v1/channels/${channelId}`, { method: 'DELETE' });
               if (res.ok) {
                 window.dispatchEvent(new Event('campfire:channels:refetch'));
-                router.push('/');
+                router.push('/c');
               } else {
                 toast('채널 삭제 실패', 'error');
               }

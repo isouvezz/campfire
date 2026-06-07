@@ -6,8 +6,10 @@ const config: CapacitorConfig = {
   appName: 'Campfire',
   webDir: 'www',
   server: {
-    // 원격 셸: prod 웹을 그대로 로드. 캠프파이어 도메인만 in-app, 그 외 외부 브라우저.
-    url: 'https://campfire.likelion.net',
+    // 원격 셸: prod 웹의 앱 진입점(/c)을 로드. 루트 /는 공개 랜딩이라 앱은 /c로 바로 진입.
+    // (구버전 빌드가 /를 로드해도 랜딩의 클라 가드가 /c로 보내므로 backward-compat 유지.)
+    // 캠프파이어 도메인만 in-app, 그 외 외부 브라우저.
+    url: 'https://campfire.likelion.net/c',
     allowNavigation: ['campfire.likelion.net'],
     cleartext: false,
   },

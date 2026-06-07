@@ -72,7 +72,7 @@ export function createMainWindow(startPath?: string): BrowserWindow {
     }
     if (failedOrigin === new URL(APP_URL).origin) {
       const errorPage = path.join(__dirname, 'renderer', 'error.html');
-      void mainWindow?.loadFile(errorPage, { query: { retry: APP_URL } });
+      void mainWindow?.loadFile(errorPage, { query: { retry: APP_URL.replace(/\/$/, '') + '/c' } });
     }
   });
 
@@ -81,7 +81,7 @@ export function createMainWindow(startPath?: string): BrowserWindow {
     // 크래시 시 에러 페이지로(사용자가 재시도 가능). reason 'clean-exit'면 무시.
     if (details.reason !== 'clean-exit' && mainWindow) {
       const errorPage = path.join(__dirname, 'renderer', 'error.html');
-      void mainWindow.loadFile(errorPage, { query: { retry: APP_URL } });
+      void mainWindow.loadFile(errorPage, { query: { retry: APP_URL.replace(/\/$/, '') + '/c' } });
     }
   });
   mainWindow.webContents.on('unresponsive', () => console.warn('[desktop] renderer unresponsive'));
@@ -94,7 +94,8 @@ export function createMainWindow(startPath?: string): BrowserWindow {
     }
   });
 
-  void mainWindow.loadURL(startPath ? APP_URL.replace(/\/$/, '') + startPath : APP_URL);
+  // 기본 진입은 앱(/c) — 루트 /는 공개 랜딩이 됨. 딥링크(startPath)가 있으면 그 경로로.
+  void mainWindow.loadURL(APP_URL.replace(/\/$/, '') + (startPath || '/c'));
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

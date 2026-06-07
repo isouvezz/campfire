@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
     await issueSessionCookie(user);
     await logAudit({ userId: user.id, action: 'SSO_LOGIN', target: 'LIKELION', details: { classId } });
 
-    const dest = classId ? new URL(`/c/${classId}`, origin) : new URL('/', origin);
+    const dest = classId ? new URL(`/c/${classId}`, origin) : new URL('/c', origin);
     return NextResponse.redirect(dest);
   } catch (err) {
     console.error('[sso:likelion] unexpected error:', err);
