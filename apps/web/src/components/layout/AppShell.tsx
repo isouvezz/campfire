@@ -35,6 +35,7 @@ import { VoicePrejoinPanel } from '@/features/voice/components/VoicePrejoinPanel
 import { VoiceRoom } from '@/features/voice/components/VoiceRoom';
 import { VoiceMobileBar } from '@/features/voice/components/VoiceMobileBar';
 import { useLiveKit } from '@/features/video/hooks/useLiveKit';
+import { useLectureAutoRejoin } from '@/features/video/hooks/useLectureAutoRejoin';
 import { useToast } from '@/components/ui/Toast';
 import { KeyboardShortcutsModal } from '@/components/ui/KeyboardShortcutsModal';
 import { AlertDialog } from '@/components/ui/AlertDialog';
@@ -183,6 +184,17 @@ export function AppShell() {
     }
     void livekit.connect(classId, mode);
   }, [pendingSwitch, livekit.connection, livekit.connect, voice]);
+  // 배포(Next buildId 스큐 하드 리로드)·새로고침으로 페이지가 리마운트되면 강의 연결이 사라진다.
+  // 탭별 마커로 직전 강의 입장을 기록해두고 리마운트 후 1회 자동 재입장(가드 경유, 출석/프라이버시 보존).
+  const rejoinLecture = useCallback((classId: string) => connectLectureWithGuard(classId, 'auto'), [connectLectureWithGuard]);
+  useLectureAutoRejoin({
+    connection: livekit.connection,
+    isConnecting: livekit.isConnecting,
+    error: livekit.error,
+    lastDisconnectReason: livekit.lastDisconnectReason,
+    selectedClassId,
+    connectLecture: rejoinLecture,
+  });
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchView, setSearchView] = useState<{ query: string } | null>(null);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
