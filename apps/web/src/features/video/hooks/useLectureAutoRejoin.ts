@@ -62,13 +62,32 @@ export function useLectureAutoRejoin({
     return () => unsub();
   }, [connected, roomName, selectedClassId]);
 
-  // 2) 마커 삭제: 연결이 비정상이 아닌 사유로 끊기면(명시 퇴장 undefined / 강의종료 'ended') 삭제.
-  //    'lost'(네트워크·서버)는 유지 → 리로드 시 재접속 허용.
+  // 페이지 언로드(하드 내비/새로고침/배포 리로드/탭 닫기) 감지 플래그.
+  // 언로드 시 LiveKit이 disconnect(CLIENT_INITIATED)를 쏘는데, 이는 "사용자 명시 퇴장"과
+  // reason이 동일하다. 언로드 중에는 마커를 지우지 않아야 리로드 후 자동 재접속이 가능하다.
+  const unloadingRef = useRef(false);
+  useEffect(() => {
+    const onUnload = () => { unloadingRef.current = true; };
+    // bfcache 복원(pageshow persisted) 시 언로드 플래그 해제 — 이후 명시 퇴장이 정상 동작하도록.
+    const onShow = () => { unloadingRef.current = false; };
+    window.addEventListener('pagehide', onUnload);
+    window.addEventListener('beforeunload', onUnload);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('pagehide', onUnload);
+      window.removeEventListener('beforeunload', onUnload);
+      window.removeEventListener('pageshow', onShow);
+    };
+  }, []);
+
+  // 2) 마커 삭제: 명시 퇴장(undefined) / 강의종료('ended') 시 삭제. 'lost'(네트워크)는 유지.
+  //    단, 페이지 언로드로 인한 disconnect는 명시 퇴장과 reason이 같으므로, 언로드 중이면 삭제 금지
+  //    (리로드 후 재접속을 위해 마커 보존). 명시 퇴장은 in-app이라 언로드 플래그가 false다.
   const prevConnectedRef = useRef(connected);
   useEffect(() => {
     const was = prevConnectedRef.current;
     prevConnectedRef.current = connected;
-    if (was && !connected && lastDisconnectReason !== 'lost') {
+    if (was && !connected && lastDisconnectReason !== 'lost' && !unloadingRef.current) {
       clearRejoinMarker();
     }
   }, [connected, lastDisconnectReason]);
