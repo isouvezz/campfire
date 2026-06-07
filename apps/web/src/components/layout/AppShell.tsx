@@ -1370,6 +1370,7 @@ export function AppShell() {
               onLeave={voice.leave}
               showRecording={isLectureModerator(currentClassRole) || session?.user?.role === 'ADMIN'}
               classId={selectedClassId ?? undefined}
+              captureClassId={voice.activeChannelClassId ?? undefined}
               showPip={Boolean(voice.connection && voice.activeChannelId && selectedChannel?.id !== voice.activeChannelId)}
               onPipMaximize={() => router.push(`/c/${voice.activeChannelClassId}/chat/${voice.activeChannelId}`)}
               onPipLeave={voice.leave}

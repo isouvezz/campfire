@@ -1866,8 +1866,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
     >
       {/* RoomAudioRenderer는 mode와 무관하게 항상 mount — 채팅 탭으로 전환해도 오디오 재생 유지 */}
       <RoomAudioRenderer />
-      {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push */}
-      <RoomCameraSync />
+      {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push. 강의는 라우트 클래스로 귀속. */}
+      <RoomCameraSync classId={classId} />
       {/* STT — 녹화 활성 코스라면 전원 마운트, 마이크 ON일 때만 Daglo로 직결 송신(화자별 구분).
           docs/stt-multi-speaker.md §4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
       <SttBridge

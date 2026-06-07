@@ -25,6 +25,7 @@ export {
 export { KOREAN_HOLIDAYS, KOREAN_HOLIDAYS_LIST, holidaysForYear, type KoreanHoliday } from './korean-holidays';
 export {
   isCaptureActiveNow,
+  jobIdToUtcDate,
   CaptureScheduleSchema,
   CaptureScheduleRuleSchema,
   ManualExclusionsSchema,

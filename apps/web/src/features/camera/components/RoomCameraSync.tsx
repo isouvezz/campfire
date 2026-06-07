@@ -13,9 +13,17 @@ import { shouldRetryCameraError, isPermissionError } from '../camera-enable';
  *
  * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
  */
-export function RoomCameraSync() {
+export function RoomCameraSync({ classId }: { classId?: string }) {
   const { localParticipant } = useLocalParticipant();
   const setCaptureStream = useCameraStore((s) => s.setCaptureStream);
+  const setCaptureClassId = useCameraStore((s) => s.setCaptureClassId);
+
+  // 캡쳐 귀속 클래스 stamp — 이 룸이 마운트된 동안 캡쳐는 쿠키/라우트 대신 이 방의 실제 클래스로 귀속.
+  // (화상채널을 켠 채 다른 클래스를 봐도 캡쳐가 화상채널 클래스로 정확히 귀속되게.)
+  useEffect(() => {
+    if (classId) setCaptureClassId(classId);
+    return () => setCaptureClassId(null);
+  }, [classId, setCaptureClassId]);
 
   // camera-enable-request: CameraPromptModal의 "카메라 켜기" 버튼 → LiveKit 룸 내 카메라 ON
   useEffect(() => {

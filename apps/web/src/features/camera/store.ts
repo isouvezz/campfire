@@ -15,6 +15,12 @@ interface CameraStore {
    * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
    */
   captureStream: MediaStream | null;
+  /**
+   * 캡쳐 귀속 클래스. 룸(강의/화상/라운지) 진입 시 RoomCameraSync가 그 방의 실제 클래스로 set,
+   * 떠나면 null. 캡쳐 업로드는 이 값을 우선 사용(없으면 쿠키/라우트 클래스 폴백) — 화상채널을 켠 채
+   * 다른 클래스를 보면 captureStream은 화상룸인데 쿠키는 보던 클래스라 오귀속되던 것 방지.
+   */
+  captureClassId: string | null;
   /** 카메라 OFF로 캡쳐 못 했고 다른 기기도 안 찍었을 때 띄울 모달 대상. */
   pendingCaptureModal: { jobId: string; classId: string } | null;
   /** 현재 클래스에서 수강생(STUDENT)인지. true일 때만 카메라 OFF 알림 모달 표시(나머지 역할·ADMIN은 미표시). */
@@ -35,6 +41,7 @@ interface CameraStore {
   setIsInRoom: (active: boolean) => void;
   setUserEnabled: (enabled: boolean) => void;
   setCaptureStream: (stream: MediaStream | null) => void;
+  setCaptureClassId: (v: string | null) => void;
   setPendingCaptureModal: (v: { jobId: string; classId: string } | null) => void;
   setViewerIsStudent: (v: boolean) => void;
 }
@@ -46,6 +53,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   isInRoom: false,
   userEnabled: true,
   captureStream: null,
+  captureClassId: null,
   pendingCaptureModal: null,
   viewerIsStudent: false,
   monitoringEnabled: false,
@@ -68,6 +76,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
     })),
   setUserEnabled: (userEnabled) => set({ userEnabled }),
   setCaptureStream: (captureStream) => set({ captureStream }),
+  setCaptureClassId: (captureClassId) => set({ captureClassId }),
   setPendingCaptureModal: (pendingCaptureModal) => set({ pendingCaptureModal }),
   setViewerIsStudent: (viewerIsStudent) => set({ viewerIsStudent }),
   setMonitoringEnabled: (monitoringEnabled) => set({ monitoringEnabled }),

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isCaptureActiveNow,
+  jobIdToUtcDate,
   CaptureScheduleSchema,
   ManualExclusionsSchema,
   normalizeExclusion,
@@ -131,5 +132,25 @@ describe('normalizeExclusion', () => {
   it('불량 입력은 null', () => {
     expect(normalizeExclusion('bad')).toBeNull();
     expect(normalizeExclusion({ date: 'x' } as never)).toBeNull();
+  });
+});
+
+describe('jobIdToUtcDate', () => {
+  it('cap-YYYYMMDDHHMM(KST)을 그 시각의 UTC Date로 환원(-9h)', () => {
+    expect(jobIdToUtcDate('cap-202606071430')?.toISOString()).toBe('2026-06-07T05:30:00.000Z');
+  });
+  it('자정 KST → 전날 UTC', () => {
+    expect(jobIdToUtcDate('cap-202606070000')?.toISOString()).toBe('2026-06-06T15:00:00.000Z');
+  });
+  it('형식 불량 → null', () => {
+    expect(jobIdToUtcDate('cap-bad')).toBeNull();
+    expect(jobIdToUtcDate('202606071430')).toBeNull();
+    expect(jobIdToUtcDate('cap-20260607143')).toBeNull();
+    expect(jobIdToUtcDate('')).toBeNull();
+  });
+  it('M4: job 시각 기준이면 창 경계에서 일관(업로드 지연 무관)', () => {
+    const rules: CaptureScheduleRule[] = [{ days: [4], start: '13:00', end: '14:00' }]; // 목 13~14시
+    expect(isCaptureActiveNow(rules, false, [], jobIdToUtcDate('cap-202606041350')!)).toBe(true);  // 2026-06-04=목
+    expect(isCaptureActiveNow(rules, false, [], jobIdToUtcDate('cap-202606041410')!)).toBe(false);
   });
 });

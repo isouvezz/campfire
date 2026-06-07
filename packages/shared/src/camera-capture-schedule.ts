@@ -66,6 +66,19 @@ export function normalizeExclusion(raw: unknown): CaptureExclusion | null {
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
+/**
+ * 캡쳐 jobId(`cap-YYYYMMDDHHMM`, KST 분)를 그 시각의 UTC Date로 환원. 형식 불량이면 null.
+ * 서버 POST 검증·클라 stale 트리거 가드가 "업로드/수신 시각"이 아니라 "job 시각" 기준으로
+ * 스케줄을 평가하게 해, 창 경계에서 트리거는 활성인데 늦은 업로드가 403되는 누락을 막는다.
+ */
+export function jobIdToUtcDate(jobId: string): Date | null {
+  const m = /^cap-(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(jobId);
+  if (!m) return null;
+  const kstMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  const date = new Date(kstMs - KST_OFFSET_MS); // KST 분 → UTC
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function kstParts(nowUtc: Date): { dateStr: string; weekday: number; hhmm: string } {
   const kst = new Date(nowUtc.getTime() + KST_OFFSET_MS);
   return {

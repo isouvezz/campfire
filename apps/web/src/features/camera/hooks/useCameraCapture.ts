@@ -7,6 +7,7 @@ import { env } from '@/lib/env';
 import { COOKIE_NAME } from '@/lib/last-active-class';
 import { detectFace } from '../lib/face-detect';
 import type { FaceResult } from '../lib/face-detect-lib';
+import { jobIdToUtcDate } from '@campfire/shared';
 
 /**
  * 카메라 자동 캡쳐 trigger 수신 hook. 최상위 layout에 1회 마운트.
@@ -139,37 +140,30 @@ export function useCameraCapture(): void {
       } catch { return false; }
     }
 
-    s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string; activeClassIds?: string[] }) => {
-      const classId = readClassIdCookie();
-      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님
+    // 캡쳐 귀속 클래스 — 룸(강의/화상) 진입 중이면 그 방의 실제 클래스(captureClassId), 아니면 쿠키/라우트.
+    function resolveCaptureClassId(): string | null {
+      return useCameraStore.getState().captureClassId ?? readClassIdCookie();
+    }
 
-      // 서버가 스케줄·공휴일을 평가해 활성 클래스만 보낸다. 내 클래스가 빠졌으면 생략.
-      // (구버전 payload엔 activeClassIds 없음 → 기존 동작 유지)
-      if (Array.isArray(payload.activeClassIds) && !payload.activeClassIds.includes(classId)) return;
-
-      // 클래스가 카메라 캡쳐를 비활성화했으면 캡쳐·난입 모달 모두 생략.
+    // 한 job 캡쳐 실행 — 소켓 트리거(reportOff=true: 카메라 OFF면 모달/스킵)와 재연결 catch-up
+    // (reportOff=false: 카메라 미준비면 조용히 패스)에서 공유. captureStream이 카메라 유무의 단일 기준.
+    async function runCaptureForJob(jobId: string, classId: string, reportOff: boolean) {
       if (!useCameraStore.getState().monitoringEnabled) return;
 
-      // captureStream이 카메라 유무의 단일 기준 — 채팅은 localStream(userEnabled off면 null),
-      // 룸은 LiveKit 트랙(RoomCameraSync). userEnabled(채팅 토글)는 룸 카메라와 무관하므로 보지 않는다.
       const stream = captureStreamRef.current;
       if (!stream) {
-        // 카메라 OFF 알림 모달·스킵은 수강생(STUDENT)에게만. 강사·보조강사·매니저·멘토·ADMIN은 생략.
+        if (!reportOff) return; // catch-up: 권위 OFF 판정은 실제 트리거 시점에만 — 미준비면 조용히 패스
         if (!useCameraStore.getState().viewerIsStudent) return;
-        // 카메라 OFF: 다른 기기(폰/태블릿)가 캡쳐 중일 수 있으니 유예 후 확인.
         await new Promise((r) => setTimeout(r, STATUS_GRACE_MS));
-        if (await capturedOnAnyDevice(payload.jobId)) return; // 다른 기기가 처리 → 모달·스킵 없음
-        useCameraStore.getState().setPendingCaptureModal({ jobId: payload.jobId, classId });
+        if (await capturedOnAnyDevice(jobId)) return; // 다른 기기가 처리 → 모달·스킵 없음
+        useCameraStore.getState().setPendingCaptureModal({ jobId, classId });
         return;
       }
 
-      // 카메라 켜짐 — 다른 기기(폰/태블릿)의 오알림 방지를 위해 캡쳐/업로드 전에 즉시 "켜짐" 클레임.
-      // OFF 기기는 캡쳐완료가 아니라 이 클레임을 보고 알림을 억제하므로, 업로드가 느리거나 실패해도
-      // "하나라도 카메라 켜져있으면 알림 안 보냄"이 보장된다. best-effort(실패해도 캡쳐 흐름 무방해).
+      // 카메라 켜짐 — 멀티디바이스 오알림 방지를 위해 캡쳐/업로드 전에 즉시 "켜짐" 클레임(best-effort).
       void fetch('/api/v1/camera-captures/claim', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobId: payload.jobId }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId }),
       }).catch(() => {});
 
       let result: { blob: Blob; face: FaceResult | null } | null = null;
@@ -177,18 +171,15 @@ export function useCameraCapture(): void {
         result = await captureStreamToBlob(stream);
       } catch (err) {
         console.warn('[camera-capture] capture failed', err);
-        void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
+        void reportSkip(jobId, classId, 'CAPTURE_FAILED');
         return;
       }
-      if (!result) {
-        void reportSkip(payload.jobId, classId, 'CAPTURE_FAILED');
-        return;
-      }
+      if (!result) { void reportSkip(jobId, classId, 'CAPTURE_FAILED'); return; }
 
       const fd = new FormData();
-      fd.append('jobId', payload.jobId);
+      fd.append('jobId', jobId);
       fd.append('classId', classId);
-      fd.append('image', result.blob, `${payload.jobId}.jpg`);
+      fd.append('image', result.blob, `${jobId}.jpg`);
       if (result.face) {
         fd.append('faceConfidence', String(result.face.score));
         fd.append('faceBox', JSON.stringify(result.face.box));
@@ -196,11 +187,45 @@ export function useCameraCapture(): void {
       try {
         const res = await fetch('/api/v1/camera-captures', { method: 'POST', body: fd });
         // 403은 클래스가 캡쳐를 비활성화한 정책 거부 — 업로드 실패 skip으로 기록하지 않는다.
-        if (!res.ok && res.status !== 403) void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
+        if (!res.ok && res.status !== 403) void reportSkip(jobId, classId, 'UPLOAD_FAILED');
       } catch (err) {
         console.warn('[camera-capture] upload failed', err);
-        void reportSkip(payload.jobId, classId, 'UPLOAD_FAILED');
+        void reportSkip(jobId, classId, 'UPLOAD_FAILED');
       }
+    }
+
+    s.on('camera:capture-request', async (payload: { jobId: string; timestamp: string; activeClassIds?: string[] }) => {
+      const classId = resolveCaptureClassId();
+      if (!classId) return; // 클래스 미진입 → 모니터링 대상 아님
+
+      // stale 트리거 폐기 — 재연결 시 connectionStateRecovery가 옛 트리거를 재생할 수 있어,
+      // job 시각이 현재로부터 11분 초과 과거 / 2분 초과 미래면 무시(늦은 캡쳐·엉뚱한 OFF 모달 방지).
+      const jobDate = jobIdToUtcDate(payload.jobId);
+      if (jobDate) {
+        const ageMs = Date.now() - jobDate.getTime();
+        if (ageMs > 11 * 60 * 1000 || ageMs < -2 * 60 * 1000) return;
+      }
+
+      // 서버가 스케줄·공휴일을 평가해 활성 클래스만 보낸다. 내 클래스가 빠졌으면 생략(구버전 payload는 통과).
+      if (Array.isArray(payload.activeClassIds) && !payload.activeClassIds.includes(classId)) return;
+
+      await runCaptureForJob(payload.jobId, classId, true);
+    });
+
+    // (재)연결 catch-up — api 재시작·일시 끊김으로 놓친 현재 슬롯 트리거를 보강(카메라 ON일 때만, OFF 보고 X).
+    s.on('connect', () => {
+      void (async () => {
+        const classId = resolveCaptureClassId();
+        if (!classId || !useCameraStore.getState().monitoringEnabled) return;
+        try {
+          const r = await fetch(`/api/v1/camera-captures/current?classId=${encodeURIComponent(classId)}`);
+          if (!r.ok) return;
+          const { data } = await r.json() as { data: { jobId: string; active: boolean } };
+          if (!data.active) return;
+          if (await capturedOnAnyDevice(data.jobId)) return; // 이미 이 슬롯 캡쳐됨
+          await runCaptureForJob(data.jobId, classId, false);
+        } catch { /* best-effort */ }
+      })();
     });
 
     return () => {

@@ -10,7 +10,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { env } from '@/lib/env';
 import { parseFaceBox } from '@/features/camera/lib/face-detect-lib';
-import { isCaptureActiveNow, type CaptureScheduleRule, type CaptureExclusion } from '@campfire/shared';
+import { isCaptureActiveNow, jobIdToUtcDate, type CaptureScheduleRule, type CaptureExclusion } from '@campfire/shared';
 
 const MAX_IMAGE_BYTES = 2_000_000; // 2 MB 안전 cap (원본 1080p jpeg는 보통 ~300KB)
 
@@ -94,11 +94,14 @@ export async function POST(req: Request): Promise<NextResponse> {
       cameraCaptureManualHolidays: true,
     },
   });
+  // 스케줄 평가는 업로드 시각이 아니라 job 시각(jobId) 기준 — 창 경계(:x0 트리거 활성)에서
+  // 6초 유예·워밍업으로 업로드가 end를 넘겨 도착해도 정당한 캡쳐가 403되지 않게 한다.
+  const jobDate = jobIdToUtcDate(jobId) ?? new Date();
   const active = !!cls?.cameraCaptureEnabled && isCaptureActiveNow(
     (cls?.cameraCaptureSchedule ?? []) as unknown as CaptureScheduleRule[],
     !!cls?.cameraCaptureExcludeHolidays,
     (cls?.cameraCaptureManualHolidays ?? []) as unknown as (string | CaptureExclusion)[],
-    new Date(),
+    jobDate,
   );
   if (!active) {
     return NextResponse.json({ error: { code: 'CAPTURE_DISABLED', message: 'Camera capture not active for this class' } }, { status: 403 });
@@ -113,9 +116,9 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ data: { id: existing.id, dedupe: true } }, { status: 200 });
   }
 
-  // OCI 업로드 — 경로는 KST 기준 (Jitsi 패턴과 일관)
+  // OCI 업로드 — 경로는 job 슬롯(KST) 기준으로 통일(업로드 지연과 무관하게 일관 경로).
   const now = new Date();
-  const { ymd, hhmm } = kstFormat(now);
+  const { ymd, hhmm } = kstFormat(jobDate);
   const fileKey = `captures/${classId}/${ymd}/${hhmm}/${session.user.id}.jpg`;
 
   const buffer = Buffer.from(await image.arrayBuffer());
@@ -134,19 +137,28 @@ export async function POST(req: Request): Promise<NextResponse> {
   const rawBox = formData.get('faceBox');
   const faceBox = typeof rawBox === 'string' ? parseFaceBox(rawBox) : null;
 
-  const capture = await prisma.capture.create({
-    data: {
-      userId: session.user.id,
-      classId,
-      capturedAt: now,
-      fileKey,
-      fileSize: BigInt(image.size),
-      jobId,
-      faceConfidence,
-      faceBox: faceBox === null ? Prisma.JsonNull : (faceBox as unknown as Prisma.InputJsonValue),
-    },
-    select: { id: true },
-  });
+  let capture: { id: string };
+  try {
+    capture = await prisma.capture.create({
+      data: {
+        userId: session.user.id,
+        classId,
+        capturedAt: now,
+        fileKey,
+        fileSize: BigInt(image.size),
+        jobId,
+        faceConfidence,
+        faceBox: faceBox === null ? Prisma.JsonNull : (faceBox as unknown as Prisma.InputJsonValue),
+      },
+      select: { id: true },
+    });
+  } catch (err) {
+    // 동시 탭/디바이스 race로 findUnique 통과 후 unique(userId,jobId) 충돌 → 중복으로 처리(이미 1장 저장됨).
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      return NextResponse.json({ data: { dedupe: true } }, { status: 200 });
+    }
+    throw err;
+  }
 
   return NextResponse.json({ data: { id: capture.id, fileKey } }, { status: 201 });
 }

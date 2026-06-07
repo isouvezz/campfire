@@ -27,6 +27,9 @@ interface VoiceRoomProps {
   onLeave: () => void;
   showRecording?: boolean;
   classId?: string;
+  /** 자동 캡쳐 귀속용 — 이 음성 채널의 실제 클래스. 화상채널을 켠 채 다른 클래스를 봐도 캡쳐가
+   *  쿠키(보던 클래스)가 아니라 이 클래스로 귀속되게 한다. (보통 activeChannelClassId) */
+  captureClassId?: string;
   /** 활성 음성 채널이 아닌 곳을 보고 있을 때 미니 PiP/모바일 통화바를 띄운다. */
   showPip?: boolean;
   /** PiP 최대화(활성 음성 채널로 이동). */
@@ -101,7 +104,7 @@ function VoicePipHost({ channelName, onMaximize, onLeave }: { channelName: strin
   );
 }
 
-export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, onPipLeave, channelName }: VoiceRoomProps) {
+export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, onPipLeave, channelName, captureClassId }: VoiceRoomProps) {
   // showRecording / classId는 자동 녹화 도입(spec 2026-05-06-auto-recording) 이후
   // 음성 채널 미녹화 정책이라 내부에서 사용하지 않는다. 시그너처는 호출 site
   // 호환성을 위해 VoiceRoomProps에 그대로 유지.
@@ -137,7 +140,7 @@ export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, o
       video={false}
       className="flex h-full flex-col"
     >
-      <RoomCameraSync />
+      <RoomCameraSync classId={captureClassId} />
       <ScreenShareSelector viewingSid={viewingSid} onSelect={selectShare} />
       <VoiceParticipants />
       <VoiceControlBar onLeave={onLeave} />

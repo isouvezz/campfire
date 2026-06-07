@@ -1,7 +1,11 @@
 import type { Server } from 'socket.io';
-import { isCaptureActiveNow, type CaptureScheduleRule, type CaptureExclusion } from '@campfire/shared';
+import { isCaptureActiveNow, holidaysForYear, type CaptureScheduleRule, type CaptureExclusion } from '@campfire/shared';
 import { registerCron } from '../lib/cron-registry.js';
 import { prisma } from '../lib/prisma.js';
+
+// 공휴일 목록은 연 1회 PR 갱신이라 미갱신 시 '공휴일 제외'가 조용히 무력화된다(타임밤).
+// 현재 KST 연도 데이터가 없으면 연도당 1회 경고 — silent → loud.
+let warnedHolidayYear: number | null = null;
 
 interface ClassCaptureRow {
   id: string;
@@ -38,6 +42,11 @@ export async function initCameraCaptureTrigger(io: Server): Promise<void> {
       const now = new Date();
       const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
       const jobId = `cap-${kst.toISOString().slice(0, 16).replace(/[-T:]/g, '')}`;
+      const kstYear = kst.getUTCFullYear();
+      if (warnedHolidayYear !== kstYear && holidaysForYear(kstYear).length === 0) {
+        warnedHolidayYear = kstYear;
+        console.warn(`[camera-capture] 공휴일 목록에 ${kstYear}년 데이터 없음 — '공휴일 제외' 클래스가 공휴일에도 캡쳐됩니다. packages/shared/src/korean-holidays.ts 갱신 필요.`);
+      }
       const classes = await prisma.class.findMany({
         where: { cameraCaptureEnabled: true },
         select: {

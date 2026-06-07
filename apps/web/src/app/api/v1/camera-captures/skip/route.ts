@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { hasCameraClaim } from '@/lib/camera-claim';
 
 const SAFE_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 const REASONS = ['CAMERA_OFF', 'CAPTURE_FAILED', 'UPLOAD_FAILED'] as const;
@@ -39,6 +40,13 @@ export async function POST(req: Request): Promise<NextResponse> {
     select: { id: true },
   });
   if (captured) return NextResponse.json({ data: { dedupe: true } }, { status: 200 });
+
+  // 이 유저의 다른(또는 본인) 기기가 '카메라 켜짐'을 클레임했으면 skip을 기록하지 않는다.
+  // status는 claim을 보고 모달을 억제하지만 skip route는 안 봤던 비대칭 때문에, ON 기기 업로드 실패나
+  // OFF 기기 억제 실패 시 "카메라 켜져 있었는데 미캡쳐(skip)"로 오집계되고 orphan skip이 남던 것 차단.
+  if (await hasCameraClaim(session.user.id, jobId)) {
+    return NextResponse.json({ data: { claimed: true } }, { status: 200 });
+  }
 
   const existing = await prisma.captureSkip.findUnique({
     where: { userId_jobId: { userId: session.user.id, jobId } },

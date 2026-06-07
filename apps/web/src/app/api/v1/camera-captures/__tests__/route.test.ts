@@ -75,11 +75,27 @@ describe('POST camera-captures faceConfidence/faceBox 저장', () => {
     expect(mockPrisma.capture.create).not.toHaveBeenCalled();
   });
 
-  it('스케줄 창 밖이면 403 CAPTURE_DISABLED', async () => {
-    vi.setSystemTime(new Date('2026-05-28T23:00:00Z')); // 금 08:00 KST — 규칙은 목만
-    const res = await POST(req(form()));
+  it('스케줄 창 밖이면 403 CAPTURE_DISABLED (job 시각 기준)', async () => {
+    // M4: 검증은 업로드 시각이 아니라 jobId 시각 기준. job이 금요일(규칙 days=[목])이라 창 밖.
+    const fd = new FormData();
+    fd.append('jobId', 'cap-202605290800'); // 2026-05-29 = 금 08:00 KST
+    fd.append('classId', 'class1');
+    fd.append('image', new File([new Uint8Array([1, 2, 3])], 'x.jpg', { type: 'image/jpeg' }));
+    const res = await POST(req(fd));
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe('CAPTURE_DISABLED');
     expect(mockPrisma.capture.create).not.toHaveBeenCalled();
+  });
+
+  it('M4: 업로드 시각이 창을 넘겨도 job 시각이 창 안이면 201', async () => {
+    // 규칙 목 09:00~18:00. job=목 17:50(창 안), 업로드(now)=목 18:01(창 밖) — job 기준이라 통과.
+    vi.setSystemTime(new Date('2026-05-28T09:01:00Z')); // 목 18:01 KST
+    const fd = new FormData();
+    fd.append('jobId', 'cap-202605281750'); // 목 17:50 KST (창 안)
+    fd.append('classId', 'class1');
+    fd.append('image', new File([new Uint8Array([1, 2, 3])], 'x.jpg', { type: 'image/jpeg' }));
+    const res = await POST(req(fd));
+    expect(res.status).toBe(201);
+    expect(mockPrisma.capture.create).toHaveBeenCalled();
   });
 });
