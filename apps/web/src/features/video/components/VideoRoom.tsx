@@ -756,9 +756,9 @@ function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: Pinne
           />
         </div>
       </div>
-      {/* 참여 인원수 — 포커스 영상 아래 중앙(방 전체 참여 인원). 타일 코너 오버레이와 겹치지 않게 영상 밖에 배치.
+      {/* 참여 인원수 — 포커스 영상 아래 좌측(방 전체 참여 인원). 타일 코너 오버레이와 겹치지 않게 영상 밖에 배치.
           화상 무대는 라이트 테마에서도 의도적 다크라 테마 토큰 대신 고정 밝은색으로 대비 확보. */}
-      <div className="flex shrink-0 items-center justify-center gap-1.5 pt-2 text-xs font-medium text-white/70">
+      <div className="flex shrink-0 items-center justify-start gap-1.5 px-1 pt-2 text-xs font-medium text-white/70">
         <Users size={13} />
         {participantCount}명
       </div>
