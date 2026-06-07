@@ -171,6 +171,15 @@ async function toggleScreenShareFullscreen(container: HTMLElement | null): Promi
   }
 }
 
+/** 주 포인터가 coarse(터치)인 기기 여부 — 모바일 앱·태블릿 등 물리 키보드가 없는 경우.
+ *  네이티브 풀스크린 해제는 ESC/더블클릭에 의존하는데 이런 기기엔 ESC가 없어 빠져나올 수
+ *  없으므로 포커스 해제로 대체한다. (pointer: coarse)만 보고 maxTouchPoints는 쓰지 않는다 —
+ *  터치 노트북(마우스+키보드)은 ESC로 해제 가능하므로 기존 풀스크린 동작을 유지해야 한다. */
+function isCoarsePointerDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+}
+
 /** ParticipantTile + 손 들기 오버레이 + 상태 칩.
  *  한 참가자가 카메라+화면공유를 동시에 publish하면 두 타일이 그려지므로,
  *  배지는 카메라 트랙에만 표시해 중복을 피한다.
@@ -185,10 +194,12 @@ function ParticipantTileWithBadge(props: {
   isPinned?: boolean;
   onTogglePin?: () => void;
   faceVariant?: 'full' | 'dot';
+  /** 포커스(크게)된 메인 타일에만 주입 — 터치 기기에서 더블클릭 시 네이티브 풀스크린 대신 포커스 해제. */
+  onExitFocus?: () => void;
 }) {
   const ctxRef = useMaybeTrackRefContext();
   const trackRef = props.trackRef ?? ctxRef;
-  const { compact, isPinned, onTogglePin, faceVariant, ...tileProps } = props;
+  const { compact, isPinned, onTogglePin, faceVariant, onExitFocus, ...tileProps } = props;
   const localFace = useContext(LocalFaceContext);
   const isCameraTile = trackRef?.source === Track.Source.Camera;
   const isScreenShareTile = trackRef?.source === Track.Source.ScreenShare;
@@ -199,6 +210,12 @@ function ParticipantTileWithBadge(props: {
   const dblClickEnabled = !compact && (isScreenShareTile || canPin);
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    // 포커스된 큰 화면(onExitFocus 주입됨)을 터치 기기에서 더블클릭: 네이티브 풀스크린(ESC 의존)
+    // 대신 포커스 해제(작게)로 동작 — 모바일에서 확대 후 빠져나오지 못하던 문제 방지.
+    if (onExitFocus && isCoarsePointerDevice()) {
+      onExitFocus();
+      return;
+    }
     // 화면공유: 작게 표시(focus 아님) 상태면 pin으로 focus 승격, 이미 focus면 fullscreen.
     if (isScreenShareTile) {
       if (!isPinned && onTogglePin) {
@@ -601,6 +618,15 @@ function FullRoomBody({
     }
   }
 
+  // 포커스(큰 화면) 해제 — 핀 제거 + 그리드로 전환(작게). X 버튼·터치 더블클릭에서 호출.
+  // 선호 layout은 저장하지 않음(일시적 축소). 진행 중 화면공유가 있어도 자동 효과는 transition에만
+  // 동작하므로 즉시 focus로 되돌아가지 않는다.
+  function exitFocus() {
+    setPinned(null);
+    setBirdsEye(false);
+    setLayout('grid');
+  }
+
   return (
     <LocalFaceContext.Provider value={localFace}>
       <ConnectionBanner />
@@ -621,7 +647,7 @@ function FullRoomBody({
         <div className="flex flex-1 flex-col overflow-hidden">
           {layout === 'grid'
             ? <VideoParticipants birdsEye={birdsEye} pinned={pinned} onTogglePin={togglePin} />
-            : <FocusParticipants pinned={pinned} onTogglePin={togglePin} />}
+            : <FocusParticipants pinned={pinned} onTogglePin={togglePin} onExitFocus={exitFocus} />}
         </div>
         {participantsOpen && (
           <ParticipantsPanel
@@ -662,7 +688,7 @@ function FullRoomBody({
 /** 활성 화자 강조 레이아웃 — 사용자 pin 우선, 그 다음 화면 공유, 그 다음 마지막으로 말한 사람의 카메라.
  *  데스크탑: focused(좌) + 180px 세로 사이드바(우, 세로 스크롤).
  *  모바일: focused(상) + h-28 가로 캐러셀(하, 가로 스크롤). */
-function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTogglePin: (identity: string, source: Track.Source) => void }) {
+function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: PinnedTrack; onTogglePin: (identity: string, source: Track.Source) => void; onExitFocus: () => void }) {
   const allTracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -703,9 +729,23 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
 
   const focusedArea = (
     <div
-      className="flex flex-1 items-center justify-center overflow-hidden min-h-0 min-w-0"
+      className="relative flex flex-1 items-center justify-center overflow-hidden min-h-0 min-w-0"
       style={{ containerType: 'size' }}
     >
+      {/* 포커스(큰 화면) 해제 버튼 — 상시 노출. 더블탭/ESC 발견성에 의존하지 않게 명시 제공.
+          좌상단(손들기 배지)·우상단(마이크/카메라 상태 칩)을 피해 상단 중앙에 두고,
+          모바일 시스템 바(상단 노치)에 가리지 않도록 safe-area-inset-top 만큼 내린다. */}
+      <button
+        type="button"
+        onClick={onExitFocus}
+        className="absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-black/80"
+        style={{ top: 'calc(0.5rem + env(safe-area-inset-top))' }}
+        aria-label="큰 화면 닫기"
+        title="큰 화면 닫기"
+      >
+        <X size={16} />
+        큰 화면 닫기
+      </button>
       {/* 16:9 wrapper — container query 단위(cqi/cqb)로 부모 inline/block 측정 후
           width = min(부모 너비, 부모 높이 * 16/9)로 결정. 양쪽 max 제약을 동시에 만족하면서
           aspect-ratio가 깨지지 않도록 CSS spec 한계를 우회. */}
@@ -720,6 +760,7 @@ function FocusParticipants({ pinned, onTogglePin }: { pinned: PinnedTrack; onTog
           trackRef={focused}
           isPinned={isPinnedTrack(pinned, focused)}
           onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
+          onExitFocus={onExitFocus}
           faceVariant="full"
         />
       </div>
