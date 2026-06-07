@@ -86,7 +86,7 @@ export function FocusedAside() {
     <aside className="w-full min-w-0 shrink-0 overflow-hidden sm:w-[180px] sm:overflow-y-auto sm:overflow-x-hidden">
       <div className="flex flex-row gap-2 overflow-x-auto p-1 min-w-0 sm:flex-col sm:overflow-x-visible">
         {ordered.map((p) => (
-          <div key={p.identity} className="w-24 shrink-0 sm:w-auto">
+          <div key={p.identity} className="h-20 w-28 shrink-0 sm:h-auto sm:w-auto">
             <Tile participant={p} />
           </div>
         ))}
@@ -179,7 +179,7 @@ const Tile = memo(function Tile({ participant }: { participant: LocalParticipant
   if (cameraOn && camPub) {
     return (
       // 본인 카메라는 셀카처럼 좌우반전(미러) — 강의 본인 타일·CameraPiP과 동일. 상대는 미러 안 함.
-      <div className={`relative aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover ${participant.isLocal ? '[&_video]:-scale-x-100' : ''}`}>
+      <div className={`relative h-full w-full sm:h-auto sm:aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover ${participant.isLocal ? '[&_video]:-scale-x-100' : ''}`}>
         <ParticipantTile trackRef={{ participant, publication: camPub, source: Track.Source.Camera }} />
         {participant.isLocal && localFace && <FaceOverlay state={localFace} variant="dot" mirrored />}
       </div>
@@ -188,11 +188,11 @@ const Tile = memo(function Tile({ participant }: { participant: LocalParticipant
 
   // skeleton — 카메라 OFF 또는 publication 없음
   return (
-    <div className="flex aspect-video shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg bg-zinc-900 text-xs text-muted-foreground">
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-700 text-base font-bold text-zinc-300">
+    <div className="flex h-full w-full sm:h-auto sm:aspect-video shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-zinc-900 text-xs text-zinc-400">
+      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-700 text-base font-bold text-zinc-300">
         {initial}
       </div>
-      <span className="truncate max-w-full px-2 text-[10px]">{name}</span>
+      <span className="truncate max-w-full px-2 text-[11px]">{name}</span>
     </div>
   );
 });
