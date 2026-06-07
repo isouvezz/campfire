@@ -18,13 +18,15 @@ function isDesktopShell(): boolean {
  * 루트 `/` 공개 랜딩(히어로 1뷰). 기능 소개·스크롤 없음.
  * 네이티브 앱(모바일 Capacitor / 데스크톱 Electron)은 랜딩 대신 앱(`/c`)으로 즉시 이동 —
  * 이미 설치된 구버전 앱이 루트를 로드해도 랜딩이 보이지 않게 하는 backward-compat 가드.
+ * 단, 미로그인 상태에선 `/c`가 미들웨어에 의해 `/login`으로 튕기므로(랜딩→/c→/login 깜빡임),
+ * 로그인된 경우에만 `/c`로 보낸다. 미로그인 네이티브 사용자는 랜딩(로그인 버튼 노출)에 머문다.
  */
 export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (isNativeMobile() || isDesktopShell()) router.replace('/c');
-  }, [router]);
+    if (isLoggedIn && (isNativeMobile() || isDesktopShell())) router.replace('/c');
+  }, [router, isLoggedIn]);
 
   // "앱 열기" — 데스크톱 OS면 설치된 Electron 앱을 campfire:// 딥링크로 띄움.
   // 브라우저는 다이얼로그의 '취소' 클릭을 JS에 알려주지 않으므로 자동 빠른 이동은 쓰지 않고
