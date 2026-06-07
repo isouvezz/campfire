@@ -157,7 +157,7 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
-      <p className="text-hover-foreground">{prompt ?? (mode === 'open' ? '강의를 열고 참여합니다.' : '전체 강의실 강의 세션에 참여하시겠습니까?')}</p>
+      <p className="text-hover-foreground">{prompt ?? (mode === 'open' ? '강의를 열고 참여합니다.' : '강의 세션에 참여하시겠습니까?')}</p>
 
       {permState === 'denied' ? (
         <div className="flex w-full max-w-sm flex-col gap-2 rounded-lg border border-border bg-surface p-4 dark:border-0 dark:bg-hover">
