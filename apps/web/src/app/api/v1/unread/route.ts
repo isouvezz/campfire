@@ -26,7 +26,7 @@ export const GET = withErrorHandler(async () => {
 
   for (const e of enrollments) {
     const candidates = await prisma.channel.findMany({
-      where: { classId: e.classId, type: { notIn: ['DM', 'LECTURE'] } },
+      where: { classId: e.classId, type: { notIn: ['DM', 'LECTURE'] }, isArchived: false },
       select: { id: true, isPrivate: true, allowManagerBypass: true, classId: true },
     });
     for (const ch of candidates) {

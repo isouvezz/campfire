@@ -33,7 +33,7 @@ export async function resolveSubscribedChannelIds(
 
   for (const e of enrollments) {
     const channels = await prisma.channel.findMany({
-      where: { classId: e.classId, type: { not: 'DM' } },
+      where: { classId: e.classId, type: { not: 'DM' }, isArchived: false },
       select: { id: true, isPrivate: true },
     });
     for (const ch of channels) {

@@ -6,7 +6,7 @@ export function canEditClassSettings(role: string | undefined, isAdmin: boolean)
 }
 
 // [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — 'lounge' 탭 비활성화. 재활성화: 배열 끝에 'lounge' 복원.
-export const TAB_IDS = ['general', 'members', 'groups', 'daily-popup', 'auto-messages', 'activity', 'report', 'reports'] as const;
+export const TAB_IDS = ['general', 'members', 'groups', 'daily-popup', 'auto-messages', 'activity', 'report', 'reports', 'channels'] as const;
 export type TabId = typeof TAB_IDS[number];
 
 export const TAB_LABELS: Record<TabId, string> = {
@@ -18,5 +18,6 @@ export const TAB_LABELS: Record<TabId, string> = {
   activity: '수강생 현황',
   report: '활동 리포트',
   reports: '신고함',
+  channels: '채널',
   // [LOUNGE-DISABLED 2026-05-26] lounge: '라운지',
 };

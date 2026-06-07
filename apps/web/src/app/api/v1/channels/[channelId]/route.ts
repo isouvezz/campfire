@@ -4,8 +4,8 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
-import { canManageChannelMeta } from '@/lib/permissions/channel-access';
-import { emitChannelAccessChanged } from '@/lib/socket-emitter';
+import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { emitChannelAccessChanged, getEmitter } from '@/lib/socket-emitter';
 
 const PatchChannelSchema = z.object({
   name: z.string().trim().min(1).max(50).optional(),
@@ -13,6 +13,7 @@ const PatchChannelSchema = z.object({
   position: z.number().int().optional(),
   allowManagerBypass: z.boolean().optional(),
   categoryId: z.string().nullable().optional(),
+  isArchived: z.boolean().optional(),
 });
 
 // 채널 수정 (이름 변경, 순서 변경)
@@ -31,7 +32,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
 
   const channel = await prisma.channel.findUnique({
     where: { id: channelId },
-    select: { classId: true, type: true },
+    select: { classId: true, type: true, isArchived: true },
   });
 
   if (!channel) {
@@ -62,7 +63,10 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Only managers can edit channel' } }, { status: 403 });
   }
 
-  const updateData: { name?: string; description?: string | null; position?: number; allowManagerBypass?: boolean; categoryId?: string | null } = {};
+  const updateData: {
+    name?: string; description?: string | null; position?: number;
+    allowManagerBypass?: boolean; categoryId?: string | null; isArchived?: boolean;
+  } = {};
   if (parsed.data.name?.trim()) updateData.name = parsed.data.name.trim();
   if (parsed.data.description !== undefined) updateData.description = parsed.data.description?.trim() || null;
   if (typeof parsed.data.position === 'number') updateData.position = parsed.data.position;
@@ -79,6 +83,22 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
       }
     }
     updateData.categoryId = parsed.data.categoryId;
+  }
+
+  if (parsed.data.isArchived !== undefined) {
+    // 아카이빙 시 VOICE 채널에 활성 참가자가 있으면 차단
+    if (parsed.data.isArchived && channel.type === 'VOICE') {
+      const activeParticipant = await prisma.voiceParticipant.findFirst({
+        where: { channelId },
+        select: { id: true },
+      });
+      if (activeParticipant) {
+        return NextResponse.json({
+          error: { code: 'CONFLICT', message: '현재 통화 중인 참가자가 있습니다. 통화가 끝난 후 비활성화하세요.' },
+        }, { status: 409 });
+      }
+    }
+    updateData.isArchived = parsed.data.isArchived;
   }
 
   if (Object.keys(updateData).length === 0) {
@@ -103,6 +123,55 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     }
   }
 
+  // isArchived 변경 시 — 아카이브: channel:deleted(사이드바 제거), 복원: channel:created(재추가)
+  if (parsed.data.isArchived !== undefined) {
+    try {
+      const enrollments = await prisma.enrollment.findMany({
+        where: { classId: channel.classId },
+        select: { userId: true, role: true },
+      });
+      const emitter = await getEmitter();
+      if (parsed.data.isArchived) {
+        // 아카이브 — 접근 가능했던 전원에게 channel:deleted (사이드바 제거). 비멤버는 애초에 안 보였으므로 무해.
+        for (const e of enrollments) {
+          emitter.to(`user:${e.userId}`).emit('channel:deleted', { classId: channel.classId, channelId });
+        }
+      } else {
+        // 복원 — 채널 생성 경로(chat-handler channel:created)와 동일하게 가시 사용자에게만 발행.
+        // 공개: 전원, 비공개: 실제 콘텐츠 접근 가능자(멤버·그룹·관리/ADMIN)만 — 비멤버 노출 방지.
+        const channelMeta = { isPrivate: updated.isPrivate, allowManagerBypass: updated.allowManagerBypass, isArchived: false };
+        for (const e of enrollments) {
+          const canContent = await canAccessChannelContent({
+            channelId, userId: e.userId, classId: channel.classId,
+            enrollment: { role: e.role }, userRole: undefined, channel: channelMeta,
+          });
+          if (!canContent) continue;
+          const channelPayload = {
+            id: updated.id,
+            classId: updated.classId,
+            name: updated.name,
+            description: updated.description,
+            type: updated.type,
+            isPrivate: updated.isPrivate,
+            isArchived: updated.isArchived,
+            position: updated.position,
+            categoryId: updated.categoryId,
+            createdAt: updated.createdAt.toISOString(),
+            allowManagerBypass: updated.allowManagerBypass,
+            isFavorited: false,
+            isHidden: false,
+            favoritePosition: undefined,
+            notifLevel: 'MENTIONS',
+            canAccessContent: true,
+          };
+          emitter.to(`user:${e.userId}`).emit('channel:created', { classId: channel.classId, channel: channelPayload });
+        }
+      }
+    } catch (err) {
+      console.error('[channel PATCH] archive socket emit failed:', err);
+    }
+  }
+
   return NextResponse.json({
     data: {
       id: updated.id,
@@ -111,6 +180,7 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
       description: updated.description,
       type: updated.type,
       isPrivate: updated.isPrivate,
+      isArchived: updated.isArchived,
       position: updated.position,
       createdAt: updated.createdAt.toISOString(),
     },

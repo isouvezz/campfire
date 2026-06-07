@@ -390,6 +390,7 @@ model Channel {
   description        String?     @db.VarChar(200)
   type               ChannelType @default(TEXT)
   isPrivate          Boolean     @default(false) @map("is_private")
+  isArchived         Boolean     @default(false) @map("is_archived")
   position           Float       @default(0)
   allowManagerBypass Boolean     @default(true) @map("allow_manager_bypass")
   categoryId         String?     @map("category_id")

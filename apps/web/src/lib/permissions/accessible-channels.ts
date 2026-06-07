@@ -14,10 +14,11 @@ import { MANAGEMENT_ROLES } from '@campfire/shared';
 export async function getAccessibleChannelIds(userId: string, isAdmin: boolean): Promise<string[]> {
   if (isAdmin) {
     // ADMIN은 모든 비-DM 채널 + 본인 참가 DM만 (타인 DM 검색/멘션 노출 차단)
+    // 비활성화(archived) 채널은 검색/멘션에서 제외
     const channels = await prisma.channel.findMany({
       where: {
         OR: [
-          { type: { not: 'DM' } },
+          { type: { not: 'DM' }, isArchived: false },
           // DM은 members 관계 대신 name 패턴(dm:{a}:{b})으로 참가자 식별 — 구조상 참가자 2명, ':' 구분자로 anchoring
           { type: 'DM', OR: [
             { name: { startsWith: `dm:${userId}:` } },
@@ -29,12 +30,12 @@ export async function getAccessibleChannelIds(userId: string, isAdmin: boolean):
     });
     return channels.map((c) => c.id);
   }
-  // 비-ADMIN: canAccessChannelContent와 동일 규칙
+  // 비-ADMIN: canAccessChannelContent와 동일 규칙. 비활성화 채널 제외.
   const channels = await prisma.channel.findMany({
     where: {
       OR: [
-        { isPrivate: false, type: { not: 'DM' }, class: { enrollments: { some: { userId } } } },
-        { isPrivate: true, type: { not: 'DM' }, OR: [
+        { isPrivate: false, isArchived: false, type: { not: 'DM' }, class: { enrollments: { some: { userId } } } },
+        { isPrivate: true, isArchived: false, type: { not: 'DM' }, OR: [
           { members: { some: { userId } } },
           { channelGroups: { some: { group: { members: { some: { userId } } } } } },
           { allowManagerBypass: true, class: { enrollments: { some: { userId, role: { in: [...MANAGEMENT_ROLES] } } } } },

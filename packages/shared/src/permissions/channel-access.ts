@@ -6,6 +6,8 @@ import { isManagementRole } from '../role-presentation';
 export interface ChannelMetaInput {
   isPrivate: boolean;
   allowManagerBypass?: boolean;
+  /** 비활성화(아카이빙) 여부. 콘텐츠 접근 차단에 사용. 호출자가 안 주면 라이브러리가 fetch. */
+  isArchived?: boolean;
 }
 
 export interface ChannelAccessContext {
@@ -18,21 +20,22 @@ export interface ChannelAccessContext {
   channel?: ChannelMetaInput | null;
 }
 
-async function getChannelMeta(ctx: ChannelAccessContext, needBypass: boolean): Promise<ChannelMetaInput | null> {
+async function getChannelMeta(ctx: ChannelAccessContext, needBypass: boolean, needArchived = false): Promise<ChannelMetaInput | null> {
   if (ctx.channel) {
-    if (needBypass && ctx.channel.allowManagerBypass === undefined) {
-      // 호출자가 bypass 안 줬으면 안전하게 다시 fetch
-      const ch = await ctx.prisma.channel.findUnique({
+    // 호출자가 콘텐츠 분기 필드(bypass·isArchived)를 안 줬으면 안전하게 다시 fetch.
+    const missingBypass = needBypass && ctx.channel.allowManagerBypass === undefined;
+    const missingArchived = needArchived && ctx.channel.isArchived === undefined;
+    if (missingBypass || missingArchived) {
+      return await ctx.prisma.channel.findUnique({
         where: { id: ctx.channelId },
-        select: { isPrivate: true, allowManagerBypass: true },
+        select: { isPrivate: true, allowManagerBypass: true, isArchived: true },
       });
-      return ch;
     }
     return ctx.channel;
   }
   return await ctx.prisma.channel.findUnique({
     where: { id: ctx.channelId },
-    select: { isPrivate: true, allowManagerBypass: true },
+    select: { isPrivate: true, allowManagerBypass: true, isArchived: true },
   });
 }
 
@@ -51,10 +54,14 @@ export async function canManageChannelMeta(ctx: ChannelAccessContext): Promise<b
 
 /**
  * 콘텐츠: 메시지 조회·전송·핀·읽음·unread 등. 토글 OFF면 운영 역할도 차단.
+ *
+ * 비활성화(archived) 채널은 전원 콘텐츠 접근 차단 — 매니저·ADMIN 포함(재활성화 후 접근).
+ * 메타 통제(canManageChannelMeta)는 archived여도 가능해야 토글로 복원할 수 있으므로 여기서만 차단.
  */
 export async function canAccessChannelContent(ctx: ChannelAccessContext): Promise<boolean> {
-  const channel = await getChannelMeta(ctx, true);
+  const channel = await getChannelMeta(ctx, true, true);
   if (!channel) return false;
+  if (channel.isArchived) return false;
   if (!channel.isPrivate) return true;
   if (ctx.userRole === 'ADMIN') return true;
   if (channel.allowManagerBypass && ctx.enrollment && isManagementRole(ctx.enrollment.role as string)) {

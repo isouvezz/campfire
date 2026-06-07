@@ -13,6 +13,7 @@ import { AutoMessagesTab } from './ClassSettingsModal/tabs/AutoMessagesTab';
 import { ClassActivityTab } from './ClassSettingsModal/tabs/ClassActivityTab';
 import { ClassActivityReportTab } from './ClassSettingsModal/tabs/ClassActivityReportTab';
 import { ReportsTab } from './ClassSettingsModal/tabs/ReportsTab';
+import { ChannelsTab } from './ClassSettingsModal/tabs/ChannelsTab';
 // [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — import { LoungeTab } from './ClassSettingsModal/tabs/LoungeTab';
 
 interface ClassSettingsModalProps {
@@ -26,9 +27,9 @@ interface ClassSettingsModalProps {
 export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole, isAdmin = false, onClose }: ClassSettingsModalProps) {
   const [tab, setTab] = useState<TabId>(initialTab);
 
-  // 신고함은 매니저/ADMIN만 노출.
+  // 신고함·채널 탭은 매니저/ADMIN만 노출.
   const canModerate = canEditClassSettings(viewerRole, isAdmin);
-  const visibleTabIds = TAB_IDS.filter((id) => id !== 'reports' || canModerate);
+  const visibleTabIds = TAB_IDS.filter((id) => (id !== 'reports' && id !== 'channels') || canModerate);
 
   useEscClose(onClose);
   const focusTrapRef = useFocusTrap<HTMLDivElement>();
@@ -87,6 +88,7 @@ export function ClassSettingsModal({ classId, initialTab = 'general', viewerRole
             {tab === 'activity' && <ClassActivityTab classId={classId} />}
             {tab === 'report' && <ClassActivityReportTab classId={classId} />}
             {tab === 'reports' && canModerate && <ReportsTab classId={classId} />}
+            {tab === 'channels' && canModerate && <ChannelsTab classId={classId} />}
             {/* [LOUNGE-DISABLED 2026-05-26] 라운지 기능 보류 — {tab === 'lounge' && <LoungeTab classId={classId} />} */}
           </main>
         </div>

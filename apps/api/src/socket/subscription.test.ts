@@ -64,6 +64,21 @@ describe('resolveSubscribedChannelIds', () => {
     expect(ids).not.toContain('dm-other');
   });
 
+  it('비활성화(archived) 채널은 쿼리에서 제외 (where에 isArchived:false)', async () => {
+    const channelFindMany = vi.fn()
+      .mockResolvedValueOnce([{ id: 'pub', isPrivate: false }])
+      .mockResolvedValueOnce([]);
+    const prisma = {
+      enrollment: { findMany: vi.fn().mockResolvedValue([{ classId: 'c1', role: 'STUDENT' }]) },
+      channel: { findMany: channelFindMany },
+    } as never;
+    await resolveSubscribedChannelIds(prisma, 'u', 'STUDENT', vi.fn(), isDmParticipant);
+    // 첫 호출(비-DM 채널 조회)의 where에 isArchived:false 포함 확인
+    expect(channelFindMany.mock.calls[0]?.[0]).toMatchObject({
+      where: { classId: 'c1', isArchived: false },
+    });
+  });
+
   it('중복 id 제거', async () => {
     const prisma = {
       enrollment: { findMany: vi.fn().mockResolvedValue([{ classId: 'c1', role: 'STUDENT' }]) },

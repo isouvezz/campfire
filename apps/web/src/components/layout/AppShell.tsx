@@ -1062,6 +1062,27 @@ export function AppShell() {
     }
   }, [selectedChannel, toast]);
 
+  const handleArchiveToggle = useCallback(async (channelId: string, archive: boolean) => {
+    const res = await fetch(`/api/v1/channels/${channelId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isArchived: archive }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      throw new Error(err?.error?.message ?? (archive ? '채널 비활성화 실패' : '채널 활성화 실패'));
+    }
+    // 소켓이 channel:deleted/channel:created를 발신해 다른 유저의 사이드바가 갱신됨.
+    // 본인 사이드바: 아카이브 시 즉시 제거, 복원 시 refetch로 전체 최신 목록 수신.
+    if (archive) {
+      setChannels((prev) => prev.filter((ch) => ch.id !== channelId));
+      toast('채널이 비활성화되었습니다', 'success');
+    } else {
+      window.dispatchEvent(new CustomEvent('campfire:channels:refetch'));
+      toast('채널이 활성화되었습니다', 'success');
+    }
+  }, [toast]);
+
   const handleReorderChannels = useCallback(async (reorderedChannels: ChannelDto[]) => {
     // 실패 시 복구할 스냅샷
     let snapshot: ChannelDto[] | null = null;
@@ -1438,9 +1459,11 @@ export function AppShell() {
           canEdit={session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole)}
           isFavorited={live.isFavorited ?? false}
           isHidden={live.isHidden ?? false}
+          isArchived={live.isArchived ?? false}
           onToggleFavorite={() => favoriteMutation.mutate(live.id)}
           onHide={() => { channelHide.hide(live.id); setDetailChannel(null); }}
           onUnhide={() => { channelHide.unhide(live.id); setDetailChannel(null); }}
+          onArchiveToggle={(session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole)) ? handleArchiveToggle : undefined}
           onClose={() => setDetailChannel(null)}
           onUpdate={(id, name, desc) => { handleUpdateChannel(id, name, desc); setDetailChannel(null); }}
           onDelete={(id) => { handleDeleteChannel(id); setDetailChannel(null); }}

@@ -17,7 +17,7 @@ const CreateChannelSchema = z.object({
   categoryId: z.string().min(1).nullable().optional(),
 });
 
-export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
+export const GET = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
@@ -33,10 +33,16 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled in this class' } }, { status: 403 });
   }
 
+  // includeArchived=true — 매니저/ADMIN만 허용, 일반 사용자에게는 무시
+  const isManagerOrAdmin = session.user.role === 'ADMIN' || isManagementRole(enrollment.role);
+  const url = new URL(req.url);
+  const includeArchived = isManagerOrAdmin && url.searchParams.get('includeArchived') === 'true';
+
   const rawChannels = await prisma.channel.findMany({
     where: {
       classId,
       type: { notIn: ['DM', 'LECTURE'] },
+      ...(includeArchived ? {} : { isArchived: false }),
     },
     orderBy: { position: 'asc' },
     select: {
@@ -46,6 +52,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
       description: true,
       type: true,
       isPrivate: true,
+      isArchived: true,
       position: true,
       categoryId: true,
       createdAt: true,
@@ -99,6 +106,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
     description: ch.description,
     type: ch.type,
     isPrivate: ch.isPrivate,
+    isArchived: ch.isArchived,
     position: ch.position,
     categoryId: ch.categoryId,
     createdAt: ch.createdAt.toISOString(),

@@ -8,7 +8,7 @@ vi.mock('@/lib/prisma', () => ({
     enrollment: { findUnique: vi.fn(), findMany: vi.fn() },
     channelCategory: { findUnique: vi.fn() },
     channelMember: { deleteMany: vi.fn() },
-    voiceParticipant: { deleteMany: vi.fn() },
+    voiceParticipant: { deleteMany: vi.fn(), findFirst: vi.fn() },
     reaction: { deleteMany: vi.fn() },
     attachment: { deleteMany: vi.fn() },
     channelReadState: { deleteMany: vi.fn() },
@@ -22,13 +22,18 @@ vi.mock('@campfire/shared', async () => {
 });
 vi.mock('@/lib/permissions/channel-access', () => ({
   canManageChannelMeta: vi.fn(() => Promise.resolve(true)),
+  canAccessChannelContent: vi.fn(() => Promise.resolve(true)),
 }));
+const mockEmit = vi.fn();
+const mockTo = vi.fn(() => ({ emit: mockEmit }));
 vi.mock('@/lib/socket-emitter', () => ({
   emitChannelAccessChanged: vi.fn(() => Promise.resolve()),
+  getEmitter: vi.fn(() => Promise.resolve({ to: mockTo })),
 }));
 
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { PATCH, DELETE } from './route';
 
 const ctx = { params: Promise.resolve({ channelId: 'ch-1' }) };
@@ -118,6 +123,49 @@ describe('PATCH /api/v1/channels/[channelId]', () => {
 
     const res = await PATCH(makeReq({ categoryId: 'cat-other' }), ctx);
     expect(res.status).toBe(400);
+  });
+
+  // --- isArchived (비활성화/활성화) tests ---
+
+  it('409 when archiving a VOICE channel with active participants', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'USER' } } as never);
+    vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'MANAGER' } as never);
+    vi.mocked(prisma.channel.findUnique).mockResolvedValue({ ...baseChannel, type: 'VOICE', isArchived: false } as never);
+    vi.mocked(prisma.voiceParticipant.findFirst).mockResolvedValue({ id: 'vp-1' } as never);
+
+    const res = await PATCH(makeReq({ isArchived: true }), ctx);
+    expect(res.status).toBe(409);
+    expect(prisma.channel.update).not.toHaveBeenCalled();
+  });
+
+  it('archive: emits channel:deleted to all enrollments', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'USER' } } as never);
+    vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'MANAGER' } as never);
+    vi.mocked(prisma.channel.findUnique).mockResolvedValue({ ...baseChannel, isArchived: false } as never);
+    vi.mocked(prisma.channel.update).mockResolvedValue({ ...baseChannel, isArchived: true } as never);
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([{ userId: 'a', role: 'STUDENT' }, { userId: 'b', role: 'STUDENT' }] as never);
+
+    const res = await PATCH(makeReq({ isArchived: true }), ctx);
+    expect(res.status).toBe(200);
+    expect(mockTo).toHaveBeenCalledWith('user:a');
+    expect(mockTo).toHaveBeenCalledWith('user:b');
+    expect(mockEmit).toHaveBeenCalledWith('channel:deleted', { classId: 'cls-1', channelId: 'ch-1' });
+  });
+
+  it('unarchive private: only emits channel:created to recipients who can access', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'USER' } } as never);
+    vi.mocked(prisma.enrollment.findUnique).mockResolvedValue({ role: 'MANAGER' } as never);
+    vi.mocked(prisma.channel.findUnique).mockResolvedValue({ ...baseChannel, isPrivate: true, isArchived: true } as never);
+    vi.mocked(prisma.channel.update).mockResolvedValue({ ...baseChannel, isPrivate: true, isArchived: false } as never);
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([{ userId: 'member', role: 'STUDENT' }, { userId: 'outsider', role: 'STUDENT' }] as never);
+    // member 접근 가능, outsider 차단
+    vi.mocked(canAccessChannelContent).mockImplementation(async (c: { userId: string }) => c.userId === 'member');
+
+    const res = await PATCH(makeReq({ isArchived: false }), ctx);
+    expect(res.status).toBe(200);
+    expect(mockTo).toHaveBeenCalledWith('user:member');
+    expect(mockTo).not.toHaveBeenCalledWith('user:outsider');
+    expect(mockEmit).toHaveBeenCalledWith('channel:created', expect.objectContaining({ classId: 'cls-1' }));
   });
 });
 

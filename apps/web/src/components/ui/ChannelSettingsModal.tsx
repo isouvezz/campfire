@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { X, Trash2, Star, Eye, EyeOff } from 'lucide-react';
 import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 
 interface ChannelSettingsModalProps {
   isOpen: boolean;
@@ -23,6 +25,8 @@ interface ChannelSettingsModalProps {
   onToggleFavorite?: () => void;
   onHide?: () => void;
   onUnhide?: () => void;
+  isArchived?: boolean;
+  onArchiveToggle?: (channelId: string, archive: boolean) => Promise<void>;
 }
 
 export function ChannelSettingsModal({
@@ -41,10 +45,15 @@ export function ChannelSettingsModal({
   onToggleFavorite,
   onHide,
   onUnhide,
+  isArchived = false,
+  onArchiveToggle,
 }: ChannelSettingsModalProps) {
+  const { toast } = useToast();
   const [name, setName] = useState(channelName);
   const [description, setDescription] = useState(channelDescription ?? '');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
+  const [archivePending, setArchivePending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -52,6 +61,7 @@ export function ChannelSettingsModal({
       setName(channelName);
       setDescription(channelDescription ?? '');
       setShowDeleteConfirm(false);
+      setShowArchiveConfirm(false);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [isOpen, channelName, channelDescription]);
@@ -187,6 +197,25 @@ export function ChannelSettingsModal({
               </div>
             )}
 
+            {/* 비활성화/활성화 — 매니저만 */}
+            {canEdit && onArchiveToggle && (
+              <div className="border-t border-control pt-4">
+                <h3 className="text-sm font-medium text-muted-foreground">채널 비활성화</h3>
+                <p className="mt-1 text-xs text-subtle-foreground">
+                  {isArchived
+                    ? '채널을 다시 활성화하면 사이드바에 복원됩니다.'
+                    : '비활성화하면 사이드바에서 숨겨집니다. 설정 > 채널에서 다시 활성화할 수 있습니다.'}
+                </p>
+                <button
+                  disabled={archivePending}
+                  onClick={() => setShowArchiveConfirm(true)}
+                  className="mt-3 flex items-center gap-1.5 rounded-lg border border-control px-4 py-2 text-sm text-hover-foreground hover:bg-control disabled:opacity-50"
+                >
+                  {isArchived ? '채널 활성화' : '채널 비활성화'}
+                </button>
+              </div>
+            )}
+
             {/* 삭제는 DM 외 모든 채널(텍스트·화상·공지)에서 관리권한자가 가능 — API와 일관 */}
             {canEdit && (
               <div className="border-t border-control pt-4">
@@ -220,6 +249,29 @@ export function ChannelSettingsModal({
                   </div>
                 )}
               </div>
+            )}
+
+            {showArchiveConfirm && onArchiveToggle && (
+              <ConfirmDialog
+                message={isArchived
+                  ? `'${channelName}' 채널을 활성화하시겠습니까? 사이드바에 다시 표시됩니다.`
+                  : `'${channelName}' 채널을 비활성화하면 사이드바에서 숨겨집니다. 설정 > 채널에서 다시 활성화할 수 있습니다.`}
+                confirmLabel={isArchived ? '활성화' : '비활성화'}
+                onConfirm={async () => {
+                  setShowArchiveConfirm(false);
+                  setArchivePending(true);
+                  try {
+                    await onArchiveToggle(channelId, !isArchived);
+                    onClose();
+                  } catch (err) {
+                    const msg = err instanceof Error ? err.message : '처리 중 오류가 발생했습니다.';
+                    toast(msg, 'error');
+                  } finally {
+                    setArchivePending(false);
+                  }
+                }}
+                onCancel={() => setShowArchiveConfirm(false)}
+              />
             )}
           </div>
         </div>

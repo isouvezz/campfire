@@ -29,6 +29,8 @@ export interface ChannelDto {
   description?: string | null;
   type: 'TEXT' | 'ANNOUNCEMENT' | 'DM' | 'VOICE';
   isPrivate?: boolean;
+  /** 비활성화(아카이빙) 여부. true면 일반 사용자 사이드바/검색에서 숨겨짐. */
+  isArchived?: boolean;
   position?: number;
   categoryId?: string | null;
   createdAt: string;
