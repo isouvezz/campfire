@@ -8,13 +8,14 @@ import { Track, ParticipantEvent } from 'livekit-client';
 import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-client';
 
 /**
- * focus 모드 우측 사이드 패널 — 전체 참가자를 우선순위 순으로 표시.
+ * focus 모드 우측 사이드 패널 — 활성 참가자만 우선순위 순으로 표시.
  *
  * 표시 대상 (dedupe + 정렬):
  *   1. 본인 (항상 첫 번째)
  *   2. 화면공유 publish 중인 사람들 (본인 제외)
- *   3. 최근 5초 발화한 사람들 (본인 제외)
- *   4. 나머지 모든 원격 참가자 (silent 포함)
+ *   3. 최근 10초 발화한 사람들 (본인 제외)
+ *
+ * 그 외 silent 참가자는 사이드바에 표시하지 않는다(전원은 그리드 뷰로 확인).
  *
  * 각 row:
  *   - 카메라 publication 있고 not muted → ParticipantTile
@@ -22,7 +23,7 @@ import type { LocalParticipant, Participant, RemoteParticipant } from 'livekit-c
  *
  * focus 무관 — focus와 사이드 둘 다 같은 사람 표시 OK.
  */
-const RECENT_SPEAKER_WINDOW_MS = 5_000;
+const RECENT_SPEAKER_WINDOW_MS = 10_000;
 
 export function FocusedAside() {
   const { localParticipant } = useLocalParticipant();
@@ -67,11 +68,7 @@ export function FocusedAside() {
       if (!p) continue;
       arr.push(p); seen.add(id);
     }
-    // 4순위: 나머지 모든 원격 참가자 (silent 포함) — Zoom/Meet처럼 전원 표시
-    for (const p of remoteParticipants) {
-      if (seen.has(p.identity)) continue;
-      arr.push(p); seen.add(p.identity);
-    }
+    // silent 참가자는 의도적으로 제외 — 사이드바는 본인·화면공유·최근 발화자만. 전원은 그리드 뷰에서 확인.
     return arr;
   }, [localId, remoteIdsKey, shareIdsKey, speakerIdsKey, localParticipant, remoteParticipants, screenShareTracks, recentSpeakers]);
 
