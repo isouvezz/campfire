@@ -700,6 +700,7 @@ function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: Pinne
     { onlySubscribed: false },
   );
   const speakers = useSpeakingParticipants();
+  const participantCount = useParticipants().length; // 방 전체 참여 인원(본인 포함)
   const [lastSpeakerId, setLastSpeakerId] = useState<string | null>(null);
 
   // 가장 최근 활성 화자 추적 — 잠시 멈춰도 layout이 바로 흔들리지 않도록 lastSpeakerId 유지
@@ -753,7 +754,7 @@ function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: Pinne
           width = min(부모 너비, 부모 높이 * 16/9)로 결정. 양쪽 max 제약을 동시에 만족하면서
           aspect-ratio가 깨지지 않도록 CSS spec 한계를 우회. */}
       <div
-        className="[&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+        className="relative [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
         style={{
           width: 'min(100cqi, calc(100cqb * 16 / 9))',
           aspectRatio: '16 / 9',
@@ -766,6 +767,11 @@ function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: Pinne
           onExitFocus={onExitFocus}
           faceVariant="full"
         />
+        {/* 참여 인원수 — 포커스 영상 우하단 플로팅 배지(방 전체 참여 인원) */}
+        <div className="pointer-events-none absolute bottom-2 right-2 z-30 flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">
+          <Users size={13} />
+          {participantCount}
+        </div>
       </div>
     </div>
   );
