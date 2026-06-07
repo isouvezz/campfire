@@ -59,8 +59,8 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
 
   return (
     <SpaceBackground className="flex min-h-[100dvh] flex-col text-white">
-      {/* 헤더 */}
-      <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-10">
+      {/* 헤더 — 노치/상태바 회피(safe-area-inset-top) */}
+      <header className="relative z-10 flex items-center justify-between px-6 pb-5 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] sm:px-10">
         <span className="text-lg font-extrabold tracking-tight">CAMPFIRE</span>
         {isLoggedIn ? (
           <Link
@@ -106,8 +106,8 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
         </Link>
       </main>
 
-      {/* 푸터 */}
-      <footer className="relative z-10 flex items-center justify-center gap-3 px-6 py-6 text-xs text-zinc-500">
+      {/* 푸터 — 하단 홈 인디케이터 회피(safe-area-inset-bottom) */}
+      <footer className="relative z-10 flex items-center justify-center gap-3 px-6 pt-6 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] text-xs text-zinc-500">
         <span>© 멋쟁이사자처럼</span>
         <span aria-hidden>·</span>
         <Link href="/terms" className="transition-colors hover:text-zinc-300">이용약관</Link>
