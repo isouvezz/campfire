@@ -1174,7 +1174,7 @@ function VideoControlBar({
 
   return (
     <>
-    <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-1.5 overflow-x-auto border-t border-border-strong bg-surface-panel px-2 sm:px-4 min-h-[60px] pb-[env(safe-area-inset-bottom)]">
+    <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-1.5 overflow-x-auto border-t border-border-strong bg-surface-panel px-2 sm:px-4 py-2 min-h-[60px] pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
       {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-control' : 'bg-red-600/80'}`}>
         <button
