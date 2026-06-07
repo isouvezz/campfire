@@ -793,6 +793,8 @@ function MoreActionsMenu({
   removeAllLoading,
   isScreenOn,
   onToggleScreenShare,
+  handRaised,
+  onToggleHand,
   onCallAbsent,
   onCloseLecture,
 }: {
@@ -811,6 +813,8 @@ function MoreActionsMenu({
   removeAllLoading?: boolean;
   isScreenOn?: boolean;
   onToggleScreenShare?: () => void;
+  handRaised?: boolean;
+  onToggleHand?: () => void;
   onCallAbsent?: () => void;
   onCloseLecture?: () => void;
 }) {
@@ -873,6 +877,17 @@ function MoreActionsMenu({
                 ))}
               </div>
             </div>
+            {/* 손들기·화면공유 — 모바일에서만 메뉴에 노출(데스크톱은 컨트롤바에 직접 버튼). 모바일 하단 버튼 과밀 완화. */}
+            {onToggleHand && (
+              <div className="sm:hidden">
+                <MenuItem
+                  icon={<Hand size={14} className={handRaised ? 'text-amber-500' : undefined} />}
+                  label={handRaised ? '손 내리기' : '손 들기'}
+                  active={handRaised}
+                  onClick={handle(onToggleHand)}
+                />
+              </div>
+            )}
             {onToggleScreenShare && (
               <div className="sm:hidden">
                 <MenuItem
@@ -1263,10 +1278,10 @@ function VideoControlBar({
         <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
       </div>
 
-      {/* 화면 공유 — 모바일도 아이콘 버튼으로 노출(mic/cam과 동일 패턴). 데스크톱에선 텍스트 추가. */}
+      {/* 화면 공유 — 데스크톱(sm↑)만 컨트롤바에 노출. 모바일은 ⋯ 메뉴로 이동(하단 버튼 과밀 완화). */}
       <button
         onClick={toggleScreenShare}
-        className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 justify-center ${
+        className={`hidden sm:flex h-11 w-11 sm:h-auto sm:w-auto items-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 justify-center ${
           isScreenOn
             ? 'bg-blue-600 text-white hover:bg-blue-500'
             : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
@@ -1281,10 +1296,11 @@ function VideoControlBar({
       <div className="hidden sm:block mx-1 h-6 w-px bg-control" />
       {/* 리액션은 모바일에서 숨김 — 폭 우선순위 낮음 (MoreActionsMenu에서 향후 통합 가능) */}
       <div className="hidden sm:block shrink-0"><ReactionPicker /></div>
+      {/* 손 들기 — 데스크톱(sm↑)만 컨트롤바에 노출. 모바일은 ⋯ 메뉴로 이동. */}
       <button
         onClick={toggleHand}
         aria-label={handRaised ? '손 내리기' : '손 들기'}
-        className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
+        className={`hidden sm:flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
           handRaised
             ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
             : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
@@ -1325,6 +1341,8 @@ function VideoControlBar({
           removeAllLoading={removeAllLoading}
           isScreenOn={isScreenOn}
           onToggleScreenShare={toggleScreenShare}
+          handRaised={handRaised}
+          onToggleHand={toggleHand}
           onCallAbsent={canCallAbsent ? () => setCallDialogOpen(true) : undefined}
           onCloseLecture={canCallAbsent ? () => setConfirmState({
             message: '강의를 종료하시겠습니까? 모든 참가자의 연결이 종료됩니다.',
