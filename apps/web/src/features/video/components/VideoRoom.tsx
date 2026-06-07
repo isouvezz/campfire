@@ -732,46 +732,35 @@ function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: Pinne
   }
 
   const focusedArea = (
-    <div
-      className="relative flex flex-1 items-center justify-center overflow-hidden min-h-0 min-w-0"
-      style={{ containerType: 'size' }}
-    >
-      {/* 포커스(큰 화면) 해제 버튼 — 상시 노출. 더블탭/ESC 발견성에 의존하지 않게 명시 제공.
-          좌상단(손들기 배지)·우상단(마이크/카메라 상태 칩)을 피해 상단 중앙에 두고,
-          모바일 시스템 바(상단 노치)에 가리지 않도록 safe-area-inset-top 만큼 내린다. */}
-      <button
-        type="button"
-        onClick={onExitFocus}
-        className="absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-black/80"
-        style={{ top: 'calc(0.5rem + env(safe-area-inset-top))' }}
-        aria-label="큰 화면 닫기"
-        title="큰 화면 닫기"
-      >
-        <X size={16} />
-        큰 화면 닫기
-      </button>
-      {/* 16:9 wrapper — container query 단위(cqi/cqb)로 부모 inline/block 측정 후
-          width = min(부모 너비, 부모 높이 * 16/9)로 결정. 양쪽 max 제약을 동시에 만족하면서
-          aspect-ratio가 깨지지 않도록 CSS spec 한계를 우회. */}
+    <div className="flex flex-1 flex-col overflow-hidden min-h-0 min-w-0">
       <div
-        className="relative [&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
-        style={{
-          width: 'min(100cqi, calc(100cqb * 16 / 9))',
-          aspectRatio: '16 / 9',
-        }}
+        className="flex flex-1 items-center justify-center overflow-hidden min-h-0 min-w-0"
+        style={{ containerType: 'size' }}
       >
-        <ParticipantTileWithBadge
-          trackRef={focused}
-          isPinned={isPinnedTrack(pinned, focused)}
-          onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
-          onExitFocus={onExitFocus}
-          faceVariant="full"
-        />
-        {/* 참여 인원수 — 포커스 영상 우하단 플로팅 배지(방 전체 참여 인원) */}
-        <div className="pointer-events-none absolute bottom-2 right-2 z-30 flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white">
-          <Users size={13} />
-          {participantCount}
+        {/* 16:9 wrapper — container query 단위(cqi/cqb)로 부모 inline/block 측정 후
+            width = min(부모 너비, 부모 높이 * 16/9)로 결정. 양쪽 max 제약을 동시에 만족하면서
+            aspect-ratio가 깨지지 않도록 CSS spec 한계를 우회. */}
+        <div
+          className="[&_.lk-participant-tile]:h-full [&_.lk-participant-tile]:w-full"
+          style={{
+            width: 'min(100cqi, calc(100cqb * 16 / 9))',
+            aspectRatio: '16 / 9',
+          }}
+        >
+          <ParticipantTileWithBadge
+            trackRef={focused}
+            isPinned={isPinnedTrack(pinned, focused)}
+            onTogglePin={() => onTogglePin(focused.participant.identity, focused.source)}
+            onExitFocus={onExitFocus}
+            faceVariant="full"
+          />
         </div>
+      </div>
+      {/* 참여 인원수 — 포커스 영상 아래 중앙(방 전체 참여 인원). 타일 코너 오버레이와 겹치지 않게 영상 밖에 배치.
+          화상 무대는 라이트 테마에서도 의도적 다크라 테마 토큰 대신 고정 밝은색으로 대비 확보. */}
+      <div className="flex shrink-0 items-center justify-center gap-1.5 pt-2 text-xs font-medium text-white/70">
+        <Users size={13} />
+        {participantCount}명
       </div>
     </div>
   );
