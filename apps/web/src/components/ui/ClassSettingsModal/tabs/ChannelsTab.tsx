@@ -137,15 +137,18 @@ export function ChannelsTab({ classId }: { classId: string }) {
   const archived = channels.filter((ch) => ch.isArchived);
   const settingsChannel = settingsChannelId ? channels.find((ch) => ch.id === settingsChannelId) ?? null : null;
 
-  // 사이드바와 동일한 순서: 미분류(헤더 없음) → 카테고리별(카테고리 순서대로, 이름 헤더) → 각 그룹 position순.
+  // 사이드바와 동일한 순서: 미분류 텍스트(헤더 없음) → 카테고리별 텍스트(카테고리 순서대로, 이름 헤더)
+  //  → 화상 채널 별도 섹션. 각 그룹 position순. (사이드바는 화상을 카테고리와 무관하게 따로 묶는다.)
   // 카테고리는 useChannelCategories가 position순으로 반환하지만 방어적으로 정렬한다.
   const byPosition = (a: ChannelItem, b: ChannelItem) => (a.position ?? 0) - (b.position ?? 0);
   const orderedCategories = [...(categoriesData?.categories ?? [])].sort((a, b) => a.position - b.position);
   const knownCategoryIds = new Set(orderedCategories.map((c) => c.id));
+  const activeText = active.filter((ch) => ch.type !== 'VOICE');
+  const activeVoice = active.filter((ch) => ch.type === 'VOICE').sort(byPosition);
   // categoryId가 없거나 알 수 없는 카테고리를 가리키면 미분류로 취급(사이드바 동작과 일치).
-  const uncategorizedActive = active.filter((ch) => !ch.categoryId || !knownCategoryIds.has(ch.categoryId)).sort(byPosition);
+  const uncategorizedActive = activeText.filter((ch) => !ch.categoryId || !knownCategoryIds.has(ch.categoryId)).sort(byPosition);
   const categoryGroups = orderedCategories
-    .map((cat) => ({ id: cat.id, name: cat.name, items: active.filter((ch) => ch.categoryId === cat.id).sort(byPosition) }))
+    .map((cat) => ({ id: cat.id, name: cat.name, items: activeText.filter((ch) => ch.categoryId === cat.id).sort(byPosition) }))
     .filter((group) => group.items.length > 0);
 
   function ChannelRow({ channel }: { channel: ChannelItem }) {
@@ -215,6 +218,15 @@ export function ChannelsTab({ classId }: { classId: string }) {
                 </div>
               </div>
             ))}
+            {/* 화상 채널 — 사이드바와 동일하게 카테고리와 무관한 별도 섹션 */}
+            {activeVoice.length > 0 && (
+              <div>
+                <h4 className="mb-1 truncate px-1 text-[11px] font-medium text-faint-foreground">화상 채널</h4>
+                <div className="space-y-1">
+                  {activeVoice.map((ch) => <ChannelRow key={ch.id} channel={ch} />)}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
