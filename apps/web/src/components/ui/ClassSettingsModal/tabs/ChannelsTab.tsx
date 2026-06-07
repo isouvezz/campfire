@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { Hash, Volume2, Megaphone, Settings } from 'lucide-react';
 import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
+import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
 
 interface ChannelItem {
   id: string;
@@ -13,6 +14,7 @@ interface ChannelItem {
   isPrivate: boolean;
   isArchived: boolean;
   categoryId: string | null;
+  position: number;
 }
 
 function ChannelTypeIcon({ type }: { type: string }) {
@@ -24,6 +26,7 @@ function ChannelTypeIcon({ type }: { type: string }) {
 /** 클래스 설정 > 채널 탭 — 모든 채널(비활성화 포함) 목록 및 활성/비활성 토글. 매니저/ADMIN 전용. */
 export function ChannelsTab({ classId }: { classId: string }) {
   const { toast } = useToast();
+  const { data: categoriesData } = useChannelCategories(classId);
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
@@ -134,6 +137,17 @@ export function ChannelsTab({ classId }: { classId: string }) {
   const archived = channels.filter((ch) => ch.isArchived);
   const settingsChannel = settingsChannelId ? channels.find((ch) => ch.id === settingsChannelId) ?? null : null;
 
+  // 사이드바와 동일한 순서: 미분류(헤더 없음) → 카테고리별(카테고리 순서대로, 이름 헤더) → 각 그룹 position순.
+  // 카테고리는 useChannelCategories가 position순으로 반환하지만 방어적으로 정렬한다.
+  const byPosition = (a: ChannelItem, b: ChannelItem) => (a.position ?? 0) - (b.position ?? 0);
+  const orderedCategories = [...(categoriesData?.categories ?? [])].sort((a, b) => a.position - b.position);
+  const knownCategoryIds = new Set(orderedCategories.map((c) => c.id));
+  // categoryId가 없거나 알 수 없는 카테고리를 가리키면 미분류로 취급(사이드바 동작과 일치).
+  const uncategorizedActive = active.filter((ch) => !ch.categoryId || !knownCategoryIds.has(ch.categoryId)).sort(byPosition);
+  const categoryGroups = orderedCategories
+    .map((cat) => ({ id: cat.id, name: cat.name, items: active.filter((ch) => ch.categoryId === cat.id).sort(byPosition) }))
+    .filter((group) => group.items.length > 0);
+
   function ChannelRow({ channel }: { channel: ChannelItem }) {
     const isPending = pendingIds.has(channel.id);
     return (
@@ -182,12 +196,27 @@ export function ChannelsTab({ classId }: { classId: string }) {
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           활성 채널 ({active.length})
         </h3>
-        <div className="space-y-1">
-          {active.map((ch) => <ChannelRow key={ch.id} channel={ch} />)}
-          {active.length === 0 && (
-            <p className="py-3 text-center text-xs text-muted-foreground">활성 채널이 없습니다.</p>
-          )}
-        </div>
+        {active.length === 0 ? (
+          <p className="py-3 text-center text-xs text-muted-foreground">활성 채널이 없습니다.</p>
+        ) : (
+          <div className="space-y-3">
+            {/* 미분류 채널 — 사이드바 기본 섹션과 동일하게 헤더 없이 상단 노출 */}
+            {uncategorizedActive.length > 0 && (
+              <div className="space-y-1">
+                {uncategorizedActive.map((ch) => <ChannelRow key={ch.id} channel={ch} />)}
+              </div>
+            )}
+            {/* 카테고리별 그룹 — 카테고리 순서대로, 이름 헤더 */}
+            {categoryGroups.map((group) => (
+              <div key={group.id}>
+                <h4 className="mb-1 truncate px-1 text-[11px] font-medium text-faint-foreground">{group.name}</h4>
+                <div className="space-y-1">
+                  {group.items.map((ch) => <ChannelRow key={ch.id} channel={ch} />)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       {archived.length > 0 && (
         <div>
