@@ -345,7 +345,8 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       if (channel.type !== 'LECTURE') {
       // 답장 원작성자를 멘션 수신자로 합집합(자기 답장 제외, 중복은 Set이 흡수) → user mention fanout(in-app)·
       // dispatchMentionPush(네이티브 푸시) 둘 다 커버. mentionsData(저장)는 건드리지 않는다(답장은 멘션 노드가 아님).
-      if (replyParentAuthorId && replyParentAuthorId !== socket.user.id) {
+      // DM은 제외: 상대는 dmRecipientIds로 이미 푸시되고 DM은 인앱 Notification 행을 안 씀(크로스클래스 DM 불일치 방지).
+      if (replyParentAuthorId && replyParentAuthorId !== socket.user.id && channel.type !== 'DM') {
         mentionedUserIds = Array.from(new Set([...mentionedUserIds, replyParentAuthorId]));
       }
 

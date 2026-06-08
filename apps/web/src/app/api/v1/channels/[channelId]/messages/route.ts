@@ -12,25 +12,7 @@ import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
 import { getBlockedUserIds } from '@/lib/blocks';
 import { notifyProfanity } from '@/lib/moderation/notify-profanity';
-import { buildReplyPreview } from '@campfire/shared';
-
-// 답장 참조 select(POST create·GET list 공유) + DTO 매핑.
-const replyToSelect = {
-  id: true,
-  content: true,
-  deletedAt: true,
-  user: { select: { name: true } },
-  _count: { select: { attachments: true } },
-} as const;
-
-type ReplyToDto = { id: string; userName: string; preview: string; hasAttachment: boolean; isDeleted: boolean } | null;
-function toReplyToDto(
-  r: { id: string; content: string; deletedAt: Date | null; user: { name: string }; _count: { attachments: number } } | null | undefined,
-): ReplyToDto {
-  if (!r) return null;
-  if (r.deletedAt != null) return { id: r.id, userName: r.user.name, preview: '', hasAttachment: false, isDeleted: true };
-  return { id: r.id, userName: r.user.name, preview: buildReplyPreview(r.content), hasAttachment: r._count.attachments > 0, isDeleted: false };
-}
+import { replyToSelect, toReplyToDto } from '@/lib/reply-dto';
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -333,7 +315,9 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   // LECTURE(강의 채팅, 라이브형)은 멘션 fanout/알림 skip. 그 외 채널은 #238 동작 유지(@all 푸시 커버 위해 allMentionedIds 캡처).
   if (channel.type !== 'LECTURE') {
     // 답장 원작성자를 멘션 수신자로 합집합(자기 답장 제외, 중복은 Set이 흡수) → in-app fanout·네이티브 푸시 둘 다 커버.
-    if (replyParentAuthorId && replyParentAuthorId !== session.user.id) {
+    // DM은 제외: 상대는 dmRecipientIds로 이미 푸시되고, DM은 인앱 Notification 행을 쓰지 않음
+    // (게다가 크로스클래스 DM은 enrollment 필터에 in-app 행이 걸려 push만 가는 불일치가 생김).
+    if (replyParentAuthorId && replyParentAuthorId !== session.user.id && channel.type !== 'DM') {
       mentionedUserIds = Array.from(new Set([...mentionedUserIds, replyParentAuthorId]));
     }
     try {

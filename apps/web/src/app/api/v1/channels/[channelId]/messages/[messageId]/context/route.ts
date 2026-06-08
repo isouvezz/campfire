@@ -5,6 +5,7 @@ import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { buildClassRoleMap, serializeMessageAuthor } from '@/lib/message-author';
+import { replyToSelect, toReplyToDto } from '@/lib/reply-dto';
 
 /**
  * GET /api/v1/channels/:channelId/messages/:messageId/context?limit=25
@@ -67,6 +68,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
     reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
     _count: { select: { replies: { where: { deletedAt: null } } } },
+    replyTo: { select: replyToSelect },
   } as const;
 
   // 대상 이전 메시지 (오래된 순)
@@ -143,6 +145,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       createdAt: m.createdAt.toISOString(),
       updatedAt: m.updatedAt.toISOString(),
       replyCount: m._count.replies,
+      replyTo: toReplyToDto(m.replyTo),
       attachments: m.attachments,
       reactions,
       threadLastReplyAt: threadSummary.get(m.id)?.lastReplyAt ?? null,

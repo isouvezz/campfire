@@ -62,4 +62,26 @@ describe('GET /api/v1/channels/:channelId/messages/:messageId/context — 교차
     // 핵심: 가드에서 404로 막히지 않고 컨텍스트(before/after) 쿼리까지 도달
     expect(mockPrisma.message.findMany).toHaveBeenCalled();
   });
+
+  it('컨텍스트 응답이 각 메시지의 replyTo를 직렬화한다 (화면 밖 점프 시 인용 바 유지 — H1)', async () => {
+    const targetMsg = {
+      id: 'm-x', channelId: 'ch-1', userId: 'u-2', content: '답장 본문',
+      createdAt: new Date('2026-06-07'), updatedAt: new Date('2026-06-07'), pinnedAt: null, threadId: null,
+      user: { id: 'u-2', name: 'B', globalRole: 'STUDENT', avatarUrl: null },
+      attachments: [], reactions: [], _count: { replies: 0 },
+      replyTo: { id: 'm-parent', content: '원문입니다', deletedAt: null, user: { name: 'A' }, _count: { attachments: 0 } },
+    };
+    // 1st findUnique = 가드(select createdAt/channelId), 2nd findUnique = targetMsg(include replyTo)
+    mockPrisma.message.findUnique
+      .mockResolvedValueOnce({ createdAt: new Date('2026-06-07'), channelId: 'ch-1' })
+      .mockResolvedValueOnce(targetMsg);
+    mockPrisma.message.findMany.mockResolvedValue([]); // before/after/threadSummary 전부 []
+    mockBuildRoleMap.mockResolvedValue(new Map());
+    mockSerializeAuthor.mockReturnValue({ userId: 'u-2', userName: 'B', userRole: 'STUDENT', userAvatarUrl: null });
+
+    const res = await GET(req(), ctx());
+    const json = await res.json() as { data: { id: string; replyTo: unknown }[] };
+    const m = json.data.find((d) => d.id === 'm-x');
+    expect(m?.replyTo).toEqual({ id: 'm-parent', userName: 'A', preview: '원문입니다', hasAttachment: false, isDeleted: false });
+  });
 });
