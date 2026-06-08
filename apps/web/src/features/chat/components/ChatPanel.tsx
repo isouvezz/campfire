@@ -80,6 +80,11 @@ interface ChatPanelProps {
    * 허브(3패널)처럼 외부에서 pane 3을 제어할 때 사용.
    */
   onRequestOpenThread?: (parentId: string, highlightReplyId?: string) => void;
+  /**
+   * 채널 메타(type, isPrivate, canAccessContent) 조회 함수 — ActivityHub의 임베드 ChatPanel에
+   * 공지 게시차단·비공개 잠금 게이팅 prop을 전달하기 위해 AppShell에서 주입.
+   */
+  resolveChannelMeta?: (channelId: string) => { channelType: string; isPrivate: boolean; canAccessContent: boolean } | undefined;
 }
 
 export function ChatPanel({
@@ -113,6 +118,7 @@ export function ChatPanel({
   headerBanner,
   embedded = false,
   onRequestOpenThread,
+  resolveChannelMeta,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -907,6 +913,8 @@ export function ChatPanel({
             socket={socket}
             onMarkAsRead={onMarkAsRead}
             onClose={() => setIsActivityOpen(false)}
+            resolveChannelMeta={resolveChannelMeta}
+            classRole={classRole}
             onJumpToChannel={(targetChannelId, messageId) => {
               setIsActivityOpen(false);
               if (targetChannelId === channelId) {

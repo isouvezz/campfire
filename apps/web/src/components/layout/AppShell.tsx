@@ -1187,6 +1187,13 @@ export function AppShell() {
   );
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
 
+  // 내 활동 허브의 임베드 ChatPanel에 채널 권한 정보를 전달하기 위한 resolver.
+  // channels 배열(ChannelDto)에서 type/isPrivate/canAccessContent를 lookup.
+  const resolveChannelMeta = useCallback((id: string) => {
+    const ch = channels.find((c) => c.id === id);
+    return ch ? { channelType: ch.type, isPrivate: ch.isPrivate ?? false, canAccessContent: ch.canAccessContent ?? true } : undefined;
+  }, [channels]);
+
   // 텍스트 채널·화상 채널(우측 패널) 양쪽에서 동일 props로 ChatPanel을 렌더 — prop 중복 방지.
   // channel이 null이면(채널 클릭 직후 selectedChannel 해소 전 짧은 윈도우) placeholder 깜빡임 방지용 빈 ChatPanel.
   const renderChatPanel = (channel: ChannelDto | null) => (
@@ -1238,6 +1245,7 @@ export function AppShell() {
       onNavigateDm={handleNavigateDm}
       showVoiceControlSlot={voice.activeChannelId != null && voice.activeChannelId === channel?.id}
       compactActions={channel?.type === 'VOICE'}
+      resolveChannelMeta={resolveChannelMeta}
       headerBanner={channel && channel.type === 'VOICE' ? (
         <VoiceMobileBar
           channelName={selectedChannelName ?? channel.name}

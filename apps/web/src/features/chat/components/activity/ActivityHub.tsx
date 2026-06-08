@@ -40,6 +40,8 @@ export function ActivityHub({
   onJumpToChannel,
   onMarkAsRead,
   socket = null,
+  resolveChannelMeta,
+  classRole,
 }: {
   classId: string;
   currentUserId: string;
@@ -47,6 +49,8 @@ export function ActivityHub({
   onJumpToChannel: (channelId: string, messageId: string) => void;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   socket?: Socket | null;
+  resolveChannelMeta?: (channelId: string) => { channelType: string; isPrivate: boolean; canAccessContent: boolean } | undefined;
+  classRole?: string;
 }) {
   const [selected, setSelected] = useState<ActivityItem | null>(null);
   const [mobileDetail, setMobileDetail] = useState(false);
@@ -142,6 +146,8 @@ export function ActivityHub({
             onOpenThread={(parentId, highlightReplyId) => setPane3({ parentId, highlightReplyId })}
             onClose={onClose}
             socket={socket}
+            resolveChannelMeta={resolveChannelMeta}
+            classRole={classRole}
           />
         </div>
       </div>
