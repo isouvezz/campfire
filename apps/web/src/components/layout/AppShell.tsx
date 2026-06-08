@@ -206,6 +206,11 @@ export function AppShell() {
   const [classSettingsInitialTab, setClassSettingsInitialTab] = useState<ClassSettingsTabId | undefined>(undefined);
   const openClassSettings = useCallback(() => setIsClassSettingsOpen(true), []);
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
+  // 다른 채널 메시지로 점프(알림함·검색)는 채널 전환이 먼저 끝나야 한다. targetMessageId를 즉시
+  // 세팅하면 아직 이전 채널인 상태에서 context API를 엉뚱한 채널로 호출 → 404 → "불러올 수 없습니다"
+  // 토스트가 뜬다. 스레드 답글(pendingThread)처럼 대상 channelId를 들고 있다가 현재 채널이 일치할
+  // 때만 targetMessageId로 승격한다.
+  const [pendingTarget, setPendingTarget] = useState<{ channelId: string; messageId: string } | null>(null);
   const [pendingThread, setPendingThread] = useState<{ channelId: string; parentMessageId: string; replyId: string } | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const favoriteMutation = useChannelFavorite(selectedClassId);
@@ -541,6 +546,28 @@ export function AppShell() {
       window.history.replaceState({}, '', url.pathname + url.search);
     }
   }, [searchParams]);
+
+  // 점프 대상(알림함·검색)의 채널이 현재 채널로 전환 완료되면 targetMessageId로 승격 → context 로드가
+  // 올바른 채널로 나가 404·토스트가 없다. 전환 중에는 이전 점프의 stale targetMessageId를 비워
+  // 캐시된 채널에서 잘못된 대상으로 토스트가 뜨지 않게 한다.
+  useEffect(() => {
+    if (!pendingTarget) return;
+    if (pendingTarget.channelId === (selectedChannel?.id ?? null)) {
+      setTargetMessageId(pendingTarget.messageId);
+      setPendingTarget(null);
+    } else {
+      setTargetMessageId(null);
+    }
+  }, [pendingTarget, selectedChannel?.id]);
+
+  // 접근 불가/존재하지 않는 채널 알림을 클릭하면 selectedChannel이 영영 해소되지 않아 pendingTarget이
+  // 잔존 → 이후 채널 전환마다 targetMessageId가 계속 null로 덮여 퍼머링크 점프가 깨진다. 일정 시간 내
+  // 해소되지 않으면 포기한다(정상 점프는 1초 내 승격돼 타이머가 발동하지 않음).
+  useEffect(() => {
+    if (!pendingTarget) return;
+    const t = setTimeout(() => setPendingTarget(null), 10000);
+    return () => clearTimeout(t);
+  }, [pendingTarget]);
 
   // 총 안읽은 수 — 문서 타이틀과 데스크톱 뱃지가 공유하는 단일 집계값.
   const totalUnreadCount = useMemo(() => {
@@ -1175,8 +1202,8 @@ export function AppShell() {
           // 스레드 답글: 스레드 패널을 열고 해당 답글로 스크롤
           setPendingThread({ channelId: chId, parentMessageId: parentMsgId, replyId: msgId });
         } else {
-          // 일반 메시지: 채널 내 해당 메시지로 스크롤
-          setTargetMessageId(msgId);
+          // 일반 메시지: 채널 전환 완료 후 해당 메시지로 스크롤(즉시 세팅 시 이전 채널로 context 오발사).
+          setPendingTarget({ channelId: chId, messageId: msgId });
         }
       }}
       targetMessageId={targetMessageId}
@@ -1329,7 +1356,8 @@ export function AppShell() {
                     activeClassId: selectedClassId,
                   });
                   router.push(url);
-                  setTargetMessageId(messageId);
+                  // 채널 전환 완료 후 승격 — 다른 채널 결과 클릭 시 이전 채널로 context 오발사 방지.
+                  setPendingTarget({ channelId, messageId });
                   setSearchView(null);
                 }}
                 onClose={() => setSearchView(null)}
