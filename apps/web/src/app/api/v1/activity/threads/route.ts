@@ -1,0 +1,90 @@
+import { NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { withErrorHandler } from '@/lib/api-error';
+import { canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { buildThreadItems, type ThreadAggRow } from '@/lib/activity-threads';
+
+const PAGE = 30;
+
+export const GET = withErrorHandler(async (req: Request) => {
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  const userId = session.user.id;
+  const url = new URL(req.url);
+  const classId = url.searchParams.get('classId');
+  const cursor = url.searchParams.get('cursor');
+  if (!classId) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'classId required' } }, { status: 400 });
+
+  const enrollment = await prisma.enrollment.findFirst({ where: { userId, classId }, select: { role: true } });
+  if (!enrollment && session.user.role !== 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not enrolled' } }, { status: 403 });
+  }
+
+  const candidates = await prisma.channel.findMany({
+    where: { classId, type: { notIn: ['DM', 'LECTURE'] }, isArchived: false },
+    select: { id: true, name: true, isPrivate: true, allowManagerBypass: true, classId: true },
+  });
+  const accessible: { id: string; name: string }[] = [];
+  for (const ch of candidates) {
+    const ok = await canAccessChannelContent({
+      channelId: ch.id, userId, classId: ch.classId,
+      enrollment: { role: enrollment?.role ?? 'STUDENT' }, userRole: session.user.role,
+    });
+    if (ok) accessible.push({ id: ch.id, name: ch.name });
+  }
+  const channelIds = accessible.map((c) => c.id);
+  const nameById = new Map(accessible.map((c) => [c.id, c.name]));
+  if (channelIds.length === 0) return NextResponse.json({ data: [], meta: { nextCursor: null } });
+
+  const myReplies = await prisma.message.findMany({
+    where: { channelId: { in: channelIds }, userId, threadId: { not: null }, deletedAt: null },
+    select: { threadId: true }, distinct: ['threadId'],
+  });
+  const myRoots = await prisma.message.findMany({
+    where: { channelId: { in: channelIds }, userId, threadId: null, deletedAt: null, replies: { some: { deletedAt: null } } },
+    select: { id: true },
+  });
+  const threadIdSet = new Set<string>([
+    ...myReplies.map((m) => m.threadId!).filter(Boolean),
+    ...myRoots.map((m) => m.id),
+  ]);
+  if (threadIdSet.size === 0) return NextResponse.json({ data: [], meta: { nextCursor: null } });
+  const threadIds = [...threadIdSet];
+
+  const roots = await prisma.message.findMany({
+    where: { id: { in: threadIds }, deletedAt: null },
+    select: {
+      id: true, channelId: true, content: true, createdAt: true,
+      user: { select: { id: true, name: true, avatarUrl: true } },
+      replies: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, user: { select: { id: true, name: true, avatarUrl: true } } } },
+    },
+  });
+
+  const unreadNotifs = await prisma.notification.findMany({
+    where: { userId, type: 'THREAD_REPLY', isRead: false, message: { threadId: { in: threadIds } } },
+    select: { message: { select: { threadId: true } } },
+  });
+  const unreadThreadIds = new Set(unreadNotifs.map((n) => n.message.threadId).filter(Boolean) as string[]);
+
+  const rows: ThreadAggRow[] = roots
+    .filter((r) => channelIds.includes(r.channelId))
+    .map((r) => {
+      const lastReplyAt = r.replies[0]?.createdAt ?? r.createdAt;
+      const participantMap = new Map<string, { id: string; name: string; avatarUrl: string | null }>();
+      participantMap.set(r.user.id, { id: r.user.id, name: r.user.name, avatarUrl: r.user.avatarUrl });
+      for (const rep of r.replies) participantMap.set(rep.user.id, { id: rep.user.id, name: rep.user.name, avatarUrl: rep.user.avatarUrl });
+      return {
+        rootId: r.id, channelId: r.channelId, channelName: nameById.get(r.channelId) ?? '',
+        rootUserId: r.user.id, rootUserName: r.user.name, rootContent: r.content, rootCreatedAt: r.createdAt,
+        replyCount: r.replies.length, lastReplyAt,
+        participants: [...participantMap.values()].slice(0, 5),
+        unread: unreadThreadIds.has(r.id),
+      };
+    })
+    .filter((row) => (cursor ? row.lastReplyAt.getTime() < Date.parse(cursor) : true));
+
+  const { items, nextCursor } = buildThreadItems(rows, PAGE);
+  return NextResponse.json({ data: items, meta: { nextCursor } });
+});
