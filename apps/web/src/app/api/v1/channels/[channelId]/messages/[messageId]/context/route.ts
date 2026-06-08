@@ -50,13 +50,15 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     }
   }
 
-  // 대상 메시지 조회
+  // 대상 메시지 조회 — messageId는 전역 고유이므로 반드시 이 채널 소속인지 검증해야 한다.
+  // (미검증 시 접근 가능한 아무 채널을 경유해 타 채널/타 클래스 메시지를 읽거나, 그 메시지가
+  //  before/after 사이에 끼어 UI에 노출되는 교차 채널 누수 발생.)
   const target = await prisma.message.findUnique({
     where: { id: messageId },
-    select: { createdAt: true },
+    select: { createdAt: true, channelId: true },
   });
 
-  if (!target) {
+  if (!target || target.channelId !== channelId) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Message not found' } }, { status: 404 });
   }
 

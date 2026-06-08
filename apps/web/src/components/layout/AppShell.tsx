@@ -952,6 +952,9 @@ export function AppShell() {
 
   const handleClassSelect = useCallback((classId: string) => {
     setSearchView(null);
+    // 클래스 전환 시 멘션/검색 점프 타깃 해제 — 잔존 시 다른 클래스 채널에 엉뚱한 메시지 context를
+    // 요청하는 교차 채널 누수 트리거가 됨(서버 가드와 별개의 방어심화).
+    setTargetMessageId(null);
     // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
     // 채널 목록이 로드되면 첫 채널로 리다이렉트
     router.push(`/c/${classId}/chat`);
