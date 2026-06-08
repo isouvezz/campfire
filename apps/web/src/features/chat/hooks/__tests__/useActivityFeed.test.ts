@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
+import type { Socket } from 'socket.io-client';
 import { useActivityFeed } from '../useActivityFeed';
 
 function mockFetch(map: Record<string, unknown>) {
@@ -9,9 +10,28 @@ function mockFetch(map: Record<string, unknown>) {
   })) as unknown as typeof fetch;
 }
 
+// URL에 `fail` 포함 시 ok:false로 거부, 그 외엔 map 응답. 소스별 디그레이드 검증용.
+function mockFetchWithFailing(map: Record<string, unknown>, failUrls: string[]) {
+  return vi.fn(async (url: string) => {
+    if (failUrls.some((f) => url.includes(f))) return { ok: false, json: async () => ({}) };
+    return { ok: true, json: async () => map[Object.keys(map).find((k) => url.includes(k))!] ?? { data: [] } };
+  }) as unknown as typeof fetch;
+}
+
+function makeSocket() {
+  const handlers: Record<string, ((...args: unknown[]) => void)[]> = {};
+  return {
+    on: vi.fn((event: string, cb: (...args: unknown[]) => void) => { (handlers[event] ??= []).push(cb); }),
+    off: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
+      handlers[event] = (handlers[event] ?? []).filter((h) => h !== cb);
+    }),
+    emit: (event: string, ...args: unknown[]) => { for (const h of handlers[event] ?? []) h(...args); },
+  } as unknown as Socket & { emit: (e: string, ...a: unknown[]) => void };
+}
+
 const ALL_SOURCES = {
   '/api/v1/mentions': { data: [
-    { id: 'm1', kind: 'user', channelId: 'c1', channelName: 'a', classId: 'cls-1', channelType: 'TEXT', userId: 'u', userName: 'x', content: 'hi', threadId: null, createdAt: '2026-06-08T01:00:00Z' },
+    { id: 'm1', kind: 'user', notificationId: 'notif-m1', channelId: 'c1', channelName: 'a', classId: 'cls-1', channelType: 'TEXT', userId: 'u', userName: 'x', content: 'hi', threadId: null, createdAt: '2026-06-08T01:00:00Z' },
     { id: 'm2', kind: 'user', channelId: 'c9', channelName: 'b', classId: 'cls-OTHER', channelType: 'TEXT', userId: 'u', userName: 'y', content: 'no', threadId: null, createdAt: '2026-06-08T02:00:00Z' },
   ] },
   '/api/v1/activity/threads': { data: [{ rootId: 'r1', channelId: 'c1', channelName: 'a', root: { id: 'r1', userId: 'u3', userName: 'z', content: 'k', createdAt: '2026-06-08T00:00:00Z' }, replyCount: 1, lastReplyAt: '2026-06-08T03:00:00Z', participants: [], unread: true }], meta: { nextCursor: null } },
@@ -57,10 +77,74 @@ describe('useActivityFeed', () => {
     expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBefore);
   });
 
-  it('fetch 실패 시 error=true', async () => {
+  it('전체 소스 실패 시에만 error=true', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })) as unknown as typeof fetch);
     const { result } = renderHook(() => useActivityFeed({ tab: 'dm', classId: 'cls-1', enabled: true }));
     await waitFor(() => expect(result.current.error).toBe(true));
     expect(result.current.items).toEqual([]);
+  });
+
+  it('M5: 한 소스(threads) 실패해도 나머지는 렌더되고 error=false', async () => {
+    // /activity/threads만 실패 — mention·dm은 정상 렌더, error 안 띄움.
+    vi.stubGlobal('fetch', mockFetchWithFailing(ALL_SOURCES, ['/api/v1/activity/threads']));
+    const { result } = renderHook(() => useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true }));
+    // mention 1(cls-1) + dm 1 = 2 (thread 0).
+    await waitFor(() => expect(result.current.items.length).toBe(2));
+    expect(result.current.error).toBe(false);
+    expect(result.current.items.map((i) => i.type).sort()).toEqual(['dm', 'mention']);
+  });
+
+  it('M5: /unread만 실패해도 DM 목록은 유지(unread=false 폴백)', async () => {
+    vi.stubGlobal('fetch', mockFetchWithFailing(ALL_SOURCES, ['/api/v1/unread']));
+    const { result } = renderHook(() => useActivityFeed({ tab: 'dm', classId: 'cls-1', enabled: true }));
+    await waitFor(() => expect(result.current.items.length).toBe(1));
+    expect(result.current.error).toBe(false);
+    expect(result.current.items[0]).toMatchObject({ type: 'dm', unread: false });
+  });
+
+  it('M1: markRead 성공 후 campfire:read-mentions-changed 디스패치', async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (ALL_SOURCES as Record<string, unknown>)[Object.keys(ALL_SOURCES).find((k) => url.includes(k))!] ?? { data: [] },
+    })) as unknown as typeof fetch;
+    vi.stubGlobal('fetch', fetchMock);
+    const onEvent = vi.fn();
+    window.addEventListener('campfire:read-mentions-changed', onEvent);
+    const { result } = renderHook(() => useActivityFeed({ tab: 'mention', classId: 'cls-1', enabled: true }));
+    await waitFor(() => expect(result.current.items.length).toBe(1));
+    const mentionItem = result.current.items[0]!;
+    await act(async () => { await result.current.markRead(mentionItem); });
+    expect(onEvent).toHaveBeenCalled();
+    window.removeEventListener('campfire:read-mentions-changed', onEvent);
+  });
+
+  it('M2: chat:message:received 멘션 → load 재호출', async () => {
+    const fetchMock = mockFetch(ALL_SOURCES);
+    vi.stubGlobal('fetch', fetchMock);
+    const socket = makeSocket();
+    const { result } = renderHook(() =>
+      useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true, socket, currentUserId: 'u1' }),
+    );
+    await waitFor(() => expect(result.current.items.length).toBe(3));
+    const before = (fetchMock as ReturnType<typeof vi.fn>).mock.calls.length;
+    act(() => { socket.emit('chat:message:received', { mentionedUserIds: ['u1'], channelId: 'c1' }); });
+    await waitFor(() =>
+      expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(before),
+    );
+  });
+
+  it('M3: connect 재연결 → load 재호출', async () => {
+    const fetchMock = mockFetch(ALL_SOURCES);
+    vi.stubGlobal('fetch', fetchMock);
+    const socket = makeSocket();
+    const { result } = renderHook(() =>
+      useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true, socket, currentUserId: 'u1' }),
+    );
+    await waitFor(() => expect(result.current.items.length).toBe(3));
+    const before = (fetchMock as ReturnType<typeof vi.fn>).mock.calls.length;
+    act(() => { socket.emit('connect'); });
+    await waitFor(() =>
+      expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(before),
+    );
   });
 });

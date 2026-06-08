@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Socket } from 'socket.io-client';
 import {
   normalizeMention, normalizeThread, normalizeDm, mergeActivityItems,
   type ActivityItem, type MentionApiItem, type ThreadApiItem, type DmApiItem,
 } from '../lib/activity';
 import { useBlockStore } from '../blockStore';
+import { isMentionForUser, type MentionSignal } from './_lib';
 
 export type ActivityTab = 'all' | 'dm' | 'mention' | 'thread';
 
@@ -24,17 +26,25 @@ async function fetchThreads(classId: string): Promise<ActivityItem[]> {
   return j.data.map(normalizeThread);
 }
 async function fetchDms(): Promise<ActivityItem[]> {
-  const [dmRes, unreadRes] = await Promise.all([
-    fetchJson<{ data: Array<Omit<DmApiItem, 'unread'>> }>('/api/v1/dm'),
-    fetchJson<{ data: { channelId: string; mentionCount: number }[] }>('/api/v1/unread'),
-  ]);
-  const unreadByCh = new Map(unreadRes.data.map((u) => [u.channelId, u.mentionCount]));
+  // /dm 실패는 DM 소스 전체 실패(상위 allSettled가 처리). /unread 실패는 부분 디그레이드 —
+  // DM 목록은 그대로 두고 unread만 false로 떨어뜨려 한 엔드포인트가 DM 탭 전체를 죽이지 않게.
+  const dmRes = await fetchJson<{ data: Array<Omit<DmApiItem, 'unread'>> }>('/api/v1/dm');
+  let unreadByCh = new Map<string, number>();
+  try {
+    const unreadRes = await fetchJson<{ data: { channelId: string; mentionCount: number }[] }>('/api/v1/unread');
+    unreadByCh = new Map(unreadRes.data.map((u) => [u.channelId, u.mentionCount]));
+  } catch { /* unread 미상 → 모든 DM unread=false 폴백 */ }
   return dmRes.data.map((d) => normalizeDm({ ...d, unread: (unreadByCh.get(d.channelId) ?? 0) > 0 }));
 }
 
 type Sources = { mentions: ActivityItem[]; threads: ActivityItem[]; dm: ActivityItem[] };
 
-export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; classId: string; enabled: boolean }) {
+export function useActivityFeed({
+  tab, classId, enabled, socket, currentUserId,
+}: {
+  tab: ActivityTab; classId: string; enabled: boolean;
+  socket?: Socket | null; currentUserId?: string;
+}) {
   const [sources, setSources] = useState<Sources | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -42,15 +52,26 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
   sourcesRef.current = sources;
 
   const load = useCallback(async () => {
-    setError(false);
     // 최초 로드에만 로딩 표시; 백그라운드 갱신은 조용히(stale-while-revalidate)
     if (!sourcesRef.current) setIsLoading(true);
-    try {
-      const [m, t, d] = await Promise.all([fetchMentions(classId), fetchThreads(classId), fetchDms()]);
-      setSources({ mentions: m, threads: t, dm: d });
-    // 에러 상세는 의도적으로 버림 — 소비자는 boolean error로 재시도 UI만 노출.
-    } catch { setError(true); }
-    finally { setIsLoading(false); }
+    // 소스별 디그레이드 — 한 엔드포인트 실패가 피드 전체를 죽이지 않게. 실패한 소스는 직전 값 유지.
+    const [mRes, tRes, dRes] = await Promise.allSettled([
+      fetchMentions(classId), fetchThreads(classId), fetchDms(),
+    ]);
+    const prev = sourcesRef.current;
+    const pick = (
+      res: PromiseSettledResult<ActivityItem[]>,
+      fallback: ActivityItem[],
+    ): ActivityItem[] => (res.status === 'fulfilled' ? res.value : fallback);
+    setSources({
+      mentions: pick(mRes, prev?.mentions ?? []),
+      threads: pick(tRes, prev?.threads ?? []),
+      dm: pick(dRes, prev?.dm ?? []),
+    });
+    // 세 소스가 전부 실패한 경우에만 total failure로 간주(재시도 UI). 부분 성공은 렌더.
+    const allRejected = [mRes, tRes, dRes].every((r) => r.status === 'rejected');
+    setError(allRejected);
+    setIsLoading(false);
   }, [classId]);
 
   useEffect(() => { if (enabled) load(); }, [enabled, load]);
@@ -66,6 +87,24 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
       window.removeEventListener('campfire:read-mentions-changed', refresh);
     };
   }, [enabled, load]);
+
+  // 다른 채널의 새 멘션/DM도 열린 목록에 즉시 반영 — 헤더 뱃지(useActivityUnreadBadge)와 동일 신호로 동기화.
+  useEffect(() => {
+    if (!enabled || !socket) return;
+    const onMsg = (payload: MentionSignal & { channelId: string }) => {
+      if (isMentionForUser(payload, currentUserId ?? null)) load();
+    };
+    socket.on('chat:message:received', onMsg);
+    return () => { socket.off('chat:message:received', onMsg); };
+  }, [enabled, socket, currentUserId, load]);
+
+  // reconnect 시 재동기화 — 끊긴 동안 생성된 멘션/DM/스레드답글 복원.
+  useEffect(() => {
+    if (!enabled || !socket) return;
+    const onConnect = () => load();
+    socket.on('connect', onConnect);
+    return () => { socket.off('connect', onConnect); };
+  }, [enabled, socket, load]);
 
   const blockedUserIds = useBlockStore((s) => s.blockedUserIds);
 
@@ -98,6 +137,9 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
     if (item.type === 'mention' && item.notificationId) ids.push(item.notificationId);
     if (item.type === 'thread') ids.push(...item.unreadNotificationIds);
     await Promise.all(ids.map((id) => fetch(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }).catch(() => {})));
+    // 읽음 영속화 후 헤더 뱃지·다른 뷰가 즉시 재동기화하도록 알림(badge는 refetch, feed는 조용히 reconcile).
+    // markRead→이벤트→load는 setSources만 하고 markRead를 부르지 않으므로 루프 없음.
+    if (ids.length > 0) window.dispatchEvent(new Event('campfire:read-mentions-changed'));
   }, []);
 
   return { items, isLoading, error, reload: load, markRead };

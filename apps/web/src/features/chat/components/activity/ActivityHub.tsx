@@ -118,6 +118,8 @@ export function ActivityHub({
             classId={classId}
             selectedKey={selectedKey}
             onSelect={handleSelect}
+            socket={socket}
+            currentUserId={currentUserId}
             onTabChange={() => {
               setSelected(null);
               setPane3(null);

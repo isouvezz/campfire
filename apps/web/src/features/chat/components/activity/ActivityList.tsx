@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { Socket } from 'socket.io-client';
 import { useActivityFeed, type ActivityTab } from '../../hooks/useActivityFeed';
 import { ActivityItemRow } from './ActivityItemRow';
 import { filterUnread, activityDedupeKey, type ActivityItem } from '../../lib/activity';
@@ -17,15 +18,19 @@ export function ActivityList({
   selectedKey,
   onSelect,
   onTabChange,
+  socket,
+  currentUserId,
 }: {
   classId: string;
   selectedKey: string | null;
   onSelect: (item: ActivityItem) => void;
   onTabChange?: (tab: ActivityTab) => void;
+  socket?: Socket | null;
+  currentUserId?: string;
 }) {
   const [tab, setTab] = useState<ActivityTab>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const { items, isLoading, error, reload, markRead } = useActivityFeed({ tab, classId, enabled: true });
+  const { items, isLoading, error, reload, markRead } = useActivityFeed({ tab, classId, enabled: true, socket, currentUserId });
   const shown = filterUnread(items, unreadOnly);
 
   return (
