@@ -32,6 +32,21 @@ export function pickFocusedScreenShare(
   return sids[sids.length - 1] ?? null;
 }
 
+/** 화면공유 더블클릭 시 video(없으면 컨테이너)를 브라우저 fullscreen으로. */
+export async function toggleScreenShareFullscreen(container: HTMLElement | null): Promise<void> {
+  if (!container) return;
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    const target = container.querySelector('video') ?? container;
+    if (target.requestFullscreen) await target.requestFullscreen();
+  } catch (err) {
+    console.warn('[fullscreen] toggle failed', err);
+  }
+}
+
 /**
  * ParticipantStateMonitor가 useEffect deps로 사용하는 안정된 key.
  * 동일 입력이면 동일 문자열이 반환되고, identity / isMic / isSpeaking 중 하나라도

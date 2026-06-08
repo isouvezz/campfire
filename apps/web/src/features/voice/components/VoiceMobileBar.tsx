@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Video, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Video, ChevronRight, MonitorUp } from 'lucide-react';
 import { useIsDesktop } from '@/lib/use-media-query';
 import { MobileBottomSheet } from './MobileBottomSheet';
 import { VoicePrejoinPanel } from './VoicePrejoinPanel';
@@ -25,6 +25,27 @@ interface VoiceMobileBarProps {
 export function VoiceMobileBar({ channelName, connected, isConnecting, joinError, onJoin }: VoiceMobileBarProps) {
   const [sheet, setSheet] = useState<null | 'prejoin' | 'grid'>(null);
   const isDesktop = useIsDesktop();
+  // 화면 공유 활성 — VoiceParticipants(LiveKit 컨텍스트)가 'voice-share-active'로 통지.
+  const [shareActive, setShareActive] = useState(false);
+  const prevShareRef = useRef(false);
+
+  useEffect(() => {
+    function onShare(e: Event) {
+      setShareActive((e as CustomEvent<{ active: boolean }>).detail?.active ?? false);
+    }
+    window.addEventListener('voice-share-active', onShare);
+    // 마운트(채널 복귀 포함) 시 현재 공유 상태를 요청 — 전이만 emit해 생기던 stale 방지.
+    window.dispatchEvent(new Event('voice-share-request'));
+    return () => window.removeEventListener('voice-share-active', onShare);
+  }, []);
+
+  // 새 공유 시작(rising edge) 시 카메라 시트를 자동으로 열어 모바일에서 공유를 놓치지 않게 한다.
+  // 사용자가 시트를 닫으면 다시 강제로 열지 않음(상승 에지에서만 1회).
+  useEffect(() => {
+    const rose = shareActive && !prevShareRef.current;
+    prevShareRef.current = shareActive;
+    if (rose && connected && !isDesktop) setSheet('grid');
+  }, [shareActive, connected, isDesktop]);
 
   // 그리드 시트 open/close 시 그리드 portal이 #vc-grid-slot을 재취득하도록 알림.
   useEffect(() => {
@@ -52,7 +73,11 @@ export function VoiceMobileBar({ channelName, connected, isConnecting, joinError
         className={`flex w-full items-center gap-2 border-b border-border px-4 py-3.5 text-sm dark:border-border-strong ${connected ? 'bg-green-600/15 text-green-700 dark:bg-green-900/20 dark:text-green-300' : 'bg-surface text-foreground dark:bg-popover dark:text-foreground-bright'}`}
       >
         {connected ? (
-          <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /> 통화 중 · 카메라 보기</>
+          shareActive ? (
+            <><MonitorUp size={16} className="shrink-0 animate-pulse" /> 화면 공유 중 · 보기</>
+          ) : (
+            <><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /> 통화 중 · 카메라 보기</>
+          )
         ) : (
           <><Video size={16} className="shrink-0" /> 🔊 {channelName} 화상 입장</>
         )}
@@ -63,7 +88,7 @@ export function VoiceMobileBar({ channelName, connected, isConnecting, joinError
         <VoicePrejoinPanel channelName={channelName} isConnecting={isConnecting} error={joinError} onJoin={handleJoin} />
       </MobileBottomSheet>
 
-      <MobileBottomSheet open={sheet === 'grid'} onClose={() => setSheet(null)} title="카메라">
+      <MobileBottomSheet open={sheet === 'grid'} onClose={() => setSheet(null)} title={shareActive ? '화면 공유' : '카메라'} heightClass="h-[80vh]">
         <div id="vc-grid-slot" className="h-full" />
       </MobileBottomSheet>
     </div>

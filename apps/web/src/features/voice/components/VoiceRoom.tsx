@@ -7,12 +7,16 @@ import {
   LiveKitRoom,
   RoomAudioRenderer,
   useParticipants,
+  useTracks,
+  type TrackReference,
 } from '@livekit/components-react';
+import { Track } from 'livekit-client';
 import '@livekit/components-styles';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { getMediaSettings } from '@/lib/media-settings';
 import { ParticipantStateMonitor, ParticipantPresenceMonitor, ConnectionStateMonitor } from './VoiceMonitors';
-import { ScreenShareStage, ScreenShareSelector } from './ScreenShareStage';
+import { VoiceFocusLayout } from './VoiceFocusLayout';
+import { pickFocusedScreenShare } from './_lib';
 import { VoiceTile } from './VoiceTile';
 import { VoiceControlBar } from './VoiceControlBar';
 import { VoicePiPView } from './VoicePiPView';
@@ -43,6 +47,43 @@ function VoiceParticipants() {
   const pathname = usePathname();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
 
+  // 화면공유 트랙 — 포커스 분기 판단.
+  const shareTracks = useTracks(
+    [{ source: Track.Source.ScreenShare, withPlaceholder: false }],
+    { onlySubscribed: true },
+  ) as TrackReference[];
+  const sids = shareTracks.map((t) => t.publication?.trackSid ?? t.participant.identity);
+  const sidKey = sids.join(',');
+
+  // 개인별 공유 보기 상태(닫으면 그리드로 복귀, 새 공유 시 자동 표시).
+  const [viewingSid, setViewingSid] = useState<string | null>(null);
+  const userClosedRef = useRef(false);
+  const selectShare = useCallback((sid: string) => { userClosedRef.current = false; setViewingSid(sid); }, []);
+  const closeShare = useCallback(() => { userClosedRef.current = true; setViewingSid(null); }, []);
+
+  const viewing = viewingSid && sids.includes(viewingSid) ? viewingSid : null;
+
+  // 자동 선택/정리: 공유 없으면 닫힘 리셋. 안 보고 있고 안 닫았으면 최신 자동 표시.
+  useEffect(() => {
+    if (sids.length === 0) { userClosedRef.current = false; return; }
+    if (viewing) return;
+    if (userClosedRef.current) return;
+    const next = pickFocusedScreenShare(sids, viewingSid);
+    if (next) setViewingSid(next);
+  }, [sidKey, viewing, viewingSid]);
+
+  // 모바일 바가 공유 시작을 감지해 카메라 시트를 자동으로 열고 배지를 표시하도록 신호.
+  // (#vc-grid-slot이 없어도 — 모바일 시트가 닫혀 있어도 — 이 hook은 돌아 신호가 발생한다.)
+  // 늦게 마운트한 구독자(채널 이동 후 복귀한 VoiceMobileBar)가 'voice-share-request'로
+  // 현재 상태를 물으면 즉시 재통지 — 전이만 emit해서 생기던 stale 라벨 방지.
+  const shareActive = sids.length > 0;
+  useEffect(() => {
+    const emit = () => window.dispatchEvent(new CustomEvent('voice-share-active', { detail: { active: shareActive } }));
+    emit();
+    window.addEventListener('voice-share-request', emit);
+    return () => window.removeEventListener('voice-share-request', emit);
+  }, [shareActive]);
+
   // 화상 채널 뷰가 마운트/리마운트되면 슬롯 노드가 새로 생긴다(VoiceControlBar와 동일 패턴).
   // 모바일 바텀시트는 라우트 변경과 무관하게 슬롯을 열고 닫으므로, 'vc-grid-slot-changed'
   // 이벤트로도 재탐색해 시트가 열릴 때 그리드 portal이 슬롯을 다시 잡도록 한다.
@@ -60,6 +101,26 @@ function VoiceParticipants() {
 
   if (!slot) return null;
 
+  const focusedShare = viewing
+    ? shareTracks.find((t) => (t.publication?.trackSid ?? t.participant.identity) === viewing) ?? null
+    : null;
+
+  // 포커스 모드: 공유를 보고 있으면 큰 타일 + 카메라 썸네일 스트립.
+  if (focusedShare) {
+    const otherShares = shareTracks.filter((t) => t !== focusedShare);
+    return createPortal(
+      <VoiceFocusLayout
+        focusedShare={focusedShare}
+        otherShares={otherShares}
+        participants={participants}
+        onSelectShare={selectShare}
+        onClose={closeShare}
+      />,
+      slot,
+    );
+  }
+
+  // 그리드 모드(기존).
   const n = participants.length;
   const cols = n <= 1 ? 'grid-cols-1' : n <= 4 ? 'grid-cols-2' : n <= 9 ? 'grid-cols-3' : 'grid-cols-4';
 
@@ -95,13 +156,6 @@ export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, o
   // 음성 채널 미녹화 정책이라 내부에서 사용하지 않는다. 시그너처는 호출 site
   // 호환성을 위해 VoiceRoomProps에 그대로 유지.
 
-  // 화면공유 보기 상태 — 개인별 로컬. null이면 스테이지 숨김(채팅 풀).
-  // 선택(목록/썸네일)·닫기(스테이지 X)를 ScreenShareSelector·ScreenShareStage가 공유.
-  const [viewingSid, setViewingSid] = useState<string | null>(null);
-  const userClosedRef = useRef(false);
-  const selectShare = useCallback((sid: string) => { userClosedRef.current = false; setViewingSid(sid); }, []);
-  const closeShare = useCallback(() => { userClosedRef.current = true; setViewingSid(null); }, []);
-
   const ms = getMediaSettings();
 
   return (
@@ -127,10 +181,8 @@ export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, o
       className="flex h-full flex-col"
     >
       <RoomCameraSync classId={captureClassId} />
-      <ScreenShareSelector viewingSid={viewingSid} onSelect={selectShare} />
       <VoiceParticipants />
       <VoiceControlBar onLeave={onLeave} />
-      <ScreenShareStage viewingSid={viewingSid} onSelect={selectShare} onClose={closeShare} userClosedRef={userClosedRef} />
       {showPip && <VoicePipHost onMaximize={onPipMaximize} onLeave={onPipLeave} />}
       <RoomAudioRenderer />
       <ParticipantPresenceMonitor />

@@ -208,9 +208,6 @@ export function AppShell() {
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
   const [pendingThread, setPendingThread] = useState<{ channelId: string; parentMessageId: string; replyId: string } | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  // 음성채널 화면공유 활성 여부 — VoiceRoom의 ScreenShareStage가 voice-screenshare-changed로 통지.
-  // true면 메인을 상단(공유)/하단(채팅)으로 분할.
-  const [screenShareActive, setScreenShareActive] = useState(false);
   const favoriteMutation = useChannelFavorite(selectedClassId);
   const channelHide = useChannelHide();
   const [detailChannel, setDetailChannel] = useState<ChannelDto | null>(null);
@@ -222,21 +219,6 @@ export function AppShell() {
     if (favoriteMutation.error) toast(favoriteMutation.error.message || '즐겨찾기 처리에 실패했습니다', 'error');
   }, [favoriteMutation.error, toast]);
   const branding = useClassBranding(selectedClassId);
-
-  // 음성채널 화면공유 분할 on/off — 스테이지가 실제로 보일 때(active)만 분할.
-  useEffect(() => {
-    function onShareChanged(e: Event) {
-      const active = (e as CustomEvent<{ active: boolean }>).detail?.active ?? false;
-      setScreenShareActive(active);
-    }
-    window.addEventListener('voice-screenshare-changed', onShareChanged);
-    return () => window.removeEventListener('voice-screenshare-changed', onShareChanged);
-  }, []);
-
-  // 음성 연결 종료 시 분할 해제 (스테이지가 unmount되며 count=0을 못 보낼 수 있음).
-  useEffect(() => {
-    if (!voice.connection) setScreenShareActive(false);
-  }, [voice.connection]);
 
   // 음성 입장 실패 → 사용자에게 토스트 (joinError는 useVoiceChannel가 set)
   useEffect(() => {
@@ -1325,11 +1307,6 @@ export function AppShell() {
         <div className="flex flex-1 flex-col overflow-hidden min-h-0 md:flex-row">
         <main id="main-content" className="relative flex flex-1 flex-col overflow-hidden min-w-0" role="main">
           <>
-          {/* 화면공유 스테이지 슬롯 — VoiceRoom의 ScreenShareStage가 portal로 채운다.
-              공유가 있으면 메인 상단을 분할(채팅은 하단), 없으면 숨김(채팅 풀). 음성 연결 시에만 DOM에 존재. */}
-          {voice.connection && (
-            <div id="vc-share-slot" className={screenShareActive ? 'shrink-0 h-[55%] border-b border-border-strong' : 'hidden'} />
-          )}
           <div className="min-h-0 flex-1">
           <div className={activeTab === 'chat' && !capturesActive ? 'h-full' : 'hidden'}>
             {/* 채널 클릭 → router.push 사이의 짧은 윈도우에서 placeholder가 깜빡이는 회귀 방지.
