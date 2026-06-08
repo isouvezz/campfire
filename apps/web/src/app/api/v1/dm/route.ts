@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter } from '@/lib/socket-emitter';
-import { isBlockedBy } from '@/lib/blocks';
+import { isBlockedBy, getBlockedUserIds } from '@/lib/blocks';
 import { resolveAlexBotId } from '@/lib/alex-bot';
 import {
   buildChannelUserMap,
@@ -86,11 +86,16 @@ export const GET = withErrorHandler(async () => {
   // ALEX(AI 튜터) DM은 전용 진입점(/api/v1/dm/alex 버튼)으로만 접근 — 일반 DM 목록엔 노출하지 않는다.
   const alexBotId = await resolveAlexBotId();
 
+  // 차단한 상대와의 DM은 목록에서 제외(단방향 숨김: lastMessage preview 누출 차단). 차단 0명이면 no-op.
+  // 사이드바 DM 목록도 이 라우트를 공유 — 차단=메시지 숨김+DM 거부 모델과 일관(차단 DM 비노출).
+  const blockedUserIds = new Set(await getBlockedUserIds(userId));
+
   const data = channels
     .map((ch) => {
       const otherUserId = channelUserMap.get(ch.id);
       if (!otherUserId) return null;
       if (alexBotId && otherUserId === alexBotId) return null;
+      if (blockedUserIds.has(otherUserId)) return null;
       const otherUser = userMap.get(otherUserId) ?? unknownUserFallback(otherUserId);
       return buildDmListItem({
         channelId: ch.id,

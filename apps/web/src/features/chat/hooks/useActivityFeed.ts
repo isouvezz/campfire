@@ -3,6 +3,7 @@ import {
   normalizeMention, normalizeThread, normalizeDm, mergeActivityItems,
   type ActivityItem, type MentionApiItem, type ThreadApiItem, type DmApiItem,
 } from '../lib/activity';
+import { useBlockStore } from '../blockStore';
 
 export type ActivityTab = 'all' | 'dm' | 'mention' | 'thread';
 
@@ -66,13 +67,25 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
     };
   }, [enabled, load]);
 
+  const blockedUserIds = useBlockStore((s) => s.blockedUserIds);
+
   const items = useMemo<ActivityItem[]>(() => {
     if (!sources) return [];
-    if (tab === 'mention') return sources.mentions;
-    if (tab === 'thread') return sources.threads;
-    if (tab === 'dm') return sources.dm;
-    return mergeActivityItems([sources.mentions, sources.threads, sources.dm]);
-  }, [sources, tab]);
+    // 클라 방어선(서버측이 1차) — 차단한 사용자의 항목을 한 번 더 거른다(badge/list 일관성).
+    const blocked = new Set(blockedUserIds);
+    const notBlocked = (i: ActivityItem) => {
+      if (i.type === 'mention') return !blocked.has(i.author.id);
+      if (i.type === 'thread') return !blocked.has(i.root.userId);
+      return !blocked.has(i.otherUser.id);
+    };
+    const mentions = sources.mentions.filter(notBlocked);
+    const threads = sources.threads.filter(notBlocked);
+    const dm = sources.dm.filter(notBlocked);
+    if (tab === 'mention') return mentions;
+    if (tab === 'thread') return threads;
+    if (tab === 'dm') return dm;
+    return mergeActivityItems([mentions, threads, dm]);
+  }, [sources, tab, blockedUserIds]);
 
   const markRead = useCallback(async (item: ActivityItem) => {
     // sources의 3배열에서 동일 객체를 unread=false로 (items는 sources 객체를 그대로 참조하므로 identity 매칭 유효)
