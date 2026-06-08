@@ -407,34 +407,31 @@ export function ProfileSettingsModal({
           </div>
         </div>
 
-        {/* 회원 탈퇴 — 전용 페이지로 이동(앱 심사용) */}
-        <div className="border-t border-border-strong px-6 py-4">
+        {/* 버튼 — 회원 탈퇴는 별도 섹션 없이 좌측에 작게(앱 심사용 진입점). */}
+        <div className="flex items-center justify-between gap-2 border-t border-border-strong px-6 py-4">
           <Link
             href="/account/delete"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-red-500 transition-colors hover:text-red-400 hover:underline"
+            className="text-xs text-faint-foreground transition-colors hover:text-red-500 hover:underline"
           >
-            <UserX size={14} />
             회원 탈퇴
           </Link>
-        </div>
-
-        {/* 버튼 */}
-        <div className="flex justify-end gap-2 border-t border-border-strong px-6 py-4">
-          <button
-            onClick={onClose}
-            className="rounded-lg bg-hover px-4 py-2.5 text-sm text-hover-foreground transition-colors hover:bg-control"
-          >
-            취소
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={isSaving || isUploading || !name.trim()}
-            className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:opacity-50"
-          >
-            <Check size={14} />
-            <span>{isSaving ? '저장 중...' : '저장'}</span>
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={onClose}
+              className="rounded-lg bg-hover px-4 py-2.5 text-sm text-hover-foreground transition-colors hover:bg-control"
+            >
+              취소
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={isSaving || isUploading || !name.trim()}
+              className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-500 disabled:opacity-50"
+            >
+              <Check size={14} />
+              <span>{isSaving ? '저장 중...' : '저장'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </>

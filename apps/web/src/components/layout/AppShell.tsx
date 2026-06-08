@@ -148,7 +148,7 @@ export function AppShell() {
   // 단일 LiveKit 컨텍스트 정책 — 강의·화상 채널 동시 참여 차단(카메라/마이크 경합·출석 캡쳐 오귀속·
   // 오디오 중첩 방지). 다른 컨텍스트가 활성이면 확인 후 기존을 떠나고 전환한다. resolveRoomSwitch(lib)로 판정.
   // (핸들러는 아래에서 정의하나 isAnyRoomActive가 isSwitchingRoom을 참조하므로 state는 먼저 선언.)
-  const [pendingSwitch, setPendingSwitch] = useState<{ message: string; run: () => Promise<void> } | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{ message: string; run: () => Promise<void>; confirmLabel?: string } | null>(null);
   // 전환 중(기존 leave ↔ 새 connect 사이) 양쪽 connection이 잠깐 null이 되는 구간에 isInRoom이 false로
   // 떨어져 채팅모드 카메라가 단일 장치를 재점유(전환 중 경합)하는 것을 막는 플래그.
   const [isSwitchingRoom, setIsSwitchingRoom] = useState(false);
@@ -960,15 +960,40 @@ export function AppShell() {
   }, [routeIsDm, routeChannelId]);
 
   const handleClassSelect = useCallback((classId: string) => {
-    setSearchView(null);
-    // 클래스 전환 시 멘션/검색 점프 타깃 해제 — 잔존 시 다른 클래스 채널에 엉뚱한 메시지 context를
-    // 요청하는 교차 채널 누수 트리거가 됨(서버 가드와 별개의 방어심화).
-    setTargetMessageId(null);
-    // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
-    // 채널 목록이 로드되면 첫 채널로 리다이렉트
-    router.push(`/c/${classId}/chat`);
-    setIsSidebarOpen(false);
-  }, [router]);
+    if (classId === selectedClassId) { setIsSidebarOpen(false); return; }
+    const doSwitch = () => {
+      setSearchView(null);
+      // 클래스 전환 시 멘션/검색 점프 타깃 해제 — 잔존 시 다른 클래스 채널에 엉뚱한 메시지 context를
+      // 요청하는 교차 채널 누수 트리거가 됨(서버 가드와 별개의 방어심화).
+      setTargetMessageId(null);
+      // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
+      // 채널 목록이 로드되면 첫 채널로 리다이렉트
+      router.push(`/c/${classId}/chat`);
+      setIsSidebarOpen(false);
+    };
+    // 강의·화상 채널 입장 중에는 다른 클래스로 이동 시 룸 연결이 끊기므로(단일 LiveKit 컨텍스트)
+    // 룸 전환과 동일하게 확인 후 나가고 이동한다. (입장=connection 기준 — 프리조인/랜딩은 막지 않음)
+    if (pendingSwitch) return;
+    const inLecture = Boolean(livekit.connection);
+    const inVoice = Boolean(voice.connection);
+    if (inLecture || inVoice) {
+      const ctx = inLecture ? '강의' : '화상 채널';
+      setPendingSwitch({
+        message: `${ctx}에 참여 중입니다. ${ctx}에서 나가고 다른 클래스로 이동할까요?`,
+        confirmLabel: '나가고 이동',
+        run: async () => {
+          setIsSwitchingRoom(true);
+          try {
+            if (inLecture) livekit.disconnect();
+            if (inVoice) await voice.leave();
+            doSwitch();
+          } finally { setIsSwitchingRoom(false); }
+        },
+      });
+      return;
+    }
+    doSwitch();
+  }, [router, selectedClassId, pendingSwitch, livekit.connection, livekit.disconnect, voice]);
 
   const handleChannelSelect = useCallback((channel: ChannelDto) => {
     setSearchView(null);
@@ -1446,7 +1471,7 @@ export function AppShell() {
         {pendingSwitch && (
           <ConfirmDialog
             message={pendingSwitch.message}
-            confirmLabel="나가고 참여"
+            confirmLabel={pendingSwitch.confirmLabel ?? '나가고 참여'}
             onConfirm={() => { void pendingSwitch.run(); setPendingSwitch(null); }}
             onCancel={() => setPendingSwitch(null)}
           />
