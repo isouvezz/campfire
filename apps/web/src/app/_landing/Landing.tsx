@@ -89,7 +89,9 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
         <h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl">CAMPFIRE</h1>
         <p className="mt-4 max-w-md text-base text-zinc-300 sm:text-lg">
-          멋쟁이사자처럼 교육 플랫폼 — 함께 모여 배우는 공간.
+          멋쟁이사자처럼 교육 플랫폼{' '}
+          <br className="sm:hidden" />
+          함께 모여 배우는 공간.
         </p>
         <div className="mt-9">
           <DownloadButton />
