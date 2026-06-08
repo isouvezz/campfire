@@ -81,7 +81,7 @@ export function ActivityHub({
   if (selected?.type === 'dm') {
     p2Icon = <AtSign size={14} />;
     p2Title = selected.otherUser.name;
-    p2TitleClick = () => onJumpToChannel(selected.channelId, '');
+    // DM은 채널 라우트(/chat)가 아니라 /dm 라우트라 onJumpToChannel로 이동 불가 → 타이틀 비클릭(표시만).
   } else if (selected?.type === 'mention') {
     p2Icon = <Hash size={14} />;
     p2Title = selected.channelName ?? '';
