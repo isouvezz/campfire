@@ -34,4 +34,11 @@ describe('useActivityFeed', () => {
     await waitFor(() => expect(result.current.items.length).toBe(3));
     expect(result.current.items.map((i) => i.type)).toEqual(['thread', 'dm', 'mention']);
   });
+
+  it('fetch 실패 시 error=true', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })) as unknown as typeof fetch);
+    const { result } = renderHook(() => useActivityFeed({ tab: 'dm', classId: 'cls-1', enabled: true }));
+    await waitFor(() => expect(result.current.error).toBe(true));
+    expect(result.current.items).toEqual([]);
+  });
 });

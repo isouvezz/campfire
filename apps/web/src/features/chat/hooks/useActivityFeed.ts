@@ -42,6 +42,7 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
         result = mergeActivityItems([m, t, d]);
       }
       setItems(result);
+    // 에러 상세는 의도적으로 버림 — 소비자는 boolean error로 재시도 UI만 노출.
     } catch { setError(true); }
     finally { setIsLoading(false); }
   }, [tab, classId]);
