@@ -75,7 +75,7 @@ describe('mergeActivityItems', () => {
     const thread = normalizeThread(threadApi);
     const merged = mergeActivityItems([[mentionOnRoot], [thread]]);
     expect(merged).toHaveLength(1);
-    expect(merged[0].type).toBe('thread');
+    expect(merged[0]!.type).toBe('thread');
   });
 });
 

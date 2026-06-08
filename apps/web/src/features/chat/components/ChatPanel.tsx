@@ -51,7 +51,6 @@ interface ChatPanelProps {
   onThreadRequestConsumed?: () => void;
   threadNotifications?: ThreadReplyNotification[];
   onMarkThreadRead?: (notificationId: string) => Promise<void>;
-  onMarkAllThreadRead?: () => Promise<void>;
   isFavorited?: boolean;
   onToggleFavorite?: () => void;
   onOpenChannelDetail?: () => void;
