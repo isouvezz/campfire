@@ -11,11 +11,13 @@ export function MentionContextView({
   messageId,
   channelName,
   onJumpToChannel,
+  onOpenThread,
 }: {
   channelId: string;
   messageId: string;
   channelName?: string;
   onJumpToChannel: (channelId: string, messageId: string) => void;
+  onOpenThread?: (parentId: string) => void;
 }) {
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,11 +72,15 @@ export function MentionContextView({
           messages.map((m) => (
             <div
               key={m.id}
+              role={onOpenThread ? 'button' : undefined}
+              tabIndex={onOpenThread ? 0 : undefined}
+              onClick={onOpenThread ? () => onOpenThread(m.threadId ?? m.id) : undefined}
+              onKeyDown={onOpenThread ? (e) => { if (e.key === 'Enter' || e.key === ' ') onOpenThread(m.threadId ?? m.id); } : undefined}
               className={`flex gap-3 rounded-md px-2 py-1.5 ${
                 m.id === messageId
                   ? 'bg-campfire-500/10 dark:bg-surface-active'
                   : ''
-              }`}
+              }${onOpenThread ? ' cursor-pointer hover:bg-hover' : ''}`}
             >
               <Avatar
                 name={m.userName}

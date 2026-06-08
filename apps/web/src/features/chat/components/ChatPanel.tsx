@@ -75,6 +75,11 @@ interface ChatPanelProps {
    * false(기본)면 동작 완전 동일.
    */
   embedded?: boolean;
+  /**
+   * 제공되면 메시지의 스레드 버튼 클릭 시 ChatPanel 내부 드로어 대신 이 콜백을 호출한다.
+   * 허브(3패널)처럼 외부에서 pane 3을 제어할 때 사용.
+   */
+  onRequestOpenThread?: (parentId: string, highlightReplyId?: string) => void;
 }
 
 export function ChatPanel({
@@ -107,6 +112,7 @@ export function ChatPanel({
   compactActions = false,
   headerBanner,
   embedded = false,
+  onRequestOpenThread,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -751,7 +757,7 @@ export function ChatPanel({
           currentUserRole={userRole}
           onEdit={editMessage}
           onDelete={deleteMessage}
-          onOpenThread={embedded ? undefined : handleOpenThreadFromMessage}
+          onOpenThread={onRequestOpenThread ? (msg) => onRequestOpenThread(msg.id) : (embedded ? undefined : handleOpenThreadFromMessage)}
           onSendDM={handleSendDm}
           onMention={handleMention}
           onUserMentionClick={handleUserMentionClick}
