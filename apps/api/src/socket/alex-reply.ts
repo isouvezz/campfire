@@ -19,13 +19,15 @@ import { callAlex, newAlexReqId } from '../lib/alex/client.js';
  */
 export function maybeReplyAsAlex(args: {
   io: Server;
-  channel: { type: string; name: string };
+  channel: { type: string; name: string; classId: string };
   channelId: string;
   senderId: string;
   senderName: string;
   content: string;
+  /** 발신자가 현재 보고 있는 클래스 id(= course_id 후보). 수강 검증 후 채택. */
+  contextClassId?: string;
 }): void {
-  const { io, channel, channelId, senderId, senderName, content } = args;
+  const { io, channel, channelId, senderId, senderName, content, contextClassId } = args;
 
   const botUserId = config.alex.botUserId;
   if (!botUserId) return;
@@ -44,9 +46,31 @@ export function maybeReplyAsAlex(args: {
   });
 
   void (async () => {
-    // TODO(테스트용 하드코딩): user_id/course_id. 추후 ExternalIdentity(LIKELION) + Class 매핑으로 교체.
-    const userId = '1702';
-    const courseId = 'kdt-frontend-16th';
+    // user_id: glob 신원은 SSO 로그인 시 생기는 ExternalIdentity(provider=SAAS).externalId.
+    // 비SSO 계정(이메일/비번·로컬 시드)은 glob user_id가 없으므로 username(표시명)으로 폴백한다
+    // — 클래스챗과 동일 관례. 이렇게 하면 SSO/비SSO 모두 ALEX 응답이 동작한다.
+    const identity = await prisma.externalIdentity.findFirst({
+      where: { userId: senderId, provider: 'SAAS' },
+      select: { externalId: true },
+    });
+    const userId = identity?.externalId ?? senderName;
+    if (!identity) {
+      console.warn('[alex] ExternalIdentity(SAAS) 없음 — username으로 폴백', { reqId, channelId, senderId, username: senderName });
+    }
+
+    // course_id: campfire Class.id == glob course_id(예: "kdt-python-1st"). 발신자가 지금 보고 있는
+    // 클래스(contextClassId)를 우선 쓰되, 클라이언트가 보낸 값이라 실제 수강을 검증한다(타 코스 조회 차단).
+    // 미전달/미수강이면 DM 채널 생성 시 박힌 classId로 폴백(그 클래스는 생성자=발신자가 수강 중).
+    let courseId = channel.classId;
+    if (contextClassId && contextClassId !== channel.classId) {
+      const enrolled = await prisma.enrollment.findUnique({
+        where: { userId_classId: { userId: senderId, classId: contextClassId } },
+        select: { classId: true },
+      });
+      if (enrolled) courseId = contextClassId;
+      else console.warn('[alex] contextClassId 미수강 → 채널 classId로 폴백', { reqId, channelId, contextClassId });
+    }
+    console.log('[alex] 매핑 결정', { reqId, channelId, userId, courseId });
 
     // "ALEX가 입력 중…" — 기존 typing 인디케이터 재사용. 프론트가 3초 후 자동 만료하므로
     // 답변(보통 ~9초)이 올 때까지 2초마다 재발신하고, 끝나면(성공/실패 무관) stop.

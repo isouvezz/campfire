@@ -133,7 +133,7 @@ export function ChatPanel({
     deleteMessage,
     retryMessage,
     dismissFailedMessage,
-  } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId);
+  } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId, classId);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string } | null>(null);

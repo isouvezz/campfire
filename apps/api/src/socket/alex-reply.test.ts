@@ -7,7 +7,11 @@ const { configMock } = vi.hoisted(() => ({
 vi.mock('../config/env.js', () => ({ config: configMock }));
 
 const { prismaMock } = vi.hoisted(() => ({
-  prismaMock: { message: { create: vi.fn() } },
+  prismaMock: {
+    message: { create: vi.fn() },
+    externalIdentity: { findFirst: vi.fn() },
+    enrollment: { findUnique: vi.fn() },
+  },
 }));
 vi.mock('../lib/prisma.js', () => ({ prisma: prismaMock }));
 
@@ -20,7 +24,8 @@ vi.mock('../lib/alex/client.js', () => ({
 import { maybeReplyAsAlex } from './alex-reply.js';
 
 // bot1 < user1 정렬 → 'dm:bot1:user1'. getDmParticipants는 실제(순수) 함수 사용.
-const ALEX_DM = { type: 'DM', name: 'dm:bot1:user1' };
+// classId(= course_id) = DM 채널 생성 시 박힌 클래스.
+const ALEX_DM = { type: 'DM', name: 'dm:bot1:user1', classId: 'kdt-python-1st' };
 
 function makeIo() {
   const emit = vi.fn();
@@ -39,6 +44,9 @@ const baseArgs = {
 beforeEach(() => {
   vi.clearAllMocks();
   configMock.alex.botUserId = 'bot1';
+  // 기본값: 발신자는 SSO 신원 보유(glob user_id=1903), contextClassId 검증 시 수강 중.
+  prismaMock.externalIdentity.findFirst.mockResolvedValue({ externalId: '1903' });
+  prismaMock.enrollment.findUnique.mockResolvedValue({ classId: 'enrolled' });
 });
 
 describe('maybeReplyAsAlex — 게이트', () => {
@@ -51,7 +59,7 @@ describe('maybeReplyAsAlex — 게이트', () => {
 
   it('DM이 아니면 호출 안 함', () => {
     const { io } = makeIo();
-    maybeReplyAsAlex({ io, ...baseArgs, channel: { type: 'TEXT', name: 'general' } });
+    maybeReplyAsAlex({ io, ...baseArgs, channel: { type: 'TEXT', name: 'general', classId: 'kdt-python-1st' } });
     expect(callAlexMock).not.toHaveBeenCalled();
   });
 
@@ -63,7 +71,7 @@ describe('maybeReplyAsAlex — 게이트', () => {
 
   it('참가자에 봇이 없으면 호출 안 함', () => {
     const { io } = makeIo();
-    maybeReplyAsAlex({ io, ...baseArgs, channel: { type: 'DM', name: 'dm:user1:user2' } });
+    maybeReplyAsAlex({ io, ...baseArgs, channel: { type: 'DM', name: 'dm:user1:user2', classId: 'kdt-python-1st' } });
     expect(callAlexMock).not.toHaveBeenCalled();
   });
 });
@@ -90,8 +98,8 @@ describe('maybeReplyAsAlex — 자동응답', () => {
     expect(callAlexMock).toHaveBeenCalledWith(
       expect.objectContaining({
         query: '안녕 ALEX',
-        userId: '1702',
-        courseId: 'kdt-frontend-16th',
+        userId: '1903', // ExternalIdentity(SAAS).externalId
+        courseId: 'kdt-python-1st', // 채널 classId (contextClassId 미전달)
         username: 'User One',
         reqId: expect.any(String),
       }),
@@ -118,5 +126,55 @@ describe('maybeReplyAsAlex — 자동응답', () => {
     expect(prismaMock.message.create).not.toHaveBeenCalled();
     // 타이핑 emit은 있어도, 실제 메시지 브로드캐스트는 없어야 함.
     expect(emit).not.toHaveBeenCalledWith('chat:message:received', expect.anything());
+  });
+});
+
+describe('maybeReplyAsAlex — 매핑(user_id/course_id)', () => {
+  it('ExternalIdentity(SAAS) 없으면(비SSO) username(표시명)을 user_id로 폴백', async () => {
+    prismaMock.externalIdentity.findFirst.mockResolvedValue(null);
+    callAlexMock.mockResolvedValue({ answer: 'ok' });
+    prismaMock.message.create.mockResolvedValue({
+      id: 'm4', channelId: 'c1', content: 'ok',
+      createdAt: new Date('2026-06-02T00:00:00.000Z'),
+      user: { id: 'bot1', name: 'ALEX', avatarUrl: null },
+    });
+    const { io } = makeIo();
+    maybeReplyAsAlex({ io, ...baseArgs });
+
+    await vi.waitFor(() => expect(callAlexMock).toHaveBeenCalled());
+    // senderName='User One'을 user_id로 사용 (glob 신원 없음).
+    expect(callAlexMock).toHaveBeenCalledWith(expect.objectContaining({ userId: 'User One' }));
+  });
+
+  it('contextClassId 수강 중이면 그 값을 course_id로 사용', async () => {
+    callAlexMock.mockResolvedValue({ answer: 'ok' });
+    prismaMock.message.create.mockResolvedValue({
+      id: 'm2', channelId: 'c1', content: 'ok',
+      createdAt: new Date('2026-06-02T00:00:00.000Z'),
+      user: { id: 'bot1', name: 'ALEX', avatarUrl: null },
+    });
+    const { io } = makeIo();
+    maybeReplyAsAlex({ io, ...baseArgs, contextClassId: 'cls-frontend-7' });
+
+    await vi.waitFor(() => expect(callAlexMock).toHaveBeenCalled());
+    expect(prismaMock.enrollment.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId_classId: { userId: 'user1', classId: 'cls-frontend-7' } } }),
+    );
+    expect(callAlexMock).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'cls-frontend-7' }));
+  });
+
+  it('contextClassId 미수강이면 채널 classId로 폴백', async () => {
+    prismaMock.enrollment.findUnique.mockResolvedValue(null); // 미수강
+    callAlexMock.mockResolvedValue({ answer: 'ok' });
+    prismaMock.message.create.mockResolvedValue({
+      id: 'm3', channelId: 'c1', content: 'ok',
+      createdAt: new Date('2026-06-02T00:00:00.000Z'),
+      user: { id: 'bot1', name: 'ALEX', avatarUrl: null },
+    });
+    const { io } = makeIo();
+    maybeReplyAsAlex({ io, ...baseArgs, contextClassId: 'cls-not-enrolled' });
+
+    await vi.waitFor(() => expect(callAlexMock).toHaveBeenCalled());
+    expect(callAlexMock).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'kdt-python-1st' }));
   });
 });

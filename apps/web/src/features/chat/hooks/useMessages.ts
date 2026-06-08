@@ -50,7 +50,7 @@ function setCache(channelId: string, value: CachedChannel): void {
   }
 }
 
-export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null): UseMessagesResult {
+export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null, classId?: string | null): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>(() => {
     if (!channelId) return [];
     return messageCache.get(channelId)?.messages ?? [];
@@ -78,6 +78,9 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   socketRef.current = socket;
   const currentUserRef = useRef(currentUser);
   currentUserRef.current = currentUser;
+  // 현재 보고 있는 클래스 id — sendMessage가 deps:[] (ref 패턴)라 최신값을 ref로 읽는다(ALEX course_id용).
+  const classIdRef = useRef(classId);
+  classIdRef.current = classId;
   const { toast } = useToast();
   // sliding window timestamp ms array — 사용자 송신 시도 시각.
   // 1초·1분 양쪽 슬라이딩 창에서 cap 초과면 차단.
@@ -504,7 +507,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     if (s?.connected && !attachments?.length) {
       s.emit(
         'chat:message:send',
-        { channelId: ch, content, ...(options?.mentionedUserIds?.length ? { mentionedUserIds: options.mentionedUserIds } : {}), ...(options?.replyToId ? { replyToId: options.replyToId } : {}) },
+        { channelId: ch, content, ...(options?.mentionedUserIds?.length ? { mentionedUserIds: options.mentionedUserIds } : {}), ...(options?.replyToId ? { replyToId: options.replyToId } : {}), ...(classIdRef.current ? { contextClassId: classIdRef.current } : {}) },
         (result: { ok: boolean; messageId?: string; userId?: string; userName?: string; userAvatarUrl?: string | null; userRole?: string | null; replyTo?: MessageDto['replyTo']; error?: string }) => {
           if (result.ok && result.messageId) {
             // ack 성공: 낙관적 메시지를 확정된 메시지로 교체

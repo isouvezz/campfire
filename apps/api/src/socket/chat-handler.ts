@@ -466,11 +466,12 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // ALEX(AI 튜터) DM 자동응답 — ALEX와의 DM일 때만 동작(내부에서 게이트). fire-and-forget.
       maybeReplyAsAlex({
         io,
-        channel: { type: channel.type, name: channel.name },
+        channel: { type: channel.type, name: channel.name, classId: channel.classId },
         channelId: parsed.data.channelId,
         senderId: socket.user.id,
         senderName: socket.user.name,
         content: parsed.data.content,
+        contextClassId: parsed.data.contextClassId,
       });
     } catch (err) {
       chatMessagesCounter.inc({ status: 'error' });
