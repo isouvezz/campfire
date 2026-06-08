@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTracks, useLocalParticipant } from '@livekit/components-react';
-import { Track, ParticipantEvent, type Participant } from 'livekit-client';
+import { Track, ParticipantEvent } from 'livekit-client';
 import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, Maximize2 } from 'lucide-react';
 import { isDocumentPiPSupported, requestPiPWindow } from '../lib/document-pip';
 
@@ -99,10 +99,14 @@ function DocPiPBody({ onReturn, onLeave }: { onReturn: () => void; onLeave: () =
   const [, bump] = useState(0);
   useEffect(() => {
     const onChange = () => bump((t) => t + 1);
-    const on = localParticipant.on as (e: ParticipantEvent, fn: () => void) => Participant;
-    const off = localParticipant.off as (e: ParticipantEvent, fn: () => void) => Participant;
-    for (const e of PIP_EVENTS) on(e, onChange);
-    return () => { for (const e of PIP_EVENTS) off(e, onChange); };
+    // 메서드를 변수로 추출하면 `this`가 유실돼 eventemitter3가 this._events에서 터진다.
+    // 반드시 멤버 호출 형태(localParticipant.on(...))로 호출해 this를 보존한다.
+    const p = localParticipant as unknown as {
+      on: (e: ParticipantEvent, fn: () => void) => void;
+      off: (e: ParticipantEvent, fn: () => void) => void;
+    };
+    for (const e of PIP_EVENTS) p.on(e, onChange);
+    return () => { for (const e of PIP_EVENTS) p.off(e, onChange); };
   }, [localParticipant]);
   const micOn = localParticipant.isMicrophoneEnabled;
   const camOn = localParticipant.isCameraEnabled;
