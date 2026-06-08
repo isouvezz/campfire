@@ -222,6 +222,12 @@ export function ChatPanel({
     lastConsumedThreadKey.current = null;
   }, [channelId]);
 
+  // 사이드바에서 다른 채널을 선택하면 내 활동 허브를 닫는다.
+  // channelId 변경 시 허브가 열린 채 유지되면 새 채널의 채팅이 배경으로만 전환됐다 착각할 수 있다.
+  useEffect(() => {
+    setIsActivityOpen(false);
+  }, [channelId]);
+
   // 멘션/검색 등 외부 네비게이션으로 prop targetMessageId가 갱신되면 로컬 스크롤 타깃을 비워
   // prop이 우선되도록 한다(stale 로컬 타깃이 외부 점프를 가리지 않게).
   useEffect(() => {

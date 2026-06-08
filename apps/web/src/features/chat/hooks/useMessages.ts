@@ -115,6 +115,15 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       setIsLoading(true);
     }
 
+    // targetMessageId가 설정된 상태로 채널이 마운트되는 경우(임베드 점프 등),
+    // context effect가 대상 메시지 주변 창을 로드하므로 여기서 latest fetch를 건너뜀.
+    // 두 fetch가 동시에 실행되면 latest(최신 50건)가 먼저 완료된 뒤 대상 메시지가
+    // 해당 50건에 없을 때 MessageList의 target-scroll이 "메시지를 불러올 수 없습니다" 토스트를
+    // 잘못 발생시킨다. context effect는 setIsLoading(true/false)를 자체적으로 처리한다.
+    if (targetMessageId) {
+      return;
+    }
+
     const controller = new AbortController();
 
     async function load() {
