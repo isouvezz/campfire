@@ -94,11 +94,11 @@ export function filterUnread(items: ActivityItem[], unreadOnly: boolean): Activi
 export type DetailTarget =
   | { kind: 'thread'; threadRootId: string }
   | { kind: 'dm'; dmChannelId: string }
-  | { kind: 'mention-context'; messageId: string; channelId: string };
+  | { kind: 'channel'; channelId: string; messageId: string };
 
 export function resolveDetailKind(item: ActivityItem): DetailTarget {
   if (item.type === 'thread') return { kind: 'thread', threadRootId: item.rootId };
   if (item.type === 'dm') return { kind: 'dm', dmChannelId: item.channelId };
-  if (item.threadId) return { kind: 'thread', threadRootId: item.threadId };
-  return { kind: 'mention-context', messageId: item.refMessageId, channelId: item.channelId };
+  // 멘션 → 채널 전체 채팅을 멘션 메시지로(스레드답글이면 부모 threadId로) 스크롤. 스레드 자동열기는 ActivityHub 담당.
+  return { kind: 'channel', channelId: item.channelId, messageId: item.threadId ?? item.refMessageId };
 }

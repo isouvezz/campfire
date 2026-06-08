@@ -100,12 +100,12 @@ describe('resolveDetailKind', () => {
   it('thread → thread(rootId)', () => {
     expect(resolveDetailKind(normalizeThread(threadApi))).toEqual({ kind: 'thread', threadRootId: 'msg-9' });
   });
-  it('mention(threadId 있음) → thread(threadId)', () => {
+  it('mention(threadId 있음) → channel(channelId, threadId)', () => {
     const m = normalizeMention({ ...mentionApi, threadId: 'msg-9' });
-    expect(resolveDetailKind(m)).toEqual({ kind: 'thread', threadRootId: 'msg-9' });
+    expect(resolveDetailKind(m)).toEqual({ kind: 'channel', channelId: 'ch-1', messageId: 'msg-9' });
   });
-  it('mention(threadId 없음) → mention-context(메시지)', () => {
-    expect(resolveDetailKind(normalizeMention(mentionApi))).toEqual({ kind: 'mention-context', messageId: 'msg-1', channelId: 'ch-1' });
+  it('mention(threadId 없음) → channel(channelId, refMessageId)', () => {
+    expect(resolveDetailKind(normalizeMention(mentionApi))).toEqual({ kind: 'channel', channelId: 'ch-1', messageId: 'msg-1' });
   });
   it('dm → dm(channelId)', () => {
     expect(resolveDetailKind(normalizeDm(dmApi))).toEqual({ kind: 'dm', dmChannelId: 'ch-dm-1' });
