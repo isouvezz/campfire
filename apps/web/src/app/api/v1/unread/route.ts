@@ -36,6 +36,7 @@ export const GET = withErrorHandler(async () => {
         classId: ch.classId,
         enrollment: { role: e.role },
         userRole: session.user.role,
+        channel: { isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass, isArchived: false },
       });
       if (allowed) { channelIds.push(ch.id); classIdByChannel.set(ch.id, ch.classId); }
     }

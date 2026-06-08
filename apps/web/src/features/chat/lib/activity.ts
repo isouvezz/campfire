@@ -23,6 +23,8 @@ interface ActivityItemBase { sortTime: number; unread: boolean; channelId: strin
 export interface MentionActivityItem extends ActivityItemBase {
   type: 'mention'; refMessageId: string; threadId: string | null; notificationId?: string;
   author: { id: string; name: string; avatarUrl?: string | null }; content: string; isGroup: boolean;
+  // /mentions API가 내려주는 채널 타입 — resolveChannelMeta 미스 시에도 ANNOUNCEMENT 게이팅·잠금 폴백에 사용.
+  channelType: string;
 }
 export interface ThreadActivityItem extends ActivityItemBase {
   type: 'thread'; rootId: string;
@@ -40,7 +42,7 @@ export function normalizeMention(m: MentionApiItem): MentionActivityItem {
     type: 'mention', channelId: m.channelId, channelName: m.channelName,
     refMessageId: m.id, threadId: m.threadId, notificationId: m.notificationId,
     author: { id: m.userId, name: m.userName, avatarUrl: m.userAvatarUrl ?? null },
-    content: m.content, isGroup: m.kind === 'group',
+    content: m.content, isGroup: m.kind === 'group', channelType: m.channelType,
     sortTime: Date.parse(m.createdAt),
     unread: !(m.isRead ?? false),
   };
@@ -90,8 +92,15 @@ export function mergeActivityItems(sources: ActivityItem[][]): ActivityItem[] {
   return out;
 }
 
-export function filterUnread(items: ActivityItem[], unreadOnly: boolean): ActivityItem[] {
-  return unreadOnly ? items.filter((i) => i.unread) : items;
+// unreadOnly=true면 unread 항목만 — 단, keepKeys에 든 키는 현재 unread 여부와 무관하게 유지한다.
+// '읽지않은' 필터를 세션 스냅샷으로 동작시켜, 클릭으로 읽음 처리된 항목이 즉시 사라지지 않게 한다(L5).
+export function filterUnread(
+  items: ActivityItem[],
+  unreadOnly: boolean,
+  keepKeys?: Set<string>,
+): ActivityItem[] {
+  if (!unreadOnly) return items;
+  return items.filter((i) => i.unread || (keepKeys?.has(activityDedupeKey(i)) ?? false));
 }
 
 export type DetailTarget =

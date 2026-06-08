@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, X, Hash, AtSign, MessageSquare } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ActivityList } from './ActivityList';
 import { ActivityDetail } from './ActivityDetail';
 import { ThreadPanel } from '../ThreadPanel';
 import { activityDedupeKey, type ActivityItem } from '../../lib/activity';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 function ActivityPaneHeader({ leading, icon, title, onTitleClick, close, closeMobileOnly }: {
   leading?: React.ReactNode;
@@ -49,7 +50,7 @@ export function ActivityHub({
   classId: string;
   currentUserId: string;
   onClose: () => void;
-  onJumpToChannel: (channelId: string, messageId: string) => void;
+  onJumpToChannel: (channelId: string, messageId: string, parentMessageId?: string) => void;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   socket?: Socket | null;
   resolveChannelMeta?: (channelId: string) => { channelType: string; isPrivate: boolean; canAccessContent: boolean } | undefined;
@@ -65,6 +66,17 @@ export function ActivityHub({
     : mobileDetail
       ? 'detail'
       : 'list';
+
+  // 네이티브 안드로이드 백버튼 — 허브가 열려 있는 동안 pane을 한 단계씩 되돌린다(LIFO로 ChatPanel의
+  // 허브-닫기 핸들러보다 먼저 평가). 스레드(pane3) → 상세(목록으로) → (미소비) 허브 닫기는 ChatPanel이 처리.
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    return pushBackHandler(() => {
+      if (pane3) { setPane3(null); return true; }
+      if (mobileDetail) { setMobileDetail(false); return true; }
+      return false;
+    });
+  }, [pane3, mobileDetail]);
 
   const handleSelect = (item: ActivityItem) => {
     setSelected(item);
@@ -88,7 +100,17 @@ export function ActivityHub({
   } else if (selected?.type === 'mention') {
     p2Icon = <Hash size={14} />;
     p2Title = selected.channelName ?? '';
-    p2TitleClick = () => onJumpToChannel(selected.channelId, selected.refMessageId);
+    // L3: 타이틀 점프 대상을 행-선택(resolveDetailKind)과 일치시킨다 — 스레드답글이면 부모(threadId)로 스크롤,
+    // 일반 멘션이면 refMessageId. 스레드답글은 parentMessageId(=threadId)도 함께 넘겨 타채널 점프 시
+    // AppShell이 스레드 패널을 열고 답글로 스크롤하도록(행-선택의 pane3 자동열기와 동치).
+    p2TitleClick = () => {
+      const sel = selected;
+      if (sel.threadId) {
+        onJumpToChannel(sel.channelId, sel.refMessageId, sel.threadId);
+      } else {
+        onJumpToChannel(sel.channelId, sel.refMessageId);
+      }
+    };
   } else if (selected?.type === 'thread') {
     p2Icon = <MessageSquare size={14} />;
     p2Title = '스레드';
@@ -106,6 +128,8 @@ export function ActivityHub({
             classId={classId}
             selectedKey={selectedKey}
             onSelect={handleSelect}
+            socket={socket}
+            currentUserId={currentUserId}
             onTabChange={() => {
               setSelected(null);
               setPane3(null);

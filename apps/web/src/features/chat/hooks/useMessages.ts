@@ -51,7 +51,7 @@ function setCache(channelId: string, value: CachedChannel): void {
   }
 }
 
-export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null, classId?: string | null): UseMessagesResult {
+export function useMessages(channelId: string | null, socket: Socket | null, currentUser?: { id: string; name: string; role?: string }, targetMessageId?: string | null, classId?: string | null, embedded?: boolean): UseMessagesResult {
   const [messages, setMessages] = useState<MessageDto[]>(() => {
     if (!channelId) return [];
     return messageCache.get(channelId)?.messages ?? [];
@@ -82,6 +82,10 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
   // 현재 보고 있는 클래스 id — sendMessage가 deps:[] (ref 패턴)라 최신값을 ref로 읽는다(ALEX course_id용).
   const classIdRef = useRef(classId);
   classIdRef.current = classId;
+  // 임베드(내 활동 허브) 인스턴스 여부 — 메인 인스턴스만 thread-replied window 이벤트를 dispatch한다.
+  // 둘 다 dispatch하면 useActivityFeed/Badge load가 2회 실행돼 중복 fetch. (메시지 상태 갱신은 둘 다 유지)
+  const embeddedRef = useRef(embedded);
+  embeddedRef.current = embedded;
   const { toast } = useToast();
   // sliding window timestamp ms array — 사용자 송신 시도 시각.
   // 1초·1분 양쪽 슬라이딩 창에서 cap 초과면 차단.
@@ -183,9 +187,13 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     async function loadContext() {
       setIsLoading(true);
+      setFetchError(false);
       try {
         const res = await fetch(`/api/v1/channels/${channelId}/messages/${targetMessageId}/context?limit=25`, { signal: controller.signal });
-        if (controller.signal.aborted || !res.ok) { if (!controller.signal.aborted) setIsLoading(false); return; }
+        if (controller.signal.aborted) return;
+        // 권한 상실/삭제(403·404 등) → fetchError로 ChatPanel의 오류·재시도 UI로 폴백.
+        // (일반 load() 경로와 동일한 처리 — 빈 채팅+정상 입력이 뜨던 회귀 제거)
+        if (!res.ok) { setFetchError(true); setIsLoading(false); return; }
         const json = await res.json() as {
           data: MessageDto[];
           meta: { targetIndex: number; hasMoreBefore: boolean; hasMoreAfter: boolean };
@@ -341,7 +349,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
             : m,
         ),
       );
-      window.dispatchEvent(new CustomEvent('thread-replied', { detail: payload }));
+      // 임베드 인스턴스는 이벤트 dispatch를 건너뛴다 — 메인 인스턴스가 이미 한 번 발사하므로
+      // 중복 발사를 막는다. (메시지 replyCount 갱신은 위에서 임베드도 그대로 수행)
+      if (!embeddedRef.current) {
+        window.dispatchEvent(new CustomEvent('thread-replied', { detail: payload }));
+      }
     }
 
     // 채널 생성/삭제 → AppShell에 전파

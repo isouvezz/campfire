@@ -447,6 +447,9 @@ export function ThreadPanel({
       closeLabel="스레드 닫기"
       widthClassName={widthClassName}
       hideHeader={hideHeader}
+      // 허브 pane 본문(hideHeader)일 때는 모바일 fixed 드로어/backdrop 대신 pane을 채운다.
+      // 채널 답글 아이콘이 여는 단독 드로어는 hideHeader 미전달 → embedded=false → 기존 모바일 드로어 유지.
+      embedded={hideHeader}
       dropHandlers={drop.dropHandlers}
       dropOverlay={
         drop.isDragOver ? (

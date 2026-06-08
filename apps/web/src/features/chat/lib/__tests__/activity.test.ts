@@ -33,6 +33,10 @@ describe('normalize', () => {
     expect(it_.sortTime).toBe(Date.parse('2026-06-08T01:00:00.000Z'));
     expect(it_).toMatchObject({ channelId: 'ch-1', refMessageId: 'msg-1', threadId: null, unread: true });
   });
+  it('멘션 정규화: channelType 보존(메타 미스 시 게이팅 폴백용)', () => {
+    expect(normalizeMention(mentionApi).channelType).toBe('TEXT');
+    expect(normalizeMention({ ...mentionApi, channelType: 'ANNOUNCEMENT' }).channelType).toBe('ANNOUNCEMENT');
+  });
   it('그룹멘션 isRead=true면 unread=false, notificationId 보존', () => {
     const grp = { ...mentionApi, kind: 'group' as const, notificationId: 'n-1', isRead: true };
     expect(normalizeMention(grp).unread).toBe(false);
@@ -109,6 +113,16 @@ describe('filterUnread', () => {
     const items = [normalizeThread(threadApi), readMention];
     expect(filterUnread(items, true).map((i) => i.type)).toEqual(['thread']);
     expect(filterUnread(items, false)).toHaveLength(2);
+  });
+
+  it('keepKeys에 든 키는 unread=false여도 유지(세션 스냅샷, L5)', () => {
+    const readMention = normalizeMention({ ...mentionApi, kind: 'group', notificationId: 'n', isRead: true });
+    const items = [normalizeThread(threadApi), readMention];
+    const keep = new Set([activityDedupeKey(readMention)]);
+    // 읽음 처리된 멘션도 스냅샷에 있으면 살아남음 → thread(unread) + mention(read but kept)
+    expect(filterUnread(items, true, keep).map((i) => i.type).sort()).toEqual(['mention', 'thread']);
+    // 스냅샷에 없으면 기존대로 unread만
+    expect(filterUnread(items, true, new Set()).map((i) => i.type)).toEqual(['thread']);
   });
 });
 

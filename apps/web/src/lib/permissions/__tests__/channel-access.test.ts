@@ -94,6 +94,26 @@ describe('canAccessChannelContent', () => {
     vi.mocked(prisma.channel.findUnique).mockResolvedValue(null);
     expect(await canAccessChannelContent(baseCtx)).toBe(false);
   });
+
+  it('ctx.channel에 모든 필드 제공 시 channel.findUnique 호출 없음 (L7 중복 조회 제거)', async () => {
+    // unread/route.ts · activity/threads/route.ts 가 ctx.channel 전달 시 재조회 생략 검증.
+    // public 채널: isPrivate=false → allowManagerBypass/isArchived 있으면 단락.
+    const result = await canAccessChannelContent({
+      ...baseCtx,
+      channel: { isPrivate: false, allowManagerBypass: true, isArchived: false },
+    });
+    expect(result).toBe(true);
+    expect(prisma.channel.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('ctx.channel 전달 시 archived 채널은 false 반환하고 findUnique 미호출', async () => {
+    const result = await canAccessChannelContent({
+      ...baseCtx,
+      channel: { isPrivate: false, allowManagerBypass: false, isArchived: true },
+    });
+    expect(result).toBe(false);
+    expect(prisma.channel.findUnique).not.toHaveBeenCalled();
+  });
 });
 
 describe('canManageChannelMeta', () => {
