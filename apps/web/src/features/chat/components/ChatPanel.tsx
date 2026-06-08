@@ -925,9 +925,11 @@ export function ChatPanel({
           onClose={() => setIsThreadListOpen(false)}
           unreadParentIds={unreadThreadParentIds}
           onOpenThread={(parentId) => {
+            // 스레드 목록 선택 → 스레드 패널로 바로 넘어가지 않고 채팅창에서 해당 부모 메시지 위치로
+            // 스크롤·하이라이트만(TASK-6191). 스레드 열람은 그 메시지의 '답글' 표시 탭으로.
+            setIsThreadListOpen(false);
             setLocalScrollTarget(parentId);
             setScrollNonce((n) => n + 1);
-            openThreadById(parentId, undefined, true);
           }}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
