@@ -10,9 +10,8 @@ function makeProps(overrides: Record<string, unknown> = {}) {
     channelId: 'ch1',
     isDm: false,
     showMembers: true,
-    active: { mention: false, pin: false, thread: false, members: false },
+    active: { pin: false, thread: false, members: false },
     onSearch: vi.fn(),
-    onToggleMention: vi.fn(),
     onTogglePin: vi.fn(),
     onToggleThread: vi.fn(),
     onToggleMembers: vi.fn(),
@@ -30,7 +29,8 @@ describe('ChatHeaderActionsMenu', () => {
     render(<ChatHeaderActionsMenu {...makeProps()} />);
     fireEvent.click(screen.getByLabelText('채널 메뉴'));
     expect(screen.getByText('검색')).toBeTruthy();
-    expect(screen.getByText('내 멘션')).toBeTruthy();
+    // 내 멘션은 케밥 밖(헤더 standalone 버튼)으로 분리됨 — 케밥엔 없어야 함
+    expect(screen.queryByText('내 멘션')).toBeNull();
     expect(screen.getByText('고정된 메시지')).toBeTruthy();
     expect(screen.getByText('스레드')).toBeTruthy();
     expect(screen.getByText('멤버 목록')).toBeTruthy();

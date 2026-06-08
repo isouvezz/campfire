@@ -746,16 +746,25 @@ export function ChatPanel({
               )}
               {/* 그룹 관리는 클래스 설정 모달의 '그룹' 탭으로 이동됨 */}
               </div>
-              {/* 모바일: 액션 통합 케밥 (검색·내 멘션·알림·고정·스레드·멤버) */}
+              {/* 모바일/임베드: 내 알림(@)을 케밥 밖으로 — 점이 상시 보이게 (TASK-6159) */}
+              <button
+                onClick={toggleMentionInbox}
+                className={`${compactActions ? '' : 'md:hidden'} relative rounded-lg p-2.5 transition-colors ${isMentionInboxOpen ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground hover:bg-hover hover:text-foreground-strong'}`}
+                aria-label={hasUnreadNotifications ? '내 멘션 (새 알림 있음)' : '내 멘션'}
+              >
+                <AtSign size={16} />
+                {hasUnreadNotifications && (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-surface-panel dark:ring-canvas" aria-hidden />
+                )}
+              </button>
+              {/* 모바일: 액션 통합 케밥 (검색·알림·고정·스레드·멤버) */}
               <div className={compactActions ? '' : 'md:hidden'}>
                 <ChatHeaderActionsMenu
                   channelId={channelId}
                   isDm={channelType === 'DM'}
                   showMembers={channelType !== 'DM'}
-                  active={{ mention: isMentionInboxOpen, pin: isPinPanelOpen, thread: isThreadListOpen, members: isMemberPanelOpen }}
-                  hasUnread={hasUnreadNotifications}
+                  active={{ pin: isPinPanelOpen, thread: isThreadListOpen, members: isMemberPanelOpen }}
                   onSearch={onSearchOpen}
-                  onToggleMention={toggleMentionInbox}
                   onTogglePin={togglePinPanel}
                   onToggleThread={toggleThreadListPanel}
                   onToggleMembers={toggleMemberPanel}

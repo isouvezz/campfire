@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical, Search, AtSign, Pin, MessagesSquare, Users, Check } from 'lucide-react';
+import { MoreVertical, Search, Pin, MessagesSquare, Users, Check } from 'lucide-react';
 import { NotifLevelMenuItems } from '@/components/ui/NotifLevelMenuItems';
 import { getChannelLevel, setChannelLevel, type NotifLevel } from '@/lib/notification-settings';
 import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
@@ -11,18 +11,15 @@ interface ChatHeaderActionsMenuProps {
   channelId: string;
   isDm: boolean;
   showMembers: boolean;
-  active: { mention: boolean; pin: boolean; thread: boolean; members: boolean };
-  /** 미확인 알림(멘션/스레드답글) 존재 — 케밥 트리거와 '내 멘션' 행에 빨간 점. */
-  hasUnread?: boolean;
+  active: { pin: boolean; thread: boolean; members: boolean };
   onSearch?: () => void;
-  onToggleMention: () => void;
   onTogglePin: () => void;
   onToggleThread: () => void;
   onToggleMembers: () => void;
 }
 
 /**
- * 모바일 채팅 헤더의 액션 통합 케밥(⋮) — 검색·내 멘션·고정·스레드·멤버·알림 설정을 한 메뉴에.
+ * 모바일 채팅 헤더의 액션 통합 케밥(⋮) — 검색·고정·스레드·멤버·알림 설정을 한 메뉴에.
  * 데스크톱은 기존 아이콘 행을 그대로 쓰고, 좁은 모바일에서만 이 케밥으로 대체(아이콘 나열 길이 축소).
  * body 포털 + fixed로 헤더 overflow 클리핑 회피(ChannelNotifBellMenu 패턴).
  */
@@ -31,9 +28,7 @@ export function ChatHeaderActionsMenu({
   isDm,
   showMembers,
   active,
-  hasUnread = false,
   onSearch,
-  onToggleMention,
   onTogglePin,
   onToggleThread,
   onToggleMembers,
@@ -94,21 +89,17 @@ export function ChatHeaderActionsMenu({
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="relative rounded-lg p-2.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
-        aria-label={hasUnread ? '채널 메뉴 (새 알림 있음)' : '채널 메뉴'}
+        aria-label="채널 메뉴"
         aria-haspopup="menu"
         aria-expanded={open}
       >
         <MoreVertical size={20} />
-        {hasUnread && !open && (
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-canvas" aria-hidden />
-        )}
       </button>
       {open && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="fixed z-50 w-56 rounded-lg border border-border-strong bg-surface-raised py-1 shadow-xl" style={style} role="menu">
             {onSearch && <MenuRow icon={<Search size={16} />} label="검색" onClick={() => run(onSearch)} />}
-            <MenuRow icon={<AtSign size={16} />} label="내 멘션" active={active.mention} onClick={() => run(onToggleMention)} trailing={hasUnread ? <span className="h-2 w-2 rounded-full bg-[#f04747]" aria-label="새 알림" /> : undefined} />
             <MenuRow icon={<Pin size={16} />} label="고정된 메시지" active={active.pin} onClick={() => run(onTogglePin)} />
             <MenuRow icon={<MessagesSquare size={16} />} label="스레드" active={active.thread} onClick={() => run(onToggleThread)} />
             {showMembers && (
