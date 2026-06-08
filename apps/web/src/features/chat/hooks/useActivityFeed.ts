@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   normalizeMention, normalizeThread, normalizeDm, mergeActivityItems,
   type ActivityItem, type MentionApiItem, type ThreadApiItem, type DmApiItem,
@@ -31,27 +31,26 @@ async function fetchDms(): Promise<ActivityItem[]> {
   return dmRes.data.map((d) => normalizeDm({ ...d, unread: (unreadByCh.get(d.channelId) ?? 0) > 0 }));
 }
 
+type Sources = { mentions: ActivityItem[]; threads: ActivityItem[]; dm: ActivityItem[] };
+
 export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; classId: string; enabled: boolean }) {
-  const [items, setItems] = useState<ActivityItem[]>([]);
+  const [sources, setSources] = useState<Sources | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
 
   const load = useCallback(async () => {
-    setIsLoading(true); setError(false);
+    setError(false);
+    // 최초 로드에만 로딩 표시; 백그라운드 갱신은 조용히(stale-while-revalidate)
+    if (!sourcesRef.current) setIsLoading(true);
     try {
-      let result: ActivityItem[];
-      if (tab === 'mention') result = await fetchMentions(classId);
-      else if (tab === 'thread') result = await fetchThreads(classId);
-      else if (tab === 'dm') result = await fetchDms();
-      else {
-        const [m, t, d] = await Promise.all([fetchMentions(classId), fetchThreads(classId), fetchDms()]);
-        result = mergeActivityItems([m, t, d]);
-      }
-      setItems(result);
+      const [m, t, d] = await Promise.all([fetchMentions(classId), fetchThreads(classId), fetchDms()]);
+      setSources({ mentions: m, threads: t, dm: d });
     // 에러 상세는 의도적으로 버림 — 소비자는 boolean error로 재시도 UI만 노출.
     } catch { setError(true); }
     finally { setIsLoading(false); }
-  }, [tab, classId]);
+  }, [classId]);
 
   useEffect(() => { if (enabled) load(); }, [enabled, load]);
 
@@ -62,8 +61,21 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
     return () => window.removeEventListener('thread-replied', refresh);
   }, [enabled, load]);
 
+  const items = useMemo<ActivityItem[]>(() => {
+    if (!sources) return [];
+    if (tab === 'mention') return sources.mentions;
+    if (tab === 'thread') return sources.threads;
+    if (tab === 'dm') return sources.dm;
+    return mergeActivityItems([sources.mentions, sources.threads, sources.dm]);
+  }, [sources, tab]);
+
   const markRead = useCallback(async (item: ActivityItem) => {
-    setItems((prev) => prev.map((i) => (i === item ? { ...i, unread: false } : i)));
+    // sources의 3배열에서 동일 객체를 unread=false로 (items는 sources 객체를 그대로 참조하므로 identity 매칭 유효)
+    setSources((cur) => {
+      if (!cur) return cur;
+      const upd = (arr: ActivityItem[]) => arr.map((i) => (i === item ? { ...i, unread: false } : i));
+      return { mentions: upd(cur.mentions), threads: upd(cur.threads), dm: upd(cur.dm) };
+    });
     const ids: string[] = [];
     if (item.type === 'mention' && item.notificationId) ids.push(item.notificationId);
     if (item.type === 'thread') ids.push(...item.unreadNotificationIds);

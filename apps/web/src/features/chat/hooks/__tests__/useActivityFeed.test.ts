@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook, waitFor, act } from '@testing-library/react';
 import { useActivityFeed } from '../useActivityFeed';
 
 function mockFetch(map: Record<string, unknown>) {
@@ -9,30 +9,52 @@ function mockFetch(map: Record<string, unknown>) {
   })) as unknown as typeof fetch;
 }
 
+const ALL_SOURCES = {
+  '/api/v1/mentions': { data: [
+    { id: 'm1', kind: 'user', channelId: 'c1', channelName: 'a', classId: 'cls-1', channelType: 'TEXT', userId: 'u', userName: 'x', content: 'hi', threadId: null, createdAt: '2026-06-08T01:00:00Z' },
+    { id: 'm2', kind: 'user', channelId: 'c9', channelName: 'b', classId: 'cls-OTHER', channelType: 'TEXT', userId: 'u', userName: 'y', content: 'no', threadId: null, createdAt: '2026-06-08T02:00:00Z' },
+  ] },
+  '/api/v1/activity/threads': { data: [{ rootId: 'r1', channelId: 'c1', channelName: 'a', root: { id: 'r1', userId: 'u3', userName: 'z', content: 'k', createdAt: '2026-06-08T00:00:00Z' }, replyCount: 1, lastReplyAt: '2026-06-08T03:00:00Z', participants: [], unread: true }], meta: { nextCursor: null } },
+  '/api/v1/dm': { data: [{ channelId: 'dm1', otherUser: { id: 'u5', name: 'm', avatarUrl: null }, lastMessage: { content: 'yo', createdAt: '2026-06-08T02:00:00Z' }, lastMessageAt: '2026-06-08T02:00:00Z', unread: false }] },
+  '/api/v1/unread': { data: [] },
+};
+
 beforeEach(() => vi.unstubAllGlobals());
 
 describe('useActivityFeed', () => {
   it('mention 탭: /mentions 호출 + 현재 classId만 필터', async () => {
-    vi.stubGlobal('fetch', mockFetch({
-      '/api/v1/mentions': { data: [
-        { id: 'm1', kind: 'user', channelId: 'c1', channelName: 'a', classId: 'cls-1', channelType: 'TEXT', userId: 'u', userName: 'x', content: 'hi', threadId: null, createdAt: '2026-06-08T01:00:00Z' },
-        { id: 'm2', kind: 'user', channelId: 'c9', channelName: 'b', classId: 'cls-OTHER', channelType: 'TEXT', userId: 'u', userName: 'y', content: 'no', threadId: null, createdAt: '2026-06-08T02:00:00Z' },
-      ] },
-    }));
+    vi.stubGlobal('fetch', mockFetch(ALL_SOURCES));
     const { result } = renderHook(() => useActivityFeed({ tab: 'mention', classId: 'cls-1', enabled: true }));
     await waitFor(() => expect(result.current.items.length).toBe(1));
     expect(result.current.items[0]).toMatchObject({ type: 'mention', refMessageId: 'm1' });
   });
 
   it('all 탭: 3개 소스 병합', async () => {
-    vi.stubGlobal('fetch', mockFetch({
-      '/api/v1/mentions': { data: [{ id: 'm1', kind: 'user', channelId: 'c1', channelName: 'a', classId: 'cls-1', channelType: 'TEXT', userId: 'u', userName: 'x', content: 'hi', threadId: null, createdAt: '2026-06-08T01:00:00Z' }] },
-      '/api/v1/activity/threads': { data: [{ rootId: 'r1', channelId: 'c1', channelName: 'a', root: { id: 'r1', userId: 'u3', userName: 'z', content: 'k', createdAt: '2026-06-08T00:00:00Z' }, replyCount: 1, lastReplyAt: '2026-06-08T03:00:00Z', participants: [], unread: true }], meta: { nextCursor: null } },
-      '/api/v1/dm': { data: [{ channelId: 'dm1', otherUser: { id: 'u5', name: 'm', avatarUrl: null }, lastMessage: { content: 'yo', createdAt: '2026-06-08T02:00:00Z' }, lastMessageAt: '2026-06-08T02:00:00Z', unread: false }] },
-    }));
+    vi.stubGlobal('fetch', mockFetch(ALL_SOURCES));
     const { result } = renderHook(() => useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true }));
     await waitFor(() => expect(result.current.items.length).toBe(3));
     expect(result.current.items.map((i) => i.type)).toEqual(['thread', 'dm', 'mention']);
+  });
+
+  it('탭 전환 시 추가 fetch 없음 (소스 1회 fetch, 클라이언트 파생)', async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (ALL_SOURCES as Record<string, unknown>)[Object.keys(ALL_SOURCES).find((k) => url.includes(k))!] ?? { data: [] },
+    })) as unknown as typeof fetch;
+    vi.stubGlobal('fetch', fetchMock);
+
+    type Props = { tab: 'all' | 'mention' | 'thread' | 'dm' };
+    const { result, rerender } = renderHook(
+      ({ tab }: Props) => useActivityFeed({ tab, classId: 'cls-1', enabled: true }),
+      { initialProps: { tab: 'all' } as Props },
+    );
+    await waitFor(() => expect(result.current.items.length).toBe(3));
+    const callsBefore = (fetchMock as ReturnType<typeof vi.fn>).mock.calls.length;
+
+    // 탭 전환 — fetch 추가 없이 items만 바뀌어야 함
+    act(() => rerender({ tab: 'mention' }));
+    await waitFor(() => expect(result.current.items.length).toBe(1));
+    expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBefore);
   });
 
   it('fetch 실패 시 error=true', async () => {

@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Socket } from 'socket.io-client';
+import { isMentionForUser, type MentionSignal } from './_lib';
 
 // 헤더 "내 활동" 버튼의 미읽음 합산 뱃지.
 // = 현재 클래스의 멘션 미읽음(/unread, classId===현재) + DM 미읽음(/unread, classId===null)
 //   + 안읽은 스레드 수(/activity/threads). 크로스클래스 멘션은 제외.
-export function useActivityUnreadBadge({ classId, enabled }: { classId: string; enabled: boolean }) {
+export function useActivityUnreadBadge({
+  classId,
+  enabled,
+  socket,
+  currentUserId,
+}: {
+  classId: string;
+  enabled: boolean;
+  socket?: Socket | null;
+  currentUserId?: string;
+}) {
   const [count, setCount] = useState(0);
   const load = useCallback(async () => {
     try {
@@ -30,7 +42,21 @@ export function useActivityUnreadBadge({ classId, enabled }: { classId: string; 
     if (!enabled) return;
     const refresh = () => load();
     window.addEventListener('thread-replied', refresh);
-    return () => window.removeEventListener('thread-replied', refresh);
+    window.addEventListener('campfire:read-mentions-changed', refresh);
+    return () => {
+      window.removeEventListener('thread-replied', refresh);
+      window.removeEventListener('campfire:read-mentions-changed', refresh);
+    };
   }, [enabled, load]);
+
+  useEffect(() => {
+    if (!enabled || !socket) return;
+    const onMsg = (payload: MentionSignal & { channelId: string }) => {
+      if (isMentionForUser(payload, currentUserId ?? null)) load();
+    };
+    socket.on('chat:message:received', onMsg);
+    return () => { socket.off('chat:message:received', onMsg); };
+  }, [enabled, socket, currentUserId, load]);
+
   return count;
 }

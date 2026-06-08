@@ -144,7 +144,7 @@ export function ChatPanel({
     dismissFailedMessage,
   } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId, classId);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
-  const activityUnread = useActivityUnreadBadge({ classId: classId ?? '', enabled: !embedded && !!classId });
+  const activityUnread = useActivityUnreadBadge({ classId: classId ?? '', enabled: !embedded && !!classId, socket, currentUserId: currentUser?.id });
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string } | null>(null);
   const [threadHighlightReplyId, setThreadHighlightReplyId] = useState<string | null>(null);
