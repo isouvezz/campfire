@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, CornerUpLeft, UserX, Flag, MoreHorizontal, SmilePlus } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, UserX, Flag, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PortalPopover } from '@/components/ui/PortalPopover';
 import type { MessageDto } from '@campfire/shared';
@@ -236,95 +236,15 @@ const MessageItem = memo(function MessageItem({
   }, [showMobileMenu]);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Swipe-to-reply gesture state
-  const [swipeTranslateX, setSwipeTranslateX] = useState(0);
-  const [isSnappingBack, setIsSnappingBack] = useState(false);
-  const gestureRef = useRef<{
-    startX: number;
-    startY: number;
-    /** null = undecided, 'horizontal' = locked as right-swipe, 'vertical' = locked as scroll */
-    direction: 'horizontal' | 'vertical' | null;
-    triggered: boolean;
-  } | null>(null);
-
-  const SWIPE_DIRECTION_LOCK_PX = 8;  // min dx before locking horizontal
-  const SWIPE_MAX_TRANSLATE_PX = 80;  // cap visual pull
-  const SWIPE_TRIGGER_PX = 56;        // threshold to fire reply
-
-  function handleTouchStart(e: React.TouchEvent) {
+  // 모바일 롱프레스 → 컨텍스트 메뉴. (이전의 스와이프-답장 제스처는 제거됨 — 답장은 롱프레스 메뉴/hover 메뉴로.)
+  function handleTouchStart() {
     if (isOptimistic) return;
-    const touch = e.touches[0];
-    if (!touch) return;
-    gestureRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      direction: null,
-      triggered: false,
-    };
     longPressRef.current = setTimeout(() => { hapticLight(); setShowMobileMenu(true); }, MOBILE_LONG_PRESS_DURATION_MS);
   }
 
-  function handleTouchMove(e: React.TouchEvent) {
-    // Always cancel long-press on any movement
+  // 이동/종료 시 롱프레스 타이머 취소(스크롤·탭과 충돌 방지).
+  function cancelLongPress() {
     if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; }
-
-    const g = gestureRef.current;
-    if (!g) return;
-    const touch = e.touches[0];
-    if (!touch) return;
-
-    const dx = touch.clientX - g.startX;
-    const dy = touch.clientY - g.startY;
-
-    // Direction lock — decide once
-    if (g.direction === null) {
-      const absDx = Math.abs(dx);
-      const absDy = Math.abs(dy);
-      if (absDy > absDx) {
-        // Vertical scroll — hand off to browser immediately, do nothing
-        g.direction = 'vertical';
-        return;
-      }
-      if (absDx > SWIPE_DIRECTION_LOCK_PX && dx > 0) {
-        // Clear rightward horizontal — lock as swipe
-        g.direction = 'horizontal';
-      } else {
-        // Not enough movement yet — undecided, do nothing
-        return;
-      }
-    }
-
-    if (g.direction !== 'horizontal') return;
-
-    // Only rightward swipe
-    const clampedDx = Math.max(0, Math.min(dx, SWIPE_MAX_TRANSLATE_PX));
-    setSwipeTranslateX(clampedDx);
-
-    // Haptic nudge at threshold
-    if (!g.triggered && clampedDx >= SWIPE_TRIGGER_PX) {
-      hapticLight();
-      g.triggered = true;
-    }
-  }
-
-  function handleTouchEnd() {
-    if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; }
-
-    const g = gestureRef.current;
-    gestureRef.current = null;
-
-    if (g?.direction === 'horizontal') {
-      if (swipeTranslateX >= SWIPE_TRIGGER_PX) {
-        onReply?.(msg);
-      }
-      if (swipeTranslateX > 0) {
-        // Animate snap-back
-        setIsSnappingBack(true);
-        setSwipeTranslateX(0);
-        // Remove snapping flag after transition completes (200ms)
-        setTimeout(() => setIsSnappingBack(false), 220);
-      }
-    }
   }
 
   return (
@@ -347,8 +267,8 @@ const MessageItem = memo(function MessageItem({
           mentionsMe,
         })}
         onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onTouchMove={handleTouchMove}
+        onTouchEnd={cancelLongPress}
+        onTouchMove={cancelLongPress}
       >
         {/* 데스크톱: hover 메뉴 */}
         {!isOptimistic && !isEditing && (
@@ -627,22 +547,7 @@ const MessageItem = memo(function MessageItem({
           />
         )}
 
-        {/* Swipe-to-reply: reply arrow revealed as user pulls right */}
-        {swipeTranslateX > 0 && (
-          <div
-            className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-orange-600 dark:text-orange-400 pointer-events-none"
-            style={{ opacity: Math.min(swipeTranslateX / SWIPE_TRIGGER_PX, 1), width: 32 }}
-            aria-hidden
-          >
-            <CornerUpLeft size={20} />
-          </div>
-        )}
-        <div
-          className="flex gap-3"
-          style={swipeTranslateX > 0 || isSnappingBack
-            ? { transform: `translateX(${swipeTranslateX}px)`, transition: isSnappingBack ? 'transform 0.2s ease-out' : 'none' }
-            : undefined}
-        >
+        <div className="flex gap-3">
           <div className="w-10 flex-shrink-0">
             {isGroupStart ? (
               <ClickableUser userId={msg.userId} userName={getMessageDisplayName(msg.userName)} userAvatarUrl={msg.userAvatarUrl} userRole={msg.userRole ?? undefined} userStatus={getUserStatus?.(msg.userId)} currentUserId={currentUserId} onSendDM={onSendDM ?? noop} onMention={onMention ?? noop}>
