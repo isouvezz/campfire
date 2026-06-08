@@ -1,0 +1,104 @@
+// 내 활동 허브의 순수 로직: API 응답 → 정규화된 ActivityItem, 탭 병합/dedupe, 우측 상세 라우팅.
+// UI/네트워크 없음 — 전부 단위 테스트 가능.
+
+export interface MentionApiItem {
+  id: string; kind: 'user' | 'group'; notificationId?: string; isRead?: boolean;
+  channelId: string; channelName: string; classId: string; channelType: string;
+  userId: string; userName: string; userAvatarUrl?: string | null;
+  content: string; threadId: string | null; groupNames?: string[]; groupSlugs?: string[]; createdAt: string;
+}
+export interface ThreadApiItem {
+  rootId: string; channelId: string; channelName: string;
+  root: { id: string; userId: string; userName: string; content: string; createdAt: string };
+  replyCount: number; lastReplyAt: string;
+  participants: { id: string; name: string; avatarUrl?: string | null }[]; unread: boolean;
+}
+export interface DmApiItem {
+  channelId: string; otherUser: { id: string; name: string; avatarUrl?: string | null };
+  lastMessage: { content: string; createdAt: string } | null; lastMessageAt: string; unread: boolean;
+}
+
+interface ActivityItemBase { sortTime: number; unread: boolean; channelId: string; channelName?: string; }
+export interface MentionActivityItem extends ActivityItemBase {
+  type: 'mention'; refMessageId: string; threadId: string | null; notificationId?: string;
+  author: { id: string; name: string; avatarUrl?: string | null }; content: string; isGroup: boolean;
+}
+export interface ThreadActivityItem extends ActivityItemBase {
+  type: 'thread'; rootId: string;
+  root: { id: string; userId: string; userName: string; content: string; createdAt: string };
+  replyCount: number; participants: { id: string; name: string; avatarUrl?: string | null }[];
+}
+export interface DmActivityItem extends ActivityItemBase {
+  type: 'dm'; otherUser: { id: string; name: string; avatarUrl?: string | null }; lastMessageContent: string;
+}
+export type ActivityItem = MentionActivityItem | ThreadActivityItem | DmActivityItem;
+
+export function normalizeMention(m: MentionApiItem): MentionActivityItem {
+  return {
+    type: 'mention', channelId: m.channelId, channelName: m.channelName,
+    refMessageId: m.id, threadId: m.threadId, notificationId: m.notificationId,
+    author: { id: m.userId, name: m.userName, avatarUrl: m.userAvatarUrl ?? null },
+    content: m.content, isGroup: m.kind === 'group',
+    sortTime: Date.parse(m.createdAt),
+    unread: m.kind === 'group' ? !(m.isRead ?? false) : true,
+  };
+}
+
+export function normalizeThread(t: ThreadApiItem): ThreadActivityItem {
+  return {
+    type: 'thread', channelId: t.channelId, channelName: t.channelName, rootId: t.rootId,
+    root: t.root, replyCount: t.replyCount, participants: t.participants,
+    sortTime: Date.parse(t.lastReplyAt), unread: t.unread,
+  };
+}
+
+export function normalizeDm(d: DmApiItem): DmActivityItem {
+  return {
+    type: 'dm', channelId: d.channelId, otherUser: d.otherUser,
+    lastMessageContent: d.lastMessage?.content ?? '',
+    sortTime: Date.parse(d.lastMessageAt), unread: d.unread,
+  };
+}
+
+export function activityDedupeKey(item: ActivityItem): string {
+  switch (item.type) {
+    case 'thread': return `thread:${item.rootId}`;
+    case 'mention': return `mention:${item.refMessageId}`;
+    case 'dm': return `dm:${item.channelId}`;
+  }
+}
+
+function threadRootIds(items: ActivityItem[]): Set<string> {
+  return new Set(items.filter((i): i is ThreadActivityItem => i.type === 'thread').map((i) => i.rootId));
+}
+
+export function mergeActivityItems(sources: ActivityItem[][]): ActivityItem[] {
+  const flat = sources.flat();
+  const roots = threadRootIds(flat);
+  const seen = new Set<string>();
+  const out: ActivityItem[] = [];
+  for (const item of flat.sort((a, b) => b.sortTime - a.sortTime)) {
+    if (item.type === 'mention' && item.threadId === null && roots.has(item.refMessageId)) continue;
+    const key = activityDedupeKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+export function filterUnread(items: ActivityItem[], unreadOnly: boolean): ActivityItem[] {
+  return unreadOnly ? items.filter((i) => i.unread) : items;
+}
+
+export type DetailTarget =
+  | { kind: 'thread'; threadRootId: string }
+  | { kind: 'dm'; dmChannelId: string }
+  | { kind: 'mention-context'; messageId: string; channelId: string };
+
+export function resolveDetailKind(item: ActivityItem): DetailTarget {
+  if (item.type === 'thread') return { kind: 'thread', threadRootId: item.rootId };
+  if (item.type === 'dm') return { kind: 'dm', dmChannelId: item.channelId };
+  if (item.threadId) return { kind: 'thread', threadRootId: item.threadId };
+  return { kind: 'mention-context', messageId: item.refMessageId, channelId: item.channelId };
+}

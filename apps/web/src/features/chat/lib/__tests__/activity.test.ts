@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import {
+  normalizeMention,
+  normalizeDm,
+  normalizeThread,
+  mergeActivityItems,
+  activityDedupeKey,
+  filterUnread,
+  resolveDetailKind,
+  type ActivityItem as _ActivityItem,
+} from '../activity';
+
+const mentionApi = {
+  id: 'msg-1', kind: 'user' as const, channelId: 'ch-1', channelName: '일반', classId: 'cls-1',
+  channelType: 'TEXT', userId: 'u-2', userName: '철수', userAvatarUrl: null,
+  content: '@나 봐줘', threadId: null, createdAt: '2026-06-08T01:00:00.000Z',
+};
+const threadApi = {
+  rootId: 'msg-9', channelId: 'ch-1', channelName: '일반',
+  root: { id: 'msg-9', userId: 'u-3', userName: '영희', content: '회의록', createdAt: '2026-06-08T00:00:00.000Z' },
+  replyCount: 3, lastReplyAt: '2026-06-08T02:00:00.000Z',
+  participants: [{ id: 'u-3', name: '영희', avatarUrl: null }], unread: true,
+};
+const dmApi = {
+  channelId: 'ch-dm-1', otherUser: { id: 'u-5', name: '민수', avatarUrl: null },
+  lastMessage: { content: '안녕', createdAt: '2026-06-08T03:00:00.000Z' },
+  lastMessageAt: '2026-06-08T03:00:00.000Z', unread: true,
+};
+
+describe('normalize', () => {
+  it('멘션 정규화: type=mention, sortTime=createdAt, refMessageId 보존', () => {
+    const it_ = normalizeMention(mentionApi);
+    expect(it_.type).toBe('mention');
+    expect(it_.sortTime).toBe(Date.parse('2026-06-08T01:00:00.000Z'));
+    expect(it_).toMatchObject({ channelId: 'ch-1', refMessageId: 'msg-1', threadId: null, unread: true });
+  });
+  it('그룹멘션 isRead=true면 unread=false, notificationId 보존', () => {
+    const grp = { ...mentionApi, kind: 'group' as const, notificationId: 'n-1', isRead: true };
+    expect(normalizeMention(grp).unread).toBe(false);
+    expect(normalizeMention({ ...grp, isRead: false }).unread).toBe(true);
+    expect(normalizeMention(grp).notificationId).toBe('n-1');
+  });
+  it('유저멘션은 항상 unread=true (isRead 없음)', () => {
+    expect(normalizeMention(mentionApi).unread).toBe(true);
+  });
+  it('스레드 정규화: type=thread, sortTime=lastReplyAt', () => {
+    const it_ = normalizeThread(threadApi);
+    expect(it_.type).toBe('thread');
+    expect(it_.sortTime).toBe(Date.parse('2026-06-08T02:00:00.000Z'));
+    expect(it_).toMatchObject({ rootId: 'msg-9', replyCount: 3, unread: true });
+  });
+  it('DM 정규화: type=dm, sortTime=lastMessageAt', () => {
+    const it_ = normalizeDm(dmApi);
+    expect(it_.type).toBe('dm');
+    expect(it_.sortTime).toBe(Date.parse('2026-06-08T03:00:00.000Z'));
+    expect(it_).toMatchObject({ channelId: 'ch-dm-1', unread: true });
+  });
+});
+
+describe('mergeActivityItems', () => {
+  it('여러 소스를 sortTime desc로 병합', () => {
+    const merged = mergeActivityItems([
+      [normalizeMention(mentionApi)],
+      [normalizeThread(threadApi)],
+      [normalizeDm(dmApi)],
+    ]);
+    expect(merged.map((m) => m.type)).toEqual(['dm', 'thread', 'mention']);
+  });
+  it('같은 (type,refId)는 한 번만 — dedupe', () => {
+    const a = normalizeThread(threadApi);
+    const merged = mergeActivityItems([[a], [a]]);
+    expect(merged).toHaveLength(1);
+  });
+  it('스레드와 그 루트의 멘션이 겹치면 스레드 우선(멘션 제거)', () => {
+    const mentionOnRoot = normalizeMention({ ...mentionApi, id: 'msg-9', threadId: null });
+    const thread = normalizeThread(threadApi);
+    const merged = mergeActivityItems([[mentionOnRoot], [thread]]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].type).toBe('thread');
+  });
+});
+
+describe('activityDedupeKey', () => {
+  it('타입+참조 식별자로 키 생성', () => {
+    expect(activityDedupeKey(normalizeThread(threadApi))).toBe('thread:msg-9');
+    expect(activityDedupeKey(normalizeMention(mentionApi))).toBe('mention:msg-1');
+    expect(activityDedupeKey(normalizeDm(dmApi))).toBe('dm:ch-dm-1');
+  });
+});
+
+describe('filterUnread', () => {
+  it('unreadOnly=true면 unread 항목만', () => {
+    const readMention = normalizeMention({ ...mentionApi, kind: 'group', notificationId: 'n', isRead: true });
+    const items = [normalizeThread(threadApi), readMention];
+    expect(filterUnread(items, true).map((i) => i.type)).toEqual(['thread']);
+    expect(filterUnread(items, false)).toHaveLength(2);
+  });
+});
+
+describe('resolveDetailKind', () => {
+  it('thread → thread(rootId)', () => {
+    expect(resolveDetailKind(normalizeThread(threadApi))).toEqual({ kind: 'thread', threadRootId: 'msg-9' });
+  });
+  it('mention(threadId 있음) → thread(threadId)', () => {
+    const m = normalizeMention({ ...mentionApi, threadId: 'msg-9' });
+    expect(resolveDetailKind(m)).toEqual({ kind: 'thread', threadRootId: 'msg-9' });
+  });
+  it('mention(threadId 없음) → mention-context(메시지)', () => {
+    expect(resolveDetailKind(normalizeMention(mentionApi))).toEqual({ kind: 'mention-context', messageId: 'msg-1', channelId: 'ch-1' });
+  });
+  it('dm → dm(channelId)', () => {
+    expect(resolveDetailKind(normalizeDm(dmApi))).toEqual({ kind: 'dm', dmChannelId: 'ch-dm-1' });
+  });
+});
