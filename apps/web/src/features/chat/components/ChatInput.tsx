@@ -22,7 +22,7 @@ import { filterUsers, filterGroups, filterChannels, highlightParts, type Mention
 import { buildMentionItems, type MentionPickItem } from '../lib/build-mention-items';
 import { filterEmojis, flattenStandardEmojis, type EmojiCandidate, type StandardEmoji, type CustomEmojiLite } from '../lib/emoji-match';
 import { useCustomEmojiCtx } from './CustomEmojiContext';
-import { EmojiMartPicker } from './EmojiPicker';
+import { EmojiPickerButton } from './EmojiPicker';
 import { getAvatarColor } from '@/lib/avatar-color';
 import { getRoleLabel } from '@campfire/shared';
 import { collectMentionUserIds, formatFileSize, isLikelyCode, replaceEmojiShortcodes } from './_lib';
@@ -92,7 +92,6 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   const sendingRef = useRef(false);
   // editorProps.handlePaste에서 호출. useEditor는 1회 호출이라 직접 closure로 사용 시 stale.
   const processFilesRef = useRef<(files: File[]) => void>(() => {});
-  const [showEmoji, setShowEmoji] = useState(false);
   const [showPoll, setShowPoll] = useState(false);
   const [showLinkPopover, setShowLinkPopover] = useState(false);
   const [linkInputValue, setLinkInputValue] = useState('');
@@ -880,33 +879,17 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             <EditorContent editor={editor} />
           </div>
 
-          {/* 이모지 피커 — flex로 래퍼 높이를 버튼과 일치(인라인 여백 제거, items-end 정렬 어긋남 방지) */}
-          <div className="relative flex shrink-0 order-3">
-            <button
-              type="button"
-              onClick={() => setShowEmoji((v) => !v)}
+          {/* 이모지 피커 — 메시지 반응 picker(EmojiPickerButton)와 동일하게 portal+뷰포트 clamp 사용:
+              좁은 패널(스레드·활동 pane)서 absolute 우측 정렬이 패널 좌측을 넘어 잘리던 문제 해소. */}
+          <div className="flex shrink-0 order-3">
+            <EmojiPickerButton
+              title="이모지"
               disabled={disabled}
               className="rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 transition-colors"
-              title="이모지"
-              aria-label="이모지"
+              onSelect={(value) => { editor?.chain().focus().insertContent(value).run(); }}
             >
               <Smile size={18} />
-            </button>
-            {showEmoji && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowEmoji(false)} />
-                {/* 모바일: 화면 하단 중앙 시트, 데스크탑: 버튼 위 우측 absolute */}
-                <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-50 sm:absolute sm:left-auto sm:translate-x-0 sm:bottom-10 sm:right-0">
-                  {/* 메시지 반응 picker와 동일한 본체(EmojiMartPicker) 사용 — 외형 일치. */}
-                  <EmojiMartPicker
-                    onSelect={(value) => {
-                      editor?.chain().focus().insertContent(value).run();
-                      setShowEmoji(false);
-                    }}
-                  />
-                </div>
-              </>
-            )}
+            </EmojiPickerButton>
           </div>
 
           {!composeMode && (

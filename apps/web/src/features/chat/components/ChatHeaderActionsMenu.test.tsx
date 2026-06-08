@@ -10,10 +10,9 @@ function makeProps(overrides: Record<string, unknown> = {}) {
     channelId: 'ch1',
     isDm: false,
     showMembers: true,
-    active: { pin: false, thread: false, members: false },
+    active: { pin: false, members: false },
     onSearch: vi.fn(),
     onTogglePin: vi.fn(),
-    onToggleThread: vi.fn(),
     onToggleMembers: vi.fn(),
     ...overrides,
   };
@@ -32,7 +31,8 @@ describe('ChatHeaderActionsMenu', () => {
     // 내 멘션은 케밥 밖(헤더 standalone 버튼)으로 분리됨 — 케밥엔 없어야 함
     expect(screen.queryByText('내 멘션')).toBeNull();
     expect(screen.getByText('고정된 메시지')).toBeTruthy();
-    expect(screen.getByText('스레드')).toBeTruthy();
+    // 스레드 진입점은 '내 활동' 허브로 통합되어 케밥에서 제거됨
+    expect(screen.queryByText('스레드')).toBeNull();
     expect(screen.getByText('멤버 목록')).toBeTruthy();
     expect(screen.getByText('알림')).toBeTruthy();
   });
@@ -50,7 +50,7 @@ describe('ChatHeaderActionsMenu', () => {
     render(<ChatHeaderActionsMenu {...makeProps({ isDm: true, showMembers: false })} />);
     fireEvent.click(screen.getByLabelText('채널 메뉴'));
     expect(screen.queryByText('멤버 목록')).toBeNull();
-    expect(screen.getByText('스레드')).toBeTruthy();
+    expect(screen.getByText('고정된 메시지')).toBeTruthy();
   });
 
   it('onSearch 미제공 시 검색 항목 숨김', () => {

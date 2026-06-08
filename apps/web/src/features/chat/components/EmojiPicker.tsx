@@ -19,6 +19,8 @@ interface EmojiPickerProps {
   title?: string;
   /** 피커 열림/닫힘 변화 알림 — 부모 팝업의 바깥클릭 닫힘과 충돌 회피용. */
   onOpenChange?: (open: boolean) => void;
+  /** 비활성화 — 트리거 버튼을 disabled 처리하고 열기를 막는다(채팅 입력 비활성 상태용). */
+  disabled?: boolean;
 }
 
 // emoji-mart 기본 picker 대략 크기 — 뷰포트 clamp 계산용(정확치 않아도 화면 밖으로 안 나가게만).
@@ -111,12 +113,13 @@ export function EmojiMartPicker({ onSelect }: { onSelect: (value: string) => voi
   );
 }
 
-export function EmojiPickerButton({ onSelect, children, className, title, onOpenChange }: EmojiPickerProps) {
+export function EmojiPickerButton({ onSelect, children, className, title, onOpenChange, disabled = false }: EmojiPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const setOpen = (next: boolean) => {
+    if (disabled && next) return;
     setIsOpen(next);
     onOpenChange?.(next);
   };
@@ -167,7 +170,9 @@ export function EmojiPickerButton({ onSelect, children, className, title, onOpen
     <div className="relative">
       <button
         ref={buttonRef}
+        type="button"
         onClick={() => setOpen(!isOpen)}
+        disabled={disabled}
         className={className ?? 'rounded-md p-1.5 text-muted-foreground hover:bg-control hover:text-foreground-strong transition-colors'}
         title={title ?? '반응 추가'}
         aria-label={title ?? '반응 추가'}

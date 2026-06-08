@@ -132,7 +132,6 @@ export function AppShell() {
     loaded: threadNotifLoaded,
     markRead: markThreadRead,
     markChannelRead: markThreadChannelRead,
-    markAllRead: markAllThreadRead,
   } = useThreadReplyNotifications(socket, session?.user?.id);
   // 두 fetch가 모두 완료되어야 badge 렌더 — 0→N flash 방지.
   const notificationsLoaded = unreadLoaded && threadNotifLoaded;
@@ -1236,7 +1235,6 @@ export function AppShell() {
       onThreadRequestConsumed={() => setPendingThread(null)}
       threadNotifications={threadNotifications}
       onMarkThreadRead={markThreadRead}
-      onMarkAllThreadRead={markAllThreadRead}
       onNavigateDm={handleNavigateDm}
       showVoiceControlSlot={voice.activeChannelId != null && voice.activeChannelId === channel?.id}
       compactActions={channel?.type === 'VOICE'}
