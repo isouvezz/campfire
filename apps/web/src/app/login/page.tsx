@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { hideSplash } from '@/lib/mobile-bridge';
 import {
   CARD_OUTER_WRAPPER_CLASSNAME,
   ERROR_ALERT_CLASSNAME,
@@ -29,6 +30,10 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [emailBlurred, setEmailBlurred] = useState(false);
   const [passwordBlurred, setPasswordBlurred] = useState(false);
+
+  // 네이티브 스플래시 내리기 — 이 화면엔 AppShell이 없어 hide가 안 불려, 로그아웃 후 재실행 시
+  // 다크 스플래시(+로고)가 남던 문제 방지(웹/데스크톱은 no-op).
+  useEffect(() => { void hideSplash(); }, []);
 
   async function login(e: string, p: string) {
     setError('');

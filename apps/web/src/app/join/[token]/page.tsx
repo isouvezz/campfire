@@ -5,6 +5,7 @@ import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { validateJoinForm, hasJoinFormErrors, JOIN_MESSAGES } from './join-validation';
 import { SpaceBackground } from '../../_landing/SpaceBackground';
 import { AuthHeader } from '../../_landing/AuthHeader';
+import { hideSplash } from '@/lib/mobile-bridge';
 
 interface InviteInfo { classId: string; className: string; role: string }
 
@@ -18,6 +19,9 @@ export default function JoinPage() {
   const [passwordConfirm, setPasswordConfirm] = useState(''); const [submitted, setSubmitted] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+
+  // 네이티브 스플래시 내리기 — 이 화면엔 AppShell이 없어 hide가 안 불림(웹/데스크톱 no-op).
+  useEffect(() => { void hideSplash(); }, []);
 
   useEffect(() => {
     fetch(`/api/v1/invitations/${token}`).then(async (r) => {

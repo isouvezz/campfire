@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Smartphone } from 'lucide-react';
-import { isNativeMobile } from '@/lib/mobile-bridge';
+import { isNativeMobile, hideSplash } from '@/lib/mobile-bridge';
 import { DownloadButton } from './DownloadButton';
 import LottieMark from './LottieMark';
 import { SpaceBackground } from './SpaceBackground';
@@ -25,6 +25,9 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
   const router = useRouter();
 
   useEffect(() => {
+    // 미로그인 네이티브는 랜딩에 머무르므로 여기서 스플래시를 내린다(검은 화면 방지). 로그인 네이티브는
+    // 곧 /c로 이동해 AppShell이 내리지만, 중복 호출은 무해(idempotent)하므로 무조건 호출.
+    void hideSplash();
     if (isLoggedIn && (isNativeMobile() || isDesktopShell())) router.replace('/c');
   }, [router, isLoggedIn]);
 
