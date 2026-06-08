@@ -101,6 +101,20 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       return;
     }
 
+    // 임베드 점프(channelId+targetMessageId 동시 마운트): 최신 로드를 건너뛰고 context effect가
+    // 대상 메시지 창을 로드한다. 캐시 히트로 isLoading=false가 되어 토스트가 조기 발사되지 않도록
+    // 로딩 상태를 강제 유지한다. (캐시된 최신 50건에 대상 옛 메시지가 없으면 MessageList의
+    // target-scroll이 "메시지를 불러올 수 없습니다" 토스트를 잘못 띄우던 레이스 제거.)
+    // 캐시 체크 + 최신 load()는 targetMessageId가 falsy일 때만 — 일반 내비게이션은 완전 동일.
+    if (targetMessageId) {
+      cursorRef.current = null;
+      setMessages([]);
+      setHasMore(false);
+      setIsLoading(true);
+      setFetchError(false);
+      return;
+    }
+
     setFetchError(false);
     const cached = messageCache.get(channelId);
     if (cached) {
@@ -113,15 +127,6 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       setMessages([]);
       setHasMore(false);
       setIsLoading(true);
-    }
-
-    // targetMessageId가 설정된 상태로 채널이 마운트되는 경우(임베드 점프 등),
-    // context effect가 대상 메시지 주변 창을 로드하므로 여기서 latest fetch를 건너뜀.
-    // 두 fetch가 동시에 실행되면 latest(최신 50건)가 먼저 완료된 뒤 대상 메시지가
-    // 해당 50건에 없을 때 MessageList의 target-scroll이 "메시지를 불러올 수 없습니다" 토스트를
-    // 잘못 발생시킨다. context effect는 setIsLoading(true/false)를 자체적으로 처리한다.
-    if (targetMessageId) {
-      return;
     }
 
     const controller = new AbortController();
