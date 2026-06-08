@@ -26,6 +26,8 @@ interface RightSidebarShellProps {
   dropHandlers?: FileDropHandlers;
   /** 드롭 중 표시할 오버레이 (패널 루트에 absolute로 렌더) */
   dropOverlay?: ReactNode;
+  /** true이면 헤더 행을 렌더하지 않음 (ActivityHub 등 외부에서 헤더를 직접 소유할 때) */
+  hideHeader?: boolean;
 }
 
 /**
@@ -52,6 +54,7 @@ export function RightSidebarShell({
   closeLabel,
   dropHandlers,
   dropOverlay,
+  hideHeader = false,
 }: RightSidebarShellProps) {
   return (
     <>
@@ -62,25 +65,27 @@ export function RightSidebarShell({
         {...dropHandlers}
       >
         {dropOverlay}
-        <div className="flex h-12 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {icon && <span className="text-muted-foreground">{icon}</span>}
-            <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>
-            {count !== undefined && (
-              <span className="rounded-full bg-control/50 px-1.5 text-[10px] font-bold text-muted-foreground">{count}</span>
-            )}
+        {!hideHeader && (
+          <div className="flex h-12 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {icon && <span className="text-muted-foreground">{icon}</span>}
+              <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>
+              {count !== undefined && (
+                <span className="rounded-full bg-control/50 px-1.5 text-[10px] font-bold text-muted-foreground">{count}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              {headerActions}
+              <button
+                onClick={onClose}
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
+                aria-label={closeLabel ?? '패널 닫기'}
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            {headerActions}
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
-              aria-label={closeLabel ?? '패널 닫기'}
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
+        )}
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto">{children}</div>
           {footer}

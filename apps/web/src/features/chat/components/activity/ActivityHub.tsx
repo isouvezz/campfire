@@ -1,32 +1,34 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, X, Hash, AtSign } from 'lucide-react';
+import { ArrowLeft, X, Hash, AtSign, MessageSquare } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ActivityList } from './ActivityList';
 import { ActivityDetail } from './ActivityDetail';
 import { ThreadPanel } from '../ThreadPanel';
 import { activityDedupeKey, type ActivityItem } from '../../lib/activity';
 
-function ActivityPaneHeader({
-  icon,
-  title,
-  leading,
-  actions,
-}: {
-  icon?: React.ReactNode;
-  title: string;
+function ActivityPaneHeader({ leading, icon, title, onTitleClick, close }: {
   leading?: React.ReactNode;
-  actions?: React.ReactNode;
+  icon?: React.ReactNode;
+  title?: string;
+  onTitleClick?: () => void;
+  close?: { label: string; onClick: () => void };
 }) {
   return (
     <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4">
       <div className="flex min-w-0 items-center gap-2">
         {leading}
         {icon && <span className="text-muted-foreground">{icon}</span>}
-        <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>
+        {title != null && (onTitleClick
+          ? <button type="button" onClick={onTitleClick} className="truncate text-sm font-semibold text-foreground-strong hover:underline">{title}</button>
+          : <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>)}
       </div>
-      {actions}
+      {close && (
+        <button type="button" aria-label={close.label} onClick={close.onClick} className="rounded-md p-1 text-muted-foreground hover:text-foreground-strong">
+          <X size={18} />
+        </button>
+      )}
     </div>
   );
 }
@@ -68,9 +70,22 @@ export function ActivityHub({
     }
   };
 
-  // pane2 헤더: thread 타입이면 ThreadPanel 자체 헤더 사용, dm/mention은 여기서 렌더.
-  const pane2HasOwnHeader = selected?.type === 'thread';
-  const showPane2Header = selected && !pane2HasOwnHeader;
+  // pane2 헤더 콘텐츠
+  let p2Icon: React.ReactNode = null;
+  let p2Title: string | undefined = undefined;
+  let p2TitleClick: (() => void) | undefined;
+  if (selected?.type === 'dm') {
+    p2Icon = <AtSign size={14} />;
+    p2Title = selected.otherUser.name;
+    p2TitleClick = () => onJumpToChannel(selected.channelId, '');
+  } else if (selected?.type === 'mention') {
+    p2Icon = <Hash size={14} />;
+    p2Title = selected.channelName ?? '';
+    p2TitleClick = () => onJumpToChannel(selected.channelId, selected.refMessageId);
+  } else if (selected?.type === 'thread') {
+    p2Icon = <MessageSquare size={14} />;
+    p2Title = '스레드';
+  }
 
   return (
     <div className="flex h-full">
@@ -78,19 +93,7 @@ export function ActivityHub({
       <div
         className={`${mobileView === 'list' ? 'flex' : 'hidden'} w-full flex-col border-r border-border-strong/50 md:flex md:w-[360px] md:shrink-0`}
       >
-        <ActivityPaneHeader
-          title="내 활동"
-          actions={
-            <button
-              type="button"
-              aria-label="닫기"
-              onClick={onClose}
-              className="rounded-md p-1 text-muted-foreground hover:text-foreground-strong"
-            >
-              <X size={18} />
-            </button>
-          }
-        />
+        <ActivityPaneHeader title="내 활동" />
         <div className="min-h-0 flex-1">
           <ActivityList
             classId={classId}
@@ -105,37 +108,30 @@ export function ActivityHub({
         </div>
       </div>
 
-      {/* pane2 */}
+      {/* pane2 — 항상 렌더; X는 허브 닫기 */}
       <div
         className={`${mobileView === 'detail' ? 'flex' : 'hidden'} min-w-0 flex-1 flex-col md:flex`}
       >
-        {showPane2Header && (
-          <ActivityPaneHeader
-            leading={
-              <button
-                type="button"
-                aria-label="뒤로"
-                onClick={() => setMobileDetail(false)}
-                className="md:hidden rounded-md p-1 text-muted-foreground"
-              >
-                <ArrowLeft size={18} />
-              </button>
-            }
-            icon={selected.type === 'dm' ? <AtSign size={14} /> : <Hash size={14} />}
-            title={selected.type === 'dm' ? selected.otherUser.name : (selected.channelName ?? '')}
-            actions={
-              selected.type === 'mention' ? (
+        <ActivityPaneHeader
+          leading={
+            selected
+              ? (
                 <button
                   type="button"
-                  onClick={() => onJumpToChannel(selected.channelId, selected.refMessageId)}
-                  className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground-strong"
+                  aria-label="뒤로"
+                  onClick={() => setMobileDetail(false)}
+                  className="md:hidden rounded-md p-1 text-muted-foreground"
                 >
-                  채널 열기
+                  <ArrowLeft size={18} />
                 </button>
-              ) : undefined
-            }
-          />
-        )}
+              )
+              : undefined
+          }
+          icon={selected ? p2Icon : undefined}
+          title={selected ? p2Title : undefined}
+          onTitleClick={p2TitleClick}
+          close={{ label: '내 활동 닫기', onClick: onClose }}
+        />
         <div className="min-h-0 flex-1">
           <ActivityDetail
             item={selected}
@@ -144,28 +140,32 @@ export function ActivityHub({
             onJumpToChannel={onJumpToChannel}
             onMarkAsRead={onMarkAsRead}
             onOpenThread={(parentId, highlightReplyId) => setPane3({ parentId, highlightReplyId })}
-            onClose={() => {
-              setSelected(null);
-              setMobileDetail(false);
-              setPane3(null);
-            }}
+            onClose={onClose}
             socket={socket}
           />
         </div>
       </div>
 
-      {/* pane3 */}
+      {/* pane3 — X는 스레드만 닫기 */}
       {pane3 && (
         <div
           className={`${mobileView === 'thread' ? 'flex' : 'hidden'} w-full flex-col md:flex md:w-[380px] md:shrink-0 md:border-l md:border-border-strong/50`}
         >
-          <ThreadPanel
-            parentMessageId={pane3.parentId}
-            highlightReplyId={pane3.highlightReplyId}
-            currentUserId={currentUserId}
-            classId={classId}
-            onClose={() => setPane3(null)}
+          <ActivityPaneHeader
+            icon={<MessageSquare size={14} />}
+            title="스레드"
+            close={{ label: '스레드 닫기', onClick: () => setPane3(null) }}
           />
+          <div className="min-h-0 flex-1">
+            <ThreadPanel
+              hideHeader
+              parentMessageId={pane3.parentId}
+              highlightReplyId={pane3.highlightReplyId}
+              currentUserId={currentUserId}
+              classId={classId}
+              onClose={() => setPane3(null)}
+            />
+          </div>
         </div>
       )}
     </div>

@@ -38,6 +38,8 @@ interface ThreadPanelProps {
   onSendDM?: (userId: string) => void;
   onMention?: (userName: string) => void;
   widthClassName?: string;
+  /** true이면 RightSidebarShell 헤더를 렌더하지 않음 (ActivityHub 내 pane 본문용) */
+  hideHeader?: boolean;
 }
 
 const noop = () => {};
@@ -297,6 +299,7 @@ export function ThreadPanel({
   parentMessage, parentMessageId, highlightReplyId, currentUserId, classId, canPin = false, channelName, channelType,
   onClose, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onSendDM, onMention,
   widthClassName = 'md:w-[420px]',
+  hideHeader = false,
 }: ThreadPanelProps) {
   const { toast } = useToast();
   const [replies, setReplies] = useState<MessageDto[]>([]);
@@ -443,6 +446,7 @@ export function ThreadPanel({
       onClose={onClose}
       closeLabel="스레드 닫기"
       widthClassName={widthClassName}
+      hideHeader={hideHeader}
       dropHandlers={drop.dropHandlers}
       dropOverlay={
         drop.isDragOver ? (
