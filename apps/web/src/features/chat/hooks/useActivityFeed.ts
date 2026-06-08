@@ -50,7 +50,9 @@ export function useActivityFeed({
   socket?: Socket | null; currentUserId?: string;
 }) {
   const [sources, setSources] = useState<Sources | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  // 초기 true: enabled 호출자(허브)가 즉시 load()를 발화하므로, 패시브 이펙트가 돌기 전 첫 페인트에서
+  // sources=null→items=[]을 '활동 없음'으로 깜빡이지 않게 한다(L6).
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
   const sourcesRef = useRef(sources);
   sourcesRef.current = sources;

@@ -60,6 +60,12 @@ const ALL_SOURCES = {
 beforeEach(() => vi.unstubAllGlobals());
 
 describe('useActivityFeed', () => {
+  it('L6: 초기 isLoading=true (첫 페인트 빈상태 깜빡 방지)', () => {
+    vi.stubGlobal('fetch', mockFetch(ALL_SOURCES));
+    const { result } = renderHook(() => useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true }));
+    expect(result.current.isLoading).toBe(true);
+  });
+
   it('mention 탭: /mentions?classId= 서버 스코프 호출 + 현재 클래스만 (M4)', async () => {
     const fetchMock = mockFetch(ALL_SOURCES);
     vi.stubGlobal('fetch', fetchMock);
