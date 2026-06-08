@@ -1,27 +1,75 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
-import { useTracks } from '@livekit/components-react';
-import { Track } from 'livekit-client';
-import { PictureInPicture2 } from 'lucide-react';
-import { safeLocalStorage } from '@/lib/storage';
-import { isDocumentPiPSupported, openDocumentPiP, closeDocumentPiP } from '../lib/document-pip';
-
-/** 스파이크 게이트 — 운영 실사용자 영향 없이 검증하기 위해 플래그(localStorage)가 있을 때만 활성.
- *  테스트: 콘솔에서 localStorage.setItem('campfire:docpip-spike','1') 후 새로고침. */
-function spikeEnabled(): boolean {
-  return safeLocalStorage.getItem('campfire:docpip-spike') === '1';
-}
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useTracks, useLocalParticipant } from '@livekit/components-react';
+import { Track, ParticipantEvent, type Participant } from 'livekit-client';
+import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, Maximize2 } from 'lucide-react';
+import { isDocumentPiPSupported, requestPiPWindow } from '../lib/document-pip';
 
 /**
- * Document PiP 스파이크 (TASK-6190) — LiveKitRoom 내부에 마운트.
+ * Document PiP (TASK-6190) — LiveKitRoom 내부에 마운트.
  *
- * - 탭 전환 시 mediaSession 'enterpictureinpicture' 액션을 브라우저가 자동 호출 → Document PiP 자동 노출(구글밋 방식).
- * - 수동 검증용 작은 버튼도 제공(지원 브라우저만).
- * - 표시 트랙(스파이크): 화면공유 > 원격 카메라 > 본인 카메라 순 1개.
- * - 복귀: PiP의 '돌아가기' 버튼 → window.focus()로 캠프파이어 탭 복귀.
+ * - 탭 전환 시 브라우저가 mediaSession 'enterpictureinpicture'를 자동 호출 → OS 레벨 PiP 자동 노출(구글밋 방식).
+ * - PiP 창엔 활성 화자/화면공유 1개 + 마이크·카메라·나가기·복귀 컨트롤(React portal + 스타일 복제).
+ * - Chrome/Edge 116+ 만 동작. 미지원(Safari/FF/모바일)은 no-op → 기존 인앱 PiP 폴백.
  */
-export function VideoDocPiP({ showButton = true }: { showButton?: boolean }) {
+export function VideoDocPiP({ onLeave }: { onLeave: () => void }) {
+  const [pipWin, setPipWin] = useState<Window | null>(null);
+
+  const enter = useCallback(async () => {
+    if (!isDocumentPiPSupported() || pipWin) return;
+    const win = await requestPiPWindow();
+    if (!win) return;
+    win.addEventListener('pagehide', () => setPipWin(null), { once: true });
+    setPipWin(win);
+  }, [pipWin]);
+
+  // 자동 진입 핸들러는 발화 시점 기준이라 최신 enter를 ref로 참조.
+  const enterRef = useRef(enter);
+  enterRef.current = enter;
+
+  useEffect(() => {
+    if (!isDocumentPiPSupported() || typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    // 'enterpictureinpicture'는 표준 MediaSessionAction이나 TS lib 타입에 없어 캐스팅.
+    const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession) as (
+      action: string,
+      handler: (() => void) | null,
+    ) => void;
+    set('enterpictureinpicture', () => void enterRef.current());
+    return () => { try { set('enterpictureinpicture', null); } catch { /* noop */ } };
+  }, []);
+
+  // 룸 떠날 때(언마운트)·창 변경 시 PiP 닫기.
+  useEffect(() => {
+    return () => { if (pipWin && !pipWin.closed) pipWin.close(); };
+  }, [pipWin]);
+
+  if (!pipWin) return null;
+
+  const closeAnd = (after?: () => void) => {
+    if (!pipWin.closed) pipWin.close();
+    setPipWin(null);
+    after?.();
+  };
+
+  return createPortal(
+    <DocPiPBody
+      onReturn={() => closeAnd(() => { try { window.focus(); } catch { /* noop */ } })}
+      onLeave={() => closeAnd(onLeave)}
+    />,
+    pipWin.document.body,
+  );
+}
+
+const PIP_EVENTS: ParticipantEvent[] = [
+  ParticipantEvent.TrackMuted,
+  ParticipantEvent.TrackUnmuted,
+  ParticipantEvent.LocalTrackPublished,
+  ParticipantEvent.LocalTrackUnpublished,
+];
+
+function DocPiPBody({ onReturn, onLeave }: { onReturn: () => void; onLeave: () => void }) {
   const tracks = useTracks(
     [
       { source: Track.Source.ScreenShare, withPlaceholder: false },
@@ -29,54 +77,88 @@ export function VideoDocPiP({ showButton = true }: { showButton?: boolean }) {
     ],
     { onlySubscribed: false },
   );
-
-  // 표시 후보 트랙: 화면공유 → 원격 카메라 → 본인 카메라.
-  const pick =
+  // 표시 트랙: 화면공유 → 원격 카메라 → 본인 카메라.
+  const focused =
     tracks.find((t) => t.source === Track.Source.ScreenShare) ??
     tracks.find((t) => t.source === Track.Source.Camera && !t.participant.isLocal) ??
     tracks.find((t) => t.source === Track.Source.Camera);
-  const label = pick ? (pick.participant.name || pick.participant.identity || '캠프파이어') : '캠프파이어';
+  const focusedTrack = focused?.publication?.track ?? null;
+  const isLocalCamera = focused?.source === Track.Source.Camera && !!focused?.participant.isLocal;
+  const label = focused ? (focused.participant.name || focused.participant.identity || '캠프파이어') : '캠프파이어';
 
-  // 자동 핸들러가 발화 시점의 최신 트랙을 쓰도록 ref로 보관.
-  const trackRef = useRef<MediaStreamTrack | null>(null);
-  trackRef.current = pick?.publication?.track?.mediaStreamTrack ?? null;
-  const labelRef = useRef(label);
-  labelRef.current = label;
-
-  const enter = useCallback(() => {
-    void openDocumentPiP({
-      track: trackRef.current,
-      label: labelRef.current,
-      onReturn: () => { try { window.focus(); } catch { /* noop */ } },
-    });
-  }, []);
-
+  const videoRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (!spikeEnabled() || !isDocumentPiPSupported() || typeof navigator === 'undefined' || !navigator.mediaSession) return;
-    // 'enterpictureinpicture'는 표준 MediaSessionAction이나 TS lib 타입에 없어 캐스팅.
-    const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession) as (
-      action: string,
-      handler: (() => void) | null,
-    ) => void;
-    set('enterpictureinpicture', enter);
-    return () => {
-      try { set('enterpictureinpicture', null); } catch { /* noop */ }
-      closeDocumentPiP();
-    };
-  }, [enter]);
+    const el = videoRef.current;
+    if (!el || !focusedTrack) return;
+    focusedTrack.attach(el);
+    return () => { try { focusedTrack.detach(el); } catch { /* noop */ } };
+  }, [focusedTrack]);
 
-  if (!spikeEnabled() || !isDocumentPiPSupported() || !showButton) return null;
+  // 본인 마이크/카메라 상태 — useLocalParticipant는 mute 변화에 re-render 안 하므로 직접 구독.
+  const { localParticipant } = useLocalParticipant();
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const onChange = () => bump((t) => t + 1);
+    const on = localParticipant.on as (e: ParticipantEvent, fn: () => void) => Participant;
+    const off = localParticipant.off as (e: ParticipantEvent, fn: () => void) => Participant;
+    for (const e of PIP_EVENTS) on(e, onChange);
+    return () => { for (const e of PIP_EVENTS) off(e, onChange); };
+  }, [localParticipant]);
+  const micOn = localParticipant.isMicrophoneEnabled;
+  const camOn = localParticipant.isCameraEnabled;
 
   return (
-    <button
-      type="button"
-      onClick={enter}
-      className="fixed bottom-3 left-3 z-[60] flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white hover:bg-black/75"
-      title="PiP 테스트 (탭 전환 시 자동)"
-      aria-label="PiP 테스트"
-    >
-      <PictureInPicture2 size={14} />
-      PiP 테스트
-    </button>
+    <div className="relative flex h-screen w-screen flex-col bg-zinc-900 text-white">
+      <div className="relative min-h-0 flex-1 bg-black">
+        {focusedTrack ? (
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            className={`h-full w-full object-contain ${isLocalCamera ? '-scale-x-100' : ''}`}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-xs text-zinc-400">영상 없음</div>
+        )}
+        <div className="pointer-events-none absolute left-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[11px]">{label}</div>
+      </div>
+      <div className="flex shrink-0 items-center justify-center gap-2 bg-zinc-900 p-2">
+        <button
+          type="button"
+          onClick={() => void localParticipant.setMicrophoneEnabled(!micOn)}
+          title={micOn ? '마이크 끄기' : '마이크 켜기'}
+          aria-label={micOn ? '마이크 끄기' : '마이크 켜기'}
+          className={`flex h-9 w-9 items-center justify-center rounded-full ${micOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-red-600 hover:bg-red-500'}`}
+        >
+          {micOn ? <Mic size={16} /> : <MicOff size={16} />}
+        </button>
+        <button
+          type="button"
+          onClick={() => void localParticipant.setCameraEnabled(!camOn)}
+          title={camOn ? '카메라 끄기' : '카메라 켜기'}
+          aria-label={camOn ? '카메라 끄기' : '카메라 켜기'}
+          className={`flex h-9 w-9 items-center justify-center rounded-full ${camOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-600 hover:bg-zinc-500'}`}
+        >
+          {camOn ? <VideoIcon size={16} /> : <VideoOff size={16} />}
+        </button>
+        <button
+          type="button"
+          onClick={onLeave}
+          title="나가기"
+          aria-label="나가기"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-red-600 hover:bg-red-500"
+        >
+          <PhoneOff size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={onReturn}
+          className="flex h-9 items-center gap-1.5 rounded-full bg-zinc-700 px-3 text-xs font-medium hover:bg-zinc-600"
+        >
+          <Maximize2 size={14} /> 돌아가기
+        </button>
+      </div>
+    </div>
   );
 }

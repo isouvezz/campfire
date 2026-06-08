@@ -20,6 +20,7 @@ import { pickFocusedScreenShare } from './_lib';
 import { VoiceTile } from './VoiceTile';
 import { VoiceControlBar } from './VoiceControlBar';
 import { VoicePiPView } from './VoicePiPView';
+import { VideoDocPiP } from '../../video/components/VideoDocPiP';
 
 export type { VoiceParticipantState } from './_lib';
 
@@ -181,6 +182,8 @@ export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, o
       className="flex h-full flex-col"
     >
       <RoomCameraSync classId={captureClassId} />
+      {/* Document PiP(TASK-6190) — 화상 채널도 탭 전환 시 OS 레벨 PiP 자동 노출. 미지원 시 no-op. */}
+      <VideoDocPiP onLeave={onLeave} />
       <VoiceParticipants />
       <VoiceControlBar onLeave={onLeave} />
       {showPip && <VoicePipHost onMaximize={onPipMaximize} onLeave={onPipLeave} />}
