@@ -36,6 +36,7 @@ export const GET = withErrorHandler(async (req: Request) => {
     const ok = await canAccessChannelContent({
       channelId: ch.id, userId, classId: ch.classId,
       enrollment: { role: enrollment?.role ?? 'STUDENT' }, userRole: session.user.role,
+      channel: { isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass, isArchived: false },
     });
     if (ok) accessible.push({ id: ch.id, name: ch.name });
   }
