@@ -50,7 +50,7 @@ export function ActivityHub({
   classId: string;
   currentUserId: string;
   onClose: () => void;
-  onJumpToChannel: (channelId: string, messageId: string) => void;
+  onJumpToChannel: (channelId: string, messageId: string, parentMessageId?: string) => void;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
   socket?: Socket | null;
   resolveChannelMeta?: (channelId: string) => { channelType: string; isPrivate: boolean; canAccessContent: boolean } | undefined;
@@ -100,7 +100,17 @@ export function ActivityHub({
   } else if (selected?.type === 'mention') {
     p2Icon = <Hash size={14} />;
     p2Title = selected.channelName ?? '';
-    p2TitleClick = () => onJumpToChannel(selected.channelId, selected.refMessageId);
+    // L3: 타이틀 점프 대상을 행-선택(resolveDetailKind)과 일치시킨다 — 스레드답글이면 부모(threadId)로 스크롤,
+    // 일반 멘션이면 refMessageId. 스레드답글은 parentMessageId(=threadId)도 함께 넘겨 타채널 점프 시
+    // AppShell이 스레드 패널을 열고 답글로 스크롤하도록(행-선택의 pane3 자동열기와 동치).
+    p2TitleClick = () => {
+      const sel = selected;
+      if (sel.threadId) {
+        onJumpToChannel(sel.channelId, sel.refMessageId, sel.threadId);
+      } else {
+        onJumpToChannel(sel.channelId, sel.refMessageId);
+      }
+    };
   } else if (selected?.type === 'thread') {
     p2Icon = <MessageSquare size={14} />;
     p2Title = '스레드';

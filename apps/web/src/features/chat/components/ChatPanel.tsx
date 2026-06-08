@@ -915,13 +915,19 @@ export function ChatPanel({
             onClose={() => setIsActivityOpen(false)}
             resolveChannelMeta={resolveChannelMeta}
             classRole={classRole}
-            onJumpToChannel={(targetChannelId, messageId) => {
+            onJumpToChannel={(targetChannelId, messageId, parentMessageId) => {
               setIsActivityOpen(false);
               if (targetChannelId === channelId) {
-                setLocalScrollTarget(messageId);
+                // 같은 채널: 부모(스레드답글)면 부모로 스크롤 + 스레드 패널 열어 답글 하이라이트(행-선택과 동치),
+                // 일반 멘션이면 해당 메시지로 스크롤.
+                setLocalScrollTarget(parentMessageId ?? messageId);
                 setScrollNonce((n) => n + 1);
+                if (parentMessageId) openThreadById(parentMessageId, messageId);
               } else {
-                handleChannelMentionClick(targetChannelId);
+                // M6: 타채널 점프는 AppShell의 pendingTarget/pendingThread 경로로 위임 — 채널 전환을 직렬화한 뒤
+                // targetMessageId로 승격(스크롤·하이라이트)하거나 parentMessageId면 스레드 패널을 연다.
+                // 멘션은 현재 클래스로 스코프되므로 현재 classId 사용이 안전(isDirectMessage는 항상 false).
+                onMentionNavigate?.({ channelId: targetChannelId, messageId, parentMessageId, classId, isDirectMessage: false });
               }
             }}
           />
