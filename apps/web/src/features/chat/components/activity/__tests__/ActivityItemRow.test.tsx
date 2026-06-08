@@ -18,6 +18,7 @@ describe('ActivityItemRow', () => {
     render(<ActivityItemRow item={thread} selected={false} onClick={() => {}} />);
     expect(screen.getByText(/일반/)).toBeInTheDocument();
     expect(screen.getByText(/회의록 정리/)).toBeInTheDocument();
+    expect(screen.getByText(/답글 3/)).toBeInTheDocument();
     expect(screen.getByTestId('activity-unread-dot')).toBeInTheDocument();
   });
   it('클릭 시 onClick 호출', () => {
