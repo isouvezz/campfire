@@ -1274,3 +1274,18 @@ git commit -m "feat(chat): 활동 읽음 처리 배선 + 헤더 미읽음 뱃지
 - **§8 테스트** → 각 Task 단위 + Task 11 E2E/감사 ✅
 - **타입 일관성**: `ActivityItem`/`ThreadApiItem`/`DetailTarget`이 Task 1에서 단일 정의, 이후 Task가 import. ✅
 - **알려진 미세 조정 지점**(구현 중 실제 시그니처 확인 필요, 플레이스홀더 아님): `Avatar`/`MarkdownContent`/`MessageDto` 필드명, `ChatPanel` embedded DM 필수 props, `/api/v1/unread` DM 미읽음 합산 키, ChatPanel 채널이동 콜백 prop명. 각 Task의 typecheck 스텝에서 즉시 드러남.
+
+---
+
+## 3-pane 확장 (승인 2026-06-08) — pane2 대화에서 스레드를 pane3로
+
+슬랙 동작 일치: pane1 목록 → pane2 대화(DM/멘션 맥락) → 메시지 "스레드" 클릭 → **pane3 ThreadPanel**. 트리거=DM+멘션 둘 다. 모바일=3단계 푸시.
+
+### Task 12+13: pane2 소스에 외부 스레드-열기 배선
+- `ChatPanel.tsx`: 신규 옵셔널 prop `onRequestOpenThread?: (parentId: string, highlightReplyId?: string) => void`. L754 `onOpenThread`를 `onRequestOpenThread ? (msg)=>onRequestOpenThread(msg.id) : (embedded ? undefined : handleOpenThreadFromMessage)`로. 제공 시 자체 드로어 안 열고 콜백만.
+- `MentionContextView.tsx`: 신규 옵셔널 prop `onOpenThread?: (parentId: string) => void`. 각 메시지 행 클릭 시 `onOpenThread?.(m.threadId ?? m.id)`. 행에 hover/cursor 어포던스.
+
+### Task 14: ActivityHub 3컬럼 + ActivityDetail 버블 + 모바일 3단계
+- `ActivityDetail.tsx`: 신규 prop `onOpenThread?: (parentId, highlightReplyId?) => void`. DM 브랜치 → `onRequestOpenThread={onOpenThread}`, 멘션 브랜치 → `onOpenThread`. 스레드 브랜치 변경 없음.
+- `ActivityHub.tsx`: 상태 `pane3: { parentId; highlightReplyId? } | null`. ActivityDetail에 `onOpenThread={(p,h)=>setPane3(...)}`. pane3 set 시 3번째 컬럼 `<ThreadPanel parentMessageId={pane3.parentId} ... onClose={()=>setPane3(null)} />`. 새 항목 선택(handleSelect)·상세 닫기 시 pane3 클리어. 데스크톱 3컬럼(목록360|대화flex|스레드380), 모바일 3단계(pane3 set+모바일 → 스레드 풀스크린, 뒤로 → pane3 클리어 → 상세).
+- 테스트 + 적대 감사.
