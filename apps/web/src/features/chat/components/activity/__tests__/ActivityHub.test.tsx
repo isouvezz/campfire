@@ -47,7 +47,7 @@ describe('ActivityHub', () => {
   it('닫기 버튼 → onClose', () => {
     const onClose = vi.fn();
     render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={onClose} onJumpToChannel={() => {}} />);
-    fireEvent.click(screen.getByLabelText('닫기'));
+    fireEvent.click(screen.getByLabelText('내 활동 닫기'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
   it('onOpenThread 트리거 → ThreadPanel pane3 렌더', () => {

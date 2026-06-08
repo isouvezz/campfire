@@ -80,6 +80,11 @@ interface ChatPanelProps {
    * 허브(3패널)처럼 외부에서 pane 3을 제어할 때 사용.
    */
   onRequestOpenThread?: (parentId: string, highlightReplyId?: string) => void;
+  /**
+   * 채널 메타(type, isPrivate, canAccessContent) 조회 함수 — ActivityHub의 임베드 ChatPanel에
+   * 공지 게시차단·비공개 잠금 게이팅 prop을 전달하기 위해 AppShell에서 주입.
+   */
+  resolveChannelMeta?: (channelId: string) => { channelType: string; isPrivate: boolean; canAccessContent: boolean } | undefined;
 }
 
 export function ChatPanel({
@@ -113,6 +118,7 @@ export function ChatPanel({
   headerBanner,
   embedded = false,
   onRequestOpenThread,
+  resolveChannelMeta,
 }: ChatPanelProps) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -220,6 +226,12 @@ export function ChatPanel({
     setReplyTo(null);
     setLocalScrollTarget(null);
     lastConsumedThreadKey.current = null;
+  }, [channelId]);
+
+  // 사이드바에서 다른 채널을 선택하면 내 활동 허브를 닫는다.
+  // channelId 변경 시 허브가 열린 채 유지되면 새 채널의 채팅이 배경으로만 전환됐다 착각할 수 있다.
+  useEffect(() => {
+    setIsActivityOpen(false);
   }, [channelId]);
 
   // 멘션/검색 등 외부 네비게이션으로 prop targetMessageId가 갱신되면 로컬 스크롤 타깃을 비워
@@ -901,6 +913,8 @@ export function ChatPanel({
             socket={socket}
             onMarkAsRead={onMarkAsRead}
             onClose={() => setIsActivityOpen(false)}
+            resolveChannelMeta={resolveChannelMeta}
+            classRole={classRole}
             onJumpToChannel={(targetChannelId, messageId) => {
               setIsActivityOpen(false);
               if (targetChannelId === channelId) {

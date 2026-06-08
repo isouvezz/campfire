@@ -26,6 +26,8 @@ interface RightSidebarShellProps {
   dropHandlers?: FileDropHandlers;
   /** 드롭 중 표시할 오버레이 (패널 루트에 absolute로 렌더) */
   dropOverlay?: ReactNode;
+  /** true이면 헤더 행을 렌더하지 않음 (ActivityHub 등 외부에서 헤더를 직접 소유할 때) */
+  hideHeader?: boolean;
 }
 
 /**
@@ -52,35 +54,40 @@ export function RightSidebarShell({
   closeLabel,
   dropHandlers,
   dropOverlay,
+  hideHeader = false,
 }: RightSidebarShellProps) {
   return (
     <>
       {/* 모바일 backdrop — md+에서는 비활성 */}
       <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
       <div
-        className={`flex flex-col border-l border-border-strong bg-surface-panel h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
+        // footer(ChatInput 등)가 있으면 그 footer가 자체적으로 하단 safe-area를 처리하므로
+        // 래퍼에 또 pb-safe-area를 주면 이중 적용돼 입력창이 뜬다 → footer 있을 땐 래퍼 하단 inset 생략.
+        className={`flex flex-col border-l border-border-strong bg-surface-panel h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 ${footer ? '' : 'pb-[env(safe-area-inset-bottom)] md:pb-0'} md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
         {...dropHandlers}
       >
         {dropOverlay}
-        <div className="flex h-12 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {icon && <span className="text-muted-foreground">{icon}</span>}
-            <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>
-            {count !== undefined && (
-              <span className="rounded-full bg-control/50 px-1.5 text-[10px] font-bold text-muted-foreground">{count}</span>
-            )}
+        {!hideHeader && (
+          <div className="flex h-12 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {icon && <span className="text-muted-foreground">{icon}</span>}
+              <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>
+              {count !== undefined && (
+                <span className="rounded-full bg-control/50 px-1.5 text-[10px] font-bold text-muted-foreground">{count}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              {headerActions}
+              <button
+                onClick={onClose}
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
+                aria-label={closeLabel ?? '패널 닫기'}
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            {headerActions}
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
-              aria-label={closeLabel ?? '패널 닫기'}
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
+        )}
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto">{children}</div>
           {footer}
