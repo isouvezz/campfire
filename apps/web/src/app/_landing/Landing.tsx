@@ -63,7 +63,7 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
     <SpaceBackground className="flex min-h-[100dvh] flex-col text-white">
       {/* 헤더 — 노치/상태바 회피(safe-area-inset-top) */}
       <header className="relative z-10 flex items-center justify-between px-6 pb-5 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] sm:px-10">
-        <span className="text-lg font-extrabold tracking-tight">CAMPFIRE</span>
+        <img src="/likelion_kor_logo_renew.svg" alt="멋쟁이사자처럼" className="h-5 w-auto" />
         {isLoggedIn ? (
           <Link
             href="/c"
