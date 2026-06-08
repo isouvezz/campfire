@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { isMentionForUser, type MentionSignal } from './_lib';
 
@@ -50,36 +50,47 @@ export function useActivityUnreadBadge({
       /* keep last count */
     }
   }, [classId]);
+  // 소켓/윈도우 이벤트 구동 재조회를 300ms trailing-debounce로 합친다 — 뱃지는 허브가 닫혀도 항상
+  // enabled라서 @all 공지·연속 DM 버스트에서 메시지마다 load()(3 fetch)가 쌓이는 fetch 증폭을 막는다.
+  // 초기 mount load()는 즉시(아래 enabled 이펙트).
+  const scheduleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleLoad = useCallback(() => {
+    if (scheduleRef.current) clearTimeout(scheduleRef.current);
+    scheduleRef.current = setTimeout(() => { load(); }, 300);
+  }, [load]);
+  // 언마운트 시 대기 중인 타이머 정리 — setState-after-unmount·타이머 누수 방지.
+  useEffect(() => () => { if (scheduleRef.current) clearTimeout(scheduleRef.current); }, []);
+
   useEffect(() => {
     if (enabled) load();
   }, [enabled, load]);
   useEffect(() => {
     if (!enabled) return;
-    const refresh = () => load();
+    const refresh = () => scheduleLoad();
     window.addEventListener('thread-replied', refresh);
     window.addEventListener('campfire:read-mentions-changed', refresh);
     return () => {
       window.removeEventListener('thread-replied', refresh);
       window.removeEventListener('campfire:read-mentions-changed', refresh);
     };
-  }, [enabled, load]);
+  }, [enabled, scheduleLoad]);
 
   useEffect(() => {
     if (!enabled || !socket) return;
     const onMsg = (payload: MentionSignal & { channelId: string }) => {
-      if (isMentionForUser(payload, currentUserId ?? null)) load();
+      if (isMentionForUser(payload, currentUserId ?? null)) scheduleLoad();
     };
     socket.on('chat:message:received', onMsg);
     return () => { socket.off('chat:message:received', onMsg); };
-  }, [enabled, socket, currentUserId, load]);
+  }, [enabled, socket, currentUserId, scheduleLoad]);
 
   // reconnect 시 재동기화 — 끊긴 동안 놓친 멘션/DM/스레드답글 신호 복원.
   useEffect(() => {
     if (!enabled || !socket) return;
-    const onConnect = () => load();
+    const onConnect = () => scheduleLoad();
     socket.on('connect', onConnect);
     return () => { socket.off('connect', onConnect); };
-  }, [enabled, socket, load]);
+  }, [enabled, socket, scheduleLoad]);
 
   return count;
 }

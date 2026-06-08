@@ -149,4 +149,72 @@ describe('useActivityUnreadBadge', () => {
       expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(callsBefore),
     );
   });
+
+  describe('소켓/이벤트 구동 로드 디바운스(버스트 fetch 증폭 방지)', () => {
+    // 뱃지 load는 3 fetch(/mentions·/activity/threads·/unread)를 동시에 쏜다.
+    it('연속 chat:message:received 버스트는 디바운스 후 load 1회로 합쳐진다', async () => {
+      vi.useFakeTimers();
+      try {
+        const fetchMock = mockFetch(BASE_FETCH);
+        vi.stubGlobal('fetch', fetchMock);
+        const socket = makeSocket();
+        renderHook(() =>
+          useActivityUnreadBadge({ classId: 'cls-1', enabled: true, socket, currentUserId: 'u1' }),
+        );
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        const initialCalls = (fetchMock as ReturnType<typeof vi.fn>).mock.calls.length;
+        expect(initialCalls).toBe(3);
+
+        act(() => {
+          for (let i = 0; i < 5; i++) {
+            socket.emit('chat:message:received', { mentionedUserIds: ['u1'], channelId: 'c1' });
+          }
+        });
+        // 창 내 추가 fetch 없음.
+        await act(async () => { await vi.advanceTimersByTimeAsync(299); });
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(initialCalls);
+        // 창 경과 후 load 1회 = +3 fetch(5회가 아님).
+        await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(initialCalls + 3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('초기 mount load는 디바운스 없이 즉시 발화', async () => {
+      vi.useFakeTimers();
+      try {
+        const fetchMock = mockFetch(BASE_FETCH);
+        vi.stubGlobal('fetch', fetchMock);
+        renderHook(() => useActivityUnreadBadge({ classId: 'cls-1', enabled: true }));
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('언마운트 시 대기 중 타이머 정리 — 이후 추가 fetch 없음', async () => {
+      vi.useFakeTimers();
+      try {
+        const fetchMock = mockFetch(BASE_FETCH);
+        vi.stubGlobal('fetch', fetchMock);
+        const socket = makeSocket();
+        const { unmount } = renderHook(() =>
+          useActivityUnreadBadge({ classId: 'cls-1', enabled: true, socket, currentUserId: 'u1' }),
+        );
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        const initialCalls = (fetchMock as ReturnType<typeof vi.fn>).mock.calls.length;
+        expect(initialCalls).toBe(3);
+
+        act(() => { socket.emit('chat:message:received', { mentionedUserIds: ['u1'], channelId: 'c1' }); });
+        act(() => { unmount(); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(initialCalls);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

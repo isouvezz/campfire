@@ -148,7 +148,7 @@ describe('useActivityFeed', () => {
     window.removeEventListener('campfire:read-mentions-changed', onEvent);
   });
 
-  it('M2: chat:message:received 멘션 → load 재호출', async () => {
+  it('M2: chat:message:received 멘션 → load 재호출(디바운스 경과 후)', async () => {
     const fetchMock = mockFetch(ALL_SOURCES);
     vi.stubGlobal('fetch', fetchMock);
     const socket = makeSocket();
@@ -163,7 +163,7 @@ describe('useActivityFeed', () => {
     );
   });
 
-  it('M3: connect 재연결 → load 재호출', async () => {
+  it('M3: connect 재연결 → load 재호출(디바운스 경과 후)', async () => {
     const fetchMock = mockFetch(ALL_SOURCES);
     vi.stubGlobal('fetch', fetchMock);
     const socket = makeSocket();
@@ -176,5 +176,78 @@ describe('useActivityFeed', () => {
     await waitFor(() =>
       expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(before),
     );
+  });
+
+  describe('소켓/이벤트 구동 로드 디바운스(버스트 fetch 증폭 방지)', () => {
+    it('연속 chat:message:received 버스트는 디바운스 후 load 1회로 합쳐진다', async () => {
+      vi.useFakeTimers();
+      try {
+        const fetchMock = mockFetch(ALL_SOURCES);
+        vi.stubGlobal('fetch', fetchMock);
+        const socket = makeSocket();
+        renderHook(() =>
+          useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true, socket, currentUserId: 'u1' }),
+        );
+        // 초기 mount load는 즉시 발화(디바운스 없음) — 3개 소스 fetch.
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        const initialCalls = (fetchMock as ReturnType<typeof vi.fn>).mock.calls.length;
+        expect(initialCalls).toBe(4);
+
+        // 버스트: 5건 연속 멘션. 각 이벤트가 즉시 load()를 부르면 +15 fetch가 됐을 것.
+        act(() => {
+          for (let i = 0; i < 5; i++) {
+            socket.emit('chat:message:received', { mentionedUserIds: ['u1'], channelId: 'c1' });
+          }
+        });
+        // 디바운스 창(300ms) 내에는 추가 fetch가 없어야 한다(아직 트레일링 미발화).
+        await act(async () => { await vi.advanceTimersByTimeAsync(299); });
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(initialCalls);
+
+        // 창 경과 후 단 한 번의 load = +3 fetch(소스 3개), 5회가 아님.
+        await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(initialCalls + 4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('초기 mount load는 디바운스 없이 즉시 발화', async () => {
+      vi.useFakeTimers();
+      try {
+        const fetchMock = mockFetch(ALL_SOURCES);
+        vi.stubGlobal('fetch', fetchMock);
+        renderHook(() => useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true }));
+        // 타이머를 전혀 진행하지 않아도(=마이크로태스크만) 초기 fetch가 나가야 한다.
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        // 초기 load = mentions·threads·dm·unread 4 fetch(fetchDms가 /dm+/unread 2회).
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('언마운트 시 대기 중 타이머 정리 — 이후 추가 fetch 없음', async () => {
+      vi.useFakeTimers();
+      try {
+        const fetchMock = mockFetch(ALL_SOURCES);
+        vi.stubGlobal('fetch', fetchMock);
+        const socket = makeSocket();
+        const { unmount } = renderHook(() =>
+          useActivityFeed({ tab: 'all', classId: 'cls-1', enabled: true, socket, currentUserId: 'u1' }),
+        );
+        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+        const initialCalls = (fetchMock as ReturnType<typeof vi.fn>).mock.calls.length;
+        expect(initialCalls).toBe(4);
+
+        // 트레일링 타이머 예약 후, 창 경과 전에 언마운트 → 예약된 load가 실행되면 안 됨.
+        act(() => { socket.emit('chat:message:received', { mentionedUserIds: ['u1'], channelId: 'c1' }); });
+        act(() => { unmount(); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+        expect((fetchMock as ReturnType<typeof vi.fn>).mock.calls.length).toBe(initialCalls);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

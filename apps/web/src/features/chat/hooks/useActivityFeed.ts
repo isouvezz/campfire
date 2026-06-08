@@ -80,11 +80,22 @@ export function useActivityFeed({
     setIsLoading(false);
   }, [classId]);
 
+  // 소켓/윈도우 이벤트 구동 재조회를 300ms trailing-debounce로 합친다 — @all 공지·연속 DM 등
+  // 메시지 버스트에서 다수의 겹치는 load()(각 1~3 fetch)가 쌓이는 fetch 증폭을 막는다(루프는 아니나 낭비).
+  // 초기 mount load()는 즉시(아래 enabled 이펙트) — 첫 페인트는 지연 없이 받아야 한다.
+  const scheduleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleLoad = useCallback(() => {
+    if (scheduleRef.current) clearTimeout(scheduleRef.current);
+    scheduleRef.current = setTimeout(() => { load(); }, 300);
+  }, [load]);
+  // 언마운트/비활성 시 대기 중인 타이머 정리 — setState-after-unmount·타이머 누수 방지.
+  useEffect(() => () => { if (scheduleRef.current) clearTimeout(scheduleRef.current); }, []);
+
   useEffect(() => { if (enabled) load(); }, [enabled, load]);
 
   useEffect(() => {
     if (!enabled) return;
-    const refresh = () => load();
+    const refresh = () => scheduleLoad();
     window.addEventListener('thread-replied', refresh);
     // 다른 경로(채널 뷰 등)에서 멘션을 읽으면 목록도 조용히 재조회해 isRead 일관성 유지(stale-while-revalidate).
     window.addEventListener('campfire:read-mentions-changed', refresh);
@@ -92,25 +103,25 @@ export function useActivityFeed({
       window.removeEventListener('thread-replied', refresh);
       window.removeEventListener('campfire:read-mentions-changed', refresh);
     };
-  }, [enabled, load]);
+  }, [enabled, scheduleLoad]);
 
   // 다른 채널의 새 멘션/DM도 열린 목록에 즉시 반영 — 헤더 뱃지(useActivityUnreadBadge)와 동일 신호로 동기화.
   useEffect(() => {
     if (!enabled || !socket) return;
     const onMsg = (payload: MentionSignal & { channelId: string }) => {
-      if (isMentionForUser(payload, currentUserId ?? null)) load();
+      if (isMentionForUser(payload, currentUserId ?? null)) scheduleLoad();
     };
     socket.on('chat:message:received', onMsg);
     return () => { socket.off('chat:message:received', onMsg); };
-  }, [enabled, socket, currentUserId, load]);
+  }, [enabled, socket, currentUserId, scheduleLoad]);
 
   // reconnect 시 재동기화 — 끊긴 동안 생성된 멘션/DM/스레드답글 복원.
   useEffect(() => {
     if (!enabled || !socket) return;
-    const onConnect = () => load();
+    const onConnect = () => scheduleLoad();
     socket.on('connect', onConnect);
     return () => { socket.off('connect', onConnect); };
-  }, [enabled, socket, load]);
+  }, [enabled, socket, scheduleLoad]);
 
   const blockedUserIds = useBlockStore((s) => s.blockedUserIds);
 
