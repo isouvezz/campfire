@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useIsomorphicLayoutEffect } from '@/lib/use-isomorphic-layout-effect';
 import type { MessageDto } from '@campfire/shared';
 import type { MessagePayload, MessageEditPayload, MessageDeletePayload } from '@campfire/shared';
 import type { Socket } from 'socket.io-client';
@@ -157,8 +158,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     setCache(ch, { messages, hasMore, cursor: cursorRef.current });
   }, [messages, hasMore, isLoading]);
 
-  // targetMessageId가 설정되면 context API로 대상 메시지 중심 로드
-  useEffect(() => {
+  // targetMessageId가 설정되면 context API로 대상 메시지 중심 로드.
+  // layout effect로 둬서 setIsLoading(true)가 MessageList(자식)의 passive 토스트 effect보다 먼저
+  // 커밋되게 한다. (캐시된 채널로 점프 시 채널로더가 isLoading=false를 동기로 내려, passive였다면
+  // MessageList가 "대상 없음"으로 오토스트하기 전에 로딩으로 가드가 안 됐다.)
+  useIsomorphicLayoutEffect(() => {
     if (!targetMessageId || !channelId) return;
 
     const controller = new AbortController();

@@ -33,16 +33,18 @@ export const GET = withErrorHandler(async (req: Request, { params }: { params: P
   const where: Prisma.EnrollmentWhereInput = {
     classId,
     ...(parsedRoleFilter && parsedRoleFilter.success ? { role: parsedRoleFilter.data } : {}),
-    ...(search
-      ? {
-          user: {
+    user: {
+      // 탈퇴(비활성) 사용자는 멤버 명단에서 숨김
+      isActive: true,
+      ...(search
+        ? {
             OR: [
               { name: { contains: search, mode: 'insensitive' as const } },
               { email: { contains: search, mode: 'insensitive' as const } },
             ],
-          },
-        }
-      : {}),
+          }
+        : {}),
+    },
   };
 
   const enrollments = await prisma.enrollment.findMany({

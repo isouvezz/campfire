@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import { VideoTrack, type TrackReference } from '@livekit/components-react';
-import { Maximize2, X } from 'lucide-react';
+import { Maximize2 } from 'lucide-react';
 import type { Participant } from 'livekit-client';
 import { VoiceTile } from './VoiceTile';
 import { toggleScreenShareFullscreen } from './_lib';
@@ -16,8 +16,6 @@ interface VoiceFocusLayoutProps {
   participants: Participant[];
   /** 다른 공유 선택 */
   onSelectShare: (sid: string) => void;
-  /** 포커스 닫기(그리드로 복귀) */
-  onClose: () => void;
 }
 
 /**
@@ -29,7 +27,6 @@ export function VoiceFocusLayout({
   otherShares,
   participants,
   onSelectShare,
-  onClose,
 }: VoiceFocusLayoutProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const presenterName = focusedShare.participant.name || focusedShare.participant.identity;
@@ -57,15 +54,6 @@ export function VoiceFocusLayout({
               aria-label="전체화면"
             >
               <Maximize2 size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onClose(); }}
-              className="rounded-md bg-black/50 p-1.5 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover/stage:opacity-100"
-              title="공유 화면 닫기"
-              aria-label="공유 화면 닫기"
-            >
-              <X size={16} />
             </button>
           </div>
         </div>

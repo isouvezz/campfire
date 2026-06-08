@@ -28,7 +28,7 @@ interface UseThreadReplyNotificationsResult {
   loaded: boolean;
   markRead: (notificationId: string) => Promise<void>;
   markChannelRead: (channelId: string) => Promise<void>;
-  markAllRead: () => Promise<void>;
+  markAllRead: (classId?: string | null) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -138,9 +138,19 @@ export function useThreadReplyNotifications(
     );
   }, []);
 
-  const markAllRead = useCallback(async () => {
-    await fetch('/api/v1/notifications/read-all', { method: 'PATCH' });
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  // classId 전달 시 해당 클래스 + DM 알림만 읽음 처리(현재 클래스 스코프와 일치). 없으면 전체.
+  const markAllRead = useCallback(async (classId?: string | null) => {
+    await fetch('/api/v1/notifications/read-all', {
+      method: 'PATCH',
+      ...(classId
+        ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ classId }) }
+        : {}),
+    });
+    setNotifications((prev) =>
+      prev.map((n) =>
+        !classId || n.classId === classId || n.channelType === 'DM' ? { ...n, isRead: true } : n,
+      ),
+    );
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;

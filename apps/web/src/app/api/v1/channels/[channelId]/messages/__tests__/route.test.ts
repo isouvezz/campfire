@@ -176,3 +176,55 @@ describe('POST /api/v1/channels/:channelId/messages — 답장(replyToId)', () =
     expect(pushArg.mentionRecipientIds).not.toContain('u-1');
   });
 });
+
+describe('POST /api/v1/channels/:channelId/messages — 공지(ANNOUNCEMENT) 채널 게시 권한', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockAuth.mockResolvedValue({ user: { id: 'u-1', role: 'STUDENT' } }); // globalRole STUDENT(=ADMIN 아님)
+    mockCanAccess.mockResolvedValue(true);
+    mockMaxUpload.mockResolvedValue(10_000_000);
+    mockGetBlocked.mockResolvedValue([]);
+    mockGetEmitter.mockResolvedValue({ to: () => ({ emit: vi.fn() }) });
+    mockEmitMentionPush.mockResolvedValue(undefined);
+    mockFanoutGroup.mockResolvedValue([]);
+    mockFanoutUser.mockImplementation((_c: unknown, ids: string[]) => Promise.resolve(ids));
+    mockFanoutAll.mockResolvedValue([]);
+    mockPrisma.channel.findUnique.mockResolvedValue({ classId: 'cls-1', isPrivate: false, type: 'ANNOUNCEMENT', name: 'notice' });
+    mockPrisma.message.findUnique.mockResolvedValue(null);
+    mockPrisma.message.create.mockResolvedValue({
+      id: 'm-new', channelId: 'ch-1', content: '공지', createdAt: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'),
+      user: { id: 'u-1', name: '작성자', globalRole: 'STUDENT', avatarUrl: null }, attachments: [], replyTo: null,
+    });
+  });
+
+  // 버그 회귀 가드: isManagementRole(매니저 전용)을 쓰던 탓에 강사·보조강사가 403으로 막혔다.
+  it('강사(INSTRUCTOR)는 공지 채널에 게시 가능 — 201', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'INSTRUCTOR' });
+    const res = await POST(postReq({ content: '공지' }), ctx());
+    expect(res.status).toBe(201);
+  });
+
+  it('보조강사(ASSISTANT)도 게시 가능 — 201', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'ASSISTANT' });
+    const res = await POST(postReq({ content: '공지' }), ctx());
+    expect(res.status).toBe(201);
+  });
+
+  it('매니저(MANAGER)도 게시 가능 — 201', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'MANAGER' });
+    const res = await POST(postReq({ content: '공지' }), ctx());
+    expect(res.status).toBe(201);
+  });
+
+  it('학생(STUDENT)은 게시 불가 — 403', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'STUDENT' });
+    const res = await POST(postReq({ content: '공지' }), ctx());
+    expect(res.status).toBe(403);
+  });
+
+  it('멘토(MENTOR)는 게시 불가 — 403 (강사·보조강사·매니저만)', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'MENTOR' });
+    const res = await POST(postReq({ content: '공지' }), ctx());
+    expect(res.status).toBe(403);
+  });
+});

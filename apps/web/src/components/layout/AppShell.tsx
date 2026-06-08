@@ -147,7 +147,7 @@ export function AppShell() {
   // 단일 LiveKit 컨텍스트 정책 — 강의·화상 채널 동시 참여 차단(카메라/마이크 경합·출석 캡쳐 오귀속·
   // 오디오 중첩 방지). 다른 컨텍스트가 활성이면 확인 후 기존을 떠나고 전환한다. resolveRoomSwitch(lib)로 판정.
   // (핸들러는 아래에서 정의하나 isAnyRoomActive가 isSwitchingRoom을 참조하므로 state는 먼저 선언.)
-  const [pendingSwitch, setPendingSwitch] = useState<{ message: string; run: () => Promise<void> } | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{ message: string; run: () => Promise<void>; confirmLabel?: string } | null>(null);
   // 전환 중(기존 leave ↔ 새 connect 사이) 양쪽 connection이 잠깐 null이 되는 구간에 isInRoom이 false로
   // 떨어져 채팅모드 카메라가 단일 장치를 재점유(전환 중 경합)하는 것을 막는 플래그.
   const [isSwitchingRoom, setIsSwitchingRoom] = useState(false);
@@ -205,6 +205,11 @@ export function AppShell() {
   const [classSettingsInitialTab, setClassSettingsInitialTab] = useState<ClassSettingsTabId | undefined>(undefined);
   const openClassSettings = useCallback(() => setIsClassSettingsOpen(true), []);
   const [targetMessageId, setTargetMessageId] = useState<string | null>(null);
+  // 다른 채널 메시지로 점프(알림함·검색)는 채널 전환이 먼저 끝나야 한다. targetMessageId를 즉시
+  // 세팅하면 아직 이전 채널인 상태에서 context API를 엉뚱한 채널로 호출 → 404 → "불러올 수 없습니다"
+  // 토스트가 뜬다. 스레드 답글(pendingThread)처럼 대상 channelId를 들고 있다가 현재 채널이 일치할
+  // 때만 targetMessageId로 승격한다.
+  const [pendingTarget, setPendingTarget] = useState<{ channelId: string; messageId: string } | null>(null);
   const [pendingThread, setPendingThread] = useState<{ channelId: string; parentMessageId: string; replyId: string } | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const favoriteMutation = useChannelFavorite(selectedClassId);
@@ -540,6 +545,28 @@ export function AppShell() {
       window.history.replaceState({}, '', url.pathname + url.search);
     }
   }, [searchParams]);
+
+  // 점프 대상(알림함·검색)의 채널이 현재 채널로 전환 완료되면 targetMessageId로 승격 → context 로드가
+  // 올바른 채널로 나가 404·토스트가 없다. 전환 중에는 이전 점프의 stale targetMessageId를 비워
+  // 캐시된 채널에서 잘못된 대상으로 토스트가 뜨지 않게 한다.
+  useEffect(() => {
+    if (!pendingTarget) return;
+    if (pendingTarget.channelId === (selectedChannel?.id ?? null)) {
+      setTargetMessageId(pendingTarget.messageId);
+      setPendingTarget(null);
+    } else {
+      setTargetMessageId(null);
+    }
+  }, [pendingTarget, selectedChannel?.id]);
+
+  // 접근 불가/존재하지 않는 채널 알림을 클릭하면 selectedChannel이 영영 해소되지 않아 pendingTarget이
+  // 잔존 → 이후 채널 전환마다 targetMessageId가 계속 null로 덮여 퍼머링크 점프가 깨진다. 일정 시간 내
+  // 해소되지 않으면 포기한다(정상 점프는 1초 내 승격돼 타이머가 발동하지 않음).
+  useEffect(() => {
+    if (!pendingTarget) return;
+    const t = setTimeout(() => setPendingTarget(null), 10000);
+    return () => clearTimeout(t);
+  }, [pendingTarget]);
 
   // 총 안읽은 수 — 문서 타이틀과 데스크톱 뱃지가 공유하는 단일 집계값.
   const totalUnreadCount = useMemo(() => {
@@ -932,15 +959,40 @@ export function AppShell() {
   }, [routeIsDm, routeChannelId]);
 
   const handleClassSelect = useCallback((classId: string) => {
-    setSearchView(null);
-    // 클래스 전환 시 멘션/검색 점프 타깃 해제 — 잔존 시 다른 클래스 채널에 엉뚱한 메시지 context를
-    // 요청하는 교차 채널 누수 트리거가 됨(서버 가드와 별개의 방어심화).
-    setTargetMessageId(null);
-    // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
-    // 채널 목록이 로드되면 첫 채널로 리다이렉트
-    router.push(`/c/${classId}/chat`);
-    setIsSidebarOpen(false);
-  }, [router]);
+    if (classId === selectedClassId) { setIsSidebarOpen(false); return; }
+    const doSwitch = () => {
+      setSearchView(null);
+      // 클래스 전환 시 멘션/검색 점프 타깃 해제 — 잔존 시 다른 클래스 채널에 엉뚱한 메시지 context를
+      // 요청하는 교차 채널 누수 트리거가 됨(서버 가드와 별개의 방어심화).
+      setTargetMessageId(null);
+      // 해당 클래스의 첫 채널로 이동 — 채널 목록은 아직 로드 전이므로 classId만 넘김
+      // 채널 목록이 로드되면 첫 채널로 리다이렉트
+      router.push(`/c/${classId}/chat`);
+      setIsSidebarOpen(false);
+    };
+    // 강의·화상 채널 입장 중에는 다른 클래스로 이동 시 룸 연결이 끊기므로(단일 LiveKit 컨텍스트)
+    // 룸 전환과 동일하게 확인 후 나가고 이동한다. (입장=connection 기준 — 프리조인/랜딩은 막지 않음)
+    if (pendingSwitch) return;
+    const inLecture = Boolean(livekit.connection);
+    const inVoice = Boolean(voice.connection);
+    if (inLecture || inVoice) {
+      const ctx = inLecture ? '강의' : '화상 채널';
+      setPendingSwitch({
+        message: `${ctx}에 참여 중입니다. ${ctx}에서 나가고 다른 클래스로 이동할까요?`,
+        confirmLabel: '나가고 이동',
+        run: async () => {
+          setIsSwitchingRoom(true);
+          try {
+            if (inLecture) livekit.disconnect();
+            if (inVoice) await voice.leave();
+            doSwitch();
+          } finally { setIsSwitchingRoom(false); }
+        },
+      });
+      return;
+    }
+    doSwitch();
+  }, [router, selectedClassId, pendingSwitch, livekit.connection, livekit.disconnect, voice]);
 
   const handleChannelSelect = useCallback((channel: ChannelDto) => {
     setSearchView(null);
@@ -1174,8 +1226,8 @@ export function AppShell() {
           // 스레드 답글: 스레드 패널을 열고 해당 답글로 스크롤
           setPendingThread({ channelId: chId, parentMessageId: parentMsgId, replyId: msgId });
         } else {
-          // 일반 메시지: 채널 내 해당 메시지로 스크롤
-          setTargetMessageId(msgId);
+          // 일반 메시지: 채널 전환 완료 후 해당 메시지로 스크롤(즉시 세팅 시 이전 채널로 context 오발사).
+          setPendingTarget({ channelId: chId, messageId: msgId });
         }
       }}
       targetMessageId={targetMessageId}
@@ -1327,7 +1379,8 @@ export function AppShell() {
                     activeClassId: selectedClassId,
                   });
                   router.push(url);
-                  setTargetMessageId(messageId);
+                  // 채널 전환 완료 후 승격 — 다른 채널 결과 클릭 시 이전 채널로 context 오발사 방지.
+                  setPendingTarget({ channelId, messageId });
                   setSearchView(null);
                 }}
                 onClose={() => setSearchView(null)}
@@ -1416,7 +1469,7 @@ export function AppShell() {
         {pendingSwitch && (
           <ConfirmDialog
             message={pendingSwitch.message}
-            confirmLabel="나가고 참여"
+            confirmLabel={pendingSwitch.confirmLabel ?? '나가고 참여'}
             onConfirm={() => { void pendingSwitch.run(); setPendingSwitch(null); }}
             onCancel={() => setPendingSwitch(null)}
           />
