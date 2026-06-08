@@ -26,7 +26,7 @@ interface UseMessagesResult {
   hasMore: boolean;
   loadMore: () => void;
   retryLoad: () => void;
-  sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean; mentionedUserIds?: string[] }) => Promise<void>;
+  sendMessage: (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean; mentionedUserIds?: string[]; replyToId?: string }) => Promise<void>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
   retryMessage: (failedId: string) => void;
@@ -254,6 +254,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         createdAt: payload.createdAt,
         updatedAt: payload.createdAt,
         attachments: payload.attachments,
+        replyTo: payload.replyTo ?? null,
         poll: payload.poll,
       };
 
@@ -469,7 +470,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       .catch(() => setIsLoading(false));
   }, [isLoading, hasMore]);
 
-  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean; mentionedUserIds?: string[] }) => {
+  const sendMessage = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], options?: { bypassRateLimit?: boolean; mentionedUserIds?: string[]; replyToId?: string }) => {
     const ch = lastLoadedChannelRef.current;
     if (!ch) return;
 
@@ -503,8 +504,8 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     if (s?.connected && !attachments?.length) {
       s.emit(
         'chat:message:send',
-        { channelId: ch, content, ...(options?.mentionedUserIds?.length ? { mentionedUserIds: options.mentionedUserIds } : {}) },
-        (result: { ok: boolean; messageId?: string; userId?: string; userName?: string; userAvatarUrl?: string | null; userRole?: string | null; error?: string }) => {
+        { channelId: ch, content, ...(options?.mentionedUserIds?.length ? { mentionedUserIds: options.mentionedUserIds } : {}), ...(options?.replyToId ? { replyToId: options.replyToId } : {}) },
+        (result: { ok: boolean; messageId?: string; userId?: string; userName?: string; userAvatarUrl?: string | null; userRole?: string | null; replyTo?: MessageDto['replyTo']; error?: string }) => {
           if (result.ok && result.messageId) {
             // ack 성공: 낙관적 메시지를 확정된 메시지로 교체
             // 서버 ack에 userName/userId/userAvatarUrl/userRole 포함되므로 그것을 우선 사용
@@ -521,6 +522,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
                       userName: result.userName ?? user?.name ?? m.userName,
                       userAvatarUrl: result.userAvatarUrl ?? m.userAvatarUrl,
                       userRole: result.userRole ?? m.userRole,
+                      replyTo: result.replyTo ?? m.replyTo ?? null,
                     }
                   : m,
               ),
@@ -544,6 +546,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
         content,
         ...(attachments ? { attachments } : {}),
         ...(options?.mentionedUserIds?.length ? { mentionedUserIds: options.mentionedUserIds } : {}),
+        ...(options?.replyToId ? { replyToId: options.replyToId } : {}),
       }),
     });
 

@@ -507,6 +507,7 @@ model Message {
   channelId String    @map("channel_id")
   userId    String    @map("user_id")
   threadId  String?   @map("thread_id")
+  replyToId String?   @map("reply_to_id")
   content   String    @db.VarChar(2000)
   mentions  Json?     @default("[]")
   createdAt DateTime  @default(now()) @map("created_at")
@@ -518,6 +519,8 @@ model Message {
   user          User           @relation(fields: [userId], references: [id])
   parent        Message?       @relation("ThreadReplies", fields: [threadId], references: [id])
   replies       Message[]      @relation("ThreadReplies")
+  replyTo       Message?       @relation("InlineReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  inlineReplies Message[]      @relation("InlineReplies")
   attachments   Attachment[]
   reactions     Reaction[]
   notifications Notification[] @relation("MessageNotifications")
@@ -527,6 +530,7 @@ model Message {
   @@index([channelId, createdAt(sort: Desc)])
   @@index([threadId, createdAt])
   @@index([userId])
+  @@index([replyToId])
   @@map("messages")
 }
 

@@ -257,6 +257,12 @@ export function ChatPanel({
     setIsThreadListOpen(false);
   }, [markThreadReadByParent]);
 
+  // 답장 인용 클릭 → 원본 메시지로 점프 (기존 스레드/핀 점프와 동일 파이프라인 재사용).
+  const handleJumpToMessage = useCallback((messageId: string) => {
+    setLocalScrollTarget(messageId);
+    setScrollNonce((n) => n + 1);
+  }, []);
+
   // 메시지 목록에서 스레드 열기 — 안정적 참조로 MessageList에 전달(인라인 화살표면 memo 무력화).
   const handleOpenThreadFromMessage = useCallback((msg: MessageDto) => {
     setThreadReturnToList(false);
@@ -786,6 +792,7 @@ export function ChatPanel({
           onLoadMore={loadMore}
           hasMore={hasMore}
           onReply={setReplyTo}
+          onJumpToMessage={handleJumpToMessage}
           targetMessageId={localScrollTarget ?? targetMessageId}
           scrollNonce={scrollNonce}
           bottomInsetPx={voiceBarInset}
@@ -851,12 +858,14 @@ export function ChatPanel({
             <ChatInput
               ref={chatInputRef}
               onSend={async (content, attachments, mentionedUserIds) => {
+                const options = {
+                  ...(mentionedUserIds ? { mentionedUserIds } : {}),
+                  ...(replyTo ? { replyToId: replyTo.id } : {}),
+                };
                 await sendMessage(
-                  replyTo
-                    ? `> ${replyTo.userName}: ${mentionLinksToPlainText(replyTo.content).substring(0, 50)}\n\n${content}`
-                    : content,
+                  content,
                   attachments,
-                  mentionedUserIds ? { mentionedUserIds } : undefined,
+                  Object.keys(options).length ? options : undefined,
                 );
                 setReplyTo(null);
               }}

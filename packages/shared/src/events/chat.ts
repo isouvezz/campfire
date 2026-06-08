@@ -27,6 +27,8 @@ export interface MessagePayload {
   isDirectMessage?: boolean;
   // 투표 메시지 — 생성 즉시 실시간 표시용 poll 데이터.
   poll?: PollDto;
+  // 인라인 답장이 참조하는 원본 메시지 요약. 없으면 null.
+  replyTo?: { id: string; userName: string; preview: string; hasAttachment: boolean; isDeleted: boolean } | null;
 }
 
 export interface MessageEditPayload {
@@ -50,7 +52,7 @@ export interface TypingPayload {
 export interface ChatClientEvents {
   'chat:message:send': (
     payload: SendMessageInput,
-    ack: (result: { ok: true; messageId: string; userId: string; userName: string; userAvatarUrl: string | null; userRole: string | null } | { ok: false; error: string }) => void,
+    ack: (result: { ok: true; messageId: string; userId: string; userName: string; userAvatarUrl: string | null; userRole: string | null; replyTo: { id: string; userName: string; preview: string; hasAttachment: boolean; isDeleted: boolean } | null } | { ok: false; error: string }) => void,
   ) => void;
   'chat:message:edit': (
     payload: { messageId: string; content: string },

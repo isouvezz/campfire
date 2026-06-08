@@ -11,6 +11,8 @@ export const SendMessageSchema = z.object({
   // 사용자(@) mention — 에디터 멘션 노드의 userId. 서버가 채널 가시성 재검증 후 USER_MENTION 알림 fanout.
   // 본문에는 @이름(label)만 직렬화되므로 권위 있는 멘션 신호는 이 id 목록으로 전달.
   mentionedUserIds: z.array(z.string().min(1)).max(50).optional(),
+  // 인용 답장 대상 메시지 id. 없으면 일반 메시지.
+  replyToId: z.string().uuid().optional(),
 });
 
 export type SendMessageInput = z.infer<typeof SendMessageSchema>;

@@ -45,3 +45,4 @@ export {
   type ScanResult,
   type ProfanitySlackInfo,
 } from './profanity-filter';
+export { buildReplyPreview } from './reply-preview';

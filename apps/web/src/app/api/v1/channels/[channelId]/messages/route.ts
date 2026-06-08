@@ -12,6 +12,25 @@ import { isAllowedAttachmentUrl } from '@/lib/attachment-url';
 import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
 import { getBlockedUserIds } from '@/lib/blocks';
 import { notifyProfanity } from '@/lib/moderation/notify-profanity';
+import { buildReplyPreview } from '@campfire/shared';
+
+// 답장 참조 select(POST create·GET list 공유) + DTO 매핑.
+const replyToSelect = {
+  id: true,
+  content: true,
+  deletedAt: true,
+  user: { select: { name: true } },
+  _count: { select: { attachments: true } },
+} as const;
+
+type ReplyToDto = { id: string; userName: string; preview: string; hasAttachment: boolean; isDeleted: boolean } | null;
+function toReplyToDto(
+  r: { id: string; content: string; deletedAt: Date | null; user: { name: string }; _count: { attachments: number } } | null | undefined,
+): ReplyToDto {
+  if (!r) return null;
+  if (r.deletedAt != null) return { id: r.id, userName: r.user.name, preview: '', hasAttachment: false, isDeleted: true };
+  return { id: r.id, userName: r.user.name, preview: buildReplyPreview(r.content), hasAttachment: r._count.attachments > 0, isDeleted: false };
+}
 
 export const GET = withErrorHandler(async (req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
   const session = await auth();
@@ -76,6 +95,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
       reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
       poll: { include: { options: { include: { votes: { select: { userId: true, user: { select: { id: true, name: true } } } } } } } },
+      replyTo: { select: replyToSelect },
       _count: { select: { replies: { where: { deletedAt: null } } } },
     },
   });
@@ -134,6 +154,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
       threadParticipants: threadSummary.get(m.id)?.participants ?? [],
       pinnedAt: m.pinnedAt ? m.pinnedAt.toISOString() : null,
       poll: m.poll ? serializePoll({ ...m.poll, createdById: m.poll.createdById }, session.user.id) : undefined,
+      replyTo: toReplyToDto(m.replyTo),
     };
   });
 
@@ -236,11 +257,25 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     slugs: groupSlugs,
     ids: [...idsFromContent, ...(parsed.data.mentionedGroupIds ?? [])],
   });
-  const mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter((id) => id !== session.user.id);
+  let mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter((id) => id !== session.user.id);
   const mentionsData = [
     ...validGroupIds.map((groupId) => ({ type: 'group' as const, groupId })),
     ...mentionedUserIds.map((userId) => ({ type: 'user' as const, userId })),
   ];
+
+  // 답장 — 부모 메시지가 같은 채널·미삭제일 때만 인용 수락. 아니면 일반 메시지로 폴백(에러 X).
+  let replyToId: string | null = null;
+  let replyParentAuthorId: string | null = null;
+  if (parsed.data.replyToId) {
+    const parent = await prisma.message.findUnique({
+      where: { id: parsed.data.replyToId },
+      select: { id: true, channelId: true, deletedAt: true, userId: true },
+    });
+    if (parent && parent.channelId === channelId && parent.deletedAt == null) {
+      replyToId = parent.id;
+      replyParentAuthorId = parent.userId;
+    }
+  }
 
   const { masked, matches } = scanProfanity(parsed.data.content);
 
@@ -250,6 +285,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       userId: session.user.id,
       content: masked,
       mentions: mentionsData.length > 0 ? mentionsData : undefined,
+      ...(replyToId ? { replyToId } : {}),
       ...(attachmentData && attachmentData.length > 0 ? {
         attachments: {
           create: attachmentData.map((a) => ({
@@ -264,6 +300,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     include: {
       user: { select: { id: true, name: true, globalRole: true, avatarUrl: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
+      replyTo: { select: replyToSelect },
     },
   });
 
@@ -295,6 +332,10 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   };
   // LECTURE(강의 채팅, 라이브형)은 멘션 fanout/알림 skip. 그 외 채널은 #238 동작 유지(@all 푸시 커버 위해 allMentionedIds 캡처).
   if (channel.type !== 'LECTURE') {
+    // 답장 원작성자를 멘션 수신자로 합집합(자기 답장 제외, 중복은 Set이 흡수) → in-app fanout·네이티브 푸시 둘 다 커버.
+    if (replyParentAuthorId && replyParentAuthorId !== session.user.id) {
+      mentionedUserIds = Array.from(new Set([...mentionedUserIds, replyParentAuthorId]));
+    }
     try {
       [groupMentionedIds, userMentionedIds] = await Promise.all([
         fanoutGroupMentions(fanoutCtx, validGroupIds),
@@ -344,6 +385,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       content: message.content,
       createdAt: message.createdAt.toISOString(),
       attachments: message.attachments,
+      replyTo: toReplyToDto(message.replyTo),
       mentionedUserIds: broadcastMentionedUserIds,
       mentionsEveryone,
       isDirectMessage: channel.type === 'DM',
@@ -368,6 +410,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       replyCount: 0,
       attachments: message.attachments,
       reactions: [],
+      replyTo: toReplyToDto(message.replyTo),
     },
   }, { status: 201 });
 });

@@ -79,6 +79,8 @@ export interface MessageDto {
   threadLastReplyAt?: string | null;
   /** 스레드 참여자(중복 제거, 최대 3명) — 부모 요약 아바타용. */
   threadParticipants?: { id: string; name: string; avatarUrl?: string | null }[];
+  /** 인라인 답장이 참조하는 원본 메시지 요약. 없으면 미포함/null. */
+  replyTo?: { id: string; userName: string; preview: string; hasAttachment: boolean; isDeleted: boolean } | null;
   poll?: PollDto;
 }
 

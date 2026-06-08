@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
-import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, UserX, Flag, MoreHorizontal, SmilePlus } from 'lucide-react';
+import { MessageSquare, Pencil, Pin, Trash2, Copy, Link2, UserX, Flag, MoreHorizontal, SmilePlus, CornerUpLeft } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PortalPopover } from '@/components/ui/PortalPopover';
 import type { MessageDto } from '@campfire/shared';
@@ -79,6 +79,8 @@ interface MessageListProps {
   onLoadMore?: () => void;
   hasMore?: boolean;
   onReply?: (message: MessageDto) => void;
+  /** 답장 인용 클릭 시 원본 메시지로 점프 — 기존 targetMessageId/scrollNonce 파이프라인 재사용 */
+  onJumpToMessage?: (messageId: string) => void;
   targetMessageId?: string | null;
   scrollNonce?: number;
   /** 하단에 떠 있는 음성 컨트롤바 높이만큼 메시지 목록 끝에 여백 확보 — 최신 메시지가 바에 가리지 않게 */
@@ -113,6 +115,7 @@ const MessageItem = memo(function MessageItem({
   onChannelMentionClick,
   getUserStatus,
   onReply,
+  onJumpToMessage,
   isHighlighted,
   onRetry,
   onDismissFailed,
@@ -139,6 +142,7 @@ const MessageItem = memo(function MessageItem({
   onChannelMentionClick?: (channelId: string) => void;
   getUserStatus?: (userId: string) => string;
   onReply?: (message: MessageDto) => void;
+  onJumpToMessage?: (messageId: string) => void;
   isHighlighted?: boolean;
   onRetry?: (failedId: string) => void;
   onDismissFailed?: (failedId: string) => void;
@@ -561,6 +565,25 @@ const MessageItem = memo(function MessageItem({
           </div>
 
           <div className="min-w-0 flex-1">
+            {msg.replyTo && (
+              msg.replyTo.isDeleted ? (
+                <div className="mb-0.5 flex items-center gap-1 text-xs text-subtle-foreground">
+                  <CornerUpLeft size={13} className="shrink-0" />
+                  <span className="truncate">삭제된 메시지</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onJumpToMessage?.(msg.replyTo!.id)}
+                  className="mb-0.5 flex w-full items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground-strong"
+                >
+                  <CornerUpLeft size={13} className="shrink-0 text-subtle-foreground" />
+                  <span className="shrink-0 font-medium text-orange-600 dark:text-orange-400 hover:underline">{msg.replyTo.userName}</span>
+                  {msg.replyTo.hasAttachment && <span className="shrink-0">📎</span>}
+                  <span className="truncate">{msg.replyTo.preview}</span>
+                </button>
+              )
+            )}
             {msg.pinnedAt && (
               <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium text-orange-600/80 dark:text-orange-400/80">
                 <Pin size={10} className="fill-current" /> 고정된 메시지
@@ -672,7 +695,7 @@ function MessageSkeleton() {
   );
 }
 
-export function MessageList({ messages, isLoading, fetchError = false, onRetryLoad, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, targetMessageId, scrollNonce = 0, bottomInsetPx = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
+export function MessageList({ messages, isLoading, fetchError = false, onRetryLoad, currentUserId, currentUserName, currentUserRole, channelId, classId, onEdit, onDelete, onOpenThread, onSendDM, onMention, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onLoadMore, hasMore, onReply, onJumpToMessage, targetMessageId, scrollNonce = 0, bottomInsetPx = 0, onRetry, onDismissFailed, canPin = false }: MessageListProps) {
   // 본인이 속한 그룹 slug — @@그룹 멘션 강조 판정용. useMentionData는 클래스별 프리로드 캐시(ChatInput과 공유 → 추가 fetch 없음).
   const { groups: mentionGroups } = useMentionData(classId ?? null);
   const myGroupSlugs = useMemo(
@@ -1007,6 +1030,7 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
               onChannelMentionClick={onChannelMentionClick}
               getUserStatus={getUserStatus}
               onReply={onReply}
+              onJumpToMessage={onJumpToMessage}
               isHighlighted={msg.id === highlightId}
               onRetry={onRetry}
               onDismissFailed={onDismissFailed}

@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions, resolveMentionedGroupIds, scanProfanity } from '@campfire/shared';
+import { SendMessageSchema, EditMessageSchema, isManagementRole, canAccessChannelContent, parseContentMentions, resolveMentionedGroupIds, scanProfanity, buildReplyPreview } from '@campfire/shared';
 import type { AuthenticatedSocket } from './auth.js';
 import { prisma } from '../lib/prisma.js';
 import { chatMessagesCounter, chatMessageLatency } from '../lib/metrics.js';
@@ -14,6 +14,16 @@ import { rateLimit } from './rate-limit.js';
 import { dispatchMentionPush } from '../lib/push/dispatch-mention-push.js';
 import { isBlockedBy } from '../lib/blocks.js';
 import { notifyProfanity } from '../lib/moderation/notify-profanity.js';
+
+// 답장 참조 DTO — REST 라우트(messages/route.ts)와 동일 shape. 삭제 부모는 본문 비우고 isDeleted=true.
+type ReplyToDto = { id: string; userName: string; preview: string; hasAttachment: boolean; isDeleted: boolean } | null;
+function toReplyToDto(
+  r: { id: string; content: string; deletedAt: Date | null; user: { name: string }; _count: { attachments: number } } | null | undefined,
+): ReplyToDto {
+  if (!r) return null;
+  if (r.deletedAt != null) return { id: r.id, userName: r.user.name, preview: '', hasAttachment: false, isDeleted: true };
+  return { id: r.id, userName: r.user.name, preview: buildReplyPreview(r.content), hasAttachment: r._count.attachments > 0, isDeleted: false };
+}
 
 export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): void {
   // 채널 입장 (enrollment 검증, DM은 스킵)
@@ -264,7 +274,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
       // 사용자(@) mention — 에디터 멘션 노드 id. 본문엔 @이름만 직렬화되므로 id로 별도 전달받음.
       // 본인(보낸이)은 멘션 대상에서 제외. 가시성 검증은 fanout에서.
-      const mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter(
+      let mentionedUserIds = Array.from(new Set(parsed.data.mentionedUserIds ?? [])).filter(
         (id) => id !== socket.user.id,
       );
 
@@ -272,6 +282,20 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         ...validGroupIds.map((groupId) => ({ type: 'group' as const, groupId })),
         ...mentionedUserIds.map((userId) => ({ type: 'user' as const, userId })),
       ];
+
+      // 답장 — 부모 메시지가 같은 채널·미삭제일 때만 인용 수락. 아니면 일반 메시지로 폴백(에러 X). (REST 라우트와 동일 규칙)
+      let replyToId: string | null = null;
+      let replyParentAuthorId: string | null = null;
+      if (parsed.data.replyToId) {
+        const parent = await prisma.message.findUnique({
+          where: { id: parsed.data.replyToId },
+          select: { id: true, channelId: true, deletedAt: true, userId: true },
+        });
+        if (parent && parent.channelId === parsed.data.channelId && parent.deletedAt == null) {
+          replyToId = parent.id;
+          replyParentAuthorId = parent.userId;
+        }
+      }
 
       const { masked, matches } = scanProfanity(parsed.data.content);
 
@@ -281,8 +305,12 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
           userId: socket.user.id,
           content: masked,
           mentions: mentionsData.length > 0 ? mentionsData : undefined,
+          ...(replyToId ? { replyToId } : {}),
         },
-        include: { user: { select: { avatarUrl: true } } },
+        include: {
+          user: { select: { avatarUrl: true } },
+          replyTo: { select: { id: true, content: true, deletedAt: true, user: { select: { name: true } }, _count: { select: { attachments: true } } } },
+        },
       });
 
       if (matches.length > 0) {
@@ -315,6 +343,12 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       // 메시지 영속화·룸 브로드캐스트는 가드 밖에서 그대로 수행되어 실시간 전달은 유지된다.
       // (클라 하이라이트는 본문 파생, 뱃지는 이미 LECTURE 제외 — 빈 mention 페이로드가 정상.)
       if (channel.type !== 'LECTURE') {
+      // 답장 원작성자를 멘션 수신자로 합집합(자기 답장 제외, 중복은 Set이 흡수) → user mention fanout(in-app)·
+      // dispatchMentionPush(네이티브 푸시) 둘 다 커버. mentionsData(저장)는 건드리지 않는다(답장은 멘션 노드가 아님).
+      if (replyParentAuthorId && replyParentAuthorId !== socket.user.id) {
+        mentionedUserIds = Array.from(new Set([...mentionedUserIds, replyParentAuthorId]));
+      }
+
       if (validGroupIds.length > 0) {
         try {
           groupMentionedIds = await fanoutGroupMentionNotifications({
@@ -403,6 +437,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         content: message.content,
         createdAt: message.createdAt.toISOString(),
         attachments: [] as { id: string; fileName: string; fileSize: number; mimeType: string; url: string }[],
+        replyTo: toReplyToDto(message.replyTo),
         mentionedUserIds: broadcastMentionedUserIds,
         mentionsEveryone: hasAllMention,
         isDirectMessage: channel.type === 'DM',
@@ -420,6 +455,7 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         userName: socket.user.name,
         userAvatarUrl: message.user.avatarUrl,
         userRole: enrollment?.role ?? null,
+        replyTo: toReplyToDto(message.replyTo),
       });
 
       // 본인 제외 브로드캐스트 (본인은 ack에서 낙관적 메시지를 확정)

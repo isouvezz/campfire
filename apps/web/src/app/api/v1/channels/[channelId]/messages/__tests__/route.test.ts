@@ -1,25 +1,54 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { mockAuth, mockPrisma, mockCanAccess, mockIsDmParticipant } = vi.hoisted(() => ({
+const {
+  mockAuth, mockPrisma, mockCanAccess, mockIsDmParticipant,
+  mockGetEmitter, mockEmitMentionPush, mockFanoutGroup, mockFanoutUser, mockFanoutAll,
+  mockBuildRoleMap, mockSerializeAuthor, mockGetBlocked, mockMaxUpload,
+} = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockPrisma: {
     channel: { findUnique: vi.fn() },
     enrollment: { findUnique: vi.fn(), findMany: vi.fn() },
-    message: { findMany: vi.fn() },
+    message: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
     userBlock: { findMany: vi.fn() },
   },
   mockCanAccess: vi.fn(),
   mockIsDmParticipant: vi.fn(),
+  mockGetEmitter: vi.fn(),
+  mockEmitMentionPush: vi.fn(),
+  mockFanoutGroup: vi.fn(),
+  mockFanoutUser: vi.fn(),
+  mockFanoutAll: vi.fn(),
+  mockBuildRoleMap: vi.fn(),
+  mockSerializeAuthor: vi.fn(),
+  mockGetBlocked: vi.fn(),
+  mockMaxUpload: vi.fn(),
 }));
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 vi.mock('@/lib/permissions/channel-access', () => ({ canAccessChannelContent: mockCanAccess }));
-vi.mock('@/app/api/v1/dm/_lib', () => ({ isDmParticipant: mockIsDmParticipant }));
+vi.mock('@/app/api/v1/dm/_lib', () => ({ isDmParticipant: mockIsDmParticipant, parseDmOtherUserId: () => null }));
+vi.mock('@/lib/socket-emitter', () => ({ getEmitter: mockGetEmitter, emitMentionPush: mockEmitMentionPush }));
+vi.mock('@/lib/mention-fanout', () => ({
+  fanoutGroupMentions: mockFanoutGroup,
+  fanoutUserMentions: mockFanoutUser,
+  fanoutAllMentions: mockFanoutAll,
+}));
+vi.mock('@/lib/message-author', () => ({ buildClassRoleMap: mockBuildRoleMap, serializeMessageAuthor: mockSerializeAuthor }));
+vi.mock('@/lib/blocks', () => ({ getBlockedUserIds: mockGetBlocked }));
+vi.mock('@/lib/system-settings', () => ({ getMaxUploadSizeBytes: mockMaxUpload }));
+vi.mock('@/lib/attachment-url', () => ({ isAllowedAttachmentUrl: () => true }));
+vi.mock('@/lib/moderation/notify-profanity', () => ({ notifyProfanity: vi.fn() }));
 
-import { GET } from '../route';
+import { GET, POST } from '../route';
 function ctx() { return { params: Promise.resolve({ channelId: 'ch-1' }) }; }
 function req() { return new NextRequest('http://localhost/api/v1/channels/ch-1/messages?limit=50'); }
+function postReq(body: Record<string, unknown>) {
+  return new Request('http://localhost/api/v1/channels/ch-1/messages', {
+    method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' },
+  });
+}
 
 describe('GET /api/v1/channels/:channelId/messages — DM 접근', () => {
   beforeEach(() => {
@@ -29,6 +58,8 @@ describe('GET /api/v1/channels/:channelId/messages — DM 접근', () => {
     mockPrisma.message.findMany.mockResolvedValue([]); // 빈 목록 → 이후 추가 쿼리 없이 200
     mockPrisma.enrollment.findMany.mockResolvedValue([]);
     mockPrisma.userBlock.findMany.mockResolvedValue([]);
+    mockGetBlocked.mockResolvedValue([]);
+    mockBuildRoleMap.mockResolvedValue(new Map());
   });
 
   it('DM 참가자는 채널 classId에 enrollment가 없어도 접근 가능(핵심 수정)', async () => {
@@ -63,5 +94,85 @@ describe('GET /api/v1/channels/:channelId/messages — DM 접근', () => {
     const json = await res.json();
     expect(json.error.message).toBe('Not enrolled');
     expect(mockIsDmParticipant).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/v1/channels/:channelId/messages — 답장(replyToId)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockAuth.mockResolvedValue({ user: { id: 'u-1', role: 'STUDENT' } });
+    mockCanAccess.mockResolvedValue(true);
+    mockMaxUpload.mockResolvedValue(10_000_000);
+    mockGetBlocked.mockResolvedValue([]);
+    mockGetEmitter.mockResolvedValue({ to: () => ({ emit: vi.fn() }) });
+    mockEmitMentionPush.mockResolvedValue(undefined);
+    mockFanoutGroup.mockResolvedValue([]);
+    // fanoutUserMentions echoes its recipients (실 구현과 동일 — 가시 필터 통과분 반환)
+    mockFanoutUser.mockImplementation((_ctx: unknown, userIds: string[]) => Promise.resolve(userIds));
+    mockFanoutAll.mockResolvedValue([]);
+    mockPrisma.channel.findUnique.mockResolvedValue({ classId: 'cls-1', isPrivate: false, type: 'TEXT', name: 'general' });
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'STUDENT' });
+  });
+
+  function mockCreatedMessage(replyTo: unknown) {
+    mockPrisma.message.create.mockResolvedValue({
+      id: 'm-new', channelId: 'ch-1', content: '안녕',
+      createdAt: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'),
+      user: { id: 'u-1', name: '나', globalRole: 'STUDENT', avatarUrl: null },
+      attachments: [], replyTo,
+    });
+  }
+
+  it('같은 채널·미삭제 부모면 replyToId로 생성하고 응답에 preview·userName 포함', async () => {
+    mockPrisma.message.findUnique.mockResolvedValue({ id: 'p-1', channelId: 'ch-1', deletedAt: null, userId: 'u-2' });
+    mockCreatedMessage({
+      id: 'p-1', content: '원본 메시지', deletedAt: null,
+      user: { name: '철수' }, _count: { attachments: 0 },
+    });
+
+    const res = await POST(postReq({ content: '안녕', replyToId: '11111111-1111-1111-1111-111111111111' }), ctx());
+    expect(res.status).toBe(201);
+    const createArg = mockPrisma.message.create.mock.calls[0]![0];
+    expect(createArg.data.replyToId).toBe('p-1');
+    const json = await res.json();
+    expect(json.data.replyTo.userName).toBe('철수');
+    expect(json.data.replyTo.preview).toBe('원본 메시지');
+    expect(json.data.replyTo.preview.length).toBeGreaterThan(0);
+  });
+
+  it('다른 채널의 부모면 일반 메시지로 처리(replyToId 없음, replyTo null)', async () => {
+    mockPrisma.message.findUnique.mockResolvedValue({ id: 'p-1', channelId: 'other-ch', deletedAt: null, userId: 'u-2' });
+    mockCreatedMessage(null);
+
+    const res = await POST(postReq({ content: '안녕', replyToId: '11111111-1111-1111-1111-111111111111' }), ctx());
+    expect(res.status).toBe(201);
+    const createArg = mockPrisma.message.create.mock.calls[0]![0];
+    expect(createArg.data.replyToId).toBeUndefined();
+    const json = await res.json();
+    expect(json.data.replyTo).toBeNull();
+  });
+
+  it('타인 메시지에 답장하면 부모 작성자가 fanoutUserMentions·푸시 수신자에 포함', async () => {
+    mockPrisma.message.findUnique.mockResolvedValue({ id: 'p-1', channelId: 'ch-1', deletedAt: null, userId: 'u-2' });
+    mockCreatedMessage({ id: 'p-1', content: '원본', deletedAt: null, user: { name: '철수' }, _count: { attachments: 0 } });
+
+    await POST(postReq({ content: '안녕', replyToId: '11111111-1111-1111-1111-111111111111' }), ctx());
+
+    const fanoutUserArg = mockFanoutUser.mock.calls[0]![1] as string[];
+    expect(fanoutUserArg).toContain('u-2');
+    const pushArg = mockEmitMentionPush.mock.calls[0]![0] as { mentionRecipientIds: string[] };
+    expect(pushArg.mentionRecipientIds).toContain('u-2');
+  });
+
+  it('본인 메시지에 답장하면 자기 자신은 수신자에 추가하지 않음', async () => {
+    mockPrisma.message.findUnique.mockResolvedValue({ id: 'p-1', channelId: 'ch-1', deletedAt: null, userId: 'u-1' });
+    mockCreatedMessage({ id: 'p-1', content: '원본', deletedAt: null, user: { name: '나' }, _count: { attachments: 0 } });
+
+    await POST(postReq({ content: '안녕', replyToId: '11111111-1111-1111-1111-111111111111' }), ctx());
+
+    const fanoutUserArg = mockFanoutUser.mock.calls[0]![1] as string[];
+    expect(fanoutUserArg).not.toContain('u-1');
+    const pushArg = mockEmitMentionPush.mock.calls[0]![0] as { mentionRecipientIds: string[] };
+    expect(pushArg.mentionRecipientIds).not.toContain('u-1');
   });
 });
