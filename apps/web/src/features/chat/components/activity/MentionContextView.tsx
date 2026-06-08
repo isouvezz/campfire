@@ -31,7 +31,7 @@ export function MentionContextView({
         return r.json();
       })
       .then((j: { data: MessageDto[] }) => {
-        if (alive) setMessages((j.data ?? []).slice().reverse());
+        if (alive) setMessages(j.data ?? []);
       })
       .catch(() => {
         if (alive) setError(true);
