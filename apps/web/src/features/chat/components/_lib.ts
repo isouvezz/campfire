@@ -389,11 +389,9 @@ export function pickInitialSeenBoundaryId(
 // MessageList timing/layout constants + className composition
 // ──────────────────────────────────────────────────────────────────────────────
 
-/**
- * targetMessageId(알림/permalink) 클릭 후 메시지 강조 유지 시간 (ms).
- * 4초로 둔 이유: 2초였던 시기 사용자 피드백에 "어느 메시지인지 알아채기 전 사라진다"가 잦아 4초로 연장.
- */
-export const MESSAGE_HIGHLIGHT_DURATION_MS = 4000;
+/** 하이라이트 클래스 유지 시간 — globals.css `.animate-highlight-flash` 애니메이션(2s)과 일치시켜
+ *  깜빡임이 도중에 잘리거나(짧으면) 끝난 뒤 잔류(길면)하지 않게 한다. */
+export const MESSAGE_HIGHLIGHT_DURATION_MS = 2000;
 
 /**
  * 모바일 메시지 롱프레스로 액션 메뉴를 띄우는 임계 시간 (ms).
@@ -575,6 +573,54 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
  */
 export function scrollDedupeKey(targetMessageId: string, scrollNonce: number): string {
   return `${targetMessageId}#${scrollNonce}`;
+}
+
+/**
+ * 스크롤 "도착" 판정 상태 — 점프 시 scrollIntoView(smooth) 후 컨테이너 scrollTop이 정착했는지를
+ * rAF로 추적하는 순수 로직. 매 프레임 stepScrollSettle에 (scrollTop, now)을 먹이고 arrived면 하이라이트 트리거.
+ */
+export interface ScrollSettleState {
+  lastTop: number;
+  stableFrames: number;
+  hasMoved: boolean;
+  startMs: number;
+}
+
+export interface ScrollSettleOpts {
+  /** 안정으로 인정할 연속 프레임 수(기본 3) */
+  stableFrames?: number;
+  /** 이동이 한 번도 관찰되지 않은 동안엔 이 시간(ms, 기본 120) 경과 전까진 "도착"으로 인정 안 함.
+   *  smooth-scroll 시작 지연(초반 몇 프레임 scrollTop 정지)을 도착으로 오판(premature-stable)하는 것 방지. */
+  minSettleMs?: number;
+  /** 최대 대기(ms, 기본 1500) — 초과 시 강제 도착 */
+  timeoutMs?: number;
+}
+
+export function initScrollSettle(top: number, nowMs: number): ScrollSettleState {
+  return { lastTop: top, stableFrames: 0, hasMoved: false, startMs: nowMs };
+}
+
+/**
+ * 한 프레임 진행. |delta|>=1px면 "이동 관찰"(stableFrames 리셋, hasMoved=true), 아니면 stableFrames++.
+ * arrived: (stableFrames 충족 AND (이동을 봤거나 minSettleMs 경과)) OR timeout 초과.
+ * → 스크롤이 아직 안 움직인 초반 정지 구간을 도착으로 오판하지 않음. 이미 가운데(미이동)면 minSettleMs 후 도착.
+ */
+export function stepScrollSettle(
+  s: ScrollSettleState,
+  top: number,
+  nowMs: number,
+  opts: ScrollSettleOpts = {},
+): { state: ScrollSettleState; arrived: boolean } {
+  const stableNeeded = opts.stableFrames ?? 3;
+  const minSettleMs = opts.minSettleMs ?? 120;
+  const timeoutMs = opts.timeoutMs ?? 1500;
+  const moved = Math.abs(top - s.lastTop) >= 1;
+  const next: ScrollSettleState = moved
+    ? { ...s, lastTop: top, stableFrames: 0, hasMoved: true }
+    : { ...s, stableFrames: s.stableFrames + 1 };
+  const elapsed = nowMs - s.startMs;
+  const settled = next.stableFrames >= stableNeeded && (next.hasMoved || elapsed >= minSettleMs);
+  return { state: next, arrived: settled || elapsed > timeoutMs };
 }
 
 /**

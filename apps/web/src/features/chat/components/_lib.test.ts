@@ -14,6 +14,8 @@ import {
   MEMBER_ROLE_NAME_COLORS,
   MESSAGE_HIGHLIGHT_DURATION_MS,
   MESSAGE_LINK_PARAM,
+  initScrollSettle,
+  stepScrollSettle,
   MIN_SEARCH_QUERY_LENGTH,
   MOBILE_LONG_PRESS_DURATION_MS,
   NEAR_BOTTOM_THRESHOLD_PX,
@@ -293,6 +295,49 @@ describe('isSameGroup', () => {
 describe('GROUP_WINDOW_MS', () => {
   it('is 5 minutes in ms (race-flicker prevention budget)', () => {
     expect(GROUP_WINDOW_MS).toBe(5 * 60 * 1000);
+  });
+});
+
+describe('MESSAGE_HIGHLIGHT_DURATION_MS', () => {
+  it('CSS highlight-flash 애니메이션(2000ms)과 일치 — 깜빡임이 잘리거나 늘어지지 않게', () => {
+    expect(MESSAGE_HIGHLIGHT_DURATION_MS).toBe(2000);
+  });
+});
+
+describe('scroll settle (점프 도착 감지)', () => {
+  const T0 = 1000;
+  const F = 16; // ~16ms/frame
+
+  it('스크롤이 아직 안 움직인 초반(minSettleMs 전)엔 도착으로 인정 안 함 (premature-stable 방지)', () => {
+    let s = initScrollSettle(500, T0);
+    // 같은 위치(미이동)로 5프레임 = 80ms < 120ms → stableFrames가 차도 arrived=false 이어야 함
+    for (let i = 1; i <= 5; i++) {
+      const r = stepScrollSettle(s, 500, T0 + i * F);
+      s = r.state;
+      expect(r.arrived).toBe(false);
+    }
+  });
+
+  it('이동을 관찰한 뒤 안정되면(연속 3프레임) 도착', () => {
+    let s = initScrollSettle(500, T0);
+    s = stepScrollSettle(s, 600, T0 + F).state;       // 이동
+    s = stepScrollSettle(s, 800, T0 + 2 * F).state;   // 이동
+    let r = stepScrollSettle(s, 800, T0 + 3 * F); s = r.state; expect(r.arrived).toBe(false); // 안정1
+    r = stepScrollSettle(s, 800, T0 + 4 * F); s = r.state; expect(r.arrived).toBe(false);     // 안정2
+    r = stepScrollSettle(s, 800, T0 + 5 * F); s = r.state; expect(r.arrived).toBe(true);      // 안정3 + hasMoved
+  });
+
+  it('이미 가운데(미이동)면 minSettleMs 경과 후 안정 시 도착', () => {
+    let s = initScrollSettle(500, T0);
+    let r = stepScrollSettle(s, 500, T0 + 130); s = r.state; expect(r.arrived).toBe(false); // stable1, elapsed>120
+    r = stepScrollSettle(s, 500, T0 + 146); s = r.state; expect(r.arrived).toBe(false);     // stable2
+    r = stepScrollSettle(s, 500, T0 + 162); s = r.state; expect(r.arrived).toBe(true);      // stable3 → 도착
+  });
+
+  it('타임아웃 초과 시 강제 도착(계속 움직여도)', () => {
+    const s = initScrollSettle(500, T0);
+    const r = stepScrollSettle(s, 520, T0 + 1600); // 이동 중이어도 timeout(1500) 초과
+    expect(r.arrived).toBe(true);
   });
 });
 
@@ -809,12 +854,6 @@ describe('pickInitialSeenBoundaryId', () => {
 });
 
 describe('MessageList timing/layout constants', () => {
-  it('MESSAGE_HIGHLIGHT_DURATION_MS는 사용자가 대상 메시지를 인지할 시간(>=3s) 확보', () => {
-    // 2초였던 시기 사용자 피드백("어느 메시지인지 알기 전 사라진다")을 반영한 invariant.
-    expect(MESSAGE_HIGHLIGHT_DURATION_MS).toBeGreaterThanOrEqual(3000);
-    expect(Number.isFinite(MESSAGE_HIGHLIGHT_DURATION_MS)).toBe(true);
-  });
-
   it('MOBILE_LONG_PRESS_DURATION_MS는 일반 탭(<300ms)과 구분되도록 충분한 임계', () => {
     // OS 표준 long-press가 보통 500ms 전후 — 일반 탭/스와이프와 충분히 구분되어야 한다.
     expect(MOBILE_LONG_PRESS_DURATION_MS).toBeGreaterThanOrEqual(300);

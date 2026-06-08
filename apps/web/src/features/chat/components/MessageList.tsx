@@ -40,6 +40,8 @@ import {
   needsDateSeparator,
   pickInitialSeenBoundaryId,
   scrollDedupeKey,
+  initScrollSettle,
+  stepScrollSettle,
   shouldShowNewLine,
   shouldShowRoleBadge,
   shouldShowScrollButton,
@@ -95,6 +97,39 @@ interface MessageListProps {
 }
 
 const noop = () => {};
+
+/**
+ * el을 부드럽게 가운데로 스크롤하고, 스크롤이 "정착"하면(scrollTop이 3프레임 연속 안정) onArrive 호출.
+ * scrollend 이벤트는 Safari 17.4+/구형 WebView 미지원이라, rAF 폴링으로 브라우저·WebView 무관하게 감지.
+ * 무한 폴링 방지 위해 timeoutMs(기본 1500) 가드 — 타임아웃 시에도 onArrive 1회 호출.
+ * 반환: 취소 함수(언마운트/재점프 시 호출).
+ */
+function scrollToCenterAndWait(
+  el: HTMLElement,
+  container: HTMLElement,
+  onArrive: () => void,
+  timeoutMs = 1500,
+): () => void {
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  let rafId = 0;
+  let done = false;
+  // 도착 판정은 순수 로직(initScrollSettle/stepScrollSettle)에 위임 — smooth-scroll 시작 지연으로
+  // 출발 시점을 도착으로 오판(premature-stable)하지 않도록 "이동 관찰 또는 minSettleMs 경과" 가드 포함.
+  let settle = initScrollSettle(container.scrollTop, performance.now());
+  const finish = () => {
+    if (done) return;
+    done = true;
+    onArrive();
+  };
+  const tick = () => {
+    const { state, arrived } = stepScrollSettle(settle, container.scrollTop, performance.now(), { timeoutMs });
+    settle = state;
+    if (arrived) { finish(); return; }
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+  return () => { done = true; cancelAnimationFrame(rafId); };
+}
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢'] as const;
 
@@ -727,6 +762,8 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
   // lazy load(이미지·링크프리뷰)로 인한 height 변화를 사용자가 보지 않게 함
   const [isInitialScrollDone, setIsInitialScrollDone] = useState(true);
   const isInitialScrollDoneRef = useRef(true);
+  // 점프(특정 메시지로 스크롤) 진행 중 — 하단 스크롤 effect가 양보하도록 신호. 도착 시 해제.
+  const pendingJumpRef = useRef(false);
 
   // ↑키로 마지막 내 메시지 수정 요청 수신
   useEffect(() => {
@@ -757,12 +794,29 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
       // 새 채널 로드 — 안정화 끝날 때까지 hidden
       setIsInitialScrollDone(false);
       isInitialScrollDoneRef.current = false;
+      // 이전 채널의 미완료 점프 pending이 새 채널로 새지 않게 리셋(하단 스크롤 누수 방지).
+      pendingJumpRef.current = false;
     }
   }, [channelId]);
+
+  // 점프 요청이 들어오면 즉시 pending 표시 — 같은 커밋에서 하단스크롤 effect가 이를 보고 양보.
+  // (반드시 아래 "하단 스크롤" effect보다 먼저 선언 — React는 effect를 선언 순서대로 실행.)
+  useEffect(() => {
+    if (targetMessageId) pendingJumpRef.current = true;
+  }, [targetMessageId, scrollNonce]);
 
   // 초기 로드 완료 시 하단 스크롤
   useEffect(() => {
     if (!isLoading && sorted.length > 0 && scrollRef.current) {
+      // 점프 진행 중이면 하단 강제 스크롤 양보 — 점프 effect가 위치를 잡는다.
+      // 단 리스트 가시성 게이트는 풀어(숨김 방지) 점프가 화면에 보이게 한다.
+      if (pendingJumpRef.current) {
+        if (!isInitialScrollDoneRef.current) {
+          isInitialScrollDoneRef.current = true;
+          setIsInitialScrollDone(true);
+        }
+        return;
+      }
       const el = scrollRef.current;
       // loadMore 후 스크롤 위치 복원
       if (isLoadingMoreRef.current) {
@@ -876,23 +930,34 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
     if (scrolledForTargetRef.current === scrollKey) return;
     const exists = sorted.some((m) => m.id === targetMessageId);
     if (!exists) {
-      // 로드 완료 후에도 대상 메시지가 없으면 — loadContext가 이미 시도했음. 사용자에게 알림.
+      // 로드 완료(isLoading=false) 후에도 데이터에 대상이 없으면 — 삭제/불러오기 실패로 점프 불가.
+      // 점프를 포기하고 pending 해제(안 그러면 하단 스크롤이 영원히 양보돼 누수). 사용자에게 알림.
+      pendingJumpRef.current = false;
       toast('메시지를 불러올 수 없습니다', 'error');
       return;
     }
 
+    const el = document.getElementById(`msg-${targetMessageId}`);
+    const container = scrollRef.current;
+    if (!el || !container) return; // 아직 DOM에 없음 — dedupe 찍지 않고 다음 렌더(요소 등장)에서 재시도
+
     scrolledForTargetRef.current = scrollKey;
-    let timerId: ReturnType<typeof setTimeout> | null = null;
-    requestAnimationFrame(() => {
-      const el = document.getElementById(`msg-${targetMessageId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+    let restartRaf = 0;
+    const cancelScroll = scrollToCenterAndWait(el, container, () => {
+      // 스크롤 정착 후 — 그때 하이라이트를 켠다(출발이 아니라 도착 시점).
+      pendingJumpRef.current = false;
+      // 같은 메시지로 재점프 시에도 애니메이션이 재시작되도록 한 프레임 off 후 on.
+      setHighlightId(null);
+      restartRaf = requestAnimationFrame(() => {
         setHighlightId(targetMessageId);
-        timerId = setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
-      }
+        highlightTimer = setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
+      });
     });
     return () => {
-      if (timerId !== null) clearTimeout(timerId);
+      cancelScroll();
+      cancelAnimationFrame(restartRaf);
+      if (highlightTimer !== null) clearTimeout(highlightTimer);
     };
   }, [targetMessageId, scrollNonce, isLoading, sorted, toast]);
 
