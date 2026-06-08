@@ -38,7 +38,7 @@ export function ActivityDetail({
     return (
       <ThreadPanel
         parentMessageId={target.threadRootId}
-        widthClassName="md:w-full"
+        widthClassName="md:w-full md:max-w-none"
         currentUserId={currentUserId}
         classId={classId}
         onClose={onClose}
