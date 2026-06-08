@@ -3,14 +3,13 @@
 import type { Socket } from 'socket.io-client';
 import { ThreadPanel } from '../ThreadPanel';
 import { ChatPanel } from '../ChatPanel';
-import { MentionContextView } from './MentionContextView';
 import { resolveDetailKind, type ActivityItem } from '../../lib/activity';
 
 export function ActivityDetail({
   item,
   classId,
   currentUserId,
-  onJumpToChannel,
+  onJumpToChannel: _onJumpToChannel,
   onClose,
   onMarkAsRead,
   onOpenThread,
@@ -34,12 +33,12 @@ export function ActivityDetail({
   }
 
   const target = resolveDetailKind(item);
-  const dmChannelName = item.type === 'dm' ? item.otherUser.name : null;
 
   if (target.kind === 'thread') {
     return (
       <ThreadPanel
         parentMessageId={target.threadRootId}
+        widthClassName="md:w-full"
         currentUserId={currentUserId}
         classId={classId}
         onClose={onClose}
@@ -48,26 +47,31 @@ export function ActivityDetail({
   }
 
   if (target.kind === 'dm') {
+    const dmChannelName = item.type === 'dm' ? item.otherUser.name : null;
     return (
       <ChatPanel
+        embedded
         channelId={target.dmChannelId}
         channelName={dmChannelName}
         classId={classId}
         socket={socket}
         onMarkAsRead={onMarkAsRead}
         onRequestOpenThread={onOpenThread}
-        embedded
       />
     );
   }
 
+  // channel (mention) — 전체 채팅을 멘션 메시지로 스크롤
   return (
-    <MentionContextView
+    <ChatPanel
+      embedded
       channelId={target.channelId}
-      messageId={target.messageId}
-      channelName={item.channelName}
-      onJumpToChannel={onJumpToChannel}
-      onOpenThread={onOpenThread ? (pid) => onOpenThread(pid) : undefined}
+      channelName={item.channelName ?? null}
+      classId={classId}
+      socket={socket}
+      onMarkAsRead={onMarkAsRead}
+      targetMessageId={target.messageId}
+      onRequestOpenThread={onOpenThread}
     />
   );
 }

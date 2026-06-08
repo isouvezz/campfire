@@ -1289,3 +1289,27 @@ git commit -m "feat(chat): 활동 읽음 처리 배선 + 헤더 미읽음 뱃지
 - `ActivityDetail.tsx`: 신규 prop `onOpenThread?: (parentId, highlightReplyId?) => void`. DM 브랜치 → `onRequestOpenThread={onOpenThread}`, 멘션 브랜치 → `onOpenThread`. 스레드 브랜치 변경 없음.
 - `ActivityHub.tsx`: 상태 `pane3: { parentId; highlightReplyId? } | null`. ActivityDetail에 `onOpenThread={(p,h)=>setPane3(...)}`. pane3 set 시 3번째 컬럼 `<ThreadPanel parentMessageId={pane3.parentId} ... onClose={()=>setPane3(null)} />`. 새 항목 선택(handleSelect)·상세 닫기 시 pane3 클리어. 데스크톱 3컬럼(목록360|대화flex|스레드380), 모바일 3단계(pane3 set+모바일 → 스레드 풀스크린, 뒤로 → pane3 클리어 → 상세).
 - 테스트 + 적대 감사.
+
+---
+
+## 재설계 (승인 2026-06-08 오후) — pane2를 "기존 채팅 경험"으로, 헤더 통일, 아이콘 @
+
+오너 피드백: 1-pane OK·DM탭 OK. 멘션탭=읽기전용+클릭시스레드열림(반쪽) / 스레드탭=폭 작아 이질적 / 1·2·3 pane 헤더 제각각 / 아이콘 변경.
+
+### Task R1: 아이콘 + ThreadPanel 폭 prop (enabling)
+- `ChatPanel.tsx`: "내 활동" 버튼 아이콘 `Activity` → `AtSign`(@). 데스크톱+모바일 둘 다.
+- `ThreadPanel.tsx`: `widthClassName?: string` prop 추가(기본 `md:w-[420px]` 유지 — 기존 드로어 무영향), RightSidebarShell에 pass-through. 허브가 풀폭(`md:w-full`) 주입 가능하게.
+
+### Task R2: ActivityDetail 재설계 (멘션→임베드 채팅, MentionContextView 폐기)
+- 멘션 브랜치: `<ChatPanel embedded channelId={item.channelId} classId targetMessageId={item.threadId ?? item.refMessageId} onRequestOpenThread={onOpenThread} socket onMarkAsRead currentUser... />` — 채널 전체 채팅을 멘션 메시지(스레드답글이면 부모)로 스크롤+하이라이트, 정상 입력. MentionContextView import·사용 제거 + 파일 삭제.
+- DM 브랜치: 유지.
+- 스레드 브랜치: `<ThreadPanel widthClassName="md:w-full" .../>` 풀폭.
+- props에 `currentUser`(임베드 ChatPanel 필수분) 필요 시 ActivityHub서 전달.
+
+### Task R3: ActivityHub 통일 헤더 + 스레드답글 멘션 pane3 자동
+- 신규 `ActivityPaneHeader`(RightSidebarShell 헤더와 동일 스타일: `h-12 border-b border-border-strong bg-surface-panel/50 px-4`, 아이콘+타이틀+우측 액션).
+- 상단 풀폭 "내 활동" 바 제거 → **pane1 헤더**("내 활동"+허브 닫기 X)로. pane2 헤더(멘션/채널=`# 채널명`+선택적"채널 열기", DM=`@상대`), pane3 헤더("스레드"+닫기). 스레드탭 pane2는 ThreadPanel 자체 헤더(동일 스타일) 유지.
+- `handleSelect(item)`: 멘션+threadId면 `setPane3({parentId: item.threadId, highlightReplyId: item.refMessageId})`, 아니면 `setPane3(null)`. (pane2는 부모로 스크롤, 스레드는 pane3 자동.)
+- 모바일 3단계 푸시 유지.
+
+### Task R4: 테스트 + 적대감사 + 운영 런타임 QA

@@ -19,7 +19,7 @@ import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { Activity, Megaphone, Menu, Search, Star } from 'lucide-react';
+import { AtSign, Megaphone, Menu, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ChannelNotifBellMenu } from '@/components/ui/ChannelNotifBellMenu';
 import type { MessageDto } from '@campfire/shared';
@@ -659,7 +659,7 @@ export function ChatPanel({
                   aria-label="내 활동"
                   className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isActivityOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                 >
-                  <Activity size={16} />
+                  <AtSign size={16} />
                   {activityUnread > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-campfire-500" />}
                 </button>
               </Tooltip>
@@ -721,7 +721,7 @@ export function ChatPanel({
                 className={`${compactActions ? '' : 'md:hidden'} relative rounded-lg p-2.5 transition-colors ${isActivityOpen ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground hover:bg-hover hover:text-foreground-strong'}`}
                 aria-label="내 활동"
               >
-                <Activity size={16} />
+                <AtSign size={16} />
                 {activityUnread > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-campfire-500" />}
               </button>
               )}
