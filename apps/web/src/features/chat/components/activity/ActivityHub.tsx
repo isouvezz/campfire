@@ -73,7 +73,16 @@ export function ActivityHub({
         <div
           className={`${mobileView === 'list' ? 'flex' : 'hidden'} w-full flex-col border-r border-border-strong/50 md:flex md:w-[360px] md:shrink-0`}
         >
-          <ActivityList classId={classId} selectedKey={selectedKey} onSelect={handleSelect} />
+          <ActivityList
+            classId={classId}
+            selectedKey={selectedKey}
+            onSelect={handleSelect}
+            onTabChange={() => {
+              setSelected(null);
+              setPane3(null);
+              setMobileDetail(false);
+            }}
+          />
         </div>
         <div
           className={`${mobileView === 'detail' ? 'flex' : 'hidden'} min-w-0 flex-1 flex-col md:flex`}

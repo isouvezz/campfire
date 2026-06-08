@@ -16,10 +16,12 @@ export function ActivityList({
   classId,
   selectedKey,
   onSelect,
+  onTabChange,
 }: {
   classId: string;
   selectedKey: string | null;
   onSelect: (item: ActivityItem) => void;
+  onTabChange?: (tab: ActivityTab) => void;
 }) {
   const [tab, setTab] = useState<ActivityTab>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -34,7 +36,7 @@ export function ActivityList({
             key={t.key}
             role="tab"
             aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => { setTab(t.key); onTabChange?.(t.key); }}
             className={`rounded-t-md px-3 py-2 text-sm ${
               tab === t.key
                 ? 'border-b-2 border-campfire-500 font-medium text-foreground-strong'

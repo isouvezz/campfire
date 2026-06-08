@@ -8,10 +8,11 @@ const item = normalizeThread({ rootId: 'r1', channelId: 'c1', channelName: 'a', 
 const item2 = normalizeThread({ rootId: 'r2', channelId: 'c2', channelName: 'b', root: { id: 'r2', userId: 'u', userName: 'x', content: 'm', createdAt: '2026-06-08T02:00:00Z' }, replyCount: 0, lastReplyAt: '2026-06-08T02:00:00Z', participants: [], unread: false });
 
 vi.mock('../ActivityList', () => ({
-  ActivityList: (p: { onSelect: (i: unknown) => void }) => (
+  ActivityList: (p: { onSelect: (i: unknown) => void; onTabChange?: (t: string) => void }) => (
     <>
       <button onClick={() => p.onSelect(item)}>select</button>
       <button onClick={() => p.onSelect(item2)}>select2</button>
+      <button onClick={() => p.onTabChange?.('dm')}>change-tab</button>
     </>
   ),
 }));
@@ -60,5 +61,14 @@ describe('ActivityHub', () => {
     expect(screen.getByTestId('pane3')).toBeInTheDocument();
     fireEvent.click(screen.getByText('select2'));
     expect(screen.queryByTestId('pane3')).not.toBeInTheDocument();
+  });
+  it('탭 전환 → 상세·pane3 초기화', () => {
+    render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={() => {}} onJumpToChannel={() => {}} />);
+    fireEvent.click(screen.getByText('select'));
+    fireEvent.click(screen.getByText('open-thread'));
+    expect(screen.getByTestId('pane3')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('change-tab'));
+    expect(screen.queryByTestId('pane3')).not.toBeInTheDocument();
+    expect(screen.getByTestId('detail')).toHaveTextContent('empty');
   });
 });
