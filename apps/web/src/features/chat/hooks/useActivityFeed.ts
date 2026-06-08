@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  normalizeMention, normalizeThread, normalizeDm, mergeActivityItems,
+  type ActivityItem, type MentionApiItem, type ThreadApiItem, type DmApiItem,
+} from '../lib/activity';
+
+export type ActivityTab = 'all' | 'dm' | 'mention' | 'thread';
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`fetch failed: ${url}`);
+  return res.json();
+}
+
+async function fetchMentions(classId: string): Promise<ActivityItem[]> {
+  const j = await fetchJson<{ data: MentionApiItem[] }>('/api/v1/mentions?limit=50');
+  return j.data.filter((m) => m.classId === classId).map((m) => normalizeMention(m));
+}
+async function fetchThreads(classId: string): Promise<ActivityItem[]> {
+  const j = await fetchJson<{ data: ThreadApiItem[] }>(`/api/v1/activity/threads?classId=${encodeURIComponent(classId)}`);
+  return j.data.map(normalizeThread);
+}
+async function fetchDms(): Promise<ActivityItem[]> {
+  const j = await fetchJson<{ data: DmApiItem[] }>('/api/v1/dm');
+  return j.data.map(normalizeDm);
+}
+
+export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; classId: string; enabled: boolean }) {
+  const [items, setItems] = useState<ActivityItem[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(false);
+
+  const load = useCallback(async () => {
+    setIsLoading(true); setError(false);
+    try {
+      let result: ActivityItem[];
+      if (tab === 'mention') result = await fetchMentions(classId);
+      else if (tab === 'thread') result = await fetchThreads(classId);
+      else if (tab === 'dm') result = await fetchDms();
+      else {
+        const [m, t, d] = await Promise.all([fetchMentions(classId), fetchThreads(classId), fetchDms()]);
+        result = mergeActivityItems([m, t, d]);
+      }
+      setItems(result);
+    } catch { setError(true); }
+    finally { setIsLoading(false); }
+  }, [tab, classId]);
+
+  useEffect(() => { if (enabled) load(); }, [enabled, load]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => load();
+    window.addEventListener('thread-replied', refresh);
+    return () => window.removeEventListener('thread-replied', refresh);
+  }, [enabled, load]);
+
+  const markRead = useCallback(async (item: ActivityItem) => {
+    setItems((prev) => prev.map((i) => (i === item ? { ...i, unread: false } : i)));
+    if (item.type === 'mention' && item.notificationId) {
+      await fetch(`/api/v1/notifications/${item.notificationId}/read`, { method: 'PATCH' }).catch(() => {});
+    }
+  }, []);
+
+  return { items, isLoading, error, reload: load, markRead };
+}
