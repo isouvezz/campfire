@@ -624,6 +624,16 @@ export function stepScrollSettle(
 }
 
 /**
+ * 메시지 리스트 length 증가가 "실제 새 메시지 도착"인지 판정 — 자동 하단 스크롤/언리드 카운트 게이트.
+ * 점프(reply-quote·스레드·내 알림)는 `/context` fetch로 메시지 세트를 ±윈도우로 통째 교체하므로 length가
+ * 늘지만 이는 새 메시지가 아니다. 점프 진행 중(jumpPending)엔 false를 반환해, 새-메시지 자동 하단 스크롤이
+ * 점프의 센터 스크롤을 덮어써 타겟에 도달 못 하고 바닥에 고착되는 회귀를 막는다.
+ */
+export function isNewMessageAppend(added: number, jumpPending: boolean): boolean {
+  return added > 0 && !jumpPending;
+}
+
+/**
  * DragEvent가 OS 파일 드래그인지 — `dataTransfer.types`에 'Files'가 있으면 true.
  * 텍스트 선택·요소(채널 정렬 등) 드래그엔 false라, 파일 드롭존 오버레이를 파일에만 띄우는 게이트로 쓴다.
  * `dataTransfer.types`는 브라우저별로 string[] 또는 DOMStringList(ArrayLike)라 Array.from으로 정규화.

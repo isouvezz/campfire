@@ -34,6 +34,7 @@ import {
   INITIAL_SKELETON_COUNT,
   isMessageEdited,
   isNearBottom,
+  isNewMessageAppend,
   isSameGroup,
   MESSAGE_HIGHLIGHT_DURATION_MS,
   MOBILE_LONG_PRESS_DURATION_MS,
@@ -863,7 +864,10 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
   const scrolledForTargetRef = useRef<string | null>(null);
   useEffect(() => {
     const added = sorted.length - prevMsgCountRef.current;
-    if (added > 0) {
+    // 점프(컨텍스트 윈도우 스왑) 중엔 length 증가가 새 메시지가 아니므로 자동 하단 스크롤/언리드 카운트 금지.
+    // (안 그러면 하단 근처에서 점프 시 이 effect의 bottomRef.scrollIntoView가 점프의 센터 스크롤을 덮어써
+    //  타겟에 도달 못 하고 바닥에 고착된다 — pendingJumpRef는 onArrive에서 해제.)
+    if (isNewMessageAppend(added, pendingJumpRef.current)) {
       if (isNearBottomRef.current) {
         requestAnimationFrame(() => {
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -965,6 +969,8 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
   // (이미지는 lazy load라 DOM 진입 시점엔 height 0 → 첫 scrollIntoView가 텍스트까지만 내려감)
   useEffect(() => {
     function handleLazyLoaded() {
+      // 점프 진행 중엔 하단 재정렬 양보 — 점프 윈도우의 이미지 lazy-load가 센터 스크롤을 바닥으로 끌지 않게.
+      if (pendingJumpRef.current) return;
       if (!isNearBottomRef.current) return;
       // 첫 진입 안정화 중엔 instant — 사용자에게 보이는 smooth-scroll-down jank 방지
       const behavior: ScrollBehavior = isInitialScrollDoneRef.current ? 'smooth' : 'auto';
