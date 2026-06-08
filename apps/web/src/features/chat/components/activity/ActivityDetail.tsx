@@ -66,10 +66,14 @@ export function ActivityDetail({
     );
   }
 
-  // channel (mention) — 전체 채팅을 멘션 메시지로 스크롤
+  // channel (mention) — 전체 채팅을 멘션 메시지로 스크롤.
+  // key로 멘션(채널+메시지)마다 리마운트 → 항상 fresh mount(isLoading 초기 true)라, 채널 전환 재사용 시
+  // stale isLoading=false + 옛 채널 메시지 + 새 targetMessageId 조합으로 '메시지를 불러올 수 없습니다'
+  // 토스트가 뜨던 레이스를 차단.
   const meta = resolveChannelMeta?.(target.channelId);
   return (
     <ChatPanel
+      key={`${target.channelId}:${target.messageId}`}
       embedded
       channelId={target.channelId}
       channelName={item.channelName ?? null}

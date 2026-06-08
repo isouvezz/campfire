@@ -1,5 +1,6 @@
 'use client';
 
+import { mentionLinksToPlainText } from '@campfire/shared';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatRelativeTime } from '../_lib';
 import type { ActivityItem } from '../../lib/activity';
@@ -11,9 +12,10 @@ function title(item: ActivityItem): string {
 }
 
 function preview(item: ActivityItem): string {
-  if (item.type === 'dm') return item.lastMessageContent;
-  if (item.type === 'thread') return item.root.content;
-  return item.content;
+  const raw =
+    item.type === 'dm' ? item.lastMessageContent : item.type === 'thread' ? item.root.content : item.content;
+  // 멘션/채널/그룹 마크다운 토큰([@이름](mention:id) 등)을 평문(@이름)으로 환원 — 목록 미리보기용.
+  return mentionLinksToPlainText(raw);
 }
 
 function itemAvatarUrl(item: ActivityItem): string | null {

@@ -8,12 +8,15 @@ import { ActivityDetail } from './ActivityDetail';
 import { ThreadPanel } from '../ThreadPanel';
 import { activityDedupeKey, type ActivityItem } from '../../lib/activity';
 
-function ActivityPaneHeader({ leading, icon, title, onTitleClick, close }: {
+function ActivityPaneHeader({ leading, icon, title, onTitleClick, close, closeMobileOnly }: {
   leading?: React.ReactNode;
   icon?: React.ReactNode;
   title?: string;
   onTitleClick?: () => void;
   close?: { label: string; onClick: () => void };
+  /** true면 닫기 X를 모바일에서만 노출(md:hidden). pane1(목록)은 데스크톱에선 pane2 X가 닫기를 담당하므로
+   *  모바일 목록 뷰에서만 닫기 X가 필요. */
+  closeMobileOnly?: boolean;
 }) {
   return (
     <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4">
@@ -25,7 +28,7 @@ function ActivityPaneHeader({ leading, icon, title, onTitleClick, close }: {
           : <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>)}
       </div>
       {close && (
-        <button type="button" aria-label={close.label} onClick={close.onClick} className="rounded-md p-1 text-muted-foreground hover:text-foreground-strong">
+        <button type="button" aria-label={close.label} onClick={close.onClick} className={`rounded-md p-1 text-muted-foreground hover:text-foreground-strong ${closeMobileOnly ? 'md:hidden' : ''}`}>
           <X size={18} />
         </button>
       )}
@@ -97,7 +100,7 @@ export function ActivityHub({
       <div
         className={`${mobileView === 'list' ? 'flex' : 'hidden'} w-full flex-col border-r border-border-strong/50 md:flex md:w-[360px] md:shrink-0`}
       >
-        <ActivityPaneHeader title="내 활동" />
+        <ActivityPaneHeader title="내 활동" close={{ label: '내 활동 닫기', onClick: onClose }} closeMobileOnly />
         <div className="min-h-0 flex-1">
           <ActivityList
             classId={classId}
