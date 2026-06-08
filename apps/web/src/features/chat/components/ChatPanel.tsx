@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { MessageList } from './MessageList';
@@ -13,22 +13,18 @@ import { useMessages } from '../hooks/useMessages';
 import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 import { isOptimisticMessageId } from '../hooks/_lib';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
-import { useMentionInboxUnread } from '../hooks/useMentionInboxUnread';
-import { isInCurrentClass } from '../lib/notification-scope';
-import { readLastActiveClassIdFromCookie } from '@/lib/last-active-class';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import { MemberPanel } from './MemberPanel';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { GroupMentionPopup } from '@/components/ui/GroupMentionPopup';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { AtSign, Megaphone, Menu, MessagesSquare, Search, Star } from 'lucide-react';
+import { Activity, Megaphone, Menu, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ChannelNotifBellMenu } from '@/components/ui/ChannelNotifBellMenu';
 import type { MessageDto } from '@campfire/shared';
 import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
-import { NotificationInbox } from './NotificationInbox';
-import { ThreadListPanel } from './ThreadListPanel';
+import { ActivityHub } from './activity/ActivityHub';
 import { ChannelLockedPlate } from './ChannelLockedPlate';
 import { ChatHeaderActionsMenu } from './ChatHeaderActionsMenu';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
@@ -101,7 +97,6 @@ export function ChatPanel({
   onThreadRequestConsumed,
   threadNotifications = [],
   onMarkThreadRead,
-  onMarkAllThreadRead,
   isFavorited = false,
   onToggleFavorite,
   onOpenChannelDetail,
@@ -140,33 +135,9 @@ export function ChatPanel({
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string } | null>(null);
   const [threadHighlightReplyId, setThreadHighlightReplyId] = useState<string | null>(null);
-  // 모아보기(목록)에서 연 스레드인지 — 닫을 때 목록으로 복귀할지 결정
-  const [threadReturnToList, setThreadReturnToList] = useState(false);
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
-  const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
-  // '내 알림'·헤더 점을 현재 열린 클래스로 스코프. 클래스 컨텍스트가 없으면(전역 DM 등)
-  // 마지막으로 본 클래스(lastActiveClassId 쿠키)로 폴백한다.
-  const [lastActiveClassId, setLastActiveClassId] = useState<string | null>(null);
-  useEffect(() => {
-    if (typeof document !== 'undefined') setLastActiveClassId(readLastActiveClassIdFromCookie(document.cookie));
-  }, [classId]);
-  const effectiveClassId = classId ?? lastActiveClassId;
-  // 스레드 답글 알림을 현재 클래스로 한 번 필터해 뱃지(점)·알림함에 동일하게 공급.
-  const scopedThreadNotifications = useMemo(
-    () => threadNotifications.filter((n) => isInCurrentClass(n.classId, effectiveClassId)),
-    [threadNotifications, effectiveClassId],
-  );
-
-  // 헤더 @ 아이콘 빨간 점 — 알림함과 동일 소스(미열람 멘션 + 미읽은 스레드 답글).
-  // 멘션 도착 시 소켓으로 즉시 갱신, 알림함 "모두 읽음"·항목 읽음 시 함께 사라짐.
-  const hasUnreadNotifications = useMentionInboxUnread(scopedThreadNotifications, socket, currentUser?.id ?? null, effectiveClassId);
-  const [isThreadListOpen, setIsThreadListOpen] = useState(false);
-
-  const unreadThreadParentIds = useMemo(
-    () => new Set(threadNotifications.filter((n) => !n.isRead).map((n) => n.parentMessageId)),
-    [threadNotifications],
-  );
+  const [isActivityOpen, setIsActivityOpen] = useState(false);
 
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
@@ -185,13 +156,9 @@ export function ChatPanel({
     return pushBackHandler(() => { setIsMemberPanelOpen(false); return true; });
   }, [isMemberPanelOpen]);
   useEffect(() => {
-    if (!isNativeMobile() || !isMentionInboxOpen) return;
-    return pushBackHandler(() => { setIsMentionInboxOpen(false); return true; });
-  }, [isMentionInboxOpen]);
-  useEffect(() => {
-    if (!isNativeMobile() || !isThreadListOpen) return;
-    return pushBackHandler(() => { setIsThreadListOpen(false); return true; });
-  }, [isThreadListOpen]);
+    if (!isNativeMobile() || !isActivityOpen) return;
+    return pushBackHandler(() => { setIsActivityOpen(false); return true; });
+  }, [isActivityOpen]);
   useEffect(() => {
     if (!isNativeMobile() || !isMemberModalOpen) return;
     return pushBackHandler(() => { setIsMemberModalOpen(false); return true; });
@@ -243,7 +210,6 @@ export function ChatPanel({
     setThreadMessage(null);
     setThreadByIdTarget(null);
     setThreadHighlightReplyId(null);
-    setThreadReturnToList(false);
     setReplyTo(null);
     setLocalScrollTarget(null);
     lastConsumedThreadKey.current = null;
@@ -268,8 +234,7 @@ export function ChatPanel({
     setThreadMessage(msg);
     setIsPinPanelOpen(false);
     setIsMemberPanelOpen(false);
-    setIsMentionInboxOpen(false);
-    setIsThreadListOpen(false);
+    setIsActivityOpen(false);
   }, [markThreadReadByParent]);
 
   // 답장 인용 클릭 → 원본 메시지로 점프 (기존 스레드/핀 점프와 동일 파이프라인 재사용).
@@ -280,14 +245,11 @@ export function ChatPanel({
 
   // 메시지 목록에서 스레드 열기 — 안정적 참조로 MessageList에 전달(인라인 화살표면 memo 무력화).
   const handleOpenThreadFromMessage = useCallback((msg: MessageDto) => {
-    setThreadReturnToList(false);
     handleOpenThread(msg);
   }, [handleOpenThread]);
 
-  const openThreadById = useCallback((targetParentId: string, highlight?: string, fromList = false) => {
+  const openThreadById = useCallback((targetParentId: string, highlight?: string) => {
     const loaded = messages.find((m) => m.id === targetParentId);
-    setIsThreadListOpen(false);
-    setThreadReturnToList(fromList);
     if (loaded) {
       setThreadByIdTarget(null);
       setThreadHighlightReplyId(highlight ?? null);
@@ -384,26 +346,15 @@ export function ChatPanel({
   const canManagePins = channelType === 'DM' ? true : canManage;
 
   // 헤더 액션 토글 — 데스크톱 아이콘 행과 모바일 케밥 메뉴가 공유(동작 동일). 한 패널 열면 나머지 닫음.
-  const toggleMentionInbox = useCallback(() => {
-    setIsMentionInboxOpen((v) => {
-      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsPinPanelOpen(false); setIsMemberPanelOpen(false); setIsThreadListOpen(false); }
-      return !v;
-    });
-  }, []);
   const togglePinPanel = useCallback(() => {
     setIsPinPanelOpen((v) => {
-      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false); setIsThreadListOpen(false); }
+      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsMemberPanelOpen(false); setIsActivityOpen(false); }
       return !v;
     });
-  }, []);
-  const toggleThreadListPanel = useCallback(() => {
-    setIsThreadListOpen((v) => !v);
-    setIsPinPanelOpen(false); setIsMemberPanelOpen(false); setIsMentionInboxOpen(false);
-    setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null);
   }, []);
   const toggleMemberPanel = useCallback(() => {
     setIsMemberPanelOpen((v) => {
-      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsPinPanelOpen(false); setIsMentionInboxOpen(false); setIsThreadListOpen(false); }
+      if (!v) { setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); setIsPinPanelOpen(false); setIsActivityOpen(false); }
       return !v;
     });
   }, []);
@@ -691,16 +642,14 @@ export function ChatPanel({
                   </button>
                 </Tooltip>
               )}
-              <Tooltip text="내 멘션">
+              <Tooltip text="내 활동">
                 <button
-                  onClick={toggleMentionInbox}
-                  className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isMentionInboxOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
-                  aria-label={hasUnreadNotifications ? '내 멘션 (새 알림 있음)' : '내 멘션'}
+                  type="button"
+                  onClick={() => setIsActivityOpen(true)}
+                  aria-label="내 활동"
+                  className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isActivityOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                 >
-                  <AtSign size={16} />
-                  {hasUnreadNotifications && (
-                    <span className="absolute right-1 top-1 md:right-0.5 md:top-0.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-surface-panel dark:ring-canvas" aria-hidden />
-                  )}
+                  <Activity size={16} />
                 </button>
               </Tooltip>
               <ChannelNotifBellMenu channelId={channelId} isDm={channelType === 'DM'} />
@@ -723,15 +672,6 @@ export function ChatPanel({
                     <path d="M12 17v5" />
                     <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
                   </svg>
-                </button>
-              </Tooltip>
-              <Tooltip text="스레드">
-                <button
-                  onClick={toggleThreadListPanel}
-                  className={`rounded-lg p-2.5 md:p-1.5 transition-colors ${isThreadListOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
-                  aria-label="스레드"
-                >
-                  <MessagesSquare size={16} />
                 </button>
               </Tooltip>
               {channelType !== 'DM' && (
@@ -761,27 +701,24 @@ export function ChatPanel({
               )}
               {/* 그룹 관리는 클래스 설정 모달의 '그룹' 탭으로 이동됨 */}
               </div>
-              {/* 모바일/임베드: 내 알림(@)을 케밥 밖으로 — 점이 상시 보이게 (TASK-6159) */}
+              {/* 모바일/임베드: 내 활동을 케밥 밖으로 — 상시 보이게 */}
               <button
-                onClick={toggleMentionInbox}
-                className={`${compactActions ? '' : 'md:hidden'} relative rounded-lg p-2.5 transition-colors ${isMentionInboxOpen ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground hover:bg-hover hover:text-foreground-strong'}`}
-                aria-label={hasUnreadNotifications ? '내 멘션 (새 알림 있음)' : '내 멘션'}
+                type="button"
+                onClick={() => setIsActivityOpen(true)}
+                className={`${compactActions ? '' : 'md:hidden'} relative rounded-lg p-2.5 transition-colors ${isActivityOpen ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground hover:bg-hover hover:text-foreground-strong'}`}
+                aria-label="내 활동"
               >
-                <AtSign size={16} />
-                {hasUnreadNotifications && (
-                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#f04747] ring-2 ring-surface-panel dark:ring-canvas" aria-hidden />
-                )}
+                <Activity size={16} />
               </button>
-              {/* 모바일: 액션 통합 케밥 (검색·알림·고정·스레드·멤버) */}
+              {/* 모바일: 액션 통합 케밥 (검색·고정·멤버) */}
               <div className={compactActions ? '' : 'md:hidden'}>
                 <ChatHeaderActionsMenu
                   channelId={channelId}
                   isDm={channelType === 'DM'}
                   showMembers={channelType !== 'DM'}
-                  active={{ pin: isPinPanelOpen, thread: isThreadListOpen, members: isMemberPanelOpen }}
+                  active={{ pin: isPinPanelOpen, members: isMemberPanelOpen }}
                   onSearch={onSearchOpen}
                   onTogglePin={togglePinPanel}
-                  onToggleThread={toggleThreadListPanel}
                   onToggleMembers={toggleMemberPanel}
                 />
               </div>
@@ -917,8 +854,6 @@ export function ChatPanel({
           canPin={canManagePins}
           onClose={() => {
             setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null);
-            if (threadReturnToList) setIsThreadListOpen(true);
-            setThreadReturnToList(false);
           }}
           onUserMentionClick={handleUserMentionClick}
           onGroupMentionClick={handleGroupMentionClick}
@@ -942,35 +877,26 @@ export function ChatPanel({
         />
       )}
 
-      {channelId && (
-        <ThreadListPanel
-          channelId={channelId}
-          isOpen={!embedded && isThreadListOpen}
-          onClose={() => setIsThreadListOpen(false)}
-          unreadParentIds={unreadThreadParentIds}
-          onOpenThread={(parentId) => {
-            // 스레드 목록 선택 → 스레드 패널로 바로 넘어가지 않고 채팅창에서 해당 부모 메시지 위치로
-            // 스크롤·하이라이트만(TASK-6191). 스레드 열람은 그 메시지의 '답글' 표시 탭으로.
-            setIsThreadListOpen(false);
-            setLocalScrollTarget(parentId);
-            setScrollNonce((n) => n + 1);
-          }}
-          onUserMentionClick={handleUserMentionClick}
-          onGroupMentionClick={handleGroupMentionClick}
-          onChannelMentionClick={handleChannelMentionClick}
-        />
+      {/* 내 활동 허브 — 채팅 영역 위 전체 오버레이(@·스레드 진입점 통합) */}
+      {!embedded && isActivityOpen && (
+        <div className="absolute inset-0 z-[55] bg-canvas">
+          <ActivityHub
+            classId={classId ?? ''}
+            currentUserId={userId}
+            socket={socket}
+            onClose={() => setIsActivityOpen(false)}
+            onJumpToChannel={(targetChannelId, messageId) => {
+              setIsActivityOpen(false);
+              if (targetChannelId === channelId) {
+                setLocalScrollTarget(messageId);
+                setScrollNonce((n) => n + 1);
+              } else {
+                handleChannelMentionClick(targetChannelId);
+              }
+            }}
+          />
+        </div>
       )}
-
-      {/* 알림 받은 편지함 (멘션 + 스레드 답글) */}
-      <NotificationInbox
-        isOpen={!embedded && isMentionInboxOpen}
-        onClose={() => setIsMentionInboxOpen(false)}
-        onNavigate={onMentionNavigate}
-        threadNotifications={scopedThreadNotifications}
-        currentClassId={effectiveClassId}
-        onMarkRead={onMarkThreadRead ?? (async () => {})}
-        onMarkAllRead={onMarkAllThreadRead ?? (async () => {})}
-      />
 
       {/* 멤버 목록 패널 */}
       {classId && (

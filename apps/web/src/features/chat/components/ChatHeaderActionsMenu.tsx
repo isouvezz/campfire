@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical, Search, Pin, MessagesSquare, Users, Check } from 'lucide-react';
+import { MoreVertical, Search, Pin, Users, Check } from 'lucide-react';
 import { NotifLevelMenuItems } from '@/components/ui/NotifLevelMenuItems';
 import { getChannelLevel, setChannelLevel, type NotifLevel } from '@/lib/notification-settings';
 import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
@@ -11,10 +11,9 @@ interface ChatHeaderActionsMenuProps {
   channelId: string;
   isDm: boolean;
   showMembers: boolean;
-  active: { pin: boolean; thread: boolean; members: boolean };
+  active: { pin: boolean; members: boolean };
   onSearch?: () => void;
   onTogglePin: () => void;
-  onToggleThread: () => void;
   onToggleMembers: () => void;
 }
 
@@ -30,7 +29,6 @@ export function ChatHeaderActionsMenu({
   active,
   onSearch,
   onTogglePin,
-  onToggleThread,
   onToggleMembers,
 }: ChatHeaderActionsMenuProps) {
   const [open, setOpen] = useState(false);
@@ -101,7 +99,6 @@ export function ChatHeaderActionsMenu({
           <div className="fixed z-50 w-56 rounded-lg border border-border-strong bg-surface-raised py-1 shadow-xl" style={style} role="menu">
             {onSearch && <MenuRow icon={<Search size={16} />} label="검색" onClick={() => run(onSearch)} />}
             <MenuRow icon={<Pin size={16} />} label="고정된 메시지" active={active.pin} onClick={() => run(onTogglePin)} />
-            <MenuRow icon={<MessagesSquare size={16} />} label="스레드" active={active.thread} onClick={() => run(onToggleThread)} />
             {showMembers && (
               <MenuRow icon={<Users size={16} />} label="멤버 목록" active={active.members} onClick={() => run(onToggleMembers)} />
             )}
