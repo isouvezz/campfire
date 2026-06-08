@@ -19,7 +19,8 @@ export default auth(async (req) => {
   //  확장자 일괄 제외 대신 화이트리스트로 좁힘.)
   const PUBLIC_ASSETS = new Set(['/likelion_kor_logo_renew.svg', '/favicon.svg']);
   const path = nextUrl.pathname;
-  if (path === '/' || path === '/maintenance' || path === '/login' || path === '/terms' || PUBLIC_ASSETS.has(path) || path.startsWith('/opengraph-image') || path.startsWith('/api') || path.startsWith('/sso') || path.startsWith('/oauth') || path.startsWith('/join')) {
+  // /account/delete: 앱 심사용 회원탈퇴 — 미인증도 삭제 안내 노출 필요(Google Play 요건). 실제 삭제 API는 세션 가드.
+  if (path === '/' || path === '/maintenance' || path === '/login' || path === '/terms' || path === '/account/delete' || PUBLIC_ASSETS.has(path) || path.startsWith('/opengraph-image') || path.startsWith('/api') || path.startsWith('/sso') || path.startsWith('/oauth') || path.startsWith('/join')) {
     return; // NextAuth의 기본 처리에 위임 (/opengraph-image: 공개 OG 이미지 — 크롤러 접근 허용)
   }
 

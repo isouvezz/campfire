@@ -44,7 +44,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   }
 
   const members = await prisma.channelMember.findMany({
-    where: { channelId },
+    // 탈퇴(비활성) 사용자는 채널 멤버 명단에서 숨김
+    where: { channelId, user: { isActive: true } },
     include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     orderBy: { createdAt: 'asc' },
   });

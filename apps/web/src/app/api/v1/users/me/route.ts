@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
+import { isLectureModerator } from '@campfire/shared';
+import { logAudit } from '@/lib/audit';
 
 /**
  * 아바타 URL 검증 — 호스트 화이트리스트 없이 위험 스킴만 차단.
@@ -150,4 +152,53 @@ export const PATCH = withErrorHandler(async (req: Request) => {
       statusExpiresAt: updated.statusExpiresAt?.toISOString() ?? null,
     },
   });
+});
+
+export const DELETE = withErrorHandler(async () => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+  const userId = session.user.id;
+
+  if (session.user.role === 'ADMIN') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '관리자 계정은 직접 탈퇴할 수 없습니다.' } }, { status: 409 });
+  }
+  const enrollments = await prisma.enrollment.findMany({ where: { userId }, select: { role: true } });
+  // 강사·보조강사·매니저(관리 역할)는 클래스 고아화 방지 위해 차단(권한 위임 후 탈퇴).
+  if (enrollments.some((e) => isLectureModerator(e.role))) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: '강사·매니저 권한이 있는 계정은 권한 위임 후 탈퇴할 수 있습니다. 관리자에게 문의하세요.' } }, { status: 409 });
+  }
+
+  await prisma.$transaction([
+    prisma.deviceToken.deleteMany({ where: { userId } }),
+    prisma.externalIdentity.deleteMany({ where: { userId } }),
+    // 카메라 캡쳐(얼굴 사진·faceBox 생체데이터)의 DB 레코드 즉시 삭제 — userId↔사진 식별 연결 제거.
+    // (OCI 원본 이미지 객체는 스토리지 Lifecycle 정책으로 ≤180일 내 자동 만료, 연결 끊긴 blob.)
+    prisma.capture.deleteMany({ where: { userId } }),
+    prisma.captureSkip.deleteMany({ where: { userId } }),
+    prisma.user.update({
+      where: { id: userId },
+      data: {
+        email: `deleted+${userId}@deleted.invalid`,
+        name: '탈퇴한 사용자',
+        passwordHash: null,
+        apiKey: null,
+        avatarUrl: null,
+        statusMessage: null,
+        statusEmoji: null,
+        statusExpiresAt: null,
+        status: 'OFFLINE',
+        loungeCharacter: 'doux',
+        loungeColorHue: 0,
+        termsAcceptedAt: null,
+        termsVersion: null,
+        isActive: false,
+        sessionVersion: { increment: 1 },
+      },
+    }),
+  ]);
+
+  await logAudit({ userId, action: 'ACCOUNT_DELETE', target: userId });
+  return NextResponse.json({ data: { deleted: true } });
 });

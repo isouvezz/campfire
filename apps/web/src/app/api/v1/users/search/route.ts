@@ -26,7 +26,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const enrollments = await prisma.enrollment.findMany({
     where: {
       classId,
-      user: q ? { name: { contains: q, mode: 'insensitive' } } : undefined,
+      // 탈퇴(비활성) 사용자는 멘션/멤버 선택 후보에서 숨김
+      user: { isActive: true, ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}) },
     },
     include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
     take: 100,

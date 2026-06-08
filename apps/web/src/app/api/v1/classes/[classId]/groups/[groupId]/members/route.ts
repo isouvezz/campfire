@@ -29,7 +29,8 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx: Ctx) => {
   }
 
   const members = await prisma.groupMember.findMany({
-    where: { groupId },
+    // 탈퇴(비활성) 사용자는 그룹 멤버 명단에서 숨김
+    where: { groupId, user: { isActive: true } },
     select: {
       addedAt: true,
       user: { select: { id: true, name: true, email: true } },

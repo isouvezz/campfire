@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { X, Check, Camera, Key, UserX, Sun, Moon, Monitor } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
@@ -404,6 +405,18 @@ export function ProfileSettingsModal({
               </ul>
             )}
           </div>
+        </div>
+
+        {/* 회원 탈퇴 — 전용 페이지로 이동(앱 심사용) */}
+        <div className="border-t border-border-strong px-6 py-4">
+          <Link
+            href="/account/delete"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-red-500 transition-colors hover:text-red-400 hover:underline"
+          >
+            <UserX size={14} />
+            회원 탈퇴
+          </Link>
         </div>
 
         {/* 버튼 */}
