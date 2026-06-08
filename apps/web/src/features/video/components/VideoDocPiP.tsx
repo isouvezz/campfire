@@ -77,23 +77,6 @@ function DocPiPBody({ onReturn, onLeave }: { onReturn: () => void; onLeave: () =
     ],
     { onlySubscribed: false },
   );
-  // 표시 트랙: 화면공유 → 본인 카메라. 강의·화상 인앱 PiP와 동일하게 원격 참가자 얼굴은 표시하지 않는다
-  // (타인 입장 + 공유 없음일 때 타인 얼굴이 뜨던 문제 수정).
-  const focused =
-    tracks.find((t) => t.source === Track.Source.ScreenShare) ??
-    tracks.find((t) => t.source === Track.Source.Camera && t.participant.isLocal);
-  const focusedTrack = focused?.publication?.track ?? null;
-  const isLocalCamera = focused?.source === Track.Source.Camera && !!focused?.participant.isLocal;
-  const label = focused ? (focused.participant.name || focused.participant.identity || '캠프파이어') : '캠프파이어';
-
-  const videoRef = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el || !focusedTrack) return;
-    focusedTrack.attach(el);
-    return () => { try { focusedTrack.detach(el); } catch { /* noop */ } };
-  }, [focusedTrack]);
-
   // 본인 마이크/카메라 상태 — useLocalParticipant는 mute 변화에 re-render 안 하므로 직접 구독.
   const { localParticipant } = useLocalParticipant();
   const [, bump] = useState(0);
@@ -110,6 +93,24 @@ function DocPiPBody({ onReturn, onLeave }: { onReturn: () => void; onLeave: () =
   }, [localParticipant]);
   const micOn = localParticipant.isMicrophoneEnabled;
   const camOn = localParticipant.isCameraEnabled;
+
+  // 표시 트랙: 화면공유 → 본인 카메라(켜져 있을 때만). 강의·화상 인앱 PiP와 동일하게 원격 참가자 얼굴은
+  // 표시하지 않는다(타인 입장+공유 없음 시 타인 얼굴 방지). 카메라 OFF면 트랙이 mute 상태로 남아
+  // 검은 프레임이 뜨므로, 카메라가 켜져 있을 때만 본인 카메라를 잡고 OFF면 빈 상태('영상 없음')를 보인다.
+  const focused =
+    tracks.find((t) => t.source === Track.Source.ScreenShare) ??
+    (camOn ? tracks.find((t) => t.source === Track.Source.Camera && t.participant.isLocal) : undefined);
+  const focusedTrack = focused?.publication?.track ?? null;
+  const isLocalCamera = focused?.source === Track.Source.Camera && !!focused?.participant.isLocal;
+  const label = focused ? (focused.participant.name || focused.participant.identity || '캠프파이어') : '캠프파이어';
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !focusedTrack) return;
+    focusedTrack.attach(el);
+    return () => { try { focusedTrack.detach(el); } catch { /* noop */ } };
+  }, [focusedTrack]);
 
   return (
     <div className="relative flex h-screen w-screen flex-col bg-zinc-900 text-white">
