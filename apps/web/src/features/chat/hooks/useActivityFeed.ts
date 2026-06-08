@@ -17,6 +17,8 @@ async function fetchMentions(classId: string): Promise<ActivityItem[]> {
   return j.data.filter((m) => m.classId === classId).map((m) => normalizeMention(m));
 }
 async function fetchThreads(classId: string): Promise<ActivityItem[]> {
+  // 클래스 컨텍스트가 없으면(글로벌 DM 라우트 등) 스레드는 빈 목록으로 디그레이드 — classId= 빈값 호출은 400.
+  if (!classId) return [];
   const j = await fetchJson<{ data: ThreadApiItem[] }>(`/api/v1/activity/threads?classId=${encodeURIComponent(classId)}`);
   return j.data.map(normalizeThread);
 }

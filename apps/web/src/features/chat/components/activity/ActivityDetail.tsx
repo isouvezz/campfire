@@ -12,6 +12,7 @@ export function ActivityDetail({
   currentUserId,
   onJumpToChannel,
   onClose,
+  onMarkAsRead,
   socket = null,
 }: {
   item: ActivityItem | null;
@@ -19,6 +20,7 @@ export function ActivityDetail({
   currentUserId: string;
   onJumpToChannel: (channelId: string, messageId: string) => void;
   onClose: () => void;
+  onMarkAsRead?: (channelId: string, messageId: string) => void;
   socket?: Socket | null;
 }) {
   if (!item) {
@@ -50,6 +52,7 @@ export function ActivityDetail({
         channelName={dmChannelName}
         classId={classId}
         socket={socket}
+        onMarkAsRead={onMarkAsRead}
         embedded
       />
     );

@@ -9,7 +9,10 @@ export function useActivityUnreadBadge({ classId, enabled }: { classId: string; 
     try {
       const [unread, threads] = await Promise.all([
         fetch('/api/v1/unread').then((r) => r.json()),
-        fetch(`/api/v1/activity/threads?classId=${encodeURIComponent(classId)}`).then((r) => r.json()),
+        // 클래스 컨텍스트가 없으면 스레드 미읽음은 0으로 디그레이드 — classId= 빈값 호출은 400.
+        classId
+          ? fetch(`/api/v1/activity/threads?classId=${encodeURIComponent(classId)}`).then((r) => r.json())
+          : Promise.resolve({ data: [] }),
       ]);
       const mentionDm = ((unread.data ?? []) as { classId: string | null; mentionCount: number }[])
         .filter((u) => u.classId === classId || u.classId === null)

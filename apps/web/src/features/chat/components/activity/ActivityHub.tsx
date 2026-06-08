@@ -12,12 +12,14 @@ export function ActivityHub({
   currentUserId,
   onClose,
   onJumpToChannel,
+  onMarkAsRead,
   socket = null,
 }: {
   classId: string;
   currentUserId: string;
   onClose: () => void;
   onJumpToChannel: (channelId: string, messageId: string) => void;
+  onMarkAsRead?: (channelId: string, messageId: string) => void;
   socket?: Socket | null;
 }) {
   const [selected, setSelected] = useState<ActivityItem | null>(null);
@@ -63,6 +65,7 @@ export function ActivityHub({
             classId={classId}
             currentUserId={currentUserId}
             onJumpToChannel={onJumpToChannel}
+            onMarkAsRead={onMarkAsRead}
             onClose={() => {
               setSelected(null);
               setMobileDetail(false);

@@ -132,7 +132,7 @@ export function ChatPanel({
     dismissFailedMessage,
   } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId, classId);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
-  const activityUnread = useActivityUnreadBadge({ classId: classId ?? '', enabled: !embedded });
+  const activityUnread = useActivityUnreadBadge({ classId: classId ?? '', enabled: !embedded && !!classId });
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string } | null>(null);
   const [threadHighlightReplyId, setThreadHighlightReplyId] = useState<string | null>(null);
@@ -643,6 +643,8 @@ export function ChatPanel({
                   </button>
                 </Tooltip>
               )}
+              {/* 내 활동 허브는 클래스 스코프 — DM 등 classId 없는 라우트에선 숨김 */}
+              {!!classId && (
               <Tooltip text="내 활동">
                 <button
                   type="button"
@@ -654,6 +656,7 @@ export function ChatPanel({
                   {activityUnread > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-campfire-500" />}
                 </button>
               </Tooltip>
+              )}
               <ChannelNotifBellMenu channelId={channelId} isDm={channelType === 'DM'} />
               <Tooltip text="고정된 메시지">
                 <button
@@ -703,7 +706,8 @@ export function ChatPanel({
               )}
               {/* 그룹 관리는 클래스 설정 모달의 '그룹' 탭으로 이동됨 */}
               </div>
-              {/* 모바일/임베드: 내 활동을 케밥 밖으로 — 상시 보이게 */}
+              {/* 모바일/임베드: 내 활동을 케밥 밖으로 — 상시 보이게. 클래스 스코프라 classId 없으면 숨김 */}
+              {!!classId && (
               <button
                 type="button"
                 onClick={() => setIsActivityOpen(true)}
@@ -713,6 +717,7 @@ export function ChatPanel({
                 <Activity size={16} />
                 {activityUnread > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-campfire-500" />}
               </button>
+              )}
               {/* 모바일: 액션 통합 케밥 (검색·고정·멤버) */}
               <div className={compactActions ? '' : 'md:hidden'}>
                 <ChatHeaderActionsMenu
@@ -887,6 +892,7 @@ export function ChatPanel({
             classId={classId ?? ''}
             currentUserId={userId}
             socket={socket}
+            onMarkAsRead={onMarkAsRead}
             onClose={() => setIsActivityOpen(false)}
             onJumpToChannel={(targetChannelId, messageId) => {
               setIsActivityOpen(false);
