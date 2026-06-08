@@ -71,16 +71,25 @@ export function ActivityDetail({
   // stale isLoading=false + 옛 채널 메시지 + 새 targetMessageId 조합으로 '메시지를 불러올 수 없습니다'
   // 토스트가 뜨던 레이스를 차단.
   const meta = resolveChannelMeta?.(target.channelId);
+  // 채널 타입은 resolveChannelMeta(AppShell 채널 목록) 우선, 미스 시 멘션 아이템의 channelType(/mentions API)로 폴백
+  // → 공지 게시차단·잠금 plate가 메타 미스에도 동작.
+  const mentionChannelType = item.type === 'mention' ? item.channelType : undefined;
+  const resolvedChannelType = meta?.channelType || mentionChannelType || undefined;
+  // 메타(resolveChannelMeta)도 아이템 channelType도 모르면 진짜 미상 → 권한 상실로 간주, 보수적 차단.
+  const metaUnknown = meta === undefined && !mentionChannelType;
+  // 미상이면 잠금 plate가 뜨도록 private+차단으로 폴백, 아니면 메타 그대로(메타 없으면 접근 허용).
+  const isPrivateChannel = metaUnknown ? true : meta?.isPrivate;
+  const canAccessContent = metaUnknown ? false : (meta?.canAccessContent ?? true);
   return (
     <ChatPanel
       key={`${target.channelId}:${target.messageId}`}
       embedded
       channelId={target.channelId}
       channelName={item.channelName ?? null}
-      channelType={meta?.channelType}
+      channelType={resolvedChannelType}
       classRole={classRole}
-      isPrivateChannel={meta?.isPrivate}
-      canAccessContent={meta?.canAccessContent ?? true}
+      isPrivateChannel={isPrivateChannel}
+      canAccessContent={canAccessContent}
       classId={classId}
       socket={socket}
       onMarkAsRead={onMarkAsRead}

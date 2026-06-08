@@ -142,7 +142,7 @@ export function ChatPanel({
     deleteMessage,
     retryMessage,
     dismissFailedMessage,
-  } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId, classId);
+  } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId, classId, embedded);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
   const activityUnread = useActivityUnreadBadge({ classId: classId ?? '', enabled: !embedded && !!classId, socket, currentUserId: currentUser?.id });
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);

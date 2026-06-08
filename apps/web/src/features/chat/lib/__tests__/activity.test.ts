@@ -33,6 +33,10 @@ describe('normalize', () => {
     expect(it_.sortTime).toBe(Date.parse('2026-06-08T01:00:00.000Z'));
     expect(it_).toMatchObject({ channelId: 'ch-1', refMessageId: 'msg-1', threadId: null, unread: true });
   });
+  it('멘션 정규화: channelType 보존(메타 미스 시 게이팅 폴백용)', () => {
+    expect(normalizeMention(mentionApi).channelType).toBe('TEXT');
+    expect(normalizeMention({ ...mentionApi, channelType: 'ANNOUNCEMENT' }).channelType).toBe('ANNOUNCEMENT');
+  });
   it('그룹멘션 isRead=true면 unread=false, notificationId 보존', () => {
     const grp = { ...mentionApi, kind: 'group' as const, notificationId: 'n-1', isRead: true };
     expect(normalizeMention(grp).unread).toBe(false);
