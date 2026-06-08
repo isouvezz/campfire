@@ -3,12 +3,14 @@ export interface ThreadAggRow {
   rootUserId: string; rootUserName: string; rootContent: string; rootCreatedAt: Date;
   replyCount: number; lastReplyAt: Date;
   participants: { id: string; name: string; avatarUrl: string | null }[]; unread: boolean;
+  unreadNotificationIds: string[];
 }
 export interface ThreadItemOut {
   rootId: string; channelId: string; channelName: string;
   root: { id: string; userId: string; userName: string; content: string; createdAt: string };
   replyCount: number; lastReplyAt: string;
   participants: { id: string; name: string; avatarUrl: string | null }[]; unread: boolean;
+  unreadNotificationIds: string[];
 }
 
 export function buildThreadItems(rows: ThreadAggRow[], limit: number): { items: ThreadItemOut[]; nextCursor: string | null } {
@@ -19,6 +21,7 @@ export function buildThreadItems(rows: ThreadAggRow[], limit: number): { items: 
     root: { id: r.rootId, userId: r.rootUserId, userName: r.rootUserName, content: r.rootContent, createdAt: r.rootCreatedAt.toISOString() },
     replyCount: r.replyCount, lastReplyAt: r.lastReplyAt.toISOString(),
     participants: r.participants, unread: r.unread,
+    unreadNotificationIds: r.unreadNotificationIds,
   }));
   const lastPage = page[page.length - 1];
   const nextCursor = sorted.length > limit && lastPage ? lastPage.lastReplyAt.toISOString() : null;

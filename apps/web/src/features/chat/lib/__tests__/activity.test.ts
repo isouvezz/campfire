@@ -39,8 +39,24 @@ describe('normalize', () => {
     expect(normalizeMention({ ...grp, isRead: false }).unread).toBe(true);
     expect(normalizeMention(grp).notificationId).toBe('n-1');
   });
-  it('유저멘션은 항상 unread=true (isRead 없음)', () => {
+  it('유저멘션 isRead 없음 → unread=true (safe fallback)', () => {
     expect(normalizeMention(mentionApi).unread).toBe(true);
+  });
+  it('유저멘션 isRead=true → unread=false', () => {
+    const m = { ...mentionApi, notificationId: 'n-u1', isRead: true };
+    expect(normalizeMention(m).unread).toBe(false);
+    expect(normalizeMention(m).notificationId).toBe('n-u1');
+  });
+  it('유저멘션 isRead=false → unread=true', () => {
+    const m = { ...mentionApi, notificationId: 'n-u2', isRead: false };
+    expect(normalizeMention(m).unread).toBe(true);
+  });
+  it('스레드 unreadNotificationIds 전달', () => {
+    const t = { ...threadApi, unreadNotificationIds: ['n1', 'n2'] };
+    expect(normalizeThread(t).unreadNotificationIds).toEqual(['n1', 'n2']);
+  });
+  it('스레드 unreadNotificationIds 없으면 빈 배열', () => {
+    expect(normalizeThread(threadApi).unreadNotificationIds).toEqual([]);
   });
   it('스레드 정규화: type=thread, sortTime=lastReplyAt', () => {
     const it_ = normalizeThread(threadApi);
