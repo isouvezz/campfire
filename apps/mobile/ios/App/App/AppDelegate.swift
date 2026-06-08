@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -26,7 +27,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
+        // 앱 포그라운드 진입 시 앱 아이콘 뱃지를 0으로 리셋한다.
+        // 푸시로 올라간 iOS 아이콘 뱃지는 앱이 직접 0으로 리셋해야 내려가는데(웹/플러그인에 set API 없음),
+        // 그 처리가 없어 인앱에서 다 읽어도 빨간 카운트가 남던 문제 수정. 앱을 열면 = 확인한 것으로 간주.
+        // (알림센터의 delivered 알림은 건드리지 않음 — transient 포그라운드 시 미확인 알림 유실 방지.)
+        if #available(iOS 16.0, *) {
+            UNUserNotificationCenter.current().setBadgeCount(0)
+        } else {
+            application.applicationIconBadgeNumber = 0
+        }
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
