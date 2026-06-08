@@ -4,10 +4,27 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { useActivityUnreadBadge } from '../useActivityUnreadBadge';
 import type { Socket } from 'socket.io-client';
 
+// /api/v1/mentions는 서버가 classId로 스코프(M4). 목록 mock도 ?classId= 쿼리를 읽어 해당 클래스만
+// 반환해 서버 동작 모사. 뱃지의 클라측 classId 필터는 방어선으로 남지만, 서버 스코프가 1차다.
+function scopeMentions(url: string, data: { classId: string }[]): { classId: string }[] {
+  const m = /[?&]classId=([^&]+)/.exec(url);
+  if (!m) return data;
+  const cid = decodeURIComponent(m[1]!);
+  return data.filter((x) => x.classId === cid);
+}
+
+function respond(url: string, map: Record<string, unknown>) {
+  const val = map[Object.keys(map).find((k) => url.includes(k))!] ?? { data: [] };
+  if (url.includes('/api/v1/mentions')) {
+    return { data: scopeMentions(url, (val as { data: { classId: string }[] }).data) };
+  }
+  return val;
+}
+
 function mockFetch(map: Record<string, unknown>) {
   return vi.fn(async (url: string) => ({
     ok: true,
-    json: async () => map[Object.keys(map).find((k) => url.includes(k))!] ?? { data: [] },
+    json: async () => respond(url, map),
   })) as unknown as typeof fetch;
 }
 
@@ -43,10 +60,15 @@ beforeEach(() => vi.unstubAllGlobals());
 
 describe('useActivityUnreadBadge', () => {
   it('인클래스 멘션(isRead 기반) + DM + 안읽은 스레드 합산 (크로스클래스 제외)', async () => {
-    vi.stubGlobal('fetch', mockFetch(BASE_FETCH));
+    const fetchMock = mockFetch(BASE_FETCH);
+    vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useActivityUnreadBadge({ classId: 'cls-1', enabled: true }));
     // 멘션 2 (cls-1 && !isRead; m3 read·m4 cross 제외) + DM 3 (classId===null) + 스레드 2 = 7.
     await waitFor(() => expect(result.current).toBe(7));
+    // M4: 멘션 카운트도 서버 classId 스코프(목록과 동일 권위) — URL에 classId 전달 확인.
+    const mentionsUrl = (fetchMock as ReturnType<typeof vi.fn>).mock.calls
+      .map((c) => c[0] as string).find((u) => u.includes('/api/v1/mentions'));
+    expect(mentionsUrl).toContain('classId=cls-1');
   });
 
   it('멘션 부분은 /mentions(isRead) 권위 — /unread의 인클래스 mentionCount는 멘션에 합산 안 함', async () => {

@@ -22,6 +22,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const limit = Math.min(parseInt(req.nextUrl.searchParams.get('limit') ?? '30', 10) || 30, 50);
 
+  // 클래스 스코프(선택) — 허브 멘션 탭은 항상 classId를 보낸다. 미지정이면 종전대로 전 클래스
+  // 통합(하위호환). 지정 시 take:limit이 클래스 내부에서 적용되도록 message.channel.classId로 좁힌다
+  // (멀티클래스 사용자가 타클래스 최신 멘션 ≥limit개에 밀려 현재 클래스 멘션이 누락되던 M4 수정).
+  const classId = req.nextUrl.searchParams.get('classId');
+  const classScopeClause = classId ? { channel: { classId } } : {};
+
   // 권한 필터 — 사용자가 접근 못 하는 채널(private/DM)에서 본인 이름이 거론된 메시지를
   // content까지 받는 leak 차단. 멘션 조회를 accessible 채널 범위로 한정.
   const accessibleChannelIds = await getAccessibleChannelIds(session.user.id, session.user.role === 'ADMIN');
@@ -51,6 +57,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       message: {
         deletedAt: null,
         channelId: { in: accessibleChannelIds },
+        ...classScopeClause,
         ...blockedAuthorClause,
       },
     },
@@ -72,6 +79,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       message: {
         deletedAt: null,
         channelId: { in: accessibleChannelIds },
+        ...classScopeClause,
         ...blockedAuthorClause,
       },
     },

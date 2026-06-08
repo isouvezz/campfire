@@ -27,7 +27,10 @@ export function useActivityUnreadBadge({
   const load = useCallback(async () => {
     try {
       const [mentions, threads, unread] = await Promise.all([
-        fetch('/api/v1/mentions?limit=50').then((r) => r.json()),
+        // classId를 서버로 보내 멘션 카운트를 현재 클래스 내부로 스코프(목록과 동일 권위, M4).
+        classId
+          ? fetch(`/api/v1/mentions?limit=50&classId=${encodeURIComponent(classId)}`).then((r) => r.json())
+          : Promise.resolve({ data: [] }),
         // 클래스 컨텍스트가 없으면 스레드 미읽음은 0으로 디그레이드 — classId= 빈값 호출은 400.
         classId
           ? fetch(`/api/v1/activity/threads?classId=${encodeURIComponent(classId)}`).then((r) => r.json())

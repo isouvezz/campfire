@@ -16,8 +16,12 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 async function fetchMentions(classId: string): Promise<ActivityItem[]> {
-  const j = await fetchJson<{ data: MentionApiItem[] }>('/api/v1/mentions?limit=50');
-  return j.data.filter((m) => m.classId === classId).map((m) => normalizeMention(m));
+  // 멘션 탭은 클래스 컨텍스트 필수 — 없으면(글로벌 DM 라우트 등) 빈 목록으로 디그레이드.
+  if (!classId) return [];
+  // classId를 서버로 보내 take:limit이 클래스 내부에서 적용되게(멀티클래스 누락 M4 수정).
+  // 서버가 스코프하므로 클라 .filter(classId) 불필요.
+  const j = await fetchJson<{ data: MentionApiItem[] }>(`/api/v1/mentions?limit=50&classId=${encodeURIComponent(classId)}`);
+  return j.data.map((m) => normalizeMention(m));
 }
 async function fetchThreads(classId: string): Promise<ActivityItem[]> {
   // 클래스 컨텍스트가 없으면(글로벌 DM 라우트 등) 스레드는 빈 목록으로 디그레이드 — classId= 빈값 호출은 400.

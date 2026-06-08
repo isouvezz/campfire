@@ -4,9 +4,27 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import type { Socket } from 'socket.io-client';
 import { useActivityFeed } from '../useActivityFeed';
 
+// /api/v1/mentions는 이제 서버가 classId로 스코프한다(M4). 목록 mock도 ?classId= 쿼리를 읽어
+// 해당 클래스 항목만 반환해 서버 동작을 모사(클라 .filter 제거 후 회귀 방지).
+function scopeMentions(url: string, data: { classId: string }[]): { classId: string }[] {
+  const m = /[?&]classId=([^&]+)/.exec(url);
+  if (!m) return data;
+  const cid = decodeURIComponent(m[1]!);
+  return data.filter((x) => x.classId === cid);
+}
+
+function respond(url: string, map: Record<string, unknown>) {
+  const val = map[Object.keys(map).find((k) => url.includes(k))!] ?? { data: [] };
+  if (url.includes('/api/v1/mentions')) {
+    const v = val as { data: { classId: string }[] };
+    return { data: scopeMentions(url, v.data) };
+  }
+  return val;
+}
+
 function mockFetch(map: Record<string, unknown>) {
   return vi.fn(async (url: string) => ({
-    ok: true, json: async () => map[Object.keys(map).find((k) => url.includes(k))!] ?? { data: [] },
+    ok: true, json: async () => respond(url, map),
   })) as unknown as typeof fetch;
 }
 
@@ -14,7 +32,7 @@ function mockFetch(map: Record<string, unknown>) {
 function mockFetchWithFailing(map: Record<string, unknown>, failUrls: string[]) {
   return vi.fn(async (url: string) => {
     if (failUrls.some((f) => url.includes(f))) return { ok: false, json: async () => ({}) };
-    return { ok: true, json: async () => map[Object.keys(map).find((k) => url.includes(k))!] ?? { data: [] } };
+    return { ok: true, json: async () => respond(url, map) };
   }) as unknown as typeof fetch;
 }
 
@@ -42,11 +60,17 @@ const ALL_SOURCES = {
 beforeEach(() => vi.unstubAllGlobals());
 
 describe('useActivityFeed', () => {
-  it('mention 탭: /mentions 호출 + 현재 classId만 필터', async () => {
-    vi.stubGlobal('fetch', mockFetch(ALL_SOURCES));
+  it('mention 탭: /mentions?classId= 서버 스코프 호출 + 현재 클래스만 (M4)', async () => {
+    const fetchMock = mockFetch(ALL_SOURCES);
+    vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useActivityFeed({ tab: 'mention', classId: 'cls-1', enabled: true }));
     await waitFor(() => expect(result.current.items.length).toBe(1));
     expect(result.current.items[0]).toMatchObject({ type: 'mention', refMessageId: 'm1' });
+    // classId가 서버로 전달됐는지 확인(클라 필터가 아니라 서버 스코프).
+    const mentionsUrl = (fetchMock as ReturnType<typeof vi.fn>).mock.calls
+      .map((c) => c[0] as string).find((u) => u.includes('/api/v1/mentions'));
+    expect(mentionsUrl).toContain('classId=cls-1');
+    expect(mentionsUrl).toContain('limit=50');
   });
 
   it('all 탭: 3개 소스 병합', async () => {
@@ -59,7 +83,7 @@ describe('useActivityFeed', () => {
   it('탭 전환 시 추가 fetch 없음 (소스 1회 fetch, 클라이언트 파생)', async () => {
     const fetchMock = vi.fn(async (url: string) => ({
       ok: true,
-      json: async () => (ALL_SOURCES as Record<string, unknown>)[Object.keys(ALL_SOURCES).find((k) => url.includes(k))!] ?? { data: [] },
+      json: async () => respond(url, ALL_SOURCES),
     })) as unknown as typeof fetch;
     vi.stubGlobal('fetch', fetchMock);
 
@@ -105,7 +129,7 @@ describe('useActivityFeed', () => {
   it('M1: markRead 성공 후 campfire:read-mentions-changed 디스패치', async () => {
     const fetchMock = vi.fn(async (url: string) => ({
       ok: true,
-      json: async () => (ALL_SOURCES as Record<string, unknown>)[Object.keys(ALL_SOURCES).find((k) => url.includes(k))!] ?? { data: [] },
+      json: async () => respond(url, ALL_SOURCES),
     })) as unknown as typeof fetch;
     vi.stubGlobal('fetch', fetchMock);
     const onEvent = vi.fn();
