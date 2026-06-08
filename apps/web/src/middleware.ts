@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { isMaintenanceMode } from '@/lib/system-settings';
+import { LAST_CLASS_COOKIE, extractClassIdFromPath } from '@/lib/last-class';
 
 export const runtime = 'nodejs';
 
@@ -41,7 +42,19 @@ export default auth(async (req) => {
     }
   }
 
-  // 정상 통과
+  // 정상 통과 — `/c/{classId}/*` 진입이면 마지막 방문 클래스 쿠키 갱신(다음 접속 시 그 클래스로 복귀).
+  const classId = extractClassIdFromPath(path);
+  if (classId) {
+    const res = NextResponse.next();
+    res.cookies.set(LAST_CLASS_COOKIE, classId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: true,
+      path: '/',
+      maxAge: 60 * 60 * 24 * 365,
+    });
+    return res;
+  }
   return;
 });
 
