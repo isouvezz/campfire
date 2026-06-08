@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatReactors } from '../format-reactors';
+import { formatReactors, formatReactionTooltip } from '../format-reactors';
 
 describe('formatReactors', () => {
   it('상대 1명', () => {
@@ -25,5 +25,23 @@ describe('formatReactors', () => {
   });
   it('빈 배열 → 빈 문자열', () => {
     expect(formatReactors([])).toBe('');
+  });
+});
+
+describe('formatReactionTooltip — 전원 이름 나열(디코/슬랙식)', () => {
+  it('본인 1명 → 내가', () => {
+    expect(formatReactionTooltip(['정민경'], '✅', '정민경')).toBe('내가 ✅ 이모지로 반응했어요');
+  });
+  it('상대 1명 → OO님이', () => {
+    expect(formatReactionTooltip(['안성민'], '✅', '정민경')).toBe('안성민님이 ✅ 이모지로 반응했어요');
+  });
+  it('다수 → "외 N명" 없이 전원 나열', () => {
+    expect(formatReactionTooltip(['안성민', '정민경', '이준영'], '✅')).toBe('안성민님, 정민경님, 이준영님이 ✅ 이모지로 반응했어요');
+  });
+  it('본인 포함 다수 → 나 먼저 + 나머지 전원', () => {
+    expect(formatReactionTooltip(['안성민', '정민경', '이준영'], '✅', '정민경')).toBe('나, 안성민님, 이준영님이 ✅ 이모지로 반응했어요');
+  });
+  it('빈 배열 → 빈 문자열', () => {
+    expect(formatReactionTooltip([], '✅')).toBe('');
   });
 });
