@@ -77,11 +77,11 @@ function DocPiPBody({ onReturn, onLeave }: { onReturn: () => void; onLeave: () =
     ],
     { onlySubscribed: false },
   );
-  // 표시 트랙: 화면공유 → 원격 카메라 → 본인 카메라.
+  // 표시 트랙: 화면공유 → 본인 카메라. 강의·화상 인앱 PiP와 동일하게 원격 참가자 얼굴은 표시하지 않는다
+  // (타인 입장 + 공유 없음일 때 타인 얼굴이 뜨던 문제 수정).
   const focused =
     tracks.find((t) => t.source === Track.Source.ScreenShare) ??
-    tracks.find((t) => t.source === Track.Source.Camera && !t.participant.isLocal) ??
-    tracks.find((t) => t.source === Track.Source.Camera);
+    tracks.find((t) => t.source === Track.Source.Camera && t.participant.isLocal);
   const focusedTrack = focused?.publication?.track ?? null;
   const isLocalCamera = focused?.source === Track.Source.Camera && !!focused?.participant.isLocal;
   const label = focused ? (focused.participant.name || focused.participant.identity || '캠프파이어') : '캠프파이어';
