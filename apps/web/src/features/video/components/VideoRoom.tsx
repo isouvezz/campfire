@@ -45,6 +45,7 @@ import { ParticipantsPanel } from './ParticipantsPanel';
 import { LectureAttendanceModal } from './LectureAttendanceModal';
 import { FocusedAside } from './FocusedAside';
 import { SttBridge } from './SttBridge';
+import { VideoDocPiP } from './VideoDocPiP';
 import { ReactionLayer, ReactionPicker } from './Reactions';
 import { useParticipantEvents } from '../hooks/useParticipantEvents';
 import {
@@ -1954,6 +1955,8 @@ export function VideoRoom({ token, serverUrl, mode, onDisconnect, onToggleMode, 
       <RoomAudioRenderer />
       {/* 자동 캡쳐용 — LiveKit local camera track을 camera store에 push. 강의는 라우트 클래스로 귀속. */}
       <RoomCameraSync classId={classId} />
+      {/* Document PiP 스파이크(TASK-6190) — 탭 전환 시 mediaSession 자동 진입 + 풀모드 수동 버튼. */}
+      <VideoDocPiP showButton={mode === 'full'} />
       {/* STT — 녹화 활성 코스라면 전원 마운트, 마이크 ON일 때만 Daglo로 직결 송신(화자별 구분).
           docs/stt-multi-speaker.md §4. NEXT_PUBLIC_STT_ENABLED=true일 때만 실제 동작. */}
       <SttBridge
