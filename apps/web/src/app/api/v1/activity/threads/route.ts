@@ -15,6 +15,9 @@ export const GET = withErrorHandler(async (req: Request) => {
   const classId = url.searchParams.get('classId');
   const cursor = url.searchParams.get('cursor');
   if (!classId) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'classId required' } }, { status: 400 });
+  if (cursor && Number.isNaN(Date.parse(cursor))) {
+    return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'invalid cursor' } }, { status: 400 });
+  }
 
   const enrollment = await prisma.enrollment.findFirst({ where: { userId, classId }, select: { role: true } });
   if (!enrollment && session.user.role !== 'ADMIN') {
@@ -26,6 +29,8 @@ export const GET = withErrorHandler(async (req: Request) => {
     select: { id: true, name: true, isPrivate: true, allowManagerBypass: true, classId: true },
   });
   const accessible: { id: string; name: string }[] = [];
+  // NOTE: unread/route.ts와 동일한 per-channel 권한 루프. 런치 규모(클래스 50~100명)엔 충분하나
+  // private 채널 fan-out이 커지면 channelMember 배치 조회로 최적화 여지(백로그).
   for (const ch of candidates) {
     const ok = await canAccessChannelContent({
       channelId: ch.id, userId, classId: ch.classId,
@@ -69,6 +74,8 @@ export const GET = withErrorHandler(async (req: Request) => {
   const unreadThreadIds = new Set(unreadNotifs.map((n) => n.message.threadId).filter(Boolean) as string[]);
 
   const rows: ThreadAggRow[] = roots
+    // 안전망: roots는 id로만 조회하므로, 접근 불가 채널의 루트(cross-channel threadId 이상치 등)가
+    // 새어 나오지 않도록 접근 가능 채널로 한 번 더 필터.
     .filter((r) => channelIds.includes(r.channelId))
     .map((r) => {
       const lastReplyAt = r.replies[0]?.createdAt ?? r.createdAt;
