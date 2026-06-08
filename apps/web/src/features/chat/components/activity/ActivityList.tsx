@@ -23,7 +23,7 @@ export function ActivityList({
 }) {
   const [tab, setTab] = useState<ActivityTab>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const { items, isLoading, error, reload } = useActivityFeed({ tab, classId, enabled: true });
+  const { items, isLoading, error, reload, markRead } = useActivityFeed({ tab, classId, enabled: true });
   const shown = filterUnread(items, unreadOnly);
 
   return (
@@ -77,7 +77,7 @@ export function ActivityList({
               key={key}
               item={item}
               selected={selectedKey === key}
-              onClick={() => onSelect(item)}
+              onClick={() => { markRead(item); onSelect(item); }}
             />
           );
         })}

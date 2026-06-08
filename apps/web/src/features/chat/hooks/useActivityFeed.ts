@@ -21,8 +21,12 @@ async function fetchThreads(classId: string): Promise<ActivityItem[]> {
   return j.data.map(normalizeThread);
 }
 async function fetchDms(): Promise<ActivityItem[]> {
-  const j = await fetchJson<{ data: DmApiItem[] }>('/api/v1/dm');
-  return j.data.map(normalizeDm);
+  const [dmRes, unreadRes] = await Promise.all([
+    fetchJson<{ data: Array<Omit<DmApiItem, 'unread'>> }>('/api/v1/dm'),
+    fetchJson<{ data: { channelId: string; mentionCount: number }[] }>('/api/v1/unread'),
+  ]);
+  const unreadByCh = new Map(unreadRes.data.map((u) => [u.channelId, u.mentionCount]));
+  return dmRes.data.map((d) => normalizeDm({ ...d, unread: (unreadByCh.get(d.channelId) ?? 0) > 0 }));
 }
 
 export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; classId: string; enabled: boolean }) {

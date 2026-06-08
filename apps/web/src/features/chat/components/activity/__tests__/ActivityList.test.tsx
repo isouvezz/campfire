@@ -21,11 +21,13 @@ describe('ActivityList', () => {
     render(<ActivityList classId="cls-1" selectedKey={null} onSelect={() => {}} />);
     ['전체', 'DM', '멘션', '스레드'].forEach((t) => expect(screen.getByRole('tab', { name: t })).toBeInTheDocument());
   });
-  it('항목 클릭 → onSelect(item)', () => {
+  it('항목 클릭 → markRead + onSelect(item)', () => {
     const onSelect = vi.fn();
+    markRead.mockClear();
     render(<ActivityList classId="cls-1" selectedKey={null} onSelect={onSelect} />);
     fireEvent.click(screen.getByText('회의'));
     expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(markRead).toHaveBeenCalledTimes(1);
   });
   it('"읽지 않은 항목" 토글 시 unread(thread는 read라 사라지고 unread 멘션만 남음)', () => {
     render(<ActivityList classId="cls-1" selectedKey={null} onSelect={() => {}} />);

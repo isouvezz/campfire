@@ -72,11 +72,11 @@ export const GET = withErrorHandler(async () => {
   //   DM은 멘션 개념 없이 메시지 전수가 카운트(항상 카운트).
   const data = await Promise.all(
     uniqueIds.map(async (channelId) => {
-      const classId = classIdByChannel.get(channelId);
+      const channelClassId = classIdByChannel.get(channelId);
       const since = resolveUnreadSince({
         lastReadAt: readMap.get(channelId) ?? null,
         channelMemberCreatedAt: memberMap.get(channelId) ?? null,
-        enrolledAt: classId ? (enrolledAtByClass.get(classId) ?? null) : null,
+        enrolledAt: channelClassId ? (enrolledAtByClass.get(channelClassId) ?? null) : null,
       });
       const msgWhere = since
         ? { channelId, deletedAt: null, createdAt: { gt: since } }
@@ -85,7 +85,7 @@ export const GET = withErrorHandler(async () => {
       const hasUnread = msgCount > 0;
 
       if (dmIdSet.has(channelId)) {
-        return { channelId, hasUnread, mentionCount: msgCount };
+        return { channelId, hasUnread, mentionCount: msgCount, classId: null };
       }
 
       const mentionCount = await prisma.notification.count({
@@ -98,7 +98,7 @@ export const GET = withErrorHandler(async () => {
             : { deletedAt: null },
         },
       });
-      return { channelId, hasUnread, mentionCount };
+      return { channelId, hasUnread, mentionCount, classId: channelClassId ?? null };
     }),
   );
 

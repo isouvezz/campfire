@@ -25,6 +25,7 @@ import { ChannelNotifBellMenu } from '@/components/ui/ChannelNotifBellMenu';
 import type { MessageDto } from '@campfire/shared';
 import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
 import { ActivityHub } from './activity/ActivityHub';
+import { useActivityUnreadBadge } from '../hooks/useActivityUnreadBadge';
 import { ChannelLockedPlate } from './ChannelLockedPlate';
 import { ChatHeaderActionsMenu } from './ChatHeaderActionsMenu';
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
@@ -131,6 +132,7 @@ export function ChatPanel({
     dismissFailedMessage,
   } = useMessages(channelId, socket, currentUser, localScrollTarget ?? targetMessageId, classId);
   const { typingText, emitTyping, emitTypingStop } = useTypingIndicator(channelId, socket);
+  const activityUnread = useActivityUnreadBadge({ classId: classId ?? '', enabled: !embedded });
   const [threadMessage, setThreadMessage] = useState<MessageDto | null>(null);
   const [threadByIdTarget, setThreadByIdTarget] = useState<{ parentId: string } | null>(null);
   const [threadHighlightReplyId, setThreadHighlightReplyId] = useState<string | null>(null);
@@ -649,6 +651,7 @@ export function ChatPanel({
                   className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isActivityOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                 >
                   <Activity size={16} />
+                  {activityUnread > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-campfire-500" />}
                 </button>
               </Tooltip>
               <ChannelNotifBellMenu channelId={channelId} isDm={channelType === 'DM'} />
@@ -708,6 +711,7 @@ export function ChatPanel({
                 aria-label="내 활동"
               >
                 <Activity size={16} />
+                {activityUnread > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-campfire-500" />}
               </button>
               {/* 모바일: 액션 통합 케밥 (검색·고정·멤버) */}
               <div className={compactActions ? '' : 'md:hidden'}>
