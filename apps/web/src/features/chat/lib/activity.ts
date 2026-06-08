@@ -77,7 +77,7 @@ export function mergeActivityItems(sources: ActivityItem[][]): ActivityItem[] {
   const roots = threadRootIds(flat);
   const seen = new Set<string>();
   const out: ActivityItem[] = [];
-  for (const item of flat.sort((a, b) => b.sortTime - a.sortTime)) {
+  for (const item of [...flat].sort((a, b) => b.sortTime - a.sortTime)) {
     if (item.type === 'mention' && item.threadId === null && roots.has(item.refMessageId)) continue;
     const key = activityDedupeKey(item);
     if (seen.has(key)) continue;

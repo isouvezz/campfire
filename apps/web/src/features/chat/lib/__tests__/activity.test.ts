@@ -7,7 +7,6 @@ import {
   activityDedupeKey,
   filterUnread,
   resolveDetailKind,
-  type ActivityItem as _ActivityItem,
 } from '../activity';
 
 const mentionApi = {
