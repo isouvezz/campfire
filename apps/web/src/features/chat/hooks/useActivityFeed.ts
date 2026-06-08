@@ -64,9 +64,10 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
 
   const markRead = useCallback(async (item: ActivityItem) => {
     setItems((prev) => prev.map((i) => (i === item ? { ...i, unread: false } : i)));
-    if (item.type === 'mention' && item.notificationId) {
-      await fetch(`/api/v1/notifications/${item.notificationId}/read`, { method: 'PATCH' }).catch(() => {});
-    }
+    const ids: string[] = [];
+    if (item.type === 'mention' && item.notificationId) ids.push(item.notificationId);
+    if (item.type === 'thread') ids.push(...item.unreadNotificationIds);
+    await Promise.all(ids.map((id) => fetch(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }).catch(() => {})));
   }, []);
 
   return { items, isLoading, error, reload: load, markRead };

@@ -12,6 +12,7 @@ export interface ThreadApiItem {
   root: { id: string; userId: string; userName: string; content: string; createdAt: string };
   replyCount: number; lastReplyAt: string;
   participants: { id: string; name: string; avatarUrl?: string | null }[]; unread: boolean;
+  unreadNotificationIds?: string[];
 }
 export interface DmApiItem {
   channelId: string; otherUser: { id: string; name: string; avatarUrl?: string | null };
@@ -27,6 +28,7 @@ export interface ThreadActivityItem extends ActivityItemBase {
   type: 'thread'; rootId: string;
   root: { id: string; userId: string; userName: string; content: string; createdAt: string };
   replyCount: number; participants: { id: string; name: string; avatarUrl?: string | null }[];
+  unreadNotificationIds: string[];
 }
 export interface DmActivityItem extends ActivityItemBase {
   type: 'dm'; otherUser: { id: string; name: string; avatarUrl?: string | null }; lastMessageContent: string;
@@ -40,7 +42,7 @@ export function normalizeMention(m: MentionApiItem): MentionActivityItem {
     author: { id: m.userId, name: m.userName, avatarUrl: m.userAvatarUrl ?? null },
     content: m.content, isGroup: m.kind === 'group',
     sortTime: Date.parse(m.createdAt),
-    unread: m.kind === 'group' ? !(m.isRead ?? false) : true,
+    unread: !(m.isRead ?? false),
   };
 }
 
@@ -49,6 +51,7 @@ export function normalizeThread(t: ThreadApiItem): ThreadActivityItem {
     type: 'thread', channelId: t.channelId, channelName: t.channelName, rootId: t.rootId,
     root: t.root, replyCount: t.replyCount, participants: t.participants,
     sortTime: Date.parse(t.lastReplyAt), unread: t.unread,
+    unreadNotificationIds: t.unreadNotificationIds ?? [],
   };
 }
 

@@ -69,9 +69,17 @@ export const GET = withErrorHandler(async (req: Request) => {
 
   const unreadNotifs = await prisma.notification.findMany({
     where: { userId, type: 'THREAD_REPLY', isRead: false, message: { threadId: { in: threadIds } } },
-    select: { message: { select: { threadId: true } } },
+    select: { id: true, message: { select: { threadId: true } } },
   });
   const unreadThreadIds = new Set(unreadNotifs.map((n) => n.message.threadId).filter(Boolean) as string[]);
+  const unreadNotifIdsByThread = new Map<string, string[]>();
+  for (const n of unreadNotifs) {
+    const tid = n.message.threadId;
+    if (!tid) continue;
+    const arr = unreadNotifIdsByThread.get(tid) ?? [];
+    arr.push(n.id);
+    unreadNotifIdsByThread.set(tid, arr);
+  }
 
   const rows: ThreadAggRow[] = roots
     // 안전망: roots는 id로만 조회하므로, 접근 불가 채널의 루트(cross-channel threadId 이상치 등)가
@@ -88,6 +96,7 @@ export const GET = withErrorHandler(async (req: Request) => {
         replyCount: r.replies.length, lastReplyAt,
         participants: [...participantMap.values()].slice(0, 5),
         unread: unreadThreadIds.has(r.id),
+        unreadNotificationIds: unreadNotifIdsByThread.get(r.id) ?? [],
       };
     })
     .filter((row) => (cursor ? row.lastReplyAt.getTime() < Date.parse(cursor) : true));
