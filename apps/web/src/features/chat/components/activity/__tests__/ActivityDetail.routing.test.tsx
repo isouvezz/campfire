@@ -6,7 +6,7 @@ import { normalizeThread, normalizeDm, normalizeMention } from '../../../lib/act
 
 vi.mock('../../ThreadPanel', () => ({ ThreadPanel: (p: { parentMessageId?: string }) => <div data-testid="thread-panel">{p.parentMessageId}</div> }));
 vi.mock('../../ChatPanel', () => ({ ChatPanel: (p: { channelId?: string }) => <div data-testid="dm-chat">{p.channelId}</div> }));
-vi.mock('../MentionContextView', () => ({ MentionContextView: (p: { messageId: string }) => <div data-testid="mention-ctx">{p.messageId}</div> }));
+vi.mock('../MentionContextView', () => ({ MentionContextView: (p: { messageId: string; channelId: string }) => <div data-testid="mention-ctx">{p.channelId}:{p.messageId}</div> }));
 
 afterEach(cleanup);
 
@@ -27,6 +27,6 @@ describe('ActivityDetail routing', () => {
   });
   it('mention(thread 없음) → MentionContextView(messageId)', () => {
     render(<ActivityDetail item={normalizeMention({ id: 'm1', kind: 'user', channelId: 'c1', channelName: 'a', classId: 'cls-1', channelType: 'TEXT', userId: 'u', userName: 'x', content: 'hi', threadId: null, createdAt: '2026-06-08T01:00:00Z' })} {...base} />);
-    expect(screen.getByTestId('mention-ctx')).toHaveTextContent('m1');
+    expect(screen.getByTestId('mention-ctx')).toHaveTextContent('c1:m1');
   });
 });

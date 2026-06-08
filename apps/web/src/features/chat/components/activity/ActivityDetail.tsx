@@ -4,7 +4,7 @@ import type { Socket } from 'socket.io-client';
 import { ThreadPanel } from '../ThreadPanel';
 import { ChatPanel } from '../ChatPanel';
 import { MentionContextView } from './MentionContextView';
-import { resolveDetailKind, type ActivityItem, type DmActivityItem } from '../../lib/activity';
+import { resolveDetailKind, type ActivityItem } from '../../lib/activity';
 
 export function ActivityDetail({
   item,
@@ -30,6 +30,7 @@ export function ActivityDetail({
   }
 
   const target = resolveDetailKind(item);
+  const dmChannelName = item.type === 'dm' ? item.otherUser.name : null;
 
   if (target.kind === 'thread') {
     return (
@@ -43,11 +44,10 @@ export function ActivityDetail({
   }
 
   if (target.kind === 'dm') {
-    const dmItem = item as DmActivityItem;
     return (
       <ChatPanel
         channelId={target.dmChannelId}
-        channelName={dmItem.otherUser.name}
+        channelName={dmChannelName}
         classId={classId}
         socket={socket}
         embedded
