@@ -89,9 +89,11 @@ export function Landing({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
         <h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl">CAMPFIRE</h1>
         <p className="mt-4 max-w-md text-base text-zinc-300 sm:text-lg">
-          멋쟁이사자처럼 교육 플랫폼{' '}
+          {/* 데스크톱: "… 플랫폼 - 함께 … 공간." 한 줄. 모바일: 하이픈·마침표 숨기고 줄바꿈. */}
+          멋쟁이사자처럼 교육 플랫폼
+          <span className="hidden sm:inline"> - </span>
           <br className="sm:hidden" />
-          함께 모여 배우는 공간.
+          함께 모여 배우는 공간<span className="hidden sm:inline">.</span>
         </p>
         <div className="mt-9">
           <DownloadButton />
