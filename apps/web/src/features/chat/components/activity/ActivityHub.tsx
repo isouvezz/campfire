@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, X, Hash, AtSign, MessageSquare } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ActivityList } from './ActivityList';
 import { ActivityDetail } from './ActivityDetail';
 import { ThreadPanel } from '../ThreadPanel';
 import { activityDedupeKey, type ActivityItem } from '../../lib/activity';
+import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 
 function ActivityPaneHeader({ leading, icon, title, onTitleClick, close, closeMobileOnly }: {
   leading?: React.ReactNode;
@@ -65,6 +66,17 @@ export function ActivityHub({
     : mobileDetail
       ? 'detail'
       : 'list';
+
+  // 네이티브 안드로이드 백버튼 — 허브가 열려 있는 동안 pane을 한 단계씩 되돌린다(LIFO로 ChatPanel의
+  // 허브-닫기 핸들러보다 먼저 평가). 스레드(pane3) → 상세(목록으로) → (미소비) 허브 닫기는 ChatPanel이 처리.
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    return pushBackHandler(() => {
+      if (pane3) { setPane3(null); return true; }
+      if (mobileDetail) { setMobileDetail(false); return true; }
+      return false;
+    });
+  }, [pane3, mobileDetail]);
 
   const handleSelect = (item: ActivityItem) => {
     setSelected(item);

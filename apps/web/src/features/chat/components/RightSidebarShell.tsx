@@ -28,6 +28,12 @@ interface RightSidebarShellProps {
   dropOverlay?: ReactNode;
   /** true이면 헤더 행을 렌더하지 않음 (ActivityHub 등 외부에서 헤더를 직접 소유할 때) */
   hideHeader?: boolean;
+  /**
+   * true이면 모바일 backdrop·fixed 드로어 escalation을 끄고, 부모 pane을 그대로 채운다
+   * (relative h-full w-full). ActivityHub처럼 외부가 이미 단일 컬럼 pane을 소유한 경우 사용.
+   * 데스크톱 레이아웃은 embedded 여부와 무관하게 동일.
+   */
+  embedded?: boolean;
 }
 
 /**
@@ -55,15 +61,23 @@ export function RightSidebarShell({
   dropHandlers,
   dropOverlay,
   hideHeader = false,
+  embedded = false,
 }: RightSidebarShellProps) {
+  // embedded: 부모 pane을 채우는 static 레이아웃(모바일에서도 fixed/backdrop/z escalation 없음).
+  // non-embedded(기본): 모바일에서 우측 90vw fixed 드로어 + backdrop, 데스크톱에서 md:relative.
+  const mobileLayout = embedded
+    ? 'relative h-full w-full'
+    : 'fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm md:relative md:w-full md:z-auto md:inset-auto';
   return (
     <>
-      {/* 모바일 backdrop — md+에서는 비활성 */}
-      <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
+      {/* 모바일 backdrop — md+에서는 비활성. embedded(허브 pane 본문)에서는 미렌더. */}
+      {!embedded && (
+        <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
+      )}
       <div
         // footer(ChatInput 등)가 있으면 그 footer가 자체적으로 하단 safe-area를 처리하므로
         // 래퍼에 또 pb-safe-area를 주면 이중 적용돼 입력창이 뜬다 → footer 있을 땐 래퍼 하단 inset 생략.
-        className={`flex flex-col border-l border-border-strong bg-surface-panel h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 ${footer ? '' : 'pb-[env(safe-area-inset-bottom)] md:pb-0'} md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
+        className={`flex flex-col border-l border-border-strong bg-surface-panel h-full ${mobileLayout} pt-[env(safe-area-inset-top)] md:pt-0 ${footer ? '' : 'pb-[env(safe-area-inset-bottom)] md:pb-0'} ${widthClassName}`}
         {...dropHandlers}
       >
         {dropOverlay}

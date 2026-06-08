@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { ActivityHub } from '../ActivityHub';
 import { normalizeThread, normalizeMention } from '../../../lib/activity';
 
@@ -31,6 +31,13 @@ vi.mock('../../ThreadPanel', () => ({
     <div data-testid="pane3">{p.parentMessageId}</div>
   ),
 }));
+
+// 백버튼 스택은 실제 구현(pushBackHandler/dispatchBack)을 쓰되, jsdom에서 false인 isNativeMobile만 true로.
+vi.mock('@/lib/mobile-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/mobile-bridge')>();
+  return { ...actual, isNativeMobile: () => true };
+});
+import { dispatchBack } from '@/lib/mobile-bridge';
 
 afterEach(cleanup);
 
@@ -79,5 +86,39 @@ describe('ActivityHub', () => {
     render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={() => {}} onJumpToChannel={() => {}} />);
     fireEvent.click(screen.getByText('select-mention-thread'));
     expect(screen.getByTestId('pane3')).toHaveTextContent('tparent');
+  });
+
+  it('하드웨어 백: pane3 열림 → pane3만 닫고 소비(허브·상세 유지)', () => {
+    const onClose = vi.fn();
+    render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={onClose} onJumpToChannel={() => {}} />);
+    fireEvent.click(screen.getByText('select'));
+    fireEvent.click(screen.getByText('open-thread'));
+    expect(screen.getByTestId('pane3')).toBeInTheDocument();
+    let consumed = false;
+    act(() => { consumed = dispatchBack(); });
+    expect(consumed).toBe(true);
+    expect(screen.queryByTestId('pane3')).not.toBeInTheDocument();
+    expect(screen.getByTestId('detail')).toHaveTextContent('r1'); // 상세는 유지
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('하드웨어 백: 상세만 열림 → 목록으로 복귀하고 소비(허브 유지)', () => {
+    const onClose = vi.fn();
+    render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={onClose} onJumpToChannel={() => {}} />);
+    fireEvent.click(screen.getByText('select'));
+    let consumed = false;
+    act(() => { consumed = dispatchBack(); });
+    expect(consumed).toBe(true);
+    // mobileDetail=false로 돌아가도 detail은 항상 렌더(데스크톱 공유)되며 selected는 유지됨.
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('하드웨어 백: 목록(아무것도 안 열림) → 미소비(false) → 허브 닫기는 상위가 처리', () => {
+    const onClose = vi.fn();
+    render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={onClose} onJumpToChannel={() => {}} />);
+    let consumed = true;
+    act(() => { consumed = dispatchBack(); });
+    expect(consumed).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
