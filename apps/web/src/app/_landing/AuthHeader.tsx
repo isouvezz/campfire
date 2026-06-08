@@ -5,7 +5,7 @@ export function AuthHeader() {
   return (
     <header className="relative z-10 flex items-center justify-between px-6 pb-5 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] sm:px-10">
       <Link href="/" aria-label="멋쟁이사자처럼 홈">
-        <img src="/likelion_kor_logo_renew.svg" alt="멋쟁이사자처럼" className="h-5 w-auto" />
+        <img src="/likelion_kor_logo_renew.svg" alt="멋쟁이사자처럼" className="h-4 w-auto" />
       </Link>
       <Link
         href="/"
