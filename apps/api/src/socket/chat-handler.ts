@@ -642,9 +642,18 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   });
 
   // DM 생성 알림 → 상대방의 사이드바 DM 목록 갱신
-  socket.on('dm:created', (data: { targetUserId: string; channelId: string }) => {
+  socket.on('dm:created', async (data: { targetUserId: string; channelId: string }) => {
     if (!data?.targetUserId || typeof data.targetUserId !== 'string') return;
     if (!data?.channelId || typeof data.channelId !== 'string') return;
+    // 서버측 재인가 — 클라가 보낸 channelId를 신뢰해 임의 채널 room에 force-join하던 IDOR 차단.
+    // 실제 DM 채널이고, 호출자와 대상이 모두 그 DM의 참가자일 때만 알림/구독.
+    const channel = await prisma.channel.findUnique({
+      where: { id: data.channelId },
+      select: { type: true, name: true },
+    });
+    if (!channel || channel.type !== 'DM') return;
+    if (!isDmParticipant(channel.name, socket.user.id)) return;
+    if (!isDmParticipant(channel.name, data.targetUserId)) return;
     io.to(`user:${data.targetUserId}`).emit('dm:created', { channelId: data.channelId });
     // 양측 소켓을 DM room에 즉시 구독 (auto-join은 연결 시점 기준이라 신규 DM 누락 방지).
     io.in(`user:${data.targetUserId}`).socketsJoin(`channel:${data.channelId}`);
@@ -710,11 +719,30 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
   });
 
   // 비공개 채널 멤버 초대 알림 — 초대된 사용자에게 채널 목록 갱신 신호 + room 구독
-  socket.on('channel:member:added', (data: { classId: string; channelId: string; userId: string; channel: unknown }) => {
+  socket.on('channel:member:added', async (data: { classId: string; channelId: string; userId: string; channel: unknown }) => {
     if (!data?.userId || typeof data.userId !== 'string') return;
+    if (!data?.channelId || typeof data.channelId !== 'string') return;
+    // 서버측 재인가 — 클라가 보낸 userId/channelId를 신뢰해 임의 사용자를 임의 채널 room에
+    // force-join하던 IDOR 차단. 대상 사용자가 실제로 그 채널 접근 권한이 있을 때만 알림/구독.
+    const channel = await prisma.channel.findUnique({
+      where: { id: data.channelId },
+      select: { classId: true, type: true, name: true, isPrivate: true },
+    });
+    if (!channel || channel.type === 'DM') return;
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: data.userId, classId: channel.classId } },
+    });
+    if (!enrollment) return;
+    const targetUser = await prisma.user.findUnique({ where: { id: data.userId }, select: { globalRole: true } });
+    const allowed = await canAccessChannelContent({
+      prisma,
+      channelId: data.channelId,
+      userId: data.userId,
+      enrollment,
+      userRole: targetUser?.globalRole,
+    });
+    if (!allowed) return;
     io.to(`user:${data.userId}`).emit('channel:created', { classId: data.classId, channel: data.channel });
-    if (typeof data.channelId === 'string') {
-      io.in(`user:${data.userId}`).socketsJoin(`channel:${data.channelId}`);
-    }
+    io.in(`user:${data.userId}`).socketsJoin(`channel:${data.channelId}`);
   });
 }
