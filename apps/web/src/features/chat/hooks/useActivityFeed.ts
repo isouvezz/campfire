@@ -58,7 +58,12 @@ export function useActivityFeed({ tab, classId, enabled }: { tab: ActivityTab; c
     if (!enabled) return;
     const refresh = () => load();
     window.addEventListener('thread-replied', refresh);
-    return () => window.removeEventListener('thread-replied', refresh);
+    // 다른 경로(채널 뷰 등)에서 멘션을 읽으면 목록도 조용히 재조회해 isRead 일관성 유지(stale-while-revalidate).
+    window.addEventListener('campfire:read-mentions-changed', refresh);
+    return () => {
+      window.removeEventListener('thread-replied', refresh);
+      window.removeEventListener('campfire:read-mentions-changed', refresh);
+    };
   }, [enabled, load]);
 
   const items = useMemo<ActivityItem[]>(() => {
