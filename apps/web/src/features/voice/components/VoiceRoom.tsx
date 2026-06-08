@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import {
@@ -56,19 +56,17 @@ function VoiceParticipants() {
   const sids = shareTracks.map((t) => t.publication?.trackSid ?? t.participant.identity);
   const sidKey = sids.join(',');
 
-  // 개인별 공유 보기 상태(닫으면 그리드로 복귀, 새 공유 시 자동 표시).
+  // 개인별 공유 보기 상태(새 공유 시 자동 표시). 시청자는 공유 화면을 임의로 닫을 수 없고(TASK-6195),
+  // 호스트가 공유를 중지하면 트랙이 사라져(sids 비워짐) 자동으로 그리드로 복귀한다. 종료 권한은 호스트만.
   const [viewingSid, setViewingSid] = useState<string | null>(null);
-  const userClosedRef = useRef(false);
-  const selectShare = useCallback((sid: string) => { userClosedRef.current = false; setViewingSid(sid); }, []);
-  const closeShare = useCallback(() => { userClosedRef.current = true; setViewingSid(null); }, []);
+  const selectShare = useCallback((sid: string) => { setViewingSid(sid); }, []);
 
   const viewing = viewingSid && sids.includes(viewingSid) ? viewingSid : null;
 
-  // 자동 선택/정리: 공유 없으면 닫힘 리셋. 안 보고 있고 안 닫았으면 최신 자동 표시.
+  // 자동 선택: 공유가 있고 아직 안 보고 있으면 최신 공유를 자동 표시.
   useEffect(() => {
-    if (sids.length === 0) { userClosedRef.current = false; return; }
+    if (sids.length === 0) return;
     if (viewing) return;
-    if (userClosedRef.current) return;
     const next = pickFocusedScreenShare(sids, viewingSid);
     if (next) setViewingSid(next);
   }, [sidKey, viewing, viewingSid]);
@@ -115,7 +113,6 @@ function VoiceParticipants() {
         otherShares={otherShares}
         participants={participants}
         onSelectShare={selectShare}
-        onClose={closeShare}
       />,
       slot,
     );
