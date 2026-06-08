@@ -13,6 +13,9 @@ export const SendMessageSchema = z.object({
   mentionedUserIds: z.array(z.string().min(1)).max(50).optional(),
   // 인용 답장 대상 메시지 id. 없으면 일반 메시지.
   replyToId: z.string().uuid().optional(),
+  // 발신자가 현재 보고 있는 클래스 id(= course_id). ALEX(AI 튜터) DM 자동응답에서 어느 코스로 질의할지
+  // 결정하는 데만 사용(서버가 수강 검증). 일반 채널/DM 전송엔 영향 없음.
+  contextClassId: z.string().min(1).optional(),
 });
 
 export type SendMessageInput = z.infer<typeof SendMessageSchema>;
