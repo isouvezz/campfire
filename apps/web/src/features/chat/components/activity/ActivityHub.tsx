@@ -63,7 +63,10 @@ export function ActivityHub({
             classId={classId}
             currentUserId={currentUserId}
             onJumpToChannel={onJumpToChannel}
-            onClose={() => setSelected(null)}
+            onClose={() => {
+              setSelected(null);
+              setMobileDetail(false);
+            }}
             socket={socket}
           />
         </div>
