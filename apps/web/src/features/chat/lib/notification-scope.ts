@@ -10,3 +10,13 @@ export function isInCurrentClass(
   if (!currentClassId) return true;
   return itemClassId === currentClassId;
 }
+
+// 알림 1건이 현재 클래스 스코프에 포함되는지. DM은 클래스 종속이 아니라(채널 classId가 발신자
+// 첫 enrollment로 임의 지정됨) 어느 클래스를 보고 있든 항상 표시한다. 그 외는 클래스 일치로 판정.
+export function isNotificationInScope(
+  item: { classId?: string | null; channelType?: string | null },
+  currentClassId: string | null | undefined,
+): boolean {
+  if (item.channelType === 'DM') return true;
+  return isInCurrentClass(item.classId, currentClassId);
+}

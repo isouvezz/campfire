@@ -14,7 +14,7 @@ import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 import { isOptimisticMessageId } from '../hooks/_lib';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import { useMentionInboxUnread } from '../hooks/useMentionInboxUnread';
-import { isInCurrentClass } from '../lib/notification-scope';
+import { isNotificationInScope } from '../lib/notification-scope';
 import { readLastActiveClassIdFromCookie } from '@/lib/last-active-class';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
@@ -55,7 +55,7 @@ interface ChatPanelProps {
   onThreadRequestConsumed?: () => void;
   threadNotifications?: ThreadReplyNotification[];
   onMarkThreadRead?: (notificationId: string) => Promise<void>;
-  onMarkAllThreadRead?: () => Promise<void>;
+  onMarkAllThreadRead?: (classId: string | null) => Promise<void>;
   isFavorited?: boolean;
   onToggleFavorite?: () => void;
   onOpenChannelDetail?: () => void;
@@ -152,9 +152,9 @@ export function ChatPanel({
     if (typeof document !== 'undefined') setLastActiveClassId(readLastActiveClassIdFromCookie(document.cookie));
   }, [classId]);
   const effectiveClassId = classId ?? lastActiveClassId;
-  // 스레드 답글 알림을 현재 클래스로 한 번 필터해 뱃지(점)·알림함에 동일하게 공급.
+  // 스레드 답글 알림을 현재 클래스로 한 번 필터해 뱃지(점)·알림함에 동일하게 공급(DM은 항상 포함).
   const scopedThreadNotifications = useMemo(
-    () => threadNotifications.filter((n) => isInCurrentClass(n.classId, effectiveClassId)),
+    () => threadNotifications.filter((n) => isNotificationInScope(n, effectiveClassId)),
     [threadNotifications, effectiveClassId],
   );
 

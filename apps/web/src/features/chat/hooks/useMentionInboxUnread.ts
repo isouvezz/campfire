@@ -5,7 +5,7 @@ import type { Socket } from 'socket.io-client';
 import type { ThreadReplyNotification } from './useThreadReplyNotifications';
 import { useReadMentions, mentionKey } from './useReadMentions';
 import { isMentionForUser, type MentionSignal } from './_lib';
-import { isInCurrentClass } from '../lib/notification-scope';
+import { isNotificationInScope } from '../lib/notification-scope';
 
 // 헤더 알림(@) 점 판정용 최소 멘션 형태 — /api/v1/mentions 응답의 부분집합.
 interface MinimalMention {
@@ -14,6 +14,7 @@ interface MinimalMention {
   notificationId?: string;
   isRead?: boolean;
   classId: string;
+  channelType: string;
 }
 
 type IncomingMessage = MentionSignal & { channelId: string; id: string };
@@ -77,7 +78,7 @@ export function useMentionInboxUnread(
 
   const hasUnreadMention = mentions.some(
     (m) =>
-      isInCurrentClass(m.classId, currentClassId) &&
+      isNotificationInScope(m, currentClassId) &&
       !isMentionDismissed(mentionKey(m)) &&
       (m.kind === 'group' ? m.isRead === false : true),
   );

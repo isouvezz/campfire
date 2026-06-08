@@ -5,7 +5,7 @@ import { AtSign, Inbox, MessageSquare, CheckCheck, Users, Loader2 } from 'lucide
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 import { mentionLinksToPlainText } from '@campfire/shared';
 import { useReadMentions, mentionKey } from '../hooks/useReadMentions';
-import { isInCurrentClass } from '../lib/notification-scope';
+import { isNotificationInScope } from '../lib/notification-scope';
 import { Avatar } from '@/components/ui/Avatar';
 import { RightSidebarShell } from './RightSidebarShell';
 
@@ -38,7 +38,8 @@ interface NotificationInboxProps {
   onNavigate?: (target: { channelId: string; messageId: string; parentMessageId?: string; classId: string | null; isDirectMessage: boolean }) => void;
   threadNotifications: ThreadReplyNotification[];
   onMarkRead: (notificationId: string) => Promise<void>;
-  onMarkAllRead: () => Promise<void>;
+  /** classId 전달 시 해당 클래스(+DM)만 서버에서 읽음 처리. null이면 전체. */
+  onMarkAllRead: (classId: string | null) => Promise<void>;
   /** 현재 열린 클래스 — 이 클래스의 알림만 표시. null/undefined면 필터 안 함(전부 표시). */
   currentClassId?: string | null;
 }
@@ -92,8 +93,8 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
 
   if (!isOpen) return null;
 
-  // 현재 열린 클래스의 멘션만 표시(스레드 답글은 호출부에서 이미 스코프해 전달).
-  const visibleMentions = mentions.filter((m) => isInCurrentClass(m.classId, currentClassId));
+  // 현재 열린 클래스의 멘션만 표시(스레드 답글은 호출부에서 이미 스코프해 전달). DM은 항상 표시.
+  const visibleMentions = mentions.filter((m) => isNotificationInScope(m, currentClassId));
 
   const mentionItems: InboxItem[] = visibleMentions.map((m) => ({
     kind: 'mention',
@@ -117,7 +118,7 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
     if (markingAll) return;
     setMarkingAll(true);
     try {
-      await onMarkAllRead(); // 스레드 + 서버 알림(그룹멘션 포함) 읽음 처리
+      await onMarkAllRead(currentClassId ?? null); // 현재 클래스(+DM) 서버 알림 읽음 처리
       markMentionsRead(visibleMentions.map(mentionKey)); // 현재 클래스 멘션만 UI 즉시 해제
     } finally {
       setMarkingAll(false);
