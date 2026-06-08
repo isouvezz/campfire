@@ -28,6 +28,7 @@ import {
   buildSearchQueryParams,
   scrollDedupeKey,
   isFileDrag,
+  isNewMessageAppend,
   mergeSearchResults,
   type SearchResult,
   canDeleteMessage,
@@ -1580,6 +1581,24 @@ describe('isFileDrag', () => {
   it('DOMStringList류(ArrayLike)도 처리', () => {
     const domStringListLike = { 0: 'Files', length: 1 } as unknown as ArrayLike<string>;
     expect(isFileDrag(domStringListLike)).toBe(true);
+  });
+});
+
+describe('isNewMessageAppend', () => {
+  it('length 증가 + 점프 아님 → true (실제 새 메시지)', () => {
+    expect(isNewMessageAppend(1, false)).toBe(true);
+    expect(isNewMessageAppend(5, false)).toBe(true);
+  });
+
+  it('점프 진행 중엔 length 증가여도 false (컨텍스트 윈도우 스왑이라 자동 하단 스크롤 금지)', () => {
+    expect(isNewMessageAppend(1, true)).toBe(false);
+    expect(isNewMessageAppend(25, true)).toBe(false);
+  });
+
+  it('length 증가 아니면 false (점프 여부 무관)', () => {
+    expect(isNewMessageAppend(0, false)).toBe(false);
+    expect(isNewMessageAppend(-3, false)).toBe(false);
+    expect(isNewMessageAppend(0, true)).toBe(false);
   });
 });
 
