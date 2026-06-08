@@ -5,8 +5,29 @@ import { ActivityHub } from '../ActivityHub';
 import { normalizeThread } from '../../../lib/activity';
 
 const item = normalizeThread({ rootId: 'r1', channelId: 'c1', channelName: 'a', root: { id: 'r1', userId: 'u', userName: 'x', content: 'k', createdAt: '2026-06-08T00:00:00Z' }, replyCount: 1, lastReplyAt: '2026-06-08T01:00:00Z', participants: [], unread: false });
-vi.mock('../ActivityList', () => ({ ActivityList: (p: { onSelect: (i: unknown) => void }) => <button onClick={() => p.onSelect(item)}>select</button> }));
-vi.mock('../ActivityDetail', () => ({ ActivityDetail: (p: { item: { rootId?: string } | null }) => <div data-testid="detail">{p.item?.rootId ?? 'empty'}</div> }));
+const item2 = normalizeThread({ rootId: 'r2', channelId: 'c2', channelName: 'b', root: { id: 'r2', userId: 'u', userName: 'x', content: 'm', createdAt: '2026-06-08T02:00:00Z' }, replyCount: 0, lastReplyAt: '2026-06-08T02:00:00Z', participants: [], unread: false });
+
+vi.mock('../ActivityList', () => ({
+  ActivityList: (p: { onSelect: (i: unknown) => void }) => (
+    <>
+      <button onClick={() => p.onSelect(item)}>select</button>
+      <button onClick={() => p.onSelect(item2)}>select2</button>
+    </>
+  ),
+}));
+vi.mock('../ActivityDetail', () => ({
+  ActivityDetail: (p: { item: { rootId?: string } | null; onOpenThread?: (id: string) => void }) => (
+    <div data-testid="detail">
+      {p.item?.rootId ?? 'empty'}
+      <button onClick={() => p.onOpenThread?.('p1')}>open-thread</button>
+    </div>
+  ),
+}));
+vi.mock('../../ThreadPanel', () => ({
+  ThreadPanel: (p: { parentMessageId?: string }) => (
+    <div data-testid="pane3">{p.parentMessageId}</div>
+  ),
+}));
 
 afterEach(cleanup);
 
@@ -25,5 +46,19 @@ describe('ActivityHub', () => {
     render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={onClose} onJumpToChannel={() => {}} />);
     fireEvent.click(screen.getByLabelText('닫기'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it('onOpenThread 트리거 → ThreadPanel pane3 렌더', () => {
+    render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={() => {}} onJumpToChannel={() => {}} />);
+    fireEvent.click(screen.getByText('select'));
+    fireEvent.click(screen.getByText('open-thread'));
+    expect(screen.getByTestId('pane3')).toHaveTextContent('p1');
+  });
+  it('새 항목 선택 → pane3 해제', () => {
+    render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={() => {}} onJumpToChannel={() => {}} />);
+    fireEvent.click(screen.getByText('select'));
+    fireEvent.click(screen.getByText('open-thread'));
+    expect(screen.getByTestId('pane3')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('select2'));
+    expect(screen.queryByTestId('pane3')).not.toBeInTheDocument();
   });
 });

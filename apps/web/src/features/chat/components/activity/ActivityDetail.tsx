@@ -13,6 +13,7 @@ export function ActivityDetail({
   onJumpToChannel,
   onClose,
   onMarkAsRead,
+  onOpenThread,
   socket = null,
 }: {
   item: ActivityItem | null;
@@ -21,6 +22,7 @@ export function ActivityDetail({
   onJumpToChannel: (channelId: string, messageId: string) => void;
   onClose: () => void;
   onMarkAsRead?: (channelId: string, messageId: string) => void;
+  onOpenThread?: (parentId: string, highlightReplyId?: string) => void;
   socket?: Socket | null;
 }) {
   if (!item) {
@@ -53,6 +55,7 @@ export function ActivityDetail({
         classId={classId}
         socket={socket}
         onMarkAsRead={onMarkAsRead}
+        onRequestOpenThread={onOpenThread}
         embedded
       />
     );
@@ -64,6 +67,7 @@ export function ActivityDetail({
       messageId={target.messageId}
       channelName={item.channelName}
       onJumpToChannel={onJumpToChannel}
+      onOpenThread={onOpenThread ? (pid) => onOpenThread(pid) : undefined}
     />
   );
 }

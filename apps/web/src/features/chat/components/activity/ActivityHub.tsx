@@ -5,6 +5,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ActivityList } from './ActivityList';
 import { ActivityDetail } from './ActivityDetail';
+import { ThreadPanel } from '../ThreadPanel';
 import { activityDedupeKey, type ActivityItem } from '../../lib/activity';
 
 export function ActivityHub({
@@ -24,23 +25,40 @@ export function ActivityHub({
 }) {
   const [selected, setSelected] = useState<ActivityItem | null>(null);
   const [mobileDetail, setMobileDetail] = useState(false);
+  const [pane3, setPane3] = useState<{ parentId: string; highlightReplyId?: string } | null>(null);
   const selectedKey = selected ? activityDedupeKey(selected) : null;
+
+  const mobileView: 'list' | 'detail' | 'thread' = pane3
+    ? 'thread'
+    : mobileDetail
+      ? 'detail'
+      : 'list';
+
+  const showBack = mobileView !== 'list';
+  const handleBack = () => {
+    if (pane3) {
+      setPane3(null);
+    } else {
+      setMobileDetail(false);
+    }
+  };
 
   const handleSelect = (item: ActivityItem) => {
     setSelected(item);
     setMobileDetail(true);
+    setPane3(null);
   };
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border-strong/50 px-4 py-3">
         <div className="flex items-center gap-2">
-          {mobileDetail && (
+          {showBack && (
             <button
               type="button"
               className="md:hidden"
               aria-label="뒤로"
-              onClick={() => setMobileDetail(false)}
+              onClick={handleBack}
             >
               <ArrowLeft size={18} />
             </button>
@@ -53,12 +71,12 @@ export function ActivityHub({
       </div>
       <div className="flex min-h-0 flex-1">
         <div
-          className={`${mobileDetail ? 'hidden' : 'flex'} w-full flex-col border-r border-border-strong/50 md:flex md:w-[360px] md:shrink-0`}
+          className={`${mobileView === 'list' ? 'flex' : 'hidden'} w-full flex-col border-r border-border-strong/50 md:flex md:w-[360px] md:shrink-0`}
         >
           <ActivityList classId={classId} selectedKey={selectedKey} onSelect={handleSelect} />
         </div>
         <div
-          className={`${mobileDetail ? 'flex' : 'hidden'} min-w-0 flex-1 flex-col md:flex`}
+          className={`${mobileView === 'detail' ? 'flex' : 'hidden'} min-w-0 flex-1 flex-col md:flex`}
         >
           <ActivityDetail
             item={selected}
@@ -66,13 +84,28 @@ export function ActivityHub({
             currentUserId={currentUserId}
             onJumpToChannel={onJumpToChannel}
             onMarkAsRead={onMarkAsRead}
+            onOpenThread={(parentId, highlightReplyId) => setPane3({ parentId, highlightReplyId })}
             onClose={() => {
               setSelected(null);
               setMobileDetail(false);
+              setPane3(null);
             }}
             socket={socket}
           />
         </div>
+        {pane3 && (
+          <div
+            className={`${mobileView === 'thread' ? 'flex' : 'hidden'} w-full flex-col md:flex md:w-[380px] md:shrink-0 md:border-l md:border-border-strong/50`}
+          >
+            <ThreadPanel
+              parentMessageId={pane3.parentId}
+              highlightReplyId={pane3.highlightReplyId}
+              currentUserId={currentUserId}
+              classId={classId}
+              onClose={() => setPane3(null)}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
