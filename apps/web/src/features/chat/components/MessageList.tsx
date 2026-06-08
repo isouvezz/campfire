@@ -929,9 +929,13 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
   // targetMessageId로 스크롤 이동 + 하이라이트
   useEffect(() => {
     if (!targetMessageId || isLoading) return;
-    // 이미 이 targetMessageId로 스크롤했으면 재실행 방지 (sorted 변경 시 반복 방지)
+    // 이미 이 targetMessageId로 점프해 "도착"까지 끝났으면(pending 해제) 재실행 방지.
+    // 단 아직 도착 전(pending)이면 조기 return 하지 않는다 — settle watcher는 이 effect의 cleanup으로
+    // 취소되는데, settle 중 sorted가 바뀌어(동시 도착 메시지 등) 재실행되면 watcher가 취소된 채
+    // dedupe로 막혀 재무장이 영영 안 돼 pending이 고착(자동스크롤·언리드 영구 정지)된다. pending 동안엔
+    // fall through 해 watcher를 재무장(+타겟 재센터)하고, onArrive에서 pending이 풀리면 그때부터 dedupe가 막는다.
     const scrollKey = scrollDedupeKey(targetMessageId, scrollNonce);
-    if (scrolledForTargetRef.current === scrollKey) return;
+    if (scrolledForTargetRef.current === scrollKey && !pendingJumpRef.current) return;
     const exists = sorted.some((m) => m.id === targetMessageId);
     if (!exists) {
       // 로드 완료(isLoading=false) 후에도 데이터에 대상이 없으면 — 삭제/불러오기 실패로 점프 불가.
