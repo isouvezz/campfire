@@ -41,7 +41,7 @@ export default function JoinPage() {
 
   const errors = validateJoinForm({ name, email, password, passwordConfirm });
   const fieldCls = (invalid: boolean) =>
-    `w-full rounded-lg border ${invalid ? 'border-red-500/70' : 'border-white/15'} bg-white/5 px-3 py-2 text-sm text-white placeholder-white/40 focus:border-orange-400/60 focus:outline-none focus:ring-1 focus:ring-orange-400/40`;
+    `w-full rounded-lg border ${invalid ? 'border-red-500/70' : 'border-white/15'} bg-white/5 px-3 py-2 text-base sm:text-sm text-white placeholder-white/40 focus:border-orange-400/60 focus:outline-none focus:ring-1 focus:ring-orange-400/40`;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

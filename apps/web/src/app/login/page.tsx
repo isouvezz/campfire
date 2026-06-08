@@ -89,7 +89,7 @@ export default function LoginPage() {
                 aria-invalid={emailBlurred && !!error}
                 aria-describedby={emailBlurred && !!error ? 'login-error' : undefined}
                 className={INPUT_CLASSNAME}
-                placeholder="you@likelion.org"
+                placeholder="you@likelion.net"
               />
             </div>
 

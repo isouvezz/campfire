@@ -87,7 +87,7 @@ export function getSubmitAriaProps(isLoading: boolean): {
 // 동일한 시각 스타일을 가져 중복 인라인 노출되던 것을 단일 source로 통합한다.
 // 우주 배경 글래스 카드용 — 반투명 입력 + 흰 텍스트.
 export const INPUT_CLASSNAME =
-  'w-full rounded-lg border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder-white/40 transition-colors focus:border-orange-400/60 focus:outline-none focus:ring-1 focus:ring-orange-400/40';
+  'w-full rounded-lg border border-white/15 bg-white/5 px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-white/40 transition-colors focus:border-orange-400/60 focus:outline-none focus:ring-1 focus:ring-orange-400/40';
 
 // 입력 라벨(이메일/비밀번호) 공유 className. 두 label이 동일 typography를 갖던
 // 중복을 제거하고 디자인 시스템 변경 시 한 곳만 수정하면 되도록 한다.
