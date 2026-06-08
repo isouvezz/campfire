@@ -61,7 +61,9 @@ export function RightSidebarShell({
       {/* 모바일 backdrop — md+에서는 비활성 */}
       <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
       <div
-        className={`flex flex-col border-l border-border-strong bg-surface-panel h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
+        // footer(ChatInput 등)가 있으면 그 footer가 자체적으로 하단 safe-area를 처리하므로
+        // 래퍼에 또 pb-safe-area를 주면 이중 적용돼 입력창이 뜬다 → footer 있을 땐 래퍼 하단 inset 생략.
+        className={`flex flex-col border-l border-border-strong bg-surface-panel h-full fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 ${footer ? '' : 'pb-[env(safe-area-inset-bottom)] md:pb-0'} md:relative md:w-full md:z-auto md:inset-auto ${widthClassName}`}
         {...dropHandlers}
       >
         {dropOverlay}
