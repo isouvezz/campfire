@@ -14,6 +14,8 @@ import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 import { isOptimisticMessageId } from '../hooks/_lib';
 import { useTypingIndicator } from '../hooks/useTypingIndicator';
 import { useMentionInboxUnread } from '../hooks/useMentionInboxUnread';
+import { isInCurrentClass } from '../lib/notification-scope';
+import { readLastActiveClassIdFromCookie } from '@/lib/last-active-class';
 import { useToast } from '@/components/ui/Toast';
 import { ChannelMembersModal } from '@/components/ui/ChannelMembersModal';
 import { MemberPanel } from './MemberPanel';
@@ -143,9 +145,22 @@ export function ChatPanel({
   const [isPinPanelOpen, setIsPinPanelOpen] = useState(false);
   const [isMemberPanelOpen, setIsMemberPanelOpen] = useState(false);
   const [isMentionInboxOpen, setIsMentionInboxOpen] = useState(false);
+  // '내 알림'·헤더 점을 현재 열린 클래스로 스코프. 클래스 컨텍스트가 없으면(전역 DM 등)
+  // 마지막으로 본 클래스(lastActiveClassId 쿠키)로 폴백한다.
+  const [lastActiveClassId, setLastActiveClassId] = useState<string | null>(null);
+  useEffect(() => {
+    if (typeof document !== 'undefined') setLastActiveClassId(readLastActiveClassIdFromCookie(document.cookie));
+  }, [classId]);
+  const effectiveClassId = classId ?? lastActiveClassId;
+  // 스레드 답글 알림을 현재 클래스로 한 번 필터해 뱃지(점)·알림함에 동일하게 공급.
+  const scopedThreadNotifications = useMemo(
+    () => threadNotifications.filter((n) => isInCurrentClass(n.classId, effectiveClassId)),
+    [threadNotifications, effectiveClassId],
+  );
+
   // 헤더 @ 아이콘 빨간 점 — 알림함과 동일 소스(미열람 멘션 + 미읽은 스레드 답글).
   // 멘션 도착 시 소켓으로 즉시 갱신, 알림함 "모두 읽음"·항목 읽음 시 함께 사라짐.
-  const hasUnreadNotifications = useMentionInboxUnread(threadNotifications, socket, currentUser?.id ?? null);
+  const hasUnreadNotifications = useMentionInboxUnread(scopedThreadNotifications, socket, currentUser?.id ?? null, effectiveClassId);
   const [isThreadListOpen, setIsThreadListOpen] = useState(false);
 
   const unreadThreadParentIds = useMemo(
@@ -951,7 +966,8 @@ export function ChatPanel({
         isOpen={!embedded && isMentionInboxOpen}
         onClose={() => setIsMentionInboxOpen(false)}
         onNavigate={onMentionNavigate}
-        threadNotifications={threadNotifications}
+        threadNotifications={scopedThreadNotifications}
+        currentClassId={effectiveClassId}
         onMarkRead={onMarkThreadRead ?? (async () => {})}
         onMarkAllRead={onMarkAllThreadRead ?? (async () => {})}
       />

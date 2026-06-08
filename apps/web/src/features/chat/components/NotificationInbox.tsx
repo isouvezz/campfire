@@ -5,6 +5,7 @@ import { AtSign, Inbox, MessageSquare, CheckCheck, Users, Loader2 } from 'lucide
 import type { ThreadReplyNotification } from '../hooks/useThreadReplyNotifications';
 import { mentionLinksToPlainText } from '@campfire/shared';
 import { useReadMentions, mentionKey } from '../hooks/useReadMentions';
+import { isInCurrentClass } from '../lib/notification-scope';
 import { Avatar } from '@/components/ui/Avatar';
 import { RightSidebarShell } from './RightSidebarShell';
 
@@ -38,6 +39,8 @@ interface NotificationInboxProps {
   threadNotifications: ThreadReplyNotification[];
   onMarkRead: (notificationId: string) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
+  /** 현재 열린 클래스 — 이 클래스의 알림만 표시. null/undefined면 필터 안 함(전부 표시). */
+  currentClassId?: string | null;
 }
 
 function formatRelative(iso: string): string {
@@ -53,7 +56,7 @@ function formatRelative(iso: string): string {
   return new Date(iso).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
 }
 
-export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotifications, onMarkRead, onMarkAllRead }: NotificationInboxProps) {
+export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotifications, onMarkRead, onMarkAllRead, currentClassId }: NotificationInboxProps) {
   const [mentions, setMentions] = useState<MentionItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -89,7 +92,10 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
 
   if (!isOpen) return null;
 
-  const mentionItems: InboxItem[] = mentions.map((m) => ({
+  // 현재 열린 클래스의 멘션만 표시(스레드 답글은 호출부에서 이미 스코프해 전달).
+  const visibleMentions = mentions.filter((m) => isInCurrentClass(m.classId, currentClassId));
+
+  const mentionItems: InboxItem[] = visibleMentions.map((m) => ({
     kind: 'mention',
     data: m,
     sortKey: m.createdAt,
@@ -105,14 +111,14 @@ export function NotificationInbox({ isOpen, onClose, onNavigate, threadNotificat
     (a, b) => new Date(b.sortKey).getTime() - new Date(a.sortKey).getTime(),
   );
 
-  const hasUnread = threadNotifications.some((n) => !n.isRead) || mentions.some(isMentionUnread);
+  const hasUnread = threadNotifications.some((n) => !n.isRead) || visibleMentions.some(isMentionUnread);
 
   const handleMarkAll = async () => {
     if (markingAll) return;
     setMarkingAll(true);
     try {
       await onMarkAllRead(); // 스레드 + 서버 알림(그룹멘션 포함) 읽음 처리
-      markMentionsRead(mentions.map(mentionKey)); // 사용자/그룹 멘션 UI 즉시 해제
+      markMentionsRead(visibleMentions.map(mentionKey)); // 현재 클래스 멘션만 UI 즉시 해제
     } finally {
       setMarkingAll(false);
     }

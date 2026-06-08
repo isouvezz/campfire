@@ -5,6 +5,7 @@ import type { Socket } from 'socket.io-client';
 import type { ThreadReplyNotification } from './useThreadReplyNotifications';
 import { useReadMentions, mentionKey } from './useReadMentions';
 import { isMentionForUser, type MentionSignal } from './_lib';
+import { isInCurrentClass } from '../lib/notification-scope';
 
 // 헤더 알림(@) 점 판정용 최소 멘션 형태 — /api/v1/mentions 응답의 부분집합.
 interface MinimalMention {
@@ -12,6 +13,7 @@ interface MinimalMention {
   id: string;
   notificationId?: string;
   isRead?: boolean;
+  classId: string;
 }
 
 type IncomingMessage = MentionSignal & { channelId: string; id: string };
@@ -30,6 +32,9 @@ export function useMentionInboxUnread(
   threadNotifications: ThreadReplyNotification[],
   socket: Socket | null,
   currentUserId: string | null,
+  // 현재 열린 클래스로 스코프 — 다른 클래스의 멘션·답글은 점에 섞이지 않는다.
+  // 호출부에서 threadNotifications는 이미 현재 클래스로 필터해 전달한다(여기선 멘션만 필터).
+  currentClassId: string | null,
 ): boolean {
   const [mentions, setMentions] = useState<MinimalMention[]>([]);
   const { isRead: isMentionDismissed } = useReadMentions();
@@ -71,7 +76,10 @@ export function useMentionInboxUnread(
   }, [fetchMentions]);
 
   const hasUnreadMention = mentions.some(
-    (m) => !isMentionDismissed(mentionKey(m)) && (m.kind === 'group' ? m.isRead === false : true),
+    (m) =>
+      isInCurrentClass(m.classId, currentClassId) &&
+      !isMentionDismissed(mentionKey(m)) &&
+      (m.kind === 'group' ? m.isRead === false : true),
   );
 
   return threadNotifications.some((n) => !n.isRead) || hasUnreadMention;

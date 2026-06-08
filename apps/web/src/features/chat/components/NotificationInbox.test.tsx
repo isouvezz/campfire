@@ -118,3 +118,50 @@ describe('NotificationInbox — 멘션 클릭 시 onNavigate target', () => {
     );
   });
 });
+
+describe('NotificationInbox — 현재 클래스 스코프', () => {
+  afterEach(() => { vi.restoreAllMocks(); cleanup(); });
+
+  const renderWith = (currentClassId?: string | null) =>
+    render(
+      <NotificationInbox
+        isOpen
+        onClose={vi.fn()}
+        onNavigate={vi.fn()}
+        threadNotifications={[]}
+        onMarkRead={async () => {}}
+        onMarkAllRead={async () => {}}
+        currentClassId={currentClassId}
+      />,
+    );
+
+  it('currentClassId와 다른 클래스 멘션은 숨긴다', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [
+        makeMention({ id: 'm-here', userName: '같은반', classId: 'cls-1' }),
+        makeMention({ id: 'm-other', userName: '다른반', classId: 'cls-2' }),
+      ] }),
+    }) as unknown as typeof fetch;
+
+    renderWith('cls-1');
+
+    expect(await screen.findByText('같은반')).toBeTruthy();
+    expect(screen.queryByText('다른반')).toBeNull();
+  });
+
+  it('currentClassId가 없으면 모든 클래스 멘션을 표시한다(폴백)', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [
+        makeMention({ id: 'm-a', userName: '에이', classId: 'cls-1' }),
+        makeMention({ id: 'm-b', userName: '비이', classId: 'cls-2' }),
+      ] }),
+    }) as unknown as typeof fetch;
+
+    renderWith(null);
+
+    expect(await screen.findByText('에이')).toBeTruthy();
+    expect(screen.queryByText('비이')).toBeTruthy();
+  });
+});
