@@ -107,6 +107,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const userMentionNotifs = userMessageIds.length === 0 ? [] : await prisma.notification.findMany({
     where: { userId: session.user.id, type: 'USER_MENTION', messageId: { in: userMessageIds } },
     select: { id: true, messageId: true, isRead: true },
+    // asc → 중복(같은 messageId) 알림이 있어도 Map이 마지막(=최신)을 남기도록 결정적 순서.
+    orderBy: { createdAt: 'asc' },
   });
   const userNotifByMsg = new Map(userMentionNotifs.map((n) => [n.messageId, n]));
 
