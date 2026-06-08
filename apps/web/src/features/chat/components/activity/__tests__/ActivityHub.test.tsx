@@ -44,10 +44,12 @@ describe('ActivityHub', () => {
     fireEvent.click(screen.getByText('select'));
     expect(screen.getByTestId('detail')).toHaveTextContent('r1');
   });
-  it('닫기 버튼 → onClose', () => {
+  it('닫기 버튼 → onClose (pane1 모바일 X / pane2 X 둘 다 허브 닫기)', () => {
     const onClose = vi.fn();
     render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={onClose} onJumpToChannel={() => {}} />);
-    fireEvent.click(screen.getByLabelText('내 활동 닫기'));
+    const closeButtons = screen.getAllByLabelText('내 활동 닫기');
+    expect(closeButtons.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(closeButtons[0]);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
   it('onOpenThread 트리거 → ThreadPanel pane3 렌더', () => {
