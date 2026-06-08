@@ -15,6 +15,8 @@ interface UserProfilePopupProps {
   userEmail?: string;
   userRole?: string;
   userStatus?: string;
+  /** 봇 계정 여부(globalRole=BOT). true면 DM 보내기·멘션 액션을 숨기고 "봇입니다"만 표시. */
+  isBot?: boolean;
   currentUserId?: string;
   position?: { x: number; y: number };
   onClose: () => void;
@@ -68,6 +70,7 @@ export function UserProfilePopup({
   userEmail,
   userRole,
   userStatus,
+  isBot: isBotProp,
   currentUserId,
   position,
   onClose,
@@ -75,7 +78,9 @@ export function UserProfilePopup({
   onMention,
 }: UserProfilePopupProps) {
   const isSelf = userId === currentUserId;
-  const isBot = userRole === 'BOT';
+  // 봇 판별: 명시적 isBot prop(메시지 DTO의 globalRole=BOT) 우선, 레거시로 userRole==='BOT'도 허용.
+  // ALEX 등 enrollment 없는 봇은 userRole이 null이라 prop으로만 잡힌다.
+  const isBot = isBotProp || userRole === 'BOT';
   const gradient = getBannerGradient(userId);
   const [showSettings, setShowSettings] = useState(false);
   const [resolvedEmail, setResolvedEmail] = useState<string | null>(userEmail ?? null);
@@ -210,7 +215,7 @@ export function UserProfilePopup({
           )}
 
           <div className="mt-3 border-t border-border-strong pt-3">
-            {userRole === 'BOT' ? (
+            {isBot ? (
               <div className="text-center text-xs text-subtle-foreground">이 사용자는 봇입니다</div>
             ) : isSelf ? (
               /* 본인: 프로필 설정 */
@@ -254,13 +259,14 @@ interface ClickableUserProps {
   userAvatarUrl?: string | null;
   userRole?: string;
   userStatus?: string;
+  isBot?: boolean;
   currentUserId?: string;
   children: React.ReactNode;
   onSendDM: (userId: string) => void;
   onMention: (userName: string) => void;
 }
 
-export function ClickableUser({ userId, userName, userAvatarUrl, userRole, userStatus, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
+export function ClickableUser({ userId, userName, userAvatarUrl, userRole, userStatus, isBot, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
   const [popup, setPopup] = useState<{ x: number; y: number } | null>(null);
 
   return (
@@ -278,6 +284,7 @@ export function ClickableUser({ userId, userName, userAvatarUrl, userRole, userS
           userAvatarUrl={userAvatarUrl}
           userRole={userRole}
           userStatus={userStatus}
+          isBot={isBot}
           currentUserId={currentUserId}
           position={popup}
           onClose={() => setPopup(null)}

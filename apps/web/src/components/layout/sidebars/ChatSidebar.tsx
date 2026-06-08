@@ -101,6 +101,9 @@ export const ChatSidebar = memo(function ChatSidebar({
   onRetryChannelFetch,
 }: ChatSidebarProps) {
   const [dmList, setDmList] = useState<DmConversation[]>([]);
+  // ALEX(AI 튜터) 고정 항목용 — 봇 정보 + (있으면) 기존 DM 채널 id. 대화 시작 전에도 항상 노출.
+  const [alexInfo, setAlexInfo] = useState<{ id: string; name: string; avatarUrl?: string | null } | null>(null);
+  const [alexChannelId, setAlexChannelId] = useState<string | null>(null);
   // notificationsLoaded 전엔 empty Map 취급 — badge 미렌더로 0→N flash 차단.
   // notificationsLoaded는 default true (다른 callsite의 위치적 회귀 없게).
   const ready = notificationsLoaded !== false;
@@ -114,6 +117,11 @@ export const ChatSidebar = memo(function ChatSidebar({
     if (aUnread !== bUnread) return bUnread - aUnread;
     return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
   }), [dmList, effectiveUnread]);
+
+  // ALEX 고정 항목의 선택/안읽음 상태 — 일반 DM 아이템과 동일하게 음영·배지를 주기 위함.
+  const alexUnread = alexChannelId ? (effectiveUnread.get(alexChannelId) ?? 0) : 0;
+  const alexSelected = alexChannelId != null && selectedChannelId === alexChannelId;
+  const alexHasUnread = alexUnread > 0 && !alexSelected;
 
   // DM hide (사이드바에서 숨기기) — A 정책 — 본인만 hide. x 버튼 클릭 시 즉시 숨김(확인 모달 없음).
   // spec: docs/superpowers/specs/2026-05-08-dm-leave-design.md
@@ -131,6 +139,36 @@ export const ChatSidebar = memo(function ChatSidebar({
     }
   }, []);
 
+  // ALEX(AI 튜터) DM 시작 — 봇은 검색에 안 떠 전용 엔드포인트로 find-or-create 후 이동.
+  const [startingAlex, setStartingAlex] = useState(false);
+  const handleStartAlexDm = useCallback(async () => {
+    if (startingAlex) return;
+    setStartingAlex(true);
+    try {
+      const res = await fetch('/api/v1/dm/alex', { method: 'POST' });
+      if (res.ok) {
+        const json = (await res.json()) as { data: { channelId: string; otherUser: { name: string } } };
+        setAlexChannelId(json.data.channelId);
+        onDmSelect?.(json.data.channelId, json.data.otherUser.name ?? 'ALEX');
+        window.dispatchEvent(new Event('dm-list-refresh'));
+      } else {
+        console.error('[ChatSidebar] ALEX DM 시작 실패', await res.text());
+      }
+    } catch (err) {
+      console.error('[ChatSidebar] ALEX DM 네트워크 오류', err);
+    } finally {
+      setStartingAlex(false);
+    }
+  }, [startingAlex, onDmSelect]);
+
+  // ALEX 고정 항목 클릭 — 채널이 이미 있으면 바로 이동, 없으면 find-or-create.
+  const handleOpenAlex = useCallback(() => {
+    if (alexChannelId) {
+      onDmSelect?.(alexChannelId, alexInfo?.name ?? 'ALEX');
+      return;
+    }
+    void handleStartAlexDm();
+  }, [alexChannelId, alexInfo, onDmSelect, handleStartAlexDm]);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // 새 DM 시작 — 별도 모달(NewDmModal)
@@ -199,6 +237,17 @@ export const ChatSidebar = memo(function ChatSidebar({
     }
     loadDms();
     const interval = setInterval(loadDms, 60000);
+
+    // ALEX 봇 정보 + 기존 DM 채널 id 로드 (채널 생성 안 함). 고정 항목 렌더용.
+    fetch('/api/v1/dm/alex')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.data) {
+          setAlexInfo(json.data.bot as { id: string; name: string; avatarUrl?: string | null });
+          setAlexChannelId((json.data.channelId as string | null) ?? null);
+        }
+      })
+      .catch(() => {});
 
     // DM 생성/수신 이벤트로 즉시 갱신
     function handleDmRefresh() { loadDms(); }
@@ -450,12 +499,39 @@ export const ChatSidebar = memo(function ChatSidebar({
               </button>
             </div>
 
-            {dmList.length === 0 && (
+            {dmList.length === 0 && !alexInfo && (
               <p className="mt-1 px-2 py-1 text-[11px] text-faint-foreground">첫 DM을 시작해 보세요</p>
             )}
 
-            {dmList.length > 0 && (
+            {(alexInfo || dmList.length > 0) && (
               <ul className="mt-1 space-y-1.5">
+                {/* ALEX(AI 튜터) — 일반 DM과 동일한 모양으로 항상 최상단 고정. 봇은 검색에 안 떠
+                    전용 진입점(handleOpenAlex)으로 find-or-create. 숨기기(x) 없음. */}
+                {alexInfo && (
+                  <li key="alex-pinned" className="relative">
+                    <button
+                      onClick={handleOpenAlex}
+                      disabled={startingAlex}
+                      className={`flex w-full items-center gap-2 rounded px-2 py-1 text-[13px] text-left transition-all duration-150 disabled:opacity-50 ${
+                        alexSelected
+                          ? 'bg-[#3a3c42] text-white'
+                          : alexHasUnread
+                            ? 'font-semibold text-white hover:bg-[#35373c]'
+                            : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                      }`}
+                      title="ALEX에게 질문"
+                    >
+                      {/* ALEX(봇)는 presence가 없으므로 항상 온라인(초록 점)으로 고정 표시. */}
+                      <AvatarWithStatus userId={alexInfo.id} name={alexInfo.name} avatarUrl={alexInfo.avatarUrl} status="online" size="xs" />
+                      <span className="flex-1 truncate">{alexInfo.name}</span>
+                      {alexHasUnread && (
+                        <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f04747] px-1.5 text-[10px] font-bold leading-none text-white">
+                          {alexUnread > 99 ? '99+' : alexUnread}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )}
                 {sortedDmList.map((dm) => {
                   const dmUnread = effectiveUnread.get(dm.channelId) ?? 0;
                   const hasDmUnread = dmUnread > 0 && selectedChannelId !== dm.channelId;

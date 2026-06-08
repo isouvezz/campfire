@@ -14,6 +14,7 @@ import { rateLimit } from './rate-limit.js';
 import { dispatchMentionPush } from '../lib/push/dispatch-mention-push.js';
 import { isBlockedBy } from '../lib/blocks.js';
 import { notifyProfanity } from '../lib/moderation/notify-profanity.js';
+import { maybeReplyAsAlex } from './alex-reply.js';
 
 // 답장 참조 DTO — REST 라우트(messages/route.ts)와 동일 shape. 삭제 부모는 본문 비우고 isDeleted=true.
 type ReplyToDto = { id: string; userName: string; preview: string; hasAttachment: boolean; isDeleted: boolean } | null;
@@ -461,6 +462,16 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
 
       // 본인 제외 브로드캐스트 (본인은 ack에서 낙관적 메시지를 확정)
       socket.to(`channel:${parsed.data.channelId}`).emit('chat:message:received', broadcastPayload);
+
+      // ALEX(AI 튜터) DM 자동응답 — ALEX와의 DM일 때만 동작(내부에서 게이트). fire-and-forget.
+      maybeReplyAsAlex({
+        io,
+        channel: { type: channel.type, name: channel.name },
+        channelId: parsed.data.channelId,
+        senderId: socket.user.id,
+        senderName: socket.user.name,
+        content: parsed.data.content,
+      });
     } catch (err) {
       chatMessagesCounter.inc({ status: 'error' });
       console.error('chat:message:send error:', err);

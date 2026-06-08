@@ -13,6 +13,22 @@ type PresenceMap = Map<string, UserPresenceInfo>;
 
 export function usePresence(socket: Socket | null, currentUserId?: string) {
   const [presenceMap, setPresenceMap] = useState<PresenceMap>(new Map());
+  // ALEX(AI 튜터) 봇 id — 봇은 presence/heartbeat가 없어 항상 오프라인으로 떨어지므로,
+  // 전역(사이드바·메시지 아바타·프로필 팝업)에서 항상 온라인으로 보이도록 id를 1회 조회해 둔다.
+  // 봇 미설정 시 data:null → alexBotId는 null로 남고 기존 동작과 동일.
+  const [alexBotId, setAlexBotId] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/v1/dm/alex')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!cancelled && json?.data?.bot?.id) setAlexBotId(json.data.bot.id as string);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!socket) return;
@@ -78,16 +94,21 @@ export function usePresence(socket: Socket | null, currentUserId?: string) {
   }, [currentUserId]);
 
   const isOnline = useCallback((userId: string): boolean => {
+    if (alexBotId && userId === alexBotId) return true;
     return presenceMap.has(userId);
-  }, [presenceMap]);
+  }, [presenceMap, alexBotId]);
 
   const getUserStatus = useCallback((userId: string): string => {
+    // ALEX(봇)는 presence가 없으므로 항상 온라인으로 고정 표시 — 전역 일관(사이드바/메시지/팝업).
+    if (alexBotId && userId === alexBotId) {
+      return 'online';
+    }
     // self는 presenceMap에 있어야 정확. 없으면 socket race로 잠깐 'online' fallback (Phase 1 도입 시 hardcoded됐던 부분 — Phase 1 후속 fix에서 user-status-change listener로 보강됨).
     if (currentUserId && userId === currentUserId && !presenceMap.has(userId)) {
       return 'online';
     }
     return presenceMap.get(userId)?.status ?? 'offline';
-  }, [presenceMap, currentUserId]);
+  }, [presenceMap, currentUserId, alexBotId]);
 
   const getUserPresence = useCallback((userId: string): UserPresenceInfo | null => {
     return presenceMap.get(userId) ?? null;
