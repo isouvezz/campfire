@@ -139,6 +139,21 @@ export default function LoginPage() {
               ) : '로그인'}
             </button>
           </form>
+
+          {/* 구분선 */}
+          <div className="my-4 flex items-center gap-3" aria-hidden="true">
+            <div className="h-px flex-1 bg-zinc-700" />
+            <span className="text-xs text-zinc-500">또는</span>
+            <div className="h-px flex-1 bg-zinc-700" />
+          </div>
+
+          {/* glob-auth(멋사 통합계정) SSO 로그인 — /oauth/start로 이동 후 IdP 왕복 */}
+          <a
+            href="/oauth/start"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-100 shadow-sm transition-all hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-zinc-900"
+          >
+            멋사 통합계정으로 로그인
+          </a>
         </div>
 
         {/* 하단 정보 */}
