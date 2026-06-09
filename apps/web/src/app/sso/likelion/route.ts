@@ -71,6 +71,7 @@ function publicOrigin(req: NextRequest): string {
 export async function GET(req: NextRequest) {
   const origin = publicOrigin(req);
   const loginUrl = new URL('/login?error=sso', origin);
+  // 부트캠프가 공유키로 서명해 보낸 핸드오프 JWT — ?t=<JWT>
   const token = req.nextUrl.searchParams.get('t');
 
   if (!token || token.length > MAX_TOKEN_LEN) return NextResponse.redirect(loginUrl);

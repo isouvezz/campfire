@@ -34,28 +34,6 @@ export const env = {
     likelionSecret: () => required('LIKELION_SSO_SECRET'),
   },
 
-  /**
-   * glob-auth(중앙 OAuth2/OIDC IdP) OAuth Authorization Code 연동.
-   * bootcamp(glob-rusk)/glob-web과 동일한 클라이언트(authorize-test)·값 재사용.
-   * 키는 campfire 컨벤션(UPPER_SNAKE) — glob-rusk의 소문자 키와 1:1 대응(아래 주석 참조).
-   * 단 OAUTH_REDIRECT_URL 값만 campfire(3000), glob-rusk는 5000.
-   * 미설정 시 /oauth/* 입장만 깨지므로 lazy required (앱 부팅엔 영향 없음).
-   */
-  globauth: {
-    /** 인가 엔드포인트. (glob-rusk: oauth_authorization_endpoint) */
-    authorizeEndpoint: () => required('OAUTH_AUTHORIZATION_ENDPOINT'),
-    /** 토큰 엔드포인트. (glob-rusk: oauth_token_endpoint) */
-    tokenEndpoint: () => required('OAUTH_TOKEN_ENDPOINT'),
-    /** userinfo 베이스 — `${apiEndpoint}/me`. auth와 다른 호스트(api.glob-dev). (glob-rusk: api_endpoint) */
-    apiEndpoint: () => required('API_ENDPOINT'),
-    clientId: () => required('OAUTH_CLIENT_ID'),
-    clientSecret: () => required('OAUTH_CLIENT_SECRET'),
-    /** campfire 콜백 — 값만 3000(IdP에 사전등록됨). (glob-rusk: oauth_redirect_url) */
-    redirectUri: () => required('OAUTH_REDIRECT_URL'),
-    /** 요청 scope. (glob-rusk: oauth_scope) */
-    scope: () => optional('OAUTH_SCOPE', 'openid profile'),
-  },
-
   livekit: {
     apiKey: () => required('LIVEKIT_API_KEY'),
     apiSecret: () => required('LIVEKIT_API_SECRET'),
