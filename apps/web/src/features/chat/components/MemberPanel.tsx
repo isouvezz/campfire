@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MoreVertical, Users as UsersIcon } from 'lucide-react';
+import { ArrowDownUp, Check, MoreVertical, Users as UsersIcon } from 'lucide-react';
 import { ROLE_LABELS, ROLE_ORDER, isManagementRole, type ClassRole } from '@campfire/shared';
 import { ROLE_ICONS } from '@/lib/role-presentation';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { useToast } from '@/components/ui/Toast';
+import { safeLocalStorage } from '@/lib/storage';
 import { useBlockStore } from '../blockStore';
 import { ReportModal } from './ReportModal';
 import { RightSidebarShell } from './RightSidebarShell';
@@ -15,6 +16,10 @@ import {
   groupMembersByRole,
   partitionMembersByOnline,
   sortRoleKeysByOrder,
+  sortMembersBy,
+  parseMemberSortMode,
+  MEMBER_SORT_STORAGE_KEY,
+  type MemberSortMode,
 } from './_lib';
 
 interface Member {
@@ -48,6 +53,12 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
+  // 정렬 모드(이름순 기본 / 가입순) — 선택을 localStorage에 기억(온·오프라인 분할은 항상 유지).
+  const [sortMode, setSortMode] = useState<MemberSortMode>(() => parseMemberSortMode(safeLocalStorage.getItem(MEMBER_SORT_STORAGE_KEY)));
+  const changeSortMode = useCallback((m: MemberSortMode) => {
+    setSortMode(m);
+    safeLocalStorage.setItem(MEMBER_SORT_STORAGE_KEY, m);
+  }, []);
   const [actionMenu, setActionMenu] = useState<{ userId: string; x: number; y: number } | null>(null);
   const [reportUserId, setReportUserId] = useState<string | null>(null);
   const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -189,6 +200,7 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
       onClose={onClose}
       closeLabel="멤버 패널 닫기"
       widthClassName="md:w-64"
+      headerActions={<MemberSortMenu value={sortMode} onChange={changeSortMode} />}
     >
       <div className="px-2 py-2">
         <div className="px-1 pb-2">
@@ -239,7 +251,10 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
 
         {sortedRoles.map((role) => {
           const roleMembers = grouped[role]!;
-          const { online, offline } = partitionMembersByOnline(roleMembers, getUserStatus);
+          const part = partitionMembersByOnline(roleMembers, getUserStatus);
+          // 온·오프라인 분할은 항상 유지하고, 각 묶음에 선택한 정렬(가입순/이름순) 적용.
+          const online = sortMembersBy(part.online, sortMode);
+          const offline = sortMembersBy(part.offline, sortMode);
 
           return (
             <div key={role} className="mb-3">
@@ -360,6 +375,50 @@ export function MemberPanel({ classId, isOpen, currentUserId, currentUserRole, g
         />
       )}
     </RightSidebarShell>
+  );
+}
+
+/** 멤버 정렬 드롭다운 — 헤더 X 버튼 옆(headerActions). 가입순/이름순 선택(온·오프라인 분할은 항상). */
+function MemberSortMenu({ value, onChange }: { value: MemberSortMode; onChange: (m: MemberSortMode) => void }) {
+  const [open, setOpen] = useState(false);
+  const options: { mode: MemberSortMode; label: string }[] = [
+    { mode: 'enrolled', label: '가입순' },
+    { mode: 'name', label: '이름순' },
+  ];
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="rounded p-1 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground-strong"
+        title="정렬"
+        aria-label="멤버 정렬"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <ArrowDownUp size={14} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div role="menu" className="absolute right-0 z-50 mt-1 w-28 rounded-md border border-control bg-popover py-1 shadow-xl">
+            {options.map((o) => (
+              <button
+                key={o.mode}
+                type="button"
+                role="menuitemradio"
+                aria-checked={value === o.mode}
+                onClick={() => { onChange(o.mode); setOpen(false); }}
+                className={`flex w-full items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors hover:bg-hover ${value === o.mode ? 'font-medium text-orange-500' : 'text-foreground-strong'}`}
+              >
+                {value === o.mode ? <Check size={12} /> : <span className="w-3" />}
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

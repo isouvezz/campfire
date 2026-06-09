@@ -816,6 +816,26 @@ export function partitionMembersByOnline<T extends { userId: string }>(
   return { online, offline };
 }
 
+/** 멤버 패널 정렬 모드 — 'enrolled'(가입순, API 순서) | 'name'(이름 가나다). */
+export type MemberSortMode = 'enrolled' | 'name';
+
+/** 정렬 모드 저장 키(safeLocalStorage). */
+export const MEMBER_SORT_STORAGE_KEY = 'campfire:member-sort';
+
+/** 저장된 문자열을 안전하게 MemberSortMode로 — 알 수 없으면 기본 'name'(이름순). */
+export function parseMemberSortMode(raw: string | null | undefined): MemberSortMode {
+  return raw === 'enrolled' ? 'enrolled' : 'name';
+}
+
+/**
+ * 멤버 정렬 — 'name'이면 이름 가나다('ko'), 'enrolled'면 입력(가입) 순서 유지.
+ * 온/오프라인 분할(partitionMembersByOnline) 후 각 묶음에 적용한다. 입력은 mutate하지 않음.
+ */
+export function sortMembersBy<T extends { name: string }>(members: readonly T[], mode: MemberSortMode): T[] {
+  if (mode === 'name') return [...members].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  return [...members];
+}
+
 /**
  * 붙여넣은 텍스트가 코드 블록일 가능성(보수적). 여러 줄 + 강한 코드 구조 신호가 있을 때만 true.
  *

@@ -59,6 +59,8 @@ import {
   isSameGroup,
   needsDateSeparator,
   partitionMembersByOnline,
+  parseMemberSortMode,
+  sortMembersBy,
   pickInitialSeenBoundaryId,
   replaceEmojiShortcodes,
   shouldShowNewLine,
@@ -1710,5 +1712,35 @@ describe('contentMentionsCurrentUser — 오탐 방지(서버 추출기 정합)'
   });
   it('실제 멘션 [@name](mention:id)는 강조', () => {
     expect(contentMentionsCurrentUser('[@나](mention:u-1) 안녕', 'u-1')).toBe(true);
+  });
+});
+
+describe('parseMemberSortMode', () => {
+  it("'enrolled'만 enrolled, 그 외/null은 기본 name(이름순)", () => {
+    expect(parseMemberSortMode('enrolled')).toBe('enrolled');
+    expect(parseMemberSortMode('name')).toBe('name');
+    expect(parseMemberSortMode(null)).toBe('name');
+    expect(parseMemberSortMode(undefined)).toBe('name');
+    expect(parseMemberSortMode('garbage')).toBe('name');
+  });
+});
+
+describe('sortMembersBy', () => {
+  const members = [{ name: '다현' }, { name: '가영' }, { name: '나라' }];
+
+  it("'name' — 한글 가나다(ko) 정렬", () => {
+    expect(sortMembersBy(members, 'name').map((m) => m.name)).toEqual(['가영', '나라', '다현']);
+  });
+  it("'enrolled' — 입력(가입) 순서 보존", () => {
+    expect(sortMembersBy(members, 'enrolled').map((m) => m.name)).toEqual(['다현', '가영', '나라']);
+  });
+  it('입력 배열을 mutate하지 않음', () => {
+    const input = [{ name: '나' }, { name: '가' }];
+    const before = [...input];
+    sortMembersBy(input, 'name');
+    expect(input).toEqual(before);
+  });
+  it('빈 배열', () => {
+    expect(sortMembersBy([], 'name')).toEqual([]);
   });
 });
