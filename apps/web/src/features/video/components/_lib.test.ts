@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   shouldShowViewerBanner,
+  resolveLectureDockRender,
   BREAKOUT_DURATION_MIN_MAX,
   BREAKOUT_DURATION_MIN_MIN,
   BREAKOUT_ROOM_COUNT_MAX,
@@ -856,5 +857,28 @@ describe('shouldShowViewerBanner', () => {
   it('publisher면 항상 숨김', () => {
     expect(shouldShowViewerBanner('publisher', false)).toBe(false);
     expect(shouldShowViewerBanner('publisher', true)).toBe(false);
+  });
+});
+
+describe('resolveLectureDockRender — 강의 채팅 도크 마운트 게이트', () => {
+  it('한 번도 안 열렸고 닫힘 → none (렌더 안 함)', () => {
+    expect(resolveLectureDockRender(false, false, false)).toBe('none');
+    // 닫혀 있으면 channelId가 있어도 ChatPanel을 미리 마운트하지 않는다(display:none 마운트 방지).
+    expect(resolveLectureDockRender(false, false, true)).toBe('none');
+  });
+
+  it('열렸지만 hasOpened 아직 false(open 전환 첫 프레임) → placeholder', () => {
+    // open=true가 된 첫 커밋: 효과로 hasOpened가 true 되기 전이라 placeholder, 다음 커밋에 panel.
+    expect(resolveLectureDockRender(true, false, true)).toBe('placeholder');
+  });
+
+  it('한 번 열린 뒤 channelId 있으면 → panel (이후 닫혀도 마운트 유지=continuity)', () => {
+    expect(resolveLectureDockRender(true, true, true)).toBe('panel');
+    expect(resolveLectureDockRender(false, true, true)).toBe('panel');
+  });
+
+  it('한 번 열렸으나 channelId 아직 없음 → placeholder', () => {
+    expect(resolveLectureDockRender(true, true, false)).toBe('placeholder');
+    expect(resolveLectureDockRender(false, true, false)).toBe('placeholder');
   });
 });

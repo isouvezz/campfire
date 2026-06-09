@@ -608,3 +608,22 @@ export function shouldShowViewerBanner(
 ): boolean {
   return lectureMode === 'viewer' && canPublish !== true;
 }
+
+/**
+ * 강의 채팅 도크 렌더 결정 — 'none'(렌더 안 함) | 'placeholder'(로딩) | 'panel'(ChatPanel 마운트).
+ *
+ * Why: 도크는 continuity(닫았다 열어도 스크롤·소켓 보존)를 위해 닫을 때 언마운트하지 않고
+ * `hidden`(display:none) 클래스로만 가린다. 그런데 ChatPanel을 `open=false`(=display:none)일 때
+ * 미리 마운트하면, MessageList의 1회성 초기 하단 스크롤이 scrollHeight=0에 대해 no-op이 되고
+ * isInitialScrollDone이 영구 true로 박혀 → 나중에 열면 스크롤이 맨 위에 고착된다.
+ * → ChatPanel은 "한 번이라도 열린 뒤(hasOpened)"에만 마운트해 첫 마운트가 항상 visible 상태에서
+ *   일어나게 한다. hasOpened는 sticky라 이후 닫아도 마운트가 유지돼 continuity는 보존된다.
+ */
+export function resolveLectureDockRender(
+  open: boolean,
+  hasOpened: boolean,
+  hasChannel: boolean,
+): 'none' | 'placeholder' | 'panel' {
+  if (!open && !hasOpened) return 'none';
+  return hasOpened && hasChannel ? 'panel' : 'placeholder';
+}

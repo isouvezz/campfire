@@ -5,6 +5,7 @@ import type { Socket } from 'socket.io-client';
 import { X } from 'lucide-react';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
+import { resolveLectureDockRender } from './_lib';
 
 interface Props {
   classId: string;
@@ -25,6 +26,12 @@ interface Props {
  */
 export function LectureChatDock({ classId, socket, currentClassRole, open, onClose }: Props) {
   const [channelId, setChannelId] = useState<string | null>(null);
+  // 한 번이라도 열린 적이 있는가 — ChatPanel을 visible일 때만 첫 마운트하기 위한 sticky 플래그.
+  // (open=false=display:none 상태로 미리 마운트하면 초기 하단 스크롤이 top에 고착됨 — resolveLectureDockRender 참고.)
+  const [hasOpened, setHasOpened] = useState(open);
+  useEffect(() => {
+    if (open) setHasOpened(true);
+  }, [open]);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,8 +61,9 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
     });
   }, [open]);
 
-  // 닫혀 있고 아직 channelId도 없으면 렌더 비용 0 (열기 전까지 빈 슬롯조차 불필요).
-  if (!open && !channelId) return null;
+  // 한 번도 열린 적 없고 닫혀 있으면 렌더 비용 0 (열기 전까지 빈 슬롯조차 불필요).
+  const dockRender = resolveLectureDockRender(open, hasOpened, channelId !== null);
+  if (dockRender === 'none') return null;
 
   return (
     <>
@@ -78,7 +86,7 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
           </button>
         </header>
         <div className="flex-1 min-h-0">
-          {channelId ? (
+          {dockRender === 'panel' && channelId ? (
             <ChatPanel
               embedded
               channelId={channelId}
