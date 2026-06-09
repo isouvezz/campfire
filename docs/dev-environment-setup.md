@@ -66,8 +66,29 @@ SSH 없이 미리 끝낸 dev 전용 파일 — 키 풀리면 곧장 배포만 �
 | App/STT/LiveKit 80·443 | ⛔ closed/filtered — **아무것도 미배포** (또는 인바운드 NSG 미개방) |
 | LiveKit 7880·7881, NLB 443·7880 | ⛔ closed/filtered — LiveKit 미기동 + NLB 백엔드 없음 |
 
-**결론**: VM 4대는 사실상 **그린필드(bare)** 상태로 추정(22만 열림, 앱 포트 전무). 따라서 §각 단계 부트스트랩 전부 필요.
-**최우선 블로커**: SSH 키 미인가 → 세미님이 아래 공개키를 4 VM `~/.ssh/authorized_keys`에 추가해야 Phase 0 내부 점검 진행 가능.
+## 0.0b Phase 0 내부 점검 결과 (2026-06-09, SSH 확보 후)
+
+세미님이 dev VM 주입키(`campfire-dev-ops` ed25519)를 전달 → `~/.ssh/oci_campfire_dev`로 접속 확보.
+**VM별 유저/OS** (중요): app·stt = `ubuntu`/Ubuntu22.04/amd64, **livekit = `opc`/Oracle Linux8.10/aarch64**.
+
+| VM | cloud-init | Docker | /opt 상태 | 비고 |
+|----|-----------|--------|----------|------|
+| app (campfire-app-dev) | done | ✅ 29.1.3 + compose 2.40.3 | `/opt/campfire` 존재하나 **비어있음**(클린) | 4 vCPU(2 OCPU)/15Gi, disk 44G free. `.env`·CA인증서 없음 |
+| stt (campfire-stt-dev) | done | ✅ 29.1.3 | `/opt/campfire-stt`(빈 dir), `/opt/stt` 없음 | STT 서비스 미구성 |
+| livekit (campfire-livekit-dev-1) | done | ✅ 26.1.3 | `/opt/livekit` 없음 | arm64, LiveKit 미구성 |
+| egress | (app 경유) | — | — | app VM에서 :22 도달 ✓ (서브넷 교차 라우팅 OK) |
+
+**좋은 소식**: 4대 모두 Docker+compose 설치·cloud-init done. **bare 아님** → deploy-dev.sh 부트스트랩 가드 통과. app은 amd64 확정(크로스빌드 필요 맞음).
+
+**🔴 신규 블로커 — PG 도달 불가**: app(10.0.0.80) → PG `10.0.30.186:5432`가 **route는 있으나 포트 filtered**(ICMP 무응답). = PG 서브넷(10.0.30.0/24) NSG가 app 서브넷 인바운드 5432를 막음(또는 dev PG 엔드포인트 IP 상이). **세미님이 PG 서브넷 NSG에 10.0.0.0/24→5432 허용** 필요. 이거 안 풀리면 마이그레이션·pgbouncer 전부 실패.
+
+**남은 입력(배포 전 필수)**: ① PG 5432 NSG 개방(세미) ② dev DB/유저 + CA 인증서(dbsystem.pub) ③ Vault 14개 값(→ `.env.dev`). SSH·DNS·부트스트랩·arch는 모두 확인 완료.
+
+---
+
+(이하 0.0a: SSH 미확보 시점의 외부 스캔 기록 — 참고용)
+
+**결론(당시)**: 22만 열려있고 앱 포트 전무 → 셋업 전 상태. **이후 SSH 키 확보로 0.0b에서 정밀 확인됨.**
 
 ```
 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCZreI8vcX33dSEFEQmc97Q86Z3I/2fSiTLFR8F5JFbWQ44x4yKNkhiGwzMeoIggPc5gIpfSbS+npCcuffQ1UifC5MazBQh1nxSK/aBZD7LP/neQ5WHN0tt++jFhPq7CU+J/ggzfWMdnuoCxgeN4rUdg6wycnyOgwHnbXQE/95aqJRKj8X7L93yDqHP+JoZPHWZpgkMkxxMnmjsEb/83OUs6tmzNXGxoNh9EfDbfeQMnZHyqP86Wdcf9T3O+SzWQAx2FTIphxn/gryl7KxEl5IuDEqSgXH6tYN2k8Jl8Ljw51Wbj4lkJG/TiME1IxxTfoX3+UkUVUxbDgV7fJ6YPwhaWsUTHwTnraGHcAg9gcpZPTa64ooYw8xLwvCJcb4JkDeiY8iIVCVsr5/BU4rWNp/J3VPT2z/v3QAcnR2JjNDINOZp0vNFJxtke8aKodXRZJTrlS2el4PgTc5uC1hAEdAEI0/7utNyLx+Qay+uGHM3YQuPj5s3sG8W07yebooWVD5RHtCHbk02+gKdmAn0yPTfgu/WOh4TTwaDC0Njo76DjPv+XnOC+uKPRUVN2eMSiRrBz7C8k+g1ExmwiEAwE4cX74bql2qI2N3IFe3EiNpL1P7LhW95Eq0ZQzHzU8Aha8/nejXuUt/qGcM8c83VHfIyubRNMmAfu0jY8/yF9KgX9Q== axp12@likelion.net
