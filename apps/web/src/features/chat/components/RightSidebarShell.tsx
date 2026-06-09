@@ -34,6 +34,16 @@ interface RightSidebarShellProps {
    * 데스크톱 레이아웃은 embedded 여부와 무관하게 동일.
    */
   embedded?: boolean;
+  /**
+   * true이면 모바일에서 우측 90vw 드로어 대신 **풀스크린 + 우→좌 슬라이드 인**(네이티브 push식).
+   * 데스크톱(md:)은 무관하게 기존 우측 패널 유지. (스레드 풀뷰용)
+   */
+  mobileFullScreen?: boolean;
+  /**
+   * 제공 시 **모바일에서만** 기본 헤더 대신 이 노드를 렌더(데스크톱은 기본 헤더 유지).
+   * 채널 헤더식 chrome(뒤로·제목·액션)을 모바일 스레드에 쓰기 위함.
+   */
+  mobileHeader?: ReactNode;
 }
 
 /**
@@ -62,16 +72,21 @@ export function RightSidebarShell({
   dropOverlay,
   hideHeader = false,
   embedded = false,
+  mobileFullScreen = false,
+  mobileHeader,
 }: RightSidebarShellProps) {
   // embedded: 부모 pane을 채우는 static 레이아웃(모바일에서도 fixed/backdrop/z escalation 없음).
+  // mobileFullScreen: 모바일 풀스크린 + 우→좌 슬라이드(데스크톱은 우측 패널). 백드롭 불필요(전체 덮음).
   // non-embedded(기본): 모바일에서 우측 90vw fixed 드로어 + backdrop, 데스크톱에서 md:relative.
   const mobileLayout = embedded
     ? 'relative h-full w-full'
-    : 'fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm md:relative md:w-full md:z-auto md:inset-auto';
+    : mobileFullScreen
+      ? 'fixed inset-0 z-[61] w-full animate-slide-in-right md:relative md:w-full md:z-auto md:inset-auto md:animate-none'
+      : 'fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm md:relative md:w-full md:z-auto md:inset-auto';
   return (
     <>
-      {/* 모바일 backdrop — md+에서는 비활성. embedded(허브 pane 본문)에서는 미렌더. */}
-      {!embedded && (
+      {/* 모바일 backdrop — md+/embedded/풀스크린에서는 미렌더(풀스크린은 화면 전체를 덮음). */}
+      {!embedded && !mobileFullScreen && (
         <div className="md:hidden fixed inset-0 z-[60] bg-black/50" onClick={onClose} aria-hidden="true" />
       )}
       <div
@@ -81,8 +96,10 @@ export function RightSidebarShell({
         {...dropHandlers}
       >
         {dropOverlay}
+        {/* 모바일 전용 커스텀 헤더(스레드 채널식). 제공 시 모바일에서만 노출, 데스크톱은 아래 기본 헤더. */}
+        {!hideHeader && mobileHeader && <div className="md:hidden">{mobileHeader}</div>}
         {!hideHeader && (
-          <div className="flex h-12 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4 py-2">
+          <div className={`${mobileHeader ? 'hidden md:flex' : 'flex'} h-12 items-center justify-between border-b border-border-strong bg-surface-panel/50 px-4 py-2`}>
             <div className="flex min-w-0 items-center gap-2">
               {icon && <span className="text-muted-foreground">{icon}</span>}
               <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>

@@ -920,6 +920,15 @@ export function ChatPanel({
           getUserStatus={getUserStatus}
           onSendDM={handleSendDm}
           onMention={handleMention}
+          // 모바일 풀스크린 스레드 헤더(채널식)용 — 내 활동·케밥 핸들러 주입
+          channelId={channelId}
+          onOpenActivity={!!classId ? () => setIsActivityOpen(true) : undefined}
+          activityUnread={activityUnread}
+          onSearch={onSearchOpen}
+          onTogglePin={togglePinPanel}
+          onToggleMembers={toggleMemberPanel}
+          pinActive={isPinPanelOpen}
+          membersActive={isMemberPanelOpen}
         />
       )}
 

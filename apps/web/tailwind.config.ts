@@ -60,6 +60,8 @@ const config: Config = {
         'fade-in': 'fadeIn 0.2s ease-out',
         'slide-up': 'slideUp 0.2s ease-out',
         'slide-up-sheet': 'slideUpSheet 0.28s cubic-bezier(0.32,0.72,0,1)',
+        // 네이티브 push식 — 우측에서 좌측으로 슬라이드 인(모바일 풀스크린 스레드 등)
+        'slide-in-right': 'slideInRight 0.28s cubic-bezier(0.32,0.72,0,1)',
         'dot-bounce': 'dotBounce 1.4s ease-in-out infinite',
         // 멘션/DM 인앱 토스트 — 우측에서 슬라이드인(등장) / 오른쪽으로 빠지며 페이드아웃(사라짐)
         'mention-toast-in': 'mentionToastIn 0.22s ease-out',
@@ -85,6 +87,10 @@ const config: Config = {
         slideUpSheet: {
           '0%': { transform: 'translateY(100%)' },
           '100%': { transform: 'translateY(0)' },
+        },
+        slideInRight: {
+          '0%': { transform: 'translateX(100%)' },
+          '100%': { transform: 'translateX(0)' },
         },
         dotBounce: {
           '0%, 80%, 100%': { transform: 'scale(0)' },

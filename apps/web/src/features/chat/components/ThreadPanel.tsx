@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pencil, Trash2, MessageSquare, Copy, Link2, Pin, Flag, SmilePlus } from 'lucide-react';
+import { Pencil, Trash2, MessageSquare, Copy, Link2, Pin, Flag, SmilePlus, ChevronLeft, AtSign } from 'lucide-react';
+import { ChatHeaderActionsMenu } from './ChatHeaderActionsMenu';
 import { MarkdownContent } from './MarkdownContent';
 import { FileAttachment } from './FileAttachment';
 import { ReactionBar } from './ReactionBar';
@@ -40,6 +41,17 @@ interface ThreadPanelProps {
   widthClassName?: string;
   /** true이면 RightSidebarShell 헤더를 렌더하지 않음 (ActivityHub 내 pane 본문용) */
   hideHeader?: boolean;
+  // ── 모바일 풀스크린 헤더(채널 헤더식: 뒤로·제목·내활동·케밥)용 — 채널의 핸들러를 ChatPanel에서 주입 ──
+  channelId?: string | null;
+  /** 내 활동(ActivityHub) 열기 + 안읽음 카운트 — 채널 헤더의 AtSign 버튼과 동일. */
+  onOpenActivity?: () => void;
+  activityUnread?: number;
+  /** 케밥(검색·고정·멤버) — 채널 헤더와 동일. */
+  onSearch?: () => void;
+  onTogglePin?: () => void;
+  onToggleMembers?: () => void;
+  pinActive?: boolean;
+  membersActive?: boolean;
 }
 
 const noop = () => {};
@@ -298,6 +310,7 @@ function ThreadMessageRow({
 export function ThreadPanel({
   parentMessage, parentMessageId, highlightReplyId, currentUserId, classId, canPin = false, channelName, channelType,
   onClose, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, getUserStatus, onSendDM, onMention,
+  channelId, onOpenActivity, activityUnread = 0, onSearch, onTogglePin, onToggleMembers, pinActive = false, membersActive = false,
   widthClassName = 'md:w-[420px]',
   hideHeader = false,
 }: ThreadPanelProps) {
@@ -438,6 +451,36 @@ export function ThreadPanel({
     }
   }, [toast]);
 
+  // 모바일 풀스크린 스레드 헤더 — 채널 헤더식: 뒤로(←) | 스레드 - {채널명} | 내 활동 | 케밥(검색·고정·멤버).
+  // 단독 드로어(embedded=false=!hideHeader)에서만 적용. embedded(허브 pane)는 RightSidebarShell이 무시.
+  const mobileThreadHeader = (
+    <div className="flex h-12 items-center gap-1 border-b border-border-strong bg-surface-panel/50 px-2">
+      <button onClick={onClose} aria-label="뒤로" className="shrink-0 rounded-lg p-2.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong">
+        <ChevronLeft size={20} />
+      </button>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground-strong">
+        스레드{channelName ? ` - ${channelName}` : ''}
+      </span>
+      {!!classId && onOpenActivity && (
+        <button onClick={onOpenActivity} aria-label="내 활동" className="relative shrink-0 rounded-lg p-2.5 text-muted-foreground hover:bg-hover hover:text-foreground-strong">
+          <AtSign size={16} />
+          {activityUnread > 0 && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-campfire-500" />}
+        </button>
+      )}
+      {channelId && (
+        <ChatHeaderActionsMenu
+          channelId={channelId}
+          isDm={channelType === 'DM'}
+          showMembers={channelType !== 'DM'}
+          active={{ pin: pinActive, members: membersActive }}
+          onSearch={onSearch}
+          onTogglePin={onTogglePin ?? noop}
+          onToggleMembers={onToggleMembers ?? noop}
+        />
+      )}
+    </div>
+  );
+
   return (
     <RightSidebarShell
       icon={<MessageSquare size={14} />}
@@ -450,6 +493,9 @@ export function ThreadPanel({
       // 허브 pane 본문(hideHeader)일 때는 모바일 fixed 드로어/backdrop 대신 pane을 채운다.
       // 채널 답글 아이콘이 여는 단독 드로어는 hideHeader 미전달 → embedded=false → 기존 모바일 드로어 유지.
       embedded={hideHeader}
+      // 모바일: 풀스크린 + 우→좌 슬라이드 + 채널식 헤더. 데스크톱은 기존 우측 패널 유지.
+      mobileFullScreen={!hideHeader}
+      mobileHeader={mobileThreadHeader}
       dropHandlers={drop.dropHandlers}
       dropOverlay={
         drop.isDragOver ? (
