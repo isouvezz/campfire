@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { MANAGEMENT_ROLES, isManagementRole } from '@campfire/shared';
+import { LECTURE_BOT_EMAIL } from '@/lib/lecture-system-message';
 
 export const POST = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -33,8 +34,11 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
   const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true } });
   await prisma.enrollment.delete({ where: { id: enrollment.id } });
 
-  // 알림봇 메시지
-  const bot = await prisma.user.findFirst({ where: { globalRole: 'BOT' } });
+  // 알림봇 메시지 — 강의 봇은 제외하고 가장 먼저 만들어진 봇(시드 알림봇)을 결정적으로 선택.
+  const bot = await prisma.user.findFirst({
+    where: { globalRole: 'BOT', email: { not: LECTURE_BOT_EMAIL } },
+    orderBy: { createdAt: 'asc' },
+  });
   if (bot) {
     const generalChannel = await prisma.channel.findFirst({ where: { classId, type: 'TEXT' } });
     if (generalChannel) {

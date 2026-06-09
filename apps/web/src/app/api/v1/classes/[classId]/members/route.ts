@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { RoleSchema, isManagementRole, type ClassRole } from '@campfire/shared';
+import { LECTURE_BOT_EMAIL } from '@/lib/lecture-system-message';
 
 // 멤버 목록 조회
 export const GET = withErrorHandler(async (req: Request, { params }: { params: Promise<{ classId: string }> }) => {
@@ -122,8 +123,12 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     data: { userId: user.id, classId, role },
   });
 
-  // 알림봇 자동 메시지
-  const bot = await prisma.user.findFirst({ where: { globalRole: 'BOT' } });
+  // 알림봇 자동 메시지 — 강의 봇은 제외하고 가장 먼저 만들어진 봇(시드 알림봇)을 결정적으로 선택.
+  // (무순서 findFirst면 강의 봇 등 다른 봇이 입퇴장 알림 작성자로 잘못 뽑힐 수 있음.)
+  const bot = await prisma.user.findFirst({
+    where: { globalRole: 'BOT', email: { not: LECTURE_BOT_EMAIL } },
+    orderBy: { createdAt: 'asc' },
+  });
   if (bot) {
     const generalChannel = await prisma.channel.findFirst({ where: { classId, type: 'TEXT' } });
     if (generalChannel) {
