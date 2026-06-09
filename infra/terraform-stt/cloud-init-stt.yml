@@ -84,15 +84,15 @@ write_files:
           labels:
             service: daglo-vosk-server-1
 
-        # daglo-2..4 — 자동 증설 대상. profile "scale"로 격리해 부팅 `docker compose up -d`가
-        # 건너뛰고, 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
+        # daglo-2..9 — 상시 가동(부팅 시 `docker compose up -d`가 함께 기동).
+        # 증설 정배: 컨테이너 1대 = 코스 3개(4번째부터 전사 누락), 9대 = 27슬롯.
+        # 분산은 슬롯 풀(allocateSlot)이 풀 등록 daglo들에 코스를 자동 분배(별도 설정 불필요).
+        # 천장: 토큰 동시 화자 ~27 — 컨테이너 늘려도 토큰 1개면 동시 ~27이 한계.
         daglo-vosk-server-2:
           extends:
             file: daglo-vosk-server.base.yml
             service: daglo-vosk-base
           container_name: daglo-vosk-server-2
-          restart: "no"
-          profiles: ["scale"]
           expose:
             - "2701"
           environment:
@@ -105,8 +105,6 @@ write_files:
             file: daglo-vosk-server.base.yml
             service: daglo-vosk-base
           container_name: daglo-vosk-server-3
-          restart: "no"
-          profiles: ["scale"]
           expose:
             - "2702"
           environment:
@@ -119,14 +117,72 @@ write_files:
             file: daglo-vosk-server.base.yml
             service: daglo-vosk-base
           container_name: daglo-vosk-server-4
-          restart: "no"
-          profiles: ["scale"]
           expose:
             - "2703"
           environment:
             - WEBSOCKET_PORT=2703
           labels:
             service: daglo-vosk-server-4
+
+        daglo-vosk-server-5:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-5
+          expose:
+            - "2704"
+          environment:
+            - WEBSOCKET_PORT=2704
+          labels:
+            service: daglo-vosk-server-5
+
+        daglo-vosk-server-6:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-6
+          expose:
+            - "2705"
+          environment:
+            - WEBSOCKET_PORT=2705
+          labels:
+            service: daglo-vosk-server-6
+
+        daglo-vosk-server-7:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-7
+          expose:
+            - "2706"
+          environment:
+            - WEBSOCKET_PORT=2706
+          labels:
+            service: daglo-vosk-server-7
+
+        daglo-vosk-server-8:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-8
+          expose:
+            - "2707"
+          environment:
+            - WEBSOCKET_PORT=2707
+          labels:
+            service: daglo-vosk-server-8
+
+        daglo-vosk-server-9:
+          extends:
+            file: daglo-vosk-server.base.yml
+            service: daglo-vosk-base
+          container_name: daglo-vosk-server-9
+          expose:
+            - "2708"
+          environment:
+            - WEBSOCKET_PORT=2708
+          labels:
+            service: daglo-vosk-server-9
 
         nginx:
           image: nginx:1.27-alpine
@@ -233,7 +289,7 @@ write_files:
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
           }
 
-          # daglo-2..4: 변수 proxy_pass — resolver로 요청 시점 해석(미가동 시 502, 무해).
+          # daglo-2..9: 변수 proxy_pass — resolver로 요청 시점 해석(미가동 시 502, 무해).
           location /daglo-2 {
             set $daglo_up daglo-vosk-server-2:2701;
             rewrite ^/daglo-2/?(.*)$ /$1 break;
@@ -259,6 +315,61 @@ write_files:
           location /daglo-4 {
             set $daglo_up daglo-vosk-server-4:2703;
             rewrite ^/daglo-4/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /daglo-5 {
+            set $daglo_up daglo-vosk-server-5:2704;
+            rewrite ^/daglo-5/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /daglo-6 {
+            set $daglo_up daglo-vosk-server-6:2705;
+            rewrite ^/daglo-6/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /daglo-7 {
+            set $daglo_up daglo-vosk-server-7:2706;
+            rewrite ^/daglo-7/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /daglo-8 {
+            set $daglo_up daglo-vosk-server-8:2707;
+            rewrite ^/daglo-8/?(.*)$ /$1 break;
+            proxy_pass http://$daglo_up;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /daglo-9 {
+            set $daglo_up daglo-vosk-server-9:2708;
+            rewrite ^/daglo-9/?(.*)$ /$1 break;
             proxy_pass http://$daglo_up;
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;

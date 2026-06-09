@@ -32,14 +32,13 @@ services:
     labels:
       service: daglo-vosk-server-1
 
-  # daglo-2..4 — 자동 증설 대상. 부팅 시엔 미가동(리코실러가 docker compose up/stop).
+  # daglo-2..9 — 상시 가동(부팅 시 `docker compose up -d`가 함께 기동).
+  # 증설 정배: 1대 = 코스 3개(4번째부터 전사 누락), 9대 = 27슬롯.
+  # 분산은 슬롯 풀(allocateSlot)이 자동 분배. 천장 = 토큰 동시 화자 ~27.
   daglo-vosk-server-2:
     image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
     container_name: daglo-vosk-server-2
-    restart: "no"
-    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
-    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
-    profiles: ["scale"]
+    restart: unless-stopped
     env_file:
       - /opt/stt/.env
     environment:
@@ -57,10 +56,7 @@ services:
   daglo-vosk-server-3:
     image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
     container_name: daglo-vosk-server-3
-    restart: "no"
-    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
-    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
-    profiles: ["scale"]
+    restart: unless-stopped
     env_file:
       - /opt/stt/.env
     environment:
@@ -78,10 +74,7 @@ services:
   daglo-vosk-server-4:
     image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
     container_name: daglo-vosk-server-4
-    restart: "no"
-    # 부팅 시 `docker compose up -d`가 건너뛰도록 profile에 격리.
-    # 리코실러가 `docker compose up -d <svc>`로 명시 시작/`stop`으로 회수.
-    profiles: ["scale"]
+    restart: unless-stopped
     env_file:
       - /opt/stt/.env
     environment:
@@ -95,6 +88,96 @@ services:
       - stt-net
     labels:
       service: daglo-vosk-server-4
+
+  daglo-vosk-server-5:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-5
+    restart: unless-stopped
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2704
+    expose:
+      - "2704"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-5
+
+  daglo-vosk-server-6:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-6
+    restart: unless-stopped
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2705
+    expose:
+      - "2705"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-6
+
+  daglo-vosk-server-7:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-7
+    restart: unless-stopped
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2706
+    expose:
+      - "2706"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-7
+
+  daglo-vosk-server-8:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-8
+    restart: unless-stopped
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2707
+    expose:
+      - "2707"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-8
+
+  daglo-vosk-server-9:
+    image: public.ecr.aws/d2o0f9y6/glob/daglo-vosk:0.0.6
+    container_name: daglo-vosk-server-9
+    restart: unless-stopped
+    env_file:
+      - /opt/stt/.env
+    environment:
+      - WEBSOCKET_HOST=0.0.0.0
+      - WEBSOCKET_PORT=2708
+    expose:
+      - "2708"
+    volumes:
+      - /opt/stt/conversations:/app/conversations
+    networks:
+      - stt-net
+    labels:
+      service: daglo-vosk-server-9
 
   nginx:
     image: nginx:1.27-alpine
