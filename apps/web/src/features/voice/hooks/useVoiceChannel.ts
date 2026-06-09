@@ -88,24 +88,16 @@ export function useVoiceChannel(socket?: Socket | null) {
     }
 
     try {
-      const results = await Promise.all(
-        ids.map(async (id) => {
-          try {
-            const res = await fetch(`/api/v1/voice/${id}/participants`);
-            if (res.ok) {
-              const json = await res.json() as { data: Participant[] };
-              return { id, data: json.data };
-            }
-          } catch { /* 폴링 — 무시 */ }
-          return { id, data: [] as Participant[] };
-        }),
-      );
-
+      // 배치 엔드포인트로 여러 채널을 1요청에 — 채널마다 단건 호출하던 요청 폭주 제거.
+      const res = await fetch(`/api/v1/voice/participants?ids=${encodeURIComponent(ids.join(','))}`);
       if (!mountedRef.current) return;
-
+      if (!res.ok) return;
+      const json = await res.json() as { data: Record<string, Participant[]> };
+      // 응답에 없는(접근 불가) 채널도 빈 배열로 채워 기존 동작과 일치.
+      const results = ids.map((id) => ({ id, data: json.data[id] ?? [] }));
       setParticipants(buildParticipantsMap(results));
     } catch {
-      // 전체 실패 — 무시
+      // 폴링 — 무시
     }
   }, []);
 
