@@ -75,15 +75,15 @@ export function FocusedAside() {
   if (ordered.length === 0) return null;
 
   return (
-    // 모바일: 하단 가로 썸네일 스트립(가로 스크롤). 데스크탑: 우측 180px 세로 사이드바.
-    // 모바일에서 세로 사이드바(180px)는 화면 폭 절반을 잡아먹어 포커스 영상이 쪼그라들었음.
-    // 모바일 가로 스트립: 명시적 w-full + min-w-0로 폭을 컨테이너에 가둔다. 미설정 시 일부
-    // 엔진(특히 Android WebView)에서 flex item의 min-width:auto가 콘텐츠 min-content로
-    // 해석돼, 참가자가 많아지면 aside가 콘텐츠 폭만큼 늘어나며 overflow-x-auto 스크롤이 깨졌다.
-    <aside className="w-full min-w-0 shrink-0 overflow-hidden sm:w-[180px] sm:overflow-y-auto sm:overflow-x-hidden">
-      <div className="flex flex-row gap-2 overflow-x-auto p-1 min-w-0 sm:flex-col sm:overflow-x-visible">
+    // 데스크탑·모바일 공통: 포커스 영상 아래 가로 썸네일 스트립(가로 스크롤).
+    // 우측 세로 사이드바(180px)는 좌우 패널이 열리면 포커스 영상 폭을 잡아먹어 하단 스트립으로 통일.
+    // 명시적 w-full + min-w-0로 폭을 컨테이너에 가둔다. 미설정 시 일부 엔진(특히 Android WebView)에서
+    // flex item의 min-width:auto가 콘텐츠 min-content로 해석돼, 참가자가 많아지면 aside가 콘텐츠
+    // 폭만큼 늘어나며 overflow-x-auto 스크롤이 깨졌다.
+    <aside className="w-full min-w-0 shrink-0 overflow-hidden">
+      <div className="flex flex-row gap-2 overflow-x-auto p-1 min-w-0">
         {ordered.map((p) => (
-          <div key={p.identity} className="h-20 w-28 shrink-0 sm:h-auto sm:w-auto">
+          <div key={p.identity} className="h-20 w-28 shrink-0">
             <Tile participant={p} />
           </div>
         ))}
@@ -176,7 +176,7 @@ const Tile = memo(function Tile({ participant }: { participant: LocalParticipant
   if (cameraOn && camPub) {
     return (
       // 본인 카메라는 셀카처럼 좌우반전(미러) — 강의 본인 타일·CameraPiP과 동일. 상대는 미러 안 함.
-      <div className={`relative h-full w-full sm:h-auto sm:aspect-video shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover ${participant.isLocal ? '[&_video]:-scale-x-100' : ''}`}>
+      <div className={`relative h-full w-full shrink-0 overflow-hidden rounded-lg bg-zinc-900 [&_.lk-participant-metadata]:!text-[11px] [&_.lk-participant-name]:!text-[11px] [&_.lk-participant-tile]:!h-full [&_.lk-participant-tile]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:!object-cover ${participant.isLocal ? '[&_video]:-scale-x-100' : ''}`}>
         <ParticipantTile trackRef={{ participant, publication: camPub, source: Track.Source.Camera }} />
         {participant.isLocal && localFace && <FaceOverlay state={localFace} variant="dot" mirrored />}
       </div>
@@ -185,7 +185,7 @@ const Tile = memo(function Tile({ participant }: { participant: LocalParticipant
 
   // skeleton — 카메라 OFF 또는 publication 없음
   return (
-    <div className="flex h-full w-full sm:h-auto sm:aspect-video shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-zinc-900 text-xs text-zinc-400">
+    <div className="flex h-full w-full shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-zinc-900 text-xs text-zinc-400">
       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-700 text-base font-bold text-zinc-300">
         {initial}
       </div>

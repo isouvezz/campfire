@@ -689,8 +689,7 @@ function FullRoomBody({
 }
 
 /** 활성 화자 강조 레이아웃 — 사용자 pin 우선, 그 다음 화면 공유, 그 다음 마지막으로 말한 사람의 카메라.
- *  데스크탑: focused(좌) + 180px 세로 사이드바(우, 세로 스크롤).
- *  모바일: focused(상) + h-28 가로 캐러셀(하, 가로 스크롤). */
+ *  데스크탑·모바일 공통: focused(상) + 가로 썸네일 스트립(하, 가로 스크롤). */
 function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: PinnedTrack; onTogglePin: (identity: string, source: Track.Source) => void; onExitFocus: () => void }) {
   const allTracks = useTracks(
     [
@@ -766,9 +765,10 @@ function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: Pinne
   );
 
   return (
-    // 모바일: 세로 배치(포커스 영상 위 + 가로 썸네일 스트립 아래).
-    // 데스크탑: 가로 배치(포커스 좌 + 세로 사이드바 우).
-    <div className="flex flex-col sm:flex-row flex-1 overflow-hidden p-2 gap-2">
+    // 데스크탑·모바일 공통: 세로 배치(포커스 영상 위 + 가로 썸네일 스트립 아래).
+    // 좌우 패널(채널 사이드바·강의 채팅)이 열려 영상 폭이 좁아져도 포커스 영상이 전체 폭을 쓰도록
+    // 우측 세로 사이드바 대신 항상 하단 스트립으로 통일.
+    <div className="flex flex-col flex-1 overflow-hidden p-2 gap-2">
       {focusedArea}
       <FocusedAside />
     </div>
@@ -779,6 +779,8 @@ function FocusParticipants({ pinned, onTogglePin, onExitFocus }: { pinned: Pinne
  *  강사·수강생 모두 동일 위치/스타일, 강사 전용 항목은 isModerator일 때만 노출. */
 function MoreActionsMenu({
   isModerator,
+  compact,
+  showLabels,
   layout,
   onToggleLayout,
   birdsEye,
@@ -799,6 +801,8 @@ function MoreActionsMenu({
   onCloseLecture,
 }: {
   isModerator: boolean;
+  compact?: boolean;
+  showLabels?: boolean;
   layout?: VideoLayout;
   onToggleLayout?: () => void;
   birdsEye?: boolean;
@@ -849,10 +853,10 @@ function MoreActionsMenu({
         onClick={() => setOpen((v) => !v)}
         aria-label="더보기"
         aria-expanded={open}
-        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-control/50 sm:px-3.5 sm:py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-control-strong hover:text-foreground-strong"
+        className={`flex items-center justify-center gap-1.5 rounded-full bg-control/50 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-control-strong hover:text-foreground-strong ${compact ? 'h-11 w-11' : 'px-3.5 py-2'}`}
       >
         <MoreHorizontal size={15} />
-        <span className="hidden lg:inline">더보기</span>
+        {showLabels && <span>더보기</span>}
       </button>
       <PortalPopover
         open={open}
@@ -861,42 +865,42 @@ function MoreActionsMenu({
         align="right"
         panelClassName="max-h-[calc(100vh-5rem)] w-56 overflow-y-auto rounded-lg border border-control bg-surface-raised py-1 shadow-xl"
       >
-            {/* 모바일 전용 리액션 이모지 행 */}
-            <div className="sm:hidden border-b border-control/60 px-2 py-1.5">
-              <p className="mb-1 px-1 text-[10px] text-subtle-foreground">리액션</p>
-              <div className="flex gap-0.5">
-                {REACTION_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    onClick={() => void sendReaction(emoji)}
-                    className="flex-1 rounded py-1 text-xl transition-transform hover:scale-125"
-                    aria-label={`${emoji} 리액션`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {/* 손들기·화면공유 — 모바일에서만 메뉴에 노출(데스크톱은 컨트롤바에 직접 버튼). 모바일 하단 버튼 과밀 완화. */}
-            {onToggleHand && (
-              <div className="sm:hidden">
-                <MenuItem
-                  icon={<Hand size={14} className={handRaised ? 'text-amber-500' : undefined} />}
-                  label={handRaised ? '손 내리기' : '손 들기'}
-                  active={handRaised}
-                  onClick={handle(onToggleHand)}
-                />
+            {/* 좁을 때 전용 리액션 이모지 행 — 컨트롤바에서 리액션이 빠지므로 메뉴로 노출.
+                (⋯ 메뉴는 PortalPopover로 body에 portal돼 스테이지 컨테이너 밖이라 CSS 컨테이너쿼리가
+                닿지 않음 → 뷰포트 sm:hidden 대신 JS compact로 표시 분기.) */}
+            {compact && (
+              <div className="border-b border-control/60 px-2 py-1.5">
+                <p className="mb-1 px-1 text-[10px] text-subtle-foreground">리액션</p>
+                <div className="flex gap-0.5">
+                  {REACTION_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      onClick={() => void sendReaction(emoji)}
+                      className="flex-1 rounded py-1 text-xl transition-transform hover:scale-125"
+                      aria-label={`${emoji} 리액션`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
-            {onToggleScreenShare && (
-              <div className="sm:hidden">
-                <MenuItem
-                  icon={isScreenOn ? <MonitorOff size={14} /> : <MonitorUp size={14} />}
-                  label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
-                  active={isScreenOn}
-                  onClick={handle(onToggleScreenShare)}
-                />
-              </div>
+            {/* 손들기·화면공유 — 좁을 때만 메뉴에 노출(넓으면 컨트롤바에 직접 버튼). 하단 버튼 과밀 완화. */}
+            {compact && onToggleHand && (
+              <MenuItem
+                icon={<Hand size={14} className={handRaised ? 'text-amber-500' : undefined} />}
+                label={handRaised ? '손 내리기' : '손 들기'}
+                active={handRaised}
+                onClick={handle(onToggleHand)}
+              />
+            )}
+            {compact && onToggleScreenShare && (
+              <MenuItem
+                icon={isScreenOn ? <MonitorOff size={14} /> : <MonitorUp size={14} />}
+                label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
+                active={isScreenOn}
+                onClick={handle(onToggleScreenShare)}
+              />
             )}
             {onToggleLayout && (
               <MenuItem
@@ -1070,6 +1074,29 @@ function VideoControlBar({
   const [callMessage, setCallMessage] = useState('수업이 곧 시작됩니다. 강의실로 들어와 주세요! 🔔');
   const [callSending, setCallSending] = useState(false);
   const callTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // 컨트롤바 가용 폭 측정 — 뷰포트가 아니라 "영상 영역(컨트롤바)" 실제 폭 기준 반응형.
+  // 좌우 패널(채널 사이드바·강의 채팅)이 열려 영상 영역이 좁아진 작은 노트북에서, 뷰포트는 넓어도
+  // 버튼이 깨지던 문제 해결. compact=모바일식(아이콘만+보조버튼 ⋯메뉴), showLabels=텍스트 라벨.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barWidth, setBarWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    // border-box(=패딩 포함 가용 폭) 기준 측정. content-box(contentRect)로 재면 compact가 좌우 패딩
+    // (px-4↔px-2, 16px 차)을 바꿔 측정값이 흔들려 600 경계에서 무한 토글이 난다(RO loop 에러).
+    // border-box는 패딩 변화와 무관하므로 피드백 루프가 끊긴다.
+    const measure = (w?: number) => { if (w) setBarWidth(w); };
+    measure(el.offsetWidth); // 첫 측정 — RO 첫 콜백 전에 가용 폭 반영(초기 플래시 완화)
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      measure(entries[0]?.borderBoxSize?.[0]?.inlineSize ?? el.offsetWidth);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const compact = barWidth !== null && barWidth < 600;
+  const showLabels = barWidth !== null && barWidth >= 860;
 
   // 호출 다이얼로그가 열리면 메시지 입력란에 포커스
   useEffect(() => {
@@ -1249,77 +1276,81 @@ function VideoControlBar({
 
   return (
     <>
-    <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-1.5 overflow-x-auto border-t border-border-strong bg-surface-panel px-2 sm:px-4 py-2 min-h-[60px] pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-      {/* 마이크 — 모바일은 아이콘만(44px 터치 타깃), sm+에서 텍스트·디바이스 드롭다운 */}
+    <div ref={barRef} className={`flex flex-nowrap items-center justify-center overflow-x-auto border-t border-border-strong bg-surface-panel py-2 min-h-[60px] pb-[calc(0.5rem+env(safe-area-inset-bottom))] ${compact ? 'gap-2 px-2' : 'gap-1.5 px-4'}`}>
+      {/* 마이크 — 좁을 때 아이콘만(44px 터치 타깃), 넓으면 텍스트·디바이스 드롭다운 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isMicOn ? 'bg-control' : 'bg-red-600/80'}`}>
         <button
           onClick={() => { void handleToggleMic(); }}
-          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isMicOn ? 'text-foreground-strong' : 'text-white'}`}
+          className={`flex items-center justify-center gap-1.5 text-[13px] font-medium ${compact ? 'h-11 w-11' : 'py-2 pl-3.5 pr-1'} ${isMicOn ? 'text-foreground-strong' : 'text-white'}`}
           aria-label={isMicOn ? '마이크 끄기' : '마이크 켜기'}
         >
           {isMicOn ? <Mic size={15} /> : <MicOff size={15} />}
-          <span className="hidden lg:inline">{isMicOn ? '마이크' : '음소거'}</span>
+          {showLabels && <span>{isMicOn ? '마이크' : '음소거'}</span>}
         </button>
-        <div className="hidden sm:block h-4 w-px bg-control-strong/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="audioinput" /></div>
+        {!compact && <div className="h-4 w-px bg-control-strong/40" />}
+        {!compact && <div><DeviceDropdown kind="audioinput" /></div>}
       </div>
 
       {/* 카메라 — OFF 시 bg-zinc-700으로 mic-off처럼 뚜렷하게 구분 */}
       <div className={`flex items-center rounded-full transition-colors shrink-0 ${isCamOn ? 'bg-control' : 'bg-zinc-700'}`}>
         <button
           onClick={() => { void handleToggleCam(); }}
-          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 sm:py-2 sm:pl-3.5 sm:pr-1 text-[13px] font-medium ${isCamOn ? 'text-foreground-strong' : 'text-zinc-400'}`}
+          className={`flex items-center justify-center gap-1.5 text-[13px] font-medium ${compact ? 'h-11 w-11' : 'py-2 pl-3.5 pr-1'} ${isCamOn ? 'text-foreground-strong' : 'text-zinc-400'}`}
           aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         >
           {isCamOn ? <VideoIcon size={15} /> : <VideoOff size={15} />}
-          <span className="hidden lg:inline">{isCamOn ? '카메라' : '카메라 끔'}</span>
+          {showLabels && <span>{isCamOn ? '카메라' : '카메라 끔'}</span>}
         </button>
-        <div className="hidden sm:block h-4 w-px bg-control-strong/40" />
-        <div className="hidden sm:block"><DeviceDropdown kind="videoinput" /></div>
+        {!compact && <div className="h-4 w-px bg-control-strong/40" />}
+        {!compact && <div><DeviceDropdown kind="videoinput" /></div>}
       </div>
 
-      {/* 화면 공유 — 데스크톱(sm↑)만 컨트롤바에 노출. 모바일은 ⋯ 메뉴로 이동(하단 버튼 과밀 완화). */}
-      <button
-        onClick={toggleScreenShare}
-        className={`hidden sm:flex h-11 w-11 sm:h-auto sm:w-auto items-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 justify-center ${
-          isScreenOn
-            ? 'bg-blue-600 text-white hover:bg-blue-500'
-            : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
-        }`}
-        title={isScreenOn ? '공유 중지' : '화면 공유 (소리를 같이 송출하려면 "탭" + "탭 오디오 공유" 체크)'}
-        aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
-      >
-        {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
-        <span className="hidden lg:inline">{isScreenOn ? '공유 중지' : '화면 공유'}</span>
-      </button>
+      {/* 화면 공유 — 넓을 때만 컨트롤바에 노출. 좁으면 ⋯ 메뉴로 이동(하단 버튼 과밀 완화). */}
+      {!compact && (
+        <button
+          onClick={toggleScreenShare}
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 justify-center ${
+            isScreenOn
+              ? 'bg-blue-600 text-white hover:bg-blue-500'
+              : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
+          }`}
+          title={isScreenOn ? '공유 중지' : '화면 공유 (소리를 같이 송출하려면 "탭" + "탭 오디오 공유" 체크)'}
+          aria-label={isScreenOn ? '화면 공유 중지' : '화면 공유'}
+        >
+          {isScreenOn ? <MonitorOff size={15} /> : <MonitorUp size={15} />}
+          {showLabels && <span>{isScreenOn ? '공유 중지' : '화면 공유'}</span>}
+        </button>
+      )}
 
-      <div className="hidden sm:block mx-1 h-6 w-px bg-control" />
-      {/* 리액션은 모바일에서 숨김 — 폭 우선순위 낮음 (MoreActionsMenu에서 향후 통합 가능) */}
-      <div className="hidden sm:block shrink-0"><ReactionPicker /></div>
-      {/* 손 들기 — 데스크톱(sm↑)만 컨트롤바에 노출. 모바일은 ⋯ 메뉴로 이동. */}
-      <button
-        onClick={toggleHand}
-        aria-label={handRaised ? '손 내리기' : '손 들기'}
-        className={`hidden sm:flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
-          handRaised
-            ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
-            : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
-        }`}
-      >
-        <Hand size={15} className={handRaised ? 'animate-pulse' : ''} />
-        <span className="hidden lg:inline">{handRaised ? '손 내리기' : '손 들기'}</span>
-      </button>
+      {!compact && <div className="mx-1 h-6 w-px bg-control" />}
+      {/* 리액션은 좁을 때 숨김 — 폭 우선순위 낮음 (⋯ 메뉴에 모바일 리액션 행으로 노출) */}
+      {!compact && <div className="shrink-0"><ReactionPicker /></div>}
+      {/* 손 들기 — 넓을 때만 컨트롤바에 노출. 좁으면 ⋯ 메뉴로 이동. */}
+      {!compact && (
+        <button
+          onClick={toggleHand}
+          aria-label={handRaised ? '손 내리기' : '손 들기'}
+          className={`flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors shrink-0 ${
+            handRaised
+              ? 'bg-amber-500 text-zinc-900 hover:bg-amber-400'
+              : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong'
+          }`}
+        >
+          <Hand size={15} className={handRaised ? 'animate-pulse' : ''} />
+          {showLabels && <span>{handRaised ? '손 내리기' : '손 들기'}</span>}
+        </button>
+      )}
 
       {onToggleChat && (
         <button
           onClick={onToggleChat}
           aria-label={chatOpen ? '채팅 닫기' : '채팅 열기'}
-          className={`flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 sm:py-2 text-[13px] font-medium transition-colors shrink-0 ${
+          className={`flex items-center justify-center gap-1.5 rounded-full text-[13px] font-medium transition-colors shrink-0 ${compact ? 'h-11 w-11' : 'px-3.5 py-2'} ${
             chatOpen ? 'bg-orange-500/20 text-orange-700 dark:text-orange-300 hover:bg-orange-500/30' : 'bg-control/50 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:hover:text-white'
           }`}
         >
           <MessageSquare size={15} />
-          <span className="hidden lg:inline">채팅</span>
+          {showLabels && <span>채팅</span>}
         </button>
       )}
 
@@ -1327,6 +1358,8 @@ function VideoControlBar({
       <div className="shrink-0">
         <MoreActionsMenu
           isModerator={!!showRecording}
+          compact={compact}
+          showLabels={showLabels}
           layout={layout}
           onToggleLayout={onToggleLayout}
           birdsEye={birdsEye}
@@ -1361,16 +1394,16 @@ function VideoControlBar({
       </div>
 
       {/* 퇴장 */}
-      <div className="hidden sm:block mx-1 h-6 w-px bg-control" />
+      {!compact && <div className="mx-1 h-6 w-px bg-control" />}
       <button
         onClick={() => setConfirmState(isSoleModerator
           ? { message: '현재 참여 중인 유일한 강사입니다. 나가면 강의가 자동 종료됩니다. 계속할까요?', onConfirm: () => { setConfirmState(null); onDisconnect(); }, confirmLabel: '강의 종료' }
           : { message: '강의에서 나가시겠습니까?', onConfirm: () => { setConfirmState(null); onDisconnect(); }, confirmLabel: '나가기' })}
-        className="flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full bg-red-600 sm:px-4 sm:py-2 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0"
+        className={`flex items-center justify-center gap-1.5 rounded-full bg-red-600 text-[13px] font-medium text-white hover:bg-red-500 transition-colors shrink-0 ${compact ? 'h-11 w-11' : 'px-4 py-2'}`}
         aria-label="퇴장"
       >
         <PhoneOff size={15} />
-        <span className="hidden lg:inline">퇴장</span>
+        {showLabels && <span>퇴장</span>}
       </button>
 
       <MediaSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
