@@ -1386,7 +1386,7 @@ export function AppShell() {
                 query={searchView.query}
                 classId={selectedClassId}
                 channels={searchableChannels}
-                onNavigate={({ channelId, messageId, classId, isDirectMessage }) => {
+                onNavigate={({ channelId, messageId, parentMessageId, classId, isDirectMessage }) => {
                   const ch = channels.find((c) => c.id === channelId);
                   // 결과의 실제 classId·채널 type을 권위로 사용 — 다른 클래스/DM 결과가 활성 클래스로 잘못 열리던 문제 방지(알림과 동일).
                   const { url } = notificationTarget({
@@ -1397,8 +1397,13 @@ export function AppShell() {
                     activeClassId: selectedClassId,
                   });
                   router.push(url);
-                  // 채널 전환 완료 후 승격 — 다른 채널 결과 클릭 시 이전 채널로 context 오발사 방지.
-                  setPendingTarget({ channelId, messageId });
+                  if (parentMessageId) {
+                    // 스레드 답글: 메인 본문이 아니라 스레드 패널을 열고 해당 답글로 스크롤(알림 경로와 동일).
+                    setPendingThread({ channelId, parentMessageId, replyId: messageId });
+                  } else {
+                    // 일반 메시지: 채널 전환 완료 후 승격 — 다른 채널 결과 클릭 시 이전 채널로 context 오발사 방지.
+                    setPendingTarget({ channelId, messageId });
+                  }
                   setSearchView(null);
                 }}
                 onClose={() => setSearchView(null)}

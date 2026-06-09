@@ -556,6 +556,8 @@ export interface SearchResult {
   classId: string;
   content: string;
   createdAt: string;
+  /** 스레드 답글이면 부모(루트) 메시지 id. 최상위 메시지면 null. 클릭 시 스레드 패널로 점프. */
+  threadId: string | null;
 }
 
 /** 검색 결과 화면 페이지당 로드 건수(무한 스크롤). */

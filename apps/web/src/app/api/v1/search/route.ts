@@ -17,6 +17,7 @@ interface SearchResultRow {
   channel_name: string;
   channel_type: string;
   class_id: string;
+  thread_id: string | null;
 }
 
 /** 검색어를 tsquery 문자열로 변환 (접두사 매칭) */
@@ -69,7 +70,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const tsQuery = buildTsQuery(q);
 
-  let rawData: { id: string; channelId: string; channelName: string; userId: string; userName: string; userAvatar: string | null; channelType: string; content: string; createdAt: string }[];
+  let rawData: { id: string; channelId: string; channelName: string; userId: string; userName: string; userAvatar: string | null; channelType: string; classId: string; content: string; createdAt: string; threadId: string | null }[];
 
   // 추가 필터 SQL 조각 — FTS와 ILIKE 두 분기에서 공통 사용.
   const fromFilter = validFrom ? Prisma.sql`AND m.created_at >= ${validFrom}` : Prisma.empty;
@@ -87,7 +88,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     try {
       // PostgreSQL FTS 쿼리
       const rows = await prisma.$queryRaw<SearchResultRow[]>`
-        SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at,
+        SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at, m.thread_id,
                u.name AS user_name, u.avatar_url AS user_avatar,
                c.name AS channel_name, c.type AS channel_type, c.class_id AS class_id
         FROM messages m
@@ -120,6 +121,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
         classId: r.class_id,
         content: r.content,
         createdAt: r.created_at.toISOString(),
+        threadId: r.thread_id,
       }));
     } catch {
       // FTS 실패 시 ILIKE 폴백
@@ -176,7 +178,7 @@ async function searchWithLike(
     : Prisma.empty;
 
   const rows = await prisma.$queryRaw<SearchResultRow[]>`
-    SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at,
+    SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at, m.thread_id,
            u.name AS user_name, u.avatar_url AS user_avatar,
            c.name AS channel_name, c.type AS channel_type, c.class_id AS class_id
     FROM messages m
@@ -206,5 +208,6 @@ async function searchWithLike(
     classId: r.class_id,
     content: r.content,
     createdAt: r.created_at.toISOString(),
+    threadId: r.thread_id,
   }));
 }
