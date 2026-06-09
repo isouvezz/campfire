@@ -291,7 +291,22 @@ cpu_cost: { max_cpu_utilization: 0.5, room_composite_cpu_cost: 1.5 }
 
 ## 5. STT (193.123.236.110 / 10.0.0.102) + campfire-stt.dev.projectlion.io
 
-### 5.1 배포
+### 5.1 배포 — `setup-stt-dev.sh` (자동화 완료, 2026-06-09)
+
+VM은 세미님이 콘솔로 이미 생성(Ubuntu/amd64, Docker 기설치)했으므로 terraform-create 대신
+**`infra/terraform-stt/setup-stt-dev.sh`** 로 기존 VM에 cloud-init 청사진을 dev 값으로 적용한다.
+```bash
+cp infra/terraform-stt/.env.stt.dev.example infra/terraform-stt/.env.stt.dev
+# → DAGLO_API_KEY, STT_CALLBACK_SECRET, OCI_ACCESS/SECRET_KEY (Vault) 기입
+./infra/terraform-stt/setup-stt-dev.sh         # 기본 193.123.236.110
+```
+처리: 설정 렌더(dev 도메인/버킷/콜백) → 전송 → sudo 설치(.env 0600·systemd·self-signed CN=campfire-stt.dev)
+→ `docker compose up` → uploader(5분)·autoscaler(15초) 타이머 → healthz.
+**✅ 사전준비 완료**: daglo-vosk 이미지(8.85GB)·nginx·node-exporter pull, stt-net·디렉터리 생성 (배포 시간 단축).
+**남은 입력**: Vault 4값(daglo key·callback·oci access/secret) + 인바운드 443 NSG + certbot(정식 TLS).
+
+<details><summary>(참고) terraform 경로 — 신규 VM 생성 시</summary>
+
 `infra/terraform-stt/` 모듈 재사용. dev용 `terraform.tfvars`:
 ```
 compartment_ocid = "<campfire-dev compartment>"
@@ -304,6 +319,7 @@ oci_access_key/secret_key = "<vault>"
 ```
 > 이미 VM이 콘솔로 떠있으므로, terraform import 대신 cloud-init-stt.yml 내용을 STT VM에 직접 적용(수동)이 빠를 수 있음.
 > daglo-vosk 컨테이너 + nginx(WSS) + uploader/autoscaler systemd.
+</details>
 
 ### 5.2 네트워크 / TLS
 - 아웃바운드 9081(Daglo gRPC) — 세미님이 NSG에 추가함(인벤토리 메모). 인바운드 443(WSS) 확인.

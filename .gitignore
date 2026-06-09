@@ -16,6 +16,8 @@ dist/
 # dev 배포용 실제 .env (Vault 값 채워 사용 — 절대 커밋 금지). 템플릿(.env.dev.example)만 추적.
 .env.dev
 !.env.dev.example
+.env.stt.dev
+!.env.stt.dev.example
 
 # IDE
 .idea/
