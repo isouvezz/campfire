@@ -323,23 +323,17 @@ export interface PanelParticipant {
 }
 
 /**
- * 참가자 목록 정렬 — 본인 → 손 든 사람(오래된 순) → 이름순(localeCompare).
+ * 참가자 패널 정렬 — 본인 맨 위, 그 외에는 이름 가나다(ko)순. (TASK-6204)
  *
- * `name`이 비어 있으면 `identity`를 폴백으로 사용. 정렬은 stable이 아니지만 사람들이
- * 동시에 손을 들었을 때 timestamp가 같으면 이름 비교로 자연 결정된다.
- *
- * Why: 본인이 항상 맨 위에 있어야 mute 토글 같은 셀프 액션 접근성이 일정. 손 든 사람을
- * 묶어두지 않으면 강사 시점에서 "누가 손 들었지?" 스캔 비용이 커진다. 같은 정렬을 두 번
- * 작성하면 본인 우선/손 우선 boundary 회귀가 패널마다 다르게 발생할 수 있어 단일 source.
+ * `name`이 비어 있으면 `identity`를 폴백으로 사용. 본인을 맨 위에 고정해 mute 토글 같은
+ * 셀프 액션 접근성을 일정하게 유지하고, 나머지는 미참가 명단과 동일한 가나다('ko') 순으로
+ * 정렬해 명단 탐색을 예측 가능하게 한다. (이전엔 손 든 사람을 위로 띄웠으나 패널 명단에선 제외.)
  */
 export function sortParticipantsForPanel<T extends PanelParticipant>(participants: readonly T[]): T[] {
   return [...participants].sort((a, b) => {
     if (a.isLocal) return -1;
     if (b.isLocal) return 1;
-    const ah = handRaisedAt(a.attributes?.['handRaised']);
-    const bh = handRaisedAt(b.attributes?.['handRaised']);
-    if (ah !== bh) return ah - bh;
-    return (a.name ?? a.identity).localeCompare(b.name ?? b.identity);
+    return (a.name ?? a.identity).localeCompare(b.name ?? b.identity, 'ko');
   });
 }
 

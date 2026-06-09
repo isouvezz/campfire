@@ -458,33 +458,27 @@ describe('sortParticipantsForPanel', () => {
     return { isLocal: false, identity: 'x', name: undefined, attributes: undefined, ...over };
   }
 
-  it('본인은 항상 맨 앞 (다른 사람이 손을 들어도)', () => {
-    const local = p({ isLocal: true, identity: 'me', name: 'Me' });
-    const other = p({ identity: 'a', name: 'Alice', attributes: { handRaised: '1000' } });
+  it('본인은 항상 맨 앞 (이름 가나다와 무관하게)', () => {
+    const local = p({ isLocal: true, identity: 'me', name: '나' });
+    const other = p({ identity: 'a', name: '가' }); // '가' < '나' 지만 본인이 우선
     const sorted = sortParticipantsForPanel([other, local]);
     expect(sorted[0]).toBe(local);
     expect(sorted[1]).toBe(other);
   });
 
-  it('손 든 사람은 안 든 사람보다 앞', () => {
-    const a = p({ identity: 'a', name: 'Alice' });
-    const b = p({ identity: 'b', name: 'Bob', attributes: { handRaised: '1000' } });
+  it('본인 외에는 손 들었는지와 무관하게 이름 가나다순 (TASK-6204)', () => {
+    const a = p({ identity: 'a', name: '나' });
+    const b = p({ identity: 'b', name: '가', attributes: { handRaised: '1000' } }); // 손 들어도 우선 아님
     const sorted = sortParticipantsForPanel([a, b]);
-    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
+    expect(sorted.map((x) => x.name)).toEqual(['가', '나']);
   });
 
-  it('둘 다 손 들면 오래된 timestamp 먼저', () => {
-    const a = p({ identity: 'a', attributes: { handRaised: '2000' } });
-    const b = p({ identity: 'b', attributes: { handRaised: '1000' } });
-    const sorted = sortParticipantsForPanel([a, b]);
-    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
-  });
-
-  it('타이브레이크 — 둘 다 손 안 들었으면 이름순(localeCompare)', () => {
-    const a = p({ identity: 'a', name: 'Charlie' });
-    const b = p({ identity: 'b', name: 'Alice' });
-    const sorted = sortParticipantsForPanel([a, b]);
-    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
+  it('한글 이름 가나다(ko) 정렬', () => {
+    const a = p({ identity: 'a', name: '다현' });
+    const b = p({ identity: 'b', name: '가영' });
+    const c = p({ identity: 'c', name: '나라' });
+    const sorted = sortParticipantsForPanel([a, b, c]);
+    expect(sorted.map((x) => x.name)).toEqual(['가영', '나라', '다현']);
   });
 
   it('이름이 비어 있으면 identity로 폴백 정렬', () => {
@@ -503,13 +497,6 @@ describe('sortParticipantsForPanel', () => {
 
   it('빈 배열은 빈 배열', () => {
     expect(sortParticipantsForPanel([])).toEqual([]);
-  });
-
-  it("'false' 리터럴은 손 안 든 상태로 분류 (handRaisedAt 위임)", () => {
-    const a = p({ identity: 'a', name: 'Alice', attributes: { handRaised: 'false' } });
-    const b = p({ identity: 'b', name: 'Bob', attributes: { handRaised: '1000' } });
-    const sorted = sortParticipantsForPanel([a, b]);
-    expect(sorted.map((x) => x.identity)).toEqual(['b', 'a']);
   });
 });
 
