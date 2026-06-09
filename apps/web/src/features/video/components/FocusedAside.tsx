@@ -83,7 +83,7 @@ export function FocusedAside() {
     <aside className="w-full min-w-0 shrink-0 overflow-hidden">
       <div className="flex flex-row gap-2 overflow-x-auto p-1 min-w-0">
         {ordered.map((p) => (
-          <div key={p.identity} className="h-20 w-28 shrink-0">
+          <div key={p.identity} className="h-20 w-28 md:h-24 md:w-36 lg:h-28 lg:w-40 shrink-0">
             <Tile participant={p} />
           </div>
         ))}
