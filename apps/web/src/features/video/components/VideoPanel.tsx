@@ -128,7 +128,13 @@ export function VideoPanel({
     return withChat(
       <div className="flex h-full">
         <div className="min-w-0 flex-1">
+          {/* key=mode: viewer→publisher 전환(카메라 모드로 전환=takeover) 시 VideoRoom을 remount해
+              LiveKit 룸을 새 publisher 토큰으로 깨끗이 재연결시킨다. token만 바꾸면 livekit-client
+              Room.connect()가 "이미 connected"로 no-op이라 viewer 권한(canPublish:false)이 그대로 남아
+              카메라 켜기가 "insufficient permissions"로 실패함. unmount의 room.disconnect()는 완전 async라
+              Disconnected 이벤트가 리스너 제거 후 발화 → 스퓨리어스 강의 종료 없음. */}
           <VideoRoom
+            key={connection.mode}
             token={connection.token}
             serverUrl={connection.livekitUrl}
             mode={isActiveTab ? 'full' : 'pip'}
