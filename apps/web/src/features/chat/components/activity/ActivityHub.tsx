@@ -25,8 +25,8 @@ function ActivityPaneHeader({ leading, icon, title, onTitleClick, close, closeMo
         {leading}
         {icon && <span className="text-muted-foreground">{icon}</span>}
         {title != null && (onTitleClick
-          ? <button type="button" onClick={onTitleClick} className="truncate text-sm font-semibold text-foreground-strong hover:underline">{title}</button>
-          : <h3 className="truncate text-sm font-semibold text-foreground-strong">{title}</h3>)}
+          ? <button type="button" onClick={onTitleClick} className="truncate text-sm font-medium md:text-base md:font-bold text-foreground-strong hover:underline">{title}</button>
+          : <h3 className="truncate text-sm font-medium md:text-base md:font-bold text-foreground-strong">{title}</h3>)}
       </div>
       {close && (
         <button type="button" aria-label={close.label} onClick={close.onClick} className={`rounded-md p-1 text-muted-foreground hover:text-foreground-strong ${closeMobileOnly ? 'md:hidden' : ''}`}>
