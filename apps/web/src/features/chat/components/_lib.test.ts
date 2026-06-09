@@ -40,6 +40,7 @@ import {
   formatFileSize,
   formatFullDateTime,
   formatRelativeTime,
+  formatActivityTime,
   formatReplyCountLabel,
   formatSearchResultDateTime,
   dmPartnerId,
@@ -176,6 +177,32 @@ describe('formatRelativeTime', () => {
     // 동일 iso로 호출 직전과 직후 시각 차이는 ms 단위 → 둘 다 "방금"이어야 결정적.
     const iso = new Date().toISOString();
     expect(formatRelativeTime(iso)).toBe('방금');
+  });
+});
+
+describe('formatActivityTime', () => {
+  const now = new Date('2026-05-09T12:00:00.000Z').getTime();
+
+  it('uses relative time within 24h (delegates to formatRelativeTime)', () => {
+    const iso = new Date(now - 3 * 60 * 60_000).toISOString();
+    expect(formatActivityTime(iso, now)).toBe('3시간 전');
+  });
+
+  it('returns "방금" within 24h for very recent', () => {
+    expect(formatActivityTime(new Date(now - 10_000).toISOString(), now)).toBe('방금');
+  });
+
+  it('shows month/day (no time) at >= 24h in the same year', () => {
+    const iso = new Date(now - 25 * 60 * 60_000).toISOString(); // 2026-05-08
+    const out = formatActivityTime(iso, now);
+    expect(out).toMatch(/월.*일/);
+    expect(out).not.toMatch(/오전|오후|:/); // 시각 미포함
+  });
+
+  it('includes the year for items from a different year', () => {
+    const iso = new Date('2025-12-01T03:00:00.000Z').toISOString();
+    const out = formatActivityTime(iso, now);
+    expect(out).toMatch(/2025/);
   });
 });
 

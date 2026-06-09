@@ -7,7 +7,7 @@ import { normalizeThread, normalizeDm } from '../../../lib/activity';
 vi.mock('@/components/ui/Avatar', () => ({
   Avatar: ({ name }: { name: string }) => <span>{name}</span>,
 }));
-vi.mock('../../_lib', () => ({ formatRelativeTime: () => '방금 전' }));
+vi.mock('../../_lib', () => ({ formatRelativeTime: () => '방금 전', formatActivityTime: () => '방금 전' }));
 
 afterEach(() => { cleanup(); });
 

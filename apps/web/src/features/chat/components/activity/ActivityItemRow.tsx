@@ -2,7 +2,7 @@
 
 import { mentionLinksToPlainText } from '@campfire/shared';
 import { Avatar } from '@/components/ui/Avatar';
-import { formatRelativeTime } from '../_lib';
+import { formatActivityTime } from '../_lib';
 import type { ActivityItem } from '../../lib/activity';
 
 function title(item: ActivityItem): string {
@@ -61,7 +61,7 @@ export function ActivityItemRow({
             <span className="truncate text-xs text-subtle-foreground">#{item.channelName}</span>
           )}
           <span className="ml-auto shrink-0 text-xs text-subtle-foreground">
-            {formatRelativeTime(new Date(item.sortTime).toISOString())}
+            {formatActivityTime(new Date(item.sortTime).toISOString())}
           </span>
           {item.unread && (
             <span data-testid="activity-unread-dot" className="size-2 shrink-0 rounded-full bg-orange-500" />

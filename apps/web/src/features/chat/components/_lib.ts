@@ -60,6 +60,21 @@ export function formatRelativeTime(iso: string, now: number = Date.now()): strin
   return formatTime(iso);
 }
 
+/**
+ * 활동 목록(내 활동) 타임스탬프 — 24시간 내는 상대시간("n시간 전"),
+ * 그 이상은 날짜로 표시(올해: "6월 7일", 다른 해: "2025. 12. 1.").
+ * formatRelativeTime은 24h 초과 시 시각만("오후 02:53") 보여줘 언제인지 알 수 없으므로 목록 전용으로 분리.
+ */
+export function formatActivityTime(iso: string, now: number = Date.now()): string {
+  const then = new Date(iso);
+  if (now - then.getTime() < 24 * 60 * 60 * 1000) return formatRelativeTime(iso, now);
+  const sameYear = then.getFullYear() === new Date(now).getFullYear();
+  return then.toLocaleDateString(
+    'ko-KR',
+    sameYear ? { month: 'long', day: 'numeric' } : { year: 'numeric', month: 'numeric', day: 'numeric' },
+  );
+}
+
 /** 발신자 이름 텍스트 컬러 — STUDENT는 zinc(중립), 그 외 역할별 액센트. */
 export const ROLE_COLORS: Record<ClassRole, string> = {
   INSTRUCTOR: 'text-yellow-700 dark:text-yellow-400',
