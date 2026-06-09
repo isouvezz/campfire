@@ -51,36 +51,40 @@ describe('formatClassesCSV', () => {
 });
 
 describe('buildUsersQuery', () => {
-  it("omits role param when filter is 'all'", () => {
-    expect(buildUsersQuery({ roleFilter: 'all', classFilter: 'all', search: '' })).toBe('');
+  const base = { roleFilter: 'all' as RoleFilter, classFilter: 'all', keyword: '', page: 1, size: 50 };
+
+  it('기본값(전체·빈검색·page1·size50)은 전부 생략 → 빈 문자열', () => {
+    expect(buildUsersQuery(base)).toBe('');
   });
 
-  it('serializes role when not all', () => {
-    expect(
-      buildUsersQuery({ roleFilter: 'INSTRUCTOR' as RoleFilter, classFilter: 'all', search: '' }),
-    ).toBe('role=INSTRUCTOR');
+  it('role은 all이 아닐 때만 직렬화', () => {
+    expect(buildUsersQuery({ ...base, roleFilter: 'INSTRUCTOR' as RoleFilter })).toBe('role=INSTRUCTOR');
   });
 
-  it('serializes classId only when not all', () => {
-    expect(
-      buildUsersQuery({ roleFilter: 'all', classFilter: 'class-abc', search: '' }),
-    ).toBe('classId=class-abc');
+  it('classid는 all이 아닐 때만 직렬화', () => {
+    expect(buildUsersQuery({ ...base, classFilter: 'class-abc' })).toBe('classid=class-abc');
   });
 
-  it('serializes q only when search is non-empty', () => {
-    expect(buildUsersQuery({ roleFilter: 'all', classFilter: 'all', search: '재헌' })).toBe(
-      'q=%EC%9E%AC%ED%97%8C',
-    );
-    expect(buildUsersQuery({ roleFilter: 'all', classFilter: 'all', search: '' })).toBe('');
+  it('keyword는 비어있지 않을 때만 직렬화', () => {
+    expect(buildUsersQuery({ ...base, keyword: '재헌' })).toBe('keyword=%EC%9E%AC%ED%97%8C');
+    expect(buildUsersQuery(base)).toBe('');
   });
 
-  it('combines all three params', () => {
+  it('page는 1 초과, size는 기본(50) 아닐 때만 직렬화', () => {
+    expect(buildUsersQuery({ ...base, page: 3 })).toBe('page=3');
+    expect(buildUsersQuery({ ...base, size: 100 })).toBe('size=100');
+    expect(buildUsersQuery({ ...base, page: 1, size: 50 })).toBe('');
+  });
+
+  it('모든 파라미터 조합(순서: keyword·classid·role·page·size)', () => {
     const qs = buildUsersQuery({
       roleFilter: 'STUDENT' as RoleFilter,
       classFilter: 'class-1',
-      search: 'kim',
+      keyword: 'kim',
+      page: 2,
+      size: 100,
     });
-    expect(qs).toBe('role=STUDENT&classId=class-1&q=kim');
+    expect(qs).toBe('keyword=kim&classid=class-1&role=STUDENT&page=2&size=100');
   });
 });
 

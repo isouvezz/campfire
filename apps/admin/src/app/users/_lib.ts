@@ -63,18 +63,27 @@ export function formatClassesCSV(classes: readonly UserClassEntry[]): string {
   return classes.map((c) => `${c.name} (${ROLE_LABELS[c.role] ?? c.role})`).join('; ');
 }
 
+export const DEFAULT_PAGE_SIZE = 50;
+export const MAX_PAGE_SIZE = 200;
+export const PAGE_SIZE_OPTIONS = [50, 100, 200] as const;
+
 export interface UsersQueryParams {
   roleFilter: RoleFilter;
   classFilter: string;
-  search: string;
+  keyword: string;
+  page: number;
+  size: number;
 }
 
-// 서버 필터링 — `all` 값과 빈 검색어는 쿼리에서 생략해 캐시 키를 단순화한다.
-export function buildUsersQuery({ roleFilter, classFilter, search }: UsersQueryParams): string {
+// 서버 필터·페이지네이션 쿼리 = 화면 URL 쿼리(동일 파라미터명: keyword·classid·role·page·size).
+// `all`/빈 검색어/기본 page(1)·size(50)는 생략해 URL을 깔끔히 유지한다.
+export function buildUsersQuery({ roleFilter, classFilter, keyword, page, size }: UsersQueryParams): string {
   const params = new URLSearchParams();
+  if (keyword) params.set('keyword', keyword);
+  if (classFilter !== 'all') params.set('classid', classFilter);
   if (roleFilter !== 'all') params.set('role', roleFilter);
-  if (classFilter !== 'all') params.set('classId', classFilter);
-  if (search) params.set('q', search);
+  if (page > 1) params.set('page', String(page));
+  if (size !== DEFAULT_PAGE_SIZE) params.set('size', String(size));
   return params.toString();
 }
 

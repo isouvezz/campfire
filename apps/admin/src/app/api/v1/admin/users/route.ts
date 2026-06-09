@@ -13,11 +13,11 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
   const url = req.nextUrl;
   const role = url.searchParams.get('role');
-  const classId = url.searchParams.get('classId');
-  const q = url.searchParams.get('q');
-  const cursor = url.searchParams.get('cursor');
-  const limitParam = url.searchParams.get('limit');
-  const limit = Math.min(Math.max(parseInt(limitParam ?? '50', 10) || 50, 1), 100);
+  // classid/keyword가 1차 — 구 파라미터(classId/q/limit)도 호환 alias로 받는다.
+  const classId = url.searchParams.get('classid') ?? url.searchParams.get('classId');
+  const q = url.searchParams.get('keyword') ?? url.searchParams.get('q');
+  const page = Math.max(parseInt(url.searchParams.get('page') ?? '1', 10) || 1, 1);
+  const size = Math.min(Math.max(parseInt(url.searchParams.get('size') ?? url.searchParams.get('limit') ?? '50', 10) || 50, 1), 200);
 
   const where: Record<string, unknown> = {};
 
@@ -45,32 +45,36 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     ];
   }
 
-  const users = await prisma.user.findMany({
-    where,
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      globalRole: true,
-      isActive: true,
-      createdAt: true,
-      enrollments: {
-        select: {
-          role: true,
-          class: { select: { id: true, name: true } },
+  // offset 페이지네이션(page/size) — 어드민이 페이지/페이지크기를 URL로 직접 제어한다.
+  const [total, items] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        globalRole: true,
+        isActive: true,
+        createdAt: true,
+        enrollments: {
+          select: {
+            role: true,
+            class: { select: { id: true, name: true } },
+          },
+          // 표시 일관성 — 클래스명 사전순 정렬
+          orderBy: { class: { name: 'asc' } },
         },
-        // 표시 일관성 — 클래스명 사전순 정렬
-        orderBy: { class: { name: 'asc' } },
       },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-  });
+      // id 타이브레이커 필수 — createdAt은 유니크가 아니라(벌크 임포트는 동일 timestamp) offset
+      // 페이지 경계에서 정렬이 비결정적이 되어 행 누락/중복(CSV 잘림)이 발생한다.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (page - 1) * size,
+      take: size,
+    }),
+  ]);
 
-  const hasMore = users.length > limit;
-  const items = hasMore ? users.slice(0, limit) : users;
-  const nextCursor = hasMore ? items[items.length - 1]?.id : null;
+  const totalPages = Math.max(Math.ceil(total / size), 1);
 
   const data = items.map((u) => ({
     id: u.id,
@@ -87,7 +91,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     })),
   }));
 
-  return NextResponse.json({ data, pagination: { nextCursor, hasMore } });
+  return NextResponse.json({ data, pagination: { page, size, total, totalPages } });
 });
 
 export const POST = withErrorHandler(async (req: NextRequest) => {

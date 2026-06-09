@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { DataTable, type Column } from '@/components/DataTable';
@@ -17,6 +17,9 @@ import {
   buildExportFilename,
   buildExportRow,
   buildUsersQuery,
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
   extractErrorMessage,
   formatClassesText,
   formatCreatedAtKR,
@@ -30,15 +33,34 @@ import {
 
 interface ClassOption { id: string; name: string }
 
-export default function UsersPage() {
+function UsersPageInner() {
   const router = useRouter();
   useSession(); // mounted for session refresh side-effects
+  // 필터·검색·페이지네이션은 URL 쿼리(?keyword=&classid=&role=&page=&size=)가 단일 소스 — 북마크·공유 가능.
+  const searchParams = useSearchParams();
+  const roleFilter: RoleFilter = (searchParams.get('role') as RoleFilter) || 'all';
+  const classFilter = searchParams.get('classid') || 'all';
+  const keyword = searchParams.get('keyword') || '';
+  const page = Math.max(parseInt(searchParams.get('page') ?? '1', 10) || 1, 1);
+  const size = Math.min(Math.max(parseInt(searchParams.get('size') ?? String(DEFAULT_PAGE_SIZE), 10) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+
   const [users, setUsers] = useState<UserItem[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
-  const [classFilter, setClassFilter] = useState<string>('all');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isExporting, setIsExporting] = useState(false);
+
+  // URL 파라미터 갱신(history 미오염 위해 replace). 필터/검색/크기 변경 시 resetPage=true로 page를 1로.
+  const setParams = useCallback((partial: Record<string, string | undefined>, resetPage = false) => {
+    const sp = new URLSearchParams(searchParams.toString());
+    for (const [k, v] of Object.entries(partial)) {
+      if (!v || v === 'all') sp.delete(k); else sp.set(k, v);
+    }
+    if (resetPage) sp.delete('page');
+    const qs = sp.toString();
+    router.replace(qs ? `/users?${qs}` : '/users', { scroll: false });
+  }, [searchParams, router]);
 
   // CSV import modal
   const [showCSVModal, setShowCSVModal] = useState(false);
@@ -58,17 +80,19 @@ export default function UsersPage() {
     setIsLoading(true);
     let ok = false;
     try {
-      const qs = buildUsersQuery({ roleFilter, classFilter, search });
+      const qs = buildUsersQuery({ roleFilter, classFilter, keyword, page, size });
       const res = await fetch(`/admin/api/v1/admin/users${qs ? `?${qs}` : ''}`);
       if (res.ok) {
         ok = true;
         const json = await res.json();
         setUsers(json.data ?? []);
+        setTotal(json.pagination?.total ?? 0);
+        setTotalPages(json.pagination?.totalPages ?? 1);
       }
     } catch { /* ignore */ }
     setIsLoading(false);
     return ok;
-  }, [roleFilter, classFilter, search]);
+  }, [roleFilter, classFilter, keyword, page, size]);
 
   // 클래스 목록은 한 번만 로드. ref 가드로 filter 변경 시마다 재요청하지 않게 한다.
   const classesBootstrappedRef = useRef(false);
@@ -93,6 +117,14 @@ export default function UsersPage() {
       if (ok) await loadClasses();
     })();
   }, [loadUsers, loadClasses]);
+
+  // 로드 후 page가 범위를 벗어나면(스테일 URL ?page=99·마지막 행 삭제로 페이지 수 감소) 마지막 페이지로 보정
+  // → 빈 페이지에 갇히지 않게 한다.
+  useEffect(() => {
+    if (!isLoading && page > totalPages) {
+      setParams({ page: totalPages > 1 ? String(totalPages) : undefined });
+    }
+  }, [isLoading, page, totalPages, setParams]);
 
   // Server-side filtering — users already filtered by role and search
   const filtered = users;
@@ -177,10 +209,31 @@ export default function UsersPage() {
     return { success: 0, failed: rows.length, errors: [extractErrorMessage(json, '요청 실패')] };
   };
 
-  const handleExportCSV = () => {
-    if (filtered.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
-    downloadCSV(filtered.map(buildExportRow), buildExportFilename(classFilter));
-    toast('CSV 내보내기 완료', 'success');
+  const handleExportCSV = async () => {
+    // 화면은 페이지 단위라 현재 페이지만 갖고 있음 → 현재 필터의 전체 사용자를 페이지 순회로 모아 내보낸다.
+    // 한 페이지라도 실패하면 부분 파일을 내려주지 않고 에러로 중단(절단된 CSV를 '완료'로 오인 방지).
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const all: UserItem[] = [];
+      for (let p = 1; p <= 1000; p++) {
+        const qs = buildUsersQuery({ roleFilter, classFilter, keyword, page: p, size: MAX_PAGE_SIZE });
+        const res = await fetch(`/admin/api/v1/admin/users${qs ? `?${qs}` : ''}`);
+        if (!res.ok) throw new Error('export-page-failed');
+        const json = await res.json();
+        const totalPages = json.pagination?.totalPages;
+        if (typeof totalPages !== 'number') throw new Error('export-bad-response');
+        all.push(...(json.data ?? []));
+        if (p >= totalPages) break;
+      }
+      if (all.length === 0) { toast('내보낼 데이터가 없습니다', 'error'); return; }
+      downloadCSV(all.map(buildExportRow), buildExportFilename(classFilter));
+      toast(`CSV 내보내기 완료 (${all.length}명)`, 'success');
+    } catch {
+      toast('CSV 내보내기 실패 — 일부만 불러와 파일을 만들지 않았습니다. 다시 시도해 주세요.', 'error');
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const columns: Column<UserItem>[] = [
@@ -258,8 +311,8 @@ export default function UsersPage() {
             <p className="mt-1 text-sm text-zinc-500">유저 생성, 역할 관리, 비활성화</p>
           </div>
           <div className="flex gap-2">
-            <button onClick={handleExportCSV} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white">
-              <Download size={14} /> CSV 내보내기
+            <button onClick={handleExportCSV} disabled={isExporting} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white disabled:opacity-40 disabled:hover:bg-transparent">
+              <Download size={14} /> {isExporting ? '내보내는 중...' : 'CSV 내보내기'}
             </button>
             <button onClick={() => setShowCSVModal(true)} className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-700 hover:text-white">
               <Upload size={14} /> CSV 가져오기
@@ -278,7 +331,7 @@ export default function UsersPage() {
             {ROLE_TABS.map((tab) => (
               <button
                 key={tab.key}
-                onClick={() => setRoleFilter(tab.key)}
+                onClick={() => setParams({ role: tab.key }, true)}
                 className={`px-4 py-2 text-xs font-medium transition-colors ${
                   roleFilter === tab.key ? 'bg-zinc-700 text-white' : 'text-zinc-500 hover:text-zinc-300'
                 }`}
@@ -289,7 +342,7 @@ export default function UsersPage() {
           </div>
           <select
             value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
+            onChange={(e) => setParams({ classid: e.target.value }, true)}
             className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none"
           >
             <option value="all">전체 클래스</option>
@@ -298,7 +351,7 @@ export default function UsersPage() {
             ))}
           </select>
           <div className="w-72">
-            <SearchInput value={search} onChange={setSearch} placeholder="이름 또는 이메일 검색..." />
+            <SearchInput value={keyword} onChange={(v) => setParams({ keyword: v }, true)} placeholder="이름 또는 이메일 검색..." />
           </div>
         </div>
 
@@ -309,7 +362,45 @@ export default function UsersPage() {
           emptyMessage="유저가 없습니다"
           emptyIcon={Users}
           onRowClick={(r) => router.push(`/users/${r.id}`)}
+          // 페이지네이션은 서버/URL이 단일 소스 — DataTable 내부 클라 페이저(기본 20)를 끈다(이중 페이저 방지).
+          pageSize={size}
         />
+
+        {/* 페이지네이션 — 전체 수 + 페이지 이동 + 페이지 크기 (상태는 URL ?page=&size=) */}
+        <div className="mt-4 flex items-center justify-between text-sm text-zinc-400">
+          <div>
+            전체 <span className="font-medium text-white">{total}</span>명
+            {totalPages > 1 && <span className="ml-2 text-zinc-500">· {page} / {totalPages} 페이지</span>}
+          </div>
+          <div className="flex items-center gap-3">
+            <select
+              value={size}
+              onChange={(e) => setParams({ size: e.target.value === String(DEFAULT_PAGE_SIZE) ? undefined : e.target.value }, true)}
+              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs text-white focus:border-zinc-500 focus:outline-none"
+              aria-label="페이지 크기"
+            >
+              {PAGE_SIZE_OPTIONS.map((s) => (
+                <option key={s} value={s}>{s}개씩</option>
+              ))}
+            </select>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setParams({ page: page - 1 <= 1 ? undefined : String(page - 1) })}
+                disabled={page <= 1}
+                className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                이전
+              </button>
+              <button
+                onClick={() => setParams({ page: String(page + 1) })}
+                disabled={page >= totalPages}
+                className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-700 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                다음
+              </button>
+            </div>
+          </div>
+        </div>
 
         {/* Create User Modal */}
         {showCreateModal && (
@@ -394,5 +485,14 @@ export default function UsersPage() {
         />
       </main>
     </div>
+  );
+}
+
+// useSearchParams는 Suspense 경계가 필요(App Router 빌드 요건) → 래핑.
+export default function UsersPage() {
+  return (
+    <Suspense fallback={null}>
+      <UsersPageInner />
+    </Suspense>
   );
 }
