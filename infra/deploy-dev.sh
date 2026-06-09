@@ -65,9 +65,11 @@ if [ ! -f "$LOCAL_ENV_DEV" ]; then
   echo " ✗ $LOCAL_ENV_DEV 없음. 'cp .env.dev.example .env.dev' 후 Vault 값 기입." >&2
   exit 1
 fi
-if grep -q '<vault:' "$LOCAL_ENV_DEV"; then
-  echo " ✗ .env.dev에 미기입 <vault:...> placeholder가 남아있음:" >&2
-  grep -n '<vault:' "$LOCAL_ENV_DEV" | sed 's/^/     /' >&2
+# 미기입 placeholder 전부 차단: <vault:...>, <gen:...>, <openssl...> 등 값이 '<'로 시작하는 줄.
+if grep -qE '^[A-Za-z_]+=<' "$LOCAL_ENV_DEV"; then
+  echo " ✗ .env.dev에 미기입 placeholder(<...>)가 남아있음:" >&2
+  grep -nE '^[A-Za-z_]+=<' "$LOCAL_ENV_DEV" | sed 's/^/     /' >&2
+  echo "   (LiveKit 키는 임의 생성: LIVEKIT_API_KEY=campfire_\$(openssl rand -hex 8) 등)" >&2
   exit 1
 fi
 for k in APP_URL DIRECT_URL LIVEKIT_API_KEY PG_HOST DB_PASSWORD; do

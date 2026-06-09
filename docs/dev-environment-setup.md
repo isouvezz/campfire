@@ -116,7 +116,7 @@ ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCZreI8vcX33dSEFEQmc97Q86Z3I/2fSiTLFR8F5JFb
 | Vault secret | 주입 대상 | 환경변수 |
 |---|---|---|
 | campfire-dev-auth-secret | app | `AUTH_SECRET` |
-| campfire-dev-livekit-api-key / -secret | app·livekit·egress | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` |
+| ~~livekit-api-key/secret~~ → **Vault 아님, 자가생성** | app·livekit·egress | `LIVEKIT_API_KEY`=`campfire_$(openssl rand -hex 8)`, `LIVEKIT_API_SECRET`=`openssl rand -base64 32 \| tr -d '/+='` (재헌님 확인). **한 번 생성→3곳 동일** |
 | campfire-dev-oci-access-key / -secret-key | app·egress·stt | `OCI_STORAGE_ACCESS_KEY` / `_SECRET_KEY` |
 | campfire-dev-apns-key-p8 / -key-id / -team-id | app(api) | `APNS_KEY_P8`(base64) / `APNS_KEY_ID` / `APNS_TEAM_ID` |
 | campfire-dev-fcm-service-account-json | app(api) | `FCM_SERVICE_ACCOUNT_JSON`(base64) |
