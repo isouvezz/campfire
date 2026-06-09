@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractClassIdFromPath, pickEntryClassId } from './last-class';
+import { extractClassIdFromPath, extractChannelIdFromPath, pickEntryClassId } from './last-class';
 
 describe('extractClassIdFromPath', () => {
   it('/c/{id}/... 에서 classId 추출', () => {
@@ -11,6 +11,25 @@ describe('extractClassIdFromPath', () => {
     expect(extractClassIdFromPath('/c')).toBeNull();
     expect(extractClassIdFromPath('/login')).toBeNull();
     expect(extractClassIdFromPath('/channels/x')).toBeNull();
+  });
+});
+
+describe('extractChannelIdFromPath', () => {
+  it('/c/{id}/chat/{channelId} 에서 channelId 추출', () => {
+    expect(extractChannelIdFromPath('/c/abc/chat/ch1')).toBe('ch1');
+    expect(extractChannelIdFromPath('/c/abc/chat/ch1/')).toBe('ch1');
+  });
+  it('채널 미지정 chat 루트·비-chat 경로는 null', () => {
+    expect(extractChannelIdFromPath('/c/abc/chat')).toBeNull();
+    expect(extractChannelIdFromPath('/c/abc')).toBeNull();
+    expect(extractChannelIdFromPath('/c/abc/video')).toBeNull();
+    expect(extractChannelIdFromPath('/login')).toBeNull();
+  });
+  // 추출값은 prisma findUnique(파라미터화)로만 흘러가고 리다이렉트엔 DB 검증된 ch.id만 쓰이므로
+  // traversal 토큰이 캡쳐돼도 무해(실 채널 id는 uuid라 매칭 실패→폴백). 회귀 방지용 문서화.
+  it('traversal 토큰은 캡쳐되더라도 다운스트림서 무해(findUnique 실패→폴백)', () => {
+    expect(extractChannelIdFromPath('/c/abc/chat/..')).toBe('..');
+    expect(extractChannelIdFromPath('/c/abc/chat/x/../../y')).toBe('x');
   });
 });
 
