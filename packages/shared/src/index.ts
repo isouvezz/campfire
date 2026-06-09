@@ -9,8 +9,11 @@ export { parseContentMentions, extractUserMentionIds } from './mentions';
 export {
   canManageChannelMeta,
   canAccessChannelContent,
+  resolveChannelAccessBatch,
   type ChannelAccessContext,
   type ChannelMetaInput,
+  type BatchChannelInput,
+  type ChannelAccessFlags,
 } from './permissions/channel-access';
 export { canUseLoungePowerTools } from './permissions/lounge-powers';
 export { canManagePins } from './permissions/pin-powers';

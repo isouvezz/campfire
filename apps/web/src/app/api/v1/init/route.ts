@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { resolveChannelAccessBatch } from '@campfire/shared';
 import { getBlockedUserIds } from '@/lib/blocks';
 
 /**
@@ -72,17 +72,16 @@ export const GET = withErrorHandler(async (req: Request) => {
     const favoriteByChannel = new Map(favorites.map((f) => [f.channelId, f.position]));
     const hiddenByChannel = new Set(hides.map((h) => h.channelId));
 
+    // 채널 접근 권한을 배치로 판정(채널마다 직렬 ~7쿼리 → 배치 3쿼리). 의미는 per-channel
+    // canManageChannelMeta(목록 노출)/canAccessChannelContent(콘텐츠)와 동일.
+    const accessByChannel = await resolveChannelAccessBatch(
+      { prisma, userId: session.user.id, userRole: session.user.role, enrollment: targetEnrollment },
+      rawChannels.map((ch) => ({ id: ch.id, isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass, isArchived: ch.isArchived })),
+    );
     for (const ch of rawChannels) {
-      const channelMeta = { isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass };
-      const canMeta = await canManageChannelMeta({
-        channelId: ch.id, userId: session.user.id, classId: ch.classId,
-        enrollment: targetEnrollment, userRole: session.user.role, channel: channelMeta,
-      });
-      if (!canMeta) continue;
-      const canContent = await canAccessChannelContent({
-        channelId: ch.id, userId: session.user.id, classId: ch.classId,
-        enrollment: targetEnrollment, userRole: session.user.role, channel: channelMeta,
-      });
+      const access = accessByChannel.get(ch.id);
+      if (!access?.canManage) continue; // 목록 노출 불가 채널은 제외
+      const canContent = access.canAccess;
       channels.push({
         id: ch.id, classId: ch.classId, name: ch.name, description: ch.description,
         type: ch.type, isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass,

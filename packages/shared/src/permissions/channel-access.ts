@@ -70,6 +70,77 @@ export async function canAccessChannelContent(ctx: ChannelAccessContext): Promis
   return await hasExplicitAccess(ctx);
 }
 
+/** 배치 접근 판정 입력 — 한 클래스의 여러 채널을 한 번에 처리(목록 로드용). */
+export interface BatchChannelInput {
+  id: string;
+  isPrivate: boolean;
+  allowManagerBypass?: boolean | null;
+  /** 필수 — 누락 시 archived 콘텐츠가 fail-open으로 노출될 수 있어 호출자가 반드시 명시. */
+  isArchived: boolean;
+}
+export interface ChannelAccessFlags {
+  /** 목록 노출(canManageChannelMeta와 동일 의미). */
+  canManage: boolean;
+  /** 콘텐츠 접근(canAccessChannelContent와 동일 의미). */
+  canAccess: boolean;
+}
+
+/**
+ * 여러 채널의 접근 권한을 **배치로** 판정한다(목록 로드 시 채널마다 직렬 쿼리하던 N+1 제거).
+ * canManageChannelMeta / canAccessChannelContent와 의미가 **정확히 동일**해야 한다(아래 per-channel
+ * 로직은 두 함수의 분기를 그대로 옮긴 것). explicit access(채널 멤버 / 그룹)는 비공개 채널에 한해
+ * 단 3번의 쿼리(channelMember·groupMember·channelGroup)로 모아 받는다. ADMIN은 항상 통과라 쿼리 생략.
+ */
+export async function resolveChannelAccessBatch(
+  ctx: { prisma: PrismaClient | Prisma.TransactionClient; userId: string; userRole?: string; enrollment?: { role: string } | null },
+  channels: BatchChannelInput[],
+): Promise<Map<string, ChannelAccessFlags>> {
+  const isAdmin = ctx.userRole === 'ADMIN';
+  const isManagement = !!(ctx.enrollment && isManagementRole(ctx.enrollment.role));
+  const privateIds = channels.filter((c) => c.isPrivate).map((c) => c.id);
+
+  // explicit access는 비공개 채널에만 필요하고, ADMIN은 항상 통과라 조회 불필요.
+  let memberSet = new Set<string>();
+  let groupAccessSet = new Set<string>();
+  if (privateIds.length > 0 && !isAdmin) {
+    const [members, userGroups] = await Promise.all([
+      ctx.prisma.channelMember.findMany({
+        where: { userId: ctx.userId, channelId: { in: privateIds } },
+        select: { channelId: true },
+      }),
+      ctx.prisma.groupMember.findMany({ where: { userId: ctx.userId }, select: { groupId: true } }),
+    ]);
+    memberSet = new Set(members.map((m: { channelId: string }) => m.channelId));
+    const groupIds = userGroups.map((g: { groupId: string }) => g.groupId);
+    if (groupIds.length > 0) {
+      const cgs = await ctx.prisma.channelGroup.findMany({
+        where: { channelId: { in: privateIds }, groupId: { in: groupIds } },
+        select: { channelId: true },
+      });
+      groupAccessSet = new Set(cgs.map((c: { channelId: string }) => c.channelId));
+    }
+  }
+
+  const result = new Map<string, ChannelAccessFlags>();
+  for (const c of channels) {
+    const explicit = memberSet.has(c.id) || groupAccessSet.has(c.id);
+    // canManageChannelMeta: !private→true / ADMIN→true / management→true / else explicit
+    const canManage = !c.isPrivate ? true : isAdmin ? true : isManagement ? true : explicit;
+    // canAccessChannelContent: archived→false / !private→true / ADMIN→true / (bypass&&management)→true / else explicit
+    const canAccess = c.isArchived
+      ? false
+      : !c.isPrivate
+        ? true
+        : isAdmin
+          ? true
+          : c.allowManagerBypass && isManagement
+            ? true
+            : explicit;
+    result.set(c.id, { canManage, canAccess });
+  }
+  return result;
+}
+
 async function hasExplicitAccess(ctx: ChannelAccessContext): Promise<boolean> {
   const member = await ctx.prisma.channelMember.findUnique({
     where: { channelId_userId: { channelId: ctx.channelId, userId: ctx.userId } },

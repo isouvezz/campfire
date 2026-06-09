@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { isManagementRole } from '@campfire/shared';
-import { canManageChannelMeta, canAccessChannelContent } from '@/lib/permissions/channel-access';
+import { resolveChannelAccessBatch } from '@campfire/shared';
 
 const CreateChannelSchema = z.object({
   name: z.string().min(1).max(50),
@@ -60,16 +60,16 @@ export const GET = withErrorHandler(async (req: Request, { params }: { params: P
     },
   });
 
-  // 메타 권한으로 필터링 후 콘텐츠 접근 권한 계산.
-  // rawChannels에서 이미 isPrivate·allowManagerBypass select했으므로 각 채널 ch를 라이브러리에 직접 전달 — 중복 channel.findUnique 회피.
-  const accessCtxBase = { userId: session.user.id, classId, enrollment, userRole: session.user.role };
+  // 메타 권한(목록 노출)으로 필터 후 콘텐츠 접근 권한 계산 — 배치로 판정(채널마다 직렬 쿼리 제거).
+  const accessByChannel = await resolveChannelAccessBatch(
+    { prisma, userId: session.user.id, userRole: session.user.role, enrollment },
+    rawChannels.map((ch) => ({ id: ch.id, isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass, isArchived: ch.isArchived })),
+  );
   const filtered: Array<typeof rawChannels[number] & { canAccessContent: boolean }> = [];
   for (const ch of rawChannels) {
-    const channelMeta = { isPrivate: ch.isPrivate, allowManagerBypass: ch.allowManagerBypass };
-    const canMeta = await canManageChannelMeta({ ...accessCtxBase, channelId: ch.id, channel: channelMeta });
-    if (!canMeta) continue;
-    const canContent = await canAccessChannelContent({ ...accessCtxBase, channelId: ch.id, channel: channelMeta });
-    filtered.push({ ...ch, canAccessContent: canContent });
+    const access = accessByChannel.get(ch.id);
+    if (!access?.canManage) continue;
+    filtered.push({ ...ch, canAccessContent: access.canAccess });
   }
 
   // 사용자의 즐겨찾기 (channelId 기준 lookup)
