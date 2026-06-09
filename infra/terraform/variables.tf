@@ -223,8 +223,8 @@ variable "oci_secret_key" {
 # ============================================
 variable "livekit_host_count" {
   type        = number
-  default     = 1
-  description = "LiveKit SFU 호스트 수. 현재 1대 운영. 부하 증가 시 2-3으로 상향 → terraform apply → docs/runbook/livekit-add-node.md 절차 진행."
+  default     = 3
+  description = "LiveKit SFU 호스트 수. 룸 단위 분산을 위해 3대 운영(한 노드 쏠림 방지, node_selector sort_by:rooms). 증설/감축 절차 → docs/runbook/livekit-add-node.md."
 }
 
 variable "livekit_instance_shape" {
@@ -234,15 +234,15 @@ variable "livekit_instance_shape" {
 }
 
 variable "livekit_instance_ocpus" {
-  description = "LiveKit 호스트 OCPU. spec 16 OCPU + 1000 동접 capacity"
+  description = "LiveKit 호스트 OCPU. 32 OCPU/노드 — 노드당 ~1000 동접 capacity(부하테스트 기준)"
   type        = number
-  default     = 16
+  default     = 32
 }
 
 variable "livekit_instance_memory_gb" {
-  description = "LiveKit 호스트 메모리 (GB). 1000 동접 + simulcast/dynacast"
+  description = "LiveKit 호스트 메모리 (GB). 32 OCPU에 32GB(1GB/OCPU). SFU는 CPU·대역폭 바운드라 메모리 여유 충분."
   type        = number
-  default     = 64
+  default     = 32
 }
 
 variable "livekit_boot_volume_gb" {
