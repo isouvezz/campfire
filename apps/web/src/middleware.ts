@@ -9,18 +9,18 @@ export default auth(async (req) => {
   const { nextUrl } = req;
   const session = req.auth;
 
-  // /, /maintenance, /login, /api, /sso, /oauth, /join, /terms 은 항상 접근 허용
+  // /, /maintenance, /login, /api, /sso, /join, /terms 은 항상 접근 허용
   // (/ 는 공개 소개/랜딩 페이지 — 미인증 노출. 앱 진입은 /c가 담당하며 (app)/layout이 가드.
-  //  /sso/*는 외부 SSO 핸드오프 진입점, /oauth/*는 glob-auth OAuth 진입·콜백, /join/*은 초대 링크
+  //  /sso/*는 외부 SSO 핸드오프 진입점(부트캠프 토큰 입장), /join/*은 초대 링크
   //  랜딩 — 미인증 사용자가 계정 없이 들어와 로그인·가입·합류하는 진입점이므로 auth 가드에서 제외.
-  //  state/토큰으로 자체 게이트됨. /terms는 초대 가입(미인증) 전 약관 열람 + 스토어 심사용이라 공개.)
+  //  토큰으로 자체 게이트됨. /terms는 초대 가입(미인증) 전 약관 열람 + 스토어 심사용이라 공개.)
   //  공개 페이지(랜딩/로그인/조인)에 쓰이는 브랜드 정적 에셋(로고·favicon)은 미인증 노출 필수 —
   //  matcher가 /public 일반 파일을 거르지 않아 여기서 명시 허용. (uploads 등은 계속 게이트 유지하려고
   //  확장자 일괄 제외 대신 화이트리스트로 좁힘.)
   const PUBLIC_ASSETS = new Set(['/likelion_kor_logo_renew.svg', '/favicon.svg']);
   const path = nextUrl.pathname;
   // /account/delete: 앱 심사용 회원탈퇴 — 미인증도 삭제 안내 노출 필요(Google Play 요건). 실제 삭제 API는 세션 가드.
-  if (path === '/' || path === '/maintenance' || path === '/login' || path === '/terms' || path === '/account/delete' || PUBLIC_ASSETS.has(path) || path.startsWith('/opengraph-image') || path.startsWith('/api') || path.startsWith('/sso') || path.startsWith('/oauth') || path.startsWith('/join')) {
+  if (path === '/' || path === '/maintenance' || path === '/login' || path === '/terms' || path === '/account/delete' || PUBLIC_ASSETS.has(path) || path.startsWith('/opengraph-image') || path.startsWith('/api') || path.startsWith('/sso') || path.startsWith('/join')) {
     return; // NextAuth의 기본 처리에 위임 (/opengraph-image: 공개 OG 이미지 — 크롤러 접근 허용)
   }
 
