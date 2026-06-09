@@ -344,10 +344,29 @@ Phase 5  STT
 Phase 6  통합 스모크
 ```
 
-## 8. 세미님께 확인할 항목 (블로킹)
-1. RTC NLB 리스너 구성: 443/TCP passthrough? UDP 50000-60000 range? TLS 종단을 어디서?
-2. egress 서브넷(10.0.10.0/24) ↔ app/livekit(10.0.0.0/24) 보안 그룹/라우팅(6379, 7880).
-3. 공용 PG dev DB/유저 생성 권한 + CA 인증서 위치.
-4. 4개 VM이 콘솔 생성(bare)인지 cloud-init 적용본인지.
-5. Object Storage dev 리전(prod web은 ap-chuncheon-1, admin은 ap-seoul-1) — dev 버킷 리전 확정.
-6. Vault 14개 secret 정확한 이름 목록.
+## 8. 세미님 요청 항목 (2026-06-09 진단으로 확정)
+
+진단으로 일부는 해소됨(아래 ✅), 남은 외부 블로커만 요청:
+
+**🔴 필수 (배포 차단):**
+1. **PG 도달** — app(10.0.0.80) → `10.0.30.186:5432`가 route 있으나 **filtered**(app 아웃바운드 정상이므로 PG측 문제). PG 서브넷(10.0.30.0/24) NSG에 `10.0.0.0/24 → 5432 (TCP)` 인바운드 허용 필요. + dev DB/유저(`campfire_dev`) 생성 + **CA 인증서(dbsystem.pub)** 전달.
+2. **Vault IAM 정책** — app VM instance principal이 Vault 엔드포인트엔 닿으나 `404 authz` = dev VM dynamic group에 secret 읽기 정책 없음. `Allow dynamic-group <dev-vms> to read secret-family in compartment campfire-dev` 추가(그러면 deploy가 자동 주입) **또는** 14개 값 직접 전달.
+3. **RTC NLB 구성** — NLB 직결로 결정. 리스너: 443/TCP passthrough? UDP 50000-60000(미디어)? TLS는 LiveKit VM nginx에서 종단 예정 — NLB 백엔드가 LiveKit VM(10.0.0.38) 맞는지 확인.
+
+**🟡 확인 (배포 중 영향):**
+4. **OCI NSG 크로스 서브넷** — egress(10.0.10.0/24) ↔ app/livekit(10.0.0.0/24)의 6379·7880 NSG. (호스트 방화벽에 가려 NSG 단독 검증 불가했음 — 토폴로지대로 규칙 존재하는지 확인만)
+5. Object Storage **dev 버킷 리전** (`campfire-uploads-dev`). 현재 .env.dev는 ap-seoul-1 가정.
+
+**✅ 진단 완료(요청 불필요):**
+- VM 부트스트랩: 4대 모두 Docker+compose 설치·cloud-init done (bare 아님)
+- VM 유저/OS: app·stt·egress=`ubuntu`/Ubuntu22.04/amd64, livekit=`opc`/OracleLinux8.10/arm64
+- 호스트 방화벽: app=iptables INPUT REJECT 기본값, livekit=firewalld active → **배포(Docker publish/cloud-init)가 여는 영역**, 세미님 작업 아님
+- DNS 3개 정상, SSH 키(`campfire-dev-ops`) 확보
+
+## 9. 세미님께 보낼 메시지 (복붙용)
+
+> 세미님! dev 4대 키로 다 들어가서 점검했어요. 배포 막는 거 3개만 부탁드려요 🙏
+> 1) **PG 연결** — app(10.0.0.80)에서 `10.0.30.186:5432`가 안 뚫려요(route는 있는데 포트 필터). PG 서브넷 NSG에 `10.0.0.0/24 → 5432` 인바운드 열어주시고, dev용 DB/유저(`campfire_dev`) 생성 + CA 인증서(dbsystem.pub) 주실 수 있나요?
+> 2) **Vault 권한** — app VM에서 Vault 읽으려니 IAM 권한이 없어요(404). dev VM dynamic group에 `read secret-family in compartment campfire-dev` 정책 넣어주시거나, 14개 값 직접 주셔도 돼요.
+> 3) **RTC NLB** — NLB(146.56.131.181) 리스너가 443/TCP passthrough + UDP 50000~60000인지, 백엔드가 livekit VM(10.0.0.38)인지 확인 부탁해요. TLS는 제가 livekit VM nginx에서 종단할게요.
+> (VM 부트스트랩·유저·DNS·호스트방화벽은 제가 확인했고 문제없어요. 버킷 리전만 campfire-uploads-dev가 ap-seoul-1 맞는지 알려주세요!)
