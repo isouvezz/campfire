@@ -33,6 +33,8 @@ import { CustomEmojiProvider } from './CustomEmojiContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface ChatPanelProps {
+  /** 채널 목록 로드 중(아직 어느 채널인지 모름) — 헤더·본문 스켈레톤 표시. */
+  loading?: boolean;
   channelId: string | null;
   channelName: string | null;
   channelDescription?: string | null;
@@ -88,6 +90,7 @@ interface ChatPanelProps {
 }
 
 export function ChatPanel({
+  loading = false,
   channelId,
   channelName,
   channelDescription,
@@ -427,6 +430,35 @@ export function ChatPanel({
     // 이 effect를 재실행해 vcSlotRef를 다시 읽고 observer를 부착해야 inset이 측정된다.
     // true→false면 슬롯 div가 언마운트돼 재실행 시 slot=null → observer 끊김 + inset 0 복귀.
   }, [showVoiceControlSlot]);
+
+  // 채널 목록 로드 중(아직 어느 채널인지 모름) — 헤더 + 본문 스켈레톤.
+  if (loading) {
+    return (
+      <div className="flex h-full flex-col min-w-0" aria-label="채널 불러오는 중">
+        <div className="hidden md:flex items-center gap-3 border-b border-border-strong px-4 h-12">
+          <div className="h-4 w-4 animate-pulse rounded bg-hover" />
+          <div className="h-3.5 w-40 animate-pulse rounded bg-hover" />
+          <div className="ml-auto flex items-center gap-2">
+            {[0, 1, 2].map((i) => <div key={i} className="h-6 w-6 animate-pulse rounded bg-hover" />)}
+          </div>
+        </div>
+        <div className="flex-1 overflow-hidden px-2 py-2">
+          {[68, 52, 80, 44, 72, 58].map((w, i) => (
+            <div key={i} className="flex gap-3 px-2 py-3">
+              <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-hover" />
+              <div className="flex-1 space-y-2">
+                <div className="flex gap-2">
+                  <div className="h-3 w-24 animate-pulse rounded bg-hover" />
+                  <div className="h-3 w-12 animate-pulse rounded bg-hover" />
+                </div>
+                <div className="h-3 animate-pulse rounded bg-hover" style={{ width: `${w}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   if (isContentBlocked) {
     return (

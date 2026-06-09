@@ -73,6 +73,8 @@ interface ChatSidebarProps {
   channelFetchError?: boolean;
   /** 채널 목록 재시도 콜백 */
   onRetryChannelFetch?: () => void;
+  /** 채널 목록 첫 로드 중 — 스켈레톤 표시. */
+  loading?: boolean;
 }
 
 export const ChatSidebar = memo(function ChatSidebar({
@@ -99,6 +101,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   getUserStatus,
   channelFetchError,
   onRetryChannelFetch,
+  loading = false,
 }: ChatSidebarProps) {
   const [dmList, setDmList] = useState<DmConversation[]>([]);
   // ALEX(AI 튜터) 고정 항목용 — 봇 정보 + (있으면) 기존 DM 채널 id. 대화 시작 전에도 항상 노출.
@@ -296,6 +299,23 @@ export const ChatSidebar = memo(function ChatSidebar({
         {/* userRole은 글로벌 ADMIN이면 'ADMIN'으로 마스킹됨(AppShell). isLectureModerator('ADMIN')=false라
             ADMIN이 닫힌 강의를 못 열던 버그 → 채널 생성 권한(위)과 동일하게 ADMIN을 명시 허용. */}
         {selectedClassId && <LectureEntry classId={selectedClassId} canOpen={userRole === 'ADMIN' || isLectureModerator(userRole)} />}
+
+        {/* 채널 목록 로딩 스켈레톤 — 첫 로드 중(채널 빈 상태)일 때만. */}
+        {loading && (
+          <div className="px-2 pt-2" aria-label="채널 불러오는 중">
+            {[3, 4].map((rows, gi) => (
+              <div key={gi} className="mb-3">
+                <div className="mb-1.5 ml-1 h-2.5 w-16 animate-pulse rounded bg-hover" />
+                {Array.from({ length: rows }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-2 px-2 py-1.5">
+                    <div className="h-3.5 w-3.5 shrink-0 animate-pulse rounded bg-hover" />
+                    <div className="h-3 animate-pulse rounded bg-hover" style={{ width: `${55 + ((i * 13 + gi * 7) % 35)}%` }} />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* 즐겨찾기 섹션 */}
         {selectedClassId && (

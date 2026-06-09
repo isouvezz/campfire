@@ -13,10 +13,12 @@ interface ClassDropdownProps {
   classes: ClassDropdownClass[];
   currentClassId: string | null;
   onSelectClass: (classId: string) => void;
+  /** 첫 로드 중 — 클래스명 자리에 스켈레톤 표시. */
+  loading?: boolean;
 }
 
 export function ClassDropdown({
-  classes, currentClassId, onSelectClass,
+  classes, currentClassId, onSelectClass, loading = false,
 }: ClassDropdownProps) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -39,20 +41,26 @@ export function ClassDropdown({
   }, []);
 
   const others = classes.filter((c) => c.classId !== currentClassId);
+  const showSkeleton = loading && !current;
 
   return (
     <div ref={wrapperRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => { if (!showSkeleton) setOpen((v) => !v); }}
+        disabled={showSkeleton}
         className="flex h-12 w-full items-center justify-between gap-2 border-b border-border-strong dark:border-surface-panel px-3 text-sm font-semibold text-foreground-strong hover:bg-foreground-strong/[0.04]"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="truncate">{current?.className ?? '클래스 선택'}</span>
+        {showSkeleton ? (
+          <span className="h-3.5 w-28 animate-pulse rounded bg-hover" aria-label="클래스 불러오는 중" />
+        ) : (
+          <span className="truncate">{current?.className ?? '클래스 선택'}</span>
+        )}
         <ChevronDown
           size={16}
-          className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''} ${showSkeleton ? 'opacity-40' : ''}`}
         />
       </button>
 

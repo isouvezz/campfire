@@ -89,6 +89,9 @@ export function AppShell() {
   const capturesActive = /^\/c\/[^/]+\/captures(\/|$)/.test(pathname);
   const [classes, setClasses] = useState<EnrollmentDto[]>([]);
   const [channels, setChannels] = useState<ChannelDto[]>([]);
+  // 스켈레톤 게이트 — 첫 init 완료 전(클래스 선택기) / 채널 fetch 진행 중(채널목록·채팅 헤더).
+  const [bootstrapped, setBootstrapped] = useState(false);
+  const [channelsLoading, setChannelsLoading] = useState(true);
   const [channelFetchError, setChannelFetchError] = useState(false);
   const [channelFetchNonce, setChannelFetchNonce] = useState(0);
 
@@ -822,7 +825,8 @@ export function AppShell() {
           })
           .catch(() => {});
       })
-      .catch(() => { toast('초기 데이터 로드 실패', 'error'); });
+      .catch(() => { toast('초기 데이터 로드 실패', 'error'); })
+      .finally(() => { setBootstrapped(true); setChannelsLoading(false); });
   }, []);
 
   // 클래스 전환 시 채널 목록 로드. init useEffect가 prevClassIdRef에 첫 클래스 id를 채워두므로
@@ -835,6 +839,7 @@ export function AppShell() {
     if (prevClassIdRef.current === selectedClassId) return;
     prevClassIdRef.current = selectedClassId;
     setChannelFetchError(false);
+    setChannelsLoading(true);
 
     const controller = new AbortController();
     fetch(`/api/v1/classes/${selectedClassId}/channels`, { signal: controller.signal })
@@ -842,6 +847,7 @@ export function AppShell() {
       .then((json: { data: ChannelDto[] }) => {
         if (controller.signal.aborted) return;
         setChannelFetchError(false);
+        setChannelsLoading(false);
         setChannels(json.data);
         if (routeChannelIdRef.current === '_' && json.data.length > 0) {
           routerRef.current.replace(`/c/${selectedClassId}/chat/${json.data[0]!.id}`);
@@ -855,6 +861,7 @@ export function AppShell() {
       .catch((e) => {
         if (e instanceof Error && e.name !== 'AbortError') {
           setChannelFetchError(true);
+          setChannelsLoading(false);
         }
       });
 
@@ -1198,6 +1205,7 @@ export function AppShell() {
   // channel이 null이면(채널 클릭 직후 selectedChannel 해소 전 짧은 윈도우) placeholder 깜빡임 방지용 빈 ChatPanel.
   const renderChatPanel = (channel: ChannelDto | null) => (
     <ChatPanel
+      loading={channelsLoading && !channel && !routeIsDm}
       channelId={channel?.id ?? null}
       channelName={selectedChannelName}
       channelDescription={channel?.description}
@@ -1277,6 +1285,7 @@ export function AppShell() {
                 }))}
                 currentClassId={selectedClassId}
                 onSelectClass={handleClassSelect}
+                loading={!bootstrapped && classes.length === 0}
               />
             </div>
             <ClassHomeButton url={branding.homepageUrl} loaded={branding.loaded} />
@@ -1317,6 +1326,7 @@ export function AppShell() {
             getUserStatus,
             channelFetchError,
             onRetryChannelFetch: retryChannelFetch,
+            loading: channelsLoading && channels.length === 0,
           }}
         /></SidebarShell>
 
