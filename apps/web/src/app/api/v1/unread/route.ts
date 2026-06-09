@@ -94,6 +94,10 @@ export const GET = withErrorHandler(async () => {
           userId,
           channelId,
           type: { in: ['GROUP_MENTION', 'USER_MENTION'] },
+          // 허브에서 멘션을 읽으면(isRead=true) 사이드바 빨강 카운트도 즉시 감소(슬랙식).
+          // createdAt>since와 AND이라 채널 열기(lastReadAt 전진+read 라우트의 isRead=true)·
+          // 레거시 lastReadAt-읽음(createdAt<=since, isRead=false)도 카운트되지 않아 발산 없음.
+          isRead: false,
           message: since
             ? { deletedAt: null, createdAt: { gt: since } }
             : { deletedAt: null },

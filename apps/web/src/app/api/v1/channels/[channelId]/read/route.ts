@@ -70,5 +70,17 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     create: { userId: session.user.id, channelId, lastReadMessageId: body.messageId },
   });
 
+  // 채널 읽음 = 해당 채널의 인라인 멘션 알림도 읽음 처리(허브 멘션 목록·뱃지 동기화, 슬랙식).
+  // THREAD_REPLY는 제외 — 스레드는 채널 열기가 아니라 스레드 열기로 따로 읽는다.
+  await prisma.notification.updateMany({
+    where: {
+      userId: session.user.id,
+      channelId,
+      type: { in: ['USER_MENTION', 'GROUP_MENTION'] },
+      isRead: false,
+    },
+    data: { isRead: true },
+  });
+
   return NextResponse.json({ data: { ok: true } });
 });

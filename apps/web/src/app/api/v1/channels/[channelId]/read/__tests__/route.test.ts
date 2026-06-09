@@ -6,6 +6,7 @@ const { mockAuth, mockPrisma, mockCanAccess } = vi.hoisted(() => ({
     enrollment: { findUnique: vi.fn() },
     message: { findFirst: vi.fn() },
     channelReadState: { upsert: vi.fn() },
+    notification: { updateMany: vi.fn() },
   },
   mockCanAccess: vi.fn(),
 }));
@@ -25,6 +26,7 @@ describe('POST /api/v1/channels/:channelId/read', () => {
     mockPrisma.enrollment.findUnique.mockResolvedValue({ userId: 'u-1', classId: 'cls-1', role: 'STUDENT' });
     mockPrisma.message.findFirst.mockResolvedValue({ id: 'm-5' });
     mockPrisma.channelReadState.upsert.mockResolvedValue({});
+    mockPrisma.notification.updateMany.mockResolvedValue({ count: 0 });
   });
 
   it('기본: lastReadMessageId 설정 (읽음)', async () => {
@@ -33,5 +35,22 @@ describe('POST /api/v1/channels/:channelId/read', () => {
     expect(res.status).toBe(200);
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(mockPrisma.channelReadState.upsert.mock.calls[0]![0]!.update.lastReadMessageId).toBe('m-5');
+  });
+
+  it('채널 읽음 시 인라인 멘션 알림도 isRead=true (USER/GROUP_MENTION만, THREAD_REPLY 제외)', async () => {
+    const req = new Request('http://localhost/api/v1/channels/ch-1/read', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ messageId: 'm-5' }) });
+    const res = await POST(req, ctx());
+    expect(res.status).toBe(200);
+    expect(mockPrisma.notification.updateMany).toHaveBeenCalledTimes(1);
+    const arg = mockPrisma.notification.updateMany.mock.calls[0]![0]! as {
+      where: { userId: string; channelId: string; type: { in: string[] }; isRead: boolean };
+      data: { isRead: boolean };
+    };
+    expect(arg.where.userId).toBe('u-1');
+    expect(arg.where.channelId).toBe('ch-1');
+    expect(arg.where.type.in).toEqual(['USER_MENTION', 'GROUP_MENTION']);
+    expect(arg.where.type.in).not.toContain('THREAD_REPLY');
+    expect(arg.where.isRead).toBe(false);
+    expect(arg.data.isRead).toBe(true);
   });
 });

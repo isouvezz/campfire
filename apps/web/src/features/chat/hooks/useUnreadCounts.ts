@@ -73,6 +73,22 @@ export function useUnreadCounts(
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [fetchUnread]);
 
+  // 허브에서 멘션/스레드를 읽으면(campfire:read-mentions-changed) 사이드바도 재조회 →
+  // isRead 기반 mentionCount가 즉시 감소(슬랙식 양방향 동기화). markAsRead의 self-dispatch(#4)와
+  // @all 버스트가 겹쳐도 300ms trailing-debounce로 합쳐 fetch 증폭/스톰을 막는다.
+  const refetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const onReadChanged = () => {
+      if (refetchDebounceRef.current) clearTimeout(refetchDebounceRef.current);
+      refetchDebounceRef.current = setTimeout(() => { void fetchUnread(); }, 300);
+    };
+    window.addEventListener('campfire:read-mentions-changed', onReadChanged);
+    return () => {
+      window.removeEventListener('campfire:read-mentions-changed', onReadChanged);
+      if (refetchDebounceRef.current) clearTimeout(refetchDebounceRef.current);
+    };
+  }, [fetchUnread]);
+
   // 새 메시지 수신 — 활성 채널 제외. hasUnread는 항상, mentionCount는 권위 멘션 신호일 때만.
   useEffect(() => {
     if (!socket) return;
@@ -121,6 +137,11 @@ export function useUnreadCounts(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messageId }),
     }).catch(() => { /* read mark fail - non-critical */ });
+
+    // 채널 읽음 = /read 라우트가 인라인 멘션 알림도 isRead=true 처리 → 허브 뱃지·목록
+    // (useActivityUnreadBadge/useActivityFeed)이 재조회해 반영하도록 알림. self-listener(#3)도
+    // 같이 발화하지만 debounce로 합쳐져 무해(fetchUnread는 markAsRead를 부르지 않아 루프 없음).
+    window.dispatchEvent(new Event('campfire:read-mentions-changed'));
   }, []);
 
   return { mentionCounts, hasUnread, markAsRead, loaded };
