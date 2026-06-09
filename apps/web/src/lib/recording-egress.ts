@@ -91,8 +91,9 @@ export async function startRoomRecordingIfNeeded(
       const info = await client.startRoomCompositeEgress(
         roomName,
         { file: fileOutput },
-        // 발화자 강조 — 활성 화자를 크게, 나머지는 썸네일로 합성 (LiveKit 기본 egress 템플릿).
-        { layout: 'speaker' },
+        // 포커스만 — 활성 화자(또는 화면공유)만 풀프레임으로 합성, 다른 참가자 썸네일 없음
+        // (LiveKit 기본 egress 템플릿 single-speaker). 이전엔 'speaker'(발화자+썸네일).
+        { layout: 'single-speaker' },
       );
 
       // egress_started webhook이 곧 도착해 Recording row를 만들 것이나, race로 누락 방지 위해 미리 marker.
