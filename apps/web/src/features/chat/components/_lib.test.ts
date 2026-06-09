@@ -30,6 +30,7 @@ import {
   isFileDrag,
   isNewMessageAppend,
   mergeSearchResults,
+  resolveSearchResultNavigation,
   type SearchResult,
   canDeleteMessage,
   clampMenuPosition,
@@ -1742,5 +1743,25 @@ describe('sortMembersBy', () => {
   });
   it('빈 배열', () => {
     expect(sortMembersBy([], 'name')).toEqual([]);
+  });
+});
+
+describe('resolveSearchResultNavigation — 검색 결과 점프 결정', () => {
+  it('최상위 메시지: 본 채팅 점프만(thread 없음)', () => {
+    const r = resolveSearchResultNavigation({ channelId: 'c1', messageId: 'm1', isDesktop: true });
+    expect(r).toEqual({ target: { channelId: 'c1', messageId: 'm1' } });
+  });
+
+  it('스레드 답글·데스크톱: 스레드 패널 + 본 채팅을 루트(부모)로 점프', () => {
+    const r = resolveSearchResultNavigation({ channelId: 'c1', messageId: 'reply1', parentMessageId: 'root1', isDesktop: true });
+    expect(r.thread).toEqual({ channelId: 'c1', parentMessageId: 'root1', replyId: 'reply1' });
+    // 본 채팅 점프 대상은 답글이 아니라 루트(부모)
+    expect(r.target).toEqual({ channelId: 'c1', messageId: 'root1' });
+  });
+
+  it('스레드 답글·모바일: 스레드 풀스크린만(본 채팅 점프 없음)', () => {
+    const r = resolveSearchResultNavigation({ channelId: 'c1', messageId: 'reply1', parentMessageId: 'root1', isDesktop: false });
+    expect(r.thread).toEqual({ channelId: 'c1', parentMessageId: 'root1', replyId: 'reply1' });
+    expect(r.target).toBeUndefined();
   });
 });

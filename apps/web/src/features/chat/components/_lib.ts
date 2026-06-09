@@ -563,6 +563,34 @@ export interface SearchResult {
 /** 검색 결과 화면 페이지당 로드 건수(무한 스크롤). */
 export const SEARCH_PAGE_SIZE = 30;
 
+/**
+ * 검색 결과 클릭 시 네비게이션 결정 — 스레드 패널을 열지(thread)·본 채팅에서 어느 메시지로 점프할지(target).
+ *
+ * - 최상위 메시지: 본 채팅에서 그 메시지로 점프.
+ * - 스레드 답글(parentMessageId 있음):
+ *   - 모바일: 스레드 풀스크린만 열고 답글로 스크롤(본 채팅 점프 없음).
+ *   - 데스크톱: 우측 스레드 패널을 열고(답글로 스크롤) **동시에** 본 채팅을 스레드 루트(부모)로 점프·하이라이트.
+ *     (스레드가 어느 대화 맥락에 속하는지 본문에서도 보이게 — 슬랙/디스코드식.)
+ */
+export function resolveSearchResultNavigation(args: {
+  channelId: string;
+  messageId: string;
+  parentMessageId?: string;
+  isDesktop: boolean;
+}): {
+  thread?: { channelId: string; parentMessageId: string; replyId: string };
+  target?: { channelId: string; messageId: string };
+} {
+  const { channelId, messageId, parentMessageId, isDesktop } = args;
+  if (parentMessageId) {
+    return {
+      thread: { channelId, parentMessageId, replyId: messageId },
+      ...(isDesktop ? { target: { channelId, messageId: parentMessageId } } : {}),
+    };
+  }
+  return { target: { channelId, messageId } };
+}
+
 /** 검색 모달 advanced 필터 — 빈 문자열/false면 query string에서 omit. */
 export interface SearchFilters {
   channel: string;

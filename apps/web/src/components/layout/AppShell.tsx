@@ -28,6 +28,7 @@ import { useUnreadCounts } from '@/features/chat/hooks/useUnreadCounts';
 import { usePresence } from '@/features/chat/hooks/usePresence';
 import { SearchModal } from '@/features/chat/components/SearchModal';
 import { SearchResultsView } from '@/features/chat/components/SearchResultsView';
+import { resolveSearchResultNavigation } from '@/features/chat/components/_lib';
 import { useVoiceChannel } from '@/features/voice/hooks/useVoiceChannel';
 import { useThreadReplyNotifications } from '@/features/chat/hooks/useThreadReplyNotifications';
 import { VoiceChannelView } from '@/features/voice/components/VoiceChannelView';
@@ -1397,13 +1398,12 @@ export function AppShell() {
                     activeClassId: selectedClassId,
                   });
                   router.push(url);
-                  if (parentMessageId) {
-                    // 스레드 답글: 메인 본문이 아니라 스레드 패널을 열고 해당 답글로 스크롤(알림 경로와 동일).
-                    setPendingThread({ channelId, parentMessageId, replyId: messageId });
-                  } else {
-                    // 일반 메시지: 채널 전환 완료 후 승격 — 다른 채널 결과 클릭 시 이전 채널로 context 오발사 방지.
-                    setPendingTarget({ channelId, messageId });
-                  }
+                  // 데스크톱: 스레드 답글이면 본 채팅을 루트로 점프 + 우측 스레드 패널 열기. 모바일: 스레드 풀스크린만.
+                  const isDesktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
+                  const nav = resolveSearchResultNavigation({ channelId, messageId, parentMessageId, isDesktop });
+                  // 채널 전환 완료 후 승격 — 다른 채널 결과 클릭 시 이전 채널로 context 오발사 방지(둘 다 channelId 게이트).
+                  if (nav.thread) setPendingThread(nav.thread);
+                  if (nav.target) setPendingTarget(nav.target);
                   setSearchView(null);
                 }}
                 onClose={() => setSearchView(null)}

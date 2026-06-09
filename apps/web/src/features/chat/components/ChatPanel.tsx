@@ -160,9 +160,13 @@ export function ChatPanel({
 
   // 네이티브 안드로이드 백버튼 — 열린 우측 패널/모달을 앱 종료 대신 닫는다(가장 최근에 연 것부터).
   useEffect(() => {
-    if (!isNativeMobile() || !threadMessage) return;
-    return pushBackHandler(() => { setThreadMessage(null); return true; });
-  }, [threadMessage]);
+    // 스레드 패널은 threadMessage(로드된 부모) 또는 threadByIdTarget(검색·알림 점프 시 미로드 부모)로 열린다.
+    // 둘 다 게이트에 포함해야 검색/알림으로 연 스레드도 뒤로가기로 닫힌다(threadMessage만 보면 누락).
+    if (!isNativeMobile() || !(threadMessage || threadByIdTarget)) return;
+    return pushBackHandler(() => {
+      setThreadMessage(null); setThreadByIdTarget(null); setThreadHighlightReplyId(null); return true;
+    });
+  }, [threadMessage, threadByIdTarget]);
   useEffect(() => {
     if (!isNativeMobile() || !isPinPanelOpen) return;
     return pushBackHandler(() => { setIsPinPanelOpen(false); return true; });
