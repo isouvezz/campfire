@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { isMaintenanceMode } from '@/lib/system-settings';
-import { LAST_CLASS_COOKIE, extractClassIdFromPath } from '@/lib/last-class';
+import { LAST_CLASS_COOKIE, LAST_CHANNEL_COOKIE, extractClassIdFromPath, extractChannelIdFromPath } from '@/lib/last-class';
 
 export const runtime = 'nodejs';
 
@@ -47,13 +47,19 @@ export default auth(async (req) => {
   const classId = extractClassIdFromPath(path);
   if (classId) {
     const res = NextResponse.next();
-    res.cookies.set(LAST_CLASS_COOKIE, classId, {
+    const cookieOpts = {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: 'lax' as const,
       secure: true,
       path: '/',
       maxAge: 60 * 60 * 24 * 365,
-    });
+    };
+    res.cookies.set(LAST_CLASS_COOKIE, classId, cookieOpts);
+    // 채팅 채널 경로면 마지막 채널도 기록(다음 접속 시 그 채널로 복귀). 비-chat 경로는 유지(덮어쓰지 않음).
+    const channelId = extractChannelIdFromPath(path);
+    if (channelId) {
+      res.cookies.set(LAST_CHANNEL_COOKIE, channelId, cookieOpts);
+    }
     return res;
   }
   return;
