@@ -66,7 +66,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
   const includeRelations = {
     user: { select: { id: true, name: true, globalRole: true, avatarUrl: true } },
     attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
-    reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
+    reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } }, orderBy: { createdAt: 'asc' } },
     _count: { select: { replies: { where: { deletedAt: null } } } },
     replyTo: { select: replyToSelect },
   } as const;

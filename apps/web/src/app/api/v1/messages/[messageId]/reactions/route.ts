@@ -124,6 +124,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
 
   const reactions = await prisma.reaction.findMany({
     where: { messageId }, take: 100,
+    // 달린 순서 고정 — orderBy 없으면 토글(삭제+재생성) 시 heap 순서가 바뀌어 이모지 그룹 순서가 흔들림.
+    orderBy: { createdAt: 'asc' },
     select: { emoji: true, userId: true, user: { select: { name: true } } },
   });
 

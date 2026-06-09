@@ -75,7 +75,7 @@ export const GET = withErrorHandler(async (req: NextRequest, { params }: { param
     include: {
       user: { select: { id: true, name: true, globalRole: true, avatarUrl: true } },
       attachments: { select: { id: true, fileName: true, fileSize: true, mimeType: true, url: true } },
-      reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
+      reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } }, orderBy: { createdAt: 'asc' } },
       poll: { include: { options: { include: { votes: { select: { userId: true, user: { select: { id: true, name: true } } } } } } } },
       replyTo: { select: replyToSelect },
       _count: { select: { replies: { where: { deletedAt: null } } } },
