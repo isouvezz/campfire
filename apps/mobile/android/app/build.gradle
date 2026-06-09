@@ -15,8 +15,8 @@ android {
         applicationId "net.likelion.campfire"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "1.0.2"
+        versionCode 5
+        versionName "1.0.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -63,11 +63,20 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+// Firebase(FCM 푸시) 설정 — google-services.json은 gitignored라 빌드 트리에 수동 복사해야 한다.
+// 없이 빌드하면 google-services 플러그인이 적용되지 않아 google_app_id 리소스가 누락되고,
+// 런타임에 FirebaseApp 미초기화로 PushNotifications.register()가 네이티브 크래시(로그인 직후 앱 종료)를
+// 일으킨다. 그래서 release 빌드에선 파일이 없으면 빌드를 즉시 실패시켜 깨진 릴리스 출고를 막는다.
+// (debug 빌드는 경고만 — 푸시 없이 동작 가능.)
+def servicesJSON = file('google-services.json')
+def isReleaseBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+if (servicesJSON.exists() && servicesJSON.length() > 0) {
+    apply plugin: 'com.google.gms.google-services'
+} else if (isReleaseBuild) {
+    throw new GradleException(
+        "google-services.json이 없습니다 — Firebase(푸시)가 초기화되지 않아 로그인 직후 " +
+        "PushNotifications.register()에서 네이티브 크래시가 발생합니다. " +
+        "release 빌드 전 apps/mobile/android/app/google-services.json을 복사하세요.")
+} else {
+    logger.warn("google-services.json not found — Push Notifications disabled in this (debug) build")
 }
