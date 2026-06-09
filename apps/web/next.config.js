@@ -19,7 +19,9 @@ const nextConfig = {
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
-      "media-src 'self' blob: data:",
+      // https: — OCI Object Storage presigned URL(녹화 영상) 재생 허용. img-src와 동일 패턴.
+      // 없으면 캡처 모니터링/녹화 탭의 <video>가 CSP에 차단돼 재생이 안 됨(admin은 동일 사유로 기수정).
+      "media-src 'self' blob: data: https:",
       "font-src 'self' data:",
       "worker-src 'self' blob:",
       connectSrc,
