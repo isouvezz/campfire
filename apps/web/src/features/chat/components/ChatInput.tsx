@@ -882,10 +882,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           {/* 이모지 피커 — 메시지 반응 picker(EmojiPickerButton)와 동일하게 portal+뷰포트 clamp 사용:
               좁은 패널(스레드·활동 pane)서 absolute 우측 정렬이 패널 좌측을 넘어 잘리던 문제 해소. */}
           <div className="flex shrink-0 order-3">
+            {/* flex items-center: 이모지 버튼은 EmojiPickerButton 내부 div(relative)로 한 번 더 감싸져
+                inline-block baseline 여백 때문에 첨부·투표·전송보다 ~2px 위로 떴음. block-level flex로
+                여백 제거해 세로 정렬 일치(메인·강의임베드·음성·모바일·compose 공통 ChatInput). */}
             <EmojiPickerButton
               title="이모지"
               disabled={disabled}
-              className="rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 transition-colors"
+              className="flex items-center justify-center rounded-md p-2 md:p-1 text-muted-foreground hover:text-foreground-bright disabled:opacity-30 transition-colors"
               onSelect={(value) => { editor?.chain().focus().insertContent(value).run(); }}
             >
               <Smile size={18} />
