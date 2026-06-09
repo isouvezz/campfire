@@ -58,7 +58,7 @@ describe('ActivityHub', () => {
     render(<ActivityHub classId="cls-1" currentUserId="u-1" onClose={onClose} onJumpToChannel={() => {}} />);
     const closeButtons = screen.getAllByLabelText('내 활동 닫기');
     expect(closeButtons.length).toBeGreaterThanOrEqual(1);
-    fireEvent.click(closeButtons[0]);
+    fireEvent.click(closeButtons[0]!);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
   it('onOpenThread 트리거 → ThreadPanel pane3 렌더', () => {

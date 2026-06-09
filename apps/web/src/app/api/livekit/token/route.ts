@@ -99,9 +99,14 @@ export async function POST(req: NextRequest) {
 
   const identity = resolvedMode === 'viewer' ? buildViewerIdentity(session.user.id) : session.user.id;
 
+  // 표시이름은 입장 시점에 DB 최신값을 직접 조회한다 — session.user.name(JWT)은 5분 TTL이라
+  // 이름 변경 직후엔 옛 이름이 박혀 강의실(타일·참가자목록)에 stale 노출됨(TASK-6203). identity는
+  // 불변(출석·캡쳐·presence는 identity 기준)이라 표시이름만 최신화한다. 라운지 토큰과 동일 패턴.
+  const me = await prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true } });
+
   const at = new AccessToken(apiKey, apiSecret, {
     identity,
-    name: session.user.name ?? undefined,
+    name: me?.name ?? session.user.name ?? undefined,
     ttl: '4h',
     // participant.metadata로 LiveKit에 노출 — 자동 모드 결정 시 deviceId 식별용.
     metadata: deviceId ? JSON.stringify({ deviceId }) : undefined,

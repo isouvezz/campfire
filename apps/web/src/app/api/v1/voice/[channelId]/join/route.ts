@@ -86,9 +86,13 @@ export const POST = withErrorHandler(async (_req: Request, { params }: { params:
 
   const roomName = `voice-${channelId}`;
 
+  // 표시이름은 DB 최신값을 직접 조회 — session.user.name(JWT)은 5분 TTL이라 이름 변경 직후 stale.
+  // identity는 불변(출석·presence는 identity 기준), 표시이름만 최신화. (강의 토큰과 동일, TASK-6203)
+  const me = await prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true } });
+
   const at = new AccessToken(apiKey, apiSecret, {
     identity: session.user.id,
-    name: session.user.name ?? undefined,
+    name: me?.name ?? session.user.name ?? undefined,
     ttl: '4h',
   });
 
