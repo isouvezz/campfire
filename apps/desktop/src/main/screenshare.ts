@@ -40,7 +40,10 @@ export function configureScreenShare(): void {
             callback({});
             return;
           }
-          callback({ video: source, audio: screenShareAudio(choice.withAudio, process.platform) });
+          // audio: undefined를 콜백 객체에 넣으면 스트림 생성이 거부되어 화면공유가 조용히 실패한다.
+          // 시스템 소리 미선택(loopback 없음) 시에는 audio 키 자체를 빼서 영상만 공유한다.
+          const audio = screenShareAudio(choice.withAudio, process.platform);
+          callback(audio ? { video: source, audio } : { video: source });
         })
         .catch((err) => {
           console.error('[screenshare] 소스 수집/피커 실패', err);

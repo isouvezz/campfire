@@ -1179,10 +1179,18 @@ function VideoControlBar({
     }
     // 화면공유 시작 시: picker 취소(NotAllowedError)를 권한 오류로 오인하지 않도록 플래그 +
     // 로컬 catch(취소는 무시). 종료는 reject 없음.
-    if (!isScreenOn) screenShareToggleInFlight = true;
+    const starting = !isScreenOn;
+    if (starting) screenShareToggleInFlight = true;
     localParticipant
-      .setScreenShareEnabled(!isScreenOn, { audio: true })
-      .catch(() => { /* 사용자가 picker 취소 등 — 무시 */ })
+      .setScreenShareEnabled(starting, { audio: true })
+      .catch((err: unknown) => {
+        // picker 취소·권한 거부(NotAllowedError·AbortError)는 사용자 의도이므로 무시.
+        // 그 외 실패(스트림 생성 불가 등)는 조용한 실패 대신 안내한다 — TASK-6272.
+        const name = err instanceof DOMException || err instanceof Error ? err.name : '';
+        if (starting && name !== 'NotAllowedError' && name !== 'AbortError') {
+          toast('화면 공유를 시작하지 못했습니다. 다시 시도해 주세요.', 'error');
+        }
+      })
       .finally(() => { setTimeout(() => { screenShareToggleInFlight = false; }, 1000); });
   }
 
