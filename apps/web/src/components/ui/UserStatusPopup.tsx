@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings, LogOut, Smile, X } from 'lucide-react';
+import { Settings, LogOut, Smile, X, MonitorSmartphone } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { Avatar } from './Avatar';
 import { StatusIndicator, getStatusLabel } from './StatusIndicator';
@@ -20,6 +20,8 @@ interface UserStatusPopupProps {
   onStatusChange: (status: string) => void;
   onCustomStatus: (message: string | null, emoji: string | null, expiresAt: string | null) => void;
   onOpenProfileSettings: () => void;
+  /** "캠프파이어 앱 받기" — 웹 브라우저에서만 제공(데스크톱 셸·모바일 네이티브면 undefined → 항목 숨김). */
+  onOpenGetApp?: () => void;
 }
 
 const STATUS_OPTIONS = [
@@ -39,7 +41,7 @@ const EXPIRY_OPTIONS = [
 
 export function UserStatusPopup({
   userId, userName, userAvatarUrl, currentStatus, statusMessage, statusEmoji, anchorRect,
-  onClose, onStatusChange, onCustomStatus, onOpenProfileSettings,
+  onClose, onStatusChange, onCustomStatus, onOpenProfileSettings, onOpenGetApp,
 }: UserStatusPopupProps) {
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customMsg, setCustomMsg] = useState(statusMessage ?? '');
@@ -247,6 +249,15 @@ export function UserStatusPopup({
 
       {/* 하단 메뉴 */}
       <div className="py-1">
+        {onOpenGetApp && (
+          <button
+            onClick={() => { onOpenGetApp(); onClose(); }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-hover-foreground hover:bg-control/50"
+          >
+            <MonitorSmartphone size={14} className="text-subtle-foreground" />
+            <span>캠프파이어 앱 받기</span>
+          </button>
+        )}
         <button
           onClick={() => { onOpenProfileSettings(); onClose(); }}
           className="flex w-full items-center gap-2.5 px-3 py-1.5 text-xs text-hover-foreground hover:bg-control/50"

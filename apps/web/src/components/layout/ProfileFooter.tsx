@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
 import { ProfileSettingsModal } from '@/components/ui/ProfileSettingsModal';
+import { GetAppModal } from '@/components/ui/GetAppModal';
+import { isDesktop } from '@/lib/desktop-bridge';
+import { isNativeMobile } from '@/lib/mobile-bridge';
 import { canEditClassSettings } from '@/components/ui/ClassSettingsModal/_lib';
 
 interface ProfileFooterProps {
@@ -28,6 +31,11 @@ export function ProfileFooter({
   const isLoading = sessionStatus === 'loading' || (!resolvedName && !session?.user?.name);
   const [showPopup, setShowPopup] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
+  const [showGetApp, setShowGetApp] = useState(false);
+  // "캠프파이어 앱 받기"는 웹 브라우저에서만 — 이미 데스크톱 셸/모바일 네이티브 안이면 받을 이유 없음.
+  // window 의존이라 마운트 후 판정(SSR/hydration mismatch 방지).
+  const [canGetApp, setCanGetApp] = useState(false);
+  useEffect(() => { setCanGetApp(!isDesktop() && !isNativeMobile()); }, []);
   const [userStatus, setUserStatus] = useState('online');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusEmoji, setStatusEmoji] = useState<string | null>(null);
@@ -171,7 +179,13 @@ export function ProfileFooter({
           onStatusChange={handleStatusChange}
           onCustomStatus={handleCustomStatus}
           onOpenProfileSettings={() => setShowProfileSettings(true)}
+          onOpenGetApp={canGetApp ? () => setShowGetApp(true) : undefined}
         />
+      )}
+
+      {showGetApp && createPortal(
+        <GetAppModal isOpen onClose={() => setShowGetApp(false)} />,
+        document.body,
       )}
 
       {showProfileSettings && createPortal(
