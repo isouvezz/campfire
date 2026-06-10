@@ -324,7 +324,7 @@ function ParticipantStatusOverlay({ participant, compact }: { participant: Parti
         <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/75 backdrop-blur-sm">
           <WifiOff size={28} className="text-amber-400" />
           <div className="text-xs font-medium text-amber-200">연결 상태 불량</div>
-          <div className="text-[10px] text-muted-foreground">영상이 일시적으로 수신되지 않습니다</div>
+          <div className="text-[10px] text-zinc-300">영상이 일시적으로 수신되지 않습니다</div>
         </div>
       )}
 
@@ -335,12 +335,12 @@ function ParticipantStatusOverlay({ participant, compact }: { participant: Parti
         }`}
       >
         {micOn ? (
-          <Mic size={compact ? 10 : 16} className="text-foreground" aria-label="마이크 켜짐" />
+          <Mic size={compact ? 10 : 16} className="text-white" aria-label="마이크 켜짐" />
         ) : (
           <MicOff size={compact ? 10 : 16} className="text-red-400" aria-label="음소거" />
         )}
         {camOn ? (
-          <VideoIcon size={compact ? 10 : 16} className="text-foreground" aria-label="카메라 켜짐" />
+          <VideoIcon size={compact ? 10 : 16} className="text-white" aria-label="카메라 켜짐" />
         ) : (
           <VideoOff size={compact ? 10 : 16} className="text-zinc-500" aria-label="카메라 꺼짐" />
         )}
@@ -1507,7 +1507,7 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
     <div className="relative flex flex-1 flex-col overflow-hidden">
       {participants.length === 1 && (
         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center">
-          <span className="rounded-full bg-zinc-800/70 px-4 py-1.5 text-xs text-muted-foreground backdrop-blur-sm">
+          <span className="rounded-full bg-zinc-800/70 px-4 py-1.5 text-xs text-zinc-300 backdrop-blur-sm">
             다른 참가자를 기다리는 중…
           </span>
         </div>
