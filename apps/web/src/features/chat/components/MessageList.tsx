@@ -41,8 +41,6 @@ import {
   needsDateSeparator,
   pickInitialSeenBoundaryId,
   scrollDedupeKey,
-  initScrollSettle,
-  stepScrollSettle,
   shouldShowNewLine,
   shouldShowRoleBadge,
   shouldShowScrollButton,
@@ -99,38 +97,10 @@ interface MessageListProps {
 
 const noop = () => {};
 
-/**
- * el을 부드럽게 가운데로 스크롤하고, 스크롤이 "정착"하면(scrollTop이 3프레임 연속 안정) onArrive 호출.
- * scrollend 이벤트는 Safari 17.4+/구형 WebView 미지원이라, rAF 폴링으로 브라우저·WebView 무관하게 감지.
- * 무한 폴링 방지 위해 timeoutMs(기본 1500) 가드 — 타임아웃 시에도 onArrive 1회 호출.
- * 반환: 취소 함수(언마운트/재점프 시 호출).
- */
-function scrollToCenterAndWait(
-  el: HTMLElement,
-  container: HTMLElement,
-  onArrive: () => void,
-  timeoutMs = 1500,
-): () => void {
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  let rafId = 0;
-  let done = false;
-  // 도착 판정은 순수 로직(initScrollSettle/stepScrollSettle)에 위임 — smooth-scroll 시작 지연으로
-  // 출발 시점을 도착으로 오판(premature-stable)하지 않도록 "이동 관찰 또는 minSettleMs 경과" 가드 포함.
-  let settle = initScrollSettle(container.scrollTop, performance.now());
-  const finish = () => {
-    if (done) return;
-    done = true;
-    onArrive();
-  };
-  const tick = () => {
-    const { state, arrived } = stepScrollSettle(settle, container.scrollTop, performance.now(), { timeoutMs });
-    settle = state;
-    if (arrived) { finish(); return; }
-    rafId = requestAnimationFrame(tick);
-  };
-  rafId = requestAnimationFrame(tick);
-  return () => { done = true; cancelAnimationFrame(rafId); };
-}
+// 점프 대상이 아직 로드/렌더되지 않았을 때, 즉시 "메시지를 불러올 수 없습니다" 토스트를 띄우지 않고
+// 이 시간만큼 유예한다 — context 로드(타깃 중심 윈도우)가 채우는 중일 수 있어 레이스성 오토스트를 막는다.
+// 유예 후에도 안 나타나면(삭제·접근불가) 그때 토스트하고 점프를 포기한다.
+const MESSAGE_JUMP_TIMEOUT_MS = 2500;
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢'] as const;
 
@@ -926,47 +896,46 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
     lastReplyTrackRef.current = { id, count };
   }, [lastMsg?.id, lastMsg?.replyCount]);
 
-  // targetMessageId로 스크롤 이동 + 하이라이트
+  // targetMessageId로 즉시 점프(슬랙식 — 부드러운 스크롤·settle 없이 곧장 노출) + 하이라이트
   useEffect(() => {
     if (!targetMessageId || isLoading) return;
-    // 이미 이 targetMessageId로 점프해 "도착"까지 끝났으면(pending 해제) 재실행 방지.
-    // 단 아직 도착 전(pending)이면 조기 return 하지 않는다 — settle watcher는 이 effect의 cleanup으로
-    // 취소되는데, settle 중 sorted가 바뀌어(동시 도착 메시지 등) 재실행되면 watcher가 취소된 채
-    // dedupe로 막혀 재무장이 영영 안 돼 pending이 고착(자동스크롤·언리드 영구 정지)된다. pending 동안엔
-    // fall through 해 watcher를 재무장(+타겟 재센터)하고, onArrive에서 pending이 풀리면 그때부터 dedupe가 막는다.
+    // 이미 이 targetMessageId로 점프 완료했으면(pending 해제) 재실행 방지.
     const scrollKey = scrollDedupeKey(targetMessageId, scrollNonce);
     if (scrolledForTargetRef.current === scrollKey && !pendingJumpRef.current) return;
-    const exists = sorted.some((m) => m.id === targetMessageId);
-    if (!exists) {
-      // 로드 완료(isLoading=false) 후에도 데이터에 대상이 없으면 — 삭제/불러오기 실패로 점프 불가.
-      // 점프를 포기하고 pending 해제(안 그러면 하단 스크롤이 영원히 양보돼 누수). 사용자에게 알림.
-      pendingJumpRef.current = false;
-      toast('메시지를 불러올 수 없습니다', 'error');
-      return;
-    }
 
     const el = document.getElementById(`msg-${targetMessageId}`);
     const container = scrollRef.current;
-    if (!el || !container) return; // 아직 DOM에 없음 — dedupe 찍지 않고 다음 렌더(요소 등장)에서 재시도
-
-    scrolledForTargetRef.current = scrollKey;
-    let highlightTimer: ReturnType<typeof setTimeout> | null = null;
-    let restartRaf = 0;
-    const cancelScroll = scrollToCenterAndWait(el, container, () => {
-      // 스크롤 정착 후 — 그때 하이라이트를 켠다(출발이 아니라 도착 시점).
+    if (el && container) {
+      // 슬랙식: 애니메이션·도착 대기 없이 타깃을 곧장 가운데로 배치하고 즉시 하이라이트.
+      scrolledForTargetRef.current = scrollKey;
+      el.scrollIntoView({ block: 'center' });
+      // 점프 직후 실제 스크롤 위치로 near-bottom을 동기 재계산 — onScroll(async) 갱신 전에 반영해,
+      // 타깃 위쪽 이미지 lazy-load 재스크롤이나 새 메시지 자동 하단스크롤이 점프 위치를 가로채는 레이스를 막는다.
+      // (이전엔 settle 동안 pendingJumpRef=true로 막혔으나 instant 점프는 즉시 해제되므로 여기서 보강.)
+      const distFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+      isNearBottomRef.current = isNearBottom(distFromBottom);
       pendingJumpRef.current = false;
-      // 같은 메시지로 재점프 시에도 애니메이션이 재시작되도록 한 프레임 off 후 on.
+      // 같은 메시지로 재점프 시에도 하이라이트 애니메이션이 재시작되도록 한 프레임 off 후 on.
       setHighlightId(null);
-      restartRaf = requestAnimationFrame(() => {
+      let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+      const restartRaf = requestAnimationFrame(() => {
         setHighlightId(targetMessageId);
         highlightTimer = setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
       });
-    });
-    return () => {
-      cancelScroll();
-      cancelAnimationFrame(restartRaf);
-      if (highlightTimer !== null) clearTimeout(highlightTimer);
-    };
+      return () => {
+        cancelAnimationFrame(restartRaf);
+        if (highlightTimer !== null) clearTimeout(highlightTimer);
+      };
+    }
+
+    // 타깃이 아직 sorted/DOM에 없음 — context 로드(타깃 중심 윈도우)가 채우는 중일 수 있다.
+    // sorted가 바뀌면 이 effect가 재실행되며 위 분기(즉시 노출)로 처리되고, 아래 유예 타이머는 cleanup으로 취소된다.
+    // 유예 후에도 끝내 안 나타나면(삭제·접근불가) 그때 토스트하고 점프 포기 — 레이스로 인한 오토스트 제거.
+    const giveUp = setTimeout(() => {
+      pendingJumpRef.current = false;
+      toast('메시지를 불러올 수 없습니다', 'error');
+    }, MESSAGE_JUMP_TIMEOUT_MS);
+    return () => clearTimeout(giveUp);
   }, [targetMessageId, scrollNonce, isLoading, sorted, toast]);
 
   // 링크 프리뷰 / 첨부 이미지 로드 완료 시 — 하단 근처면 스크롤 재맞춤.
