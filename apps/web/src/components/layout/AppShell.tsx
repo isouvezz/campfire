@@ -1421,10 +1421,11 @@ export function AppShell() {
               <VoiceChannelView
                 main={
                   voice.connection && voice.activeChannelId === selectedChannel.id ? (
-                    // 화상 스테이지는 다크 배경이 의도적(강의·라운지와 동일). 라이트 모드에서도 어두운 배경 유지.
-                    <div className="flex h-full flex-col bg-zinc-900">
-                      <div id="vc-grid-slot" className="min-h-0 flex-1" />
-                      <div id="vc-controls-slot-main" className="flex shrink-0 justify-center border-t border-border-strong p-2 empty:hidden" />
+                    // 화상 무대(카메라 그리드)는 다크 유지(영상·아바타 대비). 하단 컨트롤바 영역은
+                    // 라이트 모드에서 라이트로(강의 하단바와 동일 결). 다크는 dark:로 현재값(zinc-900) 박제.
+                    <div className="flex h-full flex-col">
+                      <div id="vc-grid-slot" className="min-h-0 flex-1 bg-zinc-900" />
+                      <div id="vc-controls-slot-main" className="flex shrink-0 justify-center border-t border-border-strong bg-surface p-2 empty:hidden dark:bg-zinc-900" />
                     </div>
                   ) : (
                     <VoicePrejoinPanel

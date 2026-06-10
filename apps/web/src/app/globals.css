@@ -8,39 +8,39 @@
 :root {
   --titlebar-h: 0px;
 
-  /* === 라이트 테마 (깨끗한 웜-뉴트럴 캔버스 + 오렌지 액센트가 브랜드 따뜻함 담당) === */
-  /* 누런 베이지 채도를 낮춰(R-G-B 간격 ~2-4) 칙칙함 제거, campfire 오렌지가 살아나게.
-     위계: background=사이드바<surface=콘텐츠<surface-raised=카드. */
-  --background: 250 244 237;       /* 사이드바 (연한 오렌지 틴트 — 브랜드 배경) */
+  /* === 라이트 테마 (깨끗한 중립 캔버스 — Claude 데스크톱풍 + 오렌지 액센트가 브랜드 따뜻함 담당) === */
+  /* 웜 베이지 틴트(R-B ~13)를 중립(R-B ~2)으로 낮춰 "라이트답게" 정돈. 오렌지 브랜드 액센트(버튼·
+     멘션·선택강조)는 그대로 두어 온기 담당. 위계: background=사이드바<surface=콘텐츠<surface-raised=카드. */
+  --background: 248 248 246;       /* 사이드바 (거의 중립 라이트 그레이) */
   --surface: 255 255 255;          /* 카드·모달 (순백) */
-  --canvas: 245 240 232;           /* 채팅 캔버스 (옅은 웜 베이지 — Claude풍, 흰 입력박스가 떠보임) */
+  --canvas: 250 250 249;           /* 채팅 캔버스 (near-white 중립 — 흰 입력박스가 살짝 떠보임) */
   --surface-raised: 255 255 255;   /* 카드·모달·입력 (순백) */
-  --border: 228 226 221;           /* 또렷한 구분선 */
-  --foreground: 27 26 24;          /* 본문 (고대비 근검정) */
-  --muted-foreground: 95 91 86;    /* 보조 텍스트 (AA) */
-  --hover: 235 233 229;            /* hover 배경 */
-  --scrollbar-thumb: 205 202 196;
-  --scrollbar-thumb-hover: 180 176 169;
+  --border: 230 230 228;           /* 또렷한 구분선 */
+  --foreground: 28 28 30;          /* 본문 (고대비 근검정, 중립) */
+  --muted-foreground: 96 95 92;    /* 보조 텍스트 (AA) */
+  --hover: 240 240 238;            /* hover 배경 */
+  --scrollbar-thumb: 208 208 205;
+  --scrollbar-thumb-hover: 184 183 180;
 
-  --surface-hover: 232 230 225;    /* 채널 항목 hover */
-  --surface-active: 221 217 210;   /* 선택 채널 (또렷) */
-  --surface-panel: 244 243 240;    /* 우측 패널 */
-  --border-strong: 211 208 202;    /* 구조 구분선 (강) */
-  --foreground-strong: 12 11 9;    /* 강조 텍스트·제목 */
-  --subtle-foreground: 130 126 119;/* 3차 텍스트 */
-  --faint-foreground: 168 164 157; /* 가장 흐린 */
-  --hover-foreground: 38 36 32;    /* hover 시 진해지는 텍스트 */
+  --surface-hover: 236 236 234;    /* 채널 항목 hover */
+  --surface-active: 226 226 223;   /* 선택 채널 (또렷) */
+  --surface-panel: 248 248 247;    /* 우측 패널 */
+  --border-strong: 214 213 210;    /* 구조 구분선 (강) */
+  --foreground-strong: 20 20 22;   /* 강조 텍스트·제목 */
+  --subtle-foreground: 130 129 126;/* 3차 텍스트 */
+  --faint-foreground: 170 169 166; /* 가장 흐린 */
+  --hover-foreground: 40 40 42;    /* hover 시 진해지는 텍스트 */
 
-  --foreground-bright: 40 38 34;   /* 밝은 본문 (zinc-200 역할) */
-  --control: 232 230 225;          /* 버튼·인풋 배경 */
-  --control-strong: 214 210 203;   /* 강한 컨트롤 */
+  --foreground-bright: 42 42 44;   /* 밝은 본문 (zinc-200 역할) */
+  --control: 236 236 234;          /* 버튼·인풋 배경 */
+  --control-strong: 218 217 214;   /* 강한 컨트롤 */
   --input-bg: 255 255 255;         /* 인풋 순백 */
   --popover: 255 255 255;          /* 팝오버 순백 */
-  --code-bg: 243 241 236;          /* 코드 블록 틴트 (살짝 웜) */
-  --code-fg: 74 69 61;             /* 코드 텍스트 */
+  --code-bg: 246 246 245;          /* 코드 블록 틴트 (중립) */
+  --code-fg: 72 71 68;             /* 코드 텍스트 */
 
   --modal: 255 255 255;            /* 모달 순백 */
-  --modal-deep: 244 243 240;       /* 깊은 모달 */
+  --modal-deep: 248 248 247;       /* 깊은 모달 */
 }
 
 .dark {
