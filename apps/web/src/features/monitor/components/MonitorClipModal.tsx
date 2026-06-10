@@ -5,7 +5,7 @@ import { VideoOff, AlertTriangle } from 'lucide-react';
 
 interface MonitorClipModalProps {
   requestId: string;
-  status: 'READY' | 'CAMERA_OFF' | 'FAILED';
+  status: 'READY' | 'CAMERA_OFF' | 'FAILED' | 'NO_RESPONSE';
   userName: string;
   /** 색상 일관성용(미사용 시 이름 기반). */
   userId?: string;
@@ -43,7 +43,9 @@ export function MonitorClipModal({ requestId, status, userName, subtitle, onClos
             <p className="text-sm text-zinc-300">
               {status === 'CAMERA_OFF'
                 ? '대상의 카메라가 꺼져 있어 캡쳐하지 못했어요.'
-                : '클립 생성에 실패했어요. 다시 시도해 주세요.'}
+                : status === 'NO_RESPONSE'
+                  ? '대상이 응답하지 않았어요. 오프라인이거나 캠프파이어를 사용 중이 아닐 수 있어요.'
+                  : '클립 생성에 실패했어요. 다시 시도해 주세요.'}
             </p>
           </div>
         )}

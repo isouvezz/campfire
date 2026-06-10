@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { canAccessMonitorClips } from '@/lib/monitor-clip-access';
 import { emitMonitorClipRequest } from '@/lib/socket-emitter';
+import { isUserOnline } from '@/lib/monitor-clip-presence';
 
 export async function POST(req: Request): Promise<NextResponse> {
   const session = await auth();
@@ -42,6 +43,12 @@ export async function POST(req: Request): Promise<NextResponse> {
   });
   if (!target) {
     return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Target not enrolled in class' } }, { status: 404 });
+  }
+
+  // 서버 권위 라이브니스 — 대상의 실시간 소켓 접속 확인. presence stale(최대 90초)로 인한 헛요청·
+  // 15초 타임아웃 실패를 방지한다. api 미응답(null) 시엔 막지 않고 진행(best-effort).
+  if ((await isUserOnline(targetUserId)) === false) {
+    return NextResponse.json({ error: { code: 'TARGET_OFFLINE', message: 'Target is not connected' } }, { status: 409 });
   }
 
   const clip = await prisma.monitorClip.create({

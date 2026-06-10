@@ -121,6 +121,21 @@ const io = new Server(httpServer, {
   connectionStateRecovery: {},
 });
 
+// 대상 사용자의 실시간 소켓 접속 여부 — web의 모니터 클립 요청 라이브니스 체크용(읽기 전용).
+// presence 하트비트(최대 90초 stale)와 달리 현재 user:<id> 룸의 소켓을 즉시 조회한다.
+app.get('/internal/presence/:userId', async (req, res) => {
+  if (!config.internalToken) { res.status(503).json({ error: 'internal-token-not-configured' }); return; }
+  if (req.headers['x-internal-token'] !== config.internalToken) { res.status(401).json({ error: 'invalid-token' }); return; }
+  const userId = req.params.userId;
+  try {
+    const sockets = await io.in(`user:${userId}`).fetchSockets();
+    res.json({ online: sockets.length > 0 });
+  } catch (err) {
+    console.error('[presence] fetchSockets failed:', err);
+    res.status(500).json({ error: 'presence-check-failed' });
+  }
+});
+
 async function start(): Promise<void> {
   // Redis 연결 (실패해도 서버는 시작 — 단일 노드 폴백)
   try {

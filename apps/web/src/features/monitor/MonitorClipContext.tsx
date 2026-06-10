@@ -74,16 +74,24 @@ export function MonitorClipProvider({
   // 다이얼로그의 "캡쳐하기" — 실제 녹화 요청. 버튼 로딩은 pendingTargetId로 표시.
   async function runCapture(): Promise<void> {
     if (!confirm || !classId) return;
-    // 오프라인 즉시 감지 — 접속 중이 아니면 서버 왕복·타임아웃 없이 바로 안내(매니저 UI의 상태 점과 동일 소스).
-    if (getUserStatus(confirm.userId) === 'offline') {
-      toast(`${confirm.userName || '상대'}님이 접속 중이 아니라 영상 캡쳐를 할 수 없습니다.`, 'error');
+    const t = confirm;
+    // 1차: 매니저 클라 presence로 즉시 오프라인 감지(네트워크 없이).
+    if (getUserStatus(t.userId) === 'offline') {
+      toast(`${t.userName || '상대'}님이 접속 중이 아니라 영상 캡쳐를 할 수 없어요.`, 'error');
       setConfirm(null);
       return;
     }
-    setPendingTargetId(confirm.userId);
-    const requestId = await doRequest(confirm.userId, classId);
-    if (requestId) setTarget({ requestId, userName: confirm.userName });
-    else { setPendingTargetId(null); setConfirm(null); toast('영상 캡쳐 요청에 실패했습니다. 다시 시도해 주세요.', 'error'); }
+    setPendingTargetId(t.userId);
+    // 2차: 서버 권위 라이브니스(presence stale 보완) → offline이면 행 생성 없이 즉시 안내.
+    const res = await doRequest(t.userId, classId);
+    if (res.kind === 'ok') { setTarget({ requestId: res.requestId, userName: t.userName }); return; }
+    setPendingTargetId(null);
+    setConfirm(null);
+    if (res.kind === 'offline') {
+      toast(`${t.userName || '상대'}님이 캠프파이어에 접속 중이 아니라 영상 캡쳐를 할 수 없어요.`, 'error');
+    } else {
+      toast('영상 캡쳐 요청에 실패했어요. 다시 시도해 주세요.', 'error');
+    }
   }
 
   // 클래스 컨텍스트가 없으면(예: 클래스 미선택) 버튼 자체를 숨겨 무동작 클릭을 방지.

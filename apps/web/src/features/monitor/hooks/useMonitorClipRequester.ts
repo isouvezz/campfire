@@ -9,11 +9,17 @@ const API_URL =
     ? window.location.origin
     : env.api.publicUrl;
 
-export interface ReadyState { requestId: string; status: 'READY' | 'CAMERA_OFF' | 'FAILED' }
+export interface ReadyState { requestId: string; status: 'READY' | 'CAMERA_OFF' | 'FAILED' | 'NO_RESPONSE' }
+
+/** request() 결과 — ok(요청 접수)·offline(서버가 대상 미접속 판정)·error(그 외 실패). */
+export type RequestResult =
+  | { kind: 'ok'; requestId: string }
+  | { kind: 'offline' }
+  | { kind: 'error' };
 
 /** 매니저측: 클립 요청 + 결과 수신. 최상위에 1회 마운트. */
 export function useMonitorClipRequester(): {
-  request: (targetUserId: string, classId: string) => Promise<string | null>;
+  request: (targetUserId: string, classId: string) => Promise<RequestResult>;
   pending: boolean;
   ready: ReadyState | null;
   clearReady: () => void;
@@ -55,25 +61,27 @@ export function useMonitorClipRequester(): {
   // 오프라인은 요청 전에 presence로 즉시 걸러지므로 이 값까지 기다리지 않는다.
   const REQUEST_TIMEOUT_MS = 15000;
 
-  async function request(targetUserId: string, classId: string): Promise<string | null> {
+  async function request(targetUserId: string, classId: string): Promise<RequestResult> {
     setPending(true);
     try {
       const r = await fetch('/api/v1/monitor-clips/request', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ targetUserId, classId }),
       });
-      if (!r.ok) { setPending(false); return null; }
+      if (r.status === 409) { setPending(false); return { kind: 'offline' }; } // 서버 라이브니스 판정 미접속
+      if (!r.ok) { setPending(false); return { kind: 'error' }; }
       const { data } = await r.json() as { data: { requestId: string } };
       pendingIdRef.current = data.requestId;
       clearTimer();
       timerRef.current = setTimeout(() => {
         if (pendingIdRef.current !== data.requestId) return;
         pendingIdRef.current = null;
-        setReady({ requestId: data.requestId, status: 'FAILED' });
+        // 무응답 — 대상이 접속 중으로 보였으나 15초 내 응답 없음(생성 실패와 구분).
+        setReady({ requestId: data.requestId, status: 'NO_RESPONSE' });
         setPending(false);
       }, REQUEST_TIMEOUT_MS);
-      return data.requestId;
-    } catch { setPending(false); return null; }
+      return { kind: 'ok', requestId: data.requestId };
+    } catch { setPending(false); return { kind: 'error' }; }
   }
 
   return { request, pending, ready, clearReady: () => setReady(null) };
