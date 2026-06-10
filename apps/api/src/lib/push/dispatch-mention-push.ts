@@ -25,6 +25,11 @@ export interface MentionPushRequest {
    * '일반 메시지' 제목(mentioned:false)으로 발송되며, 차단·끄기(NONE)·DND 필터는 동일 적용.
    */
   extraRecipientIds?: string[];
+  /**
+   * true면 채널 ALL-구독자 자동 푸시를 생략하고 mentionRecipientIds에게만 발송.
+   * 스레드 답글 멘션용 — 답글마다 채널 ALL-구독자 전원을 푸시하면 노이즈라 멘션 대상만 보낸다.
+   */
+  skipAllSubscribers?: boolean;
 }
 
 /**
@@ -36,10 +41,13 @@ export async function dispatchMentionPush(input: MentionPushRequest): Promise<vo
   const extraRecipientIds = (input.extraRecipientIds ?? []).filter((id) => id !== senderId);
 
   // 이 채널을 '전체(ALL)'로 설정한 구독자 — 멘션 없어도 푸시(발신자 제외).
-  const allSubRows = await prisma.channelNotificationSetting.findMany({
-    where: { channelId, level: 'ALL', userId: { not: senderId } },
-    select: { userId: true },
-  });
+  // skipAllSubscribers(스레드 답글 멘션)면 ALL-구독자 푸시 생략 — 멘션 대상만 발송.
+  const allSubRows = input.skipAllSubscribers
+    ? []
+    : await prisma.channelNotificationSetting.findMany({
+        where: { channelId, level: 'ALL', userId: { not: senderId } },
+        select: { userId: true },
+      });
   // 멘션 + ALL-구독자 + 일반(extra) 수신자 합집합. extra는 멘션셋에 없으므로 ALL-전용 그룹(일반 제목)으로 발송.
   const pushRecipientIds = Array.from(new Set([
     ...mergeAllSubscribers(mentionRecipientIds, allSubRows.map((r) => r.userId)),
@@ -112,7 +120,8 @@ export async function handleMentionPushRequest(raw: unknown): Promise<void> {
     (typeof r['classId'] !== 'string' && r['classId'] !== null) ||
     typeof r['isDirectMessage'] !== 'boolean' ||
     !isStringArray(r['mentionRecipientIds']) ||
-    (r['extraRecipientIds'] !== undefined && !isStringArray(r['extraRecipientIds']))
+    (r['extraRecipientIds'] !== undefined && !isStringArray(r['extraRecipientIds'])) ||
+    (r['skipAllSubscribers'] !== undefined && typeof r['skipAllSubscribers'] !== 'boolean')
   ) {
     console.error('[push:request] invalid payload shape');
     return;
@@ -131,5 +140,6 @@ export async function handleMentionPushRequest(raw: unknown): Promise<void> {
     isDirectMessage: r['isDirectMessage'],
     mentionRecipientIds: r['mentionRecipientIds'],
     extraRecipientIds,
+    skipAllSubscribers: r['skipAllSubscribers'] as boolean | undefined,
   });
 }

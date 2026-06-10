@@ -77,6 +77,11 @@ export interface MentionPushRequest {
   isDirectMessage: boolean;
   /** 멘션/@all/DM 수신자 (발신자 제외, 가시 필터됨). 멘션이 없어도 채널 ALL-구독자 푸시를 위해 항상 위임. */
   mentionRecipientIds: string[];
+  /**
+   * true면 채널 ALL-구독자 자동 푸시를 생략하고 mentionRecipientIds에게만 발송.
+   * 스레드 답글 멘션용 — 답글마다 채널 ALL-구독자 전원을 푸시하면 노이즈라 멘션 대상만 보낸다.
+   */
+  skipAllSubscribers?: boolean;
 }
 
 /**

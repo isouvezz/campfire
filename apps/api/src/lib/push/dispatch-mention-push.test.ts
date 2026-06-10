@@ -64,6 +64,24 @@ describe('dispatchMentionPush', () => {
     expect(allCall[1].title).toBe('홍길동님의 메시지');
   });
 
+  it('skipAllSubscribers=true면 ALL-구독자 푸시 생략 — 멘션 대상만 발송(스레드 답글)', async () => {
+    // ALL 구독자가 있어도 skip 플래그면 조회/발송하지 않는다.
+    prismaMock.channelNotificationSetting.findMany.mockImplementation(
+      ({ where }: { where: { level?: string } }) =>
+        Promise.resolve(where.level === 'ALL' ? [{ userId: 'sub1' }] : []),
+    );
+    await dispatchMentionPush({ ...base, mentionRecipientIds: ['u1'], skipAllSubscribers: true });
+    expect(sendPushToUsersMock).toHaveBeenCalledTimes(1);
+    const [ids, payload] = sendPushToUsersMock.mock.calls[0]!;
+    expect(ids).toEqual(['u1']); // sub1(ALL 구독자) 제외
+    expect(payload.title).toBe('홍길동님이 회원님을 멘션했습니다');
+    // ALL-level 구독자 조회 자체를 하지 않음
+    const allQueried = prismaMock.channelNotificationSetting.findMany.mock.calls.some(
+      (c) => (c[0] as { where: { level?: string } }).where.level === 'ALL',
+    );
+    expect(allQueried).toBe(false);
+  });
+
   it('extraRecipientIds(공지 브로드캐스트 일반 수신자)는 mentioned:false 제목으로 발송', async () => {
     await dispatchMentionPush({ ...base, mentionRecipientIds: [], extraRecipientIds: ['m1', 'm2'] });
     expect(sendPushToUsersMock).toHaveBeenCalledTimes(1);

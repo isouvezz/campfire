@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
-import { computeThreadReplyRecipients } from '@/lib/notification-recipients';
-import { getEmitter } from '@/lib/socket-emitter';
-import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
+import { computeThreadReplyRecipients, computeRootMentionFollowers } from '@/lib/notification-recipients';
+import { getEmitter, emitMentionPush } from '@/lib/socket-emitter';
+import { fanoutGroupMentions, fanoutUserMentions, fanoutAllMentions } from '@/lib/mention-fanout';
+import { isManagementRole, mentionLinksToPlainText, parseContentMentions, resolveMentionedGroupIds } from '@campfire/shared';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { isDmParticipant } from '@/app/api/v1/dm/_lib';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
@@ -151,7 +152,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   }
 
   const { messageId } = await params;
-  const body = (await req.json()) as { content?: string; attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[] };
+  const body = (await req.json()) as { content?: string; attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]; mentionedUserIds?: string[] };
 
   if (!body.content || body.content.length === 0 || body.content.length > 2000) {
     return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Content must be 1-2000 characters' } }, { status: 400 });
@@ -160,7 +161,7 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   // 부모 메시지 확인 (알림 payload용 user.name까지 한 번에 fetch — 라인 144 재 fetch 제거)
   const parent = await prisma.message.findUnique({
     where: { id: messageId, deletedAt: null },
-    select: { channelId: true, id: true, user: { select: { name: true } } },
+    select: { channelId: true, id: true, mentions: true, user: { select: { name: true } } },
   });
 
   if (!parent) {
@@ -216,12 +217,26 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     };
   }).filter((a): a is NonNullable<typeof a> => a !== null);
 
+  // 멘션 파싱 — 정규 메시지 경로(channels/[channelId]/messages)와 동일 규칙.
+  // 본문 @@slug(레거시)+id 임베드(신규) 파싱 + 클라가 보낸 @user id. 본인 제외.
+  const { groupSlugs, groupIds: idsFromContent, mentionsEveryone } = parseContentMentions(body.content);
+  const validGroupIds = await resolveMentionedGroupIds(prisma, channel.classId, {
+    slugs: groupSlugs,
+    ids: idsFromContent,
+  });
+  const mentionedUserIds = Array.from(new Set(body.mentionedUserIds ?? [])).filter((id) => id !== session.user.id);
+  const mentionsData = [
+    ...validGroupIds.map((groupId) => ({ type: 'group' as const, groupId })),
+    ...mentionedUserIds.map((userId) => ({ type: 'user' as const, userId })),
+  ];
+
   const reply = await prisma.message.create({
     data: {
       channelId: parent.channelId,
       userId: session.user.id,
       threadId: parent.id,
       content: body.content,
+      mentions: mentionsData.length > 0 ? mentionsData : undefined,
       ...(attachmentData && attachmentData.length > 0 ? {
         attachments: { create: attachmentData.map((a) => ({ fileName: a.fileName, fileSize: a.fileSize, mimeType: a.mimeType, url: a.url })) },
       } : {}),
@@ -235,7 +250,46 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
   // 스레드 답글 알림 처리 (비동기, 실패해도 응답에 영향 없음)
   void (async () => {
     try {
-      const recipients = await computeThreadReplyRecipients(parent.id, session.user.id, parent.channelId);
+      // 1) 멘션 fanout — 답글 본문의 @user·@group·@all로 USER/GROUP_MENTION 인앱 알림 생성.
+      //    정규 메시지 경로와 동일 헬퍼라 "내 알림" 멘션 피드(threadId 무관 조회)에 그대로 노출된다.
+      //    LECTURE(라이브형)는 정규 경로와 동일하게 멘션 fanout/푸시 skip.
+      let mentionNotifiedIds: string[] = [];
+      if (channel.type !== 'LECTURE') {
+        const fanoutCtx = {
+          messageId: reply.id,
+          channelId: parent.channelId,
+          classId: channel.classId,
+          isPrivateChannel: channel.isPrivate,
+          senderId: session.user.id,
+        };
+        const [groupIds, userIds] = await Promise.all([
+          fanoutGroupMentions(fanoutCtx, validGroupIds),
+          fanoutUserMentions(fanoutCtx, mentionedUserIds),
+        ]);
+        const allIds = mentionsEveryone ? await fanoutAllMentions(fanoutCtx) : [];
+        mentionNotifiedIds = Array.from(new Set([...groupIds, ...userIds, ...allIds]));
+
+        // 네이티브 푸시 — 멘션 대상만. 스레드 답글이므로 채널 ALL-구독자 푸시는 제외(skipAllSubscribers).
+        if (mentionNotifiedIds.length > 0) {
+          void emitMentionPush({
+            channelId: parent.channelId,
+            senderId: session.user.id,
+            senderName: session.user.name ?? '',
+            content: reply.content,
+            classId: channel.classId,
+            isDirectMessage: channel.type === 'DM',
+            mentionRecipientIds: mentionNotifiedIds,
+            skipAllSubscribers: true,
+          }).catch((err) => console.error('[thread POST] push delegate failed:', err));
+        }
+      }
+
+      // 2) THREAD_REPLY 알림 — 참여자(parent 작성자+기존 답글러) + root 멘션 팔로워(@user/@group, @all 제외).
+      //    이번 답글로 멘션 알림을 이미 받은 사람은 제외(멘션이 우선, 중복 알림 방지).
+      const rootFollowers = await computeRootMentionFollowers(parent.mentions, session.user.id);
+      const mentionedSet = new Set(mentionNotifiedIds);
+      const recipients = (await computeThreadReplyRecipients(parent.id, session.user.id, parent.channelId, rootFollowers))
+        .filter((uid) => !mentionedSet.has(uid));
       if (recipients.length === 0) return;
 
       const notifications = await prisma.$transaction(

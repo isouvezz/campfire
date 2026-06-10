@@ -413,12 +413,12 @@ export function ThreadPanel({
     return () => { if (timerId !== null) clearTimeout(timerId); };
   }, [highlightReplyId, isLoading, replies]);
 
-  const postThreadReply = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[]) => {
+  const postThreadReply = useCallback(async (content: string, attachments?: { fileName: string; fileSize: number; mimeType: string; url: string }[], mentionedUserIds?: string[]) => {
     const effectiveChannelId = parentMessage?.channelId ?? fetchedParent?.channelId ?? '';
     const res = await fetch(`/api/v1/messages/${parentId}/thread`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content, attachments }),
+      body: JSON.stringify({ content, attachments, mentionedUserIds }),
     });
     if (res.ok) {
       const json = await res.json() as { data: MessageDto };
