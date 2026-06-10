@@ -57,7 +57,10 @@ if (!gotLock) {
     initAutoUpdater();
 
     app.on('activate', () => {
+      // macOS: X로 닫으면 창은 hide될 뿐 존재하므로(getAllWindows().length>0),
+      // Dock 재클릭 시 새 창을 만들지 말고 숨겨진 창을 복원·포커스해야 한다.
       if (!require('electron').BrowserWindow.getAllWindows().length) createMainWindow();
+      else focusMainWindow();
     });
   });
 
