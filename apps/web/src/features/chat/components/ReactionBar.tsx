@@ -102,7 +102,7 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
             aria-label={`${r.emoji} ${r.count}명, ${r.reacted ? '반응 취소' : '반응 추가'}`}
             className={`flex items-center gap-1 rounded-lg border px-1.5 py-1.5 transition-colors md:py-1 ${
               r.reacted
-                ? 'border-orange-500/60 bg-orange-500/15 hover:bg-orange-500/20'
+                ? 'border-blue-500/60 bg-blue-500/15 hover:bg-blue-500/20'
                 : 'border-control bg-hover/60 hover:border-control-strong hover:bg-control/60'
             }`}
           >
@@ -114,7 +114,7 @@ export function ReactionBar({ messageId, initialReactions, currentUserName }: Re
                 ? <img src={entry.url} alt={r.emoji} title={r.emoji} className="inline-block h-[1.25rem] w-[1.25rem] align-text-bottom" draggable={false} />
                 : <span className="text-[1.05rem] leading-none">{r.emoji}</span>;
             })()}
-            <span className={`text-xs font-semibold tabular-nums ${r.reacted ? 'text-orange-600 dark:text-orange-300' : 'text-muted-foreground'}`}>{r.count}</span>
+            <span className={`text-xs font-semibold tabular-nums ${r.reacted ? 'text-blue-600 dark:text-blue-300' : 'text-muted-foreground'}`}>{r.count}</span>
           </button>
         </Tooltip>
       ))}
