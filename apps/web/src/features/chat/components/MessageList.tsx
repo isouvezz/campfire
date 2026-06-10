@@ -102,6 +102,11 @@ const noop = () => {};
 // 유예 후에도 안 나타나면(삭제·접근불가) 그때 토스트하고 점프를 포기한다.
 const MESSAGE_JUMP_TIMEOUT_MS = 2500;
 
+// instant 점프 직후 pendingJumpRef를 유지하는 grace — 이 동안 초기/카운트변경 하단스크롤·자동 하단스크롤
+// effect가 양보해 점프 위치가 하단으로 덮이지 않게 한다(이전 smooth+settle 보호를 instant에 맞게 대체).
+// 같은-채널 점프에서 최근 윈도우 로드가 context 로드 뒤 늦게 끝나며 하단으로 끌어내리던 회귀(#387) 차단.
+const JUMP_SETTLE_GRACE_MS = 800;
+
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢'] as const;
 
 const MessageItem = memo(function MessageItem({
@@ -911,10 +916,11 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
       el.scrollIntoView({ block: 'center' });
       // 점프 직후 실제 스크롤 위치로 near-bottom을 동기 재계산 — onScroll(async) 갱신 전에 반영해,
       // 타깃 위쪽 이미지 lazy-load 재스크롤이나 새 메시지 자동 하단스크롤이 점프 위치를 가로채는 레이스를 막는다.
-      // (이전엔 settle 동안 pendingJumpRef=true로 막혔으나 instant 점프는 즉시 해제되므로 여기서 보강.)
       const distFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
       isNearBottomRef.current = isNearBottom(distFromBottom);
-      pendingJumpRef.current = false;
+      // pendingJumpRef는 즉시 풀지 않고 grace 동안 유지 — 초기/카운트변경 하단스크롤·자동 하단스크롤 effect가
+      // 양보하게 해 점프 위치가 하단으로 덮이지 않게 한다. grace 동안 sorted가 바뀌면(최근 윈도우 늦은 로드 등)
+      // 이 effect가 재실행돼 타깃을 재센터(override 되돌림). grace 후 해제 → 이후 자동 하단스크롤 정상 복귀.
       // 같은 메시지로 재점프 시에도 하이라이트 애니메이션이 재시작되도록 한 프레임 off 후 on.
       setHighlightId(null);
       let highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -922,9 +928,11 @@ export function MessageList({ messages, isLoading, fetchError = false, onRetryLo
         setHighlightId(targetMessageId);
         highlightTimer = setTimeout(() => setHighlightId(null), MESSAGE_HIGHLIGHT_DURATION_MS);
       });
+      const clearPending = setTimeout(() => { pendingJumpRef.current = false; }, JUMP_SETTLE_GRACE_MS);
       return () => {
         cancelAnimationFrame(restartRaf);
         if (highlightTimer !== null) clearTimeout(highlightTimer);
+        clearTimeout(clearPending);
       };
     }
 
