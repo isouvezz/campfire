@@ -96,3 +96,21 @@ export async function emitMentionPush(req: MentionPushRequest): Promise<void> {
   const emitter = await getEmitter();
   emitter.serverSideEmit('push:request', req);
 }
+
+/** 매니저 → 대상 사용자에게 모니터 클립 녹화 요청 발행. */
+export async function emitMonitorClipRequest(
+  targetUserId: string,
+  payload: { requestId: string; classId: string; requestedById: string; requestedAt: number },
+): Promise<void> {
+  const emitter = await getEmitter();
+  emitter.to(`user:${targetUserId}`).emit('monitor:clip-request', payload);
+}
+
+/** 클립 준비/실패를 요청한 매니저에게 통지. */
+export async function emitMonitorClipReady(
+  requestedById: string,
+  payload: { requestId: string; status: 'READY' | 'CAMERA_OFF' | 'FAILED' },
+): Promise<void> {
+  const emitter = await getEmitter();
+  emitter.to(`user:${requestedById}`).emit('monitor:clip-ready', payload);
+}

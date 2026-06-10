@@ -20,6 +20,7 @@ import { initLoungeChatCleanupScheduler } from './scheduler/lounge-chat-cleanup.
 import { initLoungeMetricsPoller } from './scheduler/lounge-metrics-poll.js';
 import { initCameraCaptureTrigger } from './scheduler/camera-capture-trigger.js';
 import { initCaptureCleanupScheduler } from './scheduler/capture-cleanup.js';
+import { initMonitorClipCleanupScheduler } from './scheduler/monitor-clip-cleanup.js';
 import { initUploadOrphanCleanupScheduler } from './scheduler/upload-orphan-cleanup.js';
 import { stopAllCronTasks } from './lib/cron-registry.js';
 import { initVoiceParticipantSyncScheduler } from './scheduler/voice-participant-sync.js';
@@ -221,6 +222,13 @@ async function start(): Promise<void> {
     await initCaptureCleanupScheduler();
   } catch (err) {
     console.error('[capture-cleanup] init failed:', err);
+  }
+
+  // 모니터 클립 90일 보관 정리 — 매일 03:40 KST (capture-cleanup 03:30 직후)
+  try {
+    await initMonitorClipCleanupScheduler();
+  } catch (err) {
+    console.error('[monitor-clip-cleanup] init failed:', err);
   }
 
   // OCI uploads bucket orphan 객체 정리 — 매일 04:30 KST (capture-cleanup 03:30 직후)

@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { CaptureMonitor } from '@/features/captures/components/CaptureMonitor';
 import { RecordingsView } from './RecordingsView';
+import { MonitorClipList } from '@/features/monitor/components/MonitorClipList';
 
-type Tab = 'captures' | 'recordings';
+type Tab = 'captures' | 'recordings' | 'clips';
 
 interface ClassMonitoringViewProps {
   classId: string;
@@ -15,19 +16,22 @@ export function ClassMonitoringView({ classId }: ClassMonitoringViewProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const initial: Tab = searchParams.get('tab') === 'recordings' ? 'recordings' : 'captures';
+  const initial: Tab =
+    searchParams.get('tab') === 'recordings' ? 'recordings'
+    : searchParams.get('tab') === 'clips' ? 'clips'
+    : 'captures';
   const [tab, setTab] = useState<Tab>(initial);
 
   function selectTab(next: Tab) {
     setTab(next);
-    const qs = next === 'recordings' ? '?tab=recordings' : '';
+    const qs = next === 'captures' ? '' : `?tab=${next}`;
     router.replace(`${pathname}${qs}`);
   }
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border-strong bg-surface-raised px-3">
-        {([['captures', '캡쳐 모니터링'], ['recordings', '녹화']] as const).map(([id, label]) => (
+        {([['captures', '캡쳐 모니터링'], ['recordings', '녹화'], ['clips', '모니터 클립']] as const).map(([id, label]) => (
           <button
             key={id}
             onClick={() => selectTab(id)}
@@ -45,8 +49,10 @@ export function ClassMonitoringView({ classId }: ClassMonitoringViewProps) {
             baseUrl={`/api/v1/classes/${classId}/captures`}
             downloadUrl={`/api/v1/classes/${classId}/captures/download`}
           />
-        ) : (
+        ) : tab === 'recordings' ? (
           <RecordingsView classId={classId} />
+        ) : (
+          <MonitorClipList classId={classId} />
         )}
       </div>
     </div>

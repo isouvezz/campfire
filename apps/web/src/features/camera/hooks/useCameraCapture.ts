@@ -7,7 +7,8 @@ import { env } from '@/lib/env';
 import { COOKIE_NAME } from '@/lib/last-active-class';
 import { detectFace } from '../lib/face-detect';
 import type { FaceResult } from '../lib/face-detect-lib';
-import { jobIdToUtcDate } from '@campfire/shared';
+import { jobIdToUtcDate, MONITOR_CLIP_DURATION_MS } from '@campfire/shared';
+import { recordStreamToWebm } from '../lib/record-clip';
 
 /**
  * 카메라 자동 캡쳐 trigger 수신 hook. 최상위 layout에 1회 마운트.
@@ -210,6 +211,38 @@ export function useCameraCapture(): void {
       if (Array.isArray(payload.activeClassIds) && !payload.activeClassIds.includes(classId)) return;
 
       await runCaptureForJob(payload.jobId, classId, true);
+    });
+
+    // 매니저 온디맨드 모니터 클립 — 본인이 대상일 때만(룸 라우팅으로 본인 소켓만 수신).
+    s.on('monitor:clip-request', async (payload: { requestId: string; classId: string; requestedAt?: number }) => {
+      // 재연결 시 connectionStateRecovery가 옛 요청을 재생할 수 있어, 60초 초과 과거면 무시(뒤늦은 녹화 방지).
+      if (typeof payload.requestedAt === 'number' && Date.now() - payload.requestedAt > 60_000) return;
+      const stream = captureStreamRef.current;
+      if (!stream) {
+        // 카메라 OFF — 매니저에게 불가 통지
+        try {
+          await fetch(`/api/v1/monitor-clips/${payload.requestId}/unavailable`, { method: 'POST' });
+        } catch { /* best-effort */ }
+        return;
+      }
+      let result: { blob: Blob; durationMs: number; mimeType: string } | null = null;
+      try { result = await recordStreamToWebm(stream, MONITOR_CLIP_DURATION_MS); } catch { result = null; }
+      if (!result) {
+        try { await fetch(`/api/v1/monitor-clips/${payload.requestId}/unavailable`, { method: 'POST' }); } catch { /* */ }
+        return;
+      }
+      const fd = new FormData();
+      fd.append('requestId', payload.requestId);
+      fd.append('durationMs', String(result.durationMs));
+      fd.append('mimeType', result.mimeType);
+      fd.append('clip', result.blob, `${payload.requestId}.webm`);
+      try {
+        await fetch('/api/v1/monitor-clips', { method: 'POST', body: fd });
+      } catch (err) {
+        // 업로드 네트워크 실패 — 다른 실패 경로와 동일하게 불가 보고(매니저 통지 + 행 상태 정리).
+        console.warn('[monitor-clip] upload failed', err);
+        try { await fetch(`/api/v1/monitor-clips/${payload.requestId}/unavailable`, { method: 'POST' }); } catch { /* */ }
+      }
     });
 
     // (재)연결 catch-up — api 재시작·일시 끊김으로 놓친 현재 슬롯 트리거를 보강(카메라 ON일 때만, OFF 보고 X).

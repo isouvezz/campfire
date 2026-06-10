@@ -121,43 +121,45 @@ model User {
   termsAcceptedAt DateTime?  @map("terms_accepted_at")
   termsVersion    String?    @map("terms_version")
 
-  enrollments         Enrollment[]
-  createdInvitations  ClassInvitation[] @relation("UserCreatedInvitations")
-  messages            Message[]
-  readStates          ChannelReadState[]
-  reactions           Reaction[]
-  voiceParticipants   VoiceParticipant[]
-  attendance          Attendance[]
-  auditLogs           AuditLog[]
-  clientLogs          ClientLog[]
-  channelMembers      ChannelMember[]
-  notifications       Notification[]        @relation("UserNotifications")
-  groupMemberships    GroupMember[]
-  dmHides             DmHide[]
+  enrollments                 Enrollment[]
+  createdInvitations          ClassInvitation[]            @relation("UserCreatedInvitations")
+  messages                    Message[]
+  readStates                  ChannelReadState[]
+  reactions                   Reaction[]
+  voiceParticipants           VoiceParticipant[]
+  attendance                  Attendance[]
+  auditLogs                   AuditLog[]
+  clientLogs                  ClientLog[]
+  channelMembers              ChannelMember[]
+  notifications               Notification[]               @relation("UserNotifications")
+  groupMemberships            GroupMember[]
+  dmHides                     DmHide[]
   channelHides                ChannelHide[]
   favorites                   UserChannelFavorite[]
   channelNotificationSettings ChannelNotificationSetting[]
-  dailyPopupsUpdated          DailyPopup[]          @relation("DailyPopupUpdatedBy")
-  dailyPopupViews     DailyPopupView[]
-  classBot            ClassBot?
-  webhookBot          WebhookBot?
-  createdAutoMessages AutoMessage[]         @relation("CreatedAutoMessages")
-  activitySessions    ActivitySession[]
-  loungeMessages      LoungeMessage[]
-  dwellSessions       DwellSession[]
-  loungePositions     LoungePosition[]
-  captures            Capture[]
-  captureSkips        CaptureSkip[]
-  sttConsents         StudentConsent[]
-  externalIdentities  ExternalIdentity[]
-  deviceTokens        DeviceToken[]
-  pollsCreated        Poll[]        @relation("PollCreator")
-  pollVotes           PollVote[]    @relation("UserPollVotes")
-  customEmojis        CustomEmoji[] @relation("CustomEmojiCreator")
-  reportsMade         Report[]      @relation("ReportReporter")
-  reportsAgainst      Report[]      @relation("ReportTargetUser")
-  blocksMade          UserBlock[]   @relation("BlockBlocker")
-  blocksAgainst       UserBlock[]   @relation("BlockBlocked")
+  dailyPopupsUpdated          DailyPopup[]                 @relation("DailyPopupUpdatedBy")
+  dailyPopupViews             DailyPopupView[]
+  classBot                    ClassBot?
+  webhookBot                  WebhookBot?
+  createdAutoMessages         AutoMessage[]                @relation("CreatedAutoMessages")
+  activitySessions            ActivitySession[]
+  loungeMessages              LoungeMessage[]
+  dwellSessions               DwellSession[]
+  loungePositions             LoungePosition[]
+  captures                    Capture[]
+  captureSkips                CaptureSkip[]
+  monitorClipsRequested       MonitorClip[]                @relation("MonitorClipRequester")
+  monitorClipsReceived        MonitorClip[]                @relation("MonitorClipTarget")
+  sttConsents                 StudentConsent[]
+  externalIdentities          ExternalIdentity[]
+  deviceTokens                DeviceToken[]
+  pollsCreated                Poll[]                       @relation("PollCreator")
+  pollVotes                   PollVote[]                   @relation("UserPollVotes")
+  customEmojis                CustomEmoji[]                @relation("CustomEmojiCreator")
+  reportsMade                 Report[]                     @relation("ReportReporter")
+  reportsAgainst              Report[]                     @relation("ReportTargetUser")
+  blocksMade                  UserBlock[]                  @relation("BlockBlocker")
+  blocksAgainst               UserBlock[]                  @relation("BlockBlocked")
 
   @@map("users")
 }
@@ -194,28 +196,28 @@ model ExternalIdentity {
 }
 
 model Class {
-  id              String   @id @default(uuid())
-  name            String
-  description     String?
-  isArchived      Boolean  @default(false) @map("is_archived")
-  brandingMode    String   @default("inherit") @map("branding_mode")
-  brandingText    String?  @map("branding_text") @db.VarChar(40)
-  brandingImage   String?  @map("branding_image") @db.VarChar(500)
-  homepageUrl     String?  @map("home_url") @db.VarChar(500)
-  colorPreset     String?  @map("color_preset") @db.VarChar(16)
-  loungeMapPreset String   @default("garden") @map("lounge_map_preset") @db.VarChar(16)
-  loungeMapCustom      String?  @map("lounge_map_custom") @db.VarChar(64)
-  cameraCaptureEnabled         Boolean  @default(false) @map("camera_capture_enabled")
-  cameraCaptureSchedule        Json     @default("[]") @map("camera_capture_schedule")
-  cameraCaptureExcludeHolidays Boolean  @default(false) @map("camera_capture_exclude_holidays")
-  cameraCaptureManualHolidays  Json     @default("[]") @map("camera_capture_manual_holidays")
-  recordingSchedule            Json     @default("[]") @map("recording_schedule")
-  lectureOpen                  Boolean  @default(false) @map("lecture_open")
-  lectureAiEnabled             Boolean  @default(true)  @map("lecture_ai_enabled")
+  id                           String    @id @default(uuid())
+  name                         String
+  description                  String?
+  isArchived                   Boolean   @default(false) @map("is_archived")
+  brandingMode                 String    @default("inherit") @map("branding_mode")
+  brandingText                 String?   @map("branding_text") @db.VarChar(40)
+  brandingImage                String?   @map("branding_image") @db.VarChar(500)
+  homepageUrl                  String?   @map("home_url") @db.VarChar(500)
+  colorPreset                  String?   @map("color_preset") @db.VarChar(16)
+  loungeMapPreset              String    @default("garden") @map("lounge_map_preset") @db.VarChar(16)
+  loungeMapCustom              String?   @map("lounge_map_custom") @db.VarChar(64)
+  cameraCaptureEnabled         Boolean   @default(false) @map("camera_capture_enabled")
+  cameraCaptureSchedule        Json      @default("[]") @map("camera_capture_schedule")
+  cameraCaptureExcludeHolidays Boolean   @default(false) @map("camera_capture_exclude_holidays")
+  cameraCaptureManualHolidays  Json      @default("[]") @map("camera_capture_manual_holidays")
+  recordingSchedule            Json      @default("[]") @map("recording_schedule")
+  lectureOpen                  Boolean   @default(false) @map("lecture_open")
+  lectureAiEnabled             Boolean   @default(true) @map("lecture_ai_enabled")
   lectureOpenedAt              DateTime? @map("lecture_opened_at")
-  lectureOpenedById            String?  @map("lecture_opened_by_id")
-  createdAt            DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  lectureOpenedById            String?   @map("lecture_opened_by_id")
+  createdAt                    DateTime  @default(now()) @map("created_at")
+  updatedAt                    DateTime  @updatedAt @map("updated_at")
 
   enrollments       Enrollment[]
   invitations       ClassInvitation[]
@@ -235,6 +237,7 @@ model Class {
   loungePositions   LoungePosition[]
   captures          Capture[]
   captureSkips      CaptureSkip[]
+  monitorClips      MonitorClip[]
   loungeMap         LoungeMap?
   sttTranscripts    SttTranscript[]
   customEmojis      CustomEmoji[]
@@ -289,6 +292,36 @@ model CaptureSkip {
   @@unique([userId, jobId])
   @@index([classId, capturedAt(sort: Desc)])
   @@map("capture_skips")
+}
+
+enum MonitorClipStatus {
+  PENDING
+  READY
+  CAMERA_OFF
+  FAILED
+}
+
+model MonitorClip {
+  id            String            @id @default(uuid())
+  requestedById String            @map("requested_by_id") // 요청한 매니저
+  userId        String            @map("user_id") // 녹화 대상
+  classId       String            @map("class_id")
+  requestedAt   DateTime          @default(now()) @map("requested_at")
+  status        MonitorClipStatus @default(PENDING)
+  fileKey       String?           @map("file_key") // READY 시 OCI object key
+  fileSize      BigInt?           @map("file_size")
+  mimeType      String?           @map("mime_type") // 녹화 컨테이너(video/webm | video/mp4) — iOS는 mp4
+  durationMs    Int?              @map("duration_ms")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  requestedBy User  @relation("MonitorClipRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  user        User  @relation("MonitorClipTarget", fields: [userId], references: [id], onDelete: Cascade)
+  class       Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([classId, requestedAt(sort: Desc)])
+  @@index([userId, requestedAt(sort: Desc)])
+  @@map("monitor_clips")
 }
 
 // 클래스 내부 그룹 — 슬랙 user group 패턴. INSTRUCTOR/TA/ADMIN이 생성·관리.
@@ -396,13 +429,13 @@ model Channel {
   categoryId         String?     @map("category_id")
   createdAt          DateTime    @default(now()) @map("created_at")
 
-  class             Class                 @relation(fields: [classId], references: [id])
-  category          ChannelCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  messages          Message[]
-  readStates        ChannelReadState[]
-  voiceParticipants VoiceParticipant[]
-  members           ChannelMember[]
-  dmHides           DmHide[]
+  class                       Class                        @relation(fields: [classId], references: [id])
+  category                    ChannelCategory?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  messages                    Message[]
+  readStates                  ChannelReadState[]
+  voiceParticipants           VoiceParticipant[]
+  members                     ChannelMember[]
+  dmHides                     DmHide[]
   channelHides                ChannelHide[]
   favorites                   UserChannelFavorite[]
   channelNotificationSettings ChannelNotificationSetting[]
@@ -1147,12 +1180,12 @@ model ClassInvitation {
 }
 
 model Poll {
-  id          String       @id @default(uuid())
-  messageId   String       @unique @map("message_id")
-  question    String       @db.VarChar(300)
-  createdById String       @map("created_by_id")
-  closedAt    DateTime?    @map("closed_at")
-  createdAt   DateTime     @default(now()) @map("created_at")
+  id          String    @id @default(uuid())
+  messageId   String    @unique @map("message_id")
+  question    String    @db.VarChar(300)
+  createdById String    @map("created_by_id")
+  closedAt    DateTime? @map("closed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
 
   message   Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
   createdBy User         @relation("PollCreator", fields: [createdById], references: [id])
@@ -1163,9 +1196,9 @@ model Poll {
 }
 
 model PollOption {
-  id       String     @id @default(uuid())
-  pollId   String     @map("poll_id")
-  text     String     @db.VarChar(150)
+  id       String @id @default(uuid())
+  pollId   String @map("poll_id")
+  text     String @db.VarChar(150)
   position Int
 
   poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
@@ -1225,6 +1258,7 @@ model Report {
   resolutionNote  String?          @map("resolution_note") @db.VarChar(500)
   createdAt       DateTime         @default(now()) @map("created_at")
   resolvedAt      DateTime?        @map("resolved_at")
+
   @@index([classId, status])
   @@index([targetUserId])
   @@map("reports")
@@ -1237,6 +1271,7 @@ model UserBlock {
   blockedId String   @map("blocked_id")
   blocked   User     @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now()) @map("created_at")
+
   @@unique([blockerId, blockedId])
   @@index([blockerId])
   @@map("user_blocks")

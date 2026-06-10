@@ -7,6 +7,8 @@ import { X, Mic, MicOff, Video as VideoIcon, VideoOff, Hand, MoreVertical, UserX
 import { Avatar } from '@/components/ui/Avatar';
 import { UserProfilePopup } from '@/components/ui/UserProfilePopup';
 import { useToast } from '@/components/ui/Toast';
+import { useMonitorClipRequester } from '@/features/monitor/hooks/useMonitorClipRequester';
+import { MonitorClipModal } from '@/features/monitor/components/MonitorClipModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   getDefaultMemberInfo,
@@ -34,16 +36,21 @@ interface ParticipantsPanelProps {
   roomName?: string;
   /** 강사·관리자 권한 (액션 메뉴 노출) */
   canModerate?: boolean;
+  /** 모니터 클립 요청 권한 (ADMIN 또는 MANAGER만 — canModerate보다 좁음, 서버 게이트와 일치). */
+  canMonitorClip?: boolean;
   /** DM 보내기 — 채팅과 동일하게 DM 생성 후 해당 DM으로 이동(AppShell에서 주입). */
   onNavigateDm?: (targetUserId: string) => void;
   onClose: () => void;
 }
 
-export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm, onClose }: ParticipantsPanelProps) {
+export function ParticipantsPanel({ classId, roomName, canModerate, canMonitorClip, onNavigateDm, onClose }: ParticipantsPanelProps) {
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
+  const { toast } = useToast();
   const [members, setMembers] = useState<Record<string, MemberInfo>>({});
   const [popup, setPopup] = useState<{ member: MemberInfo; x: number; y: number } | null>(null);
+  const { request, pending, ready, clearReady } = useMonitorClipRequester();
+  const [clipTarget, setClipTarget] = useState<{ requestId: string; userName: string } | null>(null);
 
   // Android 하드웨어 백버튼: 패널이 열려 있으면(=마운트 시) 앱 종료 대신 패널을 닫는다.
   // 이 컴포넌트는 participantsOpen일 때만 마운트되므로 마운트=열림. onClose는 ref로 안정화.
@@ -115,6 +122,15 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
     onNavigateDm?.(targetUserId);
   }
 
+  async function handleRequestClip(targetUserId: string) {
+    if (!classId) return;
+    const targetName = members[targetUserId]?.name ?? popup?.member.name ?? '';
+    setPopup(null);
+    const requestId = await request(targetUserId, classId);
+    if (requestId) setClipTarget({ requestId, userName: targetName });
+    else toast('영상 캡쳐 요청에 실패했습니다. 다시 시도해 주세요.', 'error');
+  }
+
   return (
     <>
       {/* 모바일 backdrop — md+에서는 비활성 */}
@@ -172,6 +188,17 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
           onClose={() => setPopup(null)}
           onSendDM={handleSendDm}
           onMention={() => setPopup(null)}
+          canRequestClip={!!canMonitorClip && !!classId && popup.member.userId !== localParticipant.identity}
+          onRequestClip={handleRequestClip}
+          requestingClip={pending}
+        />
+      )}
+      {clipTarget && ready && ready.requestId === clipTarget.requestId && (
+        <MonitorClipModal
+          requestId={ready.requestId}
+          status={ready.status}
+          userName={clipTarget.userName}
+          onClose={() => { clearReady(); setClipTarget(null); }}
         />
       )}
       </aside>

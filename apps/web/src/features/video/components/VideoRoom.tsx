@@ -655,6 +655,7 @@ function FullRoomBody({
             classId={classId}
             roomName={roomName}
             canModerate={showRecording}
+            canMonitorClip={canViewAttendance}
             onNavigateDm={onNavigateDm}
             onClose={() => setParticipantsOpen(false)}
           />

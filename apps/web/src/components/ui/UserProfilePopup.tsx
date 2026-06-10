@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { MessageSquare, AtSign, Settings } from 'lucide-react';
+import { MessageSquare, AtSign, Settings, Video } from 'lucide-react';
 import { ROLE_LABELS, type ClassRole } from '@campfire/shared';
 import { AvatarWithStatus, getStatusLabel } from './AvatarWithStatus';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
@@ -22,6 +22,11 @@ interface UserProfilePopupProps {
   onClose: () => void;
   onSendDM: (userId: string) => void;
   onMention: (userName: string) => void;
+  /** 뷰어가 이 사용자의 클립을 요청할 수 있는 매니저인지(클래스 컨텍스트에서 주입). */
+  canRequestClip?: boolean;
+  /** 매니저 전용 "영상 캡쳐" 클릭 — 상위가 요청 훅을 호출. */
+  onRequestClip?: (userId: string) => void;
+  requestingClip?: boolean;
 }
 
 function roleLabel(role?: string): string {
@@ -76,6 +81,9 @@ export function UserProfilePopup({
   onClose,
   onSendDM,
   onMention,
+  canRequestClip,
+  onRequestClip,
+  requestingClip,
 }: UserProfilePopupProps) {
   const isSelf = userId === currentUserId;
   // 봇 판별: 명시적 isBot prop(메시지 DTO의 globalRole=BOT) 우선, 레거시로 userRole==='BOT'도 허용.
@@ -228,22 +236,34 @@ export function UserProfilePopup({
               </button>
             ) : (
               /* 타인: DM + 멘션 */
-              <div className="flex gap-2">
-                <button
-                  onClick={() => { onSendDM(userId); onClose(); }}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-orange-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500"
-                >
-                  <MessageSquare size={14} />
-                  <span>DM 보내기</span>
-                </button>
-                <button
-                  onClick={() => { onMention(userName); onClose(); }}
-                  className="flex items-center justify-center rounded-md bg-hover px-3 py-2 text-sm text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
-                  title="멘션"
-                >
-                  <AtSign size={14} />
-                </button>
-              </div>
+              <>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { onSendDM(userId); onClose(); }}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-orange-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500"
+                  >
+                    <MessageSquare size={14} />
+                    <span>DM 보내기</span>
+                  </button>
+                  <button
+                    onClick={() => { onMention(userName); onClose(); }}
+                    className="flex items-center justify-center rounded-md bg-hover px-3 py-2 text-sm text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
+                    title="멘션"
+                  >
+                    <AtSign size={14} />
+                  </button>
+                </div>
+                {canRequestClip && onRequestClip && (
+                  <button
+                    onClick={() => { onRequestClip(userId); }}
+                    disabled={requestingClip}
+                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-50"
+                  >
+                    <Video size={14} />
+                    <span>{requestingClip ? '요청 중…' : '영상 캡쳐'}</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
