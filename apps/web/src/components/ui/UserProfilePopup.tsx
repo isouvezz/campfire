@@ -7,6 +7,7 @@ import { AvatarWithStatus, getStatusLabel } from './AvatarWithStatus';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
 import { getAvatarColor } from '@/lib/avatar-color';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useMonitorClip } from '@/features/monitor/MonitorClipContext';
 
 interface UserProfilePopupProps {
   userId: string;
@@ -22,11 +23,6 @@ interface UserProfilePopupProps {
   onClose: () => void;
   onSendDM: (userId: string) => void;
   onMention: (userName: string) => void;
-  /** 뷰어가 이 사용자의 클립을 요청할 수 있는 매니저인지(클래스 컨텍스트에서 주입). */
-  canRequestClip?: boolean;
-  /** 매니저 전용 "영상 캡쳐" 클릭 — 상위가 요청 훅을 호출. */
-  onRequestClip?: (userId: string) => void;
-  requestingClip?: boolean;
 }
 
 function roleLabel(role?: string): string {
@@ -81,10 +77,8 @@ export function UserProfilePopup({
   onClose,
   onSendDM,
   onMention,
-  canRequestClip,
-  onRequestClip,
-  requestingClip,
 }: UserProfilePopupProps) {
+  const monitorClip = useMonitorClip();
   const isSelf = userId === currentUserId;
   // 봇 판별: 명시적 isBot prop(메시지 DTO의 globalRole=BOT) 우선, 레거시로 userRole==='BOT'도 허용.
   // ALEX 등 enrollment 없는 봇은 userRole이 null이라 prop으로만 잡힌다.
@@ -253,14 +247,15 @@ export function UserProfilePopup({
                     <AtSign size={14} />
                   </button>
                 </div>
-                {canRequestClip && onRequestClip && (
+                {monitorClip.canRequest && (
                   <button
-                    onClick={() => { onRequestClip(userId); }}
-                    disabled={requestingClip}
+                    onClick={() => { monitorClip.request(userId, userName); }}
+                    disabled={monitorClip.pendingTargetId === userId}
+                    title="대상의 카메라가 켜져 있으면 5~10초 영상을 캡쳐합니다(매니저 전용)"
                     className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-50"
                   >
                     <Video size={14} />
-                    <span>{requestingClip ? '요청 중…' : '영상 캡쳐'}</span>
+                    <span>{monitorClip.pendingTargetId === userId ? '요청 중…' : '영상 캡쳐'}</span>
                   </button>
                 )}
               </>

@@ -48,6 +48,7 @@ import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isLectureModerator, isManagementRole, isCameraNudgeTarget, mentionLinksToPlainText } from '@campfire/shared';
 import { MESSAGE_LINK_PARAM } from '@/features/chat/components/_lib';
+import { MonitorClipProvider } from '@/features/monitor/MonitorClipContext';
 import { useBlockStore } from '@/features/chat/blockStore';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useChannelHide } from '@/hooks/use-channel-hide';
@@ -1174,6 +1175,8 @@ export function AppShell() {
 
   // 현재 클래스에서의 역할
   const currentClassRole = useMemo(() => classes.find((c) => c.classId === selectedClassId)?.role, [classes, selectedClassId]);
+  // 모니터 클립 요청 권한 — ADMIN 또는 현재 클래스 MANAGER(서버 canAccessMonitorClips와 동일). 모든 프로필 팝업의 버튼 게이트.
+  const canRequestMonitorClip = session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole);
 
   // 카메라 OFF 알림 모달은 수강생(STUDENT)에게만 — 강사·보조강사·매니저·멘토·ADMIN 제외. camera store에 반영
   useEffect(() => {
@@ -1268,6 +1271,7 @@ export function AppShell() {
   );
 
   return (
+    <MonitorClipProvider classId={selectedClassId} canRequest={canRequestMonitorClip}>
     <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-canvas text-foreground-strong">
       {/* 좌엣지 스와이프로 사이드바 열기(모바일) — 드로어 닫혀 있을 때만 활성 */}
       {!isSidebarOpen && <EdgeSwipeOpener onOpen={() => setIsSidebarOpen(true)} />}
@@ -1562,5 +1566,6 @@ export function AppShell() {
       )}
       <MentionToastStack toasts={mentionToasts} onSelect={selectMentionToast} onDismiss={beginDismissMentionToast} />
     </div>
+    </MonitorClipProvider>
   );
 }
