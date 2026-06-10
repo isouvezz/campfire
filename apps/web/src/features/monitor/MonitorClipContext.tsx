@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { useMonitorClipRequester } from './hooks/useMonitorClipRequester';
 import { MonitorClipModal } from './components/MonitorClipModal';
+import { MonitorClipConfirmDialog } from './components/MonitorClipConfirmDialog';
 
 interface MonitorClipCtx {
   /** 뷰어가 현재 클래스에서 모니터 클립을 요청할 수 있는가(ADMIN/MANAGER + 자동캡쳐 ON). */
@@ -50,23 +51,39 @@ export function MonitorClipProvider({
   const router = useRouter();
   const [target, setTarget] = useState<{ requestId: string; userName: string } | null>(null);
   const [pendingTargetId, setPendingTargetId] = useState<string | null>(null);
+  // 캡쳐 전 설명·확인 다이얼로그 대상.
+  const [confirm, setConfirm] = useState<{ userId: string; userName: string } | null>(null);
 
   // 요청 lifecycle(녹화·업로드·통지)이 끝나(pending=false) 버튼을 다시 활성화.
   useEffect(() => {
     if (!pending) setPendingTargetId(null);
   }, [pending]);
 
-  async function request(targetUserId: string, targetName: string): Promise<void> {
+  // 결과 모달이 뜨면 확인 다이얼로그는 닫는다.
+  const resultShowing = !!(target && ready && ready.requestId === target.requestId);
+  useEffect(() => {
+    if (resultShowing) setConfirm(null);
+  }, [resultShowing]);
+
+  // 아이콘 클릭 → 즉시 캡쳐가 아니라 확인 다이얼로그를 연다.
+  function request(targetUserId: string, targetName: string): void {
     if (!classId || !canRequest) return;
+    setConfirm({ userId: targetUserId, userName: targetName });
+  }
+
+  // 다이얼로그의 "캡쳐하기" — 실제 녹화 요청. 버튼 로딩은 pendingTargetId로 표시.
+  async function runCapture(): Promise<void> {
+    if (!confirm || !classId) return;
     // 오프라인 즉시 감지 — 접속 중이 아니면 서버 왕복·타임아웃 없이 바로 안내(매니저 UI의 상태 점과 동일 소스).
-    if (getUserStatus(targetUserId) === 'offline') {
-      toast(`${targetName || '상대'}님이 접속 중이 아니라 영상 캡쳐를 할 수 없습니다.`, 'error');
+    if (getUserStatus(confirm.userId) === 'offline') {
+      toast(`${confirm.userName || '상대'}님이 접속 중이 아니라 영상 캡쳐를 할 수 없습니다.`, 'error');
+      setConfirm(null);
       return;
     }
-    setPendingTargetId(targetUserId);
-    const requestId = await doRequest(targetUserId, classId);
-    if (requestId) setTarget({ requestId, userName: targetName });
-    else { setPendingTargetId(null); toast('영상 캡쳐 요청에 실패했습니다. 다시 시도해 주세요.', 'error'); }
+    setPendingTargetId(confirm.userId);
+    const requestId = await doRequest(confirm.userId, classId);
+    if (requestId) setTarget({ requestId, userName: confirm.userName });
+    else { setPendingTargetId(null); setConfirm(null); toast('영상 캡쳐 요청에 실패했습니다. 다시 시도해 주세요.', 'error'); }
   }
 
   // 클래스 컨텍스트가 없으면(예: 클래스 미선택) 버튼 자체를 숨겨 무동작 클릭을 방지.
@@ -77,10 +94,20 @@ export function MonitorClipProvider({
     if (classId) router.push(`/c/${classId}/captures?tab=clips`);
   }
 
+  const capturing = !!confirm && pendingTargetId === confirm.userId;
+
   return (
     <Ctx.Provider value={{ canRequest: effectiveCanRequest, canViewClips, pendingTargetId, request, viewClips }}>
       {children}
-      {target && ready && ready.requestId === target.requestId && (
+      {confirm && !resultShowing && (
+        <MonitorClipConfirmDialog
+          userName={confirm.userName}
+          loading={capturing}
+          onConfirm={runCapture}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
+      {resultShowing && target && ready && (
         <MonitorClipModal
           requestId={target.requestId}
           status={ready.status}

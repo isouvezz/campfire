@@ -187,13 +187,12 @@ export function UserProfilePopup({
             )}
             {monitorClip.canRequest && !isSelf && !isBot && (
               <button
-                onClick={() => { monitorClip.request(userId, userName); }}
-                disabled={monitorClip.pendingTargetId === userId}
-                title="대상의 카메라가 켜져 있으면 5~10초 영상을 캡쳐합니다(매니저 전용)"
+                onClick={() => { monitorClip.request(userId, userName); onClose(); }}
+                title="대상의 카메라가 켜져 있으면 약 5초 영상을 캡쳐합니다(매니저 전용)"
                 aria-label="영상 캡쳐"
-                className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-red-500 disabled:opacity-40"
+                className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-red-500"
               >
-                <Video size={15} className={monitorClip.pendingTargetId === userId ? 'animate-pulse' : ''} />
+                <Video size={15} />
               </button>
             )}
           </div>
