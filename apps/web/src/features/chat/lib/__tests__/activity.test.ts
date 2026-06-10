@@ -22,7 +22,7 @@ const threadApi = {
 };
 const dmApi = {
   channelId: 'ch-dm-1', otherUser: { id: 'u-5', name: '민수', avatarUrl: null },
-  lastMessage: { content: '안녕', createdAt: '2026-06-08T03:00:00.000Z' },
+  lastMessage: { id: 'm-dm-9', content: '안녕', createdAt: '2026-06-08T03:00:00.000Z' },
   lastMessageAt: '2026-06-08T03:00:00.000Z', unread: true,
 };
 
@@ -73,6 +73,13 @@ describe('normalize', () => {
     expect(it_.type).toBe('dm');
     expect(it_.sortTime).toBe(Date.parse('2026-06-08T03:00:00.000Z'));
     expect(it_).toMatchObject({ channelId: 'ch-dm-1', unread: true });
+    // 허브 DM 읽음 영속화(POST /channels/:id/read)에 쓰는 마지막 메시지 id 매핑.
+    expect(it_.lastMessageId).toBe('m-dm-9');
+  });
+  it('DM 정규화: 메시지 없으면 lastMessageId=null', () => {
+    const it_ = normalizeDm({ ...dmApi, lastMessage: null });
+    expect(it_.lastMessageId).toBeNull();
+    expect(it_.lastMessageContent).toBe('');
   });
 });
 

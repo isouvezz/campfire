@@ -154,9 +154,21 @@ export function useActivityFeed({
     if (item.type === 'mention' && item.notificationId) ids.push(item.notificationId);
     if (item.type === 'thread') ids.push(...item.unreadNotificationIds);
     await Promise.all(ids.map((id) => fetch(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }).catch(() => {})));
+    // DM은 notification이 아니라 채널 lastReadAt 기반(/unread)이라 채널 read를 영속화해야
+    // 헤더 뱃지(useActivityUnreadBadge의 DM 카운트)가 실제로 떨어진다. 영속화 안 하면 목록은
+    // 낙관적으로 비지만 배지는 그대로 남고 재조회 시 목록에 재등장한다(TASK-6241).
+    let persisted = ids.length > 0;
+    if (item.type === 'dm' && item.lastMessageId) {
+      await fetch(`/api/v1/channels/${item.channelId}/read`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId: item.lastMessageId }),
+      }).catch(() => {});
+      persisted = true;
+    }
     // 읽음 영속화 후 헤더 뱃지·다른 뷰가 즉시 재동기화하도록 알림(badge는 refetch, feed는 조용히 reconcile).
     // markRead→이벤트→load는 setSources만 하고 markRead를 부르지 않으므로 루프 없음.
-    if (ids.length > 0) window.dispatchEvent(new Event('campfire:read-mentions-changed'));
+    if (persisted) window.dispatchEvent(new Event('campfire:read-mentions-changed'));
   }, []);
 
   return { items, isLoading, error, reload: load, markRead };

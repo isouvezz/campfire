@@ -70,7 +70,7 @@ export const GET = withErrorHandler(async () => {
       messages: {
         orderBy: { createdAt: 'desc' },
         take: 1,
-        select: { content: true, createdAt: true },
+        select: { id: true, content: true, createdAt: true },
       },
     },
   });

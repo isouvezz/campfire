@@ -95,7 +95,8 @@ export function computeRemainingHiddenIds(
 export interface DmListItem {
   channelId: string;
   otherUser: { id: string; name: string; avatarUrl?: string | null };
-  lastMessage: { content: string; createdAt: Date } | null;
+  // id는 내 활동 허브에서 DM을 읽음 처리(POST /channels/:id/read {messageId})할 때 필요.
+  lastMessage: { id: string; content: string; createdAt: Date } | null;
   lastMessageAt: string;
 }
 
@@ -103,7 +104,7 @@ export interface DmListItem {
 export function buildDmListItem(args: {
   channelId: string;
   otherUser: { id: string; name: string; avatarUrl?: string | null };
-  lastMessage: { content: string; createdAt: Date } | null;
+  lastMessage: { id: string; content: string; createdAt: Date } | null;
   channelCreatedAt: Date;
 }): DmListItem {
   const lastMessageAt = args.lastMessage?.createdAt ?? args.channelCreatedAt;

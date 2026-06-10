@@ -177,11 +177,12 @@ describe('buildDmListItem', () => {
     const item = buildDmListItem({
       channelId: 'c1',
       otherUser: { id: 'u2', name: 'Bob' },
-      lastMessage: { content: 'hi', createdAt: new Date('2026-05-09T12:00:00Z') },
+      lastMessage: { id: 'm1', content: 'hi', createdAt: new Date('2026-05-09T12:00:00Z') },
       channelCreatedAt: new Date('2026-05-09T10:00:00Z'),
     });
     expect(item.lastMessageAt).toBe('2026-05-09T12:00:00.000Z');
     expect(item.lastMessage?.content).toBe('hi');
+    expect(item.lastMessage?.id).toBe('m1');
   });
 
   it('lastMessage가 null이면 channelCreatedAt으로 fallback', () => {

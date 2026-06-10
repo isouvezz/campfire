@@ -16,7 +16,7 @@ export interface ThreadApiItem {
 }
 export interface DmApiItem {
   channelId: string; otherUser: { id: string; name: string; avatarUrl?: string | null };
-  lastMessage: { content: string; createdAt: string } | null; lastMessageAt: string; unread: boolean;
+  lastMessage: { id: string; content: string; createdAt: string } | null; lastMessageAt: string; unread: boolean;
 }
 
 interface ActivityItemBase { sortTime: number; unread: boolean; channelId: string; channelName?: string; }
@@ -34,6 +34,8 @@ export interface ThreadActivityItem extends ActivityItemBase {
 }
 export interface DmActivityItem extends ActivityItemBase {
   type: 'dm'; otherUser: { id: string; name: string; avatarUrl?: string | null }; lastMessageContent: string;
+  // 허브에서 DM 읽음 영속화(POST /channels/:id/read)에 쓰는 마지막 메시지 id. 메시지 없으면 null.
+  lastMessageId: string | null;
 }
 export type ActivityItem = MentionActivityItem | ThreadActivityItem | DmActivityItem;
 
@@ -61,6 +63,7 @@ export function normalizeDm(d: DmApiItem): DmActivityItem {
   return {
     type: 'dm', channelId: d.channelId, otherUser: d.otherUser,
     lastMessageContent: d.lastMessage?.content ?? '',
+    lastMessageId: d.lastMessage?.id ?? null,
     sortTime: Date.parse(d.lastMessageAt), unread: d.unread,
   };
 }

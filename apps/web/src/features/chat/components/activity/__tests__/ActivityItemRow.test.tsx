@@ -32,7 +32,7 @@ describe('ActivityItemRow', () => {
     expect(screen.getByRole('button')).toHaveAttribute('aria-current', 'true');
   });
   it('읽은 항목은 unread 점 없음', () => {
-    const dm = normalizeDm({ channelId: 'dm1', otherUser: { id: 'u5', name: '민수', avatarUrl: null }, lastMessage: { content: '안녕', createdAt: '2026-06-08T03:00:00Z' }, lastMessageAt: '2026-06-08T03:00:00Z', unread: false });
+    const dm = normalizeDm({ channelId: 'dm1', otherUser: { id: 'u5', name: '민수', avatarUrl: null }, lastMessage: { id: 'mdm1', content: '안녕', createdAt: '2026-06-08T03:00:00Z' }, lastMessageAt: '2026-06-08T03:00:00Z', unread: false });
     render(<ActivityItemRow item={dm} selected={false} onClick={() => {}} />);
     expect(screen.queryByTestId('activity-unread-dot')).not.toBeInTheDocument();
   });

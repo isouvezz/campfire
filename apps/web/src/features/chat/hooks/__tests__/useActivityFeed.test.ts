@@ -53,7 +53,7 @@ const ALL_SOURCES = {
     { id: 'm2', kind: 'user', channelId: 'c9', channelName: 'b', classId: 'cls-OTHER', channelType: 'TEXT', userId: 'u', userName: 'y', content: 'no', threadId: null, createdAt: '2026-06-08T02:00:00Z' },
   ] },
   '/api/v1/activity/threads': { data: [{ rootId: 'r1', channelId: 'c1', channelName: 'a', root: { id: 'r1', userId: 'u3', userName: 'z', content: 'k', createdAt: '2026-06-08T00:00:00Z' }, replyCount: 1, lastReplyAt: '2026-06-08T03:00:00Z', participants: [], unread: true }], meta: { nextCursor: null } },
-  '/api/v1/dm': { data: [{ channelId: 'dm1', otherUser: { id: 'u5', name: 'm', avatarUrl: null }, lastMessage: { content: 'yo', createdAt: '2026-06-08T02:00:00Z' }, lastMessageAt: '2026-06-08T02:00:00Z', unread: false }] },
+  '/api/v1/dm': { data: [{ channelId: 'dm1', otherUser: { id: 'u5', name: 'm', avatarUrl: null }, lastMessage: { id: 'mdm1', content: 'yo', createdAt: '2026-06-08T02:00:00Z' }, lastMessageAt: '2026-06-08T02:00:00Z', unread: false }] },
   '/api/v1/unread': { data: [] },
 };
 
@@ -144,6 +144,28 @@ describe('useActivityFeed', () => {
     await waitFor(() => expect(result.current.items.length).toBe(1));
     const mentionItem = result.current.items[0]!;
     await act(async () => { await result.current.markRead(mentionItem); });
+    expect(onEvent).toHaveBeenCalled();
+    window.removeEventListener('campfire:read-mentions-changed', onEvent);
+  });
+
+  it('TASK-6241: DM markRead는 채널 read를 영속화(POST /channels/:id/read)하고 이벤트 디스패치', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return { ok: true, json: async () => respond(url, ALL_SOURCES) };
+    }) as unknown as typeof fetch;
+    vi.stubGlobal('fetch', fetchMock);
+    const onEvent = vi.fn();
+    window.addEventListener('campfire:read-mentions-changed', onEvent);
+    const { result } = renderHook(() => useActivityFeed({ tab: 'dm', classId: 'cls-1', enabled: true }));
+    await waitFor(() => expect(result.current.items.length).toBe(1));
+    const dmItem = result.current.items[0]!;
+    await act(async () => { await result.current.markRead(dmItem); });
+    const readCall = calls.find((c) => c.url.includes('/api/v1/channels/dm1/read'));
+    expect(readCall).toBeTruthy();
+    expect(readCall!.init?.method).toBe('POST');
+    expect(JSON.parse(String(readCall!.init?.body))).toMatchObject({ messageId: 'mdm1' });
+    // 영속화돼야 배지(useActivityUnreadBadge)가 /unread 재조회로 DM 카운트를 떨어뜨림.
     expect(onEvent).toHaveBeenCalled();
     window.removeEventListener('campfire:read-mentions-changed', onEvent);
   });
