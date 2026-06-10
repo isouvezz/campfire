@@ -1013,6 +1013,7 @@ export function ChatPanel({
           userAvatarUrl={profilePopup.userAvatarUrl}
           userRole={profilePopup.userRole}
           userStatus={getUserStatus?.(profilePopup.userId)}
+          classId={classId ?? undefined}
           currentUserId={userId}
           position={profilePopup.position}
           onClose={() => setProfilePopup(null)}

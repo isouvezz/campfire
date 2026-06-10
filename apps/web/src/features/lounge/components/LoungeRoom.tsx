@@ -773,6 +773,7 @@ function LoungeRoomBody({
           userAvatarUrl={profilePopup.userAvatarUrl}
           userRole={profilePopup.userRole}
           userStatus="online"
+          classId={classId}
           currentUserId={localUserId}
           position={profilePopup.position}
           onClose={() => setProfilePopup(null)}

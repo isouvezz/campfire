@@ -16,6 +16,8 @@ interface UserProfilePopupProps {
   userEmail?: string;
   userRole?: string;
   userStatus?: string;
+  /** 현재 채널이 속한 클래스 id — 주어지면 그 클래스의 그룹만 표시(없으면 공유 클래스 전체 폴백). */
+  classId?: string;
   /** 봇 계정 여부(globalRole=BOT). true면 DM 보내기·멘션 액션을 숨기고 "봇입니다"만 표시. */
   isBot?: boolean;
   currentUserId?: string;
@@ -71,6 +73,7 @@ export function UserProfilePopup({
   userEmail,
   userRole,
   userStatus,
+  classId,
   isBot: isBotProp,
   currentUserId,
   position,
@@ -208,12 +211,15 @@ export function UserProfilePopup({
             {isSelf && ' · 내 프로필'}
           </p>
 
-          {/* 소속 그룹 — 요청자와 공유하는 클래스의 그룹만 노출 (api에서 필터링) */}
-          {groups.length > 0 && (
+          {/* 소속 그룹 — 현재 채널 클래스(classId)의 그룹만 노출. classId 없으면(DM 등) 공유 클래스 전체 폴백.
+              (api는 요청자와 공유하는 클래스 전체 그룹을 내려주므로 여기서 현재 클래스로 좁힌다.) */}
+          {(() => {
+            const visibleGroups = classId ? groups.filter((g) => g.classId === classId) : groups;
+            return visibleGroups.length > 0 && (
             <div className="mt-3 border-t border-border-strong pt-3">
               <p className="mb-1.5 text-[10px] uppercase tracking-wide text-subtle-foreground">소속 그룹</p>
               <div className="flex flex-wrap gap-1">
-                {groups.map((g) => (
+                {visibleGroups.map((g) => (
                   <span
                     key={g.id}
                     className="rounded bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-700 dark:text-orange-300"
@@ -224,7 +230,8 @@ export function UserProfilePopup({
                 ))}
               </div>
             </div>
-          )}
+          );
+          })()}
 
           <div className="mt-3 border-t border-border-strong pt-3">
             {isBot ? (
@@ -281,6 +288,8 @@ interface ClickableUserProps {
   userAvatarUrl?: string | null;
   userRole?: string;
   userStatus?: string;
+  /** 현재 채널 클래스 id — 프로필 팝업의 소속 그룹을 이 클래스로 한정. */
+  classId?: string;
   isBot?: boolean;
   currentUserId?: string;
   children: React.ReactNode;
@@ -288,7 +297,7 @@ interface ClickableUserProps {
   onMention: (userName: string) => void;
 }
 
-export function ClickableUser({ userId, userName, userAvatarUrl, userRole, userStatus, isBot, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
+export function ClickableUser({ userId, userName, userAvatarUrl, userRole, userStatus, classId, isBot, currentUserId, children, onSendDM, onMention }: ClickableUserProps) {
   const [popup, setPopup] = useState<{ x: number; y: number } | null>(null);
 
   return (
@@ -306,6 +315,7 @@ export function ClickableUser({ userId, userName, userAvatarUrl, userRole, userS
           userAvatarUrl={userAvatarUrl}
           userRole={userRole}
           userStatus={userStatus}
+          classId={classId}
           isBot={isBot}
           currentUserId={currentUserId}
           position={popup}

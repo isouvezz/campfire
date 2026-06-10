@@ -167,6 +167,7 @@ export function ParticipantsPanel({ classId, roomName, canModerate, onNavigateDm
           userEmail={popup.member.email}
           userRole={popup.member.role}
           userStatus={popup.member.status}
+          classId={classId}
           currentUserId={localParticipant.identity}
           position={{ x: popup.x, y: popup.y }}
           onClose={() => setPopup(null)}
