@@ -35,8 +35,6 @@ import { MediaSettingsModal } from '@/components/ui/MediaSettingsModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
 import { PermissionErrorOverlay } from '@/features/camera/components/PermissionErrorOverlay';
-import { useFaceOverlay } from '@/features/camera/hooks/useFaceOverlay';
-import { useReportFacePresence } from '@/features/camera/hooks/useReportFacePresence';
 import { FaceOverlay } from '@/features/camera/components/FaceOverlay';
 import { useLocalFaceDetection } from '@/features/camera/hooks/useLocalFaceDetection';
 import { LocalFaceContext } from '@/features/camera/face-overlay-context';
@@ -1635,11 +1633,11 @@ function PiPView({ onMaximize, onClose }: { onMaximize: () => void; onClose: () 
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const camContainerRef = useRef<HTMLDivElement | null>(null);
-  const [camVideoEl, setCamVideoEl] = useState<HTMLVideoElement | null>(null);
-  const [faceOverlayEnabled] = useState(() => getMediaSettings().faceOverlayEnabled !== false);
-  useEffect(() => { setCamVideoEl(camContainerRef.current?.querySelector('video') ?? null); });
-  const faceState = useFaceOverlay(camVideoEl, faceOverlayEnabled);
-  useReportFacePresence(faceState.status);
+  // 강의 PiP도 FullRoomBody와 동일하게 captureStream 기반 검출(useLocalFaceDetection)로 통일.
+  // 기존 DOM video 기반(useFaceOverlay(camVideoEl))은 PiP 전환 시 미감지(absent)로 떨어져
+  // facePresent=false → 1분 뒤 자리비움으로 오작동했다. captureStream은 RoomCameraSync가
+  // mode 무관 상주하며 채우므로 full↔pip 전환과 무관한 단일·안정 소스다.
+  const faceState = useLocalFaceDetection();
 
   // 초기 width 복원: 저장값(clamp) → 뷰포트 기반 default(모바일 192 / 데스크탑 320).
   // 자유 리사이즈의 하한은 항상 기본폭(= 현재 제공 크기)이라 저장값도 그 하한으로 clamp.

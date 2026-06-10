@@ -13,6 +13,7 @@ import {
 import { Track } from 'livekit-client';
 import '@livekit/components-styles';
 import { RoomCameraSync } from '@/features/camera/components/RoomCameraSync';
+import { useLocalFaceDetection } from '@/features/camera/hooks/useLocalFaceDetection';
 import { getMediaSettings } from '@/lib/media-settings';
 import { ParticipantStateMonitor, ParticipantPresenceMonitor, ConnectionStateMonitor } from './VoiceMonitors';
 import { VoiceFocusLayout } from './VoiceFocusLayout';
@@ -155,6 +156,13 @@ export function VoiceRoom({ token, serverUrl, onLeave, showPip, onPipMaximize, o
   // 호환성을 위해 VoiceRoomProps에 그대로 유지.
 
   const ms = getMediaSettings();
+
+  // 화상채널도 강의처럼 카메라 ON 시 얼굴 기반 온라인/자리비움(camera OFF면 활동기준으로 위임).
+  // RoomCameraSync가 채우는 captureStream 단일 소스로 검출 — VoiceRoom이 상주 호스트라
+  // full 그리드·PiP 두 모드를 이 reporter 하나가 공통 커버한다.
+  // (채팅 탭일 땐 CameraPiP도 마운트되지만 isInRoom=true라 video 없이 status='loading' →
+  //  facePresent=null만 1회 쓰므로, 매 틱 true/false를 쓰는 이 reporter가 항상 우선한다.)
+  useLocalFaceDetection();
 
   return (
     <LiveKitRoom
