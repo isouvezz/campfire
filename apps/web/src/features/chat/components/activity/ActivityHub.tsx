@@ -189,7 +189,10 @@ export function ActivityHub({
             title="스레드"
             close={{ label: '스레드 닫기', onClick: () => setPane3(null) }}
           />
-          <div className="min-h-0 flex-1">
+          {/* min-w-0 + overflow-hidden: ThreadPanel min-content(>380px)가 pane3 폭을 넘쳐 상위
+              overflow-hidden ChatPanel이 가로 스크롤되며 absolute 활동 오버레이를 좌측으로 끌어
+              pane1(목록)이 사이드바 뒤로 잘리던 연쇄를 차단(정규 RightSidebarShell과 동일 제약). */}
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
             <ThreadPanel
               hideHeader
               parentMessageId={pane3.parentId}
