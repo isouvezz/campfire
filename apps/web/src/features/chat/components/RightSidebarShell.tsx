@@ -80,8 +80,11 @@ export function RightSidebarShell({
   // non-embedded(기본): 모바일에서 우측 90vw fixed 드로어 + backdrop, 데스크톱에서 md:relative.
   const mobileLayout = embedded
     ? 'relative h-full w-full'
+    // 데스크톱 폭은 widthClassName(예: 스레드 md:w-[420px])이 소유한다. 여기에 md:w-full을 두면
+    // arbitrary 폭(w-[420px])이 Tailwind CSS에서 preset(w-full)보다 먼저 생성돼 md:w-full이 이겨버려
+    // 스레드가 데스크톱에서 우측 패널이 아니라 풀폭으로 메인 채팅을 덮는 회귀가 났다(#371). md:w-full 제거.
     : mobileFullScreen
-      ? 'fixed inset-0 z-[61] w-full animate-slide-in-right md:relative md:w-full md:z-auto md:inset-auto md:animate-none'
+      ? 'fixed inset-0 z-[61] w-full animate-slide-in-right md:relative md:z-auto md:inset-auto md:animate-none'
       : 'fixed inset-y-0 right-0 z-[61] w-[90vw] max-w-sm md:relative md:w-full md:z-auto md:inset-auto';
   return (
     <>
