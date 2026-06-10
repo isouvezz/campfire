@@ -1,11 +1,11 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useMonitorClipRequester } from './hooks/useMonitorClipRequester';
 import { MonitorClipModal } from './components/MonitorClipModal';
-import { MonitorClipConfirmDialog } from './components/MonitorClipConfirmDialog';
 
 interface MonitorClipCtx {
   /** 뷰어가 현재 클래스에서 모니터 클립을 요청할 수 있는가(ADMIN/MANAGER + 자동캡쳐 ON). */
@@ -59,8 +59,27 @@ export function MonitorClipProvider({
     if (!pending) setPendingTargetId(null);
   }, [pending]);
 
-  // 결과 모달이 뜨면 확인 다이얼로그는 닫는다.
-  const resultShowing = !!(target && ready && ready.requestId === target.requestId);
+  // clip-ready 도착: READY는 뷰어로, 그 외(카메라꺼짐/무응답/실패)는 공용 토스트로 안내.
+  const handledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready || !target || ready.requestId !== target.requestId) return;
+    if (ready.status === 'READY') return; // 아래 뷰어 렌더
+    if (handledRef.current === ready.requestId) return; // 중복 토스트 방지
+    handledRef.current = ready.requestId;
+    const name = target.userName || '상대';
+    const msg = ready.status === 'CAMERA_OFF'
+      ? `${name}님의 카메라가 꺼져 있어 캡쳐하지 못했어요.`
+      : ready.status === 'NO_RESPONSE'
+        ? `${name}님이 응답하지 않았어요. 오프라인이거나 캠프파이어를 사용 중이 아닐 수 있어요.`
+        : '영상 캡쳐에 실패했어요. 다시 시도해 주세요.';
+    toast(msg, 'error');
+    clearReady();
+    setTarget(null);
+    setConfirm(null);
+  }, [ready, target, toast, clearReady]);
+
+  // READY 결과(뷰어) 표시 중이면 확인 다이얼로그는 닫는다.
+  const resultShowing = !!(target && ready && ready.requestId === target.requestId && ready.status === 'READY');
   useEffect(() => {
     if (resultShowing) setConfirm(null);
   }, [resultShowing]);
@@ -108,17 +127,18 @@ export function MonitorClipProvider({
     <Ctx.Provider value={{ canRequest: effectiveCanRequest, canViewClips, pendingTargetId, request, viewClips }}>
       {children}
       {confirm && !resultShowing && (
-        <MonitorClipConfirmDialog
-          userName={confirm.userName}
+        <ConfirmDialog
+          message={`${confirm.userName}님의 현재 카메라 화면을 약 5초 영상으로 캡쳐합니다. 대상의 카메라가 켜져 있어야 하며, 캡쳐본은 ‘모니터 클립’에서 매니저만 확인할 수 있어요.`}
+          confirmLabel={capturing ? '캡쳐 중…' : '캡쳐하기'}
+          cancelLabel="취소"
           loading={capturing}
           onConfirm={runCapture}
           onCancel={() => setConfirm(null)}
         />
       )}
-      {resultShowing && target && ready && (
+      {resultShowing && target && (
         <MonitorClipModal
           requestId={target.requestId}
-          status={ready.status}
           userName={target.userName}
           onClose={() => { clearReady(); setTarget(null); }}
         />

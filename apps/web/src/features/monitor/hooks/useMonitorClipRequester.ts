@@ -77,6 +77,8 @@ export function useMonitorClipRequester(): {
         if (pendingIdRef.current !== data.requestId) return;
         pendingIdRef.current = null;
         // 무응답 — 대상이 접속 중으로 보였으나 15초 내 응답 없음(생성 실패와 구분).
+        // 목록에 "대기 중"으로 남지 않도록 PENDING 행을 즉시 삭제(best-effort).
+        void fetch(`/api/v1/monitor-clips/${data.requestId}`, { method: 'DELETE' }).catch(() => {});
         setReady({ requestId: data.requestId, status: 'NO_RESPONSE' });
         setPending(false);
       }, REQUEST_TIMEOUT_MS);

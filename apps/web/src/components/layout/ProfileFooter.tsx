@@ -3,6 +3,7 @@
 import { createPortal } from 'react-dom';
 import { Settings, Monitor } from 'lucide-react';
 import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AvatarWithStatus } from '@/components/ui/AvatarWithStatus';
 import { UserStatusPopup } from '@/components/ui/UserStatusPopup';
@@ -24,6 +25,7 @@ export function ProfileFooter({
   onOpenClassSettings,
 }: ProfileFooterProps) {
   const { data: session, status: sessionStatus } = useSession();
+  const router = useRouter();
   const [resolvedName, setResolvedName] = useState<string | null>(null);
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(null);
   const userName = resolvedName ?? session?.user?.name ?? '';
@@ -144,16 +146,14 @@ export function ProfileFooter({
         </button>
         {selectedClassId && canEditClassSettings(enrollmentRole, session?.user?.role === 'ADMIN') && (
           <>
-            <a
-              href={`/c/${selectedClassId}/captures`}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              onClick={() => router.push(`/c/${selectedClassId}/captures`)}
               className="ml-1 rounded p-2 text-muted-foreground hover:bg-hover hover:text-foreground-strong"
-              title="클래스 모니터링 (새 탭)"
+              title="클래스 모니터링"
               aria-label="클래스 모니터링 열기"
             >
               <Monitor size={16} />
-            </a>
+            </button>
             <button
               onClick={onOpenClassSettings}
               className="ml-1 rounded p-2 text-muted-foreground hover:bg-hover hover:text-foreground-strong"

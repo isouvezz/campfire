@@ -119,9 +119,7 @@ export function MonitorClipList({ classId }: MonitorClipListProps) {
       {viewer && (
         <MonitorClipModal
           requestId={viewer.id}
-          status="READY"
           userName={viewer.userName}
-          userId={viewer.userId}
           subtitle={`${fmtTime(viewer.requestedAt)} · 요청 ${viewer.requestedByName}`}
           onClose={() => setViewer(null)}
         />

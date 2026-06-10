@@ -15,21 +15,20 @@ export async function initMonitorClipCleanupScheduler(): Promise<void> {
   console.log(`[monitor-clip-cleanup] registered daily 03:40 KST (retention ${RETENTION_DAYS}d)`);
 }
 
-// 대상 오프라인 등으로 응답 없이 남은 PENDING 행이 목록에서 "대기 중"으로 영구 누적되는 것을 막는다.
+// 대상 오프라인·앱 종료 등으로 응답 없이 남은 PENDING 행을 삭제(목록에 "대기 중"으로 남지 않게).
+// 매니저 클라 타임아웃 시 즉시 삭제하지만, 매니저가 먼저 이탈한 경우의 잔여분을 정리한다.
 const STALE_PENDING_MINUTES = 10;
 
-export async function runMonitorClipCleanup(): Promise<{ deleted: number; staled: number; cutoff: string }> {
+export async function runMonitorClipCleanup(): Promise<{ deleted: number; stalePendingDeleted: number; cutoff: string }> {
   const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const result = await prisma.monitorClip.deleteMany({
     where: { requestedAt: { lt: cutoff } },
   });
-  // 미응답 PENDING → FAILED 전이(매니저 클라 타임아웃은 25초지만 DB 행은 그대로 남기 때문).
   const staleCutoff = new Date(Date.now() - STALE_PENDING_MINUTES * 60 * 1000);
-  const staled = await prisma.monitorClip.updateMany({
+  const stale = await prisma.monitorClip.deleteMany({
     where: { status: 'PENDING', requestedAt: { lt: staleCutoff } },
-    data: { status: 'FAILED' },
   });
   // eslint-disable-next-line no-console
-  console.log(`[monitor-clip-cleanup] deleted ${result.count} (>${RETENTION_DAYS}d), staled ${staled.count} PENDING (>${STALE_PENDING_MINUTES}m)`);
-  return { deleted: result.count, staled: staled.count, cutoff: cutoff.toISOString() };
+  console.log(`[monitor-clip-cleanup] deleted ${result.count} (>${RETENTION_DAYS}d), deleted ${stale.count} stale PENDING (>${STALE_PENDING_MINUTES}m)`);
+  return { deleted: result.count, stalePendingDeleted: stale.count, cutoff: cutoff.toISOString() };
 }
