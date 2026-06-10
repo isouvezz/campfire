@@ -51,8 +51,9 @@ export function useMonitorClipRequester(): {
     return () => { clearTimer(); s.disconnect(); socketRef.current = null; };
   }, []);
 
-  // 대상이 오프라인이거나 응답이 없으면 무한 "요청 중"으로 고착되지 않도록 타임아웃.
-  const REQUEST_TIMEOUT_MS = 25000;
+  // 온라인이지만 무응답(탭 멈춤·느린 업로드)일 때의 안전망 타임아웃.
+  // 오프라인은 요청 전에 presence로 즉시 걸러지므로 이 값까지 기다리지 않는다.
+  const REQUEST_TIMEOUT_MS = 15000;
 
   async function request(targetUserId: string, classId: string): Promise<string | null> {
     setPending(true);

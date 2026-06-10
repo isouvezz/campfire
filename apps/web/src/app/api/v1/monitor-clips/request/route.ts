@@ -29,6 +29,12 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not a manager of this class' } }, { status: 403 });
   }
 
+  // 클래스의 카메라 자동 캡쳐가 켜져 있을 때만 온디맨드 모니터 클립 허용(설정 연동).
+  const cls = await prisma.class.findUnique({ where: { id: classId }, select: { cameraCaptureEnabled: true } });
+  if (!cls?.cameraCaptureEnabled) {
+    return NextResponse.json({ error: { code: 'CAPTURE_DISABLED', message: 'Camera capture is disabled for this class' } }, { status: 403 });
+  }
+
   // 대상이 같은 클래스 수강생인지 검증
   const target = await prisma.enrollment.findUnique({
     where: { userId_classId: { userId: targetUserId, classId } },

@@ -179,11 +179,22 @@ export function UserProfilePopup({
         {/* 정보 */}
         <div className="px-4 pb-4 pt-12">
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-foreground-strong">{userName}</h3>
+            <h3 className="min-w-0 truncate text-lg font-semibold text-foreground-strong">{userName}</h3>
             {userRole && (
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${roleColor(userRole)}`}>
+              <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${roleColor(userRole)}`}>
                 {roleLabel(userRole)}
               </span>
+            )}
+            {monitorClip.canRequest && !isSelf && !isBot && (
+              <button
+                onClick={() => { monitorClip.request(userId, userName); }}
+                disabled={monitorClip.pendingTargetId === userId}
+                title="대상의 카메라가 켜져 있으면 5~10초 영상을 캡쳐합니다(매니저 전용)"
+                aria-label="영상 캡쳐"
+                className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-red-500 disabled:opacity-40"
+              >
+                <Video size={15} className={monitorClip.pendingTargetId === userId ? 'animate-pulse' : ''} />
+              </button>
             )}
           </div>
 
@@ -229,7 +240,7 @@ export function UserProfilePopup({
                 <span>프로필 설정</span>
               </button>
             ) : (
-              /* 타인: DM + 멘션 */
+              /* 타인: DM + 멘션 (영상 캡쳐는 상단 이름 옆 아이콘 버튼) */
               <>
                 <div className="flex gap-2">
                   <button
@@ -247,15 +258,12 @@ export function UserProfilePopup({
                     <AtSign size={14} />
                   </button>
                 </div>
-                {monitorClip.canRequest && (
+                {monitorClip.canViewClips && (
                   <button
-                    onClick={() => { monitorClip.request(userId, userName); }}
-                    disabled={monitorClip.pendingTargetId === userId}
-                    title="대상의 카메라가 켜져 있으면 5~10초 영상을 캡쳐합니다(매니저 전용)"
-                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-50"
+                    onClick={() => { monitorClip.viewClips(); onClose(); }}
+                    className="mt-2 w-full text-center text-xs text-muted-foreground transition-colors hover:text-foreground-strong hover:underline"
                   >
-                    <Video size={14} />
-                    <span>{monitorClip.pendingTargetId === userId ? '요청 중…' : '영상 캡쳐'}</span>
+                    이전 캡쳐 클립 보기
                   </button>
                 )}
               </>

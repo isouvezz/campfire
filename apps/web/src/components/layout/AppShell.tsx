@@ -1175,8 +1175,12 @@ export function AppShell() {
 
   // 현재 클래스에서의 역할
   const currentClassRole = useMemo(() => classes.find((c) => c.classId === selectedClassId)?.role, [classes, selectedClassId]);
-  // 모니터 클립 요청 권한 — ADMIN 또는 현재 클래스 MANAGER(서버 canAccessMonitorClips와 동일). 모든 프로필 팝업의 버튼 게이트.
-  const canRequestMonitorClip = session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole);
+  // 모니터 클립 열람 권한 — ADMIN 또는 현재 클래스 MANAGER(과거 클립은 자동캡쳐 OFF여도 열람 가능).
+  const canViewMonitorClips = session?.user?.role === 'ADMIN' || isManagementRole(currentClassRole);
+  // 요청(캡쳐) 권한 — 위 권한 AND 클래스의 카메라 자동 캡쳐 ON(설정 연동). 서버도 동일 게이트.
+  const canRequestMonitorClip =
+    canViewMonitorClips &&
+    classes.find((c) => c.classId === selectedClassId)?.cameraCaptureEnabled === true;
 
   // 카메라 OFF 알림 모달은 수강생(STUDENT)에게만 — 강사·보조강사·매니저·멘토·ADMIN 제외. camera store에 반영
   useEffect(() => {
@@ -1271,7 +1275,7 @@ export function AppShell() {
   );
 
   return (
-    <MonitorClipProvider classId={selectedClassId} canRequest={canRequestMonitorClip}>
+    <MonitorClipProvider classId={selectedClassId} canRequest={canRequestMonitorClip} canView={canViewMonitorClips} getUserStatus={getUserStatus}>
     <div className="flex h-[calc(100dvh_-_var(--titlebar-h))] mt-[var(--titlebar-h)] pt-[env(safe-area-inset-top)] overflow-hidden bg-canvas text-foreground-strong">
       {/* 좌엣지 스와이프로 사이드바 열기(모바일) — 드로어 닫혀 있을 때만 활성 */}
       {!isSidebarOpen && <EdgeSwipeOpener onOpen={() => setIsSidebarOpen(true)} />}

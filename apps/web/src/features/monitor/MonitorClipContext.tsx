@@ -1,20 +1,25 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { useMonitorClipRequester } from './hooks/useMonitorClipRequester';
 import { MonitorClipModal } from './components/MonitorClipModal';
 
 interface MonitorClipCtx {
-  /** 뷰어가 현재 클래스에서 모니터 클립을 요청할 수 있는가(ADMIN 또는 MANAGER). */
+  /** 뷰어가 현재 클래스에서 모니터 클립을 요청할 수 있는가(ADMIN/MANAGER + 자동캡쳐 ON). */
   canRequest: boolean;
+  /** 과거 캡쳐 클립 목록을 볼 수 있는가(ADMIN/MANAGER — 자동캡쳐 OFF여도 과거분 열람 허용). */
+  canViewClips: boolean;
   /** 요청 진행 중인 대상 userId(해당 버튼만 disable). */
   pendingTargetId: string | null;
   /** 대상 사용자의 모니터 클립 요청. classId는 provider가 보유. */
   request: (targetUserId: string, targetName: string) => void;
+  /** 과거 캡쳐 클립 목록("모니터 클립" 탭)으로 이동. */
+  viewClips: () => void;
 }
 
-const Ctx = createContext<MonitorClipCtx>({ canRequest: false, pendingTargetId: null, request: () => {} });
+const Ctx = createContext<MonitorClipCtx>({ canRequest: false, canViewClips: false, pendingTargetId: null, request: () => {}, viewClips: () => {} });
 
 /** 어떤 프로필 팝업에서든 모니터 클립을 요청할 수 있게 하는 컨텍스트(앱 최상위 1회 마운트). */
 export function useMonitorClip(): MonitorClipCtx {
@@ -28,14 +33,21 @@ export function useMonitorClip(): MonitorClipCtx {
 export function MonitorClipProvider({
   classId,
   canRequest,
+  canView,
+  getUserStatus,
   children,
 }: {
   classId: string | null;
   canRequest: boolean;
+  /** ADMIN/MANAGER 여부(자동캡쳐 설정과 무관) — 과거 클립 열람 게이트. */
+  canView: boolean;
+  /** 대상의 presence 상태(online/idle/dnd/offline). 오프라인 즉시 감지에 사용. */
+  getUserStatus: (userId: string) => string;
   children: ReactNode;
 }) {
   const { request: doRequest, pending, ready, clearReady } = useMonitorClipRequester();
   const { toast } = useToast();
+  const router = useRouter();
   const [target, setTarget] = useState<{ requestId: string; userName: string } | null>(null);
   const [pendingTargetId, setPendingTargetId] = useState<string | null>(null);
 
@@ -46,6 +58,11 @@ export function MonitorClipProvider({
 
   async function request(targetUserId: string, targetName: string): Promise<void> {
     if (!classId || !canRequest) return;
+    // 오프라인 즉시 감지 — 접속 중이 아니면 서버 왕복·타임아웃 없이 바로 안내(매니저 UI의 상태 점과 동일 소스).
+    if (getUserStatus(targetUserId) === 'offline') {
+      toast(`${targetName || '상대'}님이 접속 중이 아니라 영상 캡쳐를 할 수 없습니다.`, 'error');
+      return;
+    }
     setPendingTargetId(targetUserId);
     const requestId = await doRequest(targetUserId, classId);
     if (requestId) setTarget({ requestId, userName: targetName });
@@ -54,9 +71,14 @@ export function MonitorClipProvider({
 
   // 클래스 컨텍스트가 없으면(예: 클래스 미선택) 버튼 자체를 숨겨 무동작 클릭을 방지.
   const effectiveCanRequest = canRequest && !!classId;
+  const canViewClips = canView && !!classId;
+
+  function viewClips(): void {
+    if (classId) router.push(`/c/${classId}/captures?tab=clips`);
+  }
 
   return (
-    <Ctx.Provider value={{ canRequest: effectiveCanRequest, pendingTargetId, request }}>
+    <Ctx.Provider value={{ canRequest: effectiveCanRequest, canViewClips, pendingTargetId, request, viewClips }}>
       {children}
       {target && ready && ready.requestId === target.requestId && (
         <MonitorClipModal
