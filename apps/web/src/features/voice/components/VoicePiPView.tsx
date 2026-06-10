@@ -305,22 +305,22 @@ export function VoicePiPView({ onMaximize, onClose }: { onMaximize: () => void; 
         <div className="flex gap-1">
           <button
             onClick={() => { void handlePipToggleMic(); }}
-            className={`rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
+            className={`flex items-center justify-center rounded p-1.5 ${isMuted ? 'bg-red-600 text-white' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
             title={isMuted ? '마이크 켜기' : '마이크 끄기'}
           >
             {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           </button>
           <button
             onClick={() => { void handlePipToggleCam(); }}
-            className={`rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
+            className={`flex items-center justify-center rounded p-1.5 ${isCamOff ? 'bg-control text-muted-foreground' : 'bg-control text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground'}`}
             title={isCamOff ? '카메라 켜기' : '카메라 끄기'}
           >
             {isCamOff ? <VideoOff size={14} /> : <VideoIcon size={14} />}
           </button>
-          <button onClick={onMaximize} className="rounded bg-control p-1.5 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground" title="채널로 이동">
+          <button onClick={onMaximize} className="flex items-center justify-center rounded bg-control p-1.5 text-muted-foreground hover:bg-control-strong hover:text-foreground-strong dark:text-hover-foreground dark:hover:text-hover-foreground" title="채널로 이동">
             <Maximize2 size={14} />
           </button>
-          <button onClick={() => setConfirmLeave(true)} className="rounded bg-red-600 p-1.5 text-white hover:bg-red-500" title="퇴장">
+          <button onClick={() => setConfirmLeave(true)} className="flex items-center justify-center rounded bg-red-600 p-1.5 text-white hover:bg-red-500" title="퇴장">
             <X size={14} />
           </button>
         </div>
