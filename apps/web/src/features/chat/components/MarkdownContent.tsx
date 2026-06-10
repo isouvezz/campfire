@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
@@ -24,6 +25,7 @@ interface MarkdownContentProps {
 
 export const MarkdownContent = memo(function MarkdownContent({ content, onUserMentionClick, onGroupMentionClick, onChannelMentionClick }: MarkdownContentProps) {
   const { map } = useCustomEmojiCtx();
+  const router = useRouter();
   const rendered = useMemo(
     () => (
       <ReactMarkdown
@@ -118,6 +120,26 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
                 />
               );
             }
+            // 앱 내부 링크(상대경로 /…)는 현재 창에서 SPA 라우팅 — target=_blank가 데스크톱 앱(Electron)에서
+            // 새 창으로 열리던 문제(TASK-6269: 수강생 호출 DM의 "강의 입장하기") 방지. 외부 링크만 새 탭.
+            if (href && href.startsWith('/') && !href.startsWith('//')) {
+              const inAppHref = href;
+              return (
+                <a
+                  href={inAppHref}
+                  onClick={(e) => {
+                    // 보조키(새 탭 의도)·중간클릭은 기본 동작 존중, 그 외엔 현재 창에서 라우팅.
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    router.push(inAppHref);
+                  }}
+                  className="break-words text-blue-700 dark:text-blue-400 underline hover:text-blue-800 dark:hover:text-blue-300"
+                >
+                  {children}
+                </a>
+              );
+            }
             return (
               <a
                 href={href}
@@ -175,7 +197,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, onUserMe
         {content}
       </ReactMarkdown>
     ),
-    [content, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, map],
+    [content, onUserMentionClick, onGroupMentionClick, onChannelMentionClick, map, router],
   );
 
   return <div className="prose-sm max-w-none break-words text-sm text-hover-foreground">{rendered}</div>;
