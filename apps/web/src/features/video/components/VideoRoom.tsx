@@ -1520,17 +1520,23 @@ function VideoParticipants({ birdsEye, pinned, onTogglePin }: {
           className="grid gap-2"
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
         >
-          {paginatedTracks.map((tr, i) => (
-            <div key={`${tr.participant.identity}-${tr.source}-${i}`} className="aspect-video">
-              <ParticipantTileWithBadge
-                trackRef={tr}
-                compact={birdsEye}
-                isPinned={pinned ? isPinnedTrack(pinned, tr) : false}
-                onTogglePin={onTogglePin ? () => onTogglePin(tr.participant.identity, tr.source) : undefined}
-                faceVariant="dot"
-              />
-            </div>
-          ))}
+          {paginatedTracks.map((tr, i) => {
+            // 그리드 더블클릭 포커스는 화면공유 타일에만 허용 — 참가자 카메라(얼굴)는 확대 불가(정책).
+            // 카메라에 onTogglePin을 안 주면 canPin=false라 더블클릭/커서가 비활성된다.
+            // (부수효과: 카메라 OFF 참가자를 핀했다가 자동해제되며 공유화면으로 폴백되던 버그도 함께 제거 — TASK-6233)
+            const canFocus = tr.source === Track.Source.ScreenShare;
+            return (
+              <div key={`${tr.participant.identity}-${tr.source}-${i}`} className="aspect-video">
+                <ParticipantTileWithBadge
+                  trackRef={tr}
+                  compact={birdsEye}
+                  isPinned={pinned ? isPinnedTrack(pinned, tr) : false}
+                  onTogglePin={onTogglePin && canFocus ? () => onTogglePin(tr.participant.identity, tr.source) : undefined}
+                  faceVariant="dot"
+                />
+              </div>
+            );
+          })}
         </div>
       </div>
 
