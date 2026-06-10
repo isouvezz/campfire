@@ -18,11 +18,11 @@
   --border: 230 230 228;           /* 또렷한 구분선 */
   --foreground: 28 28 30;          /* 본문 (고대비 근검정, 중립) */
   --muted-foreground: 96 95 92;    /* 보조 텍스트 (AA) */
-  --hover: 240 240 238;            /* hover 배경 */
+  --hover: 244 244 242;            /* hover 배경 (옅게 — 라이트에서 호버 박스가 무겁지 않게) */
   --scrollbar-thumb: 208 208 205;
   --scrollbar-thumb-hover: 184 183 180;
 
-  --surface-hover: 236 236 234;    /* 채널 항목 hover */
+  --surface-hover: 242 242 240;    /* 채널 항목 hover (옅게 — 라이트 호버가 너무 진하지 않게) */
   --surface-active: 226 226 223;   /* 선택 채널 (또렷) */
   --surface-panel: 248 248 247;    /* 우측 패널 */
   --border-strong: 214 213 210;    /* 구조 구분선 (강) */

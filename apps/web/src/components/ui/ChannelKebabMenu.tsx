@@ -78,7 +78,7 @@ export function ChannelKebabMenu({ isFavorited, isHidden, notifLevel, onToggleFa
         type="button"
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-control hover:text-foreground group-hover/ch:opacity-100"
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-surface-hover dark:hover:bg-control hover:text-foreground group-hover/ch:opacity-100"
         title="채널 메뉴"
         aria-label="채널 메뉴"
         aria-haspopup="menu"

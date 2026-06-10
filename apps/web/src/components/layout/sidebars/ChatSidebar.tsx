@@ -511,7 +511,7 @@ export const ChatSidebar = memo(function ChatSidebar({
               <button
                 type="button"
                 onClick={() => setShowNewDmModal(true)}
-                className="rounded p-1 text-subtle-foreground dark:text-hover-foreground transition-colors hover:bg-control hover:text-foreground-strong"
+                className="rounded p-1 text-subtle-foreground dark:text-hover-foreground transition-colors hover:bg-surface-hover dark:hover:bg-control hover:text-foreground-strong"
                 title="새 메시지"
                 aria-label="새 메시지"
               >
@@ -534,10 +534,10 @@ export const ChatSidebar = memo(function ChatSidebar({
                       disabled={startingAlex}
                       className={`flex w-full items-center gap-2 rounded px-2 py-1 text-[13px] text-left transition-all duration-150 disabled:opacity-50 ${
                         alexSelected
-                          ? 'bg-[#3a3c42] text-white'
+                          ? 'bg-surface-active text-foreground-strong'
                           : alexHasUnread
-                            ? 'font-semibold text-white hover:bg-[#35373c]'
-                            : 'text-zinc-500 hover:bg-[#35373c] hover:text-zinc-300'
+                            ? 'font-semibold text-foreground-strong hover:bg-surface-hover'
+                            : 'text-subtle-foreground hover:bg-surface-hover hover:text-hover-foreground'
                       }`}
                       title="ALEX에게 질문"
                     >
@@ -581,7 +581,7 @@ export const ChatSidebar = memo(function ChatSidebar({
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); void handleHideDm(dm.channelId); }}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-control hover:text-foreground group-hover/dm:opacity-100"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-surface-hover dark:hover:bg-control hover:text-foreground group-hover/dm:opacity-100"
                       title="대화 숨기기"
                       aria-label="대화 숨기기"
                     >
