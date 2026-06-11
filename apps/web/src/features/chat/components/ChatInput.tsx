@@ -93,6 +93,10 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
   // editorProps.handlePaste에서 호출. useEditor는 1회 호출이라 직접 closure로 사용 시 stale.
   const processFilesRef = useRef<(files: File[]) => void>(() => {});
   const [showPoll, setShowPoll] = useState(false);
+  // 스레드 입력창은 draft 스코핑용 합성 channelId(thread:{parentId})를 받는다 — 실제 채널이 아니라
+  // 투표 생성(POST /channels/{id}/polls)이 '채널 없음'으로 실패한다. 투표는 채널 단위 기능이므로
+  // 스레드(채널·DM 공통)에선 투표 버튼·모달을 숨긴다. (Slack/Discord도 투표는 스레드 아닌 채널 레벨.)
+  const isThreadInput = !!channelId && channelId.startsWith('thread:');
   const [showLinkPopover, setShowLinkPopover] = useState(false);
   const [linkInputValue, setLinkInputValue] = useState('');
   const linkInputRef = useRef<HTMLInputElement>(null);
@@ -895,7 +899,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
             </EmojiPickerButton>
           </div>
 
-          {!composeMode && (
+          {!composeMode && !isThreadInput && (
             <button
               type="button"
               onClick={() => setShowPoll(true)}
@@ -934,7 +938,7 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function Ch
           </span>
         </div>
       )}
-      {channelId && <CreatePollModal open={showPoll} channelId={channelId} onClose={() => setShowPoll(false)} />}
+      {channelId && !isThreadInput && <CreatePollModal open={showPoll} channelId={channelId} onClose={() => setShowPoll(false)} />}
       {pendingLong && (
         <ConfirmDialog
           message="메시지가 너무 깁니다. 첨부파일로 보낼까요?"
