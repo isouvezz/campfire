@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { resolveUnreadSince } from '@/lib/unread-baseline';
+import { getLectureBotId } from '@/lib/lecture-system-message';
 
 // 전역 unread — 사용자의 모든 enrollment 채널(권한 필터) + 참여 DM.
 // 클래스 스코프(`/classes/[classId]/unread`)와 달리 classId 무관 → 글로벌 DM 화면·
@@ -26,7 +27,7 @@ export const GET = withErrorHandler(async () => {
 
   for (const e of enrollments) {
     const candidates = await prisma.channel.findMany({
-      where: { classId: e.classId, type: { notIn: ['DM', 'LECTURE'] }, isArchived: false },
+      where: { classId: e.classId, type: { notIn: ['DM'] }, isArchived: false },
       select: { id: true, isPrivate: true, allowManagerBypass: true, classId: true },
     });
     for (const ch of candidates) {
@@ -67,6 +68,10 @@ export const GET = withErrorHandler(async () => {
   });
   const memberMap = new Map(memberRows.map((m) => [m.channelId, m.createdAt]));
 
+  // 강의 개폐 시스템 메시지(강의 봇)는 hasUnread 집계에서 제외(채팅 미참여자 뱃지 누적 방지).
+  const lectureBotId = await getLectureBotId();
+  const excludeBot = lectureBotId ? { userId: { not: lectureBotId } } : {};
+
   // 채널별 신호 분리:
   // - hasUnread: lastReadAt 이후 메시지 존재 여부(흰/볼드용).
   // - mentionCount: 멘션(GROUP/USER) 알림 중 메시지 createdAt > lastReadAt 수(빨강 배지용).
@@ -80,8 +85,8 @@ export const GET = withErrorHandler(async () => {
         enrolledAt: channelClassId ? (enrolledAtByClass.get(channelClassId) ?? null) : null,
       });
       const msgWhere = since
-        ? { channelId, deletedAt: null, createdAt: { gt: since } }
-        : { channelId, deletedAt: null };
+        ? { channelId, deletedAt: null, createdAt: { gt: since }, ...excludeBot }
+        : { channelId, deletedAt: null, ...excludeBot };
       const msgCount = await prisma.message.count({ where: msgWhere });
       const hasUnread = msgCount > 0;
 

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { withErrorHandler } from '@/lib/api-error';
 import { canAccessChannelContent } from '@/lib/permissions/channel-access';
 import { resolveUnreadSince } from '@/lib/unread-baseline';
+import { getLectureBotId } from '@/lib/lecture-system-message';
 
 export const GET = withErrorHandler(async (_req: Request, { params }: { params: Promise<{ classId: string }> }) => {
   const session = await auth();
@@ -25,7 +26,7 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   }
 
   const candidateChannels = await prisma.channel.findMany({
-    where: { classId, type: { notIn: ['DM', 'LECTURE'] }, isArchived: false },
+    where: { classId, type: { notIn: ['DM'] }, isArchived: false },
     take: 100,
     select: { id: true, isPrivate: true, allowManagerBypass: true, classId: true },
   });
@@ -68,6 +69,10 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
   });
   const memberMap = new Map(memberRows.map((m) => [m.channelId, m.createdAt]));
 
+  // 강의 개폐 시스템 메시지(강의 봇)는 unread 집계에서 제외 — 채팅 미참여자에게 봇 메시지가 뱃지로 쌓이지 않게.
+  const lectureBotId = await getLectureBotId();
+  const excludeBot = lectureBotId ? { userId: { not: lectureBotId } } : {};
+
   // 채널별 안읽음 수를 병렬로 1회 쿼리씩 (N+1 제거 — lastReadAt 직접 사용)
   const unreadCounts = await Promise.all(
     channelIds.map(async (channelId) => {
@@ -78,8 +83,8 @@ export const GET = withErrorHandler(async (_req: Request, { params }: { params: 
       });
       const count = await prisma.message.count({
         where: since
-          ? { channelId, deletedAt: null, createdAt: { gt: since } }
-          : { channelId, deletedAt: null },
+          ? { channelId, deletedAt: null, createdAt: { gt: since }, ...excludeBot }
+          : { channelId, deletedAt: null, ...excludeBot },
       });
       return { channelId, unreadCount: count };
     }),

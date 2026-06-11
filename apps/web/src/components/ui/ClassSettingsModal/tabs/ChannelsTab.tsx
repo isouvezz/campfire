@@ -180,14 +180,17 @@ export function ChannelsTab({ classId }: { classId: string }) {
             <Settings size={12} />
             설정
           </button>
-          <button
-            disabled={isPending}
-            onClick={() => toggleArchive(channel)}
-            className="rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50
-              border border-control text-hover-foreground hover:bg-control"
-          >
-            {channel.isArchived ? '활성화' : '비활성화'}
-          </button>
+          {/* LECTURE(강의 채팅)는 시스템 채널이라 비활성화(아카이브) 불가 — 서버 PATCH도 차단 */}
+          {channel.type !== 'LECTURE' && (
+            <button
+              disabled={isPending}
+              onClick={() => toggleArchive(channel)}
+              className="rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50
+                border border-control text-hover-foreground hover:bg-control"
+            >
+              {channel.isArchived ? '활성화' : '비활성화'}
+            </button>
+          )}
         </div>
       </div>
     );

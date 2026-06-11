@@ -10,7 +10,7 @@ interface UnreadSignal {
   mentionCount: number;
 }
 
-type IncomingMessage = MentionSignal & { channelId: string; id: string };
+type IncomingMessage = MentionSignal & { channelId: string; id: string; skipUnread?: boolean };
 
 /**
  * 사이드바 안읽음 신호 — 슬랙/디스코드 방식으로 둘로 분리:
@@ -94,6 +94,8 @@ export function useUnreadCounts(
     if (!socket) return;
 
     function handleNewMessage(payload: IncomingMessage) {
+      // 강의 개폐 시스템 메시지(강의 봇)는 unread/멘션 신호를 만들지 않는다.
+      if (payload.skipUnread) return;
       if (payload.channelId === activeChannelIdRef.current) return;
       setHasUnread((prev) => {
         if (prev.get(payload.channelId)) return prev;

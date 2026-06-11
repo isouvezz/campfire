@@ -173,16 +173,17 @@ describe('POST /api/v1/messages/:messageId/thread', () => {
     expect(notifiedUserIds.sort()).toEqual(['author', 'follower-1']);
   });
 
-  it('LECTURE 채널은 멘션 fanout·푸시 skip', async () => {
+  it('LECTURE 채널도 일반 채널처럼 멘션 fanout·푸시 동작(강의 채널 사이드바 노출)', async () => {
     mockPrisma.channel.findUnique.mockResolvedValue({ classId: 'c-1', type: 'LECTURE', name: '강의', isPrivate: false, allowManagerBypass: false });
+    mockFanout.fanoutUserMentions.mockResolvedValue(['u-2']);
     const req = new Request('http://localhost/api/v1/messages/parent-1/thread', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: '[@철수](mention:u-2) 답글', mentionedUserIds: ['u-2'] }),
     });
     const res = await POST(req, ctx());
     expect(res.status).toBe(201);
-    await vi.waitFor(() => expect(mockRecipients.computeThreadReplyRecipients).toHaveBeenCalled());
-    expect(mockFanout.fanoutUserMentions).not.toHaveBeenCalled();
-    expect(mockEmitMentionPush).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(mockFanout.fanoutUserMentions).toHaveBeenCalled());
+    expect(mockFanout.fanoutUserMentions).toHaveBeenCalledWith(expect.anything(), ['u-2']);
+    expect(mockEmitMentionPush).toHaveBeenCalled();
   });
 });

@@ -41,7 +41,7 @@ export const GET = withErrorHandler(async (req: Request, { params }: { params: P
   const rawChannels = await prisma.channel.findMany({
     where: {
       classId,
-      type: { notIn: ['DM', 'LECTURE'] },
+      type: { notIn: ['DM'] },
       ...(includeArchived ? {} : { isArchived: false }),
     },
     orderBy: { position: 'asc' },

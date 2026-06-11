@@ -292,3 +292,33 @@ describe('DELETE /api/v1/channels/:channelId/messages — 강의 채팅 일괄 �
     expect(res.status).toBe(401);
   });
 });
+
+describe('POST /api/v1/channels/:channelId/messages — LECTURE 강의 채팅 멘션/푸시 동작', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockAuth.mockResolvedValue({ user: { id: 'u-1', role: 'STUDENT' } });
+    mockCanAccess.mockResolvedValue(true);
+    mockMaxUpload.mockResolvedValue(10_000_000);
+    mockGetBlocked.mockResolvedValue([]);
+    mockGetEmitter.mockResolvedValue({ to: () => ({ emit: vi.fn() }) });
+    mockEmitMentionPush.mockResolvedValue(undefined);
+    mockFanoutGroup.mockResolvedValue([]);
+    mockFanoutUser.mockImplementation((_c: unknown, ids: string[]) => Promise.resolve(ids));
+    mockFanoutAll.mockResolvedValue([]);
+    mockPrisma.channel.findUnique.mockResolvedValue({ classId: 'cls-1', isPrivate: false, type: 'LECTURE', name: '강의 채팅' });
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'STUDENT' });
+    mockPrisma.message.findUnique.mockResolvedValue(null);
+    mockPrisma.message.create.mockResolvedValue({
+      id: 'm-new', channelId: 'ch-1', content: '안녕', createdAt: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'),
+      user: { id: 'u-1', name: '나', globalRole: 'STUDENT', avatarUrl: null }, attachments: [], replyTo: null,
+    });
+  });
+
+  // 회귀 가드: 과거 LECTURE는 멘션 fanout·푸시를 skip했음. 사이드바 노출 후 일반 채널처럼 동작해야 함.
+  it('LECTURE 채널도 멘션 fanout·푸시가 호출됨(이전엔 skip)', async () => {
+    const res = await POST(postReq({ content: '안녕' }), ctx());
+    expect(res.status).toBe(201);
+    expect(mockFanoutUser).toHaveBeenCalled();
+    expect(mockEmitMentionPush).toHaveBeenCalled();
+  });
+});

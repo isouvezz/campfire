@@ -1502,6 +1502,7 @@ export function AppShell() {
               onDisconnect={livekit.disconnect}
               onSwitchToVideoTab={() => { if (selectedClassId) router.push(`/c/${selectedClassId}/video`); }}
               onNavigateDm={handleNavigateDm}
+              onMarkAsRead={markAsRead}
             />
           </div>
           {capturesActive && selectedClassId && (

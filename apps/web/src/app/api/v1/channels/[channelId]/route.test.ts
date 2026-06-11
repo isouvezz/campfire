@@ -73,6 +73,22 @@ describe('PATCH /api/v1/channels/[channelId]', () => {
     expect(res.status).toBe(403);
   });
 
+  it('403 — LECTURE(강의) 채널은 아카이브 불가(사이드바 재은닉 자가봉인 방지)', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'ADMIN' } } as never);
+    vi.mocked(prisma.channel.findUnique).mockResolvedValue({ ...baseChannel, type: 'LECTURE' } as never);
+    const res = await PATCH(makeReq({ isArchived: true }), ctx);
+    expect(res.status).toBe(403);
+    expect(vi.mocked(prisma.channel.update)).not.toHaveBeenCalled();
+  });
+
+  it('LECTURE(강의) 채널은 이름변경·이동은 일반 채널처럼 허용 — 200', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'ADMIN' } } as never);
+    vi.mocked(prisma.channel.findUnique).mockResolvedValue({ ...baseChannel, type: 'LECTURE' } as never);
+    vi.mocked(prisma.channel.update).mockResolvedValue({ ...baseChannel, type: 'LECTURE', name: '공지/강의' } as never);
+    const res = await PATCH(makeReq({ name: '공지/강의' }), ctx);
+    expect(res.status).toBe(200);
+  });
+
   it('updates name successfully', async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'USER' } } as never);
     vi.mocked(prisma.channel.findUnique).mockResolvedValue(baseChannel as never);
@@ -196,6 +212,15 @@ describe('DELETE /api/v1/channels/[channelId]', () => {
     const req = new NextRequest('http://localhost/api/v1/channels/ch-1', { method: 'DELETE' });
     const res = await DELETE(req, ctx);
     expect(res.status).toBe(403);
+  });
+
+  it('403 — LECTURE(강의) 채널은 ADMIN이어도 삭제 불가(시스템 채널)', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u-1', role: 'ADMIN' } } as never);
+    vi.mocked(prisma.channel.findUnique).mockResolvedValue({ ...baseChannel, type: 'LECTURE' } as never);
+    const req = new NextRequest('http://localhost/api/v1/channels/ch-1', { method: 'DELETE' });
+    const res = await DELETE(req, ctx);
+    expect(res.status).toBe(403);
+    expect(vi.mocked(prisma.channel.delete)).not.toHaveBeenCalled();
   });
 
   it('deletes channel successfully as ADMIN', async () => {

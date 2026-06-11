@@ -43,6 +43,12 @@ export const PATCH = withErrorHandler(async (req: Request, { params }: { params:
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot modify DM channels' } }, { status: 403 });
   }
 
+  // 강의(LECTURE) 채널은 이름변경·이동(순서/카테고리)은 일반 채널처럼 허용하되, 아카이브(true)만 차단한다.
+  // (아카이브되면 사이드바에서 다시 숨겨지고 getOrCreateLectureChannel이 복구 못 하는 자가봉인이 됨. 복원=false는 허용.)
+  if (channel.type === 'LECTURE' && parsed.data.isArchived === true) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot archive LECTURE channels' } }, { status: 403 });
+  }
+
   const enrollment = await prisma.enrollment.findUnique({
     where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
     select: { role: true },
@@ -210,6 +216,11 @@ export const DELETE = withErrorHandler(async (_req: Request, { params }: { param
   //  의도된 제거 경로였던 TEXT 토글이 미구현이라 삭제 차단은 데드엔드였음.)
   if (channel.type === 'DM') {
     return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot delete DM channels' } }, { status: 403 });
+  }
+
+  // 강의(LECTURE) 채널은 클래스당 1개인 시스템 채널이라 삭제 불가(사이드바엔 일반 채널처럼 노출되지만 제거는 막는다).
+  if (channel.type === 'LECTURE') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Cannot delete LECTURE channels' } }, { status: 403 });
   }
 
   // 권한 확인: ADMIN 또는 해당 클래스 관리 역할(강사·보조강사·매니저)

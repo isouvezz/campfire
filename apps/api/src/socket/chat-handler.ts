@@ -337,13 +337,10 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
       let allMentionedIds: string[] = [];
       // 사이드바 멘션 카운트용 권위 신호 — 그룹/@user 수신자 합집합(발신자는 fanout에서 이미 제외).
       let broadcastMentionedUserIds: string[] = [];
-      // @all 플래그 — 브로드캐스트 페이로드용. LECTURE는 알림/푸시를 보내지 않으므로 항상 false.
+      // @all 플래그 — 브로드캐스트 페이로드용.
       let hasAllMention = false;
 
-      // LECTURE 채널(라이브성)은 Notification row·네이티브 푸시를 만들지 않는다.
-      // 메시지 영속화·룸 브로드캐스트는 가드 밖에서 그대로 수행되어 실시간 전달은 유지된다.
-      // (클라 하이라이트는 본문 파생, 뱃지는 이미 LECTURE 제외 — 빈 mention 페이로드가 정상.)
-      if (channel.type !== 'LECTURE') {
+      // 멘션 fanout·네이티브 푸시 — 모든 채널 공통(LECTURE 강의 채팅 포함: 일반 채널처럼 멘션/알림 동작).
       // 답장 원작성자를 멘션 수신자로 합집합(자기 답장 제외, 중복은 Set이 흡수) → user mention fanout(in-app)·
       // dispatchMentionPush(네이티브 푸시) 둘 다 커버. mentionsData(저장)는 건드리지 않는다(답장은 멘션 노드가 아님).
       // DM은 제외: 상대는 dmRecipientIds로 이미 푸시되고 DM은 인앱 Notification 행을 안 씀(크로스클래스 DM 불일치 방지).
@@ -426,7 +423,6 @@ export function registerChatHandlers(io: Server, socket: AuthenticatedSocket): v
         isDirectMessage: channel.type === 'DM',
         mentionRecipientIds,
       }).catch((e) => console.error('[push] send 실패', e));
-      } // end: LECTURE 채널은 멘션 fanout·푸시 skip (영속화·브로드캐스트는 아래에서 계속)
 
       const broadcastPayload = {
         id: message.id,

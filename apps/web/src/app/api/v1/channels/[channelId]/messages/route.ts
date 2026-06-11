@@ -312,46 +312,42 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     isPrivateChannel: channel.isPrivate,
     senderId: session.user.id,
   };
-  // LECTURE(강의 채팅, 라이브형)은 멘션 fanout/알림 skip. 그 외 채널은 #238 동작 유지(@all 푸시 커버 위해 allMentionedIds 캡처).
-  if (channel.type !== 'LECTURE') {
-    // 답장 원작성자를 멘션 수신자로 합집합(자기 답장 제외, 중복은 Set이 흡수) → in-app fanout·네이티브 푸시 둘 다 커버.
-    // DM은 제외: 상대는 dmRecipientIds로 이미 푸시되고, DM은 인앱 Notification 행을 쓰지 않음
-    // (게다가 크로스클래스 DM은 enrollment 필터에 in-app 행이 걸려 push만 가는 불일치가 생김).
-    if (replyParentAuthorId && replyParentAuthorId !== session.user.id && channel.type !== 'DM') {
-      mentionedUserIds = Array.from(new Set([...mentionedUserIds, replyParentAuthorId]));
-    }
-    try {
-      [groupMentionedIds, userMentionedIds] = await Promise.all([
-        fanoutGroupMentions(fanoutCtx, validGroupIds),
-        fanoutUserMentions(fanoutCtx, mentionedUserIds),
-      ]);
-      if (mentionsEveryone) allMentionedIds = await fanoutAllMentions(fanoutCtx);
-    } catch (err) {
-      console.error('[messages POST] mention fanout failed:', err);
-    }
+  // 멘션 fanout — 모든 채널 공통(LECTURE 강의 채팅 포함: 일반 채널처럼 멘션/알림 동작).
+  // 답장 원작성자를 멘션 수신자로 합집합(자기 답장 제외, 중복은 Set이 흡수) → in-app fanout·네이티브 푸시 둘 다 커버.
+  // DM은 제외: 상대는 dmRecipientIds로 이미 푸시되고, DM은 인앱 Notification 행을 쓰지 않음
+  // (게다가 크로스클래스 DM은 enrollment 필터에 in-app 행이 걸려 push만 가는 불일치가 생김).
+  if (replyParentAuthorId && replyParentAuthorId !== session.user.id && channel.type !== 'DM') {
+    mentionedUserIds = Array.from(new Set([...mentionedUserIds, replyParentAuthorId]));
+  }
+  try {
+    [groupMentionedIds, userMentionedIds] = await Promise.all([
+      fanoutGroupMentions(fanoutCtx, validGroupIds),
+      fanoutUserMentions(fanoutCtx, mentionedUserIds),
+    ]);
+    if (mentionsEveryone) allMentionedIds = await fanoutAllMentions(fanoutCtx);
+  } catch (err) {
+    console.error('[messages POST] mention fanout failed:', err);
   }
   const broadcastMentionedUserIds = Array.from(new Set([...groupMentionedIds, ...userMentionedIds]));
 
   // 네이티브 푸시 — web은 푸시 SDK(FCM/APNS)가 없어 apps/api에 위임(소켓 경로와 동일 dispatchMentionPush).
   // 멘션 없는 메시지도 채널 ALL-구독자 푸시를 위해 항상 위임. fire-and-forget — 실패해도 메시지/응답은 정상.
-  // LECTURE(라이브형)은 푸시도 skip.
-  if (channel.type !== 'LECTURE') {
-    const dmRecipientIds = channel.type === 'DM'
-      ? [parseDmOtherUserId(channel.name, session.user.id)].filter((id): id is string => id !== null)
-      : [];
-    const mentionRecipientIds = Array.from(
-      new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
-    );
-    void emitMentionPush({
-      channelId,
-      senderId: session.user.id,
-      senderName: message.user.name,
-      content: message.content,
-      classId: channel.classId,
-      isDirectMessage: channel.type === 'DM',
-      mentionRecipientIds,
-    }).catch((err) => console.error('[messages POST] push delegate failed:', err));
-  }
+  // (LECTURE 강의 채팅도 일반 채널처럼 푸시 동작.)
+  const dmRecipientIds = channel.type === 'DM'
+    ? [parseDmOtherUserId(channel.name, session.user.id)].filter((id): id is string => id !== null)
+    : [];
+  const mentionRecipientIds = Array.from(
+    new Set([...groupMentionedIds, ...userMentionedIds, ...allMentionedIds, ...dmRecipientIds]),
+  );
+  void emitMentionPush({
+    channelId,
+    senderId: session.user.id,
+    senderName: message.user.name,
+    content: message.content,
+    classId: channel.classId,
+    isDirectMessage: channel.type === 'DM',
+    mentionRecipientIds,
+  }).catch((err) => console.error('[messages POST] push delegate failed:', err));
 
   // 다른 사용자에게 실시간 broadcast (REST 경로 = 첨부파일 메시지가 주 케이스)
   // 본인은 REST 응답으로 직접 메시지를 받으므로 본인 제외 위해 socket-handler 본인 emit 제외 패턴과 일관되게

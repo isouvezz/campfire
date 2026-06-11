@@ -33,11 +33,13 @@ interface VideoPanelProps {
   onSwitchToVideoTab: () => void;
   /** 참가자 패널 DM 보내기 — 채팅과 동일한 DM 이동(AppShell 주입). */
   onNavigateDm?: (targetUserId: string) => void;
+  /** 강의 채팅 읽음 처리 — 도크에서 강의 채팅을 볼 때 unread를 해소(사이드바 노출과 정합). */
+  onMarkAsRead?: (channelId: string, messageId: string) => void;
 }
 
 export function VideoPanel({
   classId, channelName, connection, isConnecting, error, lastDisconnectReason, isActiveTab, socket,
-  currentUserId, currentClassRole, isAdmin = false, onConnect, onDisconnect, onSwitchToVideoTab, onNavigateDm,
+  currentUserId, currentClassRole, isAdmin = false, onConnect, onDisconnect, onSwitchToVideoTab, onNavigateDm, onMarkAsRead,
 }: VideoPanelProps) {
   const { toast } = useToast();
   // 브레이크아웃룸 — 의도적으로 비활성화 (Phase 1).
@@ -67,6 +69,7 @@ export function VideoPanel({
           currentClassRole={currentClassRole ?? ''}
           open={chatOpen}
           onClose={() => setChatOpen(false)}
+          onMarkAsRead={onMarkAsRead}
         />
       )}
     </div>

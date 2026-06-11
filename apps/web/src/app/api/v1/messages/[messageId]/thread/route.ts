@@ -252,36 +252,34 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
     try {
       // 1) 멘션 fanout — 답글 본문의 @user·@group·@all로 USER/GROUP_MENTION 인앱 알림 생성.
       //    정규 메시지 경로와 동일 헬퍼라 "내 알림" 멘션 피드(threadId 무관 조회)에 그대로 노출된다.
-      //    LECTURE(라이브형)는 정규 경로와 동일하게 멘션 fanout/푸시 skip.
+      //    LECTURE 강의 채팅도 일반 채널과 동일하게 멘션 fanout/푸시 동작.
       let mentionNotifiedIds: string[] = [];
-      if (channel.type !== 'LECTURE') {
-        const fanoutCtx = {
-          messageId: reply.id,
-          channelId: parent.channelId,
-          classId: channel.classId,
-          isPrivateChannel: channel.isPrivate,
-          senderId: session.user.id,
-        };
-        const [groupIds, userIds] = await Promise.all([
-          fanoutGroupMentions(fanoutCtx, validGroupIds),
-          fanoutUserMentions(fanoutCtx, mentionedUserIds),
-        ]);
-        const allIds = mentionsEveryone ? await fanoutAllMentions(fanoutCtx) : [];
-        mentionNotifiedIds = Array.from(new Set([...groupIds, ...userIds, ...allIds]));
+      const fanoutCtx = {
+        messageId: reply.id,
+        channelId: parent.channelId,
+        classId: channel.classId,
+        isPrivateChannel: channel.isPrivate,
+        senderId: session.user.id,
+      };
+      const [groupIds, userIds] = await Promise.all([
+        fanoutGroupMentions(fanoutCtx, validGroupIds),
+        fanoutUserMentions(fanoutCtx, mentionedUserIds),
+      ]);
+      const allIds = mentionsEveryone ? await fanoutAllMentions(fanoutCtx) : [];
+      mentionNotifiedIds = Array.from(new Set([...groupIds, ...userIds, ...allIds]));
 
-        // 네이티브 푸시 — 멘션 대상만. 스레드 답글이므로 채널 ALL-구독자 푸시는 제외(skipAllSubscribers).
-        if (mentionNotifiedIds.length > 0) {
-          void emitMentionPush({
-            channelId: parent.channelId,
-            senderId: session.user.id,
-            senderName: session.user.name ?? '',
-            content: reply.content,
-            classId: channel.classId,
-            isDirectMessage: channel.type === 'DM',
-            mentionRecipientIds: mentionNotifiedIds,
-            skipAllSubscribers: true,
-          }).catch((err) => console.error('[thread POST] push delegate failed:', err));
-        }
+      // 네이티브 푸시 — 멘션 대상만. 스레드 답글이므로 채널 ALL-구독자 푸시는 제외(skipAllSubscribers).
+      if (mentionNotifiedIds.length > 0) {
+        void emitMentionPush({
+          channelId: parent.channelId,
+          senderId: session.user.id,
+          senderName: session.user.name ?? '',
+          content: reply.content,
+          classId: channel.classId,
+          isDirectMessage: channel.type === 'DM',
+          mentionRecipientIds: mentionNotifiedIds,
+          skipAllSubscribers: true,
+        }).catch((err) => console.error('[thread POST] push delegate failed:', err));
       }
 
       // 2) THREAD_REPLY 알림 — 참여자(parent 작성자+기존 답글러) + root 멘션 팔로워(@user/@group, @all 제외).

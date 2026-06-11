@@ -18,6 +18,8 @@ interface Props {
   currentClassRole: string;
   open: boolean;
   onClose: () => void;
+  /** 강의 채팅 읽음 처리 — 도크가 열려 보일 때만 ChatPanel에 전달해 unread를 해소(닫혀 있으면 누적 유지). */
+  onMarkAsRead?: (channelId: string, messageId: string) => void;
 }
 
 /**
@@ -28,10 +30,12 @@ interface Props {
  * (단, 강의 탭을 벗어나면 VideoPanel의 isActiveTab 게이팅으로 언마운트됨.)
  * channelId fetch 중에는 컬럼(360px)을 미리 잡아 로딩 표시 — channelId 도착 시 레이아웃 점프 방지.
  */
-export function LectureChatDock({ classId, socket, currentClassRole, open, onClose }: Props) {
+export function LectureChatDock({ classId, socket, currentClassRole, open, onClose, onMarkAsRead }: Props) {
   const { data: session } = useSession();
   const { toast } = useToast();
   const [channelId, setChannelId] = useState<string | null>(null);
+  // 실제 채널명 — 이름 변경 시 사이드바와 동일하게 반영(하드코딩 시 desync). 로딩 중엔 기본값.
+  const [channelName, setChannelName] = useState<string>('강의 채팅');
   // 강의 채팅 일괄 삭제 — 확인 다이얼로그 표시 여부 + 삭제 진행 중 플래그.
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -46,8 +50,10 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
     let cancelled = false;
     void fetch(`/api/v1/classes/${classId}/lecture/chat-channel`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { data?: { channelId?: string } } | null) => {
-        if (!cancelled && j?.data?.channelId) setChannelId(j.data.channelId);
+      .then((j: { data?: { channelId?: string; channelName?: string } } | null) => {
+        if (cancelled || !j?.data?.channelId) return;
+        setChannelId(j.data.channelId);
+        if (j.data.channelName) setChannelName(j.data.channelName);
       })
       .catch(() => {});
     return () => {
@@ -108,7 +114,7 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
         className={`flex flex-col bg-surface-panel border-l border-border-strong h-full fixed inset-y-0 right-0 z-[81] w-[85vw] max-w-sm pt-[env(safe-area-inset-top)] md:pt-0 md:relative md:w-[360px] md:shrink-0 md:z-auto md:inset-auto${!open ? ' hidden' : ''}`}
       >
         <header className="flex items-center justify-between border-b border-border-strong px-4 py-3">
-          <h3 className="text-sm font-semibold text-foreground-strong">강의 채팅</h3>
+          <h3 className="text-sm font-semibold text-foreground-strong">{channelName}</h3>
           <div className="flex items-center gap-1">
             {canClearAll && (
               <button
@@ -135,10 +141,12 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
             <ChatPanel
               embedded
               channelId={channelId}
-              channelName="강의 채팅"
+              channelName={channelName}
               classId={classId}
               classRole={currentClassRole}
               socket={socket}
+              // 도크가 열려 보일 때만 읽음 처리 — 닫힌 채(hidden) 마운트 상태에선 unread를 누적 유지.
+              onMarkAsRead={open ? onMarkAsRead : undefined}
             />
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-muted-foreground">

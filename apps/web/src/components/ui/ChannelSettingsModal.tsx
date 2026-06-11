@@ -87,7 +87,9 @@ export function ChannelSettingsModal({
     onClose();
   }
 
-  const typeLabel = channelType === 'VOICE' ? '화상' : channelType === 'ANNOUNCEMENT' ? '공지' : '텍스트';
+  const typeLabel = channelType === 'VOICE' ? '화상' : channelType === 'ANNOUNCEMENT' ? '공지' : channelType === 'LECTURE' ? '강의' : '텍스트';
+  // 강의(LECTURE)는 이름변경·토픽·이동·즐겨찾기·숨김은 일반 채널처럼 허용하되, 아카이브·삭제만 막는다(서버도 동일).
+  const isLecture = channelType === 'LECTURE';
 
   if (typeof document === 'undefined') return null;
   return createPortal(
@@ -112,8 +114,8 @@ export function ChannelSettingsModal({
               </div>
             </div>
 
-            {/* 개인 설정 — 즐겨찾기/숨김은 TEXT·ANNOUNCEMENT만 (VOICE/DM은 미지원) */}
-            {(channelType === 'TEXT' || channelType === 'ANNOUNCEMENT') && (
+            {/* 개인 설정 — 즐겨찾기/숨김은 TEXT·ANNOUNCEMENT·LECTURE(강의 채팅)에서 지원 (VOICE/DM은 미지원) */}
+            {(channelType === 'TEXT' || channelType === 'ANNOUNCEMENT' || channelType === 'LECTURE') && (
             <div className="flex gap-2">
               {onToggleFavorite && (
                 <button
@@ -197,8 +199,8 @@ export function ChannelSettingsModal({
               </div>
             )}
 
-            {/* 비활성화/활성화 — 매니저만 */}
-            {canEdit && onArchiveToggle && (
+            {/* 비활성화/활성화 — 매니저만. LECTURE(강의 채팅)는 아카이브 불가(아카이브 시 사이드바에서 재은닉되는 자가봉인 방지) */}
+            {canEdit && onArchiveToggle && !isLecture && (
               <div className="border-t border-control pt-4">
                 <h3 className="text-sm font-medium text-muted-foreground">채널 비활성화</h3>
                 <p className="mt-1 text-xs text-subtle-foreground">
@@ -216,8 +218,9 @@ export function ChannelSettingsModal({
               </div>
             )}
 
-            {/* 삭제는 DM 외 모든 채널(텍스트·화상·공지)에서 관리권한자가 가능 — API와 일관 */}
-            {canEdit && (
+            {/* 삭제는 DM·LECTURE 외 모든 채널(텍스트·화상·공지)에서 관리권한자가 가능 — API와 일관.
+                LECTURE(강의 채팅)는 시스템 채널이라 삭제 불가. */}
+            {canEdit && channelType !== 'LECTURE' && (
               <div className="border-t border-control pt-4">
                 <h3 className="text-sm font-medium text-red-600 dark:text-red-400">위험 영역</h3>
                 <p className="mt-1 text-xs text-subtle-foreground">

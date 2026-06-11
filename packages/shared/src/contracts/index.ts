@@ -27,7 +27,7 @@ export interface ChannelDto {
   classId: string;
   name: string;
   description?: string | null;
-  type: 'TEXT' | 'ANNOUNCEMENT' | 'DM' | 'VOICE';
+  type: 'TEXT' | 'ANNOUNCEMENT' | 'DM' | 'VOICE' | 'LECTURE';
   isPrivate?: boolean;
   /** 비활성화(아카이빙) 여부. true면 일반 사용자 사이드바/검색에서 숨겨짐. */
   isArchived?: boolean;
