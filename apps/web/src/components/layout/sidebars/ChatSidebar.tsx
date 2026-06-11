@@ -722,9 +722,13 @@ const ChannelSectionBody = memo(function ChannelSectionBody({
     if (serverOrder === optimisticCategoryOrder.join(',')) setOptimisticCategoryOrder(null);
   }, [rawCategories, optimisticCategoryOrder]);
 
-  const [collapsedIds, setCollapsedIdsState] = useState<Set<string>>(() =>
-    getCollapsedCategories(classId),
-  );
+  // 기본 빈 Set(전부 펼침, SSR-safe)으로 시작하고 영속(접힘) 상태는 마운트 후 적용한다.
+  // useState 초기화에서 localStorage를 읽으면 SSR(펼침)↔클라(접힘) 구조 불일치로 React #418 하이드레이션
+  // 에러가 난다(DM 접기와 동일 패턴). classId 변경 시에도 그 클래스의 접힘 상태를 다시 적용.
+  const [collapsedIds, setCollapsedIdsState] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setCollapsedIdsState(getCollapsedCategories(classId));
+  }, [classId]);
   const toggleCollapse = (categoryId: string) => {
     setCollapsedIdsState((prev) => {
       const next = new Set(prev);
