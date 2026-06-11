@@ -73,6 +73,26 @@ describe('useMessages — thread-replied dispatch (L1)', () => {
   });
 });
 
+describe('useMessages — 채널 룸 가입/이탈 (TASK-6316)', () => {
+  it('마운트 시 chat:channel:join을 emit한다', async () => {
+    const { socket } = makeSocket();
+    renderHook(() => useMessages('ch-1', socket, { id: 'u-1', name: 'a' }));
+    await waitFor(() =>
+      expect((socket.emit as ReturnType<typeof vi.fn>).mock.calls.some((c) => c[0] === 'chat:channel:join' && c[1] === 'ch-1')).toBe(true),
+    );
+  });
+
+  it('언마운트(채널 이탈) 시 chat:channel:leave를 emit하지 않는다 — 백그라운드 안읽음 수신 유지', async () => {
+    const { socket } = makeSocket();
+    const { unmount } = renderHook(() => useMessages('ch-1', socket, { id: 'u-1', name: 'a' }));
+    await waitFor(() =>
+      expect((socket.emit as ReturnType<typeof vi.fn>).mock.calls.some((c) => c[0] === 'chat:channel:join')).toBe(true),
+    );
+    unmount();
+    expect((socket.emit as ReturnType<typeof vi.fn>).mock.calls.some((c) => c[0] === 'chat:channel:leave')).toBe(false);
+  });
+});
+
 describe('useMessages — loadContext 오류 폴백 (L2)', () => {
   it('context fetch가 !res.ok(403)이면 fetchError=true', async () => {
     global.fetch = vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) })) as unknown as typeof fetch;

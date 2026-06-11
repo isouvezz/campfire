@@ -252,7 +252,12 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
 
     return () => {
       socket.off('connect', handleReconnectJoin);
-      socket.emit('chat:channel:leave', channelId);
+      // 주의: 여기서 'chat:channel:leave'를 emit하면 안 된다. `channel:${id}` 룸은
+      // 백그라운드 안읽음 신호(chat:message:received → useUnreadCounts)의 단일 소스이고,
+      // init이 모든 접근 가능 채널·DM을 이 룸에 일괄 가입(chat:channels:join-batch)시킨다.
+      // 채널 전환 때 leave하면 그 가입을 무효화해, 보다가 떠난 채널(특히 DM)의 새 메시지가
+      // 도착해도 사이드바 미확인/토스트가 안 뜬다(TASK-6316). dwell은 join 시
+      // closeOtherTargetsOfSameType로 관리되어 leave와 무관하므로 제거해도 영향 없음.
     };
   }, [socket, channelId, resyncMessages]);
 
