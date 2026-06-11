@@ -13,7 +13,11 @@ import { shouldRetryCameraError, isPermissionError } from '../camera-enable';
  *
  * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
  */
-export function RoomCameraSync({ classId }: { classId?: string }) {
+/**
+ * @param privacyDefaultOff 강의/화상 룸은 true — 입장 시 카메라 OFF 시작(roomCameraOn 의도).
+ *   라운지는 false — 기존 동작 유지(상시 카메라 공간이라 userEnabled 따라 자동 ON).
+ */
+export function RoomCameraSync({ classId, privacyDefaultOff = true }: { classId?: string; privacyDefaultOff?: boolean }) {
   const { localParticipant } = useLocalParticipant();
   const setCaptureStream = useCameraStore((s) => s.setCaptureStream);
   const setCaptureClassId = useCameraStore((s) => s.setCaptureClassId);
@@ -27,16 +31,25 @@ export function RoomCameraSync({ classId }: { classId?: string }) {
 
   // camera-enable-request: CameraPromptModal의 "카메라 켜기" 버튼 → LiveKit 룸 내 카메라 ON
   useEffect(() => {
-    function onEnable() { void localParticipant.setCameraEnabled(true); }
+    function onEnable() {
+      // 해당 룸 종류의 카메라 의도 ON(새로고침 복원·재진입 유지)
+      if (privacyDefaultOff) useCameraStore.getState().setRoomCameraOn(true);
+      else useCameraStore.getState().setUserEnabled(true);
+      void localParticipant.setCameraEnabled(true);
+    }
     window.addEventListener('camera-enable-request', onEnable);
     return () => window.removeEventListener('camera-enable-request', onEnable);
-  }, [localParticipant]);
+  }, [localParticipant, privacyDefaultOff]);
 
-  // 룸 입장 시 userEnabled intent가 ON이면 카메라 자동 송출.
-  // 장치 핸드오프 경합 대비 300ms 지연 후 1회 재시도(NotReadableError/AbortError).
-  // 권한 거부(NotAllowedError/SecurityError)는 intent를 OFF로 돌려 무한 재시도 방지.
+  // 룸 입장 시 카메라 의도가 ON일 때만 자동 송출.
+  // 강의/화상(privacyDefaultOff): roomCameraOn 기본 OFF → 입장 시 OFF로 시작(직접 ON·직전 세션 복원 시만 ON).
+  // 라운지: userEnabled 따름(기존 상시 카메라 동작 유지).
+  // 장치 핸드오프 경합 대비 300ms 지연 후 1회 재시도. 권한 거부는 intent OFF로 돌려 무한 재시도 방지.
   useEffect(() => {
-    if (!useCameraStore.getState().userEnabled) return;
+    const intentOn = privacyDefaultOff
+      ? useCameraStore.getState().roomCameraOn
+      : useCameraStore.getState().userEnabled;
+    if (!intentOn) return;
 
     let cancelled = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -51,7 +64,8 @@ export function RoomCameraSync({ classId }: { classId?: string }) {
       } catch (err) {
         if (cancelled) return;
         if (isPermissionError(err)) {
-          useCameraStore.getState().setUserEnabled(false);
+          if (privacyDefaultOff) useCameraStore.getState().setRoomCameraOn(false);
+          else useCameraStore.getState().setUserEnabled(false);
           return;
         }
         if (!isRetry && shouldRetryCameraError(err)) {
@@ -71,7 +85,7 @@ export function RoomCameraSync({ classId }: { classId?: string }) {
       cancelled = true;
       timers.forEach(clearTimeout);
     };
-  }, [localParticipant]);
+  }, [localParticipant, privacyDefaultOff]);
 
   useEffect(() => {
     function sync() {

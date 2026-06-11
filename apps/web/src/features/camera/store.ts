@@ -7,8 +7,14 @@ interface CameraStore {
   localEnabled: boolean;
   permissionState: CameraPermissionState;
   isInRoom: boolean;
-  /** 사용자가 명시적으로 카메라를 끈 상태. AppShell 토글 버튼으로 변경. default true (캠프파이어 기본 ON 정책). */
+  /** 채팅(상시) 카메라 의도. AppShell PiP 토글로 변경. default true (출석용 기본 ON 정책). */
   userEnabled: boolean;
+  /**
+   * 강의/화상 룸 카메라 의도. **default false** — 입장 시 프라이버시 우선 OFF로 시작(준비 후 직접 ON).
+   * userEnabled(채팅·출석)와 분리: 채팅 출석 카메라는 켜둔 채 룸 입장만 OFF로 둘 수 있게 한다.
+   * 같은 세션 재입장은 메모리값으로 직전 상태 유지, 새로고침은 rejoin 마커로 복원.
+   */
+  roomCameraOn: boolean;
   /**
    * 캡쳐 트리거 대상 stream. 채팅에선 localStream과 동일, 강의·라운지에선 LiveKit 본인 카메라 stream.
    * 강의·라운지 진입 시 RoomCameraSync가 set, 떠날 때 clear.
@@ -40,6 +46,7 @@ interface CameraStore {
   setPermissionState: (state: CameraPermissionState) => void;
   setIsInRoom: (active: boolean) => void;
   setUserEnabled: (enabled: boolean) => void;
+  setRoomCameraOn: (on: boolean) => void;
   setCaptureStream: (stream: MediaStream | null) => void;
   setCaptureClassId: (v: string | null) => void;
   setPendingCaptureModal: (v: { jobId: string; classId: string } | null) => void;
@@ -52,6 +59,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
   permissionState: 'unknown',
   isInRoom: false,
   userEnabled: true,
+  roomCameraOn: false,
   captureStream: null,
   captureClassId: null,
   pendingCaptureModal: null,
@@ -75,6 +83,7 @@ export const useCameraStore = create<CameraStore>((set) => ({
       captureStream: isInRoom ? s.captureStream : s.localStream,
     })),
   setUserEnabled: (userEnabled) => set({ userEnabled }),
+  setRoomCameraOn: (roomCameraOn) => set({ roomCameraOn }),
   setCaptureStream: (captureStream) => set({ captureStream }),
   setCaptureClassId: (captureClassId) => set({ captureClassId }),
   setPendingCaptureModal: (pendingCaptureModal) => set({ pendingCaptureModal }),

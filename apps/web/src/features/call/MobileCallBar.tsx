@@ -86,7 +86,7 @@ export function MobileCallBar({ channelName, variant, onLeave, onExpand, floatin
         onClick={() => {
           const next = !isCamOn;
           void localParticipant.setCameraEnabled(next);
-          useCameraStore.getState().setUserEnabled(next);
+          useCameraStore.getState().setRoomCameraOn(next);
         }}
         aria-label={isCamOn ? '카메라 끄기' : '카메라 켜기'}
         className={`flex h-10 w-10 items-center justify-center rounded-full ${isCamOn ? 'bg-zinc-700 text-white' : 'bg-zinc-700/50 text-muted-foreground'}`}

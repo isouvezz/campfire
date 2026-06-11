@@ -67,7 +67,7 @@ export function VoiceControlBar({ onLeave }: { onLeave: () => void }) {
     const next = !isCamOn;
     try {
       await localParticipant.setCameraEnabled(next);
-      useCameraStore.getState().setUserEnabled(next);
+      useCameraStore.getState().setRoomCameraOn(next);
     } catch {
       toast('카메라 전환에 실패했습니다. 장치 권한을 확인하세요.', 'error');
     }

@@ -59,7 +59,7 @@ export function VoicePiPView({ onMaximize, onClose }: { onMaximize: () => void; 
     const next = !localParticipant.isCameraEnabled;
     try {
       await localParticipant.setCameraEnabled(next);
-      useCameraStore.getState().setUserEnabled(next);
+      useCameraStore.getState().setRoomCameraOn(next);
     } catch (err) {
       console.error('voice pip toggle cam failed:', err);
       pipToast('카메라를 변경할 수 없습니다', 'error');

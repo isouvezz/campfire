@@ -93,7 +93,8 @@ export function LoungeRoom({ token, serverUrl, onLeave, initialCharacter = 'doux
       }}
       className="relative flex h-full flex-col"
     >
-      <RoomCameraSync />
+      {/* 라운지는 상시 카메라 공간이라 기존 자동 ON 유지(강의/화상만 입장 시 OFF) */}
+      <RoomCameraSync privacyDefaultOff={false} />
       <LoungeRoomBody
         onLeave={onLeave}
         initialCharacter={initialCharacter}

@@ -9,6 +9,7 @@ describe('useCameraStore', () => {
       permissionState: 'unknown',
       isInRoom: false,
       userEnabled: true,
+      roomCameraOn: false,
       monitoringEnabled: false,
     });
   });
@@ -55,6 +56,18 @@ describe('useCameraStore', () => {
     expect(useCameraStore.getState().userEnabled).toBe(false);
     useCameraStore.getState().setUserEnabled(true);
     expect(useCameraStore.getState().userEnabled).toBe(true);
+  });
+
+  it('roomCameraOn default false (강의/화상 입장 시 프라이버시 우선 OFF)', () => {
+    expect(useCameraStore.getState().roomCameraOn).toBe(false);
+  });
+
+  it('setRoomCameraOn: 룸 카메라 의도 ON/OFF 토글(userEnabled와 독립)', () => {
+    useCameraStore.getState().setRoomCameraOn(true);
+    expect(useCameraStore.getState().roomCameraOn).toBe(true);
+    expect(useCameraStore.getState().userEnabled).toBe(true); // 채팅 의도는 무영향
+    useCameraStore.getState().setRoomCameraOn(false);
+    expect(useCameraStore.getState().roomCameraOn).toBe(false);
   });
 
   it('monitoringEnabled 기본 false(로딩 중엔 OFF), setMonitoringEnabled로 변경', () => {

@@ -4,6 +4,7 @@ import { Track } from 'livekit-client';
 import { ChevronDown } from 'lucide-react';
 import { useLocalParticipant } from '@livekit/components-react';
 import { getDeviceFallbackLabel, filterEnumeratedDevices } from './_lib';
+import { useCameraStore } from '@/features/camera/store';
 
 export function DeviceDropdown({ kind, participant }: {
   kind: MediaDeviceKind;
@@ -26,6 +27,8 @@ export function DeviceDropdown({ kind, participant }: {
       const pub = participant.getTrackPublication(Track.Source.Microphone);
       if (pub?.track) await pub.track.setDeviceId(deviceId);
     } else if (kind === 'videoinput') {
+      // 장치 선택 = 카메라 사용 의도 → 룸 카메라 ON 상태로 표시·복원되게.
+      useCameraStore.getState().setRoomCameraOn(true);
       await participant.setCameraEnabled(true);
       const pub = participant.getTrackPublication(Track.Source.Camera);
       if (pub?.track) await pub.track.setDeviceId(deviceId);

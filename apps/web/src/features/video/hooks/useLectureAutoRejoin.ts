@@ -53,10 +53,10 @@ export function useLectureAutoRejoin({
     if (!connected) return;
     const classId = classIdFromRoomName(roomName) ?? selectedClassId;
     if (!classId) return;
-    saveRejoinMarker(classId, useCameraStore.getState().userEnabled);
+    saveRejoinMarker(classId, useCameraStore.getState().roomCameraOn);
     const unsub = useCameraStore.subscribe((state, prev) => {
-      if (state.userEnabled !== prev.userEnabled) {
-        saveRejoinMarker(classId, state.userEnabled);
+      if (state.roomCameraOn !== prev.roomCameraOn) {
+        saveRejoinMarker(classId, state.roomCameraOn);
       }
     });
     return () => unsub();
@@ -110,8 +110,8 @@ export function useLectureAutoRejoin({
     }
     ranOnceRef.current = true;
     rejoinPendingRef.current = true;
-    // 카메라 상태 복원(리로드로 userEnabled가 default true로 리셋됐을 수 있음) — connect 전에 적용.
-    useCameraStore.getState().setUserEnabled(marker.cameraEnabled);
+    // 룸 카메라 상태 복원(리로드로 roomCameraOn이 default false로 리셋됨) — connect 전에 적용.
+    useCameraStore.getState().setRoomCameraOn(marker.cameraEnabled);
     connectLecture(marker.classId);
   }, [connected, selectedClassId, connectLecture]);
 
