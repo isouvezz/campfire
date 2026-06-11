@@ -85,6 +85,17 @@ html.is-desktop-shell body {
   background-color: #1e1f22; /* 타이틀바와 동일 — 상단 여백 흰색 깜빡임 방지 */
 }
 
+/* 앱 영역(로그인 후) viewport 고정 — AppShell이 <html>.is-app-viewport 부여(전 플랫폼).
+   태블릿/모바일 웹 브라우저(iPad Chrome 등)의 동적 툴바(주소창)와 100dvh 사이에 생기던 하단 빈 영역
+   방지: 문서 스크롤을 잠가 툴바 상태를 안정시키고 100dvh가 가시영역과 일치하게 한다(네이티브의
+   body 고정을 웹 앱에도 확장). 공개 페이지(랜딩·로그인)는 AppShell 밖이라 미적용 → 스크롤 유지. */
+html.is-app-viewport,
+html.is-app-viewport body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* 네이티브 모바일(Capacitor WebView) 전용 — AppShell이 <html>.is-native-mobile 부여.
    ① 문서 스크롤 잠금: 화면 전체가 스크롤/고무줄 되는 것 방지(헤더/푸터 고정·내부 영역만 스크롤).
    ② 가로 오버플로 차단: iOS에서 생기던 좌우 스크롤 제거.

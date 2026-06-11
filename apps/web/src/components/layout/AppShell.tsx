@@ -609,6 +609,15 @@ export function AppShell() {
     pushBadge(totalUnreadCount);
   }, [totalUnreadCount, unreadLoaded]);
 
+  // 앱 영역(로그인 후) 전용 viewport 고정 — html/body를 화면에 고정해 태블릿/모바일 웹 브라우저의
+  // 동적 툴바(주소창)와 100dvh 사이 하단 빈 영역을 방지(네이티브의 body 고정을 웹 앱에도 확장).
+  // 공개 페이지(랜딩·로그인·약관)는 AppShell 밖이라 스코프에서 빠져 스크롤 그대로 유지. 데스크톱은
+  // 툴바가 없어 무영향. (globals.css의 html.is-app-viewport 규칙과 짝.)
+  useEffect(() => {
+    document.documentElement.classList.add('is-app-viewport');
+    return () => { document.documentElement.classList.remove('is-app-viewport'); };
+  }, []);
+
   // 네이티브 모바일 푸시 연동(가산) — 웹/데스크톱에선 isNativeMobile()=false라 no-op.
   // 토큰 등록 + 알림 탭 라우팅.
   useEffect(() => {
