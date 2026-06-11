@@ -85,7 +85,7 @@ export function clusterCapacityClasses(pct: number): ClusterCapacityClasses {
 
 // host role별 vCPU 수 — load avg 임계 산출에 사용.
 // main: web/postgres/redis 합쳐 2 vCPU. egress: 24코어 머신. livekit: SFU 16코어.
-// stt: 자막(Daglo) 호스트 — 소형 VM이라 보수적으로 2 vCPU.
+// stt: stt(daglo-vosk) 호스트 — 소형 VM이라 보수적으로 2 vCPU.
 // 알 수 없는 role은 default 2 vCPU로 보수적으로 추정.
 export const ROLE_OCPUS: Record<string, number> = { main: 2, egress: 24, livekit: 16, stt: 2 };
 
@@ -93,7 +93,7 @@ export const ROLE_LABEL: Record<string, string> = {
   main: '메인 (web/postgres/redis)',
   egress: '녹화 (egress)',
   livekit: '화상 (SFU)',
-  stt: '자막 (STT)',
+  stt: 'stt(daglo-vosk)',
   unknown: '미분류',
 };
 

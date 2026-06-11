@@ -205,7 +205,7 @@ describe('getRoleLabel', () => {
     expect(getRoleLabel('main')).toBe('메인 (web/postgres/redis)');
     expect(getRoleLabel('egress')).toBe('녹화 (egress)');
     expect(getRoleLabel('livekit')).toBe('화상 (SFU)');
-    expect(getRoleLabel('stt')).toBe('자막 (STT)');
+    expect(getRoleLabel('stt')).toBe('stt(daglo-vosk)');
     expect(getRoleLabel('unknown')).toBe('미분류');
   });
 
