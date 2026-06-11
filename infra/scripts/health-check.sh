@@ -85,11 +85,13 @@ case "$code" in
   *)     echo "  ✗ Web https://localhost 응답 비정상: $code"; exit 1 ;;
 esac
 
-# 4. DB 연결
+# 4. DB 연결 — managed PG 분리(2026-05-26) 이후 postgres 컨테이너 없음. 앱은 pgbouncer 경유.
+#    이전엔 exec -T postgres 로 검사해 dev엔 없는 컨테이너라 항상 실패 → 멀쩡한 배포가 거짓 롤백됐다.
+#    pgbouncer 리스너(컨테이너 내부 5432)에 pg_isready 핑으로 교체.
 echo "[health] DB 연결"
-if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T postgres \
-    pg_isready -U "${DB_USER:-campfire}" >/dev/null 2>&1; then
-  echo "  ✓ DB ready"
+if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T pgbouncer \
+    pg_isready -h 127.0.0.1 -p 5432 -U "${DB_USER:-campfire}" >/dev/null 2>&1; then
+  echo "  ✓ DB ready (pgbouncer 경유)"
 else
   echo "  ✗ DB pg_isready 실패"
   exit 1
