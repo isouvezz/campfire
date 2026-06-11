@@ -1,9 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import type { Socket } from 'socket.io-client';
-import { X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
+import { isManagementRole } from '@campfire/shared';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 import { isNativeMobile, pushBackHandler } from '@/lib/mobile-bridge';
 import { resolveLectureDockRender } from './_lib';
 
@@ -25,7 +29,12 @@ interface Props {
  * channelId fetch 중에는 컬럼(360px)을 미리 잡아 로딩 표시 — channelId 도착 시 레이아웃 점프 방지.
  */
 export function LectureChatDock({ classId, socket, currentClassRole, open, onClose }: Props) {
+  const { data: session } = useSession();
+  const { toast } = useToast();
   const [channelId, setChannelId] = useState<string | null>(null);
+  // 강의 채팅 일괄 삭제 — 확인 다이얼로그 표시 여부 + 삭제 진행 중 플래그.
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
   // 한 번이라도 열린 적이 있는가 — ChatPanel을 visible일 때만 첫 마운트하기 위한 sticky 플래그.
   // (open=false=display:none 상태로 미리 마운트하면 초기 하단 스크롤이 top에 고착됨 — resolveLectureDockRender 참고.)
   const [hasOpened, setHasOpened] = useState(open);
@@ -61,6 +70,30 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
     });
   }, [open]);
 
+  // 일괄 삭제 노출 권한 — 해당 클래스 매니저 또는 글로벌 ADMIN(강사·보조강사 제외, 서버와 동일).
+  const canClearAll = !!channelId && (isManagementRole(currentClassRole) || session?.user?.role === 'ADMIN');
+
+  async function handleClearAll(): Promise<void> {
+    if (!channelId) return;
+    setClearing(true);
+    try {
+      const res = await fetch(`/api/v1/channels/${channelId}/messages`, { method: 'DELETE' });
+      if (res.ok) {
+        setConfirmingClear(false);
+        toast('강의 채팅을 모두 삭제했어요', 'success');
+        // 본인 화면 즉시 반영 — 소켓 broadcast 실패에도 stale로 남지 않도록 로컬 이벤트도 발사.
+        // (다른 접속자는 서버의 chat:channel:messages:cleared 소켓 이벤트로 반영됨.)
+        window.dispatchEvent(new CustomEvent('campfire:channel-messages-cleared', { detail: { channelId } }));
+      } else {
+        toast('채팅 삭제에 실패했어요', 'error');
+      }
+    } catch {
+      toast('채팅 삭제에 실패했어요', 'error');
+    } finally {
+      setClearing(false);
+    }
+  }
+
   // 한 번도 열린 적 없고 닫혀 있으면 렌더 비용 0 (열기 전까지 빈 슬롯조차 불필요).
   const dockRender = resolveLectureDockRender(open, hasOpened, channelId !== null);
   if (dockRender === 'none') return null;
@@ -76,14 +109,26 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
       >
         <header className="flex items-center justify-between border-b border-border-strong px-4 py-3">
           <h3 className="text-sm font-semibold text-foreground-strong">강의 채팅</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground-strong"
-            aria-label="채팅 닫기"
-          >
-            <X size={16} />
-          </button>
+          <div className="flex items-center gap-1">
+            {canClearAll && (
+              <button
+                type="button"
+                onClick={() => setConfirmingClear(true)}
+                className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-red-500"
+                aria-label="강의 채팅 전체 삭제"
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground-strong"
+              aria-label="채팅 닫기"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </header>
         <div className="flex-1 min-h-0">
           {dockRender === 'panel' && channelId ? (
@@ -102,6 +147,15 @@ export function LectureChatDock({ classId, socket, currentClassRole, open, onClo
           )}
         </div>
       </aside>
+      {confirmingClear && (
+        <ConfirmDialog
+          message="강의 채팅 메시지를 모두 삭제하시겠습니까? 삭제하면 접속 중인 참가자 화면에서도 모두 사라집니다."
+          confirmLabel="모두 삭제"
+          loading={clearing}
+          onConfirm={handleClearAll}
+          onCancel={() => setConfirmingClear(false)}
+        />
+      )}
     </>
   );
 }

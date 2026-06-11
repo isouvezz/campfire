@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { SendMessageSchema, isLectureModerator, parseContentMentions, resolveMentionedGroupIds, serializePoll, scanProfanity } from '@campfire/shared';
+import { SendMessageSchema, isLectureModerator, isManagementRole, parseContentMentions, resolveMentionedGroupIds, serializePoll, scanProfanity } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter, emitMentionPush } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
@@ -398,4 +398,60 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       replyTo: toReplyToDto(message.replyTo),
     },
   }, { status: 201 });
+});
+
+// 강의 채팅 일괄 삭제 — 매니저/글로벌 ADMIN이 LECTURE 채널의 모든 메시지를 한 번에 소프트삭제.
+// 단일 메시지 삭제(messages/[messageId] DELETE)와 동일하게 deletedAt만 찍고,
+// 접속 중인 클라이언트가 즉시 비우도록 channel 룸에 cleared 이벤트를 broadcast한다.
+export const DELETE = withErrorHandler(async (_req: NextRequest, { params }: { params: Promise<{ channelId: string }> }) => {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } }, { status: 401 });
+  }
+
+  const { channelId } = await params;
+
+  const channel = await prisma.channel.findUnique({
+    where: { id: channelId },
+    select: { id: true, type: true, classId: true },
+  });
+  if (!channel) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Channel not found' } }, { status: 404 });
+  }
+
+  // 일괄 삭제는 강의 채팅 전용 기능 — 일반 채널 메시지를 통째로 지우는 경로를 노출하지 않는다.
+  if (channel.type !== 'LECTURE') {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Lecture channel only' } }, { status: 403 });
+  }
+
+  // 권한: 글로벌 ADMIN 또는 해당 클래스 매니저만(강사·보조강사 제외).
+  let isPrivileged = session.user.role === 'ADMIN';
+  if (!isPrivileged) {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_classId: { userId: session.user.id, classId: channel.classId } },
+    });
+    if (isManagementRole(enrollment?.role)) isPrivileged = true;
+  }
+  if (!isPrivileged) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Not authorized' } }, { status: 403 });
+  }
+
+  const { count } = await prisma.message.updateMany({
+    where: { channelId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+
+  // 접속 중인 다른 클라이언트가 즉시 목록을 비우도록 broadcast(이미 빈 채널이면 생략).
+  // 삭제를 실행한 매니저 본인 화면은 클라가 로컬 이벤트로 직접 반영하므로 broadcast에 의존하지 않는다.
+  if (count > 0) {
+    try {
+      const emitter = await getEmitter();
+      emitter.to(`channel:${channelId}`).emit('chat:channel:messages:cleared', { channelId });
+    } catch (err) {
+      console.error('[messages DELETE all] socket broadcast failed:', err);
+      // broadcast 실패해도 삭제는 완료 — 다른 클라이언트는 새로고침 시 반영
+    }
+  }
+
+  return NextResponse.json({ data: { count } });
 });

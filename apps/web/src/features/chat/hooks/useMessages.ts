@@ -256,6 +256,28 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     };
   }, [socket, channelId, resyncMessages]);
 
+  // 강의 채팅 일괄 삭제 → 해당 채널 메시지·페이지네이션·모듈 캐시를 모두 초기화.
+  // 캐시도 비워야 채널 재진입/리마운트 시 stale 메시지가 되살아나지 않고,
+  // hasMore/cursor도 리셋해야 빈 목록에서 "이전 메시지" 잔존·stale 커서 재요청을 막는다.
+  const clearChannelMessages = useCallback((clearedChannelId: string) => {
+    messageCache.delete(clearedChannelId);
+    if (lastLoadedChannelRef.current !== clearedChannelId) return;
+    setMessages([]);
+    setHasMore(false);
+    cursorRef.current = null;
+  }, []);
+
+  // 삭제를 실행한 매니저 본인의 즉시 반영 — 소켓 broadcast 실패(redis 등)에도
+  // 화면이 stale로 남지 않도록, DELETE 성공 시 dock이 dispatch하는 로컬 이벤트도 처리한다.
+  useEffect(() => {
+    function onLocalCleared(e: Event) {
+      const cleared = (e as CustomEvent<{ channelId: string }>).detail?.channelId;
+      if (cleared) clearChannelMessages(cleared);
+    }
+    window.addEventListener('campfire:channel-messages-cleared', onLocalCleared);
+    return () => window.removeEventListener('campfire:channel-messages-cleared', onLocalCleared);
+  }, [clearChannelMessages]);
+
   // Socket.io 실시간 메시지 수신 (다른 사용자의 메시지)
   useEffect(() => {
     if (!socket) return;
@@ -310,6 +332,11 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     function handleDeleted(payload: MessageDeletePayload) {
       if (lastLoadedChannelRef.current !== payload.channelId) return;
       setMessages((prev) => prev.filter((m) => m.id !== payload.id));
+    }
+
+    // 강의 채팅 일괄 삭제(매니저) → 해당 채널 메시지 전부 비우기.
+    function handleChannelMessagesCleared(payload: { channelId: string }) {
+      clearChannelMessages(payload.channelId);
     }
 
     function handleReactionUpdated(payload: { messageId: string }) {
@@ -379,6 +406,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
     socket.on('chat:message:received', handleReceived);
     socket.on('chat:message:edited', handleEdited);
     socket.on('chat:message:deleted', handleDeleted);
+    socket.on('chat:channel:messages:cleared', handleChannelMessagesCleared);
     socket.on('chat:reaction:updated', handleReactionUpdated);
     socket.on('chat:poll:updated', handlePollUpdated);
     socket.on('chat:pin:changed', handlePinChanged);
@@ -390,6 +418,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       socket.off('chat:message:received', handleReceived);
       socket.off('chat:message:edited', handleEdited);
       socket.off('chat:message:deleted', handleDeleted);
+      socket.off('chat:channel:messages:cleared', handleChannelMessagesCleared);
       socket.off('chat:reaction:updated', handleReactionUpdated);
       socket.off('chat:poll:updated', handlePollUpdated);
       socket.off('chat:pin:changed', handlePinChanged);
@@ -398,7 +427,7 @@ export function useMessages(channelId: string | null, socket: Socket | null, cur
       socket.off('channel:deleted', handleChannelDeleted);
       socket.off('dm:created', handleDmCreated);
     };
-  }, [socket]);
+  }, [socket, clearChannelMessages]);
 
   // Thread reply → 소켓으로 다른 사용자에게 알림
   useEffect(() => {

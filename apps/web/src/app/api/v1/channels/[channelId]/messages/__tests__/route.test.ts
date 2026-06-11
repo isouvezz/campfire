@@ -10,7 +10,7 @@ const {
   mockPrisma: {
     channel: { findUnique: vi.fn() },
     enrollment: { findUnique: vi.fn(), findMany: vi.fn() },
-    message: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
+    message: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     userBlock: { findMany: vi.fn() },
   },
   mockCanAccess: vi.fn(),
@@ -41,8 +41,9 @@ vi.mock('@/lib/system-settings', () => ({ getMaxUploadSizeBytes: mockMaxUpload }
 vi.mock('@/lib/attachment-url', () => ({ isAllowedAttachmentUrl: () => true }));
 vi.mock('@/lib/moderation/notify-profanity', () => ({ notifyProfanity: vi.fn() }));
 
-import { GET, POST } from '../route';
+import { GET, POST, DELETE } from '../route';
 function ctx() { return { params: Promise.resolve({ channelId: 'ch-1' }) }; }
+function delReq() { return new NextRequest('http://localhost/api/v1/channels/ch-1/messages', { method: 'DELETE' }); }
 function req() { return new NextRequest('http://localhost/api/v1/channels/ch-1/messages?limit=50'); }
 function postReq(body: Record<string, unknown>) {
   return new Request('http://localhost/api/v1/channels/ch-1/messages', {
@@ -226,5 +227,68 @@ describe('POST /api/v1/channels/:channelId/messages — 공지(ANNOUNCEMENT) 채
     mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'MENTOR' });
     const res = await POST(postReq({ content: '공지' }), ctx());
     expect(res.status).toBe(403);
+  });
+});
+
+describe('DELETE /api/v1/channels/:channelId/messages — 강의 채팅 일괄 삭제', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockAuth.mockResolvedValue({ user: { id: 'u-1', role: 'STUDENT' } });
+    mockGetEmitter.mockResolvedValue({ to: () => ({ emit: vi.fn() }) });
+    mockPrisma.channel.findUnique.mockResolvedValue({ id: 'ch-1', type: 'LECTURE', classId: 'cls-1' });
+    mockPrisma.message.updateMany.mockResolvedValue({ count: 12 });
+  });
+
+  it('매니저(MANAGER)는 LECTURE 채널 메시지를 일괄 소프트삭제 — count 반환', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'MANAGER' });
+    const res = await DELETE(delReq(), ctx());
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data.count).toBe(12);
+    // 소프트삭제: 미삭제분만 deletedAt 갱신
+    const arg = mockPrisma.message.updateMany.mock.calls[0]![0];
+    expect(arg.where).toEqual({ channelId: 'ch-1', deletedAt: null });
+    expect(arg.data.deletedAt).toBeInstanceOf(Date);
+  });
+
+  it('글로벌 ADMIN은 enrollment 조회 없이 삭제 가능', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'admin-1', role: 'ADMIN' } });
+    const res = await DELETE(delReq(), ctx());
+    expect(res.status).toBe(200);
+    expect(mockPrisma.enrollment.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('학생(STUDENT)은 403 — 삭제 미수행', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'STUDENT' });
+    const res = await DELETE(delReq(), ctx());
+    expect(res.status).toBe(403);
+    expect(mockPrisma.message.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('강사(INSTRUCTOR)는 403 — 일괄 삭제는 매니저 전용', async () => {
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'INSTRUCTOR' });
+    const res = await DELETE(delReq(), ctx());
+    expect(res.status).toBe(403);
+    expect(mockPrisma.message.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('LECTURE가 아닌 일반 채널이면 403 — 일반 채널 보호(회귀 가드)', async () => {
+    mockPrisma.channel.findUnique.mockResolvedValue({ id: 'ch-1', type: 'TEXT', classId: 'cls-1' });
+    mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'MANAGER' });
+    const res = await DELETE(delReq(), ctx());
+    expect(res.status).toBe(403);
+    expect(mockPrisma.message.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('존재하지 않는 채널이면 404', async () => {
+    mockPrisma.channel.findUnique.mockResolvedValue(null);
+    const res = await DELETE(delReq(), ctx());
+    expect(res.status).toBe(404);
+  });
+
+  it('미인증이면 401', async () => {
+    mockAuth.mockResolvedValue(null);
+    const res = await DELETE(delReq(), ctx());
+    expect(res.status).toBe(401);
   });
 });
