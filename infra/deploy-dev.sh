@@ -87,6 +87,8 @@ ssh "$SSH_USER@$SERVER_IP" 'command -v docker >/dev/null && [ -d /opt/campfire ]
 echo "  ✓ SSH + 부트스트랩 OK"
 
 # --- 2. 소스코드 전송 ---
+# infra/docker/prometheus.yml은 dev 서버에서 손수정 유지(원격 livekit/stt node-exporter 프록시 잡
+# + role 라벨). repo 버전은 prod 템플릿이라 rsync로 덮으면 dev 모니터링 분류가 깨져 제외한다.
 echo "[2/9] 소스코드 전송..."
 rsync -azP --delete \
   --exclude='node_modules' --exclude='.next' --exclude='dist' --exclude='.turbo' \
@@ -96,6 +98,7 @@ rsync -azP --delete \
   --exclude='infra/terraform/terraform.tfvars' --exclude='.playwright-mcp' --exclude='backups/' \
   --exclude='infra/nginx/ssl/' --exclude='apps/web/public/uploads/' \
   --exclude='infra/prometheus/targets/*.json' --exclude='.deploy/' \
+  --exclude='infra/docker/prometheus.yml' \
   "$PROJECT_ROOT/" "$SSH_USER@$SERVER_IP:$REMOTE_DIR/"
 echo "  ✓ 전송 완료"
 

@@ -186,6 +186,7 @@ describe('getRoleOcpus', () => {
     expect(getRoleOcpus('main')).toBe(2);
     expect(getRoleOcpus('egress')).toBe(24);
     expect(getRoleOcpus('livekit')).toBe(16);
+    expect(getRoleOcpus('stt')).toBe(2);
   });
 
   it('falls back to 2 (보수적 기본값) for unknown role', () => {
@@ -195,7 +196,7 @@ describe('getRoleOcpus', () => {
   });
 
   it('exposes ROLE_OCPUS dictionary with stable keys', () => {
-    expect(Object.keys(ROLE_OCPUS).sort()).toEqual(['egress', 'livekit', 'main']);
+    expect(Object.keys(ROLE_OCPUS).sort()).toEqual(['egress', 'livekit', 'main', 'stt']);
   });
 });
 
@@ -204,6 +205,7 @@ describe('getRoleLabel', () => {
     expect(getRoleLabel('main')).toBe('메인 (web/postgres/redis)');
     expect(getRoleLabel('egress')).toBe('녹화 (egress)');
     expect(getRoleLabel('livekit')).toBe('화상 (SFU)');
+    expect(getRoleLabel('stt')).toBe('자막 (STT)');
     expect(getRoleLabel('unknown')).toBe('미분류');
   });
 
@@ -212,8 +214,8 @@ describe('getRoleLabel', () => {
     expect(getRoleLabel('')).toBe('');
   });
 
-  it('ROLE_LABEL dictionary covers main/egress/livekit/unknown', () => {
-    expect(Object.keys(ROLE_LABEL).sort()).toEqual(['egress', 'livekit', 'main', 'unknown']);
+  it('ROLE_LABEL dictionary covers main/egress/livekit/stt/unknown', () => {
+    expect(Object.keys(ROLE_LABEL).sort()).toEqual(['egress', 'livekit', 'main', 'stt', 'unknown']);
   });
 });
 
@@ -222,6 +224,7 @@ describe('getRoleBadgeClass', () => {
     expect(getRoleBadgeClass('main')).toContain('blue-500');
     expect(getRoleBadgeClass('egress')).toContain('orange-500');
     expect(getRoleBadgeClass('livekit')).toContain('purple-500');
+    expect(getRoleBadgeClass('stt')).toContain('teal-500');
     expect(getRoleBadgeClass('unknown')).toContain('zinc-500');
   });
 

@@ -177,8 +177,8 @@ async function fetchHostsMetrics(): Promise<HostInfo[]> {
     }
   }
 
-  // role 우선순위 정렬 — main → egress → livekit → unknown.
-  const ROLE_ORDER: Record<string, number> = { main: 0, egress: 1, livekit: 2, unknown: 9 };
+  // role 우선순위 정렬 — main → egress → livekit → stt → unknown.
+  const ROLE_ORDER: Record<string, number> = { main: 0, egress: 1, livekit: 2, stt: 3, unknown: 9 };
   return Array.from(hostsMap.values()).sort((a, b) => {
     const ra = ROLE_ORDER[a.role] ?? 8;
     const rb = ROLE_ORDER[b.role] ?? 8;
