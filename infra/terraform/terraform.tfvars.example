@@ -81,3 +81,19 @@ livekit_instance_ocpus     = 32
 livekit_instance_memory_gb = 32
 # livekit_boot_volume_gb     = 50
 # app_url                    = "https://campfire.likelion.net"   # LiveKit webhook 인그레스(nginx). 사설 IP:3000 직결 금지(스케일 시 끊김)
+
+# ============================================
+# 부하 테스트 generator 호스트 (loadtest_generator.tf)
+#
+# 평상시엔 0 (안 떠 있는 게 정상). 비용 0 (A1.Flex Always Free 한도 내)이지만
+# 놀고 있을 필요 없으므로 테스트가 끝나면 정리한다.
+#
+# [필요할 때 띄우는 법]
+#   1. loadtest_generator_count 를 원하는 수(예: 4)로 변경
+#   2. terraform apply  → instance-prod-campfire-loadtest-{1..N} 생성
+#   3. 호스트에서 `lk perf load-test` 실행 (spec: docs/runbook/loadtest-generator-vm.md)
+#   4. 테스트 종료 후 다시 0 으로 변경 → terraform apply (또는 인스턴스 terminate)
+#
+# (2026-06: loadtest-1~4 는 테스트 종료 후 터미네이트 완료. 현재 0.)
+# ============================================
+loadtest_generator_count  = 0
