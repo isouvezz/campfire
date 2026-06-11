@@ -139,12 +139,16 @@ else
   # 보면 옛 campfire-postgres orphan 컨테이너(롤백 윈도우용, cutover 시점에 동결)를 보게 되어
   # 항상 stale count → drift 오판 → 자동 롤백 트리거. 2026-05-27 STT 마이그레이션 deploy에서
   # 적발.
-  # deploy.sh [6/9]와 동일 패턴으로 DIRECT_URL(managed PG 직결) + dbsystem.pub(TLS verify-full)
+  # deploy.sh [6/9]와 동일 패턴으로 DIRECT_URL(managed PG 직결) + CA(TLS verify-full)
   # 마운트해서 진짜 운영 DB의 _prisma_migrations count 조회.
+  # CA 파일은 DIRECT_URL의 sslrootcert가 가리키는 것과 일치해야 함: prod 기본 dbsystem.pub,
+  # dev는 .env의 PG_CA_FILE=dbsystem_dev.pub. 과거 dbsystem.pub 하드코딩이라 dev에선 컨테이너에
+  # 그 파일이 없어 psql 접속 실패→빈 count→거짓 drift→자동 롤백됐다(compose의 PG_CA_FILE 변수화와 동일 교정).
   # shellcheck disable=SC1090
   set -a; . "$ENV_FILE"; set +a
+  PG_CA="/opt/campfire/infra/docker/pgbouncer/${PG_CA_FILE:-dbsystem.pub}"
   DB_COUNT="$(docker run --rm --network host \
-      -v /opt/campfire/infra/docker/pgbouncer/dbsystem.pub:/opt/campfire/infra/docker/pgbouncer/dbsystem.pub:ro \
+      -v "${PG_CA}:${PG_CA}:ro" \
       postgres:16-alpine psql "$DIRECT_URL" -tAc \
       "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null | tr -d '[:space:]')"
   if [ "$LOCAL_COUNT" = "$DB_COUNT" ] && [ -n "$DB_COUNT" ]; then
