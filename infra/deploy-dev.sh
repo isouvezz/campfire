@@ -26,7 +26,7 @@ COMPOSE="docker-compose.prod.yml"   # 서비스 정의는 prod compose 재사용
 
 # dev에서 기본 기동할 코어 서비스. 모니터링 스택 제외(app VM E4 2 OCPU 절약 + dev nginx에
 # grafana/prometheus location이 없어 불필요). WITH_MONITORING=1이면 전체.
-CORE_SERVICES="pgbouncer redis web api admin nginx"
+CORE_SERVICES="pgbouncer redis web api admin nginx grafana prometheus"
 
 # --- 동시 실행 차단 (prod와 별도 lock — 같은 머신에서 prod/dev 동시 배포 허용) ---
 LOCKDIR="/tmp/campfire-deploy-dev.lock.d"
