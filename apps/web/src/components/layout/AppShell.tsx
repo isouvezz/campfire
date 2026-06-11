@@ -47,6 +47,7 @@ import { ChannelSettingsModal } from '@/components/ui/ChannelSettingsModal';
 import { useSession } from 'next-auth/react';
 import type { EnrollmentDto, ChannelDto } from '@campfire/shared';
 import { isLectureModerator, isManagementRole, isCameraNudgeTarget, mentionLinksToPlainText } from '@campfire/shared';
+import { useTutorial } from '@/features/tutorial/useTutorial';
 import { MESSAGE_LINK_PARAM } from '@/features/chat/components/_lib';
 import { MonitorClipProvider } from '@/features/monitor/MonitorClipContext';
 import { useBlockStore } from '@/features/chat/blockStore';
@@ -1201,6 +1202,8 @@ export function AppShell() {
     [channels],
   );
   const userRole = session?.user?.role === 'ADMIN' ? 'ADMIN' : currentClassRole;
+  const isModerator = userRole === 'ADMIN' || isLectureModerator(userRole);
+  const { startTutorial } = useTutorial({ isModerator });
 
   // 내 활동 허브의 임베드 ChatPanel에 채널 권한 정보를 전달하기 위한 resolver.
   // channels 배열(ChannelDto)에서 type/isPrivate/canAccessContent를 lookup.
@@ -1305,6 +1308,7 @@ export function AppShell() {
             selectedClassId={selectedClassId}
             enrollmentRole={currentClassRole}
             onOpenClassSettings={openClassSettings}
+            onReplayTutorial={startTutorial}
           />
         }
       >

@@ -120,6 +120,7 @@ model User {
   lastHeartbeatAt DateTime?  @map("last_heartbeat_at")
   termsAcceptedAt DateTime?  @map("terms_accepted_at")
   termsVersion    String?    @map("terms_version")
+  tutorialSeenAt  DateTime?  @map("tutorial_seen_at")
 
   enrollments                 Enrollment[]
   createdInvitations          ClassInvitation[]            @relation("UserCreatedInvitations")

@@ -17,12 +17,14 @@ interface ProfileFooterProps {
   selectedClassId: string | null;
   enrollmentRole: string | undefined;
   onOpenClassSettings: () => void;
+  onReplayTutorial?: () => void;
 }
 
 export function ProfileFooter({
   selectedClassId,
   enrollmentRole,
   onOpenClassSettings,
+  onReplayTutorial,
 }: ProfileFooterProps) {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
@@ -198,6 +200,7 @@ export function ProfileFooter({
           isOpen={true}
           onClose={() => setShowProfileSettings(false)}
           onUpdateProfile={() => window.location.reload()}
+          onReplayTutorial={onReplayTutorial}
         />,
         document.body,
       )}

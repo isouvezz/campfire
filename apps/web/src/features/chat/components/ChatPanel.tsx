@@ -705,6 +705,7 @@ export function ChatPanel({
                   type="button"
                   onClick={() => setIsActivityOpen(true)}
                   aria-label="내 활동"
+                  data-tour="activity-button"
                   className={`relative rounded-lg p-2.5 md:p-1.5 transition-colors ${isActivityOpen ? 'text-orange-600 dark:text-orange-400' : 'text-subtle-foreground hover:text-hover-foreground'}`}
                 >
                   <AtSign size={16} />

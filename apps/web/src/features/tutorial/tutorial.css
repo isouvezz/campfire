@@ -1,0 +1,26 @@
+/* driver.js 팝오버/오버레이를 캠프파이어 디자인 토큰으로 테마.
+   다크는 origin 유지(토큰 변수만 사용), 라이트는 라이트 토큰값으로 자동 반영.
+   참고: globals.css의 CSS 변수는 space-separated RGB 트리플 형식이므로
+   반드시 rgb(var(...)) 래퍼로 사용해야 함. */
+.driver-popover.campfire-tour {
+  background: rgb(var(--modal, 24 24 27));
+  color: rgb(var(--foreground, 244 244 245));
+  border: 1px solid rgb(var(--control, 63 63 70));
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  max-width: 320px;
+}
+.driver-popover.campfire-tour .driver-popover-title { font-weight: 700; font-size: 0.95rem; }
+.driver-popover.campfire-tour .driver-popover-description { color: rgb(var(--muted-foreground, 161 161 170)); font-size: 0.85rem; }
+.driver-popover.campfire-tour .driver-popover-progress-text { color: rgb(var(--subtle-foreground, 113 113 122)); font-size: 0.72rem; }
+.driver-popover.campfire-tour button {
+  background: rgb(var(--control, 63 63 70));
+  color: rgb(var(--foreground, 244 244 245));
+  border-radius: 0.5rem;
+  text-shadow: none;
+  border: none;
+}
+.driver-popover.campfire-tour .driver-popover-next-btn {
+  background: #f97316; /* campfire orange — 라이트/다크 공통 강조 */
+  color: #fff;
+}

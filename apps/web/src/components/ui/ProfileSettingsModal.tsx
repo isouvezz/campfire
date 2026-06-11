@@ -20,6 +20,7 @@ interface ProfileSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdateProfile: (data: { name?: string; avatarUrl?: string | null }) => void;
+  onReplayTutorial?: () => void;
 }
 
 export function ProfileSettingsModal({
@@ -31,6 +32,7 @@ export function ProfileSettingsModal({
   isOpen,
   onClose,
   onUpdateProfile,
+  onReplayTutorial,
 }: ProfileSettingsModalProps) {
   const { theme, setTheme } = useTheme();
   const [name, setName] = useState(userName);
@@ -405,6 +407,20 @@ export function ProfileSettingsModal({
               </ul>
             )}
           </div>
+
+          {/* 튜토리얼 다시 보기 */}
+          {onReplayTutorial && (
+            <div>
+              <button
+                type="button"
+                onClick={() => { onClose(); onReplayTutorial(); }}
+                className="flex w-full items-center justify-between rounded-lg border border-control/80 bg-hover/50 px-3.5 py-2.5 text-sm text-hover-foreground transition-colors hover:border-control-strong hover:bg-hover"
+              >
+                <span>튜토리얼 다시 보기</span>
+                <span className="text-xs text-subtle-foreground">서비스 사용 안내</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 버튼 — 회원 탈퇴는 별도 섹션 없이 좌측에 작게(앱 심사용 진입점). */}

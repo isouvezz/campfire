@@ -294,7 +294,7 @@ export const ChatSidebar = memo(function ChatSidebar({
             ↑ 읽지 않은 항목 더 보기
           </button>
         )}
-        <div ref={scrollRef} className="h-full overflow-y-auto">
+        <div ref={scrollRef} className="h-full overflow-y-auto" data-tour="channel-sidebar">
         {/* 강의 entry (사이드바 최상단 — 일반 채널과 구분되는 디자인) */}
         {/* userRole은 글로벌 ADMIN이면 'ADMIN'으로 마스킹됨(AppShell). isLectureModerator('ADMIN')=false라
             ADMIN이 닫힌 강의를 못 열던 버그 → 채널 생성 권한(위)과 동일하게 ADMIN을 명시 허용. */}
