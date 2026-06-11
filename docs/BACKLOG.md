@@ -182,6 +182,23 @@
 - **추정 공수**: 0.5~1일 (옵션 B)
 - **트리거**: 스태프의 "다른 클래스 멘션 놓침" 피드백, 또는 다중 클래스 사용 증가
 
+### B19. 채팅 멤버 목록에 카메라 on/off 실시간 표시 (보류, 2026-06-11)
+- **요구(오너)**: 우측 사이드바 **채팅 채널 멤버 패널(MemberPanel)** 에 각 사용자가 카메라를 켰는지 실시간 표시. (강의/화상 참가자 패널은 대상 아님)
+- **현황(면밀 조사)**:
+  - 강의/화상 **참가자 패널(`ParticipantsPanel`)** 은 LiveKit 룸 안이라 **카메라 on/off 이미 표시 중**(`participant.isCameraEnabled`, 카메라 아이콘 렌더). 거기면 거의 공짜(실시간 보강만 ~1h).
+  - **채팅 MemberPanel은 API 멤버 목록**(`/api/v1/channels/{id}/access`·`/classes/{id}/members`)이라 **LiveKit 룸 밖** → 카메라 상태 접근 경로 없음.
+  - `participantStates`(mute/speaking)는 **LiveKit 룸-로컬 CustomEvent**(`useVoiceChannel.ts`) — 내가 들어간 음성 채널만, 남에게 브로드캐스트 안 됨.
+  - 서버가 아는 건 **"누가 음성 채널에 있나"(참가자 목록)** 뿐(`voice/participants` 배치 + `voice:participant:changed`, LiveKit webhook). **카메라 상태는 서버에 없음**.
+- **근본 과제**: 카메라 상태는 LiveKit 룸 안에서만 존재 → 룸 밖(채팅 뷰어)까지 보여주려면 **카메라 상태를 서버-브로드캐스트하는 신규 축**이 필요.
+- **필요 작업**:
+  1. 서버: LiveKit webhook(`track_published`/`track_unpublished` 이미 수신)에서 per-user 카메라 on/off 추적 → 클래스로 fanout(`voice:camera:changed` 류). ⚠️ **web×2 다중 레플리카**라 in-memory 불가 → Redis 또는 DB 필드(=마이그레이션 Review Gate).
+  2. 클라: MemberPanel 소켓 구독 + `userId→cameraOn` 맵 + 아이콘 렌더 + 엣지(룸 퇴장/끊김 시 off).
+  3. 정책: 텍스트 채널 멤버 패널이 *어느* 음성/강의 카메라를 보여줄지(클래스 전체 vs 채널 한정), 음성 미참여 멤버 처리.
+  4. mute로 끄면 webhook 안 올 수 있어 토글 방식(`setCameraEnabled`=unpublish) 확인.
+- **추정 공수**: **1.5~2일**(정밀 실시간). 가벼운 버전(배치 응답에 cameraOn 추가 + `voice:participant:changed` 재조회, 토글 지연 감수)은 **~1일**.
+- **연관 파일**: `apps/web/src/features/chat/components/MemberPanel.tsx`, `apps/web/src/app/api/v1/livekit/webhook/route.ts`, `apps/web/src/app/api/v1/voice/participants/route.ts`, `apps/api/src/socket/voice-handler.ts`, `apps/web/src/features/voice/hooks/useVoiceChannel.ts`
+- **트리거**: 오너 재요청 시. 진입 시 정밀도(실시간 vs 지연)·범위(클래스 전체 vs 채널) 먼저 결정.
+
 ---
 
 ## 진입 전 체크리스트
@@ -202,6 +219,7 @@
 
 ## 변경 이력
 
+- **2026-06-11**: B19 (채팅 멤버 목록 카메라 on/off 실시간 표시) 추가 — 오너 요청 후 면밀 조사 → **보류**. 강의/화상 참가자 패널은 이미 표시 중이나, 채팅 MemberPanel은 LiveKit 룸 밖이라 카메라 상태 서버-브로드캐스트 신규 축 필요(web×2 다중레플리카=Redis/DB). 정밀 실시간 1.5~2일, 가벼운 버전 ~1일.
 - **2026-05-28**: B18 (교차클래스 멘션 실시간 알림) 추가 — 멘션 인앱 토스트(PR #33) 작업 중 확인된 갭. 학생 1인 1클래스라 저우선, 다중 클래스 스태프만 대상. 권장 해법은 옵션 B(per-user 푸시, Socket.io Review Gate).
 - **2026-04-29**: B17 (채팅 메시지 가상 스크롤) + B17-1 (첨부 이미지 width/height 저장) 추가 — 채팅 초기 스크롤 jank fix(visibility-hidden + aspect-ratio placeholder + LinkPreview skeleton) 후 잔여 개선 항목 보관. B17은 cap 1000+ 또는 사용자 lag 보고가 트리거.
 - **2026-04-29**: B12-1 (CI 워크플로 재도입) 추가 — Session 13 코드 리뷰 후속, ADR-006 머지와 함께 정합성 회복.
