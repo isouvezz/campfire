@@ -198,20 +198,20 @@ describe('POST /api/v1/channels/:channelId/messages — 공지(ANNOUNCEMENT) 채
     });
   });
 
-  // 버그 회귀 가드: isManagementRole(매니저 전용)을 쓰던 탓에 강사·보조강사가 403으로 막혔다.
-  it('강사(INSTRUCTOR)는 공지 채널에 게시 가능 — 201', async () => {
+  // 권한 재정의(2026-06-11): 공지 게시는 매니저·ADMIN 전용. 강사·보조강사 제외.
+  it('강사(INSTRUCTOR)는 공지 채널 게시 불가 — 403', async () => {
     mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'INSTRUCTOR' });
     const res = await POST(postReq({ content: '공지' }), ctx());
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(403);
   });
 
-  it('보조강사(ASSISTANT)도 게시 가능 — 201', async () => {
+  it('보조강사(ASSISTANT)도 게시 불가 — 403', async () => {
     mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'ASSISTANT' });
     const res = await POST(postReq({ content: '공지' }), ctx());
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(403);
   });
 
-  it('매니저(MANAGER)도 게시 가능 — 201', async () => {
+  it('매니저(MANAGER)는 게시 가능 — 201', async () => {
     mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'MANAGER' });
     const res = await POST(postReq({ content: '공지' }), ctx());
     expect(res.status).toBe(201);
@@ -223,7 +223,7 @@ describe('POST /api/v1/channels/:channelId/messages — 공지(ANNOUNCEMENT) 채
     expect(res.status).toBe(403);
   });
 
-  it('멘토(MENTOR)는 게시 불가 — 403 (강사·보조강사·매니저만)', async () => {
+  it('멘토(MENTOR)는 게시 불가 — 403 (매니저만)', async () => {
     mockPrisma.enrollment.findUnique.mockResolvedValue({ role: 'MENTOR' });
     const res = await POST(postReq({ content: '공지' }), ctx());
     expect(res.status).toBe(403);

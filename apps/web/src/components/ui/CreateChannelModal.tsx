@@ -266,7 +266,7 @@ export function CreateChannelModal({ isOpen, classId, onClose, onCreate }: Creat
                     <div className={`text-sm font-medium ${type === 'ANNOUNCEMENT' ? 'text-foreground-strong' : 'text-hover-foreground'}`}>
                       공지
                     </div>
-                    <div className="text-xs text-subtle-foreground">강사·조교·매니저만 게시할 수 있는 공지 채널</div>
+                    <div className="text-xs text-subtle-foreground">매니저만 게시할 수 있는 공지 채널</div>
                   </div>
                 </label>
 

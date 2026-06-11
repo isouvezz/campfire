@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { SendMessageSchema, isLectureModerator, isManagementRole, parseContentMentions, resolveMentionedGroupIds, serializePoll, scanProfanity } from '@campfire/shared';
+import { SendMessageSchema, isManagementRole, parseContentMentions, resolveMentionedGroupIds, serializePoll, scanProfanity } from '@campfire/shared';
 import { withErrorHandler } from '@/lib/api-error';
 import { getEmitter, emitMentionPush } from '@/lib/socket-emitter';
 import { getMaxUploadSizeBytes } from '@/lib/system-settings';
@@ -208,13 +208,12 @@ export const POST = withErrorHandler(async (req: Request, { params }: { params: 
       );
     }
 
-    // 공지 채널: 강사·보조강사·매니저·어드민만 게시 가능 (isManagementRole=매니저 전용이라
-    // 강사·보조강사가 막히던 버그 → isLectureModerator로 판정).
+    // 공지 채널: 매니저·어드민만 게시 가능 (강사·보조강사 제외 — 2026-06-11 권한 재정의).
     if (channel.type === 'ANNOUNCEMENT'
-      && !isLectureModerator(enrollment.role)
+      && !isManagementRole(enrollment.role)
       && session.user.role !== 'ADMIN'
     ) {
-      return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 강사·보조강사·매니저만 게시할 수 있습니다' } }, { status: 403 });
+      return NextResponse.json({ error: { code: 'FORBIDDEN', message: '공지 채널은 매니저만 게시할 수 있습니다' } }, { status: 403 });
     }
   }
 

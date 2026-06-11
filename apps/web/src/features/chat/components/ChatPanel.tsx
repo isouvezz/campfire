@@ -23,7 +23,7 @@ import { AtSign, Megaphone, Menu, Search, Star } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { ChannelNotifBellMenu } from '@/components/ui/ChannelNotifBellMenu';
 import type { MessageDto } from '@campfire/shared';
-import { isLectureModerator, isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
+import { isManagementRole, mentionLinksToPlainText } from '@campfire/shared';
 import { ActivityHub } from './activity/ActivityHub';
 import { useActivityUnreadBadge } from '../hooks/useActivityUnreadBadge';
 import { ChannelLockedPlate } from './ChannelLockedPlate';
@@ -385,12 +385,12 @@ export function ChatPanel({
     });
   }, []);
 
-  // 입력(=ChatInput) 노출 조건. 공지 채널은 강사·보조강사·매니저·ADMIN만 작성 가능 → 그 외엔 입력 없음.
-  // (isManagementRole=매니저 전용이라 강사·보조강사가 막히던 버그 → isLectureModerator로 판정.)
+  // 입력(=ChatInput) 노출 조건. 공지 채널은 매니저·ADMIN만 작성 가능 → 그 외엔 입력 없음.
+  // (강사·보조강사 제외 — 2026-06-11 권한 재정의.)
   // 파일 드롭존도 이 조건 + 채널 선택됨일 때만 활성화한다.
   const canCompose =
     !!channelId &&
-    !(channelType === 'ANNOUNCEMENT' && !isLectureModerator(classRole) && session?.user?.role !== 'ADMIN');
+    !(channelType === 'ANNOUNCEMENT' && !isManagementRole(classRole) && session?.user?.role !== 'ADMIN');
 
   // 채팅 영역 전체 파일 드롭존 — 입력창 단독이 아니라 메시지 영역까지 덮어 안정적으로 업로드.
   // (드롭존 로직·깜빡임 방지는 useFileDropZone로 추출 — 스레드 패널과 공유)
@@ -871,12 +871,12 @@ export function ChatPanel({
           )}
 
           {channelType === 'ANNOUNCEMENT' &&
-          !isLectureModerator(classRole) &&
+          !isManagementRole(classRole) &&
           session?.user?.role !== 'ADMIN' ? (
             <div className="border-t border-border-strong px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
               <div className="flex items-center justify-center gap-2 rounded-lg bg-input-bg/50 px-4 py-3 text-xs text-muted-foreground">
                 <Megaphone size={14} className="shrink-0 text-subtle-foreground" />
-                <span>공지 채널 · 강사·보조강사·매니저만 게시할 수 있어요</span>
+                <span>공지 채널 · 매니저만 게시할 수 있어요</span>
               </div>
             </div>
           ) : (
