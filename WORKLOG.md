@@ -6,6 +6,29 @@
 
 ---
 
+## 2026-06-11
+
+### Completed
+- fix(presence): **카메라 자리비움이 남들에겐 online으로 고착 — 근본 수정**(PR#421, 배포+prod 실검증). 진짜 원인 = 한 탭이 소켓 연결을 여러 개 생성(`useSocket` 비싱글톤 + `useCameraCapture`·`useMonitorClipRequester`가 각자 `io()`). presence는 연결마다 device 슬롯이고 집계가 online-wins라, 자리비움 탭(AppShell 소켓)만 IDLE이고 나머지 연결은 ONLINE → 남들에겐 online 고착. → **탭당 단일 공유 소켓**(useSocket 싱글톤 ref-count + 캡쳐/모니터를 공유 소켓 사용으로 전환)으로 해결. ta1 DB IDLE + 관찰자 화면 자리비움 확인. [[project_presence_multi_socket_idle]]
+  - 선행 PR#418(죽은 소켓 슬롯 prune + applyChange 빈-devices 가드)은 진짜 좀비 방어로 **유지**(이번 케이스는 살아있는 중복 연결이라 무효였음).
+- feat(tutorial): **스포트라이트 온보딩 튜토리얼**(driver.js) — 첫 로그인 자동(데스크톱·채팅뷰 게이팅) + 설정 "다시 보기", `User.tutorialSeenAt` 서버 플래그(멱등 GET/PATCH `/me/tutorial`). 5스텝(채널·강의입장·채팅·멘션·내활동). PR#405 머지+배포(마이그레이션 적용=66). 팝오버 디자인 앱 일관화 PR#414(버튼·화살표 숨김·X 여백·"1/5"). [[project_tutorial_spotlight]]
+
+### Notes
+- **presence 디버깅 교훈**: "단일 기기"라는 진술에 좀비(죽은 슬롯) 가설로 두 번 빗나감(#395·#418). 결정타 = ta1 userId 게이트 **임시 진단 로그**(devices/effective)를 배포해 prune-tick서 **3개 live 슬롯 직접 확인**. presence 단일슬롯 가정 전 in-memory devices 맵을 진단 로그로 확인할 것.
+- 검증법: prod DB `SELECT status FROM users WHERE email=...`(ssh→`docker run postgres:16-alpine psql "$DIRECT_URL"`, pgbouncer cert 마운트), 클라 emit = `WebSocket.prototype.send` 가로채기 스니펫.
+- 임시 진단 빌드는 #421 배포로 원복 완료.
+
+---
+
+## 2026-06-10
+
+### Completed
+- fix(presence): **강의 PiP·화상채널 얼굴 presence를 captureStream 기반으로 통일**(PR#395 배포). 강의 PiP가 DOM video 검출이라 PiP 전환 시 absent로 떨어져 1분 뒤 자리비움 오작동 → full과 동일 `useLocalFaceDetection`(captureStream)으로 통일. 화상채널도 얼굴 presence 신규 도입(오너 승인, full·PiP 공통). [[project_pip_face_presence_unify]]
+- fix(notifications): **스레드 답글 멘션·root 멘션 팔로워 알림 누락 수정**(PR#400 배포). thread route가 멘션 처리를 안 해 "내 알림"에 누락 → 정규 경로의 fanout(USER/GROUP_MENTION)+푸시 이식, root 멘션 대상을 THREAD_REPLY 팔로워로 union(@all 제외). 푸시는 멘션 대상만(skipAllSubscribers). [[project_thread_mention_notifications]]
+- fix(activity): **내 활동 3-pane 스레드 오버플로로 목록 pane 잘림 수정**(PR#403 배포). pane3(스레드) 내부 콘텐츠가 380px 초과(min-w-0 누락) → 상위 overflow-hidden ChatPanel 가로 스크롤 → absolute 활동 오버레이가 좌측 이동해 pane1 잘림. 내부 래퍼 `min-w-0 overflow-hidden`으로 차단.
+
+---
+
 ## 2026-06-02
 
 ### Completed
