@@ -27,6 +27,14 @@ const api = {
   setCallActive(active: boolean): void {
     ipcRenderer.send(IPC.setCallActive, active);
   },
+  /** 메인 → 웹: 업데이트 다운로드 완료(새 버전 문자열). 배너 표시용. */
+  onUpdateDownloaded(cb: (version: string) => void): void {
+    ipcRenderer.on(IPC.updateDownloaded, (_e, v: string) => cb(v));
+  },
+  /** 웹 → 메인: 지금 재시작하여 업데이트 설치. */
+  restartToUpdate(): void {
+    ipcRenderer.send(IPC.restartToUpdate);
+  },
 };
 
 export type CampfireDesktopApi = typeof api;

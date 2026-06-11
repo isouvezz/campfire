@@ -50,6 +50,7 @@ import { isLectureModerator, isManagementRole, isCameraNudgeTarget, mentionLinks
 import { useTutorial } from '@/features/tutorial/useTutorial';
 import { MESSAGE_LINK_PARAM } from '@/features/chat/components/_lib';
 import { MonitorClipProvider } from '@/features/monitor/MonitorClipContext';
+import { DesktopUpdateBanner } from './DesktopUpdateBanner';
 import { useBlockStore } from '@/features/chat/blockStore';
 import { useChannelFavorite } from '@/hooks/use-channel-favorite';
 import { useChannelHide } from '@/hooks/use-channel-hide';
@@ -1353,6 +1354,8 @@ export function AppShell() {
         /></SidebarShell>
 
       <div className="flex flex-1 flex-col min-w-0">
+        {/* 데스크톱 자동업데이트 — 다운로드 완료 시 "지금 재시작하여 설치" 배너(웹·미지원 셸에선 미표시) */}
+        <DesktopUpdateBanner />
         {/* 모바일 헤더 — ChatPanel이 실제로 보일 때(채널 선택됨)만 숨김. ChatPanel이 1단 헤더(햄버거 포함)를
             직접 렌더하기 때문. 단 search 결과뷰·채널 미선택 placeholder·video·captures 탭에서는 ChatPanel이
             없으므로 AppShell 헤더(=햄버거)를 유지해야 한다(미유지 시 사이드바 못 엶 — 회귀). */}

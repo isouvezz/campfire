@@ -11,6 +11,8 @@ interface DesktopApi {
   onNotificationActivated?: (cb: (path: string) => void) => void;
   focusAndNavigate?: (path: string) => void;
   setCallActive?: (active: boolean) => void;
+  onUpdateDownloaded?: (cb: (version: string) => void) => void;
+  restartToUpdate?: () => void;
 }
 
 function api(): DesktopApi | null {
@@ -36,6 +38,16 @@ export function hasCustomTitleBar(): boolean {
 export function getDesktopAppVersion(): string | undefined {
   const v = api()?.appVersion;
   return v ? v : undefined;
+}
+
+/** 업데이트 다운로드 완료 콜백 등록(웹·미지원 셸에선 no-op). */
+export function onDesktopUpdateDownloaded(cb: (version: string) => void): void {
+  api()?.onUpdateDownloaded?.(cb);
+}
+
+/** 다운로드된 업데이트를 지금 재시작하여 설치(웹·미지원 셸에선 no-op). */
+export function restartDesktopToUpdate(): void {
+  api()?.restartToUpdate?.();
 }
 
 /** 미읽음 수를 네이티브 뱃지로 전달(웹에선 no-op). */
