@@ -6,6 +6,7 @@ import { useTracks, useLocalParticipant } from '@livekit/components-react';
 import { Track, ParticipantEvent } from 'livekit-client';
 import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, Maximize2 } from 'lucide-react';
 import { isDocumentPiPSupported, requestPiPWindow } from '../lib/document-pip';
+import { useCameraStore } from '@/features/camera/store';
 
 /**
  * Document PiP (TASK-6190) — LiveKitRoom 내부에 마운트.
@@ -140,7 +141,13 @@ function DocPiPBody({ onReturn, onLeave }: { onReturn: () => void; onLeave: () =
         </button>
         <button
           type="button"
-          onClick={() => void localParticipant.setCameraEnabled(!camOn)}
+          onClick={() => {
+            const next = !camOn;
+            // 룸 카메라 의도 동기화 — 안 하면 rejoin 마커가 stale 저장돼 새로고침 시 카메라 상태 오복원.
+            // VideoDocPiP는 강의·화상(privacy-off 룸)에만 마운트되므로 roomCameraOn으로 통일.
+            useCameraStore.getState().setRoomCameraOn(next);
+            void localParticipant.setCameraEnabled(next);
+          }}
           title={camOn ? '카메라 끄기' : '카메라 켜기'}
           aria-label={camOn ? '카메라 끄기' : '카메라 켜기'}
           className={`flex h-9 w-9 items-center justify-center rounded-full ${camOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-600 hover:bg-zinc-500'}`}
