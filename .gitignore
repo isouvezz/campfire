@@ -13,6 +13,11 @@ dist/
 .env
 .env.local
 .env.*.local
+# dev 배포용 실제 .env (Vault 값 채워 사용 — 절대 커밋 금지). 템플릿(.env.dev.example)만 추적.
+.env.dev
+!.env.dev.example
+.env.stt.dev
+!.env.stt.dev.example
 
 # IDE
 .idea/
@@ -84,6 +89,7 @@ GoogleService-Info.plist
 infra/nginx/ssl/selfsigned.*
 # managed PG CA (OCI 콘솔에서 다운로드, 서버 배치 — 커밋 금지)
 infra/docker/pgbouncer/dbsystem.pub
+infra/docker/pgbouncer/dbsystem_dev.pub
 *.png
 !apps/web/public/lounge/**/*.png
 
@@ -122,3 +128,6 @@ infra/docker/alertmanager/slack_webhook_url
 
 # MediaPipe WASM 런타임 — node_modules에서 빌드 시 복사(scripts/copy-mediapipe-wasm.mjs)
 apps/web/public/models/face-detector/wasm/
+
+# dev STT 셋업 실 시크릿(DAGLO·OCI·콜백) — 커밋 금지. 템플릿만 추적.
+infra/terraform-stt/.env.stt.dev

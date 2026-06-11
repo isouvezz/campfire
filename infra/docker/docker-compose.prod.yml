@@ -38,12 +38,13 @@ services:
       AUTH_TYPE: scram-sha-256
       # 상류 TLS — managed PG는 verify-full 강제
       SERVER_TLS_SSLMODE: verify-full
-      SERVER_TLS_CA_FILE: /etc/pgbouncer/dbsystem.pub
+      # CA 파일명 변수화: prod 기본 dbsystem.pub, dev는 .env에서 PG_CA_FILE=dbsystem_dev.pub로 덮음
+      SERVER_TLS_CA_FILE: /etc/pgbouncer/${PG_CA_FILE:-dbsystem.pub}
     # 앱 접근만 호스트 loopback 노출(진단용). 내부 docker network로 web/api/admin 접속.
     ports: !override
       - "127.0.0.1:6432:5432"
     volumes:
-      - ./pgbouncer/dbsystem.pub:/etc/pgbouncer/dbsystem.pub:ro
+      - ./pgbouncer/${PG_CA_FILE:-dbsystem.pub}:/etc/pgbouncer/${PG_CA_FILE:-dbsystem.pub}:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${DB_USER:-campfire} || exit 1"]
       interval: 10s
