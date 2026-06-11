@@ -57,6 +57,14 @@ describe('MentionToastStack', () => {
     expect(screen.getByText('이서연')).toBeTruthy();
   });
 
+  it('키컬러 강조 — 멘션은 주황 테두리, DM은 파랑 테두리', () => {
+    render(<MentionToastStack toasts={[mention, dm]} onSelect={() => {}} onDismiss={() => {}} />);
+    const mRow = screen.getByText('김민수').closest('[role="button"]');
+    const dRow = screen.getByText('이서연').closest('[role="button"]');
+    expect(mRow?.className).toContain('border-orange-500');
+    expect(dRow?.className).toContain('border-blue-500');
+  });
+
   it('일반 토스트는 등장 애니, exiting 토스트는 퇴장 애니 클래스', () => {
     render(<MentionToastStack toasts={[mention, { ...dm, exiting: true }]} onSelect={() => {}} onDismiss={() => {}} />);
     const inRow = screen.getByText('김민수').closest('[role="button"]');

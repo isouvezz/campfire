@@ -420,7 +420,8 @@ export function AppShell() {
         if (isActivelyViewing) {
           // 보고 있는 중 → 인앱 토스트 (OS 알림은 포커스 시 설계상 억제되므로 이 갭을 메움)
           const id = `${payload.channelId}:${payload.userId}:${Date.now()}`;
-          setMentionToasts((prev) => [
+          // 자동 소멸 없음 — 클릭·X·새 알림 전까지 상주. 새 멘션이 오면 최신 1개로 교체.
+          setMentionToasts([
             {
               id,
               sender: payload.userName,
@@ -431,9 +432,7 @@ export function AppShell() {
               isDm,
               url,
             },
-            ...prev,
-          ].slice(0, 4));
-          setTimeout(() => { beginDismissMentionToast(id); }, 6000);
+          ]);
         } else if (!isNativeMobile()) {
           // 최소화·숨김·포커스 아님 → OS 알림(슬랙형 우상단 배너).
           // 네이티브 모바일에선 네이티브 푸시가 백그라운드 알림을 담당하므로 건너뜀(중복 방지).
@@ -465,7 +464,7 @@ export function AppShell() {
     }
     socket.on('chat:message:received', handleNotification);
     return () => { socket.off('chat:message:received', handleNotification); };
-  }, [socket, beginDismissMentionToast]);
+  }, [socket]);
 
   // 클래스 설정 변경 실시간 수신 → 브랜딩/채널 목록 갱신
   useEffect(() => {
