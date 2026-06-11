@@ -16,7 +16,7 @@ vi.mock('../lib/activity-session.js', () => ({ closeAllForUser: vi.fn(async () =
 vi.mock('../lib/dwell-session.js', () => ({ closeAllForUser: vi.fn(async () => {}) }));
 vi.mock('../lib/presence-heartbeat.js', () => ({ recordHeartbeat: vi.fn(async () => {}) }));
 
-import { registerPresenceHandlers, _resetPresenceForTests } from './presence-handler.js';
+import { registerPresenceHandlers, prunePresenceSockets, _resetPresenceForTests } from './presence-handler.js';
 
 type Handler = (...args: unknown[]) => unknown;
 
@@ -134,5 +134,83 @@ describe('presence-handler 멀티 디바이스 집계', () => {
     await A.fire('disconnect'); // A만 끊김, B 남음(ONLINE)
     const offlineUpdates = presenceUpdates(io).filter((u) => u.userId === 'u5' && u.status === 'offline');
     expect(offlineUpdates.length).toBe(0); // 남은 기기 ONLINE이라 offline 안 됨
+  });
+});
+
+describe('prunePresenceSockets — 죽은 소켓 슬롯 프루닝', () => {
+  beforeEach(() => { _resetPresenceForTests(); dbStatus.value = 'ONLINE'; vi.clearAllMocks(); });
+
+  function makeIoWithSockets(connected: Map<string, unknown>) {
+    return { emit: vi.fn(), sockets: { sockets: connected } } as unknown as
+      Parameters<typeof prunePresenceSockets>[0] & { emit: ReturnType<typeof vi.fn> };
+  }
+
+  it('좀비 ONLINE 소켓 제거 후 라이브 IDLE로 정정(online-wins 고착 해소)', async () => {
+    const connected = new Map<string, unknown>();
+    const io = makeIoWithSockets(connected);
+    const zombie = makeSocket('u9', 'zombie');
+    const live = makeSocket('u9', 'live');
+    connected.set('zombie', zombie.socket);
+    connected.set('live', live.socket);
+    registerPresenceHandlers(io, zombie.socket as never);
+    registerPresenceHandlers(io, live.socket as never);
+    await tick();
+    await live.fire('user:status:update', { status: 'IDLE', auto: true });
+    // devices {zombie: ONLINE, live: IDLE} → effective ONLINE(online wins). 좀비가 비정상 종료(연결목록서 제거).
+    io.emit.mockClear();
+    connected.delete('zombie');
+    await prunePresenceSockets(io);
+    const updates = presenceUpdates(io).filter((u) => u.userId === 'u9');
+    expect(updates[updates.length - 1]?.status).toBe('idle');
+  });
+
+  it('모든 소켓이 살아있으면 no-op(broadcast 없음)', async () => {
+    const connected = new Map<string, unknown>();
+    const io = makeIoWithSockets(connected);
+    const A = makeSocket('u10', 'a');
+    const B = makeSocket('u10', 'b');
+    connected.set('a', A.socket);
+    connected.set('b', B.socket);
+    registerPresenceHandlers(io, A.socket as never);
+    registerPresenceHandlers(io, B.socket as never);
+    await tick();
+    io.emit.mockClear();
+    await prunePresenceSockets(io);
+    expect(presenceUpdates(io).length).toBe(0);
+  });
+
+  it('전 소켓이 죽으면 offline broadcast + 엔트리 제거(ONLINE 폴백 방지·husk 누수 방지)', async () => {
+    const connected = new Map<string, unknown>();
+    const io = makeIoWithSockets(connected);
+    const A = makeSocket('u11', 'a');
+    connected.set('a', A.socket);
+    registerPresenceHandlers(io, A.socket as never);
+    await tick();
+    io.emit.mockClear();
+    connected.delete('a'); // 유일 소켓이 비정상 종료(disconnect 누락)
+    await prunePresenceSockets(io);
+    const updates = presenceUpdates(io).filter((u) => u.userId === 'u11');
+    expect(updates[updates.length - 1]?.status).toBe('offline');
+    // 엔트리 제거됨 → 두 번째 prune은 아무것도 안 함
+    io.emit.mockClear();
+    await prunePresenceSockets(io);
+    expect(presenceUpdates(io).filter((u) => u.userId === 'u11').length).toBe(0);
+  });
+
+  it('수동 DND override는 죽은 슬롯 프루닝 후에도 보존(스퓨리어스 broadcast 없음)', async () => {
+    const connected = new Map<string, unknown>();
+    const io = makeIoWithSockets(connected);
+    dbStatus.value = 'DND'; // connect DB 로드 시 override=DND 복원
+    const A = makeSocket('u12', 'a');
+    const B = makeSocket('u12', 'b');
+    connected.set('a', A.socket);
+    connected.set('b', B.socket);
+    registerPresenceHandlers(io, A.socket as never);
+    registerPresenceHandlers(io, B.socket as never);
+    await tick();
+    io.emit.mockClear();
+    connected.delete('a'); // a 죽음, b 라이브 — override=DND라 effective 불변
+    await prunePresenceSockets(io);
+    expect(presenceUpdates(io).filter((u) => u.userId === 'u12').length).toBe(0);
   });
 });

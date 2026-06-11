@@ -41,6 +41,10 @@ function effectiveOf(st: UserState): EffectiveStatus {
  * 멀티 디바이스 핑퐁 차단의 핵심: 집계값이 안 바뀌면 아무것도 안 한다.
  */
 async function applyChange(io: Server, userId: string, st: UserState): Promise<void> {
+  // 연결된 기기 없음 + 수동 override 없음 → ONLINE 폴백(computeEffectiveStatus)을 broadcast/persist하지
+  // 않는다. 이 상태의 OFFLINE 전이는 disconnect/prune의 last-device 경로가 담당한다. (race로 호출 중
+  // 마지막 소켓이 끊겨 devices가 비어도, 끊긴 user를 다시 ONLINE으로 고착시키지 않도록 방어.)
+  if (st.devices.size === 0 && st.manualOverride === null) return;
   const effective = effectiveOf(st);
   if (effective === st.lastEffective) return; // 변화 없음 → broadcast/persist/loop 없음
 
@@ -72,6 +76,46 @@ async function applyChange(io: Server, userId: string, st: UserState): Promise<v
     statusMessage: hidden ? null : st.statusMessage,
     statusEmoji: hidden ? null : st.statusEmoji,
   });
+}
+
+/**
+ * 죽은 소켓 슬롯 프루닝 — devices 맵에서 더 이상 연결돼 있지 않은 socketId를 제거하고 재집계.
+ *
+ * 비정상 종료 등으로 socket의 'disconnect'가 누락되면 그 슬롯이 ONLINE으로 남아, online-wins
+ * 집계가 effective를 ONLINE으로 고착시킨다(예: 카메라 자리비움인데 남들에겐 계속 온라인). 라이브
+ * 소켓이 user heartbeat를 계속 갱신하므로 per-user heartbeat sweep으로는 안 잡힌다 → 별도 주기 프루닝.
+ * 단일 api 인스턴스 가정이므로 io.sockets.sockets(이 노드의 연결 소켓)로 생사 판정.
+ */
+export async function prunePresenceSockets(io: Server): Promise<void> {
+  const connected = io.sockets.sockets; // Map<socketId, Socket> — 현재 연결된 소켓
+  for (const [userId, st] of users) {
+    let removed = false;
+    for (const socketId of [...st.devices.keys()]) {
+      if (!connected.has(socketId)) {
+        st.devices.delete(socketId);
+        removed = true;
+      }
+    }
+    if (!removed) continue;
+    if (st.devices.size === 0) {
+      // 마지막 슬롯까지 죽음(disconnect 누락 좀비) → last-device disconnect와 동일 처리:
+      // 엔트리 제거 + 세션 close + DB OFFLINE(수동 DND/INVISIBLE은 DB 보존) + offline broadcast.
+      // husk 누수·stale presence:initial 방지.
+      users.delete(userId);
+      try {
+        await closeAllActivitySessions(userId);
+        await closeAllDwellSessions(userId, 'stale_socket_prune');
+      } catch (err) {
+        console.error('[presence] prune session close failed:', err);
+      }
+      prisma.user
+        .updateMany({ where: { id: userId, status: { in: ['ONLINE', 'IDLE'] } }, data: { status: 'OFFLINE', statusUpdatedAt: new Date() } })
+        .catch((e) => { console.warn('[presence] prune OFFLINE update failed', { userId, e }); });
+      io.emit('presence:update', { userId, status: 'offline', statusMessage: null, statusEmoji: null });
+    } else {
+      await applyChange(io, userId, st);
+    }
+  }
 }
 
 export function registerPresenceHandlers(io: Server, socket: AuthenticatedSocket): void {

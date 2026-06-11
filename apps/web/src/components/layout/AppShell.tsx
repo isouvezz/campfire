@@ -258,6 +258,8 @@ export function AppShell() {
   // Sidebar.tsx에 이미 userStatus state가 있고 'user-status-change' CustomEvent로 동기화되지만,
   // AppShell에선 별도 state로 hook에 전달.
   const [currentUserStatus, setCurrentUserStatus] = useState<string>('online');
+  const currentUserStatusRef = useRef(currentUserStatus);
+  currentUserStatusRef.current = currentUserStatus;
   const facePresent = useCameraStore((s) => s.facePresent);
 
   useEffect(() => {
@@ -310,6 +312,21 @@ export function AppShell() {
     socket.on('presence:initial', onInitial);
     return () => { socket.off('presence:update', onUpdate); socket.off('presence:initial', onInitial); };
   }, [socket, session?.user?.id]);
+
+  // 재연결 보강 — 서버는 새 소켓을 ONLINE 기본값으로 등록하므로, 정상상태 자리비움(face/활동 idle은
+  // "변화"가 없어 재emit되지 않음)이 재연결 시 online으로 되돌아가는 윈도우가 생긴다. connect마다
+  // 현재 idle이면 {IDLE, auto}를 재emit해 새 소켓 슬롯을 즉시 정정한다(auto라 수동 override는 안 건드림).
+  useEffect(() => {
+    if (!socket) return;
+    const s = socket;
+    function onConnect(): void {
+      if (currentUserStatusRef.current === 'idle') {
+        s.emit('user:status:update', { status: 'IDLE', auto: true });
+      }
+    }
+    s.on('connect', onConnect);
+    return () => { s.off('connect', onConnect); };
+  }, [socket]);
 
   // 자동 상태 변경 공통 경로: CustomEvent 전파(로컬 UI 즉시) + auto 플래그로 소켓 emit.
   // 활동(useAutoIdle)·얼굴(useFacePresence) 공용. DB 영속은 서버(presence-handler)가 멀티 디바이스

@@ -8,7 +8,7 @@ import { config } from './config/env.js';
 import { connectRedis } from './lib/redis.js';
 import { socketAuthMiddleware, type AuthenticatedSocket } from './socket/auth.js';
 import { registerChatHandlers } from './socket/chat-handler.js';
-import { registerPresenceHandlers } from './socket/presence-handler.js';
+import { registerPresenceHandlers, prunePresenceSockets } from './socket/presence-handler.js';
 import { registerVideoHandlers } from './socket/video-handler.js';
 import { registerVoiceHandlers } from './socket/voice-handler.js';
 import { registerBreakoutHandlers } from './socket/breakout-handler.js';
@@ -286,6 +286,10 @@ async function start(): Promise<void> {
   const stopHeartbeatSweep = guardedInterval('heartbeat-sweep', 60_000, async () => {
     await sweepStalePresence();
   });
+  // 죽은 소켓 슬롯(disconnect 누락 좀비)을 주기적으로 제거해 online-wins 고착을 방지.
+  const stopPresencePrune = guardedInterval('presence-socket-prune', 30_000, async () => {
+    await prunePresenceSockets(io);
+  });
   const stopDwellCleanup = guardedInterval('dwell-cleanup', 5 * 60_000, async () => {
     await cleanupDwellOrphans();
   });
@@ -298,6 +302,7 @@ async function start(): Promise<void> {
     // eslint-disable-next-line no-console
     console.log(`[api] received ${signal}, shutting down`);
     stopHeartbeatSweep();
+    stopPresencePrune();
     stopDwellCleanup();
     stopActivityCleanup();
     stopAllCronTasks(); // node-cron 작업도 정지 — 종료 중 tick 발화 방지
