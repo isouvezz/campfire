@@ -3,11 +3,15 @@ import { getConsoleEntries } from './console-buffer';
 import { parseUserAgent } from './user-agent';
 import { stripQuery } from './redact';
 import { env } from '../env';
+import { getDesktopAppVersion } from '../desktop-bridge';
 import type { Diagnostics } from './types';
 
 export function getAppVersion(): string | undefined {
-  // 빌드 타임 주입(미설정 시 undefined). next.config에서 NEXT_PUBLIC_APP_VERSION 주입 권장.
-  return env.appVersion;
+  // web 빌드 버전(NEXT_PUBLIC_APP_VERSION). 데스크톱 셸이면 셸 버전도 합류해 진단을 돕는다.
+  const web = env.appVersion;
+  const desktop = getDesktopAppVersion();
+  if (desktop) return web ? `${web} desktop/${desktop}` : `desktop/${desktop}`;
+  return web;
 }
 
 export function getPathname(): string | undefined {

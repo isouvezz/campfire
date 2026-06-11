@@ -32,6 +32,12 @@ export function hasCustomTitleBar(): boolean {
   return api()?.customTitleBar === true;
 }
 
+/** 데스크톱 셸 앱 버전. 웹 브라우저·env 미주입 구버전 셸에선 undefined. */
+export function getDesktopAppVersion(): string | undefined {
+  const v = api()?.appVersion;
+  return v ? v : undefined;
+}
+
 /** 미읽음 수를 네이티브 뱃지로 전달(웹에선 no-op). */
 export function pushBadge(count: number): void {
   api()?.setBadge?.(count);

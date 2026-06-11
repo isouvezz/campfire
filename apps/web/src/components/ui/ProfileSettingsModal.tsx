@@ -10,6 +10,7 @@ import { useEscClose } from '@/hooks/useEscClose';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useToast } from './Toast';
 import { useBlockStore } from '@/features/chat/blockStore';
+import { isDesktop, getDesktopAppVersion } from '@/lib/desktop-bridge';
 
 interface ProfileSettingsModalProps {
   userId: string;
@@ -425,13 +426,18 @@ export function ProfileSettingsModal({
 
         {/* 버튼 — 회원 탈퇴는 별도 섹션 없이 좌측에 작게(앱 심사용 진입점). */}
         <div className="flex items-center justify-between gap-2 border-t border-border-strong px-6 py-4">
-          <Link
-            href="/account/delete"
-            onClick={onClose}
-            className="text-xs text-faint-foreground transition-colors hover:text-red-500 hover:underline"
-          >
-            회원 탈퇴
-          </Link>
+          <div className="flex flex-col items-start gap-1">
+            <Link
+              href="/account/delete"
+              onClick={onClose}
+              className="text-xs text-faint-foreground transition-colors hover:text-red-500 hover:underline"
+            >
+              회원 탈퇴
+            </Link>
+            {isDesktop() && getDesktopAppVersion() && (
+              <span className="text-[11px] text-faint-foreground select-all">데스크톱 v{getDesktopAppVersion()}</span>
+            )}
+          </div>
           <div className="flex gap-2">
             <button
               onClick={onClose}

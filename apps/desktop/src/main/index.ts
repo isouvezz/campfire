@@ -23,6 +23,10 @@ import { initAutoUpdater } from './updater';
 app.setName('Campfire');
 app.setAppUserModelId('net.likelion.campfire');
 
+// 데스크톱 셸 버전을 preload(process.env)로 전달 → web UI 표시 + client-log 진단용.
+// 창/preload 생성 전에 설정해야 렌더러 프로세스가 spawn 시 상속한다.
+process.env['CAMPFIRE_APP_VERSION'] = app.getVersion();
+
 // 단일 인스턴스 — 2차 기동은 기존 창 포커스 + 딥링크 디스패치.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
