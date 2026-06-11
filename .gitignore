@@ -128,3 +128,6 @@ infra/docker/alertmanager/slack_webhook_url
 
 # MediaPipe WASM 런타임 — node_modules에서 빌드 시 복사(scripts/copy-mediapipe-wasm.mjs)
 apps/web/public/models/face-detector/wasm/
+
+# dev STT 셋업 실 시크릿(DAGLO·OCI·콜백) — 커밋 금지. 템플릿만 추적.
+infra/terraform-stt/.env.stt.dev
