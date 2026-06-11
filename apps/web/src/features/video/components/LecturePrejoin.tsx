@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { Video, MessagesSquare } from 'lucide-react';
 import { getMediaSettings, saveMediaSettings } from '@/lib/media-settings';
 import { MicLevelMeter } from '@/features/camera/components/MicLevelMeter';
@@ -32,6 +33,9 @@ interface Props {
 type PermState = 'denied' | 'nodevice' | 'other' | null;
 
 export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joinLabel, canJoin = true, disabledReason, lastDisconnectReason, onJoin, chatOpen, onToggleChat }: Props) {
+  const { data: session } = useSession();
+  // 카메라 OFF placeholder에 표시할 프로필 이니셜.
+  const initial = (session?.user?.name?.trim()?.[0] ?? '?').toUpperCase();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -215,9 +219,20 @@ export function LecturePrejoin({ isConnecting, error, mode = 'join', prompt, joi
         </div>
       ) : (
         <div className="flex w-full max-w-sm flex-col items-center gap-3">
-          <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full -scale-x-100 rounded-lg bg-black object-cover" />
+          {!videoInputId || cameras.length === 0 ? (
+            <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-black">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-control text-xl font-semibold text-foreground-strong">
+                {initial}
+              </div>
+              <span className="text-sm text-zinc-400">🚫 카메라가 꺼져 있습니다</span>
+            </div>
+          ) : (
+            <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full -scale-x-100 rounded-lg bg-black object-cover" />
+          )}
           <MicLevelMeter stream={stream} />
           <div className="flex w-full flex-col gap-2">
+            <p className="text-xs text-subtle-foreground">ⓘ 카메라와 마이크가 꺼진 상태로 입장합니다</p>
+            <p className="text-[11px] font-medium text-hover-foreground">입장 후 사용할 장치</p>
             <select aria-label="카메라 선택" value={videoInputId ?? ''} onChange={(e) => onCameraChange(e.target.value)} className="rounded bg-surface px-2 py-1.5 dark:bg-hover text-sm text-foreground-strong">
               {cameras.length === 0 && <option value="">카메라 없음</option>}
               {cameras.map((c) => <option key={c.deviceId} value={c.deviceId}>{c.label || '카메라'}</option>)}
