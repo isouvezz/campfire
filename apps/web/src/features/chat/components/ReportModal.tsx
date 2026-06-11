@@ -65,7 +65,7 @@ export function ReportModal({ open, onClose, targetType, targetUserId, targetMes
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 animate-fade-in" onClick={onClose}>
       <div
         ref={focusTrapRef}
         role="dialog"

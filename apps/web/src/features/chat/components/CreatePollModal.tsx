@@ -41,7 +41,7 @@ export function CreatePollModal({ open, channelId, onClose }: Props) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 animate-fade-in" onClick={onClose}>
       <div ref={focusTrapRef} role="dialog" aria-modal="true" aria-label="투표 만들기"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-xl border border-border-strong bg-surface shadow-2xl">
