@@ -1,8 +1,8 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Hash, Megaphone, X, PhoneOff, Lock, FolderPlus, Plus, BellOff } from 'lucide-react';
-import { safeSessionStorage } from '@/lib/storage';
+import { Hash, Megaphone, X, PhoneOff, Lock, FolderPlus, Plus, BellOff, ChevronDown, ChevronRight } from 'lucide-react';
+import { safeSessionStorage, safeLocalStorage } from '@/lib/storage';
 import { DndContext, DragOverlay, closestCorners, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useSortable, arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useChannelCategories } from '@/features/chat/hooks/useChannelCategories';
@@ -176,6 +176,21 @@ export const ChatSidebar = memo(function ChatSidebar({
 
   // 새 DM 시작 — 별도 모달(NewDmModal)
   const [showNewDmModal, setShowNewDmModal] = useState(false);
+  // DM 섹션 접기/펼치기 — 기본 펼침, 선택은 localStorage 영속(채널 카테고리와 동일 결).
+  const [dmCollapsed, setDmCollapsedState] = useState<boolean>(() => safeLocalStorage.getItem('chat-sidebar-dm-collapsed') === '1');
+  const toggleDmCollapsed = useCallback(() => {
+    setDmCollapsedState((prev) => {
+      const next = !prev;
+      safeLocalStorage.setItem('chat-sidebar-dm-collapsed', next ? '1' : '0');
+      return next;
+    });
+  }, []);
+  // 접힘 시 헤더에 표시할 안읽음 합계 — DM 목록 + ALEX(둘 다 DM 섹션 소속).
+  const dmUnreadTotal = useMemo(() => {
+    let sum = alexUnread;
+    for (const dm of dmList) sum += effectiveUnread.get(dm.channelId) ?? 0;
+    return sum;
+  }, [dmList, effectiveUnread, alexUnread]);
 
   const canCreateChannel = userRole === 'ADMIN' || isManagementRole(userRole);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
@@ -505,25 +520,39 @@ export const ChatSidebar = memo(function ChatSidebar({
         {selectedClassId && (
           <div className="px-2 py-2">
             <div className="flex items-center gap-1 px-1 py-0.5">
-              <span className="flex-1 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
-                다이렉트 메시지
-              </span>
               <button
                 type="button"
-                onClick={() => setShowNewDmModal(true)}
-                className="rounded p-1 text-subtle-foreground dark:text-hover-foreground transition-colors hover:bg-surface-hover dark:hover:bg-control hover:text-foreground-strong"
-                title="새 메시지"
-                aria-label="새 메시지"
+                onClick={toggleDmCollapsed}
+                className="flex min-w-0 flex-1 items-center gap-1 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground-bright"
+                aria-label={dmCollapsed ? 'DM 펼치기' : 'DM 접기'}
               >
-                <Plus size={13} />
+                <span className="min-w-0 truncate text-left">다이렉트 메시지</span>
+                {dmCollapsed ? <ChevronRight size={11} className="shrink-0" /> : <ChevronDown size={11} className="shrink-0" />}
+                {/* 접힘 시: "+" 대신 안읽음 합계 빨강 배지(0이면 미표시). */}
+                {dmCollapsed && dmUnreadTotal > 0 && (
+                  <span className="ml-auto inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#f04747] px-1 text-[9px] font-bold leading-none text-white">
+                    {dmUnreadTotal > 99 ? '99+' : dmUnreadTotal}
+                  </span>
+                )}
               </button>
+              {!dmCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewDmModal(true)}
+                  className="rounded p-1 text-subtle-foreground dark:text-hover-foreground transition-colors hover:bg-surface-hover dark:hover:bg-control hover:text-foreground-strong"
+                  title="새 메시지"
+                  aria-label="새 메시지"
+                >
+                  <Plus size={13} />
+                </button>
+              )}
             </div>
 
-            {dmList.length === 0 && !alexInfo && (
+            {!dmCollapsed && dmList.length === 0 && !alexInfo && (
               <p className="mt-1 px-2 py-1 text-[11px] text-faint-foreground">첫 DM을 시작해 보세요</p>
             )}
 
-            {(alexInfo || dmList.length > 0) && (
+            {!dmCollapsed && (alexInfo || dmList.length > 0) && (
               <ul className="mt-1 space-y-1.5">
                 {/* ALEX(AI 튜터) — 일반 DM과 동일한 모양으로 항상 최상단 고정. 봇은 검색에 안 떠
                     전용 진입점(handleOpenAlex)으로 find-or-create. 숨기기(x) 없음. */}
