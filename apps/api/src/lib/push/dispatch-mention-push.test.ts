@@ -7,6 +7,7 @@ const { prismaMock } = vi.hoisted(() => ({
     channelNotificationSetting: { findMany: vi.fn() },
     userBlock: { findMany: vi.fn() },
     notification: { groupBy: vi.fn() },
+    enrollment: { findMany: vi.fn() },
   },
 }));
 vi.mock('../prisma.js', () => ({ prisma: prismaMock }));
@@ -38,6 +39,11 @@ beforeEach(() => {
   );
   prismaMock.userBlock.findMany.mockResolvedValue([]);
   prismaMock.notification.groupBy.mockResolvedValue([]);
+  // 기본: ALL-구독자 enrollment 재확인 시 전원 등록된 것으로 echo(기존 동작 보존).
+  prismaMock.enrollment.findMany.mockImplementation(
+    ({ where }: { where: { userId?: { in?: string[] } } }) =>
+      Promise.resolve((where.userId?.in ?? []).map((userId) => ({ userId }))),
+  );
 });
 
 describe('dispatchMentionPush', () => {
@@ -116,6 +122,18 @@ describe('dispatchMentionPush', () => {
   it('수신자 0(멘션·ALL 구독 모두 없음) → 발송 없음', async () => {
     await dispatchMentionPush({ ...base, mentionRecipientIds: [] });
     expect(sendPushToUsersMock).not.toHaveBeenCalled();
+  });
+
+  it('클래스에서 빠진 ALL 구독자(enrollment 없음)는 푸시 제외(접근권 재확인)', async () => {
+    prismaMock.channelNotificationSetting.findMany.mockImplementation(
+      ({ where }: { where: { level?: string } }) =>
+        Promise.resolve(where.level === 'ALL' ? [{ userId: 'gone' }] : []),
+    );
+    prismaMock.enrollment.findMany.mockResolvedValue([]); // 클래스 미등록 — 접근권 없음
+    await dispatchMentionPush({ ...base, mentionRecipientIds: ['u1'] });
+    const pushedIds = sendPushToUsersMock.mock.calls.flatMap((c) => c[0] as string[]);
+    expect(pushedIds).toContain('u1');       // 멘션 수신자는 그대로
+    expect(pushedIds).not.toContain('gone'); // 빠진 ALL 구독자는 제외
   });
 });
 

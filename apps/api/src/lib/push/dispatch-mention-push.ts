@@ -48,9 +48,20 @@ export async function dispatchMentionPush(input: MentionPushRequest): Promise<vo
         where: { channelId, level: 'ALL', userId: { not: senderId } },
         select: { userId: true },
       });
+  // ALL-구독자는 현재 채널 접근권(클래스 enrollment)을 재확인 — 클래스에서 빠진 뒤에도 과거 ALL 설정이
+  // 남아 공개 채널 푸시를 계속 받던 갭 차단. (멘션 수신자는 fanout이 이미 가시성으로 필터함.)
+  let allSubIds = allSubRows.map((r) => r.userId);
+  if (classId && allSubIds.length > 0) {
+    const enrolled = await prisma.enrollment.findMany({
+      where: { classId, userId: { in: allSubIds } },
+      select: { userId: true },
+    });
+    const enrolledSet = new Set(enrolled.map((e) => e.userId));
+    allSubIds = allSubIds.filter((id) => enrolledSet.has(id));
+  }
   // 멘션 + ALL-구독자 + 일반(extra) 수신자 합집합. extra는 멘션셋에 없으므로 ALL-전용 그룹(일반 제목)으로 발송.
   const pushRecipientIds = Array.from(new Set([
-    ...mergeAllSubscribers(mentionRecipientIds, allSubRows.map((r) => r.userId)),
+    ...mergeAllSubscribers(mentionRecipientIds, allSubIds),
     ...extraRecipientIds,
   ]));
   if (pushRecipientIds.length === 0) return;

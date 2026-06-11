@@ -201,6 +201,13 @@ export function useCameraCapture(): void {
     s.on('monitor:clip-request', async (payload: { requestId: string; classId: string; requestedAt?: number }) => {
       // 재연결 시 connectionStateRecovery가 옛 요청을 재생할 수 있어, 60초 초과 과거면 무시(뒤늦은 녹화 방지).
       if (typeof payload.requestedAt === 'number' && Date.now() - payload.requestedAt > 60_000) return;
+      // 요청된 클래스 == 지금 내가 캡쳐 중인 클래스일 때만 녹화. 다른 클래스 강의에 입장한 동안의 요청은
+      // 그 클래스 카메라 영상이 엉뚱한 클래스 클립으로 오귀속되는 걸 막고 매니저에 불가 통지(프라이버시·출석 무결성).
+      const currentClassId = resolveCaptureClassId();
+      if (!currentClassId || currentClassId !== payload.classId) {
+        try { await fetch(`/api/v1/monitor-clips/${payload.requestId}/unavailable`, { method: 'POST' }); } catch { /* best-effort */ }
+        return;
+      }
       const stream = captureStreamRef.current;
       if (!stream) {
         // 카메라 OFF — 매니저에게 불가 통지
