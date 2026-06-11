@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { io, type Socket } from 'socket.io-client';
 import { useCameraStore } from '../store';
-import { env } from '@/lib/env';
+import { useSocket } from '@/features/chat/hooks/useSocket';
 import { COOKIE_NAME } from '@/lib/last-active-class';
 import { detectFace } from '../lib/face-detect';
 import type { FaceResult } from '../lib/face-detect-lib';
@@ -22,11 +21,6 @@ import { recordStreamToWebm } from '../lib/record-clip';
  *
  * spec: docs/superpowers/specs/2026-05-20-camera-captures.md
  */
-const API_URL =
-  typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-    ? window.location.origin
-    : env.api.publicUrl;
-
 const JPEG_QUALITY = 0.9;
 
 function readClassIdCookie(): string | null {
@@ -100,27 +94,17 @@ async function captureStreamToBlob(stream: MediaStream): Promise<{ blob: Blob; f
 }
 
 export function useCameraCapture(): void {
-  const socketRef = useRef<Socket | null>(null);
+  // 탭당 단일 공유 소켓을 사용 — 별도 io() 연결은 presence에서 추가 ONLINE device 슬롯이 돼
+  // online-wins로 자리비움을 가린다(다중 연결 버그). 캡쳐/모니터 트리거는 user 룸으로 오므로 공유 소켓서 수신.
+  const { socket } = useSocket();
   const captureStreamRef = useRef<MediaStream | null>(null);
 
   const captureStream = useCameraStore((s) => s.captureStream);
   captureStreamRef.current = captureStream;
 
   useEffect(() => {
-    // auth 콜백 형식: 초기 연결 및 매 재연결마다 호출되어 fresh 토큰을 발급받음.
-    // 정적 객체 형식(`auth: { token }`)은 마운트 시 한 번만 토큰을 가져오므로
-    // 재연결 시 만료된 토큰이 재사용되는 문제가 있음 (W3-R3).
-    const s = io(API_URL, {
-      auth: (cb: (data: { token: string }) => void) => {
-        fetch('/api/socket-token')
-          .then((r) => r.ok ? r.json() as Promise<{ token: string }> : Promise.reject())
-          .then(({ token }) => cb({ token }))
-          .catch(() => cb({ token: '' }));
-      },
-      reconnection: true,
-      reconnectionAttempts: 10,
-    });
-    socketRef.current = s;
+    if (!socket) return;
+    const s = socket;
 
     const STATUS_GRACE_MS = 6000;
 
@@ -246,7 +230,7 @@ export function useCameraCapture(): void {
     });
 
     // (재)연결 catch-up — api 재시작·일시 끊김으로 놓친 현재 슬롯 트리거를 보강(카메라 ON일 때만, OFF 보고 X).
-    s.on('connect', () => {
+    const onConnectCatchUp = () => {
       void (async () => {
         const classId = resolveCaptureClassId();
         if (!classId || !useCameraStore.getState().monitoringEnabled) return;
@@ -259,11 +243,17 @@ export function useCameraCapture(): void {
           await runCaptureForJob(data.jobId, classId, false);
         } catch { /* best-effort */ }
       })();
-    });
+    };
+    s.on('connect', onConnectCatchUp);
+    // 공유 소켓이 이미 연결된 상태에서 카메라를 켠 경우(훅이 늦게 마운트) 즉시 1회 catch-up.
+    if (s.connected) onConnectCatchUp();
 
     return () => {
-      socketRef.current?.disconnect();
-      socketRef.current = null;
+      // 공유 소켓이므로 disconnect 금지 — 이 훅이 단 리스너만 제거.
+      // capture/monitor 이벤트는 이 훅 전용이라 event-wide off 안전. connect는 공유 리스너가 있어 named off.
+      s.off('camera:capture-request');
+      s.off('monitor:clip-request');
+      s.off('connect', onConnectCatchUp);
     };
-  }, []);
+  }, [socket]);
 }
