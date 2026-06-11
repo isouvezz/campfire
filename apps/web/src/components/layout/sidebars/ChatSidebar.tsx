@@ -176,8 +176,13 @@ export const ChatSidebar = memo(function ChatSidebar({
 
   // 새 DM 시작 — 별도 모달(NewDmModal)
   const [showNewDmModal, setShowNewDmModal] = useState(false);
-  // DM 섹션 접기/펼치기 — 기본 펼침, 선택은 localStorage 영속(채널 카테고리와 동일 결).
-  const [dmCollapsed, setDmCollapsedState] = useState<boolean>(() => safeLocalStorage.getItem('chat-sidebar-dm-collapsed') === '1');
+  // DM 섹션 접기/펼치기 — 기본 펼침, 선택은 localStorage 영속.
+  // 기본값 false(펼침)로 시작하고 영속값은 마운트 후 적용한다. useState 초기화에서 localStorage를
+  // 읽으면 SSR(펼침) ↔ 클라(접힘) 구조 불일치로 React #418 하이드레이션 에러가 난다(QA에서 확인).
+  const [dmCollapsed, setDmCollapsedState] = useState<boolean>(false);
+  useEffect(() => {
+    if (safeLocalStorage.getItem('chat-sidebar-dm-collapsed') === '1') setDmCollapsedState(true);
+  }, []);
   const toggleDmCollapsed = useCallback(() => {
     setDmCollapsedState((prev) => {
       const next = !prev;
