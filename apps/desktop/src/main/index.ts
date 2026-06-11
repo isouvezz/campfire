@@ -11,6 +11,7 @@ import {
   wireDeepLinkEvents,
   handleDeepLink,
   extractDeepLinkFromArgv,
+  takePendingDeepLink,
 } from './deeplink';
 import { parseDeepLink } from './deeplink-parse';
 import { registerBadge } from './badge';
@@ -47,8 +48,9 @@ if (!gotLock) {
   app.whenReady().then(() => {
     configureSessionPermissions();
     configureScreenShare();
-    // Windows 콜드스타트(프로토콜 기동) 딥링크는 창 생성 전에 계산해 startPath로 전달(이중 로드 방지).
-    const initialDeepLink = extractDeepLinkFromArgv(process.argv);
+    // 콜드스타트 딥링크는 창 생성 전에 계산해 startPath로 전달(이중 로드 방지).
+    // Windows=argv(프로토콜 기동), macOS=open-url(ready 전 보류분).
+    const initialDeepLink = extractDeepLinkFromArgv(process.argv) ?? takePendingDeepLink();
     const initialRoute = initialDeepLink ? parseDeepLink(initialDeepLink) : null;
     const win = createMainWindow(initialRoute?.webPath);
     registerContextMenu(win);

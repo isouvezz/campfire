@@ -30,12 +30,27 @@ export function handleDeepLink(rawUrl: string | undefined): void {
   win?.webContents.send(IPC.deepLink, route.webPath);
 }
 
+// macOS 콜드스타트(앱 미실행)로 ready 전에 들어온 딥링크 보류분.
+let pendingDeepLink: string | undefined;
+
 /** macOS: open-url 이벤트. Windows/Linux: argv(2차 기동). */
 export function wireDeepLinkEvents(): void {
   app.on('open-url', (event, url) => {
     event.preventDefault();
-    handleDeepLink(url);
+    // macOS 콜드스타트에선 open-url이 app 'ready' 전에 발화할 수 있다. 이때 바로 handleDeepLink→
+    // createMainWindow하면 electron-window-state가 screen 모듈을 ready 전에 써 크래시한다
+    // ("'screen' module can't be used before the app 'ready' event"). 창이 아직 없으면(=콜드스타트)
+    // 보류했다가 whenReady에서 초기 경로로 처리한다(이중 창 생성도 방지).
+    if (getMainWindow()) handleDeepLink(url);
+    else pendingDeepLink = url;
   });
+}
+
+/** ready 전에 보류된 딥링크를 1회 소비(whenReady의 초기 경로 계산용). 없으면 undefined. */
+export function takePendingDeepLink(): string | undefined {
+  const url = pendingDeepLink;
+  pendingDeepLink = undefined;
+  return url;
 }
 
 /** Windows 2차 기동 argv에서 campfire:// 추출. */
