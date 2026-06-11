@@ -52,6 +52,7 @@ function runTour(steps: DriveStep[], driverRef: { current: Driver | null }, onDo
   driverRef.current?.destroy(); // 활성 인스턴스가 있으면 정리(중첩 방지)
   const d = driver({
     showProgress: true,
+    progressText: '{{current}} / {{total}}',
     popoverClass: 'campfire-tour',
     nextBtnText: '다음',
     prevBtnText: '이전',
