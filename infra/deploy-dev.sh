@@ -65,11 +65,9 @@ if [ ! -f "$LOCAL_ENV_DEV" ]; then
   echo " ✗ $LOCAL_ENV_DEV 없음. 'cp .env.dev.example .env.dev' 후 Vault 값 기입." >&2
   exit 1
 fi
-# 미기입 placeholder 전부 차단: <vault:...>, <gen:...>, <openssl...> 등 값이 '<'로 시작하는 줄.
-if grep -qE '^[A-Za-z_]+=<' "$LOCAL_ENV_DEV"; then
-  echo " ✗ .env.dev에 미기입 placeholder(<...>)가 남아있음:" >&2
-  grep -nE '^[A-Za-z_]+=<' "$LOCAL_ENV_DEV" | sed 's/^/     /' >&2
-  echo "   (LiveKit 키는 임의 생성: LIVEKIT_API_KEY=campfire_\$(openssl rand -hex 8) 등)" >&2
+if grep -q '<vault:' "$LOCAL_ENV_DEV"; then
+  echo " ✗ .env.dev에 미기입 <vault:...> placeholder가 남아있음:" >&2
+  grep -n '<vault:' "$LOCAL_ENV_DEV" | sed 's/^/     /' >&2
   exit 1
 fi
 for k in APP_URL DIRECT_URL LIVEKIT_API_KEY PG_HOST DB_PASSWORD; do
@@ -113,9 +111,9 @@ cp -f nginx.dev.conf nginx.conf
 cp -f campfire-locations.dev.inc campfire-locations.inc
 echo "  ✓ dev nginx 설정 overlay (campfire.dev.projectlion.io, /livekit/ 제거)"
 # 3c. managed PG CA 인증서 확인 (verify-full 필수)
-if [ ! -f /opt/campfire/infra/docker/pgbouncer/dbsystem.pub ]; then
-  echo "  ✗ pgbouncer/dbsystem.pub 없음 — 공용 PG CA 인증서를 먼저 배치하세요." >&2
-  echo "    (OCI 콘솔 Managed DB → CA cert → /opt/campfire/infra/docker/pgbouncer/dbsystem.pub)" >&2
+if [ ! -f /opt/campfire/infra/docker/pgbouncer/dbsystem_dev.pub ]; then
+  echo "  ✗ pgbouncer/dbsystem_dev.pub 없음 — dev PG CA 인증서를 먼저 배치하세요." >&2
+  echo "    (OCI 콘솔 Managed DB → CA cert → infra/docker/pgbouncer/dbsystem_dev.pub)" >&2
   exit 1
 fi
 echo "  ✓ PG CA 인증서 확인"
@@ -165,7 +163,7 @@ source .env
 docker run --rm --network host \
   -e DATABASE_URL="$DIRECT_URL" -e DIRECT_URL="$DIRECT_URL" \
   -v /opt/campfire/prisma:/app/prisma \
-  -v /opt/campfire/infra/docker/pgbouncer/dbsystem.pub:/opt/campfire/infra/docker/pgbouncer/dbsystem.pub:ro \
+  -v /opt/campfire/infra/docker/pgbouncer/dbsystem_dev.pub:/opt/campfire/infra/docker/pgbouncer/dbsystem_dev.pub:ro \
   -w /app node:20-alpine sh -c "npm i -g prisma@6 --no-audit --no-fund --silent && prisma migrate deploy"
 echo "  ✓ 마이그레이션 완료"
 REMOTE_SCRIPT

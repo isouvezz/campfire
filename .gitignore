@@ -89,6 +89,7 @@ GoogleService-Info.plist
 infra/nginx/ssl/selfsigned.*
 # managed PG CA (OCI 콘솔에서 다운로드, 서버 배치 — 커밋 금지)
 infra/docker/pgbouncer/dbsystem.pub
+infra/docker/pgbouncer/dbsystem_dev.pub
 *.png
 !apps/web/public/lounge/**/*.png
 
